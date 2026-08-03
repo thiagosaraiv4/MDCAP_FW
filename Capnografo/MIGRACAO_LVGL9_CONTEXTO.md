@@ -1,4 +1,4 @@
-# MDCAP_FW — Contexto Completo: Migração LVGL 8.4.1 → 9.1.0
+# MDCAP_FW — Contexto Completo: Migração LVGL 8.4.1 → 9.2.2
 
 > Documento de transferência. Escrito para que outra pessoa (ou outra IA) retome o
 > trabalho sem precisar do histórico da conversa. Última atualização: 03/08/2026.
@@ -7,17 +7,21 @@
 
 ## 1. Estado atual
 
-**O firmware BOOTA e funciona.** Splash completa as 9 inicializações, tela inicial
+**O firmware BOOTA e funciona em LVGL 9.2.2.** Splash completa as 9 inicializações, tela inicial
 carrega, telas de calorimetria desenham as ondas.
 
 | Item | Estado |
 |---|---|
 | Boot completo até a tela inicial | ✅ |
+| Versão da biblioteca LVGL | ✅ **Migrado para 9.2.2** |
 | Gráficos desenhando (linha contínua) | ✅ |
+| Eixos dos gráficos (réguas/ticks) | ✅ **Reimplementados com `lv_scale`** |
+| Arrasto/Navegação de telas por toque | ✅ **Funcionando de forma fluida** |
 | Cards com títulos/valores corretos | ✅ |
 | Periféricos (SpO2, EtCO2, bateria) | ✅ religados |
+| Modo Testes / Bancada | ⚙️ `SIMULATE_CALORIMETRY 1` e `LV_USE_SYSMON 1` (desligar p/ prod) |
+| Suporte a Aceleração DMA2D | ✅ Habilitado `LV_USE_DRAW_DMA2D` (v9.2.2) |
 | Acentuação e ícones (`ç`, `ã`, sino, bateria) | ❌ **pendente** |
-| Aceleração DMA2D | ❌ ausente na 9.1 |
 
 Hardware: STM32H743ZI, 480 MHz, display 800×480 RGB565, SDRAM 8 MB.
 

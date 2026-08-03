@@ -14,6 +14,7 @@
 #include "settings.h"
 #include <stdio.h>   /* snprintf */
 #include <stdlib.h>  /* atoi, atof */
+#include <string.h>
 
 /**
  * @brief Options for wave selection in a combo box.

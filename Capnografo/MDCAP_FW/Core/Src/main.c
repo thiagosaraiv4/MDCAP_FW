@@ -33,6 +33,7 @@
 #include <lvgl.h>
 #include <app.h>
 #include "FT5xx6/FT5xx6.h"  /* dev_touch_init() / dev_touch_read() */
+#include "perf_measure.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -137,6 +138,7 @@ int main(void)
 	__HAL_TIM_MOE_ENABLE(&htim15);
 	TIM15->CCR1 = 800;
 
+	perf_init();
 	lv_init();
 	lv_tick_set_cb(HAL_GetTick);
 
@@ -175,13 +177,19 @@ int main(void)
   /* USER CODE BEGIN WHILE */
 	while (1)
 	{
-		/* lv_timer_handler() devolve quantos ms faltam para o proximo timer.
-		 * O HAL_Delay(5) fixo desperdicava tempo quando havia trabalho pronto e
-		 * limitava a taxa a ~1000/(tempo de desenho + 5). Usamos o valor devolvido,
-		 * com teto de 5ms para a leitura do toque continuar responsiva. */
+		uint32_t t_render_start = perf_start();
 		uint32_t idle_ms = lv_timer_handler();
-		if(idle_ms > 5) idle_ms = 5;
-		HAL_Delay(idle_ms);
+		g_perf.render_us = perf_stop_us(t_render_start);
+		if(g_perf.render_us > g_perf.max_render_us) {
+			g_perf.max_render_us = g_perf.render_us;
+		}
+		g_perf.frame_count++;
+
+		if(idle_ms > 0)
+		{
+			if(idle_ms > 5) idle_ms = 5;
+			HAL_Delay(idle_ms);
+		}
 
     /* USER CODE END WHILE */
 
@@ -269,11 +277,13 @@ void SystemClock_Config(void)
  */
 void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
+	uint32_t t_start = perf_start();
 	HAL_LTDC_SetAddress(&hltdc, (uint32_t)px_map, 0);
 	__HAL_LTDC_RELOAD_CONFIG(&hltdc);
 	/*IMPORTANT!!!
 	 *Inform the graphics library that you are ready with the flushing*/
 	lv_display_flush_ready(disp);
+	g_perf.flush_us = perf_stop_us(t_start);
 }
 
 void touchpad_read_cb(lv_indev_t *indev_drv, lv_indev_data_t *indev_data)

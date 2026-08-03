@@ -391,8 +391,14 @@ void monitorInit()
     lv_obj_set_size(tabview, 800, 440);
     lv_obj_align(tabview, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_event_cb(tabview, event_handler, LV_EVENT_USER, NULL);
-    lv_obj_add_event_cb(tabview, event_handler, LV_EVENT_KEY, NULL);
     lv_obj_add_flag(tabview, LV_OBJ_FLAG_HIDDEN);
+
+    /* Habilita o gesto de arrastar telas com toque, desativando inercia longa para economizar CPU */
+    lv_obj_t * tab_content = lv_tabview_get_content(tabview);
+    if(tab_content) {
+        lv_obj_add_flag(tab_content, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_remove_flag(tab_content, LV_OBJ_FLAG_SCROLL_MOMENTUM | LV_OBJ_FLAG_SCROLL_ELASTIC);
+    }
 
     /* Abas de monitoramento legadas (comentadas - descomente TAB_1..TAB_6 no enum para reativar):
     tab[TAB_1] = lv_tabview_add_tab(tabview, " ");
@@ -1083,12 +1089,15 @@ void chartTaskEtCO2(lv_timer_t * timer)
 }
 
 
+#include "perf_measure.h"
+
 /**
  * @brief Alimenta o chart em tempo real de VO2/VCO2 (TAB_8), a cada ciclo rápido (50ms).
  */
 void chartTaskCalorimetry(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
+    uint32_t t_start = perf_start();
 
     if(lv_tabview_get_tab_act(tabview) == TAB_8)
     {
@@ -1100,6 +1109,7 @@ void chartTaskCalorimetry(lv_timer_t * timer)
                                 cardTab[VO2][TAB_8].serie2,
                                 mdcap.sensorData.VCO2Wave);
     }
+    g_perf.charts_us = perf_stop_us(t_start);
 }
 
 
@@ -1211,12 +1221,26 @@ void createChartDualAxis(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, 
     lv_chart_set_point_count(card->chart, pointCount);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, 0, range1Max);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_SECONDARY_Y, 0, range2Max);
-#if LVGL_VERSION_MAJOR < 9
-    lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y,   5, 3, 4, 2, true, CHART_Y_LABEL_ROOM);
-    /* O eixo secundário carrega o REE (até 4 dígitos), por isso precisa de mais espaço. */
-    lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_SECONDARY_Y, 5, 3, 4, 2, true, CHART_Y_LABEL_ROOM_4);
-    lv_obj_add_event_cb(card->chart, chartTrendTickLabel_event, LV_EVENT_DRAW_PART_BEGIN, NULL);
-#endif
+
+    /* Eixo primario Y (esquerda) */
+    lv_obj_t * scale_left = lv_scale_create(tab);
+    lv_scale_set_mode(scale_left, LV_SCALE_MODE_VERTICAL_LEFT);
+    lv_obj_set_pos(scale_left, coords.x1 - CHART_Y_LABEL_ROOM, coords.y1);
+    lv_obj_set_size(scale_left, CHART_Y_LABEL_ROOM, coords.y2);
+    lv_scale_set_range(scale_left, 0, range1Max);
+    lv_scale_set_total_tick_count(scale_left, 5);
+    lv_scale_set_major_tick_every(scale_left, 2);
+    lv_scale_set_label_show(scale_left, true);
+
+    /* Eixo secundario Y (direita, ex: REE ate 4 digitos) */
+    lv_obj_t * scale_right = lv_scale_create(tab);
+    lv_scale_set_mode(scale_right, LV_SCALE_MODE_VERTICAL_RIGHT);
+    lv_obj_set_pos(scale_right, coords.x1 + coords.x2, coords.y1);
+    lv_obj_set_size(scale_right, CHART_Y_LABEL_ROOM_4, coords.y2);
+    lv_scale_set_range(scale_right, 0, range2Max);
+    lv_scale_set_total_tick_count(scale_right, 5);
+    lv_scale_set_major_tick_every(scale_right, 2);
+    lv_scale_set_label_show(scale_right, true);
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);
@@ -1262,10 +1286,16 @@ void createChart(lv_obj_t *tab, monitorCard_t *card, lv_color_t color, lv_coord_
 
     lv_chart_set_point_count(card->chart, 200);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
-#if LVGL_VERSION_MAJOR < 9
-    lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y,
-                           CHART_TICK_LEN, 5, 4, 4, true, CHART_Y_LABEL_ROOM);
-#endif
+
+    /* Eixo Y com lv_scale */
+    lv_obj_t * scale = lv_scale_create(tab);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_VERTICAL_LEFT);
+    lv_obj_set_pos(scale, coords.x1 - CHART_Y_LABEL_ROOM, coords.y1);
+    lv_obj_set_size(scale, CHART_Y_LABEL_ROOM, coords.y2);
+    lv_scale_set_range(scale, yMin, yMax);
+    lv_scale_set_total_tick_count(scale, 5);
+    lv_scale_set_major_tick_every(scale, 2);
+    lv_scale_set_label_show(scale, true);
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);
@@ -1294,9 +1324,16 @@ void createChartDual(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, lv_c
 
     lv_chart_set_point_count(card->chart, pointCount);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, 0, range);
-#if LVGL_VERSION_MAJOR < 9
-    lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y, 5, 3, 4, 2, true, CHART_Y_LABEL_ROOM);
-#endif
+
+    /* Eixo Y com lv_scale */
+    lv_obj_t * scale = lv_scale_create(tab);
+    lv_scale_set_mode(scale, LV_SCALE_MODE_VERTICAL_LEFT);
+    lv_obj_set_pos(scale, coords.x1 - CHART_Y_LABEL_ROOM, coords.y1);
+    lv_obj_set_size(scale, CHART_Y_LABEL_ROOM, coords.y2);
+    lv_scale_set_range(scale, 0, range);
+    lv_scale_set_total_tick_count(scale, 5);
+    lv_scale_set_major_tick_every(scale, 2);
+    lv_scale_set_label_show(scale, true);
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);

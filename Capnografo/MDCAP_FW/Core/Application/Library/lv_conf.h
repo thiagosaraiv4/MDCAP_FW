@@ -774,8 +774,7 @@
 #define LV_USE_SNAPSHOT 0
 
 /*1: Enable system monitor component*/
-/* Ligado para medir FPS e carga de CPU antes/depois das otimizacoes.
- * DESLIGAR EM PRODUCAO (ele desenha um rotulo por cima da interface). */
+/* Reativado para testes de desempenho/FPS */
 #define LV_USE_SYSMON   1
 #if LV_USE_SYSMON
     /*Get the idle percentage. E.g. uint32_t my_get_idle(void);*/
@@ -802,6 +801,10 @@
     #endif
 
 #endif /*LV_USE_SYSMON*/
+
+/* Hardware acceleration DMA2D */
+#define LV_USE_DRAW_DMA2D 1
+#define LV_USE_DMA2D 1
 
 /*1: Enable the runtime performance profiler*/
 #define LV_USE_PROFILER 0

@@ -16,6 +16,7 @@
 #include "monitor.h"
 #include <time.h>
 #include <stdio.h>   /* snprintf, sprintf, sscanf */
+#include <string.h>
 
 enum
 {

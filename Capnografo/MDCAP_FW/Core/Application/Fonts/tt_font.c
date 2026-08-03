@@ -69,6 +69,7 @@ bool TT_get_glyph_dsc_cb(const lv_font_t * font,
     dsc_out->format = LV_FONT_GLYPH_FORMAT_A8;
     dsc_out->is_placeholder = false;
     dsc_out->resolved_font = font;
+    dsc_out->gid.index = unicode_letter;
 
     return true;
 }
@@ -76,9 +77,14 @@ bool TT_get_glyph_dsc_cb(const lv_font_t * font,
 /**
  * Used as `get_glyph_bitmap` callback in LVGL 9 native font format.
  */
-const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, uint32_t unicode_letter, lv_draw_buf_t * draw_buf)
+#include "perf_measure.h"
+
+const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * draw_buf)
 {
-    /* CONTRATO DA v9 (mudou em relacao a v8):
+    uint32_t t_start = perf_start();
+    uint32_t unicode_letter = g_dsc->gid.index;
+
+    /* CONTRATO DA v9.2:
      *
      * A v8 esperava um uint8_t* cru com os pixels. A v9 espera um lv_draw_buf_t*:
      * em lv_draw_sw_letter.c ela faz
@@ -86,13 +92,8 @@ const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, uint32_t unicode
      *     blend_dsc.mask_buf    = db->data;
      *     blend_dsc.mask_stride = db->header.stride;
      *
-     * Devolvendo o array de pixels, o LVGL lia os primeiros bytes do glifo COMO SE
-     * FOSSEM UM PONTEIRO. Dai o HardFault com BFAR = 0x3D003941: nao era um endereco,
-     * era pixel da letra 'H'.
-     *
      * O correto e rasterizar DENTRO do draw_buf que a propria v9 fornece e devolver
-     * esse draw_buf. Tambem e obrigatorio respeitar o stride do LVGL, que alinha a
-     * largura - escrever com stride = w desalinha todas as linhas a partir da segunda. */
+     * esse draw_buf. Tambem e obrigatorio respeitar o stride do LVGL. */
 
     const lv_font_t * font = g_dsc->resolved_font;
     const tt_font_dsc_t * tt_dsc = (const tt_font_dsc_t *)font->dsc;
@@ -121,6 +122,7 @@ const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, uint32_t unicode
 
     stbtt_MakeGlyphBitmapSubpixel(tt_dsc->font, &bitmap, w, h, (int)stride, scale, g1);
 
+    g_perf.font_us = perf_stop_us(t_start);
     return draw_buf;
 }
 

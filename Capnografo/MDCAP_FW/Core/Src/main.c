@@ -238,8 +238,8 @@ void SystemClock_Config(void)
  */
 void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
-
 	HAL_LTDC_SetAddress(&hltdc, (uint32_t)px_map, 0);
+	__HAL_LTDC_RELOAD_CONFIG(&hltdc);
 	/*IMPORTANT!!!
 	 *Inform the graphics library that you are ready with the flushing*/
 	lv_display_flush_ready(disp);

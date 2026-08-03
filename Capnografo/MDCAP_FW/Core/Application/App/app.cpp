@@ -182,7 +182,8 @@ void main_app(void)
 
 #ifndef QT_SIM
     HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
-    TIM15->CCR1 = 400;
+    __HAL_TIM_MOE_ENABLE(&htim15);
+    TIM15->CCR1 = 800;
     TIM3->CCR2 = 200;
     Spo2Sensor.start();
     EtCO2Sensor.start();

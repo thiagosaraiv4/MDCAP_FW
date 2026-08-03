@@ -175,8 +175,13 @@ int main(void)
   /* USER CODE BEGIN WHILE */
 	while (1)
 	{
-		lv_timer_handler();
-		HAL_Delay(5);
+		/* lv_timer_handler() devolve quantos ms faltam para o proximo timer.
+		 * O HAL_Delay(5) fixo desperdicava tempo quando havia trabalho pronto e
+		 * limitava a taxa a ~1000/(tempo de desenho + 5). Usamos o valor devolvido,
+		 * com teto de 5ms para a leitura do toque continuar responsiva. */
+		uint32_t idle_ms = lv_timer_handler();
+		if(idle_ms > 5) idle_ms = 5;
+		HAL_Delay(idle_ms);
 
     /* USER CODE END WHILE */
 

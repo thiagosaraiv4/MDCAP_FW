@@ -768,13 +768,19 @@ void event_handler(lv_event_t * e)
         switch (key)
         {
 
+        /* LV_ANIM_OFF, e nao ON: a animacao de deslize redesenha os 800x480
+         * inteiros a cada quadro. Medido com LV_USE_PERF_MONITOR: 3 fps e 99% de
+         * CPU durante a troca, contra 40-55 fps nas telas paradas.
+         * Sem aceleracao por hardware (o LVGL 9.1 nao tem driver DMA2D), um
+         * salto instantaneo e melhor que um deslize travado.
+         * Reavaliar depois de migrar para a 9.2+ com LV_USE_DRAW_DMA2D. */
         case LV_KEY_RIGHT:
         {
             uint32_t tab = lv_tabview_get_tab_active(tabview);
             if(tab + 1 >= lv_tabview_get_tab_count(tabview))
                 return;
 
-            lv_tabview_set_active(tabview, tab+1, LV_ANIM_ON);
+            lv_tabview_set_active(tabview, tab+1, LV_ANIM_OFF);
         }break;
 
         case LV_KEY_LEFT:
@@ -782,7 +788,7 @@ void event_handler(lv_event_t * e)
             uint32_t tab = lv_tabview_get_tab_active(tabview);
             if(tab == 0)
                 return;
-            lv_tabview_set_active(tabview, tab-1, LV_ANIM_ON);
+            lv_tabview_set_active(tabview, tab-1, LV_ANIM_OFF);
         }break;
 
         case LV_KEY_ESC:

@@ -139,10 +139,49 @@ vez. Está em `1`. Se o boot voltar a travar sem HardFault, pôr em `0` separa
 
 ## 4. PENDÊNCIAS
 
-### 4.1 Fonte com acentos e ícones (prioridade alta — não é cosmético)
+### 4.1 Fonte com acentos e ícones
 
-`monitorização` aparece como `monitoriza□□o`. Faixas que faltam no montserrat_14
-padrão da v9:
+**Estado: RESOLVIDO e confirmado na tela em 03/08/2026, pela via de runtime.**
+`ç`, `ã` e os demais acentos aparecem corretos. Custo de CPU: ligeiramente maior,
+sem mudança perceptível de FPS. A regeração por `lv_font_conv` (descrita abaixo)
+continua sendo a solução mais barata em runtime, mas deixou de ser bloqueante.
+
+**O que foi feito.** A fonte padrão deixou de ser o montserrat de fábrica e
+passou a ser o motor TrueType que o projeto já carregava:
+
+```c
+/* lv_conf.h */
+#define LV_FONT_CUSTOM_DECLARE   LV_FONT_DECLARE(lv_font_tt_14)
+#define LV_FONT_DEFAULT &lv_font_tt_14
+```
+
+`lv_font_tt_14` é uma instância nova em `tt_font.c` (tamanho 14, `line_height` 16,
+`base_line` 3 — métricas copiadas do montserrat_14 de propósito, para a caixa de
+linha não mudar e as telas não se deslocarem). Ela rasteriza a partir do
+`System_Font[]`, que tem os 243 glifos, então ícones **e** acentos resolvem juntos.
+
+**Duas coisas a verificar na próxima gravação:**
+
+1. *Tamanho aparente.* `stbtt_ScaleForPixelHeight` normaliza por ascent−descent e
+   o `lv_font_conv` normaliza pelo quadrado em. O texto deve sair um pouco menor
+   que o montserrat. Se incomodar, subir `dsc_tt_14` de 14 para 15 ou 16 em
+   `tt_font.c` — o `line_height` fica em 16 de qualquer jeito.
+2. *Custo de CPU.* Não existe cache de glifo: cada letra é rasterizada de novo a
+   cada redesenho. **Cuidado com uma pegadinha:** `LV_CACHE_DEF_SIZE` **não**
+   resolve isso na 9.1 — esse define só alimenta o decodificador de imagens
+   (`lv_image_decoder.c`); o único cache de glifo da biblioteca vive dentro do
+   binding do FreeType. Para cachear os glifos do motor TT seria preciso montar
+   um `lv_cache_t` no próprio `tt_font.c` (`lv_cache_create` com
+   `lv_cache_class_lru_rb_count`), copiando o que o `lv_freetype_glyph.c` faz.
+   Medido: o custo ficou pequeno, não compensou fazer isso agora.
+
+`LV_FONT_MONTSERRAT_14` continua em 1. Nenhum código da aplicação referencia o
+símbolo; desligar economiza ~10 KB de flash, mas é mudança à parte.
+
+---
+
+**Solução definitiva (fonte bitmap, sem custo de runtime).** Faixas que faltam no
+montserrat_14 padrão da v9:
 
 | Faixa | Conteúdo |
 |---|---|
@@ -173,7 +212,23 @@ lv_font_conv --font SystemFont_extraido.ttf --size 14 --bpp 4 --format lvgl \
 Pôr o resultado em `Core/Application/Fonts/` (fora da pasta do LVGL!) e remover o
 que veio com a v9.
 
-### 4.2 Desempenho / 60 fps
+### 4.2 Desempenho — LINHA DE BASE MEDIDA (03/08/2026)
+
+Medido com `LV_USE_PERF_MONITOR`, já com `LV_DEF_REFR_PERIOD 16` e o
+`HAL_Delay(5)` fixo substituído pelo retorno de `lv_timer_handler()`:
+
+| Situação | FPS | CPU |
+|---|---|---|
+| Tela inicial parada | 56–60 | 3–5% |
+| Telas de monitorização (gráficos) | 40–55 | 40–50% |
+| **Troca de aba com animação** | **3** | **99%** |
+
+Conclusão: interface estática é grátis; as ondas custam mas cabem; a animação de
+troca de aba redesenha os 800×480 inteiros por quadro (~330 ms cada) e é
+inviável sem aceleração. **Animação desligada** (`LV_ANIM_OFF` em `monitor.c`) —
+reavaliar depois do DMA2D.
+
+### 4.2.1 Próximos passos de desempenho
 
 Hoje: `LV_DEF_REFR_PERIOD 33` (teto de 30 fps) + `HAL_Delay(5)` no laço principal.
 

@@ -83,7 +83,9 @@
  *====================*/
 
 /*Default display refresh, input device read and animation step period.*/
-#define LV_DEF_REFR_PERIOD  33      /*[ms]*/
+/* 16ms = teto de ~60fps. Era 33 (30fps). Isto define apenas o ALVO; se o desenho
+ * por software nao acompanhar, o LVGL simplesmente entrega menos quadros. */
+#define LV_DEF_REFR_PERIOD  16      /*[ms]*/
 
 /*Default Dot Per Inch. Used to initialize default sizes such as widgets sized, style paddings.
  *(Not so important, you can adjust it to modify default sizes and spaces)*/
@@ -438,10 +440,15 @@
 /*Optionally declare custom fonts here.
  *You can use these fonts as default font too and they will be available globally.
  *E.g. #define LV_FONT_CUSTOM_DECLARE   LV_FONT_DECLARE(my_font_1) LV_FONT_DECLARE(my_font_2)*/
-#define LV_FONT_CUSTOM_DECLARE
+#define LV_FONT_CUSTOM_DECLARE   LV_FONT_DECLARE(lv_font_tt_14)
 
 /*Always set a default font*/
-#define LV_FONT_DEFAULT &lv_font_montserrat_14
+/* Era &lv_font_montserrat_14. Trocado porque o montserrat de fabrica do LVGL 9
+ * cobre so 32..126 e os LV_SYMBOL_* a partir de 176: nao tem os ICON_* do MDCAP
+ * (U+00FD..U+0130) nem os acentos do portugues, e ambos saiam como tofu.
+ * O lv_font_tt_14 rasteriza em tempo de execucao a partir do System_Font[], que
+ * tem os 243 glifos. Definido em Core/Application/Fonts/tt_font.c. */
+#define LV_FONT_DEFAULT &lv_font_tt_14
 
 /*Enable handling large font and/or fonts with a lot of characters.
  *The limit depends on the font size, font face and bpp.
@@ -767,16 +774,20 @@
 #define LV_USE_SNAPSHOT 0
 
 /*1: Enable system monitor component*/
-#define LV_USE_SYSMON   0
+/* Ligado para medir FPS e carga de CPU antes/depois das otimizacoes.
+ * DESLIGAR EM PRODUCAO (ele desenha um rotulo por cima da interface). */
+#define LV_USE_SYSMON   1
 #if LV_USE_SYSMON
     /*Get the idle percentage. E.g. uint32_t my_get_idle(void);*/
     #define LV_SYSMON_GET_IDLE lv_timer_get_idle
 
     /*1: Show CPU usage and FPS count
      * Requires `LV_USE_SYSMON = 1`*/
-    #define LV_USE_PERF_MONITOR 0
+    #define LV_USE_PERF_MONITOR 1
     #if LV_USE_PERF_MONITOR
-        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_RIGHT
+        /* Canto inferior ESQUERDO: no canto direito ficaria por cima dos cards
+         * de valores das telas de calorimetria. */
+        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
 
         /*0: Displays performance data on the screen, 1: Prints performance data using log.*/
         #define LV_USE_PERF_MONITOR_LOG_MODE 0

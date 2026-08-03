@@ -16,6 +16,7 @@ typedef struct {
 
 static const tt_font_dsc_t dsc_tt        = { &default_font, 36 };
 static const tt_font_dsc_t dsc_tt_12     = { &default_font, 14 };
+static const tt_font_dsc_t dsc_tt_14     = { &default_font, 14 };
 static const tt_font_dsc_t dsc_tt_16     = { &default_font, 16 };
 static const tt_font_dsc_t dsc_ubuntu_16 = { &default_font, 52 };
 static const tt_font_dsc_t dsc_ubuntu_60 = { &default_font, 100 };
@@ -143,6 +144,38 @@ const lv_font_t lv_font_tt_12 = {
     .underline_position = -1,
     .underline_thickness = 1,
     .dsc = &dsc_tt_12
+};
+
+/* Substituto do lv_font_montserrat_14 como fonte padrao da interface.
+ *
+ * O montserrat_14 de fabrica do LVGL 9 so traz 32..126 e uma lista esparsa a
+ * partir de 176 (os LV_SYMBOL_*). Os icones do MDCAP estao em U+00FD..U+0130 e
+ * os acentos do portugues em U+00E0..U+00FC - nada disso existe naquela fonte,
+ * por isso saiam todos como tofu. O System_Font[] embutido no firmware tem os
+ * 243 glifos, entao rasterizar por aqui resolve icones e acentos de uma vez.
+ *
+ * line_height 16 / base_line 3 sao copiados do montserrat_14 de proposito: as
+ * telas foram diagramadas com essa caixa de linha, e mudar a altura empurraria
+ * todos os textos. O desenho sai um tico menor que o montserrat porque o
+ * stbtt_ScaleForPixelHeight normaliza por ascent-descent e o lv_font_conv
+ * normaliza pelo quadrado em - se ficar pequeno demais, subir dsc_tt_14 para 15
+ * ou 16 corrige sem mexer no resto.
+ *
+ * Custo: nao ha cache nenhum de glifo. Cada letra e rasterizada de novo a cada
+ * redesenho. Na 9.1 o LV_CACHE_DEF_SIZE NAO ajuda nisso - ele so alimenta o
+ * decodificador de imagens; o unico cache de glifo da biblioteca esta dentro do
+ * binding do FreeType. Se um dia isto pesar, o caminho e montar um lv_cache_t
+ * aqui mesmo (lv_cache_create com lv_cache_class_lru_rb_count), do jeito que o
+ * lv_freetype_glyph.c faz. Medido em 03/08/2026: custo pequeno, nao compensou. */
+const lv_font_t lv_font_tt_14 = {
+    .get_glyph_dsc = TT_get_glyph_dsc_cb,
+    .get_glyph_bitmap = TT_get_bitmap_fmt_txt,
+    .line_height = 16,
+    .base_line = 3,
+    .subpx = LV_FONT_SUBPX_NONE,
+    .underline_position = -1,
+    .underline_thickness = 1,
+    .dsc = &dsc_tt_14
 };
 
 const lv_font_t lv_font_tt_16 = {

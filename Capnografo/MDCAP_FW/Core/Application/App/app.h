@@ -367,6 +367,7 @@ extern const lv_font_t ubuntu_16; /**< TrueType, size 52 (nome legado). Tem '.',
 extern const lv_font_t Monitor_val;
 extern const lv_font_t lv_font_tt;
 extern const lv_font_t lv_font_tt_12;
+extern const lv_font_t lv_font_tt_14; /**< Fonte padrao da interface (LV_FONT_DEFAULT). Tem os ICON_* e os acentos. */
 extern const lv_font_t lv_font_tt_16;
 
 /**

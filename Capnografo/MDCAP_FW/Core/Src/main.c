@@ -124,6 +124,13 @@ int main(void)
   MX_RTC_Init();
   /* USER CODE BEGIN 2 */
 
+	// Ligar pinos de alimentação do display e ativar Backlight PWM imediatamente
+	HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_SET);
+	HAL_GPIO_WritePin(LTDC_EN_GPIO_Port, LTDC_EN_Pin, GPIO_PIN_SET);
+	HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
+	__HAL_TIM_MOE_ENABLE(&htim15);
+	TIM15->CCR1 = 800;
+
 	lv_init();
 
 	// Initialize display and buffers for LVGL 9

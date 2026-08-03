@@ -239,6 +239,7 @@ void loadHomeScreen()
 
     // Clear the hidden flag of the home page widget to make it visible
     lv_obj_remove_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_homePage);
 }
 
 /**

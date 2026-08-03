@@ -158,10 +158,11 @@ void SplashTask(lv_timer_t * timer)
         lv_timer_pause(timer);
         lv_timer_del(timer);
         beep(false);
-        // Delete the Splash Screen objects
-        lv_obj_del(SplashBar);
-        lv_obj_del(mdcapLogo);
-        lv_obj_add_flag(wd_splashPage, LV_OBJ_FLAG_HIDDEN);
+        // Delete the Splash Screen container and all its children
+        if(wd_splashPage) {
+            lv_obj_del(wd_splashPage);
+            wd_splashPage = NULL;
+        }
         loadHomeScreen();
     }
 }

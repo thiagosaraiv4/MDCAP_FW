@@ -1,0 +1,68 @@
+#include "mainwindow.h"
+#include "ui_mainwindow.h"
+#include <QDebug>
+
+#define DISPLAY_VER 480
+#define DISPLAY_HOR 800
+
+MainWindow::MainWindow(QWidget *parent)
+    : QMainWindow(parent)
+    , ui(new Ui::MainWindow)
+{
+    ui->setupUi(this);
+    QRect size;
+    size.setRect(100, 100, DISPLAY_HOR, DISPLAY_VER);
+    setGeometry(size);
+    lvgl = new LvglSimulator(DISPLAY_HOR, DISPLAY_VER);
+    ui->Frame->addWidget(lvgl);
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
+
+void MainWindow::mousePressEvent(QMouseEvent *event)
+{
+    lvgl->setLeft_button_down(true, event->pos().x(), event->pos().y());
+    qDebug() << "X: " << event->pos().x() << "Y: " <<  event->pos().y();
+}
+
+void MainWindow::mouseReleaseEvent(QMouseEvent *event)
+{
+    lvgl->setLeft_button_down(false, event->pos().x(), event->pos().y());
+}
+
+void MainWindow::mouseMoveEvent(QMouseEvent *event)
+{
+    lvgl->setLeft_button_down(true, event->pos().x(), event->pos().y());
+}
+
+extern "C"
+{
+extern void loadPowerScreen();
+}
+
+void MainWindow::keyPressEvent(QKeyEvent *event)
+{
+    switch (event->key())
+    {
+    case Qt::Key_Enter:     act_key = LV_KEY_ENTER; break;
+    case Qt::Key_Up:        act_key = LV_KEY_UP;    break;
+    case Qt::Key_Down:      act_key = LV_KEY_DOWN; 	break;
+    case Qt::Key_Left:      act_key = LV_KEY_LEFT;  break;
+    case Qt::Key_Right:     act_key = LV_KEY_RIGHT; break;
+    case Qt::Key_Delete:    act_key = LV_KEY_END;  break;
+    case Qt::Key_Escape:    act_key = LV_KEY_ESC; break;
+    case Qt::Key_Backspace: act_key = LV_KEY_BACKSPACE; break;
+    default: break;
+    }
+
+    lvgl->act_key = act_key;
+    qDebug() << event->key();
+}
+
+
+int huart4;
+int huart7;
+int hrtc;

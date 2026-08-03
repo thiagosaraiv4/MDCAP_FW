@@ -1,0 +1,206 @@
+/**
+ * @file app.c
+ * @brief Implementation file for the main application module.
+ *
+ * This file provides the implementation for initializing and managing
+ * the main application functionalities using LVGL (Light and Versatile Graphics Library).
+ *
+ * @date 2024-04-21
+ * @author Samuel Almeida
+ */
+
+#include "app.h"
+#include "gui/splash.h"
+#include <stdio.h>
+#include <main.h>
+#include <Devices.hpp>
+#include <Drivers.hpp>
+
+system_t mdcap;
+lv_obj_t * StatusBar;
+lv_obj_t * lb_patient_data;
+lv_obj_t * ic_dateTime;
+lv_obj_t * ic_silent;
+lv_obj_t * ic_battery;
+lv_style_t mainPageStyle;
+lv_style_t StatusStyle;
+lv_style_t statePageStyle;
+lv_style_t TitleStyle;
+lv_style_t buttonStyle;
+lv_timer_t *appTimer;
+
+SensorSpo2 Spo2Sensor(&huart4, &mdcap.sensorData.Spo2Wave, &mdcap.sensorData.Spo2,  &mdcap.sensorData.PR);
+SensorEtCO2 EtCO2Sensor(&huart7, &mdcap.sensorData.EtCo2Wave, &mdcap.sensorData.EtCo2,  &mdcap.sensorData.FR);
+Rtc rtc(&hrtc);
+
+static void appTask(lv_timer_t * timer);
+
+
+void appTask(lv_timer_t * timer)
+{
+    LV_UNUSED(timer);
+    static struct tm localTime;
+
+    char timeStr[32] = {0};
+    const char * dateFormat[] =
+        {
+            "  %d-%m-%Y  %H:%M:%S",
+            "  %Y-%m-%d  %H:%M:%S",
+            "  %Y-%d-%m  %H:%M:%S",
+        };
+
+    //mdcap.time++;
+
+    localTime = rtc.get_time();
+
+    sprintf(timeStr, "%s ", ICON_CLOCK);
+    strftime(&timeStr[2], 28, dateFormat[mdcap.settings.general.dateFormat],&localTime);  //localtime(&mdcap.time));
+    lv_label_set_text(ic_dateTime, timeStr);
+
+    BatteryStats();
+
+    if(mdcap.batt.current > 0)
+    {
+        lv_label_set_text(ic_battery, ICON_BAT_CHARGE);
+    }
+    else
+    {
+        if(mdcap.batt.soc >= 80)
+            lv_label_set_text(ic_battery, ICON_BAT4);
+        else if(mdcap.batt.soc < 20)
+            lv_label_set_text(ic_battery, ICON_BAT1);
+        else if(mdcap.batt.soc < 50)
+            lv_label_set_text(ic_battery, ICON_BAT2);
+        else if(mdcap.batt.soc < 80)
+            lv_label_set_text(ic_battery, ICON_BAT3);
+    }
+}
+
+
+/**
+ * @brief Initializes the main application.
+ *
+ * This function initializes LVGL, sets up the display driver,
+ * creates the status bar and main page, and initializes the Splash Screen.
+ */
+void appInit()
+{
+    // Set styles for main page and status bar
+    lv_style_init(&mainPageStyle);
+    lv_style_set_bg_opa(&mainPageStyle, LV_OPA_0);
+    lv_style_set_border_opa(&mainPageStyle, LV_OPA_0);
+
+    lv_style_init(&StatusStyle);
+    lv_style_set_border_opa(&StatusStyle, LV_OPA_0);
+    lv_style_set_bg_color(&StatusStyle, lv_color_hex(0x202020));
+    lv_style_set_radius(&StatusStyle, 0);
+
+    lv_style_init(&TitleStyle);
+    lv_style_set_text_color(&TitleStyle, lv_color_hex(0x03A7DE));
+
+    lv_style_init(&buttonStyle);
+    lv_style_set_bg_color(&buttonStyle, lv_color_hex(0x393939));
+    lv_style_set_radius(&buttonStyle, 4);
+
+    lv_style_init(&statePageStyle);
+    lv_style_set_bg_color(&statePageStyle, lv_color_hex(0x16272C));
+    lv_style_set_border_opa(&statePageStyle, LV_OPA_0);
+    lv_style_set_radius(&statePageStyle, 4);
+
+    // Create and configure status bar
+    StatusBar = lv_obj_create(lv_scr_act());
+    lv_obj_set_size(StatusBar, 800, 40);
+    lv_obj_align(StatusBar, LV_ALIGN_TOP_MID, 0, 00);
+    lv_obj_clear_flag(StatusBar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_style(StatusBar, &StatusStyle, 0);
+
+    lb_patient_data = lv_label_create(StatusBar);
+    lv_obj_align(lb_patient_data, LV_ALIGN_LEFT_MID, 5, 0);
+    //lv_label_set_size(lb_patient_data, 20);
+    lv_label_set_text(lb_patient_data, "");
+
+    ic_dateTime = lv_label_create(StatusBar);
+    lv_obj_align(ic_dateTime, LV_ALIGN_CENTER, 10, 0);
+    //lv_label_set_size(ic_dateTime, 20);
+    lv_label_set_text(ic_dateTime, ICON_CLOCK "" );
+
+    ic_silent = lv_label_create(StatusBar);
+    lv_obj_align(ic_silent, LV_ALIGN_RIGHT_MID, -50, 0);
+    //lv_label_set_size(ic_silent, 24);
+    lv_label_set_text(ic_silent, ICON_BELL);
+
+    ic_battery = lv_label_create(StatusBar);
+    lv_obj_align(ic_battery, LV_ALIGN_RIGHT_MID, -5, 0);
+    //lv_label_set_size(ic_battery, 30);
+    lv_label_set_text(ic_battery, ICON_BAT2);
+
+
+    // Initialize Splash Screen
+    SplashInit();
+    PowerInit();
+    appTimer = lv_timer_create(appTask, 1000, NULL);
+}
+
+
+void silent()
+{
+	if(mdcap.monitor.silent == true)
+	{
+		mdcap.monitor.silent = false;
+		lv_label_set_text(ic_silent, ICON_BELL);
+	}
+	else
+	{
+		mdcap.monitor.silent = true;
+		lv_label_set_text(ic_silent, ICON_BELL_OFF_EMPTY);
+	}
+}
+
+
+void PowerDown()
+{
+	//lv_timer_pause(appTimer);
+    // TODO
+}
+
+void updateDateTime()
+{
+    // TODO
+}
+
+extern "C"
+{
+/**
+ * @brief  The application entry point.
+ * @retval int
+ */
+void main_app(void)
+{
+	mdcap.powerOn = true;
+
+    appInit();
+
+#ifndef QT_SIM
+    HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
+    TIM15->CCR1 = 400;
+    TIM3->CCR2 = 200;
+    Spo2Sensor.start();
+    EtCO2Sensor.start();
+    initPowerManager();
+#endif
+}
+}
+
+
+void beep(bool en)
+{
+#ifndef QT_SIM
+    if(en)
+    {
+        HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);
+    }
+    else {
+        HAL_TIM_PWM_Stop(&htim3, TIM_CHANNEL_2);
+    }
+#endif
+}

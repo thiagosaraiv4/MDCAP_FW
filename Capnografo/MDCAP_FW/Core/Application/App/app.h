@@ -1,0 +1,402 @@
+/**
+ * @file app.h
+ * @brief Header file for the main application module.
+ *
+ * This header file provides declarations for the main application functionalities
+ * using LVGL (Light and Versatile Graphics Library).
+ *
+ * @date 2024-04-21
+ * @author Samuel Almeida
+ */
+
+#ifndef APP_H
+#define APP_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <lvgl.h>
+#include <time.h>
+#include <main.h>
+
+#define ICON_MUSIC  			"ý"
+#define ICON_FLASH  			"þ"
+#define ICON_MINUS_CIRCLED  	"ÿ"
+#define ICON_OK_CIRCLED  		"Ā"
+#define ICON_USER  				"ā"
+#define ICON_LOCK_OPEN  		"Ă"
+#define ICON_LOCK  				"ă"
+#define ICON_HOME  				"Ą"
+#define ICON_CLOCK  			"ą"
+#define ICON_CALENDAR  			"Ć"
+#define ICON_ZOOM_IN  			"ć"
+#define ICON_ZOOM_OUT  			"Ĉ"
+#define ICON_GLOBE  			"ĉ"
+#define ICON_ADJUST  			"Ċ"
+#define ICON_BAT1  				"ċ"
+#define ICON_BAT2  				"Č"
+#define ICON_BAT3  				"č"
+#define ICON_BAT_CHARGE  		"Ď"
+#define ICON_BAT4  				"ď"
+#define ICON_DOWN_OPEN  		"Đ"
+#define ICON_BLOCK  			"đ"
+#define ICON_CANCEL_ALT_FILLED  "Ē"
+#define ICON_ATTENTION  		"ē"
+#define ICON_BELL  				"Ĕ"
+#define ICON_COG  				"ĕ"
+#define ICON_WRENCH  			"Ė"
+#define ICON_BLOCK_1  			"ė"
+#define ICON_RIGHT_BIG  		"Ę"
+#define ICON_PLUS_CIRCLED  		"ę"
+#define ICON_CANCEL_CIRCLED  	"Ě"
+#define ICON_HEART_EMPTY  		"ě"
+#define ICON_WARNING_EMPTY  	"Ĝ"
+#define ICON_LEFT_BIG  			"ĝ"
+#define ICON_UP_BIG  			"Ğ"
+#define ICON_DOWN_BIG  			"ğ"
+#define ICON_LEFT_OPEN  		"Ġ"
+#define ICON_RIGHT_OPEN  		"ġ"
+#define ICON_UP_OPEN  			"Ģ"
+#define ICON_OK  				"ģ"
+#define ICON_LEVEL_UP  			"Ĥ"
+#define ICON_LUNG  				"ĥ"
+#define ICON_KEYBOARD			"Ħ"
+#define ICON_ELLIPSIS_VERT		"ħ"
+#define ICON_SLIDERS			"Ĩ"
+#define ICON_WIFI				"ĩ"
+#define ICON_BELL_OFF_EMPTY		"Ī"
+#define ICON_TRASH				"ī"
+#define ICON_HEARTBEAT			"Ĭ"
+#define ICON_VENUS				"ĭ"
+#define ICON_MARS				"Į"
+#define ICON_BLUETOOTH			"į"
+#define ICON_ADDRESS_CARD		"İ"
+
+#define STR_PATIENT_NAME_SIZE   64
+
+/**
+ * @brief Weak attribute definition.
+ *
+ * This attribute is used to define weakly linked functions.
+ */
+#ifndef __WEAK
+#define __WEAK __attribute__((weak))
+#endif
+
+#define IDIOM mdcap.settings.general.idiom
+
+/**
+ * @brief Enumeration for sensor types.
+ */
+typedef enum
+{
+    EtCO2, /**< End-tidal CO2 sensor. */
+    SpO2,  /**< Oxygen saturation sensor. */
+    FR,    /**< Respiratory rate sensor. */
+    PR,    /**< Pulse rate sensor. */
+    REE,   /**< Resting Energy Expenditure (calorimetry). */
+    RQ,    /**< Respiratory Quotient (calorimetry). */
+    VO2,   /**< Oxygen consumption (calorimetry). */
+    VCO2,  /**< CO2 production (calorimetry). */
+    FiO2,  /**< Fraction of inspired O2 (calorimetry). */
+    FeO2,  /**< Fraction of expired O2 (calorimetry). */
+    FeCO2, /**< Fraction of expired CO2 (calorimetry). */
+    _VAR_NUM_ /**< Number of sensor types. */
+} sensor_t;
+
+/**
+ * @brief Enum representing patient gender.
+ */
+typedef enum
+{
+    UNKNOW, /**< Unknown gender */
+    MALE,   /**< Male gender */
+    FEMALE  /**< Female gender */
+} patientGender_t;
+
+/**
+ * @brief Enum representing system languages.
+ */
+typedef enum
+{
+    PORTUGUESE, /**< Portuguese language */
+    ENGLISH,    /**< English language */
+    SPANISH,    /**< Spanish language */
+    __NUM_LANG__ /**< Number of languages */
+} systemLang_t;
+
+/**
+ * @brief Enum representing date formats.
+ */
+typedef enum
+{
+    DD_MM_AAAA, /**< Day-Month-Year format */
+    AAAA_MM_DD, /**< Year-Month-Day format */
+    AAAA_DD_MM, /**< Year-Day-Month format */
+    __NUM_DATA_F__ /**< Number of date formats */
+} dateFormat_t;
+
+/**
+ * @brief Enum representing hour formats.
+ */
+typedef enum
+{
+    HH_12, /**< 12-hour format */
+    HH_24, /**< 24-hour format */
+    __NUM_HOUR_F__ /**< Number of hour formats */
+} hourFormat_t;
+
+/**
+ * @brief Default alarm configuration values for each sensor.
+ */
+#define DEFAULT_MIN_ENABLE false
+#define DEFAULT_MAX_ENABLE true
+#define DEFAULT_MIN_THRESHOLD 0
+#define DEFAULT_MAX_THRESHOLD 120
+
+/**
+ * @brief Padrão de alarme para as variáveis de calorimetria (REE, RQ, VO2, VCO2, FiO2,
+ *        FeO2, FeCO2).
+ *
+ * Estas variáveis ficam com o alarme DESATIVADO de fábrica. O limiar genérico de 120 do
+ * DEFAULT_MAX_THRESHOLD não faz sentido nas suas unidades — REE normal ronda os
+ * 1800 Kcal/d e VO2 os 250 mL/min, ou seja, um paciente saudável dispararia alarme
+ * permanente. Além disso o ecrã de ajuste de alarmes (setAlarms.c) ainda só expõe
+ * EtCO2/SpO2/FR/PR, portanto não haveria forma de os desligar pela interface.
+ */
+#define DEFAULT_CAL_MIN_ENABLE false
+#define DEFAULT_CAL_MAX_ENABLE false
+
+// General settings
+#define DEFAULT_IDIOM       PORTUGUESE
+#define DEFAULT_DATE_FORMAT DD_MM_AAAA
+#define DEFAULT_HOUR_FORMAT HH_24
+#define DEFAULT_VOLUME 50
+#define DEFAULT_BACKLIGHT 70
+#define DEFAULT_SILENT_MODE false
+
+// SpO2 sensor settings
+#define DEFAULT_SPO2_RANGE 150
+#define DEFAULT_SPO2_TEND 50
+#define DEFAULT_PR_RANGE 80
+#define DEFAULT_SPO2_CHART_SPEED 6.3f
+
+// CO2 sensor settings
+#define DEFAULT_CO2_RANGE 150
+#define DEFAULT_CO2_TEND 50
+#define DEFAULT_FR_RANGE 80
+#define DEFAULT_CO2_CHART_SPEED 6.3f
+
+
+/**
+ * @brief Structure representing a MDCAP system.
+ */
+typedef struct
+{
+    /**
+     * @brief Structure containing sensor data.
+     */
+    struct
+    {
+    	uint16_t EtCo2; /**< End-tidal CO2 concentration. */
+    	uint16_t Spo2;  /**< Oxygen saturation (SpO2). */
+    	uint16_t EtCo2Wave; /**< End-tidal CO2 wave data. */
+    	uint16_t Spo2Wave;  /**< Oxygen saturation (SpO2) wave data. */
+    	uint16_t FR;    /**< Respiratory rate. */
+    	uint16_t PR;    /**< Pulse rate (Heart rate). */
+    	float REE;      /**< Resting Energy Expenditure (Kcal/d). */
+    	float RQ;       /**< Respiratory Quotient (dimensionless). */
+    	float VO2;      /**< O2 consumption (mL/min). */
+    	float VCO2;     /**< CO2 production (mL/min). */
+    	uint16_t VO2Wave;  /**< VO2 wave data, for dual-series chart. */
+    	uint16_t VCO2Wave; /**< VCO2 wave data, for dual-series chart. */
+    	float FiO2;     /**< Fraction of inspired O2 (%). */
+    	float FeO2;     /**< Fraction of expired O2 (%). */
+    	float FeCO2;    /**< Fraction of expired CO2 (%). */
+    } sensorData;
+
+    /**
+     * @brief Structure containing system settings.
+     */
+    struct
+    {
+        /**
+         * @brief Structure containing configurable alarms.
+         */
+        struct
+        {
+            bool minEnable; /**< Enable minimum threshold for EtCO2 alarm. */
+            bool maxEnable; /**< Enable maximum threshold for EtCO2 alarm. */
+            int16_t min;    /**< Minimum threshold for EtCO2 alarm. */
+            int16_t max;    /**< Maximum threshold for EtCO2 alarm. */
+        } Alarms[_VAR_NUM_];
+
+        /**
+         * @brief Structure containing general settings.
+         */
+        struct
+        {
+            systemLang_t idiom;     /**< Language of the system. */
+            dateFormat_t dateFormat; /**< Format of the data. */
+            hourFormat_t hourFormat; /**< Format of the time. */
+            uint8_t volume;         /**< Volume level of the system. */
+            uint8_t backLigth;      /**< Backlight level of the display. */
+        } general;
+
+        /**
+         * @brief Structure containing SpO2 sensor settings.
+         */
+        struct
+        {
+            uint8_t SpO2Range;     /**< Range of SpO2 values. */
+            uint8_t SpO2Tend;      /**< Tendencies of SpO2 values. */
+            uint8_t prRange;       /**< Range of pulse rate values. */
+            float chartSpeed;      /**< Speed of the chart display. */
+        } sensorSpO2;
+
+        /**
+         * @brief Structure containing CO2 sensor settings.
+         */
+        struct
+        {
+            uint8_t CO2Range;      /**< Range of CO2 values. */
+            uint8_t CO2Tend;       /**< Tendencies of CO2 values. */
+            uint8_t frRange;       /**< Range of respiratory rate values. */
+            float chartSpeed;      /**< Speed of the chart display. */
+        } sensorCO2;
+    } settings;
+
+    struct
+    {
+        bool iginoreOnlyThis;
+        bool iginoreNextOccurrence;
+        bool iginore5Minutes;
+        bool iginore30Minutes;
+
+        uint32_t iginore5MinutesTimeOut;
+        uint32_t iginore30MinutesTimeOut;
+
+        bool silent;            /**< Silent mode flag. */
+    }monitor;
+
+    /**
+     * @brief Structure containing patient information.
+     */
+    struct
+    {
+        char name[50];           /**< Patient's name. */
+        char dateOfBirth[20];    /**< Date of birth of the patient. */
+        patientGender_t gender;  /**< Gender of the patient. */
+    } patient;
+
+    /**
+     * @brief Structure containing battery information.
+     *
+     * Read battery stats from the BQ27441-G1A
+     */
+    struct
+    {
+        unsigned int soc;        /**< Read state-of-charge (%). */
+        unsigned int volts;      /**< Read battery voltage (mV). */
+        int current;             /**< Read average current (mA). */
+        unsigned int fullCapacity; /**< Read full capacity (mAh). */
+        unsigned int capacity;   /**< Read remaining capacity (mAh). */
+        int power;               /**< Read average power draw (mW). */
+        int health;              /**< Read state-of-health (%). */
+        bool Charging;           /**< Charging status flag. */
+    } batt;
+
+    bool powerOn;
+
+    time_t time;                 /**< Current system time. */
+} system_t;
+
+
+/**
+ * @brief Array of strings representing system languages.
+ *
+ * This type defines an array of constant character pointers (strings)
+ * for each language supported by the system.
+ */
+typedef const char* strLang_t[__NUM_LANG__];
+
+/**
+ * @brief External input device for keypad.
+ */
+extern lv_indev_t * indev_keypad;
+
+/**
+ * @brief LVGL object representing the status bar.
+ */
+extern lv_obj_t * StatusBar;
+
+/**
+ * @brief LVGL style for the title.
+ */
+extern lv_style_t TitleStyle;
+
+/**
+ * @brief LVGL style for the main page.
+ */
+extern lv_style_t mainPageStyle;
+
+/**
+ * @brief LVGL style for the state page.
+ */
+extern lv_style_t statePageStyle;
+
+/**
+ * @brief LVGL style for buttons.
+ */
+extern lv_style_t buttonStyle;
+
+/**
+ * @brief LVGL object representing the patient data label.
+ */
+extern lv_obj_t * lb_patient_data;
+
+/**
+ * @brief System structure representing the application state.
+ */
+extern system_t mdcap;
+
+
+extern const lv_font_t ubuntu_60;
+extern const lv_font_t ubuntu_16; /**< TrueType, size 52 (nome legado). Tem '.', ao contrário de Monitor_val. */
+extern const lv_font_t Monitor_val;
+extern const lv_font_t lv_font_tt;
+extern const lv_font_t lv_font_tt_12;
+extern const lv_font_t lv_font_tt_16;
+
+/**
+ * @brief Initialize the application.
+ *
+ * This function sets up the application, initializing all necessary components
+ * and preparing the system for execution.
+ */
+void appInit();
+
+void updateDateTime();
+
+void displayInit();
+
+void initPowerManager();
+
+void BatteryStats();
+
+void main_app();
+
+void PowerInit();
+void PowerDown();
+void silent();
+void powerOn();
+void powerOff();
+
+void beep(bool en);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // APP_H

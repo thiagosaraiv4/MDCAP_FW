@@ -1,0 +1,113 @@
+===============================================================================
+HISTÓRICO DE ALTERAÇÕES DO CÓDIGO - PROJETO CAPNÓGRAFO / HANDMET HOSPITAL
+===============================================================================
+
+[DATA: 31/07/2026]
+-------------------------------------------------------------------------------
+1. ATUALIZAÇÃO DA TELA DE SPLASH (LOADING) E BOAS-VINDAS
+-------------------------------------------------------------------------------
+- Arquivos Modificados:
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/splash.c (Linhas ~87-93)
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/home.c   (Linhas ~72-74)
+- Descrição da Mudança:
+  * Em splash.c, a imagem do logo original MDCap (&Logo) foi substituída por um
+    label de texto estilizado "HANDMET HOSPITAL" utilizando a fonte TrueType
+    principal (lv_font_tt) na cor branca, centralizada acima da barra de carregamento.
+  * Em home.c, as strings de mensagem de boas-vindas (langHome[WELCOME]) foram
+    atualizadas para "Bem vindo ao Handmet Hospital" (e correspondentes em EN/ES).
+
+- Código Alterado (splash.c):
+  // Create and set up the title text display ("HANDMET HOSPITAL")
+  mdcapLogo = lv_label_create(wd_splashPage);
+  lv_label_set_text(mdcapLogo, "HANDMET HOSPITAL");
+  lv_obj_set_style_text_font(mdcapLogo, &lv_font_tt, 0);
+  lv_obj_set_style_text_color(mdcapLogo, lv_color_white(), 0);
+  lv_obj_align(mdcapLogo, LV_ALIGN_CENTER, 0, -20);
+
+
+[DATA: 31/07/2026]
+-------------------------------------------------------------------------------
+2. DESATIVAÇÃO (COMENTADA) DAS 6 PRIMEIRAS TELAS DE MONITORAMENTO
+-------------------------------------------------------------------------------
+- Arquivos Modificados:
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/monitor.h (Linhas ~23-28)
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/monitor.c (Linhas ~378-465, ~1020-1048)
+- Descrição da Mudança:
+  * As abas TAB_1 a TAB_6 (telas de monitoramento básico de EtCO2, SpO2, FR, PR)
+    foram comentadas no enum de monitor.h e nas funções monitorInit(), chartTaskSpO2()
+    e chartTaskEtCO2() em monitor.c.
+  * O firmware passa a compilar e exibir exclusivamente as 6 telas de calorimetria
+    (TAB_7 a TAB_12), reduzindo em 50% o consumo de RAM da matriz cardTab.
+  * O código original de TAB_1..TAB_6 permanece preservado como comentário (/* ... */
+    e //) para fácil reativação se necessário.
+
+- Código Alterado (monitor.h):
+  enum
+  {
+  //  TAB_1,
+  //  TAB_2,
+  //  TAB_3,
+  //  TAB_4,
+  //  TAB_5,
+  //  TAB_6,
+      TAB_7, /**< Calorimetria - Visualização Numérica */
+      TAB_8, /**< Calorimetria - Visualização Gráfica (tempo real) */
+      TAB_9, /**< Calorimetria - Tendências (longa duração, 24h) */
+      TAB_10, /**< Calorimetria - Curto prazo (10s/ponto, últimos 30min) */
+      TAB_11, /**< Estilo Q-NRG "Actual": 2 gráficos à esquerda + grade 2x4 à direita */
+      TAB_12, /**< Estilo Q-NRG compacto: 1 gráfico alto + grade 3 colunas */
+      _NUM_TAB_
+  };
+
+
+[DATA: 31/07/2026]
+-------------------------------------------------------------------------------
+3. CORREÇÃO DE BUG: REDIMENSIONAMENTO E TRONCAMENTO DE LABELS NO LVGL
+-------------------------------------------------------------------------------
+- Arquivos Modificados:
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/monitor.c (Linhas ~816-845)
+- Descrição da Mudança:
+  * Correção de bug onde números de 4 dígitos (ex: "1737" em REE) apareciam cortados
+    ("1" + fatia) após saírem do valor inicial "0".
+  * O updateSensorValue() usava lv_obj_invalidate() que apenas invalidava a área,
+    mantendo a caixa delimitadora antiga. Foi trocado por lv_label_set_text_static(),
+    que chama lv_label_refr_text() internamente e recalculou o tamanho do texto.
+  * Adicionada atualização para todas as abas (_NUM_TAB_) para evitar corte ao trocar de aba.
+
+- Código Alterado (monitor.c):
+  void updateSensorValue(sensor_t sensor, float value)
+  {
+      if(cardParams[sensor].value.value != value)
+      {
+          char *str = cardParams[sensor].value.strValue;
+          cardParams[sensor].value.value = value;
+
+          if(cardParams[sensor].value.decimals == 0)
+              sprintf(str, "%d", (int)value);
+          else
+              sprintf(str, "%.*f", cardParams[sensor].value.decimals, value);
+
+          for(uint8_t t = 0; t < _NUM_TAB_; t++)
+          {
+              if(cardTab[sensor][t].value != NULL)
+                  lv_label_set_text_static(cardTab[sensor][t].value, str);
+          }
+      }
+  }
+
+
+[DATA: 31/07/2026]
+-------------------------------------------------------------------------------
+4. AJUSTE DE FONTE E LARGURA DOS CARDS DE CALORIMETRIA
+-------------------------------------------------------------------------------
+- Arquivos Modificados:
+  * Capnografo/MDCAP_FW/Core/Application/App/gui/monitor.c (Linhas ~304-323)
+- Descrição da Mudança:
+  * A fonte Monitor_val monoespaçada possui adv_w = 722/16 = 45.1px por dígito, fazendo
+    um número "1737" ocupar 180px (maior que o card de 152px).
+  * Foi implementada a seleção dinâmica de fonte via cardValueFont(): parâmetros de
+    calorimetria (REE, RQ, VO2, VCO2, FiO2, FeO2, FeCO2) passaram a usar a fonte
+    TrueType proporcional (Ubuntu-Regular.ttf, ubuntu_16), onde "1737" ocupa ~116px.
+  * Parâmetros de no máximo 3 dígitos (EtCO2, SpO2, FR, PR) permanecem na fonte Monitor_val.
+
+===============================================================================

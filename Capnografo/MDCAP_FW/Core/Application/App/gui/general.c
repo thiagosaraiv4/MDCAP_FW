@@ -1,0 +1,389 @@
+/**
+ * @file screenGeneral.c
+ * @brief Implementation file for Screen General module.
+ *
+ * This file provides the implementation for initializing and managing
+ * the Screen General functionalities using LVGL (Light and Versatile Graphics Library).
+ *
+ * @date 2024-04-21
+ * @author Samuel Almeida
+ */
+
+#include "app.h"
+#include "home.h"
+#include "monitor.h"
+#include "newPatient.h"
+#include "setAlarms.h"
+#include "settings.h"
+#include "general.h"
+#include "EtCO2.h"
+#include "SpO2.h"
+#include "EtCO2.h"
+#include "menu.h"
+#include "setAlarms.h"
+
+lv_obj_t *wd_general;
+static lv_obj_t *lb_title;
+static lv_obj_t *cb_idiom;
+static lv_obj_t *cb_dateFormat;
+static lv_obj_t *cb_HourFormat;
+static lv_obj_t *lb_idiom;
+static lv_obj_t *lb_dateFormat;
+static lv_obj_t *lb_HourFormat;
+
+static lv_obj_t *wd_Hour;
+static lv_obj_t *lb_hour;
+static lv_obj_t *lb_min;
+static lv_obj_t *lb_sec;
+static lv_obj_t *rl_hour;
+static lv_obj_t *rl_min;
+static lv_obj_t *rl_sec;
+
+static lv_obj_t *wd_date;
+static lv_obj_t *lb_year;
+static lv_obj_t *lb_day;
+static lv_obj_t *lb_month;
+static lv_obj_t *rl_month;
+static lv_obj_t *rl_year;
+static lv_obj_t *rl_day;
+
+static lv_obj_t *bt_back;
+static lv_obj_t *lb_back;
+
+static lv_group_t * generalPageGroup;
+
+static void event_handler(lv_event_t * e);
+
+const char * cstr_day = "01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
+                        "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20"
+                        "\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31";
+const char * cstr_hour= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
+                        "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
+const char * cstr_year= "2024\n2025\n2026\n2027\n2028\n2029\n2030\n2031"
+                        "\n2032\n2033\n2034\n2035\n2036\n2037\n2038\n2039\n2040";
+const char * cstr_min= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
+                       "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20"
+                       "\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30"
+                       "\n31\n32\n33\n34\n35\n36\n37\n38\n39\n40"
+                       "\n41\n42\n43\n44\n45\n46\n47\n48\n49\n50"
+                       "\n51\n52\n53\n54\n55\n56\n57\n58\n59";
+
+/**
+ * @brief Enumeration for language keys used in translation.
+ */
+enum LangKeys
+{
+    GENERAL,         /**< General label. */
+    LANGUAGE_CB,     /**< Language dropdown options. */
+    LANGUAGE_LB,     /**< Language label. */
+    HOUR_FORMAT_CB,  /**< Hour format dropdown options. */
+    HOUR_FORMAT_LB,  /**< Hour format label. */
+    DATE_FORMAT_LB,  /**< Date format label. */
+    HOUR,            /**< Hour label. */
+    MINUTE,          /**< Minute label. */
+    SECOND,          /**< Second label. */
+    DAY,             /**< Day label. */
+    MONTH,           /**< Month label. */
+    YEAR,            /**< Year label. */
+    BACK,            /**< Back label. */
+    MONTH_RL         /**< Month roller options. */
+};
+
+/**
+ * @brief Macro for translating a language key.
+ *
+ * @param ID The language key to translate.
+ * @return Translated string according to the current language.
+ */
+#define TR(ID) langGeneral[ID][IDIOM]
+
+/**
+ * @brief Array of structures holding language translations.
+ */
+const strLang_t langGeneral[] = {
+    {"Geral", "General", "General"}, // GENERAL
+    {"Português\nInglês\nEspanhol", "Portuguese\nEnglish\nSpanish", "Portugués\nInglés\nEspañol"}, // LANGUAGE_CB
+    {"Idioma", "Language", "Idioma"}, // LANGUAGE_LB
+    {"12 horas\n24 horas", "12-hour\n24-hour", "12 horas\n24 horas"}, // HOUR_FORMAT_CB
+    {"Formato de hora:", "Time format:", "Formato de hora:"}, // HOUR_FORMAT_LB
+    {"Formato de data:", "Date format:", "Formato de data:"}, // DATE_FORMAT_LB
+    {"Hora", "Hour", "Hora"}, // HOUR
+    {"Minuto", "Minute", "Minuto"}, // MINUTE
+    {"Segundo", "Second", "Segundo"}, // SECOND
+    {"Dia", "Day", "Día"}, // DAY
+    {"Mês", "Month", "Mes"}, // MONTH
+    {"Ano", "Year", "Año"}, // YEAR
+    {"Voltar", "Back", "volver"},    // BACK
+    {"Janeiro\nFevereiro\nMarço\nAbril\nMaio\nJunho\nJulho\nAgosto\nSetembro\nOutubro\nNovembro\nDezembro",
+     "January\nFebruary\nMarch\nApril\nMay\nJune\nJuly\nAugust\nSeptember\nOctober\nNovember\nDecember",
+     "Enero\nFebrero\nMarzo\nAbril\nMayo\nJunio\nJulio\nAgosto\nSeptiembre\nOctubre\nNoviembre\nDiciembre"} // MONTH_RL
+};
+
+static void generalTranslateWidgets();
+
+/**
+ * @brief Initializes the general settings screen.
+ *
+ * This function sets up various UI elements and their properties for displaying
+ * and configuring general settings.
+ */
+void screenGeneralInit()
+{
+    wd_general = lv_obj_create(lv_scr_act());
+    lv_obj_set_size(wd_general, 800, 440);
+    lv_obj_align(wd_general, LV_ALIGN_CENTER, 0, 20);
+    lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN); // Initially hide the screen
+    lv_obj_add_style(wd_general, &mainPageStyle, 0); // Apply main page style
+
+    lb_title = lv_label_create(wd_general);
+    lv_label_set_text(lb_title, TR(GENERAL));
+    //lv_label_set_size(lb_title, 40);
+    lv_obj_set_pos(lb_title, 32, -5); // Position the title label
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt, 0);
+    lv_obj_add_style(lb_title, &TitleStyle, 0);
+
+    cb_idiom = lv_dropdown_create(wd_general);
+    lv_dropdown_set_options(cb_idiom, TR(LANGUAGE_CB));
+    lv_obj_set_pos(cb_idiom,  32, 80);
+    lv_obj_set_size(cb_idiom, 232, 46); // Position and size the language dropdown
+
+    lb_idiom = lv_label_create(wd_general);
+    lv_obj_align_to(lb_idiom, cb_idiom, LV_ALIGN_OUT_TOP_LEFT, 0, -5);
+    lv_label_set_text(lb_idiom, TR(LANGUAGE_LB)); // Position and label the language label
+    lv_obj_add_event_cb(cb_idiom, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    cb_dateFormat = lv_dropdown_create(wd_general);
+    lv_dropdown_set_options(cb_dateFormat,
+                            "dd/mm/aaaa\n"
+                            "aaaa/mm/dd\n"
+                            "aaaa/dd/mm"
+                            );
+    lv_obj_set_pos(cb_dateFormat,  32, 170);
+    lv_obj_set_size(cb_dateFormat, 232, 46); // Position and size the date format dropdown
+    lv_obj_add_event_cb(cb_dateFormat, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_dateFormat = lv_label_create(wd_general);
+    lv_obj_align_to(lb_dateFormat, cb_dateFormat, LV_ALIGN_OUT_TOP_LEFT, 0, -5);
+    lv_label_set_text(lb_dateFormat, TR(DATE_FORMAT_LB)); // Position and label the date format label
+
+    cb_HourFormat = lv_dropdown_create(wd_general);
+    lv_dropdown_set_options(cb_HourFormat, TR(HOUR_FORMAT_CB));
+    lv_obj_set_pos(cb_HourFormat,  32, 260);
+    lv_obj_set_size(cb_HourFormat, 232, 46); // Position and size the hour format dropdown
+    lv_obj_add_event_cb(cb_HourFormat, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_HourFormat = lv_label_create(wd_general);
+    lv_obj_align_to(lb_HourFormat, cb_HourFormat, LV_ALIGN_OUT_TOP_LEFT, 0, -5);
+    lv_label_set_text(lb_HourFormat, TR(HOUR_FORMAT_LB)); // Position and label the hour format label
+
+    wd_Hour = lv_obj_create(wd_general);
+    lv_obj_set_size(wd_Hour, 390, 194);
+    lv_obj_align(wd_Hour, LV_ALIGN_TOP_RIGHT, -50, 0);
+    lv_obj_clear_flag(wd_Hour, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(wd_Hour, LV_OPA_0, 0); // Configure hour widget properties
+
+    rl_hour = lv_roller_create(wd_Hour);
+    lv_roller_set_options(rl_hour, cstr_hour, LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_hour, 3);
+    lv_obj_set_pos(rl_hour, 0, 20);
+    lv_obj_set_size(rl_hour, 100, 140); // Configure hour roller properties
+    lv_obj_add_event_cb(rl_hour, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_hour = lv_label_create(wd_Hour);
+    lv_obj_align_to(lb_hour, rl_hour, LV_ALIGN_OUT_TOP_MID, -2, -5);
+    lv_label_set_text(lb_hour, TR(HOUR)); // Position and label the hour label
+
+    rl_min = lv_roller_create(wd_Hour);
+    lv_roller_set_options(rl_min, cstr_min, LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_min, 3);
+    lv_obj_set_pos(rl_min,  120, 20);
+    lv_obj_set_size(rl_min, 100, 140); // Configure minute roller properties
+    lv_obj_add_event_cb(rl_min, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_min = lv_label_create(wd_Hour);
+    lv_obj_align_to(lb_min, rl_min, LV_ALIGN_OUT_TOP_MID, -12, -5);
+    lv_label_set_text(lb_min, TR(MINUTE)); // Position and label the minute label
+
+    rl_sec = lv_roller_create(wd_Hour);
+    lv_roller_set_options(rl_sec, cstr_min, LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_sec, 3);
+    lv_obj_set_pos(rl_sec, 240, 20);
+    lv_obj_set_size(rl_sec, 100, 140); // Configure second roller properties
+    lv_obj_add_event_cb(rl_sec, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_sec = lv_label_create(wd_Hour);
+    lv_obj_align_to(lb_sec, rl_sec, LV_ALIGN_OUT_TOP_MID, -16, -5);
+    lv_label_set_text(lb_sec, TR(SECOND)); // Position and label the second label
+
+    wd_date = lv_obj_create(wd_general);
+    lv_obj_set_size(wd_date, 390, 190);
+    lv_obj_align(wd_date, LV_ALIGN_TOP_RIGHT, -50, 200);
+    lv_obj_clear_flag(wd_date, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_opa(wd_date, LV_OPA_0, 0); // Configure date widget properties
+
+    rl_day = lv_roller_create(wd_date);
+    lv_roller_set_options(rl_day, cstr_day, LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_day, 3);
+    lv_obj_set_pos(rl_day, 0, 20);
+    lv_obj_set_size(rl_day, 100, 140); // Configure day roller properties
+    lv_obj_add_event_cb(rl_day, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_day = lv_label_create(wd_date);
+    lv_obj_align_to(lb_day, rl_day, LV_ALIGN_OUT_TOP_MID, 0, -5);
+    lv_label_set_text(lb_day, TR(DAY)); // Position and label the day label
+
+    rl_month = lv_roller_create(wd_date);
+    lv_roller_set_options(rl_month, TR(MONTH_RL), LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_month, 3);
+    lv_obj_set_pos(rl_month,  120, 20);
+    lv_obj_set_size(rl_month, 100, 140); // Configure month roller properties
+    lv_obj_add_event_cb(rl_month, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_month = lv_label_create(wd_date);
+    lv_obj_align_to(lb_month, rl_month, LV_ALIGN_OUT_TOP_MID, 0, -5);
+    lv_label_set_text(lb_month, TR(MONTH)); // Position and label the month label
+
+    rl_year = lv_roller_create(wd_date);
+    lv_roller_set_options(rl_year, cstr_year, LV_ROLLER_MODE_NORMAL);
+    lv_roller_set_visible_row_count(rl_year, 3);
+    lv_obj_set_pos(rl_year, 240, 20);
+    lv_obj_set_size(rl_year, 100, 140); // Configure year roller properties
+    lv_obj_add_event_cb(rl_year, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
+
+    lb_year = lv_label_create(wd_date);
+    lv_obj_align_to(lb_year, rl_year, LV_ALIGN_OUT_TOP_MID, 0, -5);
+    lv_label_set_text(lb_year, TR(YEAR)); // Position and label the year label
+
+    bt_back = lv_btn_create(wd_general);
+    lv_obj_set_size(bt_back, 120, 38);
+    lv_obj_set_pos(bt_back, 32, 350);
+    lv_obj_add_style(bt_back, &buttonStyle, 0); // Configure back button style
+    lv_obj_add_event_cb(bt_back, event_handler, LV_EVENT_RELEASED, NULL); // Set event handler for back button
+
+    lb_back = lv_label_create(bt_back);
+    lv_obj_align(lb_back, LV_ALIGN_CENTER, 0, 0);
+    lv_label_set_text(lb_back, TR(BACK)); // Position and label the back button
+
+    generalPageGroup = lv_group_create();
+    // Add objects to the group for navigation
+    lv_group_add_obj(generalPageGroup, cb_idiom);
+    lv_group_add_obj(generalPageGroup, cb_dateFormat);
+    lv_group_add_obj(generalPageGroup, cb_HourFormat);
+    lv_group_add_obj(generalPageGroup, rl_hour);
+    lv_group_add_obj(generalPageGroup, rl_min);
+    lv_group_add_obj(generalPageGroup, rl_sec);
+    lv_group_add_obj(generalPageGroup, rl_day);
+    lv_group_add_obj(generalPageGroup, rl_month);
+    lv_group_add_obj(generalPageGroup, rl_year);
+}
+
+/**
+ * @brief Event handler for handling events from user interface elements.
+ *
+ * This function handles events triggered by user interaction with various UI elements,
+ * such as buttons and dropdowns, on the general settings screen.
+ *
+ * @param e Pointer to the event structure containing information about the event.
+ */
+void event_handler(lv_event_t *e)
+{
+    //lv_event_code_t code = lv_event_get_code(e); // Unused code variable
+    lv_obj_t *obj = lv_event_get_target(e); // Get the object that triggered the event
+
+    if (obj == bt_back)
+    {
+        // Hide the general settings window
+        lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
+
+        // Load the settings screen
+        loadSettingsScreen();
+    }
+    else if (obj == cb_idiom)
+    {
+        // Language dropdown selected
+        if (lv_dropdown_get_selected(cb_idiom) != mdcap.settings.general.idiom)
+        {
+            // Update selected language in settings
+            mdcap.settings.general.idiom = lv_dropdown_get_selected(cb_idiom);
+
+            // Update widgets' text with new language
+            EtCO2translateWidgets();
+            generalTranslateWidgets();
+            homeTranslateWidgets();
+            menuTranslateWidgets();
+            monitorTranslateWidgets();
+            newPatientTranslateWidgets();
+            setAlarmsTranslateWidgets();
+            settingsTranslateWidgets();
+            SpO2translateWidgets();
+        }
+    }
+    else if (obj == cb_HourFormat)
+    {
+        // Hour format dropdown selected
+        mdcap.settings.general.hourFormat = (hourFormat_t)lv_dropdown_get_selected(cb_HourFormat);
+    }
+    else if (obj == cb_dateFormat)
+    {
+        // Date format dropdown selected
+        mdcap.settings.general.dateFormat = (dateFormat_t)lv_dropdown_get_selected(cb_dateFormat);
+    }
+    else if (obj == rl_hour || obj == rl_min || obj == rl_sec || obj == rl_month || obj == rl_year || obj == rl_day)
+    {
+        // One of the rollers for time or date was changed
+
+        // Update mdcap.time based on the current values of the rollers
+        struct tm new_time;
+        new_time.tm_hour = lv_roller_get_selected(rl_hour);
+        new_time.tm_min = lv_roller_get_selected(rl_min);
+        new_time.tm_sec = lv_roller_get_selected(rl_sec);
+        new_time.tm_mday = lv_roller_get_selected(rl_day) + 1; // tm_mday is 1-based
+        new_time.tm_mon = lv_roller_get_selected(rl_month) + 1;
+        new_time.tm_year = lv_roller_get_selected(rl_year) + 2024;
+
+        // Convert struct tm to time_t
+        mdcap.time = mktime(&new_time);
+        // triggering an update or validation function
+        updateDateTime();
+    }
+}
+
+/**
+ * @brief Loads and displays the general settings screen.
+ *
+ * This function sets the input device group to the general settings screen, focuses on the language dropdown,
+ * and makes the general settings container visible.
+ */
+void loadGeneralScreen()
+{
+    /**< Set the input device group to the general settings screen. */
+    lv_indev_set_group(indev_keypad, generalPageGroup);
+    /**< Focus on the language dropdown. */
+    lv_group_focus_obj(cb_idiom);
+    /**< Make the general settings container visible. */
+    lv_obj_clear_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
+}
+
+/**
+ * @brief Updates the text and options of widgets on the general settings screen based on language.
+ *
+ * This function sets the text labels and options of various widgets on the general settings screen
+ * according to the currently selected language.
+ */
+void generalTranslateWidgets()
+{
+    lv_label_set_text(lb_title, TR(GENERAL)); // Update title label text
+    lv_dropdown_set_options(cb_idiom, TR(LANGUAGE_CB)); // Update language dropdown options
+    lv_label_set_text(lb_idiom, TR(LANGUAGE_LB)); // Update language label text
+    lv_dropdown_set_options(cb_HourFormat, TR(HOUR_FORMAT_CB)); // Update hour format dropdown options
+    lv_label_set_text(lb_HourFormat, TR(HOUR_FORMAT_LB)); // Update hour format label text
+    lv_label_set_text(lb_dateFormat, TR(DATE_FORMAT_LB)); // Update date format label text
+    lv_label_set_text(lb_hour, TR(HOUR)); // Update hour label text
+    lv_label_set_text(lb_min, TR(MINUTE)); // Update minute label text
+    lv_label_set_text(lb_sec, TR(SECOND)); // Update second label text
+    lv_label_set_text(lb_day, TR(DAY)); // Update day label text
+    lv_label_set_text(lb_month, TR(MONTH)); // Update month label text
+    lv_label_set_text(lb_year, TR(YEAR)); // Update year label text
+    lv_label_set_text(lb_back, TR(BACK)); // Update back button label text
+    lv_roller_set_options(rl_month, TR(MONTH_RL), LV_ROLLER_MODE_NORMAL); // Update month roller options
+}

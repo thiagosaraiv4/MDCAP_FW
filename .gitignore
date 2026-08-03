@@ -1,0 +1,5 @@
+.claude/
+*.zip
+firmware_backup/
+**/Debug/
+**/.metadata/

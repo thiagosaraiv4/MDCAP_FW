@@ -810,7 +810,6 @@ void event_handler(lv_event_t * e)
         }
     }
 }
-}
 
 void updateSensorValue(sensor_t sensor, float value)
 {
@@ -1225,8 +1224,10 @@ void createChart(lv_obj_t *tab, monitorCard_t *card, lv_color_t color, lv_coord_
 
     lv_chart_set_point_count(card->chart, 200);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
+#if LVGL_VERSION_MAJOR < 9
     lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y,
                            CHART_TICK_LEN, 5, 4, 4, true, CHART_Y_LABEL_ROOM);
+#endif
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);
@@ -1254,7 +1255,9 @@ void createChartDual(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, lv_c
 
     lv_chart_set_point_count(card->chart, pointCount);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, 0, range);
+#if LVGL_VERSION_MAJOR < 9
     lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y, 5, 3, 4, 2, true, CHART_Y_LABEL_ROOM);
+#endif
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);

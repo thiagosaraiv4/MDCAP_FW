@@ -474,7 +474,6 @@ void createCard(uint8_t card)
     // Create label to display the spin box value
     C.sp_spinBox = lv_label_create(C.widget);
     lv_label_set_text(C.sp_spinBox, "80");
-    lv_label_set_size(C.sp_spinBox, 54);
     lv_obj_align(C.sp_spinBox, LV_ALIGN_TOP_MID, 0, 10);
 
     // Create decrement button
@@ -497,13 +496,11 @@ void createCard(uint8_t card)
     C.lb_spin = lv_label_create(C.widget);
     lv_label_set_text(C.lb_spin, card == CARD_MIN ? TR(MIN) : TR(MAX));
     lv_obj_align_to(C.lb_spin, C.bt_decrement, LV_ALIGN_OUT_TOP_LEFT, 0, -4);
-    lv_label_set_size(C.lb_spin, 24);
 
     // Create label for the unit
     C.lb_unit = lv_label_create(C.widget);
     lv_label_set_text(C.lb_unit, "%");
     lv_obj_align_to(C.lb_unit, C.bt_increment, LV_ALIGN_OUT_TOP_LEFT, 0, -4);
-    lv_label_set_size(C.lb_unit, 24);
     lv_label_set_recolor(C.lb_unit, true);
 
     // Create info widget
@@ -522,14 +519,12 @@ void createCard(uint8_t card)
     lv_label_set_text(C.lb_widgetTitle, TR(ALARM_ON));
     lv_obj_align_to(C.lb_widgetTitle, C.sw_switch, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 8);
 
-    lv_label_set_size(C.lb_widgetTitle, 22);
-
     // Create label for alarm info
     C.lb_widgetInfo = lv_label_create(C.infoWidget);
     lv_label_set_text_fmt(C.lb_widgetInfo, TR(card == CARD_MIN ? WIDGET_INFO_MIN : WIDGET_INFO_MAX), "EtCO2");
     lv_label_set_recolor(C.lb_widgetInfo, true);
     lv_obj_align_to(C.lb_widgetInfo, C.lb_widgetTitle, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 8);
-    lv_label_set_size(C.lb_widgetInfo, 16);
+    lv_obj_set_width(C.lb_widgetInfo, 155);
     lv_obj_set_width(C.lb_widgetInfo, 155);
 
 #undef C

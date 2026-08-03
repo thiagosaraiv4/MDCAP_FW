@@ -173,13 +173,11 @@ void ScreenEtCO2Init()
     // Create the label for wave settings
     lb_wave = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_wave, TR(ETCO2_WAVE));
-    lv_label_set_size(lb_wave, 28);
     lv_obj_set_pos(lb_wave, 32, 50);
 
     // Create the informational label for wave settings
     lb_waveInfo = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_waveInfo, TR(MAXIMUM_VERTICAL));
-    lv_label_set_size(lb_waveInfo, 18);
     lv_obj_align_to(lb_waveInfo, lb_wave, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
 
     // Create the dropdown for selecting wave options
@@ -193,20 +191,17 @@ void ScreenEtCO2Init()
     // Create the label for wave unit
     lb_waveUnit = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_waveUnit, "mmHg");
-    lv_label_set_size(lb_waveUnit, 30);
     lv_obj_set_pos(lb_waveUnit, 480, 50);
     lv_obj_align_to(lb_waveUnit, cb_wave, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
 
     // Create the label for tendencies settings
     lb_tendencies = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_tendencies, TR(ETCO2_TEND));
-    lv_label_set_size(lb_tendencies, 28);
     lv_obj_align_to(lb_tendencies, lb_wave, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 40);
 
     // Create the informational label for tendencies settings
     lb_tendenciesInfo = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_tendenciesInfo, TR(MAXIMUM_VERTICAL));
-    lv_label_set_size(lb_tendenciesInfo, 18);
     lv_obj_align_to(lb_tendenciesInfo, lb_tendencies, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
 
     // Create the dropdown for selecting tendencies options
@@ -220,19 +215,16 @@ void ScreenEtCO2Init()
     // Create the label for tendencies unit
     lb_tendenciesUnit = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_tendenciesUnit, "mmHg");
-    lv_label_set_size(lb_tendenciesUnit, 30);
     lv_obj_align_to(lb_tendenciesUnit, cb_tendencies, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
 
     // Create the label for frequency (FR) settings
     lb_fr = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_fr, "FR");
-    lv_label_set_size(lb_fr, 28);
     lv_obj_align_to(lb_fr, lb_tendencies, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 40);
 
     // Create the informational label for frequency settings
     lb_frInfo = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_frInfo, TR(MAXIMUM_VERTICAL));
-    lv_label_set_size(lb_frInfo, 18);
     lv_obj_align_to(lb_frInfo, lb_fr, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 0);
 
     // Create the dropdown for selecting frequency options
@@ -246,13 +238,11 @@ void ScreenEtCO2Init()
     // Create the label for frequency unit
     lb_frUnit = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_frUnit, "ipms");
-    lv_label_set_size(lb_frUnit, 30);
     lv_obj_align_to(lb_frUnit, cb_fr, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
 
     // Create the label for speed settings
     lb_speed = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_speed, TR(SPEED_GRAPH));
-    lv_label_set_size(lb_speed, 28);
     lv_obj_align_to(lb_speed, lb_fr, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 40);
 
     // Create the dropdown for selecting speed options
@@ -266,7 +256,7 @@ void ScreenEtCO2Init()
     // Create the informational label for speed settings
     lb_speedInfo = lv_label_create(wd_EtCO2);
     lv_label_set_text(lb_speedInfo, "mm/seg");
-    lv_label_set_size(lb_speedInfo, 30);
+    lv_obj_align_to(lb_speedInfo, cb_speed, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
     lv_obj_align_to(lb_speedInfo, cb_speed, LV_ALIGN_OUT_RIGHT_MID, 14, 0);
 
     // Create the back button

@@ -1314,12 +1314,10 @@ void createCardSmall(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, 
     card->title = lv_label_create(card->widget);
     lv_obj_align(card->title, LV_ALIGN_TOP_LEFT, 0, -12);
     lv_label_set_text(card->title, params->title);
-    lv_label_set_size(card->title, 26);
 
     card->icon = lv_label_create(card->widget);
     lv_obj_align(card->icon, LV_ALIGN_TOP_RIGHT, 0, -12);
     lv_label_set_text(card->icon, params->icon);
-    lv_label_set_size(card->icon, 26);
 
     card->value = lv_label_create(card->widget);
     lv_obj_align(card->value, LV_ALIGN_LEFT_MID, -16, -26);
@@ -1327,13 +1325,11 @@ void createCardSmall(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, 
 
     lv_label_set_text_static(card->value, params->value.strValue);
     lv_obj_set_style_text_color(card->value, params->color, 0);
-    lv_label_set_size(card->value, 100);
 
     card->unit = lv_label_create(card->widget);
     lv_obj_align(card->unit, LV_ALIGN_BOTTOM_LEFT, 0, -40);
     lv_obj_set_style_text_color(card->unit, params->color, 0);
     lv_label_set_text(card->unit, params->unit);
-    lv_label_set_size(card->unit, 26);
 
     card->alarm = lv_label_create(card->widget);
     lv_obj_align(card->alarm, LV_ALIGN_BOTTOM_LEFT, 0, -16);
@@ -1345,7 +1341,6 @@ void createCardSmall(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, 
     lv_label_set_text_static(card->alarm, params->value.strAlarm);
     lv_label_set_long_mode(card->alarm, LV_LABEL_LONG_CLIP);     /*Circular scroll*/
     lv_obj_set_width(card->alarm, 240);
-    lv_label_set_size(card->alarm, 16);
     lv_obj_set_style_text_font(card->alarm, &lv_font_tt_16, 0);
 
 }
@@ -1361,12 +1356,10 @@ void createCardMid1(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
     card->title = lv_label_create(card->widget);
     lv_obj_align(card->title, LV_ALIGN_TOP_LEFT, 0, -12);
     lv_label_set_text(card->title, params->title);
-    lv_label_set_size(card->title, 26);
 
     card->icon = lv_label_create(card->widget);
     lv_obj_align(card->icon, LV_ALIGN_TOP_RIGHT, 0, -12);
     lv_label_set_text(card->icon, params->icon);
-    lv_label_set_size(card->icon, 26);
 
     card->value = lv_label_create(card->widget);
     lv_obj_align(card->value, LV_ALIGN_LEFT_MID, -6, -26);
@@ -1379,7 +1372,6 @@ void createCardMid1(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
     lv_obj_align(card->unit, LV_ALIGN_BOTTOM_LEFT, 0, -40);
     lv_obj_set_style_text_color(card->unit, params->color, 0);
     lv_label_set_text(card->unit, params->unit);
-    lv_label_set_size(card->unit, 26);
 
     card->alarm = lv_label_create(card->widget);
     lv_obj_align(card->alarm, LV_ALIGN_BOTTOM_LEFT, 0, -16);
@@ -1391,13 +1383,11 @@ void createCardMid1(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
     lv_label_set_text_static(card->alarm, params->value.strAlarm);
     lv_label_set_long_mode(card->alarm, LV_LABEL_LONG_CLIP);     /*Circular scroll*/
     lv_obj_set_width(card->alarm, 240);
-    lv_label_set_size(card->alarm, 16);
     lv_obj_set_style_text_font(card->alarm, &lv_font_tt_16, 0);
 
     card->info = lv_label_create(card->widget);
     lv_obj_align(card->info, LV_ALIGN_CENTER, 50, 0);
     lv_label_set_text_static(card->info, params->value.strInfo);
-    lv_label_set_size(card->info, 18);
 }
 
 void createCardMid2(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, lv_coord_t x, lv_coord_t y)
@@ -1410,12 +1400,10 @@ void createCardMid2(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
     card->title = lv_label_create(card->widget);
     lv_obj_align(card->title, LV_ALIGN_TOP_LEFT, 0, -12);
     lv_label_set_text(card->title, params->title);
-    lv_label_set_size(card->title, 26);
 
     card->icon = lv_label_create(card->widget);
     lv_obj_align(card->icon, LV_ALIGN_TOP_RIGHT, 0, -12);
     lv_label_set_text(card->icon, params->icon);
-    lv_label_set_size(card->icon, 28);
 
     card->value = lv_label_create(card->widget);
     lv_obj_align(card->value, LV_ALIGN_RIGHT_MID, -40, -30);
@@ -1424,13 +1412,11 @@ void createCardMid2(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
 
     lv_label_set_text_static(card->value, params->value.strValue);
     lv_obj_set_style_text_color(card->value, params->color, 0);
-    lv_label_set_size(card->value, 140);
 
     card->unit = lv_label_create(card->widget);
     lv_obj_align(card->unit, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_obj_set_style_text_color(card->unit, params->color, 0);
     lv_label_set_text(card->unit, params->unit);
-    lv_label_set_size(card->unit, 26);
 
     card->alarm = lv_label_create(card->widget);
     lv_obj_align(card->alarm, LV_ALIGN_BOTTOM_LEFT, 0, -16);
@@ -1442,13 +1428,11 @@ void createCardMid2(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, l
     lv_label_set_text_static(card->alarm, params->value.strAlarm);
     lv_label_set_long_mode(card->alarm, LV_LABEL_LONG_CLIP);     /*Circular scroll*/
     lv_obj_set_width(card->alarm, 240);
-    lv_label_set_size(card->alarm, 16);
     lv_obj_set_style_text_font(card->alarm, &lv_font_tt_16, 0);
 
     card->info = lv_label_create(card->widget);
     lv_obj_align(card->info, LV_ALIGN_BOTTOM_LEFT, 0, -30);
     lv_label_set_text_static(card->info, params->value.strInfo);
-    lv_label_set_size(card->info, 18);
 }
 
 
@@ -1463,12 +1447,10 @@ void createCardBig(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, lv
     card->title = lv_label_create(card->widget);
     lv_obj_align(card->title, LV_ALIGN_TOP_LEFT, 0, -12);
     lv_label_set_text(card->title, params->title);
-    lv_label_set_size(card->title, 26);
 
     card->icon = lv_label_create(card->widget);
     lv_obj_align(card->icon, LV_ALIGN_TOP_RIGHT, 0, -12);
     lv_label_set_text(card->icon, params->icon);
-    lv_label_set_size(card->icon, 28);
 
     card->value = lv_label_create(card->widget);
     lv_obj_align(card->value, LV_ALIGN_RIGHT_MID, 0, -30);
@@ -1477,13 +1459,11 @@ void createCardBig(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, lv
 
     lv_label_set_text_static(card->value, params->value.strValue);
     lv_obj_set_style_text_color(card->value, params->color, 0);
-    lv_label_set_size(card->value, 140);
 
     card->unit = lv_label_create(card->widget);
     lv_obj_align(card->unit, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
     lv_obj_set_style_text_color(card->unit, params->color, 0);
     lv_label_set_text(card->unit, params->unit);
-    lv_label_set_size(card->unit, 26);
 
     card->alarm = lv_label_create(card->widget);
     lv_obj_align(card->alarm, LV_ALIGN_BOTTOM_LEFT, 0, -16);
@@ -1495,13 +1475,11 @@ void createCardBig(lv_obj_t * tab, monitorCard_t *card, cardParams_t *params, lv
     lv_label_set_text_static(card->alarm, params->value.strAlarm);
     lv_label_set_long_mode(card->alarm, LV_LABEL_LONG_CLIP);     /*Circular scroll*/
     lv_obj_set_width(card->alarm, 240);
-    lv_label_set_size(card->alarm, 16);
     lv_obj_set_style_text_font(card->alarm, &lv_font_tt_16, 0);
 
     card->info = lv_label_create(card->widget);
     lv_obj_align(card->info, LV_ALIGN_BOTTOM_LEFT, 0, -30);
     lv_label_set_text_static(card->info, params->value.strInfo);
-    lv_label_set_size(card->info, 18);
 }
 
 void monitorTranslateWidgets()

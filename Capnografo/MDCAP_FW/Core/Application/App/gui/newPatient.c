@@ -143,7 +143,6 @@ void newPatientInit()
 
     lb_newPatientTitle = lv_label_create(wd_newPatientPage);
     lv_label_set_text(lb_newPatientTitle, TR(PATIENTE_DATA));
-    lv_label_set_size(lb_newPatientTitle, 38);
     lv_obj_set_pos(lb_newPatientTitle, 12, -18);
     lv_obj_add_style(lb_newPatientTitle, &TitleStyle, 0);
     lv_obj_set_style_text_font(lb_newPatientTitle, &lv_font_tt, 0);
@@ -152,7 +151,6 @@ void newPatientInit()
     lv_textarea_set_one_line(ta_patientName, true);
     lv_textarea_set_placeholder_text(ta_patientName, TR(PATIENT_NAME));
     lv_obj_set_pos(ta_patientName,  12, 40);
-    lv_label_set_size(ta_patientName, 36);
     lv_obj_add_event_cb(ta_patientName, event_handler, LV_EVENT_ALL, NULL);
 
     ta_patientBirthDate = lv_textarea_create(wd_newPatientPage);

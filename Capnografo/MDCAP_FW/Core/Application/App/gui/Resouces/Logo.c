@@ -131,12 +131,14 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMG_LOGO uint
   
 };
 
-const lv_img_dsc_t Logo = {
-  .header.cf = LV_IMG_CF_RGB565A8,
-  .header.always_zero = 0,
-  .header.reserved = 0,
+const lv_image_dsc_t Logo = {
+  .header.magic = LV_IMAGE_HEADER_MAGIC,
+  .header.cf = LV_COLOR_FORMAT_RGB565A8,
+  .header.flags = 0,
   .header.w = 202,
   .header.h = 61,
+  .header.stride = 202 * 3,
   .data_size = 36966,
   .data = Logo_map,
+  .reserved = NULL,
 };

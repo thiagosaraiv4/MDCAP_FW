@@ -108,10 +108,10 @@ void appInit()
     lv_style_set_radius(&statePageStyle, 4);
 
     // Create and configure status bar
-    StatusBar = lv_obj_create(lv_scr_act());
+    StatusBar = lv_obj_create(lv_screen_active());
     lv_obj_set_size(StatusBar, 800, 40);
     lv_obj_align(StatusBar, LV_ALIGN_TOP_MID, 0, 00);
-    lv_obj_clear_flag(StatusBar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(StatusBar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(StatusBar, &StatusStyle, 0);
 
     lb_patient_data = lv_label_create(StatusBar);

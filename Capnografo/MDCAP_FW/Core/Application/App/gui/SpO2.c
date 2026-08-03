@@ -156,7 +156,7 @@ static int findOption(const char *options, const char *substring);
 void ScreenSpO2Init()
 {
     // Create the main window for the SpO2 screen
-    wd_SpO2 = lv_obj_create(lv_scr_act());
+    wd_SpO2 = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_SpO2, 800, 440);
     lv_obj_align(wd_SpO2, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_SpO2, LV_OBJ_FLAG_HIDDEN);
@@ -165,7 +165,6 @@ void ScreenSpO2Init()
     // Create the title label
     lb_title = lv_label_create(wd_SpO2);
     lv_label_set_text(lb_title, TR(SENSOR_PROP));
-    lv_label_set_size(lb_title, 40);
     lv_obj_set_pos(lb_title, 32, -20);
     lv_obj_set_style_text_font(lb_title, &lv_font_tt, 0);
     lv_obj_add_style(lb_title, &TitleStyle, 0);

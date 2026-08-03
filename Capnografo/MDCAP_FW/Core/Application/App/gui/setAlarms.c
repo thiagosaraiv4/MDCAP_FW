@@ -209,7 +209,7 @@ void updateCard(cardId_t id);
 void setAlarmsInit()
 {
     // Create and configure the main alarm settings page
-    wd_alarmPage = lv_obj_create(lv_scr_act());
+    wd_alarmPage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_alarmPage, 800, 440);
     lv_obj_align(wd_alarmPage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_alarmPage, LV_OBJ_FLAG_HIDDEN);
@@ -218,7 +218,6 @@ void setAlarmsInit()
     // Create and set the title label
     lb_title = lv_label_create(wd_alarmPage);
     lv_label_set_text(lb_title, TR(LESS_THAN)); // "Definir alarmes"
-    lv_label_set_size(lb_title, 40);
     lv_obj_set_pos(lb_title, 32, -15);
     lv_obj_set_style_text_font(lb_title, &lv_font_tt, 0);
     lv_obj_add_style(lb_title, &TitleStyle, 0);

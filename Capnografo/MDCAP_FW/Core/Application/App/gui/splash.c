@@ -23,7 +23,7 @@
 #include "menu.h"
 #include <main.h>
 
-LV_IMG_DECLARE(Logo)
+LV_IMAGE_DECLARE(Logo);
 
 uint32_t timeout = 0;
 
@@ -79,7 +79,7 @@ static void SplashTask(lv_timer_t * timer);
 void SplashInit()
 {
     // Create and configure main page
-    wd_splashPage = lv_obj_create(lv_scr_act());
+    wd_splashPage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_splashPage, 800, 440);
     lv_obj_align(wd_splashPage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_style(wd_splashPage, &mainPageStyle, 0);

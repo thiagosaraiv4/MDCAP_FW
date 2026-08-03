@@ -56,7 +56,7 @@
 lv_color_t * FB1 = (lv_color_t*) ((uint32_t)0xC0000000);
 lv_color_t * FB2 = (lv_color_t*) ((uint32_t)0xC00BB800);
 
-lv_disp_drv_t lv_display_driver;
+lv_display_t * lv_display_driver;
 lv_indev_t * indev_keypad;
 
 uint8_t keypad = 0;
@@ -68,9 +68,9 @@ static uint32_t bt_power_timer = 0;
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 /* USER CODE BEGIN PFP */
-void flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p);
-void touchpad_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *indev_data);
-void keypad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data);
+void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map);
+void touchpad_read_cb(lv_indev_t *indev_drv, lv_indev_data_t *indev_data);
+void keypad_read(lv_indev_t * indev_drv, lv_indev_data_t * data);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -126,33 +126,20 @@ int main(void)
 
 	lv_init();
 
-	// Initialize frame buffer draw buffers
-	static lv_disp_draw_buf_t draw_buf;
-	lv_disp_draw_buf_init(&draw_buf, FB1, FB2, (MY_DISP_HOR_RES * MY_DISP_VER_RES));
+	// Initialize display and buffers for LVGL 9
+	lv_display_driver = lv_display_create(MY_DISP_HOR_RES, MY_DISP_VER_RES);
+	lv_display_set_buffers(lv_display_driver, FB1, FB2, (MY_DISP_HOR_RES * MY_DISP_VER_RES * sizeof(lv_color_t)), LV_DISPLAY_RENDER_MODE_DIRECT);
+	lv_display_set_flush_cb(lv_display_driver, flush_cb);
 
-	// Initialize display driver
-	lv_disp_drv_init(&lv_display_driver);
-	lv_display_driver.direct_mode = true;
-	lv_display_driver.hor_res = MY_DISP_HOR_RES;
-	lv_display_driver.ver_res = MY_DISP_VER_RES;
-	lv_display_driver.flush_cb = flush_cb;
-	lv_display_driver.draw_buf = &draw_buf;
+	// Register pointer input device (touchpad)
+	lv_indev_t * indev_touch = lv_indev_create();
+	lv_indev_set_type(indev_touch, LV_INDEV_TYPE_POINTER);
+	lv_indev_set_read_cb(indev_touch, touchpad_read_cb);
 
-	// Register display driver
-	lv_disp_drv_register(&lv_display_driver);
-
-	static lv_indev_drv_t indev_drv;
-	lv_indev_drv_init(&indev_drv);
-	indev_drv.type = LV_INDEV_TYPE_POINTER;
-	indev_drv.read_cb = touchpad_read_cb;
-	lv_indev_drv_register(&indev_drv);
-
-	/*Register a keypad input device*/
-	static lv_indev_drv_t indev_drv_keypad;
-	lv_indev_drv_init(&indev_drv_keypad);
-	indev_drv_keypad.type = LV_INDEV_TYPE_ENCODER;
-	indev_drv_keypad.read_cb = keypad_read;
-	indev_keypad = lv_indev_drv_register(&indev_drv_keypad);
+	// Register keypad/encoder input device
+	indev_keypad = lv_indev_create();
+	lv_indev_set_type(indev_keypad, LV_INDEV_TYPE_ENCODER);
+	lv_indev_set_read_cb(indev_keypad, keypad_read);
 	dev_touch_init();
 
 	main_app();
@@ -249,16 +236,16 @@ void SystemClock_Config(void)
  * @param area Pointer to the area to flush.
  * @param color_p Pointer to the colors to flush.
  */
-void flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p)
+void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
 {
 
-	HAL_LTDC_SetAddress(&hltdc, (uint32_t)color_p, 0);
+	HAL_LTDC_SetAddress(&hltdc, (uint32_t)px_map, 0);
 	/*IMPORTANT!!!
 	 *Inform the graphics library that you are ready with the flushing*/
-	lv_disp_flush_ready(disp_drv);
+	lv_display_flush_ready(disp);
 }
 
-void touchpad_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *indev_data)
+void touchpad_read_cb(lv_indev_t *indev_drv, lv_indev_data_t *indev_data)
 {
 
 	static bool click = false;
@@ -280,7 +267,7 @@ void touchpad_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *indev_data)
 }
 
 
-void keypad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data)
+void keypad_read(lv_indev_t * indev_drv, lv_indev_data_t * data)
 {
 	static uint32_t last_key = 0;
 

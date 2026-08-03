@@ -129,7 +129,7 @@ static void generalTranslateWidgets();
  */
 void screenGeneralInit()
 {
-    wd_general = lv_obj_create(lv_scr_act());
+    wd_general = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_general, 800, 440);
     lv_obj_align(wd_general, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN); // Initially hide the screen

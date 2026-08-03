@@ -107,7 +107,7 @@ const strLang_t langHome[] = {
 void homeScreenInit()
 {
     // Create and configure main page
-    wd_homePage = lv_obj_create(lv_scr_act());
+    wd_homePage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_homePage, 800, 440);
     lv_obj_align(wd_homePage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
@@ -115,7 +115,6 @@ void homeScreenInit()
 
     lb_title = lv_label_create(wd_homePage);
     lv_label_set_text(lb_title, TR(WELCOME));
-    lv_label_set_size(lb_title, 40);
     lv_obj_set_pos(lb_title, 64, 8);
     lv_obj_add_style(lb_title, &TitleStyle, 0);
     lv_obj_set_style_text_font(lb_title, &lv_font_tt, 0);
@@ -154,22 +153,19 @@ void homeScreenInit()
     wd_state = lv_obj_create(wd_homePage);
     lv_obj_set_size(wd_state, 200, 60);
     lv_obj_set_pos(wd_state, 551, 325);
-    lv_obj_clear_flag(wd_state, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(wd_state, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(wd_state, &statePageStyle, 0);
 
     ic_state = lv_label_create(wd_state);
     lv_obj_align(ic_state, LV_ALIGN_LEFT_MID, -5, 0);
-    lv_label_set_size(ic_state, 30);
     lv_label_set_text(ic_state, ICON_OK_CIRCLED);
 
     lb_state = lv_label_create(wd_state);
     lv_obj_align(lb_state, LV_ALIGN_LEFT_MID, 30, -10);
-    lv_label_set_size(lb_state, 16);
     lv_label_set_text(lb_state, TR(STATUS));
 
     lb_version = lv_label_create(wd_state);
     lv_obj_align(lb_version, LV_ALIGN_LEFT_MID, 30, 10);
-    lv_label_set_size(lb_version, 16);
     lv_label_set_text(lb_version, TR(VERSION));
 
     homePageGroup = lv_group_create();
@@ -197,8 +193,10 @@ void event_handler(lv_event_t *e)
     if (code != LV_EVENT_RELEASED)
         return;
 
+    lv_obj_t * target = lv_event_get_target(e);
+
     // Handle different event targets
-    if (e->target == bt_newPatient)
+    if (target == bt_newPatient)
     {
         // Hide the home page
         lv_obj_add_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
@@ -206,7 +204,7 @@ void event_handler(lv_event_t *e)
         // Load the new patient screen
         loadNewPatientScreen();
     }
-    else if (e->target == bt_goToMonitoring)
+    else if (target == bt_goToMonitoring)
     {
         // Hide the home page
         lv_obj_add_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
@@ -214,7 +212,7 @@ void event_handler(lv_event_t *e)
         // Load the monitoring screen
         loadMonitorScreen();
     }
-    else if (e->target == bt_settings)
+    else if (target == bt_settings)
     {
         // Hide the home page
         lv_obj_add_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
@@ -240,7 +238,7 @@ void loadHomeScreen()
     lv_indev_set_group(indev_keypad, homePageGroup);
 
     // Clear the hidden flag of the home page widget to make it visible
-    lv_obj_clear_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(wd_homePage, LV_OBJ_FLAG_HIDDEN);
 }
 
 /**

@@ -134,7 +134,7 @@ static void event_handler_cl(lv_event_t * e)
 void newPatientInit()
 {
     // Create and configure main page
-    wd_newPatientPage = lv_obj_create(lv_scr_act());
+    wd_newPatientPage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_newPatientPage, 800, 440);
     lv_obj_align(wd_newPatientPage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_newPatientPage, LV_OBJ_FLAG_HIDDEN);

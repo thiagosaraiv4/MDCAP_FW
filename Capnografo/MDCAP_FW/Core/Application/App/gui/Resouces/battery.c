@@ -200,12 +200,14 @@ const LV_ATTRIBUTE_MEM_ALIGN LV_ATTRIBUTE_LARGE_CONST LV_ATTRIBUTE_IMAGE_BATTERY
 };
 
 
-const lv_img_dsc_t battery_img = {
-    .header.cf = LV_IMG_CF_RGB565A8,
-    .header.always_zero = 0,
-    .header.reserved = 0,
+const lv_image_dsc_t battery_img = {
+    .header.magic = LV_IMAGE_HEADER_MAGIC,
+    .header.cf = LV_COLOR_FORMAT_RGB565A8,
+    .header.flags = 0,
     .header.w = 56,
     .header.h = 95,
+    .header.stride = 56 * 3,
     .data_size = 5320 * 3,
     .data = battery_map,
+    .reserved = NULL,
 };

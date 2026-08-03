@@ -126,6 +126,7 @@ strLang_t monitorLang[] = {
      "¿Salir de la monitorización?"} /**< Spanish: Exit monitoring? */
 };
 
+#define MK_COLOR(x) { .blue = (uint8_t)((x) & 0xFF), .green = (uint8_t)(((x) >> 8) & 0xFF), .red = (uint8_t)(((x) >> 16) & 0xFF) }
 
 cardParams_t cardParams[_VAR_NUM_] =
 {
@@ -133,78 +134,77 @@ cardParams_t cardParams[_VAR_NUM_] =
         .title = "EtCO2",
         .icon  = ICON_LUNG,
         .unit  = "mmHg",
-        .color.full = MK_COLOR(0xFFD900),
+        .color = MK_COLOR(0xFFD900),
         .value = {}
     },
     {
         .title = "SpO2",
-        .icon  = ICON_HEART_EMPTY,
+        .icon  = ICON_HEARTBEAT,
         .unit  = "%",
-        .color.full = MK_COLOR(0xFF2366),
+        .color = MK_COLOR(0xFF2366),
         .value = {}
     },
     {
         .title = "FR",
         .icon  = ICON_LUNG,
-        .unit  = "ipm",
-        .color.full = MK_COLOR(0xF8AEA1),
+        .unit  = "rpm",
+        .color = MK_COLOR(0xF8AEA1),
         .value = {}
     },
     {
         .title = "PR",
-        .icon  = ICON_HEART_EMPTY,
-        .unit  = "BPM",
-        .color.full = MK_COLOR(0x277D47),
+        .icon  = ICON_HEARTBEAT,
+        .unit  = "bpm",
+        .color = MK_COLOR(0x277D47),
         .value = {}
-    },
-    {
-        .title = "REE",
-        .icon  = ICON_FLASH,
-        .unit  = "Kcal/d",
-        .color.full = MK_COLOR(0x378ADD),
-        .value = { .decimals = 0 }
-    },
-    {
-        .title = "RQ",
-        .icon  = ICON_ADJUST,
-        .unit  = "",
-        .color.full = MK_COLOR(0xAFA9EC),
-        .value = { .decimals = 2 }
     },
     {
         .title = "VO2",
         .icon  = ICON_LUNG,
         .unit  = "mL/min",
-        .color.full = MK_COLOR(0x5DCAA5),
-        .value = { .decimals = 0 }
+        .color = MK_COLOR(0x378ADD),
+        .value = {}
     },
     {
         .title = "VCO2",
         .icon  = ICON_LUNG,
         .unit  = "mL/min",
-        .color.full = MK_COLOR(0xF0997B),
-        .value = { .decimals = 0 }
+        .color = MK_COLOR(0xAFA9EC),
+        .value = {}
+    },
+    {
+        .title = "RQ",
+        .icon  = ICON_HEARTBEAT,
+        .unit  = "",
+        .color = MK_COLOR(0x5DCAA5),
+        .value = { .decimals = 2 }
+    },
+    {
+        .title = "REE",
+        .icon  = ICON_FLASH,
+        .unit  = "kcal/d",
+        .color = MK_COLOR(0xF0997B),
+        .value = {}
     },
     {
         .title = "FiO2",
         .icon  = ICON_LUNG,
         .unit  = "%",
-        .color.full = MK_COLOR(0xB4B2A9),
-        /* 1 casa: FiO2 chega a 100%, e "100.00" não cabe nos 152px do card small. */
+        .color = MK_COLOR(0xB4B2A9),
         .value = { .decimals = 1 }
     },
     {
         .title = "FeO2",
         .icon  = ICON_LUNG,
         .unit  = "%",
-        .color.full = MK_COLOR(0xB4B2A9),
+        .color = MK_COLOR(0xB4B2A9),
         .value = { .decimals = 1 }
     },
     {
         .title = "FeCO2",
         .icon  = ICON_LUNG,
         .unit  = "%",
-        .color.full = MK_COLOR(0xB4B2A9),
+        .color = MK_COLOR(0xB4B2A9),
         .value = { .decimals = 1 }
     },
 };

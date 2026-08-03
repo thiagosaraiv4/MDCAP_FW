@@ -139,7 +139,7 @@ static void event_handler(lv_event_t * e);
 void menuInit()
 {
     // Create and configure main page
-    wd_menuPage = lv_obj_create(lv_scr_act());
+    wd_menuPage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_menuPage, 800, 440);
     lv_obj_align(wd_menuPage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_flag(wd_menuPage, LV_OBJ_FLAG_HIDDEN);
@@ -147,14 +147,12 @@ void menuInit()
 
     lb_title = lv_label_create(wd_menuPage);
     lv_label_set_text(lb_title, TR(MENU));
-    lv_label_set_size(lb_title, 40);
     lv_obj_set_pos(lb_title, 32, 0);
     lv_obj_set_style_text_font(lb_title, &lv_font_tt, 0);
     lv_obj_add_style(lb_title, &TitleStyle, 0);
 
     lb_dismiss = lv_label_create(wd_menuPage);
     lv_label_set_text(lb_dismiss, TR(DISMISS_ALARM));
-    lv_label_set_size(lb_dismiss, 40);
     lv_obj_set_pos(lb_dismiss, 460, 0);
     lv_obj_set_style_text_font(lb_dismiss, &lv_font_tt, 0);
     lv_obj_add_style(lb_dismiss, &TitleStyle, 0);
@@ -393,7 +391,7 @@ void loadMenuScreen()
 {
     lv_indev_set_group(indev_keypad, menuPageGroup);  // Set input device group for menu navigation.
     lv_group_focus_obj(bt_setAlarms);                  // Focuses on the 'General' button initially.
-    lv_obj_clear_flag(wd_menuPage, LV_OBJ_FLAG_HIDDEN);  // Makes the menu screen visible.
+    lv_obj_remove_flag(wd_menuPage, LV_OBJ_FLAG_HIDDEN);  // Makes the menu screen visible.
 
     if(mdcap.monitor.iginore5Minutes == false)
     {

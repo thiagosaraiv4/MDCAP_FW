@@ -32,7 +32,7 @@ extern void SystemClock_Config(void);
 void PowerInit()
 {
 	// Create and configure main page
-	wd_powerPage = lv_obj_create(lv_scr_act());
+	wd_powerPage = lv_obj_create(lv_screen_active());
 	lv_obj_set_size(wd_powerPage, 800, 480);
 	lv_obj_set_pos(wd_powerPage,  0, 0);
 	lv_obj_set_style_bg_opa(wd_powerPage, LV_OPA_100, 0);
@@ -48,7 +48,7 @@ void powerOff()
 {
 	PowerDown();
 	lv_obj_add_flag(StatusBar, LV_OBJ_FLAG_HIDDEN);
-	lv_obj_clear_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);
+	lv_obj_remove_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);
 	lv_timer_reset(powerTimer);
 	lv_timer_resume(powerTimer);
 }

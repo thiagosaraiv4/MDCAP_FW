@@ -44,11 +44,11 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_OK
-#define LV_SYMBOL_OK              "ģ" /*61452, 0xF00C*/
+#define LV_SYMBOL_OK              "\xEF\x80\x8C" /*61452, 0xF00C*/
 #endif
 
 #if !defined LV_SYMBOL_CLOSE
-#define LV_SYMBOL_CLOSE           "Ě" /*61453, 0xF00D*/
+#define LV_SYMBOL_CLOSE           "\xEF\x80\x8D" /*61453, 0xF00D*/
 #endif
 
 #if !defined LV_SYMBOL_POWER
@@ -56,11 +56,11 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_SETTINGS
-#define LV_SYMBOL_SETTINGS        "Ċ" /*61459, 0xF013*/
+#define LV_SYMBOL_SETTINGS        "\xEF\x80\x93" /*61459, 0xF013*/
 #endif
 
 #if !defined LV_SYMBOL_HOME
-#define LV_SYMBOL_HOME            "Ą" /*61461, 0xF015*/
+#define LV_SYMBOL_HOME            "\xEF\x80\x95" /*61461, 0xF015*/
 #endif
 
 #if !defined LV_SYMBOL_DOWNLOAD
@@ -120,11 +120,11 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_LEFT
-#define LV_SYMBOL_LEFT            "Ġ" /*61523, 0xF053*/
+#define LV_SYMBOL_LEFT            "\xEF\x81\x93" /*61523, 0xF053*/
 #endif
 
 #if !defined LV_SYMBOL_RIGHT
-#define LV_SYMBOL_RIGHT           "ġ" /*61524, 0xF054*/
+#define LV_SYMBOL_RIGHT           "\xEF\x81\x94" /*61524, 0xF054*/
 #endif
 
 #if !defined LV_SYMBOL_PLUS
@@ -152,11 +152,11 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_UP
-#define LV_SYMBOL_UP              "Ģ" /*61559, 0xF077*/
+#define LV_SYMBOL_UP              "\xEF\x81\xB7" /*61559, 0xF077*/
 #endif
 
 #if !defined LV_SYMBOL_DOWN
-#define LV_SYMBOL_DOWN            "Đ" /*61560, 0xF078*/
+#define LV_SYMBOL_DOWN            "\xEF\x81\xB8" /*61560, 0xF078*/
 #endif
 
 #if !defined LV_SYMBOL_LOOP
@@ -208,7 +208,7 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_KEYBOARD
-#define LV_SYMBOL_KEYBOARD        "Ħ" /*61724, 0xF11C*/
+#define LV_SYMBOL_KEYBOARD        "\xEF\x84\x9C" /*61724, 0xF11C*/
 #endif
 
 #if !defined LV_SYMBOL_GPS
@@ -220,23 +220,23 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_WIFI
-#define LV_SYMBOL_WIFI            "ĩ" /*61931, 0xF1EB*/
+#define LV_SYMBOL_WIFI            "\xEF\x87\xAB" /*61931, 0xF1EB*/
 #endif
 
 #if !defined LV_SYMBOL_BATTERY_FULL
-#define LV_SYMBOL_BATTERY_FULL    "ď" /*62016, 0xF240*/
+#define LV_SYMBOL_BATTERY_FULL    "\xEF\x89\x80" /*62016, 0xF240*/
 #endif
 
 #if !defined LV_SYMBOL_BATTERY_3
-#define LV_SYMBOL_BATTERY_3       "č" /*62017, 0xF241*/
+#define LV_SYMBOL_BATTERY_3       "\xEF\x89\x81" /*62017, 0xF241*/
 #endif
 
 #if !defined LV_SYMBOL_BATTERY_2
-#define LV_SYMBOL_BATTERY_2       "Č" /*62018, 0xF242*/
+#define LV_SYMBOL_BATTERY_2       "\xEF\x89\x82" /*62018, 0xF242*/
 #endif
 
 #if !defined LV_SYMBOL_BATTERY_1
-#define LV_SYMBOL_BATTERY_1       "ċ" /*62019, 0xF243*/
+#define LV_SYMBOL_BATTERY_1       "\xEF\x89\x83" /*62019, 0xF243*/
 #endif
 
 #if !defined LV_SYMBOL_BATTERY_EMPTY
@@ -248,7 +248,7 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_BLUETOOTH
-#define LV_SYMBOL_BLUETOOTH       "į" /*62099, 0xF293*/
+#define LV_SYMBOL_BLUETOOTH       "\xEF\x8a\x93" /*62099, 0xF293*/
 #endif
 
 #if !defined LV_SYMBOL_TRASH
@@ -260,7 +260,7 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_BACKSPACE
-#define LV_SYMBOL_BACKSPACE       "Ē" /*62810, 0xF55A*/
+#define LV_SYMBOL_BACKSPACE       "\xEF\x95\x9A" /*62810, 0xF55A*/
 #endif
 
 #if !defined LV_SYMBOL_SD_CARD
@@ -268,7 +268,7 @@ extern "C" {
 #endif
 
 #if !defined LV_SYMBOL_NEW_LINE
-#define LV_SYMBOL_NEW_LINE        "Ĥ" /*63650, 0xF8A2*/
+#define LV_SYMBOL_NEW_LINE        "\xEF\xA2\xA2" /*63650, 0xF8A2*/
 #endif
 
 #if !defined LV_SYMBOL_DUMMY

@@ -119,3 +119,4 @@ O repositório local contém todo o histórico incremental da migração:
 - `7ef66ff`: Energiza os pinos de hardware `PRH_EN` e `LTDC_EN` em `main_app()`.
 - `78bce4e`: Liga o barramento de alimentação do display e ativa o PWM do Backlight no início do `main.c`.
 - `46f02b1`: Configura `lv_tick_set_cb(HAL_GetTick)` no LVGL 9 para sincronizar timers do LVGL com o SysTick do STM32.
+- `6622574`: Deleta o contêiner `wd_splashPage` e invoca `lv_obj_move_foreground(wd_homePage)` para transição garantida do Splash para a Tela Inicial (Home).

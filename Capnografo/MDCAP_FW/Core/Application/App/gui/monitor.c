@@ -287,6 +287,11 @@ static void calorimetrySimTask(lv_timer_t *timer)
  * O LVGL envia LV_EVENT_DRAW_PART_BEGIN com dsc->text apontando para um buffer gravável e
  * só mede o texto DEPOIS do evento, então a largura reservada acompanha o novo conteúdo.
  */
+#ifndef LV_EVENT_USER
+#define LV_EVENT_USER (lv_event_code_t)100
+#endif
+
+#if LVGL_VERSION_MAJOR < 9
 static void chartTrendTickLabel_event(lv_event_t * e)
 {
     lv_obj_draw_part_dsc_t * dsc = lv_event_get_draw_part_dsc(e);
@@ -300,6 +305,7 @@ static void chartTrendTickLabel_event(lv_event_t * e)
     lv_snprintf(dsc->text, dsc->text_length, "%d.%02d",
                 (int)(dsc->value / 100), (int)(dsc->value % 100));
 }
+#endif
 
 static const lv_font_t * cardValueFont(const cardParams_t *params)
 {
@@ -368,7 +374,9 @@ static void tabViewKeyProc(lv_group_t * group, bool state);
  */
 void monitorInit()
 {
-    tabview = lv_tabview_create(lv_scr_act(), LV_DIR_BOTTOM, 10);
+    tabview = lv_tabview_create(lv_screen_active());
+    lv_tabview_set_tab_bar_position(tabview, LV_DIR_BOTTOM);
+    lv_tabview_set_tab_bar_size(tabview, 10);
     lv_obj_set_size(tabview, 800, 440);
     lv_obj_align(tabview, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_event_cb(tabview, event_handler, LV_EVENT_USER, NULL);
@@ -677,29 +685,37 @@ void monitorInit()
     }
 }
 
+static lv_obj_t * mbox_btn_yes = NULL;
+static lv_obj_t * mbox_btn_no = NULL;
+
+static void showExitMsgBox(void)
+{
+    if(mbox != NULL) return;
+    mbox = lv_msgbox_create(lv_screen_active());
+    lv_msgbox_add_title(mbox, TR(WARNING));
+    lv_msgbox_add_text(mbox, TR(EXIT_MONITORING));
+    mbox_btn_no = lv_msgbox_add_footer_button(mbox, TR(NO));
+    mbox_btn_yes = lv_msgbox_add_footer_button(mbox, TR(YES));
+
+    lv_obj_add_event_cb(mbox_btn_no, event_handler, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(mbox_btn_yes, event_handler, LV_EVENT_CLICKED, NULL);
+    lv_obj_center(mbox);
+
+    lv_group_add_obj(monitorGroup, mbox_btn_no);
+    lv_group_add_obj(monitorGroup, mbox_btn_yes);
+    lv_group_focus_obj(mbox_btn_no);
+}
+
 void tab_close_event_handler(lv_event_t * e)
 {
     LV_UNUSED(e);
-
-    static const char * btns[3];
-    btns[0] = TR(NO);
-    btns[1] = TR(YES);
-    btns[2] = "";
-
-    mbox = lv_msgbox_create(NULL, TR(WARNING), TR(EXIT_MONITORING), btns, false);
-    lv_obj_clear_flag(mbox, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_event_cb(lv_msgbox_get_btns(mbox), event_handler, LV_EVENT_VALUE_CHANGED, NULL);
-    lv_obj_center(mbox);
-
-    lv_group_add_obj(monitorGroup, lv_msgbox_get_btns(mbox));
-    lv_group_focus_obj(lv_msgbox_get_btns(mbox));
-    lv_group_set_editing(monitorGroup, true);
+    showExitMsgBox();
 }
 
 
 void loadMonitorScreen()
 {
-    lv_obj_clear_flag(tabview, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(tabview, LV_OBJ_FLAG_HIDDEN);
     lv_indev_set_group(indev_keypad, monitorGroup);
     lv_group_focus_obj(tabview);
 
@@ -724,94 +740,76 @@ void loadMonitorScreen()
 
 void tabViewKeyProc(lv_group_t * group, bool state)
 {
-    lv_event_send(tabview, LV_EVENT_USER, NULL);
+    lv_obj_send_event(tabview, LV_EVENT_USER, NULL);
 }
 
 void event_handler(lv_event_t * e)
 {
-    //lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t *obj = lv_event_get_target(e);
 
     if(obj == tabview)
     {
-        lv_indev_t *dev = lv_indev_get_act();
+        lv_indev_t *dev = lv_indev_active();
         if(!dev) return;
 
-        lv_key_t key = dev->proc.types.keypad.last_key;
+        uint32_t key = lv_indev_get_key(dev);
 
         switch (key)
         {
 
         case LV_KEY_RIGHT:
         {
-            uint16_t tab = lv_tabview_get_tab_act(tabview);
-            if(tab == lv_tabview_get_tab_cnt(tabview))
+            uint32_t tab = lv_tabview_get_tab_active(tabview);
+            if(tab + 1 >= lv_tabview_get_tab_count(tabview))
                 return;
 
-            lv_tabview_set_act(tabview, tab+1, true);
+            lv_tabview_set_active(tabview, tab+1, LV_ANIM_ON);
         }break;
 
         case LV_KEY_LEFT:
         {
-            uint16_t tab = lv_tabview_get_tab_act(tabview);
+            uint32_t tab = lv_tabview_get_tab_active(tabview);
             if(tab == 0)
                 return;
-            lv_tabview_set_act(tabview, tab-1, true);
+            lv_tabview_set_active(tabview, tab-1, LV_ANIM_ON);
         }break;
 
         case LV_KEY_ESC:
         {
-            static const char * btns[3];
-            btns[0] = TR(NO);
-            btns[1] = TR(YES);
-            btns[2] = "";
-
-            mbox = lv_msgbox_create(NULL, TR(WARNING), TR(EXIT_MONITORING), btns, false);
-            lv_obj_clear_flag(mbox, LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_add_event_cb(lv_msgbox_get_btns(mbox), event_handler, LV_EVENT_VALUE_CHANGED, NULL);
-            lv_obj_center(mbox);
-
-            lv_group_add_obj(monitorGroup, lv_msgbox_get_btns(mbox));
-            lv_group_focus_obj(lv_msgbox_get_btns(mbox));
-            lv_group_set_editing(monitorGroup, true);
+            showExitMsgBox();
         }
         default: break;
         }
     }
-    else if(obj == lv_msgbox_get_btns(mbox))
+    else if(obj == mbox_btn_yes)
     {
-        lv_group_remove_obj(mbox);
-        lv_group_focus_obj(tabview);
-
-        uint32_t *id = e->param;
-
-        if(id == NULL)
-        {
+        if(mbox) {
             lv_msgbox_close(mbox);
-            return;
+            mbox = NULL;
         }
+        lv_obj_add_flag(tabview, LV_OBJ_FLAG_HIDDEN);
 
-        if(*id == 1)
-        {
-            lv_msgbox_close(mbox);
-            lv_obj_add_flag(tabview, LV_OBJ_FLAG_HIDDEN);
-
-            lv_timer_pause(monitorTimer);
-            lv_timer_pause(chartTimerEtCO2);
-            lv_timer_pause(chartTimerSpO2);
-            lv_timer_pause(chartTimerCalorimetry);
-            lv_timer_pause(chartTimerTrend);
-            lv_timer_pause(chartTimerShortTrend);
+        lv_timer_pause(monitorTimer);
+        lv_timer_pause(chartTimerEtCO2);
+        lv_timer_pause(chartTimerSpO2);
+        lv_timer_pause(chartTimerCalorimetry);
+        lv_timer_pause(chartTimerTrend);
+        lv_timer_pause(chartTimerShortTrend);
 #if SIMULATE_CALORIMETRY
-            lv_timer_pause(simTimer);
+        lv_timer_pause(simTimer);
 #endif
-            lv_timer_pause(alarmTimer);
-            loadMenuScreen();
-            beep(false);
-        }
-        else
-            lv_msgbox_close(mbox);
+        lv_timer_pause(alarmTimer);
+        loadMenuScreen();
+        beep(false);
     }
+    else if(obj == mbox_btn_no)
+    {
+        if(mbox) {
+            lv_msgbox_close(mbox);
+            mbox = NULL;
+        }
+    }
+}
 }
 
 void updateSensorValue(sensor_t sensor, float value)
@@ -1196,14 +1194,15 @@ void createChartDualAxis(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, 
     lv_chart_set_point_count(card->chart, pointCount);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_PRIMARY_Y, 0, range1Max);
     lv_chart_set_range(card->chart, LV_CHART_AXIS_SECONDARY_Y, 0, range2Max);
+#if LVGL_VERSION_MAJOR < 9
     lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_PRIMARY_Y,   5, 3, 4, 2, true, CHART_Y_LABEL_ROOM);
     /* O eixo secundário carrega o REE (até 4 dígitos), por isso precisa de mais espaço. */
     lv_chart_set_axis_tick(card->chart, LV_CHART_AXIS_SECONDARY_Y, 5, 3, 4, 2, true, CHART_Y_LABEL_ROOM_4);
+    lv_obj_add_event_cb(card->chart, chartTrendTickLabel_event, LV_EVENT_DRAW_PART_BEGIN, NULL);
+#endif
 
     lv_chart_set_update_mode(card->chart, LV_CHART_UPDATE_MODE_CIRCULAR);
     lv_obj_refresh_ext_draw_size(card->chart);
-
-    lv_obj_add_event_cb(card->chart, chartTrendTickLabel_event, LV_EVENT_DRAW_PART_BEGIN, NULL);
 
     card->serie  = lv_chart_add_series(card->chart, color1, LV_CHART_AXIS_PRIMARY_Y);
     card->serie2 = lv_chart_add_series(card->chart, color2, LV_CHART_AXIS_SECONDARY_Y);

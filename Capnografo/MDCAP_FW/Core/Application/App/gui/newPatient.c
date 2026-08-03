@@ -237,11 +237,15 @@ void event_handler(lv_event_t * e)
             lv_obj_add_flag(calendar, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(kb_keyboard, LV_OBJ_FLAG_HIDDEN);
 
-            if(lv_indev_get_type(lv_indev_get_act()) == LV_INDEV_TYPE_ENCODER)
+#ifndef LV_EVENT_USER
+#define LV_EVENT_USER (lv_event_code_t)100
+#endif
+
+            if(lv_indev_get_type(lv_indev_active()) == LV_INDEV_TYPE_ENCODER)
             {
                 lv_group_focus_obj(kb_keyboard);
                 lv_group_set_editing(newPatientGroup, true);
-                lv_event_send(ta_patientName, LV_EVENT_FOCUSED, lv_indev_get_act());
+                lv_obj_send_event(ta_patientName, LV_EVENT_FOCUSED, lv_indev_active());
             }
             lv_keyboard_set_textarea(kb_keyboard, ta_patientName);
         }
@@ -254,13 +258,13 @@ void event_handler(lv_event_t * e)
             //lv_obj_set_size(kb_keyboard, 350, 210);
 
             lv_obj_add_flag(kb_keyboard, LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(calendar, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_remove_flag(calendar, LV_OBJ_FLAG_HIDDEN);
 
-            if(lv_indev_get_type(lv_indev_get_act()) == LV_INDEV_TYPE_ENCODER)
+            if(lv_indev_get_type(lv_indev_active()) == LV_INDEV_TYPE_ENCODER)
             {
                 lv_group_focus_obj(cb_year);
                 //lv_group_set_editing(newPatientGroup, true);
-                //lv_event_send(ta_patientBirthDate, LV_EVENT_FOCUSED, lv_indev_get_act());
+                //lv_obj_send_event(ta_patientBirthDate, LV_EVENT_FOCUSED, lv_indev_active());
             }
             //lv_keyboard_set_textarea(kb_keyboard, ta_patientBirthDate);
         }

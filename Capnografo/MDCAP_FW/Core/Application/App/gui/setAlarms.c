@@ -480,7 +480,9 @@ void createCard(uint8_t card)
     C.bt_decrement = lv_btn_create(C.widget);
     lv_obj_set_size(C.bt_decrement, 46, 46);
     lv_obj_align_to(C.bt_decrement, C.sp_spinBox, LV_ALIGN_OUT_LEFT_MID, -20, 6);
-    lv_btn_add_text(C.bt_decrement, "-", 40);
+    lv_obj_t * lbl_dec = lv_label_create(C.bt_decrement);
+    lv_label_set_text(lbl_dec, "-");
+    lv_obj_center(lbl_dec);
     lv_obj_add_style(C.bt_decrement, &buttonStyle, 0);
     lv_obj_add_event_cb(C.bt_decrement, event_handler, LV_EVENT_RELEASED, NULL);
 
@@ -488,7 +490,9 @@ void createCard(uint8_t card)
     C.bt_increment = lv_btn_create(C.widget);
     lv_obj_set_size(C.bt_increment, 46, 46);
     lv_obj_align_to(C.bt_increment, C.sp_spinBox, LV_ALIGN_OUT_RIGHT_MID, 25, 6);
-    lv_btn_add_text(C.bt_increment, "+", 40);
+    lv_obj_t * lbl_inc = lv_label_create(C.bt_increment);
+    lv_label_set_text(lbl_inc, "+");
+    lv_obj_center(lbl_inc);
     lv_obj_add_style(C.bt_increment, &buttonStyle, 0);
     lv_obj_add_event_cb(C.bt_increment, event_handler, LV_EVENT_RELEASED, NULL);
 
@@ -501,7 +505,6 @@ void createCard(uint8_t card)
     C.lb_unit = lv_label_create(C.widget);
     lv_label_set_text(C.lb_unit, "%");
     lv_obj_align_to(C.lb_unit, C.bt_increment, LV_ALIGN_OUT_TOP_LEFT, 0, -4);
-    lv_label_set_recolor(C.lb_unit, true);
 
     // Create info widget
     C.infoWidget = lv_obj_create(C.widget);
@@ -522,9 +525,7 @@ void createCard(uint8_t card)
     // Create label for alarm info
     C.lb_widgetInfo = lv_label_create(C.infoWidget);
     lv_label_set_text_fmt(C.lb_widgetInfo, TR(card == CARD_MIN ? WIDGET_INFO_MIN : WIDGET_INFO_MAX), "EtCO2");
-    lv_label_set_recolor(C.lb_widgetInfo, true);
     lv_obj_align_to(C.lb_widgetInfo, C.lb_widgetTitle, LV_ALIGN_OUT_BOTTOM_LEFT, 0, 8);
-    lv_obj_set_width(C.lb_widgetInfo, 155);
     lv_obj_set_width(C.lb_widgetInfo, 155);
 
 #undef C

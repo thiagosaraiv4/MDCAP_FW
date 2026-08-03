@@ -178,6 +178,10 @@ void main_app(void)
 {
 	mdcap.powerOn = true;
 
+	// Energiza a linha de alimentação do display e periféricos (PRH_EN e LTDC_EN)
+	HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_SET);
+	HAL_GPIO_WritePin(LTDC_EN_GPIO_Port, LTDC_EN_Pin, GPIO_PIN_SET);
+
     appInit();
 
 #ifndef QT_SIM

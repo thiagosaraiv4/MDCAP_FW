@@ -20,7 +20,7 @@ static const tt_font_dsc_t dsc_tt_16     = { &default_font, 16 };
 static const tt_font_dsc_t dsc_ubuntu_16 = { &default_font, 52 };
 static const tt_font_dsc_t dsc_ubuntu_60 = { &default_font, 100 };
 
-void initTTfont()
+void initTTfont(void)
 {
     stbtt_InitFont(&default_font, System_Font, 0);
 }
@@ -77,22 +77,50 @@ bool TT_get_glyph_dsc_cb(const lv_font_t * font,
  */
 const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, uint32_t unicode_letter, lv_draw_buf_t * draw_buf)
 {
-    LV_UNUSED(draw_buf);
+    /* CONTRATO DA v9 (mudou em relacao a v8):
+     *
+     * A v8 esperava um uint8_t* cru com os pixels. A v9 espera um lv_draw_buf_t*:
+     * em lv_draw_sw_letter.c ela faz
+     *     lv_draw_buf_t * db = glyph_draw_dsc->glyph_data;
+     *     blend_dsc.mask_buf    = db->data;
+     *     blend_dsc.mask_stride = db->header.stride;
+     *
+     * Devolvendo o array de pixels, o LVGL lia os primeiros bytes do glifo COMO SE
+     * FOSSEM UM PONTEIRO. Dai o HardFault com BFAR = 0x3D003941: nao era um endereco,
+     * era pixel da letra 'H'.
+     *
+     * O correto e rasterizar DENTRO do draw_buf que a propria v9 fornece e devolver
+     * esse draw_buf. Tambem e obrigatorio respeitar o stride do LVGL, que alinha a
+     * largura - escrever com stride = w desalinha todas as linhas a partir da segunda. */
+
     const lv_font_t * font = g_dsc->resolved_font;
     const tt_font_dsc_t * tt_dsc = (const tt_font_dsc_t *)font->dsc;
-    static uint8_t buffer[130*130];
-    static stbtt__bitmap bitmap;
-    bitmap.pixels = buffer;
 
     float scale = stbtt_ScaleForPixelHeight(tt_dsc->font, tt_dsc->size);
     int g1 = stbtt_FindGlyphIndex(tt_dsc->font, (int)unicode_letter);
     int x1, y1, x2, y2;
     stbtt_GetGlyphBitmapBoxSubpixel(tt_dsc->font, g1, scale, &x1, &y1, &x2, &y2);
+
     int w = x2 - x1 + 1;
     int h = y2 - y1 + 1;
-    stbtt_MakeGlyphBitmapSubpixel(tt_dsc->font, &bitmap, w, h, w, scale, g1);
+    if(w <= 0 || h <= 0 || draw_buf == NULL || draw_buf->data == NULL) return NULL;
 
-    return buffer;
+    uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_A8);
+
+    /* O rasterizador so escreve os pixels cobertos pelo contorno; o resto do buffer
+     * (inclusive o preenchimento do stride) precisa comecar zerado, senao aparecem
+     * restos do glifo anterior. */
+    lv_memzero(draw_buf->data, stride * (uint32_t)h);
+
+    stbtt__bitmap bitmap;
+    bitmap.w      = w;
+    bitmap.h      = h;
+    bitmap.stride = (int)stride;
+    bitmap.pixels = draw_buf->data;
+
+    stbtt_MakeGlyphBitmapSubpixel(tt_dsc->font, &bitmap, w, h, (int)stride, scale, g1);
+
+    return draw_buf;
 }
 
 const lv_font_t lv_font_tt = {

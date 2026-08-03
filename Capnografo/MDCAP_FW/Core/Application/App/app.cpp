@@ -189,9 +189,22 @@ void main_app(void)
     __HAL_TIM_MOE_ENABLE(&htim15);
     TIM15->CCR1 = 800;
     TIM3->CCR2 = 200;
+
+/* Estas tres chamadas ficaram desligadas durante a depuracao da migracao para o
+ * LVGL 9, para descartar travamento por periferico. Ficou provado que nao eram a
+ * causa (o travamento era o motor de fontes TrueType nao inicializado), entao
+ * voltaram ao normal.
+ *
+ * Se algum dia o boot voltar a travar sem HardFault, desligar isto de novo
+ * separa "problema de periferico" de "problema de interface" numa gravacao so:
+ * sao as unicas chamadas de UART e I2C do arranque. */
+#define ENABLE_PERIPHERALS_ON_BOOT 1
+
+#if ENABLE_PERIPHERALS_ON_BOOT
     Spo2Sensor.start();
     EtCO2Sensor.start();
     initPowerManager();
+#endif
 #endif
 }
 }

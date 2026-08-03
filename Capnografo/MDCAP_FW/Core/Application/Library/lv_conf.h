@@ -46,8 +46,25 @@
 
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
-    /*Size of the memory available for `lv_malloc()` in bytes (>= 2kB)*/
-    #define LV_MEM_SIZE (64 * 1024U)          /*[bytes]*/
+    /* Pool de objetos do LVGL: 256 KB na RAM INTERNA (BSS, RAM_D1).
+     *
+     * Os 64 KB originais eram insuficientes para as telas deste projeto (so o
+     * monitor.c cria 12 abas com ~30 KB de buffers de grafico, alem de ~100
+     * objetos, e objetos da v9 sao maiores que os da v8).
+     *
+     * Houve uma tentativa de por o pool na SDRAM externa em 0xC0200000. Nao
+     * funcionou: o lv_malloc_zeroed() dentro de lv_theme_default_init() devolvia
+     * NULL e o firmware caia em HardFault ainda no lv_display_create(), antes de
+     * qualquer tela ser criada. A regiao 0xC0200000 nunca havia sido exercitada -
+     * os framebuffers so alcancam 0xC0177000 - e o pool ficava inutilizavel.
+     *
+     * A RAM interna comporta sem aperto:
+     *     RAM_D1 = 512 KB
+     *     bss atual ~53 KB (a v9 usa bem menos que os ~318 KB da v8)
+     *     53 + 256 = ~309 KB, sobram mais de 200 KB para stack e heap
+     *
+     * Memoria testada, deterministica e sem depender do FMC. */
+    #define LV_MEM_SIZE (256 * 1024U)         /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/
     #define LV_MEM_POOL_EXPAND_SIZE 0
@@ -583,7 +600,11 @@
 #if LV_USE_THEME_DEFAULT
 
     /*0: Light mode; 1: Dark mode*/
-    #define LV_THEME_DEFAULT_DARK 0
+    /* O projeto sempre usou modo escuro (era 1 na v8.4.1) e voltou para 0 na
+     * migracao. Todas as telas usam mainPageStyle com fundo transparente e texto
+     * branco, entao no modo claro a interface fica branco sobre branco: e
+     * desenhada, mas invisivel. */
+    #define LV_THEME_DEFAULT_DARK 1
 
     /*1: Enable grow on press*/
     #define LV_THEME_DEFAULT_GROW 1

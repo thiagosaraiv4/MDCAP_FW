@@ -116,16 +116,20 @@ void SplashTask(lv_timer_t * timer)
 {
     // Increment the progress bar value
 
-
     if(timeout == 0)
     {
         timeout = lv_tick_get();
+        if(timeout == 0) timeout = 1; /* garante que timeout != 0 na próxima iteração */
         beep(true);
     }
     else if(timeout > 0)
     {
         beep(false);
     }
+
+    /* DIAGNÓSTICO: Atualiza a barra ANTES de chamar a função init.
+     * Se a barra parar em N*10%, sabemos que a N-ésima init trava. */
+    lv_bar_set_value(SplashBar, (initScreen + 1) * 10, LV_ANIM_OFF);
 
     switch (initScreen)
     {
@@ -138,22 +142,16 @@ void SplashTask(lv_timer_t * timer)
     case SCREEN_ETCO2_INIT:     ScreenEtCO2Init();  break;
     case SCREEN_SPO2_INIT:      ScreenSpO2Init();   break;
     case MENU_INIT:             menuInit();         break;
+    default: break;
     }
 
     initScreen++;
 
-    if(initScreen <= MENU_INIT)
+    // Check if all screens initialized (MENU_INIT is the last = 8, so initScreen becomes 9)
+    if(initScreen > MENU_INIT)
     {
-        lv_bar_set_value(SplashBar, lv_bar_get_value(SplashBar) + 5, LV_ANIM_OFF);
-    }
-    else
-    {
-        lv_bar_set_value(SplashBar, lv_bar_get_value(SplashBar) + 10, LV_ANIM_OFF);
-    }
+        lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
 
-    // Check if the progress bar value has reached 100%
-    if(lv_bar_get_value(SplashBar) > 99)
-    {
         // Pause and delete the timer
         lv_timer_pause(timer);
         lv_timer_del(timer);

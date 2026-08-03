@@ -57,14 +57,17 @@ enum
 
 #define TR(ID) monitorLang[ID][IDIOM]
 
-/** Nº de pontos do buffer das tendências de calorimetria (TAB_9): 1440 = 24h a 1 amostra/min. */
-#define TREND_POINT_COUNT 1440
+/** Nº de pontos do buffer das tendências de calorimetria (TAB_9).
+ * REDUZIDO de 1440 (24h) para 360 (6h a 1 amostra/min) para caber em 64KB de LV_MEM_SIZE. */
+#define TREND_POINT_COUNT 360
 
-/** Nº de pontos do buffer de curto prazo (TAB_10): 180 = 30min a 1 amostra/10s. */
-#define SHORT_TREND_POINT_COUNT 180
+/** Nº de pontos do buffer de curto prazo (TAB_10): 90 = 15min a 1 amostra/10s.
+ * REDUZIDO de 180 (30min) para 90. */
+#define SHORT_TREND_POINT_COUNT 90
 
-/** Nº de pontos das telas estilo Q-NRG (TAB_11/TAB_12): 120 = 20min a 1 amostra/10s. */
-#define QNRG_POINT_COUNT 120
+/** Nº de pontos das telas estilo Q-NRG (TAB_11/TAB_12): 60 = 10min a 1 amostra/10s.
+ * REDUZIDO de 120 para 60. */
+#define QNRG_POINT_COUNT 60
 
 /*
  * Geometria dos charts
@@ -158,33 +161,40 @@ cardParams_t cardParams[_VAR_NUM_] =
         .color = MK_COLOR(0x277D47),
         .value = {}
     },
+    /* ATENCAO: a ordem daqui para baixo tem de seguir EXATAMENTE o enum sensor_t
+     * de app.h (EtCO2, SpO2, FR, PR, REE, RQ, VO2, VCO2, FiO2, FeO2, FeCO2).
+     * O codigo indexa este array pelo enum: cardParams[REE], cardTab[VO2][tab]...
+     *
+     * Estava trocado aos pares (REE<->VO2 e RQ<->VCO2), o que fazia a TAB_8 exibir
+     * "VO2 = 1975" (valor do REE) e "VCO2 = 0" (o RQ de 0,79 formatado como inteiro
+     * pela entrada errada). */
     {
-        .title = "VO2",
-        .icon  = ICON_LUNG,
-        .unit  = "mL/min",
+        .title = "REE",
+        .icon  = ICON_FLASH,
+        .unit  = "kcal/d",
         .color = MK_COLOR(0x378ADD),
-        .value = {}
-    },
-    {
-        .title = "VCO2",
-        .icon  = ICON_LUNG,
-        .unit  = "mL/min",
-        .color = MK_COLOR(0xAFA9EC),
-        .value = {}
+        .value = { .decimals = 0 }
     },
     {
         .title = "RQ",
         .icon  = ICON_HEARTBEAT,
         .unit  = "",
-        .color = MK_COLOR(0x5DCAA5),
+        .color = MK_COLOR(0xAFA9EC),
         .value = { .decimals = 2 }
     },
     {
-        .title = "REE",
-        .icon  = ICON_FLASH,
-        .unit  = "kcal/d",
+        .title = "VO2",
+        .icon  = ICON_LUNG,
+        .unit  = "mL/min",
+        .color = MK_COLOR(0x5DCAA5),
+        .value = { .decimals = 0 }
+    },
+    {
+        .title = "VCO2",
+        .icon  = ICON_LUNG,
+        .unit  = "mL/min",
         .color = MK_COLOR(0xF0997B),
-        .value = {}
+        .value = { .decimals = 0 }
     },
     {
         .title = "FiO2",
@@ -355,6 +365,7 @@ static void updateSensorValue(sensor_t sensor, float value);
 static void alarmTask(lv_timer_t * timer);
 static void updateAlarmValue(sensor_t sensor, bool updateLabel);
 static void updateInfoValue(sensor_t sensor, float value);
+static void applyChartLineStyle(lv_obj_t *chart);
 static void createChart(lv_obj_t *tab, monitorCard_t *card, lv_color_t color, lv_coord_t yMin, lv_coord_t yMax, lv_area_t coords);
 static void createChartDual(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, lv_color_t color2, lv_coord_t range, uint16_t pointCount, lv_area_t coords);
 static void createChartDualAxis(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, lv_color_t color2, lv_coord_t range1Max, lv_coord_t range2Max, uint16_t pointCount, lv_area_t coords);
@@ -1186,6 +1197,7 @@ void createChartDualAxis(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, 
                           lv_coord_t range1Max, lv_coord_t range2Max, uint16_t pointCount, lv_area_t coords)
 {
     card->chart = lv_chart_create(tab);
+    applyChartLineStyle(card->chart);
 
     lv_obj_set_pos(card->chart, coords.x1, coords.y1);
     lv_obj_set_size(card->chart, coords.x2, coords.y2);
@@ -1215,9 +1227,29 @@ void createChartDualAxis(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, 
  *                  (0-60) e o pletismograma de SpO2 em contagem crua (0-127). Antes esta
  *                  função fixava 0-240 para todos, achatando o capnograma.
  */
+/**
+ * @brief Faz o chart desenhar LINHA continua em vez de pontos soltos.
+ *
+ * No LVGL 9 a espessura da linha e o tamanho do marcador ficam em partes
+ * diferentes do widget:
+ *   LV_PART_ITEMS      -> a linha que liga os pontos (line_width)
+ *   LV_PART_INDICATOR  -> o marcador desenhado em cada ponto (width/height)
+ *
+ * O tema padrao da v9 desenha o marcador e deixa a linha com espessura zero, o
+ * que na tela aparece como uma sequencia de bolinhas em vez da curva. Aqui
+ * invertemos: linha de 2px e marcador desligado.
+ */
+static void applyChartLineStyle(lv_obj_t *chart)
+{
+    lv_obj_set_style_line_width(chart, 2, LV_PART_ITEMS);
+    lv_obj_set_style_width(chart, 0, LV_PART_INDICATOR);
+    lv_obj_set_style_height(chart, 0, LV_PART_INDICATOR);
+}
+
 void createChart(lv_obj_t *tab, monitorCard_t *card, lv_color_t color, lv_coord_t yMin, lv_coord_t yMax, lv_area_t coords)
 {
     card->chart = lv_chart_create(tab);
+    applyChartLineStyle(card->chart);
 
     lv_obj_set_pos(card->chart, coords.x1, coords.y1);
     lv_obj_set_size(card->chart, coords.x2, coords.y2);
@@ -1249,6 +1281,7 @@ void createChartDual(lv_obj_t *tab, monitorCard_t *card, lv_color_t color1, lv_c
                       lv_coord_t range, uint16_t pointCount, lv_area_t coords)
 {
     card->chart = lv_chart_create(tab);
+    applyChartLineStyle(card->chart);
 
     lv_obj_set_pos(card->chart, coords.x1, coords.y1);
     lv_obj_set_size(card->chart, coords.x2, coords.y2);

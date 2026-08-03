@@ -53,8 +53,14 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
-lv_color_t * FB1 = (lv_color_t*) ((uint32_t)0xC0000000);
-lv_color_t * FB2 = (lv_color_t*) ((uint32_t)0xC00BB800);
+/* Framebuffers na SDRAM, 800x480 em RGB565 = 768.000 bytes cada.
+ * FB2 comeca exatamente 768.000 (0xBB800) depois de FB1.
+ *
+ * Tipo uint16_t e nao lv_color_t: no LVGL 9 o lv_color_t deixou de acompanhar o
+ * LV_COLOR_DEPTH e passou a ser sempre uma struct de 3 bytes (R,G,B). Usa-lo aqui
+ * daria a impressao errada de que o pixel tem 3 bytes. */
+uint16_t * FB1 = (uint16_t*) ((uint32_t)0xC0000000);
+uint16_t * FB2 = (uint16_t*) ((uint32_t)0xC00BB800);
 
 lv_display_t * lv_display_driver;
 lv_indev_t * indev_keypad;
@@ -134,9 +140,20 @@ int main(void)
 	lv_init();
 	lv_tick_set_cb(HAL_GetTick);
 
+	/* Motor TrueType (lv_font_tt*, ubuntu_*). Tem de vir depois do lv_init() e
+	 * antes de qualquer criacao de tela: o LVGL mede o texto ja na criacao do
+	 * label, nao so ao desenhar. Ver comentario em app.h. */
+	initTTfont();
+
 	// Initialize display and buffers for LVGL 9
 	lv_display_driver = lv_display_create(MY_DISP_HOR_RES, MY_DISP_VER_RES);
-	lv_display_set_buffers(lv_display_driver, FB1, FB2, (MY_DISP_HOR_RES * MY_DISP_VER_RES * sizeof(lv_color_t)), LV_DISPLAY_RENDER_MODE_DIRECT);
+	/* Tamanho em BYTES. sizeof(lv_color_t) vale 3 no LVGL 9 (struct R,G,B), nao 2:
+	 * a conta antiga declarava 1.152.000 bytes para um buffer de 768.000, fazendo o
+	 * LVGL acreditar que o FB1 invade a regiao do FB2. Em RGB565 sao 2 bytes/pixel,
+	 * que e o que LV_COLOR_DEPTH/8 devolve e acompanha o lv_conf.h. */
+	lv_display_set_buffers(lv_display_driver, FB1, FB2,
+	                       (MY_DISP_HOR_RES * MY_DISP_VER_RES * (LV_COLOR_DEPTH / 8)),
+	                       LV_DISPLAY_RENDER_MODE_DIRECT);
 	lv_display_set_flush_cb(lv_display_driver, flush_cb);
 
 	// Register pointer input device (touchpad)
@@ -159,6 +176,7 @@ int main(void)
 	while (1)
 	{
 		lv_timer_handler();
+		HAL_Delay(5);
 
     /* USER CODE END WHILE */
 

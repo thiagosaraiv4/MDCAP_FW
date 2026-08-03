@@ -370,6 +370,21 @@ extern const lv_font_t lv_font_tt_12;
 extern const lv_font_t lv_font_tt_16;
 
 /**
+ * @brief Inicializa o motor TrueType usado por lv_font_tt* e ubuntu_*.
+ *
+ * OBRIGATORIA. Sem ela a estrutura default_font fica zerada e a primeira
+ * medicao de texto entra em laco infinito dentro do stbtt - sem HardFault,
+ * porque no STM32H7 o endereco 0x00000000 e ITCMRAM valida e a leitura de
+ * ponteiro nulo devolve lixo em vez de falhar.
+ *
+ * No LVGL 8 esta chamada estava enxertada dentro de lvgl/core/lv_obj.c, e se
+ * perdeu quando a pasta da biblioteca foi substituida na migracao para a v9.
+ * Agora e chamada a partir do main.c, fora da biblioteca, para nao se perder
+ * de novo na proxima atualizacao.
+ */
+void initTTfont(void);
+
+/**
  * @brief Initialize the application.
  *
  * This function sets up the application, initializing all necessary components

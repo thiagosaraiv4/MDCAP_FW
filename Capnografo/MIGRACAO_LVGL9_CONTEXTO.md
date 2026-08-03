@@ -1,122 +1,351 @@
-# Documentação de Contexto Técnico: Migração para LVGL 9 (MDCAP_FW)
+# MDCAP_FW — Contexto Completo: Migração LVGL 8.4.1 → 9.1.0
 
-> **Data**: 03 de Agosto de 2026  
-> **Projeto**: Capnógrafo MDCAP_FW  
-> **Hardware**: STM32H743ZITx (ARM Cortex-M7 com FPU de dupla precisão, LTDC 800x480 RGB565, SDRAM FMC em 0xC0000000)  
-> **Versão Inicial do LVGL**: 8.x  
-> **Versão Alvo do LVGL**: 9.1.0  
-> **Status Atual**: Compilação sem erros, tela LCD alimentada e acesa, relógio de tick do LVGL 9 configurado via `HAL_GetTick()`.
+> Documento de transferência. Escrito para que outra pessoa (ou outra IA) retome o
+> trabalho sem precisar do histórico da conversa. Última atualização: 03/08/2026.
 
 ---
 
-## 1. Visão Geral da Arquitetura
+## 1. Estado atual
 
-O firmware do Capnógrafo roda em um **STM32H743** gerenciando display LCD 800x480 via periférico **LTDC** e **FMC SDRAM** com Framebuffers em `0xC0000000` (FB1) e `0xC00BB800` (FB2).
+**O firmware BOOTA e funciona.** Splash completa as 9 inicializações, tela inicial
+carrega, telas de calorimetria desenham as ondas.
 
-- **Controlador Gráfico**: LVGL 9.1.0 (`Core/Application/Library/lvgl/`).
-- **Fontes**:
-  - `Monitor_val.c`: Fonte bitmap monoespaçada para valores numéricos grandes de sinais vitais (EtCO2, SpO2, FR, PR).
-  - `tt_font.c`: Motor customizado baseado em TrueType/stb_truetype para fontes escaláveis (`ubuntu_16`, `ubuntu_60`, `lv_font_tt`, `lv_font_tt_12`, `lv_font_tt_16`).
-- **Telas da Aplicação GUI (`Core/Application/App/gui/`)**:
-  1. `splash.c`: Tela de boot/carregamento (Handmet Hospital + barra de progresso + splash tasks).
-  2. `home.c`: Tela inicial de boas-vindas e seleção.
-  3. `menu.c`: Menu principal da aplicação.
-  4. `monitor.c`: Tela principal de monitoramento continuo (curvas de ondas de capnograma, pletismografia e calorimetria).
-  5. `EtCO2.c`: Configurações de exibição do sinal de EtCO2.
-  6. `SpO2.c`: Configurações de exibição do sinal de SpO2.
-  7. `newPatient.c`: Cadastro e dados do paciente.
-  8. `settings.c`: Ajustes gerais do sistema.
-  9. `setAlarms.c`: Configuração de limites de alarmes de parâmetros.
-  10. `general.c`: Configurações de data/hora/idioma/brilho.
-  11. `power.c`: Gerenciador de desenergização e standby.
-  12. `screenTemplate.c`: Template de criação de telas.
+| Item | Estado |
+|---|---|
+| Boot completo até a tela inicial | ✅ |
+| Gráficos desenhando (linha contínua) | ✅ |
+| Cards com títulos/valores corretos | ✅ |
+| Periféricos (SpO2, EtCO2, bateria) | ✅ religados |
+| Acentuação e ícones (`ç`, `ã`, sino, bateria) | ❌ **pendente** |
+| Aceleração DMA2D | ❌ ausente na 9.1 |
+
+Hardware: STM32H743ZI, 480 MHz, display 800×480 RGB565, SDRAM 8 MB.
 
 ---
 
-## 2. Principais Alterações de API Realizadas (LVGL 8 ➔ LVGL 9)
+## 2. A CAUSA RAIZ DE TUDO: cinco patches perdidos
 
-### 2.1 Display e Instanciação (`main.c`)
-- **LVGL 8**: `lv_disp_drv_t` + `lv_disp_draw_buf_t` + `lv_disp_drv_register(&lv_display_driver)`.
-- **LVGL 9**:
-  ```c
-  lv_init();
-  lv_tick_set_cb(HAL_GetTick); // ESSENCIAL para os timers do LVGL funcionarem no STM32
-  lv_display_driver = lv_display_create(MY_DISP_HOR_RES, MY_DISP_VER_RES);
-  lv_display_set_buffers(lv_display_driver, FB1, FB2, (MY_DISP_HOR_RES * MY_DISP_VER_RES * sizeof(lv_color_t)), LV_DISPLAY_RENDER_MODE_DIRECT);
-  lv_display_set_flush_cb(lv_display_driver, flush_cb);
-  ```
+O projeto na v8 tinha **modificações enxertadas dentro da pasta da biblioteca
+LVGL**. Ao substituir `Core/Application/Library/lvgl/` inteira pela v9, todas
+sumiram de uma vez. Cada uma gerou um sintoma diferente e aparentemente sem relação.
 
-### 2.2 Callback de Flush e Recarga do LTDC (`main.c`)
+| # | O que se perdeu | Sintoma | Estado |
+|---|---|---|---|
+| 1 | `lv_conf.h` (mudou de lugar) | pool de 64 KB, insuficiente | ✅ corrigido |
+| 2 | Chamada de `initTTfont()` em `lv_obj.c` | travamento sem HardFault | ✅ corrigido |
+| 3 | `LV_THEME_DEFAULT_DARK 1` | tela toda branca | ✅ corrigido |
+| 4 | `lv_font_montserrat_14` customizada | tofu em acentos e ícones | ❌ **pendente** |
+| 5 | Contrato de `get_glyph_bitmap` (mudou na v9) | HardFault ao desenhar texto | ✅ corrigido |
+
+**Lição:** se aparecer um sexto sintoma inexplicável, compare com o commit
+`bcd9de4` (baseline v8):
+
+```bash
+git grep -n "<simbolo>" bcd9de4 -- "*.c" "*.h"
+```
+
+Tudo que existia lá dentro de `Library/lvgl/` e não existe hoje é suspeito.
+
+---
+
+## 3. Correções aplicadas (arquivo por arquivo)
+
+### `Core/Application/Library/lv_conf.h`
+> Note que o arquivo saiu de dentro de `lvgl/` — hoje fica um nível acima.
+
 ```c
-void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px_map)
+#define LV_MEM_SIZE (256 * 1024U)   // era 64 KB
+#define LV_MEM_ADR 0                // RAM interna, NÃO SDRAM
+#define LV_THEME_DEFAULT_DARK 1     // era 0 → tela branca
+```
+
+**Sobre o pool:** houve uma tentativa de pô-lo na SDRAM (`LV_MEM_ADR 0xC0200000`).
+**Não funcionou** — `lv_malloc_zeroed()` dentro de `lv_theme_default_init()`
+devolvia NULL e dava HardFault já no `lv_display_create()`. A região `0xC0200000`
+nunca havia sido exercitada (os framebuffers só vão até `0xC0177000`).
+
+Na RAM interna cabe folgado:
+```
+RAM_D1 = 512 KB;  bss sem pool ≈ 53 KB;  53 + 256 = 309 KB
+```
+A v9 usa muito menos BSS que a v8 (que tinha 318 KB), por isso agora cabe.
+
+### `Core/Src/main.c`
+
+```c
+lv_init();
+lv_tick_set_cb(HAL_GetTick);
+initTTfont();               // ← SEM ISTO O FIRMWARE TRAVA
+
+uint16_t * FB1 = (uint16_t*)0xC0000000;   // era lv_color_t* (enganoso)
+uint16_t * FB2 = (uint16_t*)0xC00BB800;
+
+lv_display_set_buffers(lv_display_driver, FB1, FB2,
+                       MY_DISP_HOR_RES * MY_DISP_VER_RES * (LV_COLOR_DEPTH / 8),
+                       LV_DISPLAY_RENDER_MODE_DIRECT);
+```
+
+⚠️ **`sizeof(lv_color_t)` vale 3 na v9**, não 2. O `lv_color_t` deixou de
+acompanhar o `LV_COLOR_DEPTH` e virou sempre uma struct `{blue, green, red}`.
+A conta antiga declarava 1.152.000 bytes para um buffer de 768.000.
+
+### `Core/Application/App/app.h`
+Protótipo de `initTTfont(void)` acrescentado, com o histórico documentado.
+
+### `Core/Application/Fonts/tt_font.c`
+**O contrato de `get_glyph_bitmap` mudou entre v8 e v9:**
+
+```c
+// v8: devolvia uint8_t* cru com os pixels
+// v9: devolve lv_draw_buf_t*  — lv_draw_sw_letter.c faz:
+//        lv_draw_buf_t * db = glyph_draw_dsc->glyph_data;
+//        blend_dsc.mask_buf    = db->data;
+//        blend_dsc.mask_stride = db->header.stride;
+```
+
+Devolvendo o array cru, o LVGL lia os primeiros bytes do glifo **como se fossem um
+ponteiro** → HardFault com `BFAR = 0x3D003941` (que era pixel da letra 'H').
+
+A correção rasteriza dentro do `draw_buf` fornecido, respeita
+`lv_draw_buf_width_to_stride()` e devolve o próprio `draw_buf`.
+
+### `Core/Application/App/gui/monitor.c`
+
+**Ordem de `cardParams[]` estava trocada aos pares** (REE↔VO2, RQ↔VCO2). O array
+é indexado pelo enum `sensor_t`, então tudo saía no card errado: a TAB_8 mostrava
+"VO2 = 1975" (valor do REE) e "VCO2 = 0" (o RQ de 0,79 formatado como inteiro).
+
+> A ordem **tem** de ser: EtCO2, SpO2, FR, PR, REE, RQ, VO2, VCO2, FiO2, FeO2, FeCO2.
+
+**Gráfico saía como pontos soltos.** Na v9 as propriedades ficam em partes
+diferentes do widget:
+
+```c
+static void applyChartLineStyle(lv_obj_t *chart)
 {
-    HAL_LTDC_SetAddress(&hltdc, (uint32_t)px_map, 0);
-    __HAL_LTDC_RELOAD_CONFIG(&hltdc); // OBRIGATÓRIO no STM32H7 para o LTDC atualizar o registrador ativo
-    lv_display_flush_ready(disp);
+    lv_obj_set_style_line_width(chart, 2, LV_PART_ITEMS);   // a linha
+    lv_obj_set_style_width(chart, 0, LV_PART_INDICATOR);    // o marcador
+    lv_obj_set_style_height(chart, 0, LV_PART_INDICATOR);
 }
 ```
+Chamada nos três criadores: `createChart`, `createChartDual`, `createChartDualAxis`.
 
-### 2.3 Ativação de Pinos de Hardware e Backlight (`main.c` / `app.cpp`)
-Para acender a tela e manter a alimentação dos barramentos físicos ativada:
-```c
-// Ativação dos barramentos de alimentação física no main.c (USER CODE BEGIN 2)
-HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_SET); // Power Rail High Enable
-HAL_GPIO_WritePin(LTDC_EN_GPIO_Port, LTDC_EN_Pin, GPIO_PIN_SET); // LTDC Enable
-HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
-__HAL_TIM_MOE_ENABLE(&htim15); // OBRIGATÓRIO para Advanced Timers (TIM15) no STM32H7
-TIM15->CCR1 = 800; // Brilho em 80%
+### `Core/Application/App/app.cpp`
+`ENABLE_PERIPHERALS_ON_BOOT` — chave para desligar SpO2/EtCO2/PowerManager de uma
+vez. Está em `1`. Se o boot voltar a travar sem HardFault, pôr em `0` separa
+"problema de periférico" de "problema de interface" numa gravação só.
+
+---
+
+## 4. PENDÊNCIAS
+
+### 4.1 Fonte com acentos e ícones (prioridade alta — não é cosmético)
+
+`monitorização` aparece como `monitoriza□□o`. Faixas que faltam no montserrat_14
+padrão da v9:
+
+| Faixa | Conteúdo |
+|---|---|
+| 0x20–0x7E | ASCII (tem) |
+| **0xA1–0xFA** | **ç ã õ á é í ó ú** (falta) |
+| **0xFC–0x130** | **ícones** (falta) |
+
+**A fonte de origem já está no repositório**: o array `System_Font[]` em
+`Core/Application/Fonts/gl_system_font.c` **é um arquivo TTF completo** embutido
+como bytes. Já foi extraído para:
+
+```
+Docs/Font/SystemFont_extraido.ttf     (48.880 bytes, 243 glifos)
 ```
 
-### 2.4 Motor de Fontes TrueType (`tt_font.c`)
-- Adaptado para a estrutura do LVGL 9:
-  - `dsc_out->format = LV_FONT_GLYPH_FORMAT_A8` (substituindo `.bpp = 8`).
-  - `g_dsc->resolved_font` para resolução da instância da fonte.
-  - Protótipo de bitmap: `TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, uint32_t letter, lv_draw_buf_t * draw_buf)`.
-  - Estrutura auxiliar `tt_font_dsc_t` associada ao ponteiro `font->dsc`.
+Verificado: cobre `20-7E`, `A0-C5`, `C7-CF`, `D1-D7`, `D9-DD`, `E0-E4`, `E7-EE`,
+`F1-F7`, `FC-130` — exatamente o que a fonte v8 tinha. O `lv_font_montserrat_14`
+da v8 foi gerado deste mesmo arquivo; o nome "montserrat" é herança.
 
-### 2.5 Objetos da GUI Refatorados para LVGL 9
-1. **Atribuição de Telas Ativas**: Trocado `lv_scr_act()` por `lv_screen_active()`.
-2. **Flags de Objetos**:
-   - `lv_obj_clear_flag(obj, flag)` ➔ `lv_obj_remove_flag(obj, flag)`.
-3. **Eventos**:
-   - `lv_event_send(obj, code, param)` ➔ `lv_obj_send_event(obj, code, param)`.
-   - `lv_indev_get_act()` ➔ `lv_indev_active()`.
-   - `lv_indev_get_key(dev)` usado para leitura de teclas do encoder.
-   - Definido `#define LV_EVENT_USER (lv_event_code_t)100`.
-4. **Widgets**:
-   - **TabView**: `lv_tabview_create(lv_screen_active())` (1 argumento em LVGL 9).
-     - Usadas APIs `lv_tabview_get_tab_count()`, `lv_tabview_get_tab_active()`, `lv_tabview_set_active()`, `lv_tabview_set_tab_bar_position()`.
-   - **MsgBox**: `lv_msgbox_create(lv_screen_active())` (1 argumento em LVGL 9).
-     - Botões e título criados via `lv_msgbox_add_title()`, `lv_msgbox_add_text()`, `lv_msgbox_add_footer_button()`.
-   - **Buttons**: `lv_btn_add_text` substituído por rótulos `lv_label_create(btn)` filhos do botão.
-   - **Recolor em Labels**: `lv_label_set_recolor` removido.
-   - **Imagens**: `Logo.c` e `battery.c` migrados para `lv_image_dsc_t` e `LV_COLOR_FORMAT_RGB565A8`.
-   - **Labels Customizados**: Removidas chamadas de `lv_label_set_size`.
+**Comando para regerar:**
+```bash
+npm i -g lv_font_conv
+lv_font_conv --font SystemFont_extraido.ttf --size 14 --bpp 4 --format lvgl \
+  --no-compress --force-fast-kern-format \
+  -r 0x20-0x7E -r 0xA1-0xFA -r 0xFC-0x130 \
+  -o lv_font_montserrat_14.c
+```
+Pôr o resultado em `Core/Application/Fonts/` (fora da pasta do LVGL!) e remover o
+que veio com a v9.
+
+### 4.2 Desempenho / 60 fps
+
+Hoje: `LV_DEF_REFR_PERIOD 33` (teto de 30 fps) + `HAL_Delay(5)` no laço principal.
+
+**Não há driver DMA2D nesta árvore.** `src/draw/` tem `sw`, `nxp`, `renesas`,
+`vg_lite` — nenhum STM32. O `lv_draw_dma2d` só entrou na **9.2**. Na v8 havia
+`LV_USE_GPU_STM32_DMA2D 1`. Tudo é software hoje.
+
+Ordem sugerida:
+1. `LV_DEF_REFR_PERIOD` → 16 e usar o retorno de `lv_timer_handler()` no lugar do `HAL_Delay(5)`
+2. **Atualizar para LVGL 9.2+ e ligar `LV_USE_DRAW_DMA2D`** — maior impacto
+3. Ligar I-Cache (`SCB_EnableICache()`) — testada antes, deu falhas pretas
+   (suspeita: underrun da FIFO do LTDC); vale retestar, pois o firmware mudou muito
+4. D-Cache + MPU para a SDRAM — maior ganho, maior risco
+
+Ligar `LV_USE_PERF_MONITOR` antes de otimizar — sem número, é palpite.
+
+Expectativa realista: 60 fps na área do gráfico (invalidação pequena) é provável;
+tela cheia sem DMA2D, não.
+
+### 4.3 Simulador ainda ligado
+`monitor.c` tem `#define SIMULATE_CALORIMETRY 1` — gera VO2/VCO2/RQ/REE
+fisiologicamente coerentes (RQ derivado, REE por Weir). **Pôr em 0 para produção.**
+Ele também acelera os timers de tendência; ao desligar, os períodos reais voltam.
+
+### 4.4 Outros
+- `TREND_POINT_COUNT` foi reduzido de 1440 para 360 quando o pool era 64 KB.
+  Com 256 KB dá para voltar a 1440 (24 h) se quiser.
+- Alarme de calorimetria desligado de fábrica (`DEFAULT_CAL_MAX_ENABLE`) — sem
+  isso o aparelho apita sem parar, pois REE ≈ 1800 e o limiar genérico é 120.
+- `setAlarms.c` ainda só conhece EtCO2/SpO2/FR/PR e limita o spinbox em 100.
+- Rótulo "12 mm/s" do gráfico é fixo, não reflete `sensorCO2.chartSpeed`.
 
 ---
 
-## 3. Matriz Anti-Regressão (Pontos Críticos)
+## 5. Armadilhas do STM32H7 + LVGL 9 (aprendidas na marra)
 
-Qualquer alteração futura deve preservar os 6 requisitos invioláveis do sistema:
+**Ponteiro nulo NÃO gera HardFault no H7.** O endereço `0x00000000` é ITCMRAM
+válida — ler de `NULL` devolve lixo em vez de falhar. Foi isso que transformou o
+`initTTfont()` faltando num travamento silencioso e impossível de pausar.
 
-1. **Escala dos Capnogramas**: EtCO2 em 0–60 mmHg e SpO2 em 0–127.
-2. **Rótulos dos Eixos**: REE até 3000 Kcal/d sem truncamento de bordas.
-3. **Eixo do RQ**: Exibição correta com 2 casas decimais (ex: `0.80`).
-4. **Valores dos Cards**: Numerais inteiros visíveis sem cortes.
-5. **Estado Inicial dos Alarmes**: Alarme de calorimetria desativado por padrão no boot.
-6. **Decimais e Glifos**: Sinais vitais com 1 casa decimal e sem glifos corrompidos ("tofu").
+**A imagem na tela pode ser fantasma.** O LTDC varre a SDRAM continuamente,
+independentemente do software. Depois de gravar, o que aparece pode ser resíduo do
+firmware anterior. **Imagem coerente não prova que o firmware roda** — a prova é
+algo se movendo. Um ciclo de energia apaga a SDRAM e o fantasma vira ruído.
+
+**"Suspend operation timeout" no debugger** = o núcleo não pode ser pausado. Laço
+infinito de software pode; acesso a periférico ou barramento que não completa, não.
+
+**Acentos no caminho quebram o GDB.** `OneDrive\Área de Trabalho` vira
+`\303\201rea` e o "Source not found" aparece. O debug funciona mesmo assim — use
+`bt` na Debugger Console. **Recomendado mover o projeto para `C:\MDCAP\`** (sem
+acento, fora do OneDrive, que também disputa arquivos `.o` durante o build).
 
 ---
 
-## 4. Histórico de Commits do Git
+## 6. Técnicas de diagnóstico que funcionaram
 
-O repositório local contém todo o histórico incremental da migração:
-- `7ccaaa0`: Porta `tt_font.c` para API de fontes do LVGL 9 e remove chamadas restantes de `lv_label_set_size`.
-- `6211f30`: Migra chamadas de `tabview`, `msgbox`, `event_send` e `chart` para LVGL 9 em `monitor.c`, `newPatient.c` e `setAlarms.c`.
-- `0f6ac99`: Corrige chave de fechamento extra e guarda `lv_chart_set_axis_tick` em `monitor.c`.
-- `90293c6`: Adiciona `__HAL_LTDC_RELOAD_CONFIG` no `flush_cb` para ativar troca de buffers no LTDC.
-- `6d20d45`: Ativa `MOE` em `htim15` para ligar o PWM do Backlight no STM32H7.
-- `7ef66ff`: Energiza os pinos de hardware `PRH_EN` e `LTDC_EN` em `main_app()`.
-- `78bce4e`: Liga o barramento de alimentação do display e ativa o PWM do Backlight no início do `main.c`.
-- `46f02b1`: Configura `lv_tick_set_cb(HAL_GetTick)` no LVGL 9 para sincronizar timers do LVGL com o SysTick do STM32.
-- `6622574`: Deleta o contêiner `wd_splashPage` e invoca `lv_obj_move_foreground(wd_homePage)` para transição garantida do Splash para a Tela Inicial (Home).
+**`bt` na Debugger Console** é a ferramenta mais eficaz. Foi ela que apontou
+`lv_theme_default_init` e depois `lv_draw_sw_blend_color_to_rgb565`.
+
+**Caminhada de breakpoints** quando o Suspend falha: marque pontos sucessivos, dê
+`c` repetidamente e veja qual foi o **último** atingido. O travamento está entre
+esse e o seguinte.
+
+```
+delete
+b main.c:138
+b main.c:153
+c            → bt a cada parada
+```
+
+**Registradores de falha:**
+```
+p/x *(uint32_t*)0xE000ED28   → CFSR  (tipo da falha)
+p/x *(uint32_t*)0xE000ED38   → BFAR  (endereço que causou)
+```
+`CFSR = 0x8200` = BFARVALID + PRECISERR → erro de barramento preciso.
+
+**A barra do splash é um indicador embutido.** O valor é `(initScreen + 1) * 10`:
+10% = `homeScreenInit`, 30% = `monitorInit`, 90% = `menuInit`. Mas o valor é
+gravado **antes** da chamada e só desenhado no ciclo seguinte — se travar na
+primeira init, a barra fica em 0%.
+
+---
+
+## 7. Mapa de memória
+
+```
+FLASH    0x08000000   2 MB      (uso atual ~485 KB)
+DTCMRAM  0x20000000   128 KB
+RAM_D1   0x24000000   512 KB    bss ~315 KB (inclui pool LVGL de 256 KB)
+RAM_D2   0x30000000   288 KB
+RAM_D3   0x38000000   64 KB
+ITCMRAM  0x00000000   64 KB     ← por isso NULL não falha
+
+SDRAM (8 MB, não mapeada pelo linker — ponteiros fixos no código)
+  0xC0000000   FB1     768 KB   (800x480x2)
+  0xC00BB800   FB2     768 KB
+  0xC0177000   livre até 0xC0800000
+```
+
+SDRAM configurada no FMC: 256 colunas × 4096 linhas × 4 bancos × 16 bits.
+⚠️ Só o primeiro 1,5 MB foi exercitado na prática. **Não confirmado** se os 8 MB
+existem de fato. Teste, se precisar:
+```
+set *(uint32_t*)0xC0200000 = 0xDEADBEEF
+p/x *(uint32_t*)0xC0000000     ← se também for 0xdeadbeef, há aliasing
+```
+
+---
+
+## 8. Contexto anterior à migração (trabalho na v8)
+
+Correções feitas na v8 que **devem continuar funcionando** — servem de lista de
+verificação anti-regressão:
+
+1. **Escala dos gráficos.** `createChart()` fixava 0–240 para todos. Agora recebe
+   `yMin`/`yMax`: EtCO2 em 0–60 mmHg, SpO2 em 0–127 (byte cru do pletismograma).
+2. **Rótulos dos eixos dentro da tela.** O LVGL desenha os rótulos do eixo Y
+   **fora** do gráfico, à esquerda: 1 px + tick 7 + gap 2 + largura do texto.
+   Um gráfico nunca pode ficar em `x < 40`. Para 4 dígitos ("3000") são 56 px.
+   Constantes: `CHART_Y_LABEL_ROOM`, `CHART_Y_LABEL_ROOM_4`, `CHART_TOP_LABEL_ROOM`.
+   ⚠️ Na v9 o `lv_chart_set_axis_tick()` **não existe** — está dentro de
+   `#if LVGL_VERSION_MAJOR < 9`. Os eixos viraram o widget `lv_scale` e **ainda
+   não foram reimplementados**.
+3. **Eixo do RQ.** O RQ é multiplicado por 100 para caber em eixo inteiro. Um
+   callback em `LV_EVENT_DRAW_PART_BEGIN` reescreve o rótulo para `0.80`.
+4. **Largura dos labels.** `lv_obj_invalidate()` só redesenha; o label guarda a
+   largura calculada no primeiro texto. Um valor que cresce de "0" para "1737"
+   sai cortado. Use `lv_label_set_text_static()`, que recalcula o tamanho.
+5. **Fonte `Monitor_val`.** Só tem dígitos `0–9` (sem `.`) e mede 45,1 px por
+   dígito. Calorimetria usa `ubuntu_16` (TrueType, ~29 px/dígito e tem ponto).
+6. **Telas de calorimetria** TAB_7 a TAB_12 (grade numérica, tempo real,
+   tendência 24 h, curto prazo, e duas no estilo Q-NRG da COSMED).
+
+---
+
+## 9. Projeto paralelo: TouchGFX no STM32U5
+
+`C:\TouchGFXProjects\MyApplication\` — exploração separada, 800×480, TouchGFX
+4.26.1, alvo STM32U5G9J-DK2. **Não compartilha código com o H7** (LVGL e TouchGFX
+são incompatíveis); o que porta é o desenho e o modelo do simulador.
+
+Feito: `SwipeContainer` com 3 páginas (grade numérica, gráfico+números, estilo
+Q-NRG), simulador de calorimetria portado, cards e fundo em **SVG vetorial**
+rasterizado pela NeoChrom, realce de aba animado com `cubicEaseInOut`, medidores
+circulares com cor por faixa de qualidade.
+
+Regras do conversor de SVG do TouchGFX, descobertas na prática:
+- `gradientUnits="userSpaceOnUse"` **não é suportado** — só `objectBoundingBox`
+  (coordenadas de 0 a 1)
+- **O parser lê o conteúdo dos comentários XML** — nada de `<tag>` dentro de comentários
+- `<path>`, `<rect rx>`, `linearGradient`, `stop-opacity` são suportados
+- Um SVG inválido **derrota o build inteiro**, não só a imagem
+- `card_bg.svg` → enum `SVG_CARD_BG_ID`
+
+Armadilha: `AbstractDataGraph` chama `setTouchable(true)` no construtor e engole
+o arraste do `SwipeContainer`. Use `setTouchable(false)`.
+
+---
+
+## 10. Ordem de inicialização obrigatória
+
+```
+HAL_Init() → SystemClock_Config() → MX_GPIO_Init() → MX_FMC_Init()
+→ GPIO (PRH_EN, LTDC_EN) → PWM TIM15 (backlight)
+→ lv_init() → lv_tick_set_cb(HAL_GetTick) → initTTfont()
+→ lv_display_create() → lv_display_set_buffers() → lv_display_set_flush_cb()
+→ lv_indev_create() x2 (touch + keypad)
+→ main_app() → appInit() → SplashInit()
+→ while(1) { lv_timer_handler(); }
+```
+
+`initTTfont()` tem de vir **depois** do `lv_init()` e **antes** de qualquer criação
+de tela — o LVGL mede o texto já na criação do label, não só ao desenhar.

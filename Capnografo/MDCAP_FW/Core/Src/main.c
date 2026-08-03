@@ -132,6 +132,7 @@ int main(void)
 	TIM15->CCR1 = 800;
 
 	lv_init();
+	lv_tick_set_cb(HAL_GetTick);
 
 	// Initialize display and buffers for LVGL 9
 	lv_display_driver = lv_display_create(MY_DISP_HOR_RES, MY_DISP_VER_RES);

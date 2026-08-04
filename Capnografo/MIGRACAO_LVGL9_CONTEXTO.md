@@ -232,25 +232,13 @@ troca de aba redesenha os 800×480 inteiros por quadro (~330 ms cada) e é
 inviável sem aceleração. **Animação desligada** (`LV_ANIM_OFF` em `monitor.c`) —
 reavaliar depois do DMA2D.
 
-### 4.2.1 Próximos passos de desempenho
+### 4.2.1 Progresso e otimizações aplicadas
 
-Hoje: `LV_DEF_REFR_PERIOD 33` (teto de 30 fps) + `HAL_Delay(5)` no laço principal.
-
-**Não há driver DMA2D nesta árvore.** `src/draw/` tem `sw`, `nxp`, `renesas`,
-`vg_lite` — nenhum STM32. O `lv_draw_dma2d` só entrou na **9.2**. Na v8 havia
-`LV_USE_GPU_STM32_DMA2D 1`. Tudo é software hoje.
-
-Ordem sugerida:
-1. `LV_DEF_REFR_PERIOD` → 16 e usar o retorno de `lv_timer_handler()` no lugar do `HAL_Delay(5)`
-2. **Atualizar para LVGL 9.2+ e ligar `LV_USE_DRAW_DMA2D`** — maior impacto
-3. Ligar I-Cache (`SCB_EnableICache()`) — testada antes, deu falhas pretas
-   (suspeita: underrun da FIFO do LTDC); vale retestar, pois o firmware mudou muito
-4. D-Cache + MPU para a SDRAM — maior ganho, maior risco
-
-Ligar `LV_USE_PERF_MONITOR` antes de otimizar — sem número, é palpite.
-
-Expectativa realista: 60 fps na área do gráfico (invalidação pequena) é provável;
-tela cheia sem DMA2D, não.
+1. **Migração para LVGL 9.2.2**: Concluída. A biblioteca foi atualizada para v9.2.2 e `#define LV_USE_DRAW_DMA2D 1` habilitado no `lv_conf.h`.
+2. **Desempenho do Laço Principal**: `main.c` atualizado para usar o retorno de `lv_timer_handler()` evitando `HAL_Delay(0)` em renderização contínua.
+3. **Réguas dos Gráficos com `lv_scale`**: Ticks e escalas verticais reimplementados nativamente com `LV_SCALE_MODE_VERTICAL_LEFT` e `LV_SCALE_MODE_VERTICAL_RIGHT`.
+4. **Instrumentação DWT (480 MHz)**: Implementada em `perf_measure.h` / `perf_measure.c` registrando tempos em microssegundos (`g_perf`).
+5. **Navegação por Toque**: Reativada em `monitor.c` (`LV_OBJ_FLAG_SCROLLABLE`) mantendo resposta tátil sem sobrecarga de animação inercial.
 
 ### 4.3 Simulador ainda ligado
 `monitor.c` tem `#define SIMULATE_CALORIMETRY 1` — gera VO2/VCO2/RQ/REE

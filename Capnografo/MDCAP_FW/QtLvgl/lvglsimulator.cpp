@@ -119,8 +119,24 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     main_app();
 
+    /* Agendamento dirigido pelo proprio LVGL.
+     *
+     * Um QTimer periodico nao funciona bem aqui. Com 16 ms (igual a
+     * LV_DEF_REFR_PERIOD) e a granularidade grossa do timer do Windows, um tick
+     * que chega um fio cedo faz o LVGL adiar o redesenho para o tick seguinte:
+     * o periodo vira 2-3 ticks e caem-se para ~22 fps, mesmo com o quadro
+     * custando so ~1,7 ms. Encurtar o periodo tambem nao resolve: a 1 ms sao
+     * 1000 eventos/s inundando o laco de eventos, os eventos de repintura ficam
+     * para tras e o resultado piora (~39 fps).
+     *
+     * lv_timer_handler() devolve quantos ms faltam ate o proximo temporizador
+     * vencer. Reagendando com esse valor acordamos na hora exata, sem batimento
+     * e sem inundar a fila. O teto de 16 ms garante que nunca dormimos mais que
+     * um quadro. */
+    m_timer.setSingleShot(true);
+    m_timer.setTimerType(Qt::PreciseTimer);
     connect(&m_timer, &QTimer::timeout, this, &LvglSimulator::tick);
-    m_timer.start(16);
+    m_timer.start(0);
 }
 
 LvglSimulator::~LvglSimulator()
@@ -138,7 +154,9 @@ void LvglSimulator::tick()
      * de clock() (ver perf_measure.h) e nao sao comparaveis com o hardware. */
     uint32_t t_render_start = perf_start();
 
-    lv_timer_handler();
+    uint32_t next_ms = lv_timer_handler();
+    if(next_ms > LV_DEF_REFR_PERIOD) next_ms = LV_DEF_REFR_PERIOD;
+    m_timer.start((int)next_ms);
 
     g_perf.render_us = perf_stop_us(t_render_start);
     if(g_perf.render_us > g_perf.max_render_us) {

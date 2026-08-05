@@ -24,10 +24,29 @@
 #include <gui/newPatient.h>
 #include <gui/EtCO2.h>
 #include <gui/SpO2.h>
+#include <gui/calorimeter.h>
 #include <QDir>
 #include <QCoreApplication>
 
+extern void simulateSensorsStart();
+
+static void loadCalVentilator(void)
+{
+    calorimeterSetMode(MODE_VENTILATOR);
+    loadCalorimeterScreen();
+    calorimeterSeedTrend();
+}
+
+static void loadCalSpontaneous(void)
+{
+    calorimeterSetMode(MODE_SPONTANEOUS);
+    loadCalorimeterScreen();
+    calorimeterSeedTrend();
+}
+
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
+    {"10-calorimetro-ventilador",  loadCalVentilator},
+    {"11-calorimetro-espontaneo",  loadCalSpontaneous},
     {"01-monitor",    loadMonitorScreen},
     {"02-menu",       loadMenuScreen},
     {"03-home",       loadHomeScreen},
@@ -154,6 +173,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     lv_indev_set_read_cb(indev_keypad, keypad_read);
 
     main_app();
+    simulateSensorsStart();
 
     m_shotDir = QString::fromLocal8Bit(qgetenv("MDCAP_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);

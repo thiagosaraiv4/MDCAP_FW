@@ -18,6 +18,13 @@ static const tt_font_dsc_t dsc_tt        = { &default_font, 36 };
 static const tt_font_dsc_t dsc_tt_12     = { &default_font, 14 };
 static const tt_font_dsc_t dsc_tt_14     = { &default_font, 14 };
 static const tt_font_dsc_t dsc_tt_16     = { &default_font, 16 };
+/* Escala para as telas de calorimetria. Os tamanhos antigos (14/16/36/52/100)
+ * nao davam a hierarquia que a tela de monitoramento pede: rotulo pequeno,
+ * valor grande, unidade pequena, em tres pesos visuais diferentes. */
+static const tt_font_dsc_t dsc_tt_20     = { &default_font, 20 };
+static const tt_font_dsc_t dsc_tt_28     = { &default_font, 28 };
+static const tt_font_dsc_t dsc_tt_44     = { &default_font, 44 };
+
 static const tt_font_dsc_t dsc_ubuntu_16 = { &default_font, 52 };
 static const tt_font_dsc_t dsc_ubuntu_60 = { &default_font, 100 };
 
@@ -207,6 +214,45 @@ const lv_font_t lv_font_tt_16 = {
     .underline_position = -1,
     .underline_thickness = 1,
     .dsc = &dsc_tt_16
+};
+
+/* line_height ~1.25x o corpo e base_line ~0.22x (a descida real da fonte), para
+ * que cedilha, 'g' e 'p' nao sejam cortados como acontece nos tamanhos antigos,
+ * que usam base_line fixo de 3 px. */
+const lv_font_t lv_font_tt_20 = {
+    .get_glyph_dsc = TT_get_glyph_dsc_cb,
+    .get_glyph_bitmap = TT_get_bitmap_fmt_txt,
+    .line_height = 25,
+    .base_line = 5,
+    .subpx = LV_FONT_SUBPX_NONE,
+    .underline_position = -2,
+    .underline_thickness = 1,
+    .dsc = &dsc_tt_20,
+    .fallback = &lv_font_montserrat_14
+};
+
+const lv_font_t lv_font_tt_28 = {
+    .get_glyph_dsc = TT_get_glyph_dsc_cb,
+    .get_glyph_bitmap = TT_get_bitmap_fmt_txt,
+    .line_height = 35,
+    .base_line = 6,
+    .subpx = LV_FONT_SUBPX_NONE,
+    .underline_position = -2,
+    .underline_thickness = 2,
+    .dsc = &dsc_tt_28,
+    .fallback = &lv_font_montserrat_14
+};
+
+const lv_font_t lv_font_tt_44 = {
+    .get_glyph_dsc = TT_get_glyph_dsc_cb,
+    .get_glyph_bitmap = TT_get_bitmap_fmt_txt,
+    .line_height = 55,
+    .base_line = 10,
+    .subpx = LV_FONT_SUBPX_NONE,
+    .underline_position = -3,
+    .underline_thickness = 2,
+    .dsc = &dsc_tt_44,
+    .fallback = &lv_font_montserrat_14
 };
 
 const lv_font_t ubuntu_16 = {

@@ -1,0 +1,43 @@
+/**
+ * @file calorimeter.h
+ * @brief Tela de monitoramento em tempo real do calorimetro (modos Ventilador
+ *        e Espontaneo).
+ *
+ * Cobre as telas 3 e 4 de "Sugestao de telas — Calorimetro hospitalar UTI".
+ * Os dois modos dividem o mesmo esqueleto; o modo decide apenas quais
+ * parametros ocupam a faixa secundaria (ERU-P07).
+ */
+
+#ifndef APPLICATION_APP_GUI_CALORIMETER_H_
+#define APPLICATION_APP_GUI_CALORIMETER_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "lvgl.h"
+
+extern lv_obj_t * wd_calorimeterPage;
+
+void calorimeterInit(void);
+void loadCalorimeterScreen(void);
+void calorimeterTranslateWidgets(void);
+
+/** Troca entre Ventilador e Espontaneo, remontando a faixa secundaria. */
+void calorimeterSetMode(testMode_t mode);
+
+/**
+ * @brief Preenche a tendencia com o valor corrente em todos os pontos.
+ *
+ * Existe para o simulador: uma captura feita segundos apos abrir a tela pega o
+ * grafico quase vazio e nao permite julgar a diagramacao. NAO chamar no
+ * firmware — no equipamento a curva tem de crescer com a medicao real, e
+ * historico inventado numa tela clinica seria mentira.
+ */
+void calorimeterSeedTrend(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_GUI_CALORIMETER_H_ */

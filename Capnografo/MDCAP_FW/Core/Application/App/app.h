@@ -106,6 +106,19 @@ typedef enum
 } sensor_t;
 
 /**
+ * @brief Modo de teste do calorimetro (ERU-M01, ERU-M02).
+ *
+ * Sao apenas dois, simplificacao deliberada em relacao aos tres modos dos
+ * equipamentos de referencia. O modo decide quais parametros aparecem na tela
+ * de monitoramento: VT/VE/RF so existem com ventilador (ERU-P07).
+ */
+typedef enum
+{
+    MODE_VENTILATOR, /**< Paciente sob ventilacao mecanica. */
+    MODE_SPONTANEOUS /**< Respiracao espontanea (canopy/mascara). */
+} testMode_t;
+
+/**
  * @brief Enum representing patient gender.
  */
 typedef enum
@@ -214,6 +227,8 @@ typedef struct
     	float FiO2;     /**< Fraction of inspired O2 (%). */
     	float FeO2;     /**< Fraction of expired O2 (%). */
     	float FeCO2;    /**< Fraction of expired CO2 (%). */
+    	uint16_t VT;    /**< Volume corrente expirado (mL). So no modo Ventilador. */
+    	float VE;       /**< Volume minuto (L/min). So no modo Ventilador. */
     } sensorData;
 
     /**
@@ -277,6 +292,11 @@ typedef struct
         uint32_t iginore5MinutesTimeOut;
         uint32_t iginore30MinutesTimeOut;
 
+        testMode_t testMode;   /**< Ventilador ou Espontaneo (ERU-M01/M02). */
+        bool showAverage;      /**< Alternancia Atual/Medio da barra inferior (ERU-R02). */
+        bool recording;        /**< Gravacao em curso (ERU-R04). */
+        uint32_t elapsedSec;   /**< Tempo decorrido do teste, para a barra superior. */
+
         bool silent;            /**< Silent mode flag. */
     }monitor;
 
@@ -288,6 +308,8 @@ typedef struct
         char name[50];           /**< Patient's name. */
         char dateOfBirth[20];    /**< Date of birth of the patient. */
         patientGender_t gender;  /**< Gender of the patient. */
+        uint16_t weightKg;       /**< Peso (kg). Entra no predito de REE. */
+        uint16_t heightCm;       /**< Altura (cm). Entra no predito de REE. */
     } patient;
 
     /**
@@ -369,6 +391,9 @@ extern const lv_font_t lv_font_tt;
 extern const lv_font_t lv_font_tt_12;
 extern const lv_font_t lv_font_tt_14; /**< Fonte padrao da interface (LV_FONT_DEFAULT). Tem os ICON_* e os acentos. */
 extern const lv_font_t lv_font_tt_16;
+extern const lv_font_t lv_font_tt_20; /**< Rotulos e unidades das celulas de metrica. */
+extern const lv_font_t lv_font_tt_28; /**< Valores secundarios (FiO2, VT, VE, RF). */
+extern const lv_font_t lv_font_tt_44; /**< Valores primarios (REE, RQ, VO2, VCO2). */
 
 /**
  * @brief Inicializa o motor TrueType usado por lv_font_tt* e ubuntu_*.

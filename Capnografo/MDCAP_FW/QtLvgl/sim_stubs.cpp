@@ -8,10 +8,53 @@
  */
 
 #include <app.h>
+#include <stdio.h>
 
 void initPowerManager()
 {
     /* Sem PMIC no simulador. */
+}
+
+/* Dados de calorimetria plausiveis para o simulador. Nao existe sensor aqui, e
+ * uma tela inteira de "--" nao permite julgar diagramacao nem hierarquia.
+ *
+ * Os valores rondam um adulto ventilado tipico (REE ~1800 kcal/d, RQ ~0,85,
+ * VO2 ~250 mL/min) com deriva lenta, para as curvas terem forma sem virar
+ * ruido. Nao e modelo fisiologico — e cenografia para avaliar a interface. */
+static void simTick(lv_timer_t * t)
+{
+    LV_UNUSED(t);
+    static uint32_t k = 0;
+    k++;
+
+    /* lv_trigo_sin devolve -32767..32767 para um angulo em graus. Dividindo
+     * pela amplitude cheia temos -1..1, e dai a oscilacao em torno da linha de
+     * base. A versao anterior multiplicava de novo por 10 e a curva escapava
+     * para cima em vez de oscilar. */
+    float osc = (float)lv_trigo_sin((int16_t)((k * 3) % 360)) / 32767.0f;
+    float wobble = (float)((k * 37) % 100) / 100.0f - 0.5f;
+
+    mdcap.sensorData.VO2   = 250.0f + 15.0f * osc + wobble * 4.0f;
+    mdcap.sensorData.VCO2  = mdcap.sensorData.VO2 * 0.85f + wobble * 3.0f;
+    mdcap.sensorData.RQ    = mdcap.sensorData.VCO2 / mdcap.sensorData.VO2;
+    mdcap.sensorData.REE   = (3.941f * mdcap.sensorData.VO2 + 1.106f * mdcap.sensorData.VCO2) * 1.44f;
+    mdcap.sensorData.FiO2  = 40.0f + wobble * 0.6f;
+    mdcap.sensorData.FeO2  = 34.5f + wobble * 0.5f;
+    mdcap.sensorData.FeCO2 = 4.2f + wobble * 0.2f;
+    mdcap.sensorData.VT    = (uint16_t)(480 + wobble * 20);
+    mdcap.sensorData.VE    = 7.8f + wobble * 0.4f;
+    mdcap.sensorData.FR    = (uint16_t)(16 + (k % 3));
+}
+
+void simulateSensorsStart()
+{
+    /* Paciente de demonstracao, para o cabecalho e o predito nao ficarem vazios. */
+    snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "Demo Ventilador");
+    mdcap.patient.gender   = MALE;
+    mdcap.patient.weightKg = 80;
+    mdcap.patient.heightCm = 170;
+
+    lv_timer_create(simTick, 500, NULL);
 }
 
 void BatteryStats()

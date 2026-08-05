@@ -25,6 +25,7 @@
 #include <gui/EtCO2.h>
 #include <gui/SpO2.h>
 #include <gui/calorimeter.h>
+#include <gui/testFlow.h>
 #include <QDir>
 #include <QCoreApplication>
 
@@ -47,6 +48,16 @@ static void loadCalSpontaneous(void)
 /* A ordem aqui E o mapa das teclas: indice 0 = F1, indice 1 = F2, e assim por
  * diante. O prefixo do nome do arquivo tem de acompanhar, senao o PNG "10-..."
  * abre com F1 e quem aperta F10 cai noutra tela. */
+/* Mostra a calibracao com um sensor de cada estado, para a captura exercitar os
+ * tres casos de uma vez em vez de so o inicial. */
+static void loadCalibrationDemo(void)
+{
+    calibrationSetStatus(0, CAL_PASS);
+    calibrationSetStatus(1, CAL_RUNNING);
+    calibrationSetStatus(2, CAL_FAIL);
+    loadCalibrationScreen();
+}
+
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"01-monitor",    loadMonitorScreen},
     {"02-menu",       loadMenuScreen},
@@ -59,6 +70,8 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"09-SpO2",       loadSpO2Screen},
     {"10-calorimetro-ventilador",  loadCalVentilator},
     {"11-calorimetro-espontaneo",  loadCalSpontaneous},
+    {"12-paciente-e-modo",         loadPatientSetupScreen},
+    {"13-calibracao",              loadCalibrationDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

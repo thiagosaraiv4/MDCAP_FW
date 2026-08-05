@@ -50,9 +50,10 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      *   F1  monitor      F2 menu        F3 home       F4 configuracoes
      *   F5  geral        F6 alarmes     F7 paciente   F8 sensor CO2
      *   F9  sensor SpO2  F10 calorimetro Ventilador   F11 calorimetro Espontaneo
+     *   F12 paciente e modo             F13 calibracao
      * Atalho de simulador: as telas novas ainda nao tem caminho de navegacao
      * no firmware, e sem isto nao ha como olha-las rodando. */
-    if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F11)
+    if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F13)
     {
         int idx = event->key() - Qt::Key_F1;
         if(idx < LvglSimulator::tourCount())

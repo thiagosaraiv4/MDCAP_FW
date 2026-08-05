@@ -22,25 +22,7 @@
 #include "app.h"
 #include "calorimeter.h"
 
-/* ---------------------------------------------------------------------------
- * Paleta
- *
- * Valores escolhidos para cair EXATOS na grade do RGB565 (R e B multiplos de 8,
- * G multiplo de 4), entao o que se ve aqui e o que o display mostra, sem desvio
- * de quantizacao. Derivados do design system Metabolix, com o preto ajustado:
- * o #0a0d0f original quantiza para #080c08 e perde o tom frio.
- * ------------------------------------------------------------------------- */
-#define COL_BG_APP        lv_color_hex(0x080c10)
-#define COL_BG_SURFACE    lv_color_hex(0x101418)
-#define COL_BG_PANEL      lv_color_hex(0x182028)
-#define COL_BORDER        lv_color_hex(0x283438)
-#define COL_TEXT          lv_color_hex(0xf0f4f8)
-#define COL_TEXT_SEC      lv_color_hex(0xa0b4b8)
-#define COL_TEXT_TER      lv_color_hex(0x789098)
-#define COL_ACCENT        lv_color_hex(0x18a898)
-#define COL_ACCENT_2      lv_color_hex(0x387ca8)
-#define COL_ALARM         lv_color_hex(0xd02c28)
-#define COL_WARN          lv_color_hex(0xd09810)
+#include "mdiTheme.h"
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
 #define CAL_Y0        40

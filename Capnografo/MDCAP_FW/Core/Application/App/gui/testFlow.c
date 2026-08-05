@@ -1,0 +1,346 @@
+/**
+ * @file testFlow.c
+ * @brief Telas 1 e 2 do fluxo de teste: paciente/modo e calibracao.
+ */
+
+#include "app.h"
+#include "mdiTheme.h"
+#include "testFlow.h"
+#include "calorimeter.h"
+
+lv_obj_t * wd_patientSetupPage;
+lv_obj_t * wd_calibrationPage;
+
+/* ---------------------------------------------------------------------------
+ * Comuns as duas telas
+ * ------------------------------------------------------------------------- */
+
+static lv_obj_t * makePage(void)
+{
+    lv_obj_t * p = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(p, 800, SCR_H);
+    lv_obj_set_pos(p, 0, SCR_Y0);
+    lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(p, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(p, 0, 0);
+    lv_obj_set_style_radius(p, 0, 0);
+    lv_obj_set_style_pad_all(p, 0, 0);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
+    return p;
+}
+
+static lv_obj_t * makeTitle(lv_obj_t * parent, const char * txt)
+{
+    lv_obj_t * l = lv_label_create(parent);
+    lv_label_set_text(l, txt);
+    lv_obj_set_style_text_font(l, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(l, COL_TEXT, 0);
+    lv_obj_align(l, LV_ALIGN_TOP_LEFT, 24, 16);
+    return l;
+}
+
+static lv_obj_t * makeButton(lv_obj_t * parent, const char * txt, bool primary,
+                             lv_coord_t w, lv_align_t align, lv_coord_t x, lv_coord_t y)
+{
+    lv_obj_t * b = lv_button_create(parent);
+    lv_obj_set_size(b, w, TOUCH_MIN);
+    lv_obj_align(b, align, x, y);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_bg_color(b, primary ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(b, COL_BORDER, 0);
+    lv_obj_set_style_border_width(b, primary ? 0 : 1, 0);
+
+    lv_obj_t * l = lv_label_create(b);
+    lv_label_set_text(l, txt);
+    lv_obj_set_style_text_font(l, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(l, primary ? COL_BG_APP : COL_TEXT, 0);
+    lv_obj_center(l);
+    return b;
+}
+
+/* ---------------------------------------------------------------------------
+ * Tela 1 — Paciente e modo de teste
+ *
+ * Cadastro simples por sessao, sem banco relacional (ERU-R03). O modo escolhido
+ * aqui decide o que a tela de monitoramento vai mostrar, entao ele fica visivel
+ * como escolha explicita e nao escondido em configuracoes.
+ * ------------------------------------------------------------------------- */
+
+static lv_obj_t * bt_modeVent;
+static lv_obj_t * bt_modeSpont;
+
+static lv_obj_t * makeField(lv_obj_t * parent, const char * label,
+                            lv_coord_t x, lv_coord_t y, lv_coord_t w)
+{
+    lv_obj_t * lb = lv_label_create(parent);
+    lv_label_set_text(lb, label);
+    lv_obj_set_style_text_font(lb, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb, x, y);
+
+    lv_obj_t * f = lv_textarea_create(parent);
+    lv_obj_set_pos(f, x, y + 24);
+    lv_obj_set_size(f, w, TOUCH_MIN);
+    lv_textarea_set_one_line(f, true);
+    lv_obj_set_style_bg_color(f, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(f, COL_BORDER, 0);
+    lv_obj_set_style_border_width(f, 1, 0);
+    lv_obj_set_style_radius(f, 6, 0);
+    lv_obj_set_style_text_font(f, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(f, COL_TEXT, 0);
+    lv_obj_set_style_pad_all(f, 10, 0);
+    return f;
+}
+
+/** O modo selecionado ganha preenchimento de acento; o outro fica como painel.
+ *  Marcar so com borda nao sobrevive a leitura a um metro de distancia. */
+static void refreshModeButtons(void)
+{
+    bool vent = (mdcap.monitor.testMode == MODE_VENTILATOR);
+
+    lv_obj_set_style_bg_color(bt_modeVent,  vent ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(bt_modeVent, vent ? 0 : 1, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(bt_modeVent, 0),
+                                vent ? COL_BG_APP : COL_TEXT, 0);
+
+    lv_obj_set_style_bg_color(bt_modeSpont, vent ? COL_BG_PANEL : COL_ACCENT, 0);
+    lv_obj_set_style_border_width(bt_modeSpont, vent ? 1 : 0, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(bt_modeSpont, 0),
+                                vent ? COL_TEXT : COL_BG_APP, 0);
+}
+
+static void modeEvent(lv_event_t * e)
+{
+    calorimeterSetMode(lv_event_get_target(e) == bt_modeVent
+                           ? MODE_VENTILATOR : MODE_SPONTANEOUS);
+    refreshModeButtons();
+}
+
+static void continueEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_patientSetupPage, LV_OBJ_FLAG_HIDDEN);
+    loadCalibrationScreen();
+}
+
+void patientSetupInit(void)
+{
+    wd_patientSetupPage = makePage();
+    makeTitle(wd_patientSetupPage, "Paciente e modo de teste");
+
+    makeField(wd_patientSetupPage, "Identificacao",     24,  64, 340);
+    makeField(wd_patientSetupPage, "Data de nascimento", 24, 148, 340);
+    makeField(wd_patientSetupPage, "Peso (kg)",          24, 232, 160);
+    makeField(wd_patientSetupPage, "Altura (cm)",       204, 232, 160);
+
+    lv_obj_t * lbSex = lv_label_create(wd_patientSetupPage);
+    lv_label_set_text(lbSex, "Sexo");
+    lv_obj_set_style_text_font(lbSex, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lbSex, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lbSex, 24, 316);
+
+    lv_obj_t * dd = lv_dropdown_create(wd_patientSetupPage);
+    lv_dropdown_set_options(dd, "Nao informado\nMasculino\nFeminino");
+    lv_dropdown_set_symbol(dd, ICON_DOWN_OPEN);
+    lv_obj_set_pos(dd, 24, 340);
+    lv_obj_set_size(dd, 340, TOUCH_MIN);
+    lv_obj_set_style_bg_color(dd, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(dd, COL_BORDER, 0);
+    lv_obj_set_style_text_font(dd, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(dd, COL_TEXT, 0);
+
+    /* ----- modo de teste ----- */
+    lv_obj_t * lbMode = lv_label_create(wd_patientSetupPage);
+    lv_label_set_text(lbMode, "Modo de teste");
+    lv_obj_set_style_text_font(lbMode, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lbMode, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lbMode, 420, 64);
+
+    /* Sao apenas dois modos, simplificacao deliberada frente aos tres dos
+     * equipamentos de referencia (ERU-M01, ERU-M02). Com dois, botoes lado a
+     * lado mostram as opcoes de uma vez — melhor que esconder numa lista. */
+    bt_modeVent = makeButton(wd_patientSetupPage, "Ventilador", true,
+                             170, LV_ALIGN_TOP_LEFT, 420, 88);
+    lv_obj_set_height(bt_modeVent, 64);
+    bt_modeSpont = makeButton(wd_patientSetupPage, "Espontaneo", false,
+                              170, LV_ALIGN_TOP_LEFT, 600, 88);
+    lv_obj_set_height(bt_modeSpont, 64);
+
+    lv_obj_add_event_cb(bt_modeVent,  modeEvent, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt_modeSpont, modeEvent, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t * hint = lv_label_create(wd_patientSetupPage);
+    lv_label_set_text(hint,
+                      "Ventilador: paciente sob ventilacao mecanica.\n"
+                      "Espontaneo: respiracao espontanea (canopy ou mascara).");
+    lv_obj_set_style_text_font(hint, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(hint, COL_TEXT_TER, 0);
+    /* Sem largura fixa o label cresce ate sair da tela e a segunda linha fica
+     * cortada na borda. 350px e o que sobra ate a margem direita. */
+    lv_obj_set_width(hint, 350);
+    lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(hint, 420, 164);
+
+    lv_obj_t * bt = makeButton(wd_patientSetupPage, "Continuar", true,
+                               200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
+    lv_obj_add_event_cb(bt, continueEvent, LV_EVENT_CLICKED, NULL);
+
+    refreshModeButtons();
+}
+
+void loadPatientSetupScreen(void)
+{
+    refreshModeButtons();
+    lv_obj_remove_flag(wd_patientSetupPage, LV_OBJ_FLAG_HIDDEN);
+}
+
+/* ---------------------------------------------------------------------------
+ * Tela 2 — Calibracao e conexao
+ *
+ * Status por sensor com OK / Em andamento / Falha (ERU-K01, ERU-K02). O botao
+ * de iniciar so libera com todos aprovados (ERU-K03).
+ *
+ * Nao ha ganho, offset nem nenhum parametro tecnico de calibracao na tela: isso
+ * fica em log interno. O operador precisa saber se pode comecar, nao ajustar o
+ * sensor a beira do leito.
+ * ------------------------------------------------------------------------- */
+
+#define SENSOR_COUNT 3
+
+static const char * sensorName[SENSOR_COUNT] = { "Oxigenio (O2)", "Gas carbonico (CO2)", "Fluxo" };
+
+static struct
+{
+    lv_obj_t * row;
+    lv_obj_t * lb_name;
+    lv_obj_t * lb_state;
+    calStatus_t status;
+} sensorRow[SENSOR_COUNT];
+
+static lv_obj_t * lb_overall;
+static lv_obj_t * bt_start;
+static lv_obj_t * lb_start;
+
+static void startEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_calibrationPage, LV_OBJ_FLAG_HIDDEN);
+    loadCalorimeterScreen();
+}
+
+/** Verde/ambar/vermelho aqui NAO contradizem a regra de cor: sao estados, e
+ *  falha de calibracao e exatamente a condicao que o vermelho existe para
+ *  sinalizar. O que a regra proibe e cor como identidade de parametro. */
+static void refreshCalibration(void)
+{
+    uint8_t pass = 0, fail = 0;
+
+    for(uint8_t i = 0; i < SENSOR_COUNT; i++) {
+        const char * txt;
+        lv_color_t c;
+
+        switch(sensorRow[i].status) {
+        case CAL_PASS:    txt = "OK";           c = COL_OK;       pass++; break;
+        case CAL_RUNNING: txt = "Em andamento"; c = COL_WARN;     break;
+        case CAL_FAIL:    txt = "Falha";        c = COL_ALARM;    fail++; break;
+        default:          txt = "Aguardando";   c = COL_TEXT_TER; break;
+        }
+
+        lv_label_set_text(sensorRow[i].lb_state, txt);
+        lv_obj_set_style_text_color(sensorRow[i].lb_state, c, 0);
+    }
+
+    bool ready = (pass == SENSOR_COUNT);
+
+    if(fail > 0) {
+        lv_label_set_text(lb_overall, "Calibracao reprovada — verifique as conexoes");
+        lv_obj_set_style_text_color(lb_overall, COL_ALARM, 0);
+    }
+    else if(ready) {
+        lv_label_set_text(lb_overall, "Calibracao aprovada");
+        lv_obj_set_style_text_color(lb_overall, COL_OK, 0);
+    }
+    else {
+        lv_label_set_text(lb_overall, "Calibracao em andamento");
+        lv_obj_set_style_text_color(lb_overall, COL_TEXT_SEC, 0);
+    }
+
+    /* O botao so libera com tudo aprovado (ERU-K03). Desabilitado de verdade,
+     * nao apenas apagado: comecar um teste com sensor reprovado produz um
+     * numero que parece valido e nao e. */
+    if(ready) {
+        lv_obj_remove_state(bt_start, LV_STATE_DISABLED);
+        lv_obj_set_style_bg_color(bt_start, COL_ACCENT, 0);
+        lv_obj_set_style_text_color(lb_start, COL_BG_APP, 0);
+    }
+    else {
+        lv_obj_add_state(bt_start, LV_STATE_DISABLED);
+        lv_obj_set_style_bg_color(bt_start, COL_BG_PANEL, 0);
+        lv_obj_set_style_text_color(lb_start, COL_TEXT_TER, 0);
+    }
+}
+
+void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st)
+{
+    if(sensorIdx >= SENSOR_COUNT) return;
+    sensorRow[sensorIdx].status = st;
+    refreshCalibration();
+}
+
+void calibrationInit(void)
+{
+    wd_calibrationPage = makePage();
+    makeTitle(wd_calibrationPage, "Calibracao e conexao");
+
+    for(uint8_t i = 0; i < SENSOR_COUNT; i++) {
+        lv_obj_t * row = lv_obj_create(wd_calibrationPage);
+        lv_obj_remove_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_size(row, 560, 64);
+        lv_obj_set_pos(row, 24, 72 + i * 76);
+        lv_obj_set_style_bg_color(row, COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(row, COL_BORDER, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_radius(row, 6, 0);
+        lv_obj_set_style_pad_all(row, 0, 0);
+
+        lv_obj_t * n = lv_label_create(row);
+        lv_label_set_text(n, sensorName[i]);
+        lv_obj_set_style_text_font(n, &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(n, COL_TEXT, 0);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, 16, 0);
+
+        lv_obj_t * s = lv_label_create(row);
+        lv_obj_set_style_text_font(s, &lv_font_tt_20, 0);
+        lv_obj_align(s, LV_ALIGN_RIGHT_MID, -16, 0);
+
+        sensorRow[i].row = row;
+        sensorRow[i].lb_name = n;
+        sensorRow[i].lb_state = s;
+        sensorRow[i].status = CAL_PENDING;
+    }
+
+    lb_overall = lv_label_create(wd_calibrationPage);
+    lv_obj_set_style_text_font(lb_overall, &lv_font_tt_20, 0);
+    lv_obj_set_pos(lb_overall, 24, 308);
+
+    lv_obj_t * note = lv_label_create(wd_calibrationPage);
+    lv_label_set_text(note, "O teste so pode comecar com os tres sensores aprovados.");
+    lv_obj_set_style_text_font(note, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(note, COL_TEXT_TER, 0);
+    lv_obj_set_pos(note, 24, 336);
+
+    makeButton(wd_calibrationPage, "Voltar", false, 160, LV_ALIGN_BOTTOM_LEFT, 24, -24);
+
+    bt_start = makeButton(wd_calibrationPage, "Iniciar teste", true,
+                          220, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
+    lb_start = lv_obj_get_child(bt_start, 0);
+    lv_obj_add_event_cb(bt_start, startEvent, LV_EVENT_CLICKED, NULL);
+
+    refreshCalibration();
+}
+
+void loadCalibrationScreen(void)
+{
+    lv_obj_remove_flag(wd_calibrationPage, LV_OBJ_FLAG_HIDDEN);
+    refreshCalibration();
+}

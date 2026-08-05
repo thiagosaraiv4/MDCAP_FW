@@ -12,6 +12,7 @@
 #include "splash.h"
 #include "app.h"
 #include "calorimeter.h"
+#include "testFlow.h"
 #include "home.h"
 #include "monitor.h"
 #include "newPatient.h"
@@ -39,7 +40,9 @@ enum
     SCREEN_ETCO2_INIT,
     SCREEN_SPO2_INIT,
     MENU_INIT,
-    CALORIMETER_INIT
+    CALORIMETER_INIT,
+    PATIENT_SETUP_INIT,
+    CALIBRATION_INIT
 };
 
 /**
@@ -145,13 +148,15 @@ void SplashTask(lv_timer_t * timer)
     case SCREEN_SPO2_INIT:      ScreenSpO2Init();   break;
     case MENU_INIT:             menuInit();         break;
     case CALORIMETER_INIT:      calorimeterInit();  break;
+    case PATIENT_SETUP_INIT:    patientSetupInit(); break;
+    case CALIBRATION_INIT:      calibrationInit();  break;
     default: break;
     }
 
     initScreen++;
 
     // Check if all screens initialized (MENU_INIT is the last = 8, so initScreen becomes 9)
-    if(initScreen > CALORIMETER_INIT)
+    if(initScreen > CALIBRATION_INIT)
     {
         lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
 

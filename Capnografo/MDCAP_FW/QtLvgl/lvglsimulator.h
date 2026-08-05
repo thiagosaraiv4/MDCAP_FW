@@ -29,6 +29,16 @@ public:
 
     void setLeft_button_down(bool click, int32_t x, int32_t y);
 
+    /**
+     * @brief Abre uma tela pelo indice do tour (F1..F11 na janela).
+     *
+     * Atalho de simulador. O firmware ainda nao tem caminho de navegacao para
+     * as telas novas de calorimetria, e esperar a navegacao ficar pronta para
+     * poder olhar o desenho inverteria a ordem das coisas.
+     */
+    void showTourScreen(int idx);
+    static int tourCount();
+
     int32_t m_last_x = 0;
     int32_t m_last_y = 0;
     bool m_left_button_down = false;

@@ -45,6 +45,25 @@ extern void loadPowerScreen();
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
+    /* F1..F11 abrem as telas direto, na ordem do tour de captura:
+     *   F1  calorimetro — modo Ventilador
+     *   F2  calorimetro — modo Espontaneo
+     *   F3  monitor      F4 menu        F5 home       F6 settings
+     *   F7  geral        F8 alarmes     F9 paciente   F10 sensor CO2
+     *   F11 sensor SpO2
+     * Atalho de simulador: as telas novas ainda nao tem caminho de navegacao
+     * no firmware, e sem isto nao ha como olha-las rodando. */
+    if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F11)
+    {
+        int idx = event->key() - Qt::Key_F1;
+        if(idx < LvglSimulator::tourCount())
+        {
+            lvgl->showTourScreen(idx);
+            qDebug() << "tela" << idx;
+            return;
+        }
+    }
+
     switch (event->key())
     {
     case Qt::Key_Enter:     act_key = LV_KEY_ENTER; break;

@@ -226,6 +226,29 @@ void LvglSimulator::tick()
     g_perf.frame_count++;
 }
 
+int LvglSimulator::tourCount()
+{
+    return S_TOUR_N;
+}
+
+void LvglSimulator::showTourScreen(int idx)
+{
+    if(idx < 0 || idx >= S_TOUR_N) return;
+
+    /* load*Screen() apenas remove o HIDDEN da propria pagina — esconder a
+     * anterior e responsabilidade de quem navega pela interface. Como aqui
+     * pulamos a navegacao, escondemos tudo a mao. A StatusBar fica, porque e
+     * chrome permanente e aparece em todas as telas. */
+    lv_obj_t * scr = lv_screen_active();
+    uint32_t n = lv_obj_get_child_count(scr);
+    for(uint32_t i = 0; i < n; i++) {
+        lv_obj_t * ch = lv_obj_get_child(scr, i);
+        if(ch != StatusBar) lv_obj_add_flag(ch, LV_OBJ_FLAG_HIDDEN);
+    }
+    s_tour[idx].load();
+    lv_obj_invalidate(scr);
+}
+
 void LvglSimulator::captureStep()
 {
     /* Da um tempo para a tela assentar (animacoes, primeiro desenho) antes de
@@ -242,19 +265,7 @@ void LvglSimulator::captureStep()
         return;
     }
 
-    /* load*Screen() apenas remove o HIDDEN da propria pagina — esconder a
-     * anterior e responsabilidade de quem navega pela interface. Como aqui
-     * pulamos a navegacao, escondemos tudo a mao. A StatusBar fica, porque e
-     * chrome permanente e aparece em todas as telas. */
-    lv_obj_t * scr = lv_screen_active();
-    uint32_t n = lv_obj_get_child_count(scr);
-    for(uint32_t i = 0; i < n; i++) {
-        lv_obj_t * ch = lv_obj_get_child(scr, i);
-        if(ch != StatusBar) lv_obj_add_flag(ch, LV_OBJ_FLAG_HIDDEN);
-    }
-    s_tour[m_shot].load();
-    lv_obj_invalidate(scr);
-
+    showTourScreen(m_shot);
     m_shotTimer.restart();
 }
 

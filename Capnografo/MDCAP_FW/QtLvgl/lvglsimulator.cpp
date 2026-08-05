@@ -44,9 +44,10 @@ static void loadCalSpontaneous(void)
     calorimeterSeedTrend();
 }
 
+/* A ordem aqui E o mapa das teclas: indice 0 = F1, indice 1 = F2, e assim por
+ * diante. O prefixo do nome do arquivo tem de acompanhar, senao o PNG "10-..."
+ * abre com F1 e quem aperta F10 cai noutra tela. */
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
-    {"10-calorimetro-ventilador",  loadCalVentilator},
-    {"11-calorimetro-espontaneo",  loadCalSpontaneous},
     {"01-monitor",    loadMonitorScreen},
     {"02-menu",       loadMenuScreen},
     {"03-home",       loadHomeScreen},
@@ -56,6 +57,8 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"07-newPatient", loadNewPatientScreen},
     {"08-EtCO2",      loadEtCO2Screen},
     {"09-SpO2",       loadSpO2Screen},
+    {"10-calorimetro-ventilador",  loadCalVentilator},
+    {"11-calorimetro-espontaneo",  loadCalSpontaneous},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

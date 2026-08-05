@@ -45,12 +45,11 @@ extern void loadPowerScreen();
 
 void MainWindow::keyPressEvent(QKeyEvent *event)
 {
-    /* F1..F11 abrem as telas direto, na ordem do tour de captura:
-     *   F1  calorimetro — modo Ventilador
-     *   F2  calorimetro — modo Espontaneo
-     *   F3  monitor      F4 menu        F5 home       F6 settings
-     *   F7  geral        F8 alarmes     F9 paciente   F10 sensor CO2
-     *   F11 sensor SpO2
+    /* F1..F11 abrem as telas direto. O numero da tecla e o mesmo do prefixo do
+     * PNG que a captura gera:
+     *   F1  monitor      F2 menu        F3 home       F4 configuracoes
+     *   F5  geral        F6 alarmes     F7 paciente   F8 sensor CO2
+     *   F9  sensor SpO2  F10 calorimetro Ventilador   F11 calorimetro Espontaneo
      * Atalho de simulador: as telas novas ainda nao tem caminho de navegacao
      * no firmware, e sem isto nao ha como olha-las rodando. */
     if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F11)

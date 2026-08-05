@@ -18,6 +18,37 @@
 #include "main.h"
 
 /**
+ * Empurra um ponto no grafico em modo varredura, abrindo uma lacuna a frente da
+ * cabeca de escrita.
+ *
+ * No LV_CHART_UPDATE_MODE_CIRCULAR o LVGL sobrescreve o ponto da vez e liga a
+ * linha do ponto anterior ao novo. Quando a cabeca da a volta, ela acaba ligando
+ * o valor mais recente ao mais antigo que ainda resta no buffer — e e isso que
+ * desenha o degrau vertical no meio da tela, como se a onda tivesse despencado.
+ * Nao e falha de aquisicao: sao dois instantes sem relacao ligados por uma reta.
+ *
+ * Monitores de cabeceira tambem varrem, mas apagam alguns pontos a frente da
+ * cabeca. O que se ve e uma lacuna limpa correndo pela tela, que ainda comunica
+ * onde a escrita esta, sem inventar uma transicao que nao existiu.
+ */
+static void chartPushSweep(lv_obj_t * chart, lv_chart_series_t * ser, int32_t value)
+{
+    if(chart == NULL || ser == NULL) return;
+
+    lv_chart_set_next_value(chart, ser, value);
+
+    const uint32_t total = lv_chart_get_point_count(chart);
+    if(total == 0) return;
+
+    /* 3 pontos leem como interrupcao proposital; 1 ainda parece falha de
+     * desenho, e mais que uns 5 comecam a comer historico util. */
+    const uint32_t GAP = 3;
+    uint32_t head = lv_chart_get_x_start_point(chart, ser);
+    for(uint32_t i = 0; i < GAP; i++)
+        lv_chart_set_value_by_id(chart, ser, (head + i) % total, LV_CHART_POINT_NONE);
+}
+
+/**
  * @brief Gerador de dados de calorimetria para bancada.
  *
  * Enquanto não existe aquisição real, isto preenche mdcap.sensorData com valores
@@ -1044,13 +1075,13 @@ void chartTaskSpO2(lv_timer_t * timer)
     switch (lv_tabview_get_tab_act(tabview))
     {
     case TAB_3:
-        lv_chart_set_next_value(cardTab[SpO2][TAB_3].chart,
+        chartPushSweep(cardTab[SpO2][TAB_3].chart,
                                 cardTab[SpO2][TAB_3].serie,
                                 mdcap.sensorData.Spo2Wave);
         break;
 
     case TAB_6:
-        lv_chart_set_next_value(cardTab[SpO2][TAB_6].chart,
+        chartPushSweep(cardTab[SpO2][TAB_6].chart,
                                 cardTab[SpO2][TAB_6].serie,
                                 mdcap.sensorData.Spo2Wave);
         break;
@@ -1067,19 +1098,19 @@ void chartTaskEtCO2(lv_timer_t * timer)
     /*
     switch (lv_tabview_get_tab_act(tabview)) {
     case TAB_2:
-        lv_chart_set_next_value(cardTab[EtCO2][TAB_2].chart,
+        chartPushSweep(cardTab[EtCO2][TAB_2].chart,
                                 cardTab[EtCO2][TAB_2].serie,
                                 mdcap.sensorData.EtCo2Wave);
         break;
 
     case TAB_5:
-        lv_chart_set_next_value(cardTab[EtCO2][TAB_5].chart,
+        chartPushSweep(cardTab[EtCO2][TAB_5].chart,
                                 cardTab[EtCO2][TAB_5].serie,
                                 mdcap.sensorData.EtCo2Wave);
         break;
 
     case TAB_6:
-        lv_chart_set_next_value(cardTab[EtCO2][TAB_6].chart,
+        chartPushSweep(cardTab[EtCO2][TAB_6].chart,
                                 cardTab[EtCO2][TAB_6].serie,
                                 mdcap.sensorData.EtCo2Wave);
         break;
@@ -1101,11 +1132,11 @@ void chartTaskCalorimetry(lv_timer_t * timer)
 
     if(lv_tabview_get_tab_act(tabview) == TAB_8)
     {
-        lv_chart_set_next_value(cardTab[VO2][TAB_8].chart,
+        chartPushSweep(cardTab[VO2][TAB_8].chart,
                                 cardTab[VO2][TAB_8].serie,
                                 mdcap.sensorData.VO2Wave);
 
-        lv_chart_set_next_value(cardTab[VO2][TAB_8].chart,
+        chartPushSweep(cardTab[VO2][TAB_8].chart,
                                 cardTab[VO2][TAB_8].serie2,
                                 mdcap.sensorData.VCO2Wave);
     }
@@ -1130,19 +1161,19 @@ void chartTaskTrend(lv_timer_t * timer)
 
     if(cardTab[VO2][TAB_9].chart != NULL)
     {
-        lv_chart_set_next_value(cardTab[VO2][TAB_9].chart,
+        chartPushSweep(cardTab[VO2][TAB_9].chart,
                                 cardTab[VO2][TAB_9].serie,
                                 mdcap.sensorData.VO2);
 
-        lv_chart_set_next_value(cardTab[VO2][TAB_9].chart,
+        chartPushSweep(cardTab[VO2][TAB_9].chart,
                                 cardTab[VO2][TAB_9].serie2,
                                 mdcap.sensorData.VCO2);
 
-        lv_chart_set_next_value(cardTab[RQ][TAB_9].chart,
+        chartPushSweep(cardTab[RQ][TAB_9].chart,
                                 cardTab[RQ][TAB_9].serie,
                                 (int32_t)(mdcap.sensorData.RQ * 100)); /* RQ x100 p/ manter precisão em eixo inteiro */
 
-        lv_chart_set_next_value(cardTab[RQ][TAB_9].chart,
+        chartPushSweep(cardTab[RQ][TAB_9].chart,
                                 cardTab[RQ][TAB_9].serie2,
                                 mdcap.sensorData.REE);
     }
@@ -1161,19 +1192,19 @@ void chartTaskShortTrend(lv_timer_t * timer)
 
     if(cardTab[VO2][TAB_10].chart != NULL)
     {
-        lv_chart_set_next_value(cardTab[VO2][TAB_10].chart,
+        chartPushSweep(cardTab[VO2][TAB_10].chart,
                                 cardTab[VO2][TAB_10].serie,
                                 mdcap.sensorData.VO2);
 
-        lv_chart_set_next_value(cardTab[VO2][TAB_10].chart,
+        chartPushSweep(cardTab[VO2][TAB_10].chart,
                                 cardTab[VO2][TAB_10].serie2,
                                 mdcap.sensorData.VCO2);
 
-        lv_chart_set_next_value(cardTab[RQ][TAB_10].chart,
+        chartPushSweep(cardTab[RQ][TAB_10].chart,
                                 cardTab[RQ][TAB_10].serie,
                                 (int32_t)(mdcap.sensorData.RQ * 100));
 
-        lv_chart_set_next_value(cardTab[RQ][TAB_10].chart,
+        chartPushSweep(cardTab[RQ][TAB_10].chart,
                                 cardTab[RQ][TAB_10].serie2,
                                 mdcap.sensorData.REE);
     }
@@ -1183,22 +1214,22 @@ void chartTaskShortTrend(lv_timer_t * timer)
      * (120 pontos x 2 séries x 2 bytes = 480 B por gráfico). */
     if(cardTab[VO2][TAB_11].chart != NULL)
     {
-        lv_chart_set_next_value(cardTab[VO2][TAB_11].chart,
+        chartPushSweep(cardTab[VO2][TAB_11].chart,
                                 cardTab[VO2][TAB_11].serie,  mdcap.sensorData.VO2);
-        lv_chart_set_next_value(cardTab[VO2][TAB_11].chart,
+        chartPushSweep(cardTab[VO2][TAB_11].chart,
                                 cardTab[VO2][TAB_11].serie2, mdcap.sensorData.VCO2);
 
-        lv_chart_set_next_value(cardTab[RQ][TAB_11].chart,
+        chartPushSweep(cardTab[RQ][TAB_11].chart,
                                 cardTab[RQ][TAB_11].serie,  (int32_t)(mdcap.sensorData.RQ * 100));
-        lv_chart_set_next_value(cardTab[RQ][TAB_11].chart,
+        chartPushSweep(cardTab[RQ][TAB_11].chart,
                                 cardTab[RQ][TAB_11].serie2, mdcap.sensorData.REE);
     }
 
     if(cardTab[VO2][TAB_12].chart != NULL)
     {
-        lv_chart_set_next_value(cardTab[VO2][TAB_12].chart,
+        chartPushSweep(cardTab[VO2][TAB_12].chart,
                                 cardTab[VO2][TAB_12].serie,  mdcap.sensorData.VO2);
-        lv_chart_set_next_value(cardTab[VO2][TAB_12].chart,
+        chartPushSweep(cardTab[VO2][TAB_12].chart,
                                 cardTab[VO2][TAB_12].serie2, mdcap.sensorData.VCO2);
     }
 }

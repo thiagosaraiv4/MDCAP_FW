@@ -163,6 +163,7 @@ void newPatientInit()
 
     /*Create a normal drop down list*/
     cb_patientGender = lv_dropdown_create(wd_newPatientPage);
+    lv_dropdown_set_symbol(cb_patientGender, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_patientGender, TR(GENDER));
     lv_obj_set_pos(cb_patientGender,  500, 40);
     lv_obj_set_size(cb_patientGender, 232, 45);

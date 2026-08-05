@@ -37,6 +37,13 @@ public:
 private:
     void tick();
 
+    /** Percorre as telas salvando PNGs; ativo so com MDCAP_SHOTS definido. */
+    void captureStep();
+
+    QString m_shotDir;
+    QElapsedTimer m_shotTimer;
+    int m_shot = -1;
+
     QImage *m_screenBuffer = nullptr;
     QTimer m_timer;
 

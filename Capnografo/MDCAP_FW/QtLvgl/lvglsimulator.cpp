@@ -4,6 +4,42 @@
 #include <app.h>
 #include <perf_measure.h>
 
+/* ---------------------------------------------------------------------------
+ * Captura de telas (opt-in)
+ *
+ * Com MDCAP_SHOTS apontando para um diretorio, o simulador percorre as telas,
+ * salva o framebuffer de cada uma em PNG 800x480 e encerra:
+ *
+ *     MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
+ *
+ * Sao os pixels exatos que o LVGL desenhou, sem moldura de janela nem
+ * reescala. Sem a variavel definida, nada disto roda.
+ * ------------------------------------------------------------------------- */
+#include <gui/monitor.h>
+#include <gui/menu.h>
+#include <gui/home.h>
+#include <gui/settings.h>
+#include <gui/general.h>
+#include <gui/setAlarms.h>
+#include <gui/newPatient.h>
+#include <gui/EtCO2.h>
+#include <gui/SpO2.h>
+#include <QDir>
+#include <QCoreApplication>
+
+static const struct { const char * name; void (*load)(void); } s_tour[] = {
+    {"01-monitor",    loadMonitorScreen},
+    {"02-menu",       loadMenuScreen},
+    {"03-home",       loadHomeScreen},
+    {"04-settings",   loadSettingsScreen},
+    {"05-general",    loadGeneralScreen},
+    {"06-setAlarms",  loadAlarmScreen},
+    {"07-newPatient", loadNewPatientScreen},
+    {"08-EtCO2",      loadEtCO2Screen},
+    {"09-SpO2",       loadSpO2Screen},
+};
+static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
+
 LvglSimulator * _lvglSimulator;
 
 /* Base de tempo do LVGL. Em vez de somar 16 ms por iteracao (que mentia sempre
@@ -119,6 +155,9 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     main_app();
 
+    m_shotDir = QString::fromLocal8Bit(qgetenv("MDCAP_SHOTS"));
+    if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);
+
     /* Agendamento dirigido pelo proprio LVGL.
      *
      * Um QTimer periodico nao funciona bem aqui. Com 16 ms (igual a
@@ -158,11 +197,45 @@ void LvglSimulator::tick()
     if(next_ms > LV_DEF_REFR_PERIOD) next_ms = LV_DEF_REFR_PERIOD;
     m_timer.start((int)next_ms);
 
+    if(!m_shotDir.isEmpty()) captureStep();
+
     g_perf.render_us = perf_stop_us(t_render_start);
     if(g_perf.render_us > g_perf.max_render_us) {
         g_perf.max_render_us = g_perf.render_us;
     }
     g_perf.frame_count++;
+}
+
+void LvglSimulator::captureStep()
+{
+    /* Da um tempo para a tela assentar (animacoes, primeiro desenho) antes de
+     * salvar e passar para a proxima. */
+    if(!m_shotTimer.isValid()) m_shotTimer.start();
+    if(m_shotTimer.elapsed() < 1500) return;
+
+    if(m_shot >= 0 && m_shot < S_TOUR_N)
+        m_screenBuffer->save(QString("%1/%2.png").arg(m_shotDir, s_tour[m_shot].name), "PNG");
+
+    m_shot++;
+    if(m_shot >= S_TOUR_N) {
+        QCoreApplication::quit();
+        return;
+    }
+
+    /* load*Screen() apenas remove o HIDDEN da propria pagina — esconder a
+     * anterior e responsabilidade de quem navega pela interface. Como aqui
+     * pulamos a navegacao, escondemos tudo a mao. A StatusBar fica, porque e
+     * chrome permanente e aparece em todas as telas. */
+    lv_obj_t * scr = lv_screen_active();
+    uint32_t n = lv_obj_get_child_count(scr);
+    for(uint32_t i = 0; i < n; i++) {
+        lv_obj_t * ch = lv_obj_get_child(scr, i);
+        if(ch != StatusBar) lv_obj_add_flag(ch, LV_OBJ_FLAG_HIDDEN);
+    }
+    s_tour[m_shot].load();
+    lv_obj_invalidate(scr);
+
+    m_shotTimer.restart();
 }
 
 void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)

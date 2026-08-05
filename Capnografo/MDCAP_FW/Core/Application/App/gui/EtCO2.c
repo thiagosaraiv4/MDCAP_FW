@@ -183,6 +183,7 @@ void ScreenEtCO2Init()
 
     // Create the dropdown for selecting wave options
     cb_wave = lv_dropdown_create(wd_EtCO2);
+    lv_dropdown_set_symbol(cb_wave, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_wave, CB_WAVE_OPT);
     lv_obj_set_size(cb_wave, 150, 50);
     lv_obj_align_to(cb_wave, lb_wave, LV_ALIGN_OUT_RIGHT_MID, 100, 12);
@@ -207,6 +208,7 @@ void ScreenEtCO2Init()
 
     // Create the dropdown for selecting tendencies options
     cb_tendencies = lv_dropdown_create(wd_EtCO2);
+    lv_dropdown_set_symbol(cb_tendencies, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_tendencies, CB_TEND_OPT);
     lv_obj_set_size(cb_tendencies, 150, 50);
     lv_obj_align_to(cb_tendencies, lb_tendencies, LV_ALIGN_OUT_RIGHT_MID, 100, 12);
@@ -230,6 +232,7 @@ void ScreenEtCO2Init()
 
     // Create the dropdown for selecting frequency options
     cb_fr = lv_dropdown_create(wd_EtCO2);
+    lv_dropdown_set_symbol(cb_fr, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_fr, CB_FR_OPT);
     lv_obj_set_size(cb_fr, 150, 50);
     lv_obj_align_to(cb_fr, lb_fr, LV_ALIGN_OUT_RIGHT_MID, 100, 12);
@@ -248,6 +251,7 @@ void ScreenEtCO2Init()
 
     // Create the dropdown for selecting speed options
     cb_speed = lv_dropdown_create(wd_EtCO2);
+    lv_dropdown_set_symbol(cb_speed, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_speed, CB_SPEED_OPT);
     lv_obj_set_size(cb_speed, 150, 50);
     lv_obj_align_to(cb_speed, lb_speed, LV_ALIGN_OUT_RIGHT_MID, 100, 12);

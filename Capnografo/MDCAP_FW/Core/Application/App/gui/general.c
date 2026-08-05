@@ -143,6 +143,7 @@ void screenGeneralInit()
     lv_obj_add_style(lb_title, &TitleStyle, 0);
 
     cb_idiom = lv_dropdown_create(wd_general);
+    lv_dropdown_set_symbol(cb_idiom, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_idiom, TR(LANGUAGE_CB));
     lv_obj_set_pos(cb_idiom,  32, 80);
     lv_obj_set_size(cb_idiom, 232, 46); // Position and size the language dropdown
@@ -153,6 +154,7 @@ void screenGeneralInit()
     lv_obj_add_event_cb(cb_idiom, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
 
     cb_dateFormat = lv_dropdown_create(wd_general);
+    lv_dropdown_set_symbol(cb_dateFormat, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_dateFormat,
                             "dd/mm/aaaa\n"
                             "aaaa/mm/dd\n"
@@ -167,6 +169,7 @@ void screenGeneralInit()
     lv_label_set_text(lb_dateFormat, TR(DATE_FORMAT_LB)); // Position and label the date format label
 
     cb_HourFormat = lv_dropdown_create(wd_general);
+    lv_dropdown_set_symbol(cb_HourFormat, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_HourFormat, TR(HOUR_FORMAT_CB));
     lv_obj_set_pos(cb_HourFormat,  32, 260);
     lv_obj_set_size(cb_HourFormat, 232, 46); // Position and size the hour format dropdown

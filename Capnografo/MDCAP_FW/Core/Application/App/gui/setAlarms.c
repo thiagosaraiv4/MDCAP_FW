@@ -265,14 +265,21 @@ void setAlarmsInit()
     lv_obj_add_flag(slider_label, LV_OBJ_FLAG_HIDDEN);
 
     // Update card information and units
-    cardUpdate[CARD_EtCO2].info = "#FFD900 EtCO2#";
-    cardUpdate[CARD_EtCO2].unit = "#FFD900 mmHg#";
-    cardUpdate[CARD_SpO2].info = "#FF2366 SpO2#";
-    cardUpdate[CARD_SpO2].unit = "#FF2366 %#";
-    cardUpdate[CARD_FR].info = "#F8AEA1 FR#";
-    cardUpdate[CARD_FR].unit = "#F8AEA1 ipm#";
-    cardUpdate[CARD_PR].info = "#277D47 PR#";
-    cardUpdate[CARD_PR].unit = "#277D47 BPM#";
+    /* Estes textos usavam o markup de recolor do LVGL 8 ("#RRGGBB texto#"), que
+     * dependia de lv_label_set_recolor(). Essa API saiu no LVGL 9 e o markup
+     * passou a ser impresso literalmente: a tela mostrava "#FFD900 mmHg#".
+     *
+     * Ficaram em texto puro. Para colorir de novo seria preciso um lv_spangroup
+     * (a palavra vem embutida numa frase traduzida, entao estilizar o label
+     * inteiro coloriria a frase toda) — decisao de design em aberto. */
+    cardUpdate[CARD_EtCO2].info = "EtCO2";
+    cardUpdate[CARD_EtCO2].unit = "mmHg";
+    cardUpdate[CARD_SpO2].info = "SpO2";
+    cardUpdate[CARD_SpO2].unit = "%";
+    cardUpdate[CARD_FR].info = "FR";
+    cardUpdate[CARD_FR].unit = "ipm";
+    cardUpdate[CARD_PR].info = "PR";
+    cardUpdate[CARD_PR].unit = "BPM";
 }
 
 

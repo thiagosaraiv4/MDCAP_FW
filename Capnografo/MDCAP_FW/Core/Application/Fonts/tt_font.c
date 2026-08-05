@@ -51,6 +51,17 @@ bool TT_get_glyph_dsc_cb(const lv_font_t * font,
     const tt_font_dsc_t * tt_dsc = (const tt_font_dsc_t *)font->dsc;
     float scale = stbtt_ScaleForPixelHeight(tt_dsc->font, tt_dsc->size);
     int g1 = stbtt_FindGlyphIndex(tt_dsc->font, (int)unicode_letter);
+
+    /* Indice 0 e o .notdef do TrueType — o retangulo vazio. Antes seguiamos em
+     * frente e o desenhavamos, e essa e a origem do tofu nos widgets do LVGL:
+     * teclado, dropdown e afins usam constantes LV_SYMBOL_*, cujos codepoints
+     * nao existem no nosso icon font.
+     *
+     * Devolvendo false, o LVGL passa a consultar font->fallback (a Montserrat,
+     * que tem esses simbolos) em vez de aceitar o .notdef. O fallback SO e
+     * consultado quando este callback falha. */
+    if(g1 == 0) return false;
+
     int x1, y1, x2, y2;
 
     stbtt_GetGlyphBitmapBoxSubpixel(tt_dsc->font, g1, scale, &x1, &y1, &x2, &y2);
@@ -169,6 +180,12 @@ const lv_font_t lv_font_tt_12 = {
  * binding do FreeType. Se um dia isto pesar, o caminho e montar um lv_cache_t
  * aqui mesmo (lv_cache_create com lv_cache_class_lru_rb_count), do jeito que o
  * lv_freetype_glyph.c faz. Medido em 03/08/2026: custo pequeno, nao compensou. */
+/* Esta e a LV_FONT_DEFAULT. O fallback para a Montserrat existe como rede de
+ * seguranca: widgets do proprio LVGL usam constantes LV_SYMBOL_* (o dropdown,
+ * por exemplo, usa LV_SYMBOL_DOWN na setinha), e esses codepoints vivem na
+ * fonte de simbolos embutida da biblioteca, nao no nosso icon font. Sem
+ * fallback eles saem como tofu. Onde a aparencia importa, definimos o simbolo
+ * explicitamente com um ICON_* nosso; o fallback cobre o que passar batido. */
 const lv_font_t lv_font_tt_14 = {
     .get_glyph_dsc = TT_get_glyph_dsc_cb,
     .get_glyph_bitmap = TT_get_bitmap_fmt_txt,
@@ -177,7 +194,8 @@ const lv_font_t lv_font_tt_14 = {
     .subpx = LV_FONT_SUBPX_NONE,
     .underline_position = -1,
     .underline_thickness = 1,
-    .dsc = &dsc_tt_14
+    .dsc = &dsc_tt_14,
+    .fallback = &lv_font_montserrat_14
 };
 
 const lv_font_t lv_font_tt_16 = {

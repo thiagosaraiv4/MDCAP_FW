@@ -11,7 +11,7 @@ uint8_t SensorEtCO2::buffer[];
 
 #define CO2_WAVEFORM   0x80
 
-SensorEtCO2::SensorEtCO2(void * huart, uint8_t *EtCO2_wave, uint8_t *EtCO2_value, uint8_t *pr_value) : DrvUART(huart)
+SensorEtCO2::SensorEtCO2(void * huart, uint16_t *EtCO2_wave, uint16_t *EtCO2_value, uint16_t *pr_value) : DrvUART(huart)
 {
     m_EtCO2_wave 	= EtCO2_wave;
     m_EtCO2_value 	= EtCO2_value;

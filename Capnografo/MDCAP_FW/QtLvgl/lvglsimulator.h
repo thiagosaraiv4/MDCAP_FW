@@ -3,38 +3,49 @@
 
 #include <QLabel>
 #include <QObject>
-#include <QThread>
+#include <QTimer>
 #include <QElapsedTimer>
 #include <lvgl.h>
 
-class LvglSimulator : public QLabel, QThread
+/*
+ * Backend de display/entrada do LVGL 9 sobre um QLabel.
+ *
+ * Diferenca em relacao a versao antiga (LVGL 8): o loop do LVGL roda num
+ * QTimer na thread da GUI, e nao numa QThread. Chamar setPixmap() de fora da
+ * thread principal e proibido pelo Qt, e o LVGL aqui esta compilado com
+ * LV_USE_OS = LV_OS_NONE (sem locks internos), entao a thread separada era
+ * fonte de travamento e corrupcao de tela.
+ */
+class LvglSimulator : public QLabel
 {
+    Q_OBJECT
+
 public:
-    LvglSimulator(lv_coord_t resHor, lv_coord_t resVer, QWidget *parent = nullptr);
+    LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent = nullptr);
+    ~LvglSimulator();
 
-    ~LvglSimulator()
-    {
-        terminate();
-        delete m_screenBuffer;
-    }
+    /** Copia o framebuffer RGB565 recem-renderizado para o QLabel. */
+    void update_frame(lv_display_t *disp, uint8_t *px_map);
 
-    uint32_t getTick() { return (uint32_t)tick.elapsed(); }
-    void update_frame(lv_disp_drv_t *disp_drv, lv_color_t *color_p);
-    QImage *m_screenBuffer;
+    void setLeft_button_down(bool click, int32_t x, int32_t y);
 
-    lv_coord_t m_last_x = 0;
-    lv_coord_t m_last_y = 0;
+    int32_t m_last_x = 0;
+    int32_t m_last_y = 0;
     bool m_left_button_down = false;
     int act_key = 0;
 
-    void setLeft_button_down(bool click, lv_coord_t x, lv_coord_t y);
-
 private:
-    QElapsedTimer tick;
-    lv_disp_drv_t lv_display_driver;
+    void tick();
 
-protected:
-    void run();
+    QImage *m_screenBuffer = nullptr;
+    QTimer m_timer;
+
+    int32_t m_hor = 0;
+    int32_t m_ver = 0;
+
+    lv_display_t *m_display = nullptr;
+    uint8_t *m_fb1 = nullptr;
+    uint8_t *m_fb2 = nullptr;
 };
 
 #endif // LVGLSIMULATOR_H

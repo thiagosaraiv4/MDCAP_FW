@@ -77,6 +77,10 @@ void PowerTask(lv_timer_t * timer)
 {
 	if(mdcap.powerOn)
 	{
+#ifdef QT_SIM
+		/* No simulador nao ha standby de hardware: so registra o desligamento. */
+		mdcap.powerOn = false;
+#else
 		HAL_TIM_PWM_Stop(&htim15, TIM_CHANNEL_1);
 		HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_RESET);
 		mdcap.powerOn = false;
@@ -106,6 +110,7 @@ void PowerTask(lv_timer_t * timer)
 		HAL_PWR_EnterSTANDBYMode();
 
 		NVIC_SystemReset();
+#endif /* QT_SIM */
 	}
 	//	else
 	//	{

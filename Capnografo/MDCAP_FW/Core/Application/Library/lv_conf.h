@@ -802,9 +802,14 @@
 
 #endif /*LV_USE_SYSMON*/
 
-/* Hardware acceleration DMA2D */
-#define LV_USE_DRAW_DMA2D 1
-#define LV_USE_DMA2D 1
+/* Hardware acceleration DMA2D — só existe no STM32H7, desligado no simulador Qt */
+#ifdef QT_SIM
+    #define LV_USE_DRAW_DMA2D 0
+    #define LV_USE_DMA2D 0
+#else
+    #define LV_USE_DRAW_DMA2D 1
+    #define LV_USE_DMA2D 1
+#endif
 
 /*1: Enable the runtime performance profiler*/
 #define LV_USE_PROFILER 0

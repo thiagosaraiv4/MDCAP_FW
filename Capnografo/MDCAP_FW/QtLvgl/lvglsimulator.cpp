@@ -2,29 +2,40 @@
 #include <mainwindow.h>
 
 #include <app.h>
+#include <perf_measure.h>
 
 LvglSimulator * _lvglSimulator;
 
+/* Base de tempo do LVGL. Em vez de somar 16 ms por iteracao (que mentia sempre
+ * que o frame demorava mais que isso), entregamos o tempo real decorrido. */
+static QElapsedTimer s_tick;
 
 extern "C"
 {
 
 lv_indev_t * indev_keypad;
 
-void flush_cb(lv_disp_drv_t *disp_drv, const lv_area_t *area, lv_color_t *color_p)
+static uint32_t tick_get_cb(void)
 {
-    Q_UNUSED(area);
-
-    _lvglSimulator->update_frame(disp_drv, color_p);
-    lv_disp_flush_ready(disp_drv);
+    return (uint32_t)s_tick.elapsed();
 }
 
-void touchpad_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *indev_data)
+void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
-    Q_UNUSED(indev_drv);
+    /* Render mode DIRECT: px_map sempre aponta para o inicio do framebuffer
+     * completo, entao a area alterada nao precisa ser tratada aqui. */
+    Q_UNUSED(area);
 
-    static int16_t last_x = 0;
-    static int16_t last_y = 0;
+    _lvglSimulator->update_frame(disp, px_map);
+    lv_display_flush_ready(disp);
+}
+
+void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * indev_data)
+{
+    Q_UNUSED(indev);
+
+    static int32_t last_x = 0;
+    static int32_t last_y = 0;
 
     if(_lvglSimulator->m_left_button_down)
     {
@@ -43,9 +54,9 @@ void touchpad_read_cb(lv_indev_drv_t *indev_drv, lv_indev_data_t *indev_data)
 }
 
 /*Will be called by the library to read the mouse*/
-void keypad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data)
+void keypad_read(lv_indev_t * indev, lv_indev_data_t * data)
 {
-    Q_UNUSED(indev_drv);
+    Q_UNUSED(indev);
 
     static uint32_t last_key = 0;
 
@@ -65,72 +76,86 @@ void keypad_read(lv_indev_drv_t * indev_drv, lv_indev_data_t * data)
 }
 
 
-LvglSimulator::LvglSimulator(lv_coord_t resHor, lv_coord_t resVer, QWidget *parent)
+LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     : QLabel(parent)
+    , m_hor(resHor)
+    , m_ver(resVer)
 {
     _lvglSimulator = this;
-    m_screenBuffer = new QImage(resHor, resVer, QImage::Format_ARGB32);
-    lv_color_t *FB1 = (lv_color_t *)malloc((resVer * resHor) * sizeof(lv_color_t));
-    lv_color_t *FB2 = (lv_color_t *)malloc((resVer * resHor) * sizeof(lv_color_t));
 
-    // Initialize LVGL
+    /* LV_COLOR_DEPTH 16 -> o framebuffer do LVGL ja e RGB565, mesmo formato do
+     * QImage::Format_RGB16. A copia por pixel com lv_color_to32() da versao
+     * antiga era desnecessaria e custava caro a cada frame. */
+    m_screenBuffer = new QImage(resHor, resVer, QImage::Format_RGB16);
+
+    const size_t fbBytes = (size_t)resHor * (size_t)resVer * 2u;
+    m_fb1 = (uint8_t *)malloc(fbBytes);
+    m_fb2 = (uint8_t *)malloc(fbBytes);
+
+    /* Mesma ordem de Core/Src/main.c. initTTfont() TEM de vir depois de
+     * lv_init() e antes de lv_display_create(): LV_FONT_DEFAULT e lv_font_tt_14,
+     * e o LVGL ja cria labels durante lv_display_create() (o monitor do
+     * LV_USE_SYSMON). Com o motor TrueType sem inicializar, isso desreferencia
+     * a fonte vazia e o programa morre no arranque. */
+    s_tick.start();
+    perf_init();
     lv_init();
+    lv_tick_set_cb(tick_get_cb);
+    initTTfont();
 
+    m_display = lv_display_create(resHor, resVer);
+    lv_display_set_flush_cb(m_display, flush_cb);
+    lv_display_set_buffers(m_display, m_fb1, m_fb2, (uint32_t)fbBytes,
+                           LV_DISPLAY_RENDER_MODE_DIRECT);
 
-    // Initialize frame buffer draw buffers
-    static lv_disp_draw_buf_t draw_buf;
-    lv_disp_draw_buf_init(&draw_buf, FB1, FB2, (resHor * resVer));
-
-    // Initialize display driver
-    lv_disp_drv_init(&lv_display_driver);
-    lv_display_driver.direct_mode = true;
-    lv_display_driver.hor_res = resHor;
-    lv_display_driver.ver_res = resVer;
-    lv_display_driver.flush_cb = flush_cb;
-    lv_display_driver.draw_buf = &draw_buf;
-
-    // Register display driver
-    lv_disp_drv_register(&lv_display_driver);
-
-    static lv_indev_drv_t indev_drv;
-    lv_indev_drv_init(&indev_drv);
-    indev_drv.type = LV_INDEV_TYPE_POINTER;
-    indev_drv.read_cb = touchpad_read_cb;
-    lv_indev_drv_register(&indev_drv);
+    lv_indev_t * indev_pointer = lv_indev_create();
+    lv_indev_set_type(indev_pointer, LV_INDEV_TYPE_POINTER);
+    lv_indev_set_read_cb(indev_pointer, touchpad_read_cb);
 
     /*Register a keypad input device*/
-    static lv_indev_drv_t indev_drv_keypad;
-    lv_indev_drv_init(&indev_drv_keypad);
-    indev_drv_keypad.type = LV_INDEV_TYPE_ENCODER;
-    indev_drv_keypad.read_cb = keypad_read;
-    indev_keypad = lv_indev_drv_register(&indev_drv_keypad);
+    indev_keypad = lv_indev_create();
+    lv_indev_set_type(indev_keypad, LV_INDEV_TYPE_ENCODER);
+    lv_indev_set_read_cb(indev_keypad, keypad_read);
 
     main_app();
 
-    start();
-
+    connect(&m_timer, &QTimer::timeout, this, &LvglSimulator::tick);
+    m_timer.start(16);
 }
 
-void LvglSimulator::run()
+LvglSimulator::~LvglSimulator()
 {
-    while(1)
-    {
-        lv_timer_handler();
-        lv_tick_inc(16);
-        usleep(16);
+    m_timer.stop();
+    delete m_screenBuffer;
+    free(m_fb1);
+    free(m_fb2);
+}
+
+void LvglSimulator::tick()
+{
+    /* Mesma instrumentacao que Core/Src/main.c faz no laco do MCU, para que a
+     * tela de performance mostre algo tambem no simulador. Os numeros aqui vem
+     * de clock() (ver perf_measure.h) e nao sao comparaveis com o hardware. */
+    uint32_t t_render_start = perf_start();
+
+    lv_timer_handler();
+
+    g_perf.render_us = perf_stop_us(t_render_start);
+    if(g_perf.render_us > g_perf.max_render_us) {
+        g_perf.max_render_us = g_perf.render_us;
     }
+    g_perf.frame_count++;
 }
 
-void LvglSimulator::update_frame(lv_disp_drv_t *disp_drv, lv_color_t *color_p)
+void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
 {
-    for(int32_t y = 0; y <= disp_drv->ver_res -1; y++)
-        for(int32_t x = 0; x <= disp_drv->hor_res -1; x++)
-            m_screenBuffer->setPixel(x , y, lv_color_to32(color_p[(y * disp_drv->hor_res) + x]));
+    Q_UNUSED(disp);
 
+    memcpy(m_screenBuffer->bits(), px_map, (size_t)m_hor * (size_t)m_ver * 2u);
     setPixmap(QPixmap::fromImage(*m_screenBuffer));
 }
 
-void LvglSimulator::setLeft_button_down(bool click, lv_coord_t x, lv_coord_t y)
+void LvglSimulator::setLeft_button_down(bool click, int32_t x, int32_t y)
 {
     m_left_button_down = click;
     m_last_x = x;

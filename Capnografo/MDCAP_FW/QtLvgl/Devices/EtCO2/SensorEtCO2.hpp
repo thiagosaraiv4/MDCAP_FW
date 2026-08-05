@@ -15,7 +15,7 @@
 class SensorEtCO2 : public DrvUART
 {
 public:
-    SensorEtCO2(void * huart, uint8_t *EtCO2_wave, uint8_t *EtCO2_value, uint8_t *pr_value);
+    SensorEtCO2(void * huart, uint16_t *EtCO2_wave, uint16_t *EtCO2_value, uint16_t *pr_value);
     virtual ~SensorEtCO2();
 
     returnCode_t startDma()
@@ -27,9 +27,9 @@ private:
     void rxEventCallback(uint16_t size) override;
     static uint8_t buffer[ETCO2_BUFFER_SIZE];
 
-    uint8_t *m_EtCO2_wave;
-    uint8_t *m_EtCO2_value;
-    uint8_t *m_fr_value;
+    uint16_t *m_EtCO2_wave;
+    uint16_t *m_EtCO2_value;
+    uint16_t *m_fr_value;
     uint8_t m_EtCO2_status;
 };
 

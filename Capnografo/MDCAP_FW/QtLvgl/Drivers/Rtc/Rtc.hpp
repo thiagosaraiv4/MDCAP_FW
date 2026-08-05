@@ -1,0 +1,60 @@
+/*
+ * Rtc.hpp — stub de simulacao
+ *
+ * Espelha a interface de Core/Application/Drivers/Rtc/Rtc.hpp, mas usa o
+ * relogio do PC em vez do RTC do STM32H7. set_time() guarda um offset em
+ * relacao a hora do host, para que ajustar a hora pela tela de configuracoes
+ * tenha efeito visivel no simulador.
+ */
+
+#ifndef APPLICATION_DRIVERS_RTC_RTC_HPP_
+#define APPLICATION_DRIVERS_RTC_RTC_HPP_
+
+#include <time.h>
+#include <commons.hpp>
+
+class Rtc {
+public:
+    Rtc(void *hrtc) : hrtc_(hrtc), offset_(0) {}
+
+    bool set_time(const struct tm &time_tm)
+    {
+        struct tm copy = time_tm;
+        time_t wanted = mktime(&copy);
+        if (wanted == (time_t)-1)
+            return false;
+
+        offset_ = wanted - time(NULL);
+        return true;
+    }
+
+    struct tm get_time()
+    {
+        time_t now = time(NULL) + offset_;
+        struct tm out = {};
+#ifdef _WIN32
+        localtime_s(&out, &now);
+#else
+        localtime_r(&now, &out);
+#endif
+        return out;
+    }
+
+    bool set_alarm(const struct tm &alarm_tm)
+    {
+        alarm_ = alarm_tm;
+        return true;
+    }
+
+    struct tm get_alarm()
+    {
+        return alarm_;
+    }
+
+private:
+    void *hrtc_;
+    time_t offset_;
+    struct tm alarm_ = {};
+};
+
+#endif /* APPLICATION_DRIVERS_RTC_RTC_HPP_ */

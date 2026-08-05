@@ -3,3 +3,9 @@
 firmware_backup/
 **/Debug/
 **/.metadata/
+
+# Qt Creator / qmake
+**/QtLvgl/build/
+**/.qtcreator/
+*.pro.user
+.qmake.stash

@@ -13,5 +13,6 @@
 
 #include "DRV_PIT/drv_pit.hpp"
 #include "DRV_UART/drv_uart.hpp"
+#include "Rtc/Rtc.hpp"
 
 #endif /* APPLICATION_DRIVER_DRIVERS_H_ */

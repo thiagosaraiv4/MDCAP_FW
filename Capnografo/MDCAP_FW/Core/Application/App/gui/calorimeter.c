@@ -23,6 +23,7 @@
 #include "calorimeter.h"
 
 #include "mdiTheme.h"
+#include <math.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
 #define CAL_Y0        40
@@ -38,6 +39,16 @@
 
 #define TREND_POINTS  60
 #define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
+#define BAND_H        76   /**< Faixa de qualidade da medida, sob os graficos. */
+
+/** Janela da variabilidade: 30 amostras a 500 ms. Curta demais e o coeficiente
+ *  oscila com qualquer respiracao fora do padrao; longa demais e ele demora a
+ *  reagir quando o paciente sai do estado estacionario. */
+#define VAR_WINDOW    30
+
+/** Limite classico de estado estacionario em calorimetria indireta: com
+ *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel. */
+#define VAR_STEADY_PCT 10.0f
 
 lv_obj_t * wd_calorimeterPage;
 
@@ -75,6 +86,26 @@ static lv_chart_series_t * srRQ;
 static lv_chart_series_t * srREE;
 
 static lv_timer_t * calTimer;
+
+/** Arco de variabilidade: anel, o valor no centro e a grandeza embaixo. */
+typedef struct
+{
+    lv_obj_t * arc;
+    lv_obj_t * lb_value;
+    lv_obj_t * lb_name;
+} varArc_t;
+
+static varArc_t arcVO2;
+static varArc_t arcVCO2;
+
+static lv_obj_t * segBar[3];    /**< FAT, CHO, PRO — segmentos da barra. */
+static lv_obj_t * segLabel[3];
+
+/* Historico curto para o coeficiente de variacao. Circular, sem realocacao. */
+static float varHistVO2[VAR_WINDOW];
+static float varHistVCO2[VAR_WINDOW];
+static uint8_t varIdx;
+static uint8_t varCount;
 
 static void calorimeterTask(lv_timer_t * timer);
 
@@ -124,6 +155,43 @@ static void buildCell(metricCell_t * c, lv_obj_t * parent,
     lv_obj_align(c->lb_unit, LV_ALIGN_BOTTOM_RIGHT, -10, -6);
 
     c->lb_sub = NULL;
+}
+
+/** Anel de variabilidade, 56px. Sem o "botao" de arrastar do lv_arc: isto e
+ *  indicador, nao controle — deixar o knob visivel convida a arrastar. */
+static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_coord_t x)
+{
+    v->arc = lv_arc_create(parent);
+    lv_obj_set_size(v->arc, 56, 56);
+    lv_obj_set_pos(v->arc, x, 4);
+    lv_arc_set_rotation(v->arc, 135);
+    lv_arc_set_bg_angles(v->arc, 0, 270);
+    lv_arc_set_range(v->arc, 0, 20);   /* acima de 20% a leitura ja nao importa */
+    lv_arc_set_value(v->arc, 0);
+    lv_obj_remove_flag(v->arc, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_style(v->arc, NULL, LV_PART_KNOB);
+    lv_obj_set_style_arc_width(v->arc, 5, LV_PART_MAIN);
+    lv_obj_set_style_arc_width(v->arc, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(v->arc, COL_BORDER, LV_PART_MAIN);
+    lv_obj_set_style_arc_color(v->arc, COL_ACCENT, LV_PART_INDICATOR);
+
+    v->lb_value = lv_label_create(parent);
+    lv_label_set_text(v->lb_value, "--");
+    lv_obj_set_style_text_font(v->lb_value, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(v->lb_value, COL_TEXT, 0);
+    /* Largura igual a do arco com texto centralizado: assim "1%" e "12%"
+     * ficam ambos no meio, sem recalcular posicao a cada atualizacao. */
+    lv_obj_set_width(v->lb_value, 56);
+    lv_obj_set_style_text_align(v->lb_value, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(v->lb_value, x, 24);
+
+    v->lb_name = lv_label_create(parent);
+    lv_label_set_text(v->lb_name, name);
+    lv_obj_set_style_text_font(v->lb_name, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(v->lb_name, COL_TEXT_TER, 0);
+    lv_obj_set_width(v->lb_name, 56);
+    lv_obj_set_style_text_align(v->lb_name, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(v->lb_name, x, 60);
 }
 
 /** Fileira flex: esconder uma celula faz as demais reocuparem a largura, que e
@@ -311,6 +379,63 @@ void calorimeterInit(void)
     lv_obj_set_style_pad_ver(scREE, 8, 0);
     lv_obj_set_size(scREE, SCALE_W + 6, LV_PCT(100));
     lv_obj_align(scREE, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    /* ----- faixa de qualidade da medida -----
+     *
+     * Entra sob os graficos, do lado das tendencias e nao dos numeros
+     * instantaneos, porque as duas coisas aqui descrevem a MEDIDA e nao o
+     * paciente: quanto ela variou e de que substrato veio a energia.
+     *
+     * Como os dois graficos sao flex-grow, acrescentar esta faixa de altura
+     * fixa faz os dois encolherem sozinhos. */
+    lv_obj_t * band = lv_obj_create(chartCol);
+    lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(band, LV_PCT(100), BAND_H);
+    lv_obj_set_style_bg_color(band, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(band, COL_BORDER, 0);
+    lv_obj_set_style_border_width(band, 1, 0);
+    lv_obj_set_style_radius(band, 6, 0);
+    lv_obj_set_style_pad_all(band, 0, 0);
+
+    buildVarArc(&arcVO2,  band, "VO2",  6);
+    buildVarArc(&arcVCO2, band, "VCO2", 72);
+
+    lv_obj_t * lbSub = lv_label_create(band);
+    lv_label_set_text(lbSub, "SUBSTRATOS");
+    lv_obj_set_style_text_font(lbSub, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lbSub, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lbSub, 146, 6);
+
+    /* Barra empilhada de tres segmentos. A largura de cada um e definida em
+     * porcentagem, entao a soma preenche a barra sem calculo de pixel. */
+    lv_obj_t * bar = lv_obj_create(band);
+    lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(bar, 190, 14);
+    lv_obj_set_pos(bar, 146, 26);
+    lv_obj_set_style_bg_color(bar, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(bar, 0, 0);
+    lv_obj_set_style_radius(bar, 7, 0);
+    lv_obj_set_style_pad_all(bar, 0, 0);
+    lv_obj_set_style_clip_corner(bar, true, 0);
+    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+
+    /* PRO fica em cinza, nao num terceiro acento: o design system permite dois,
+     * e a proteina e a fracao que o aparelho nao mede (ver abaixo). */
+    const lv_color_t segColor[3] = { COL_ACCENT, COL_ACCENT_2, COL_TEXT_TER };
+    for(int i = 0; i < 3; i++) {
+        segBar[i] = lv_obj_create(bar);
+        lv_obj_remove_flag(segBar[i], LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_height(segBar[i], LV_PCT(100));
+        lv_obj_set_style_bg_color(segBar[i], segColor[i], 0);
+        lv_obj_set_style_border_width(segBar[i], 0, 0);
+        lv_obj_set_style_radius(segBar[i], 0, 0);
+        lv_obj_set_style_pad_all(segBar[i], 0, 0);
+
+        segLabel[i] = lv_label_create(band);
+        lv_obj_set_style_text_font(segLabel[i], &lv_font_tt_16, 0);
+        lv_obj_set_style_text_color(segLabel[i], segColor[i], 0);
+        lv_obj_set_pos(segLabel[i], 146 + i * 79, 46);
+    }
 
     /* ----- grade numerica ----- */
     lv_obj_t * grid = lv_obj_create(wd_calorimeterPage);
@@ -545,9 +670,81 @@ static void setValue(calCell_t id, float v, int decimals)
     lv_label_set_text(cell[id].lb_value, buf);
 }
 
+/** Coeficiente de variacao (desvio padrao / media, em %) da janela. */
+static float coefVariation(const float * hist, uint8_t n)
+{
+    if(n < 2) return 0.0f;
+
+    float sum = 0.0f;
+    for(uint8_t i = 0; i < n; i++) sum += hist[i];
+    float mean = sum / n;
+    if(mean <= 0.0f) return 0.0f;
+
+    float acc = 0.0f;
+    for(uint8_t i = 0; i < n; i++) {
+        float d = hist[i] - mean;
+        acc += d * d;
+    }
+    return (sqrtf(acc / n) / mean) * 100.0f;
+}
+
+static void updateVarArc(varArc_t * v, float cv)
+{
+    lv_arc_set_value(v->arc, (int32_t)(cv + 0.5f));
+
+    /* Verde-azulado ate 10%: o exame esta em estado estacionario e o REE vale.
+     * Acima disso vira ambar — nao e defeito do aparelho, e aviso de que o
+     * paciente ainda nao estabilizou e o numero nao deve orientar prescricao. */
+    lv_color_t c = (cv <= VAR_STEADY_PCT) ? COL_ACCENT : COL_WARN;
+    lv_obj_set_style_arc_color(v->arc, c, LV_PART_INDICATOR);
+    lv_obj_set_style_text_color(v->lb_value, c, 0);
+
+    char buf[12];
+    formatBR(buf, sizeof(buf), cv, 0);
+    lv_label_set_text_fmt(v->lb_value, "%s%%", buf);
+}
+
+/**
+ * Composicao de substratos a partir do RQ nao proteico.
+ *
+ * RQ 0,707 = oxidacao de gordura pura; RQ 1,00 = carboidrato puro. A fracao de
+ * carboidrato e a posicao do RQ medido entre os dois extremos.
+ *
+ * PRO fica sempre em 0: a fracao proteica exige nitrogenio urinario, que este
+ * aparelho nao mede. Mostrar zero e honesto — estimar sem a coleta produziria
+ * um numero que parece medido e nao e. O rotulo diz "n/d" para nao passar por
+ * "o paciente nao oxida proteina", que seria falso.
+ */
+static void updateSubstrates(float rq)
+{
+    if(rq < 0.707f) rq = 0.707f;
+    if(rq > 1.000f) rq = 1.000f;
+
+    int cho = (int)(((rq - 0.707f) / (1.000f - 0.707f)) * 100.0f + 0.5f);
+    int fat = 100 - cho;
+    int pro = 0;
+
+    lv_obj_set_width(segBar[0], LV_PCT(fat));
+    lv_obj_set_width(segBar[1], LV_PCT(cho));
+    lv_obj_set_width(segBar[2], LV_PCT(pro));
+
+    lv_label_set_text_fmt(segLabel[0], "GORD %d%%", fat);
+    lv_label_set_text_fmt(segLabel[1], "CARB %d%%", cho);
+    lv_label_set_text(segLabel[2], "PROT n/d");
+}
+
 static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
+
+    varHistVO2[varIdx]  = mdcap.sensorData.VO2;
+    varHistVCO2[varIdx] = mdcap.sensorData.VCO2;
+    varIdx = (uint8_t)((varIdx + 1) % VAR_WINDOW);
+    if(varCount < VAR_WINDOW) varCount++;
+
+    updateVarArc(&arcVO2,  coefVariation(varHistVO2,  varCount));
+    updateVarArc(&arcVCO2, coefVariation(varHistVCO2, varCount));
+    updateSubstrates(mdcap.sensorData.RQ);
 
     setValue(CELL_REE,  mdcap.sensorData.REE,  0);
     setValue(CELL_RQ,   mdcap.sensorData.RQ,   2);

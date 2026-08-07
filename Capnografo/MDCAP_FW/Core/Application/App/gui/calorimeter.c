@@ -23,6 +23,7 @@
 #include "calorimeter.h"
 
 #include "mdiTheme.h"
+#include "guiNav.h"
 #include <math.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
@@ -815,7 +816,7 @@ void calorimeterSeedTrend(void)
 
 void loadCalorimeterScreen(void)
 {
-    lv_obj_remove_flag(wd_calorimeterPage, LV_OBJ_FLAG_HIDDEN);
+    guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);
     calorimeterTask(NULL);
 }

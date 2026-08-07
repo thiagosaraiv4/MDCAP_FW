@@ -25,6 +25,7 @@
 #include <gui/EtCO2.h>
 #include <gui/SpO2.h>
 #include <gui/calorimeter.h>
+#include <gui/guiNav.h>
 #include <gui/testFlow.h>
 #include <QDir>
 #include <QCoreApplication>
@@ -251,18 +252,12 @@ void LvglSimulator::showTourScreen(int idx)
 {
     if(idx < 0 || idx >= S_TOUR_N) return;
 
-    /* load*Screen() apenas remove o HIDDEN da propria pagina — esconder a
-     * anterior e responsabilidade de quem navega pela interface. Como aqui
-     * pulamos a navegacao, escondemos tudo a mao. A StatusBar fica, porque e
-     * chrome permanente e aparece em todas as telas. */
-    lv_obj_t * scr = lv_screen_active();
-    uint32_t n = lv_obj_get_child_count(scr);
-    for(uint32_t i = 0; i < n; i++) {
-        lv_obj_t * ch = lv_obj_get_child(scr, i);
-        if(ch != StatusBar) lv_obj_add_flag(ch, LV_OBJ_FLAG_HIDDEN);
-    }
+    /* guiShowPage() esconde as demais e faz o fade de entrada. Antes isto
+     * estava duplicado aqui no simulador, justamente porque o firmware nao
+     * tinha navegacao central — agora tem. */
+    guiShowPage(NULL);
     s_tour[idx].load();
-    lv_obj_invalidate(scr);
+    lv_obj_invalidate(lv_screen_active());
 }
 
 void LvglSimulator::captureStep()

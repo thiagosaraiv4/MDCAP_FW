@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "mdiTheme.h"
+#include "guiNav.h"
 #include "testFlow.h"
 #include "calorimeter.h"
 
@@ -191,7 +192,7 @@ void patientSetupInit(void)
 void loadPatientSetupScreen(void)
 {
     refreshModeButtons();
-    lv_obj_remove_flag(wd_patientSetupPage, LV_OBJ_FLAG_HIDDEN);
+    guiShowPage(wd_patientSetupPage);
 }
 
 /* ---------------------------------------------------------------------------
@@ -341,6 +342,6 @@ void calibrationInit(void)
 
 void loadCalibrationScreen(void)
 {
-    lv_obj_remove_flag(wd_calibrationPage, LV_OBJ_FLAG_HIDDEN);
+    guiShowPage(wd_calibrationPage);
     refreshCalibration();
 }

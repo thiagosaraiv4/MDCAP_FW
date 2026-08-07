@@ -106,3 +106,63 @@ flowchart TD
 
 ### Fase 15 & 16 – Evolução da Biblioteca e NeoChrom
 - Avaliação contínua de novas releases do LVGL e soluções vetoriais dedicadas.
+
+---
+
+## Atualização 07/08/2026 — alvo migrado para STM32U5G9
+
+> As medições abaixo desta linha são do **simulador Qt em x86**, não do MCU. Não
+> são comparáveis com os números do H743 acima. Estão registradas porque
+> orientam decisões de arquitetura, não porque prevejam o desempenho embarcado.
+
+### Simulador: de 22 para 60 FPS
+
+| Configuração | FPS | Diagnóstico |
+|---|---:|---|
+| QTimer periódico 16 ms | 22 | Batimento contra `LV_DEF_REFR_PERIOD` (também 16 ms) |
+| QTimer preciso 4 ms | 50–56 | Melhora, mas ainda desalinhado |
+| QTimer preciso 1 ms | 39 | **Piora**: 1000 eventos/s inundam o laço de eventos |
+| Reagendamento pelo `lv_timer_handler()` | **61** | Acorda na hora exata |
+
+**Teto real medido** com a tela inteira invalidada a cada ciclo: **61 FPS**, com
+2,2 ms de render e 0,35 ms de apresentação — cerca de 6× de folga.
+
+Lição que vale para o U5: **medir FPS numa tela parada não mede nada.** O LVGL
+só redesenha o que foi invalidado, então o contador marca a taxa de invalidação,
+não a capacidade. Para medir o teto no hardware, forçar
+`lv_obj_invalidate(lv_screen_active())` a cada ciclo.
+
+E **medir o mínimo, não a média** — o baseline do H743 era 42 FPS médio com
+3 FPS mínimo durante a animação de abas. A média escondia o modo de falha.
+
+### Custo dos elementos novos
+
+| Elemento | Render |
+|---|---|
+| Tela de calorimetria sem ícones | ~1 ms |
+| Com quatro ícones Lucide em A8 | 3–4 ms |
+| ThorVG habilitado (binário) | +8,5 MB no executável de debug |
+
+### Orçamento de memória no U5G9
+
+3.008 KB de SRAM contígua (verificado no datasheet, sem lacuna entre bancos).
+
+| Uso | Tamanho |
+|---|---|
+| Dois framebuffers 800×480 RGB565 | 1.500 KB |
+| `LV_MEM_SIZE` | 1.024 KB |
+| Sobra para pilha e aplicação | ~480 KB |
+
+**Canvas vetorial em execução não cabe**: `lv_draw_sw_vector()` aloca ARGB8888
+de tela inteira (1.460 KB) independente do tamanho do desenho. Foi por isso que
+os ícones travavam com o pool em 256 KB — `LV_ASSERT_HANDLER` num `while(1)`,
+sem crash e sem log. Por isso os ícones são bitmaps A8 gerados dos SVGs.
+
+### Reavaliar quando a DK2 chegar
+
+- O U5 tem **655 CoreMark a 160 MHz** contra ~2.400 do H743 a 480 MHz. Os
+  8,5 ms de render do H743 virariam ~30 ms em software puro: **a GPU NeoChrom
+  não é bônus, é obrigatória.**
+- `TREND_POINTS` (60) e as tendências de 24 h do `monitor.c` (cortadas de 1440
+  para 360) foram reduzidas por pressão de memória no H7. Com ~1,5 MB livres,
+  essa restrição não existe mais.

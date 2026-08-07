@@ -396,3 +396,64 @@ HAL_Init() → SystemClock_Config() → MX_GPIO_Init() → MX_FMC_Init()
 
 `initTTfont()` tem de vir **depois** do `lv_init()` e **antes** de qualquer criação
 de tela — o LVGL mede o texto já na criação do label, não só ao desenhar.
+
+---
+
+## Continuação: 9.2.2 → 9.5.0 (07/08/2026)
+
+A migração 8 → 9 documentada acima quebrou fontes, recolor, eixos e o simulador.
+A 9.2.2 → 9.5.0 foi **muito mais tranquila** — compilou de primeira, zero erros,
+apesar de atravessar três releases.
+
+**O motivo de ter sido fácil:** o contrato dos callbacks de fonte
+(`get_glyph_dsc` / `get_glyph_bitmap`) não mudou. Era o maior risco, dado o
+estrago que a 8 → 9 fez no motor TrueType próprio.
+
+**O motivo de ter sido necessária:** só a partir da 9.3 existe
+`src/draw/nema_gfx/`, o backend para a GPU NeoChrom do STM32U5G9. A 9.2.2
+trazia apenas NXP, Renesas, SDL, software e VG-Lite.
+
+### Como foi validada
+
+Sem hardware, com a suíte de captura: 13 telas antes, migrar, 13 telas depois,
+comparação pixel a pixel ignorando a barra de status. Nenhuma passou de 1,1%, e
+as duas maiores eram justamente as de dado vivo.
+
+Levou minutos. **Vale manter esse hábito para a próxima migração.**
+
+### Pendências de configuração que apareceram em cascata
+
+Habilitar vetorial exigiu, cada um travando a compilação com `#error`:
+
+1. `LV_USE_VECTOR_GRAPHIC` + `LV_USE_THORVG_INTERNAL` + `LV_USE_SVG`
+2. `LV_USE_MATRIX` — desenhar vetor sem transformar não faz sentido
+3. `LV_USE_FLOAT` — o matrix precisa
+
+Nenhum estava no nosso `lv_conf.h`, então vinham com default 0. O `.pro` também
+teve que passar a compilar `.cpp`: o ThorVG são 47 arquivos C++ e o glob só
+pegava `.c`.
+
+### Correções de resíduo da 8 → 9 que só apareceram agora
+
+- **Markup de recolor** (`"#RRGGBB texto#"`) aparecia cru na tela de alarmes. A
+  API `lv_label_set_recolor()` saiu no LVGL 9. Recolorir hoje exige
+  `lv_spangroup`.
+- **Tofu em teclado e dropdowns**: a causa não era falta de glifo no icon font.
+  `TT_get_glyph_dsc_cb` retornava `true` mesmo quando `stbtt_FindGlyphIndex`
+  devolvia 0 (o `.notdef`, o próprio retângulo vazio). Como o LVGL só consulta
+  `font->fallback` quando o callback falha, o fallback nunca entrava. Agora
+  retorna `false` no `.notdef`, e a classe inteira se resolveu de uma vez.
+
+### Para ligar a GPU no U5
+
+Três linhas no `lv_conf.h`, já comentadas lá:
+
+```c
+#define LV_USE_NEMA_GFX  1
+#define LV_USE_NEMA_LIB  LV_NEMA_LIB_M33_REVC   /* ou _M33_NEMAPVG p/ vetorial */
+#define LV_USE_NEMA_HAL  LV_NEMA_HAL_STM32
+```
+
+E desligar o DMA2D — no U5 quem acelera é o NeoChrom. O HAL da ST já vem pronto
+dentro do LVGL; a integração **não é trabalho nosso**, ao contrário do que se
+supunha antes de olhar a 9.5.

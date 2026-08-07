@@ -111,3 +111,49 @@ HISTÓRICO DE ALTERAÇÕES DO CÓDIGO - PROJETO CAPNÓGRAFO / HANDMET HOSPITAL
   * Parâmetros de no máximo 3 dígitos (EtCO2, SpO2, FR, PR) permanecem na fonte Monitor_val.
 
 ===============================================================================
+
+================================================================================
+07/08/2026 — Sessao longa: LVGL 9.5, telas do calorimetro, armazenamento e fluxo
+================================================================================
+
+Ver Capnografo/ESTADO_DO_PROJETO.md para o estado consolidado e as pendencias.
+
+INFRAESTRUTURA
+- Projeto movido de OneDrive/Area de Trabalho para C:\dev\Capnografo. O caminho
+  antigo estourava o MAX_PATH (260) do Windows na compilacao: o LVGL encadeia
+  includes relativos sem normalizar e a cadeia chegava a 261 caracteres.
+- Simulador Qt reativado (estava preso na API do LVGL 8 e nao compilava).
+- Captura automatica de telas (MDCAP_SHOTS): 14 PNGs, virou suite de regressao.
+- Simulador passou de 22 para 60 FPS: o QTimer periodico batia contra o
+  LV_DEF_REFR_PERIOD; agora o reagendamento usa o retorno de lv_timer_handler().
+
+MIGRACAO LVGL 9.2.2 -> 9.5.0
+- Motivo: so a partir da 9.3 existe o backend NemaGFX para a GPU do U5G9.
+- Compilou de primeira. Contrato dos callbacks de fonte inalterado, entao o
+  motor TrueType proprio sobreviveu.
+- Regressao verificada pixel a pixel: nenhuma tela acima de 1,1% de diferenca.
+- LV_NEMA_HAL_STM32 ja vem pronto no LVGL; ligar no U5 sao 3 linhas.
+
+CORRECOES
+- Markup de recolor do LVGL 8 ("#RRGGBB texto#") aparecia cru na tela de
+  alarmes; a API saiu no LVGL 9.
+- Tofu em teclado e dropdowns: TT_get_glyph_dsc_cb retornava true no .notdef,
+  entao o LVGL nunca consultava o fallback. Agora retorna false.
+- Degrau vertical nos graficos de varredura: o LVGL ligava o valor mais recente
+  ao mais antigo do buffer. chartPushSweep() abre lacuna de 3 pontos.
+
+TELAS NOVAS DO CALORIMETRO
+- Monitoramento nos modos Ventilador e Espontaneo, com tendencias de eixo
+  duplo, arcos de variabilidade (criterio de estado estacionario, CV < 10%) e
+  barra de composicao de substratos derivada do RQ.
+- Paciente/modo e calibracao (status por sensor, "Iniciar teste" so com PASS).
+- Exames salvos com exportacao CSV.
+- Formatacao numerica em pt-BR, cor comunicando estado e nao identidade,
+  icones Lucide em A8.
+
+ARMAZENAMENTO E FLUXO
+- examStore: formato binario versionado (magic, versao, CRC, asserts de layout)
+  e exportacao CSV em convencao pt-BR. Backend trocavel; hoje grava no disco do
+  PC, no equipamento entra FatFS.
+- examFlow: maquina de estados do exame. As telas deixaram de ser desenhos
+  soltos — os campos gravam no modelo e os botoes operam o exame de verdade.

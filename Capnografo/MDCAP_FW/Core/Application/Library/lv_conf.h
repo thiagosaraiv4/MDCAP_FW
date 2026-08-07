@@ -46,11 +46,27 @@
 
 
 #if LV_USE_STDLIB_MALLOC == LV_STDLIB_BUILTIN
-    /* Pool de objetos do LVGL: 256 KB na RAM INTERNA (BSS, RAM_D1).
+    /* Pool de objetos do LVGL: 4 MB.
      *
+     * O DESENHO VETORIAL EXIGE ESTE TAMANHO. Em lv_draw_sw_vector(), quando o
+     * formato da camada nao e ARGB8888/XRGB8888 - o nosso e RGB565 - o LVGL
+     * aloca um buffer ARGB8888 do tamanho da CAMADA INTEIRA. Com o display em
+     * RENDER_MODE_DIRECT a camada e a tela toda:
+     *
+     *     800 x 480 x 4 = 1.536.000 bytes = 1,46 MB por draw task de vetor
+     *
+     * Com os 256 KB anteriores essa alocacao falhava, o LV_ASSERT_MALLOC
+     * disparava e o LV_ASSERT_HANDLER (while(1), logo abaixo) parava o processo
+     * em silencio - sem crash e sem log. Era o travamento ao entrar na tela de
+     * calorimetria assim que os icones SVG entraram. Medido: 2 MB ja bastam;
+     * 4 MB e folga, que no simulador nao custa nada.
+     *
+     * -------- registro do H743, para quando o alvo voltar a ser um MCU --------
      * Os 64 KB originais eram insuficientes para as telas deste projeto (so o
      * monitor.c cria 12 abas com ~30 KB de buffers de grafico, alem de ~100
-     * objetos, e objetos da v9 sao maiores que os da v8).
+     * objetos, e objetos da v9 sao maiores que os da v8). Os 256 KB seguintes
+     * ficavam na RAM interna (BSS, RAM_D1 = 512 KB), memoria deterministica e
+     * sem depender do FMC.
      *
      * Houve uma tentativa de por o pool na SDRAM externa em 0xC0200000. Nao
      * funcionou: o lv_malloc_zeroed() dentro de lv_theme_default_init() devolvia
@@ -58,13 +74,14 @@
      * qualquer tela ser criada. A regiao 0xC0200000 nunca havia sido exercitada -
      * os framebuffers so alcancam 0xC0177000 - e o pool ficava inutilizavel.
      *
-     * A RAM interna comporta sem aperto:
-     *     RAM_D1 = 512 KB
-     *     bss atual ~53 KB (a v9 usa bem menos que os ~318 KB da v8)
-     *     53 + 256 = ~309 KB, sobram mais de 200 KB para stack e heap
-     *
-     * Memoria testada, deterministica e sem depender do FMC. */
-    #define LV_MEM_SIZE (256 * 1024U)         /*[bytes]*/
+     * Ou seja: 4 MB NAO cabem na RAM interna do H743. Num MCU, ou o pool vai
+     * para memoria externa (e a SDRAM precisa ser exercitada antes), ou o
+     * display migra para RENDER_MODE_PARTIAL - que reduz a camada e, com ela,
+     * a alocacao acima -, ou o vetorial sai e os icones voltam a bitmap A8. */
+    /* 1 MB. O pool de 4 MB que a rasterizacao dos icones tornou desnecessario
+     * nao caberia no U5G9 de qualquer forma: sao 3.008 KB de SRAM contigua, e
+     * os dois framebuffers RGB565 ja levam 1.500 KB. */
+    #define LV_MEM_SIZE (1024 * 1024U)             /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/
     #define LV_MEM_POOL_EXPAND_SIZE 0
@@ -398,7 +415,8 @@
 #define LV_ATTRIBUTE_EXTERN_DATA
 
 /* Use `float` as `lv_value_precise_t` */
-#define LV_USE_FLOAT            0
+/* Pre-requisito do LV_USE_MATRIX, que por sua vez o lv_draw_vector exige. */
+#define LV_USE_FLOAT            1
 
 /*==================
  *   FONT USAGE
@@ -743,10 +761,8 @@
 /*Rlottie library*/
 #define LV_USE_RLOTTIE 0
 
-/* Ponto flutuante nas APIs do LVGL. Pre-requisito do lv_matrix. O H743 e o
- * U5 tem FPU por hardware, entao o custo e desprezivel; num Cortex-M0 seria
- * outra conversa. */
-#define LV_USE_FLOAT 1
+/* LV_USE_FLOAT fica na secao original, la em cima: redefinir aqui gerava
+ * warning de macro duplicada em toda unidade de compilacao. */
 
 /* Transformacoes de matriz. Pre-requisito do lv_draw_vector: sem isto o LVGL
  * para a compilacao com #error, porque desenhar vetor sem transformar nao faz
@@ -798,11 +814,18 @@
 
     /*1: Show CPU usage and FPS count
      * Requires `LV_USE_SYSMON = 1`*/
+    /* DESLIGADO. Nao ha canto livre nas telas de calorimetria: o inferior
+     * esquerdo cobria o botao Abortar, o inferior direito cobre o Salvar, e o
+     * topo cobre a status bar. Como as capturas do tour servem para avaliar o
+     * layout, o overlay atrapalhava mais do que informava. Religar
+     * pontualmente quando for preciso medir custo de renderizacao. */
+    /* Religado. Ficou desligado durante a investigacao dos icones porque o
+     * overlay cobre exatamente o botao Abortar no canto inferior esquerdo.
+     * A saida nao e desliga-lo: e move-lo para o canto superior esquerdo, que
+     * a StatusBar deixa vazio (ela usa o centro e a direita). */
     #define LV_USE_PERF_MONITOR 1
     #if LV_USE_PERF_MONITOR
-        /* Canto inferior ESQUERDO: no canto direito ficaria por cima dos cards
-         * de valores das telas de calorimetria. */
-        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
+        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_TOP_LEFT
 
         /*0: Displays performance data on the screen, 1: Prints performance data using log.*/
         #define LV_USE_PERF_MONITOR_LOG_MODE 0

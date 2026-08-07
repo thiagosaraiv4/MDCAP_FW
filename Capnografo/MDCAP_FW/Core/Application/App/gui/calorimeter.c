@@ -196,6 +196,18 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
     lv_obj_set_pos(v->lb_name, x, 60);
 }
 
+/** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
+ *  Chamar ANTES de criar o label — o flex ordena pela ordem de criacao. */
+static void footerIcon(lv_obj_t * btn, const lv_image_dsc_t * icon, lv_color_t color)
+{
+    lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(btn, 8, 0);
+    /* A cor entra aqui e nao no dado: o A8 guarda so o alfa, entao o mesmo
+     * icone serve o vermelho do abortar e o escuro sobre o botao de acento. */
+    lucideIcon(btn, icon, color);
+}
+
 /** Fileira flex: esconder uma celula faz as demais reocuparem a largura, que e
  *  como o modo Espontaneo (3 parametros) reaproveita a faixa do Ventilador (4). */
 static lv_obj_t * buildRow(lv_obj_t * parent, lv_coord_t h)
@@ -501,52 +513,55 @@ void calorimeterInit(void)
     /* Abortar tem contorno vermelho, nao preenchimento: descarta o exame
      * inteiro e nao deve ser o botao mais chamativo da barra. Quem domina e
      * "Salvar / Finalizar", que e a acao esperada ao fim de um teste. */
+    /* As larguras cresceram ~20px em relacao ao layout so-texto para acomodar
+     * o icone e o espaco entre ele e o rotulo; os X foram reajustados para
+     * manter os 8px de respiro entre botoes. */
     bt_avgToggle = lv_button_create(footer);
-    lv_obj_set_size(bt_avgToggle, 130, 44);
+    lv_obj_set_size(bt_avgToggle, 150, 44);
     lv_obj_align(bt_avgToggle, LV_ALIGN_LEFT_MID, 8, 0);
     lv_obj_set_style_bg_color(bt_avgToggle, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_avgToggle, COL_ALARM, 0);
     lv_obj_set_style_border_width(bt_avgToggle, 1, 0);
     lv_obj_set_style_radius(bt_avgToggle, 6, 0);
+    footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
     lb_avgToggle = lv_label_create(bt_avgToggle);
     lv_label_set_text(lb_avgToggle, "Abortar");
     lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
-    lv_obj_center(lb_avgToggle);
 
     lv_obj_t * bt_info = lv_button_create(footer);
-    lv_obj_set_size(bt_info, 110, 44);
-    lv_obj_align(bt_info, LV_ALIGN_LEFT_MID, 146, 0);
+    lv_obj_set_size(bt_info, 120, 44);
+    lv_obj_align(bt_info, LV_ALIGN_LEFT_MID, 166, 0);
     lv_obj_set_style_bg_color(bt_info, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_info, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_info, 1, 0);
     lv_obj_set_style_radius(bt_info, 6, 0);
+    footerIcon(bt_info, lucide_info, COL_TEXT);
     lv_obj_t * lb_info = lv_label_create(bt_info);
     lv_label_set_text(lb_info, "Info");
     lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
-    lv_obj_center(lb_info);
 
     lv_obj_t * bt_marker = lv_button_create(footer);
-    lv_obj_set_size(bt_marker, 210, 44);
-    lv_obj_align(bt_marker, LV_ALIGN_LEFT_MID, 264, 0);
+    lv_obj_set_size(bt_marker, 230, 44);
+    lv_obj_align(bt_marker, LV_ALIGN_LEFT_MID, 294, 0);
     lv_obj_set_style_bg_color(bt_marker, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_marker, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_marker, 1, 0);
     lv_obj_set_style_radius(bt_marker, 6, 0);
+    footerIcon(bt_marker, lucide_flag, COL_TEXT);
     lv_obj_t * lb_marker = lv_label_create(bt_marker);
     lv_label_set_text(lb_marker, "Marcador de evento");
     lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
-    lv_obj_center(lb_marker);
 
     lv_obj_t * bt_record = lv_button_create(footer);
-    lv_obj_set_size(bt_record, 240, 44);
+    lv_obj_set_size(bt_record, 260, 44);
     lv_obj_align(bt_record, LV_ALIGN_RIGHT_MID, -8, 0);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
     lv_obj_set_style_radius(bt_record, 6, 0);
+    footerIcon(bt_record, lucide_save, COL_BG_APP);
     lb_record = lv_label_create(bt_record);
     lv_obj_set_style_text_font(lb_record, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_record, COL_BG_APP, 0);
-    lv_obj_center(lb_record);
 
     calorimeterSetMode(MODE_VENTILATOR);
     calorimeterTranslateWidgets();

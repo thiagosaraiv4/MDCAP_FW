@@ -1,18 +1,15 @@
 /**
  * @file lucide.h
- * @brief Icones Lucide como SVG embutido.
+ * @brief Icones Lucide rasterizados em A8.
  *
- * O design system Metabolix especifica o Lucide (lucide.dev): traco de 1,5-2px,
- * sem preenchimento, pontas arredondadas — o desenho geometrico fino que os
- * instrumentos hospitalares usam.
+ * O design system Metabolix especifica o Lucide (lucide.dev): traco fino,
+ * geometrico, sem preenchimento — o desenho que instrumentos hospitalares usam.
  *
- * Ficam como SVG e nao como bitmap A8 porque o LVGL 9.5 traz parser SVG nativo
- * (LV_USE_SVG). Bitmap exigiria rasterizar cada icone em cada tamanho usado e
- * regerar tudo a cada ajuste de escala; em vetor, o mesmo dado serve 16px e
- * 32px, e no STM32U5 quem rasteriza e o NemaVG por hardware.
+ * Os SVGs de origem ficam em C:/dev/icons/ e sao convertidos por script. Ver o
+ * cabecalho de lucide.c para por que sao bitmaps e nao vetor em execucao.
  *
- * A cor vem do atributo stroke do proprio SVG. Para recolorir por estado,
- * duplica-se a string com outro stroke — o parser nao aplica recolor do LVGL.
+ * A cor NAO esta no dado: A8 guarda so o alfa, e o tom vem por parametro. O
+ * mesmo icone serve texto secundario, alarme ou fundo de acento.
  */
 
 #ifndef APPLICATION_APP_GUI_LUCIDE_H_
@@ -24,18 +21,18 @@ extern "C" {
 
 #include "lvgl.h"
 
-extern const lv_image_dsc_t lucide_info;
-extern const lv_image_dsc_t lucide_flag;
-extern const lv_image_dsc_t lucide_square;
-extern const lv_image_dsc_t lucide_save;
+extern const lv_image_dsc_t * lucide_info;
+extern const lv_image_dsc_t * lucide_flag;
+extern const lv_image_dsc_t * lucide_square;
+extern const lv_image_dsc_t * lucide_save;
 
 /**
- * @brief Cria um icone Lucide dimensionado dentro de um pai.
- * @param parent  objeto pai
- * @param icon    um dos lucide_*
- * @param size    lado do quadrado, em px
+ * @brief Cria um icone Lucide de 18px com a cor pedida.
+ * @param parent objeto pai
+ * @param icon   um dos lucide_*
+ * @param color  cor do traco
  */
-lv_obj_t * lucideIcon(lv_obj_t * parent, const lv_image_dsc_t * icon, lv_coord_t size);
+lv_obj_t * lucideIcon(lv_obj_t * parent, const lv_image_dsc_t * icon, lv_color_t color);
 
 #ifdef __cplusplus
 }

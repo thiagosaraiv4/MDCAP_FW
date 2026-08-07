@@ -811,6 +811,24 @@
     #define LV_USE_DMA2D 1
 #endif
 
+/* ---------------------------------------------------------------------------
+ * NeoChrom (GPU2D) do STM32U5G9, via NemaGFX
+ *
+ * Chega com o LVGL 9.5: src/draw/nema_gfx/. Fica DESLIGADO enquanto o alvo for
+ * o H743, que não tem essa GPU — ligar aqui não faz nada além de arrastar
+ * código que não linka.
+ *
+ * Para o U5G9, ligar assim:
+ *     #define LV_USE_NEMA_GFX  1
+ *     #define LV_USE_NEMA_LIB  LV_NEMA_LIB_M33_REVC   (ou _M33_NEMAPVG p/ vetorial)
+ *     #define LV_USE_NEMA_HAL  LV_NEMA_HAL_STM32
+ * e desligar o DMA2D acima — no U5 quem acelera é o NeoChrom.
+ *
+ * O HAL da ST já vem pronto no LVGL (LV_NEMA_HAL_STM32); a integração não é
+ * trabalho nosso, ao contrário do que eu supunha antes de olhar a 9.5.
+ * ------------------------------------------------------------------------- */
+#define LV_USE_NEMA_GFX 0
+
 /*1: Enable the runtime performance profiler*/
 #define LV_USE_PROFILER 0
 #if LV_USE_PROFILER

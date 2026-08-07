@@ -60,6 +60,9 @@ INCLUDEPATH += $$LVGL_DIR/src/draw/nxp/pxp
 INCLUDEPATH += $$LVGL_DIR/src/draw/sw/blend/arm2d
 
 SOURCES += $$files($$LVGL_DIR/src/*.c, true)
+# ThorVG e C++: sem esta linha os 47 .cpp dele ficam de fora e o link quebra
+# assim que LV_USE_VECTOR_GRAPHIC entra.
+SOURCES += $$files($$LVGL_DIR/src/*.cpp, true)
 HEADERS += $$files($$LVGL_DIR/src/*.h, true)
 
 # Motor de fonte TrueType e fontes geradas

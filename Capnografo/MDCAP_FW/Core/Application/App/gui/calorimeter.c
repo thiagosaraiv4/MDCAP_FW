@@ -24,6 +24,7 @@
 
 #include "mdiTheme.h"
 #include "guiNav.h"
+#include "lucide.h"
 #include <math.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */

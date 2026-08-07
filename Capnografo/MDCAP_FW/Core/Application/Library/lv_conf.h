@@ -743,11 +743,27 @@
 /*Rlottie library*/
 #define LV_USE_RLOTTIE 0
 
+/* Ponto flutuante nas APIs do LVGL. Pre-requisito do lv_matrix. O H743 e o
+ * U5 tem FPU por hardware, entao o custo e desprezivel; num Cortex-M0 seria
+ * outra conversa. */
+#define LV_USE_FLOAT 1
+
+/* Transformacoes de matriz. Pre-requisito do lv_draw_vector: sem isto o LVGL
+ * para a compilacao com #error, porque desenhar vetor sem transformar nao faz
+ * sentido. Nao existia no nosso lv_conf, entao vinha com o default 0. */
+#define LV_USE_MATRIX 1
+
 /*Enable Vector Graphic APIs*/
-#define LV_USE_VECTOR_GRAPHIC  0
+#define LV_USE_VECTOR_GRAPHIC  1
 
 /* Enable ThorVG (vector graphics library) from the src/libs folder */
-#define LV_USE_THORVG_INTERNAL 0
+#define LV_USE_THORVG_INTERNAL 1
+
+/* Parser SVG nativo (src/libs/svg), em C. Permite usar os icones Lucide do
+ * design system como vetor, em vez de rasteriza-los em A8 por tamanho. */
+#define LV_USE_SVG 1
+#define LV_USE_SVG_ANIMATION 0
+#define LV_USE_SVG_DEBUG 0
 
 /* Enable ThorVG by assuming that its installed and linked to the project */
 #define LV_USE_THORVG_EXTERNAL 0
@@ -828,6 +844,7 @@
  * trabalho nosso, ao contrário do que eu supunha antes de olhar a 9.5.
  * ------------------------------------------------------------------------- */
 #define LV_USE_NEMA_GFX 0
+
 
 /*1: Enable the runtime performance profiler*/
 #define LV_USE_PROFILER 0

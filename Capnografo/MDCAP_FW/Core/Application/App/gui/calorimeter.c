@@ -207,7 +207,7 @@ static void chartLegend(lv_obj_t * chart, const char * txt, lv_color_t c, lv_coo
 {
     lv_obj_t * l = lv_label_create(chart);
     lv_label_set_text(l, txt);
-    lv_obj_set_style_text_font(l, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(l, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, xOfs, -2);
 }
@@ -264,8 +264,19 @@ void calorimeterInit(void)
     LV_UNUSED(scVO2);
     srVO2  = lv_chart_add_series(chartTop, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
     srVCO2 = lv_chart_add_series(chartTop, COL_ACCENT_2, LV_CHART_AXIS_PRIMARY_Y);
-    chartLegend(chartTop, "VO2", COL_ACCENT, 4);
-    chartLegend(chartTop, "VCO2", COL_ACCENT_2, 52);
+    /* Titulo diz a grandeza, a unidade e a janela. Sem isso a curva mostra
+     * forma mas nao diz de que nem de quando — e "ultimos 10 min" muda a
+     * leitura tanto quanto o proprio desenho. */
+    /* Em 300px nao cabe titulo mais legenda separada. Entao o titulo E a
+     * legenda: cada grandeza pintada com a cor da sua propria curva. Ocupa uma
+     * linha so e dispensa o bloco de amostras de cor. */
+    chartLegend(chartTop, "VO2",      COL_ACCENT,   4);
+    chartLegend(chartTop, "/",        COL_TEXT_TER, 40);
+    chartLegend(chartTop, "VCO2",     COL_ACCENT_2, 52);
+    chartLegend(chartTop, "mL/min",   COL_TEXT_TER, 104);
+    /* A janela aparece so no grafico de cima: os dois compartilham a mesma, e
+     * repetir embaixo colidia com a escala da direita. */
+    chartLegend(chartTop, "10 min",   COL_TEXT_TER, 208);
 
     /* RQ (adimensional, 0..1,6) e REE (kcal/d, 0..4000) nao cabem num eixo so.
      * Forcar as duas na mesma escala — que era o que este grafico fazia —
@@ -276,8 +287,10 @@ void calorimeterInit(void)
     lv_chart_set_range(chartBottom, LV_CHART_AXIS_SECONDARY_Y, 0, 4000);
     srRQ  = lv_chart_add_series(chartBottom, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
     srREE = lv_chart_add_series(chartBottom, COL_ACCENT_2, LV_CHART_AXIS_SECONDARY_Y);
-    chartLegend(chartBottom, "RQ", COL_ACCENT, 4);
-    chartLegend(chartBottom, "REE", COL_ACCENT_2, 40);
+    chartLegend(chartBottom, "RQ",       COL_ACCENT,   4);
+    chartLegend(chartBottom, "/",        COL_TEXT_TER, 32);
+    chartLegend(chartBottom, "EE",       COL_ACCENT_2, 44);
+    chartLegend(chartBottom, "kcal/dia", COL_TEXT_TER, 74);
 
     /* O lv_scale rotula em inteiros, e a RQ e lida com duas casas. A serie
      * anda em centesimos (0..160) e os rotulos sao fixos em texto. */
@@ -318,12 +331,23 @@ void calorimeterInit(void)
     lv_obj_set_flex_grow(cell[CELL_REE].box, 3);
     lv_obj_set_flex_grow(cell[CELL_RQ].box, 2);
 
-    /* A REE ganha uma linha de contexto porque o numero sozinho nao decide
-     * nada: 1800 kcal/d e muito ou pouco depende do predito do paciente. */
-    cell[CELL_REE].lb_sub = lv_label_create(cell[CELL_REE].box);
-    lv_obj_set_style_text_font(cell[CELL_REE].lb_sub, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(cell[CELL_REE].lb_sub, COL_TEXT_TER, 0);
-    lv_obj_align(cell[CELL_REE].lb_sub, LV_ALIGN_BOTTOM_LEFT, 10, -6);
+    /* REE e RQ ganham linha de contexto: o numero sozinho nao decide nada.
+     * 1800 kcal/dia e muito ou pouco conforme o predito do paciente, e um RQ
+     * de 0,88 so significa algo contra a faixa fisiologica. */
+    for(int i = 0; i < 2; i++) {
+        calCell_t id = (i == 0) ? CELL_REE : CELL_RQ;
+        cell[id].lb_sub = lv_label_create(cell[id].box);
+        lv_obj_set_style_text_font(cell[id].lb_sub, &lv_font_tt_16, 0);
+        lv_obj_set_style_text_color(cell[id].lb_sub, COL_TEXT_TER, 0);
+        lv_obj_align(cell[id].lb_sub, LV_ALIGN_BOTTOM_LEFT, 10, -6);
+    }
+    lv_label_set_text(cell[CELL_RQ].lb_sub, "normal 0,70-1,00");
+
+    /* A REE e o parametro que orienta a prescricao (ERU-P01). Ganha borda de
+     * acento para se destacar sem precisar de cor no numero — assim o valor
+     * continua em texto primario e vermelho/ambar seguem livres para alarme. */
+    lv_obj_set_style_border_color(cell[CELL_REE].box, COL_ACCENT, 0);
+    lv_obj_set_style_border_width(cell[CELL_REE].box, 2, 0);
 
     lv_obj_t * row2 = buildRow(grid, ROW2_H - 4);
     buildCell(&cell[CELL_VO2],  row2, "VO2",  "mL/min", &lv_font_tt_44);
@@ -347,31 +371,48 @@ void calorimeterInit(void)
 
     /* 44px de altura = 8,4mm na tela de 7". Os calorimetros de referencia
      * usam ~9mm nesta barra; abaixo disso fica ruim de acertar com luva. */
+    /* Abortar tem contorno vermelho, nao preenchimento: descarta o exame
+     * inteiro e nao deve ser o botao mais chamativo da barra. Quem domina e
+     * "Salvar / Finalizar", que e a acao esperada ao fim de um teste. */
     bt_avgToggle = lv_button_create(footer);
-    lv_obj_set_size(bt_avgToggle, 150, 44);
+    lv_obj_set_size(bt_avgToggle, 130, 44);
     lv_obj_align(bt_avgToggle, LV_ALIGN_LEFT_MID, 8, 0);
     lv_obj_set_style_bg_color(bt_avgToggle, COL_BG_PANEL, 0);
-    lv_obj_set_style_border_color(bt_avgToggle, COL_BORDER, 0);
+    lv_obj_set_style_border_color(bt_avgToggle, COL_ALARM, 0);
     lv_obj_set_style_border_width(bt_avgToggle, 1, 0);
     lv_obj_set_style_radius(bt_avgToggle, 6, 0);
     lb_avgToggle = lv_label_create(bt_avgToggle);
+    lv_label_set_text(lb_avgToggle, "Abortar");
     lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
     lv_obj_center(lb_avgToggle);
 
+    lv_obj_t * bt_info = lv_button_create(footer);
+    lv_obj_set_size(bt_info, 110, 44);
+    lv_obj_align(bt_info, LV_ALIGN_LEFT_MID, 146, 0);
+    lv_obj_set_style_bg_color(bt_info, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_info, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_info, 1, 0);
+    lv_obj_set_style_radius(bt_info, 6, 0);
+    lv_obj_t * lb_info = lv_label_create(bt_info);
+    lv_label_set_text(lb_info, "Info");
+    lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
+    lv_obj_center(lb_info);
+
     lv_obj_t * bt_marker = lv_button_create(footer);
-    lv_obj_set_size(bt_marker, 150, 44);
-    lv_obj_align(bt_marker, LV_ALIGN_CENTER, 0, 0);
+    lv_obj_set_size(bt_marker, 210, 44);
+    lv_obj_align(bt_marker, LV_ALIGN_LEFT_MID, 264, 0);
     lv_obj_set_style_bg_color(bt_marker, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_marker, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_marker, 1, 0);
     lv_obj_set_style_radius(bt_marker, 6, 0);
     lv_obj_t * lb_marker = lv_label_create(bt_marker);
-    lv_label_set_text(lb_marker, "Marcador");
+    lv_label_set_text(lb_marker, "Marcador de evento");
     lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
     lv_obj_center(lb_marker);
 
     lv_obj_t * bt_record = lv_button_create(footer);
-    lv_obj_set_size(bt_record, 180, 44);
+    lv_obj_set_size(bt_record, 240, 44);
     lv_obj_align(bt_record, LV_ALIGN_RIGHT_MID, -8, 0);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
     lv_obj_set_style_radius(bt_record, 6, 0);
@@ -433,36 +474,75 @@ void calorimeterTranslateWidgets(void)
                       mdcap.monitor.testMode == MODE_VENTILATOR
                           ? "Modo Ventilador" : "Modo Espontaneo");
 
-    lv_label_set_text(lb_avgToggle, mdcap.monitor.showAverage ? "Medio" : "Atual");
-    lv_label_set_text(lb_record, mdcap.monitor.recording ? "Parar" : "Gravar");
+    lv_label_set_text(lb_record, "Salvar / Finalizar teste");
 }
 
 /* ---------------------------------------------------------------------------
  * Atualizacao
  * ------------------------------------------------------------------------- */
 
-/** O printf embarcado do LVGL nao traz %f, entao a parte fracionaria e montada
- *  a mao. Cuidado com o transbordo do arredondamento: 0.96 com uma casa vira
- *  "0.10" se a fracao arredondar para 10 e a parte inteira nao acompanhar. */
-static void setValue(calCell_t id, float v, int decimals)
+/**
+ * Formata um numero no padrao brasileiro: virgula decimal e ponto como
+ * separador de milhar. "2.675", "0,88", "18,9".
+ *
+ * Feito a mao porque o printf embarcado do LVGL nao traz %f nem locale. E
+ * feito porque o equipamento e brasileiro: um REE de 2675 kcal/dia escrito
+ * "2,675" para um leitor pt-BR e dois virgula seis, tres ordens de grandeza
+ * de diferenca num numero que orienta prescricao.
+ */
+static void formatBR(char * buf, size_t n, float v, int decimals)
 {
-    if(decimals <= 0) {
-        lv_label_set_text_fmt(cell[id].lb_value, "%d", (int)(v + 0.5f));
-        return;
-    }
-
     int32_t mult = 1;
     for(int i = 0; i < decimals; i++) mult *= 10;
 
-    int32_t scaled = (int32_t)(v * mult + (v < 0 ? -0.5f : 0.5f));
-    int32_t ip = scaled / mult;
-    int32_t fp = scaled % mult;
-    if(fp < 0) fp = -fp;
+    bool neg = (v < 0);
+    if(neg) v = -v;
 
-    /* Largura dinamica ("%0*d") nao e garantida no printf embarcado do LVGL,
-     * entao os dois casos que a tela usa ficam explicitos. */
-    if(decimals == 1) lv_label_set_text_fmt(cell[id].lb_value, "%d.%d",   (int)ip, (int)fp);
-    else              lv_label_set_text_fmt(cell[id].lb_value, "%d.%02d", (int)ip, (int)fp);
+    /* Arredonda uma vez so, sobre o valor ja escalado, para a parte inteira
+     * acompanhar quando a fracao transborda (0,96 com 1 casa vira 1,0). */
+    uint32_t scaled = (uint32_t)(v * mult + 0.5f);
+    uint32_t ip = scaled / mult;
+    uint32_t fp = scaled % mult;
+
+    /* Parte inteira com ponto a cada tres casas, montada de tras para frente. */
+    char ints[16];
+    int k = 0;
+    if(ip == 0) {
+        ints[k++] = '0';
+    }
+    else {
+        int digits = 0;
+        while(ip > 0 && k < (int)sizeof(ints) - 1) {
+            if(digits > 0 && digits % 3 == 0) ints[k++] = '.';
+            ints[k++] = (char)('0' + (ip % 10));
+            ip /= 10;
+            digits++;
+        }
+    }
+
+    char out[24];
+    int o = 0;
+    if(neg) out[o++] = '-';
+    while(k > 0 && o < (int)sizeof(out) - 1) out[o++] = ints[--k];
+
+    if(decimals > 0 && o < (int)sizeof(out) - 4) {
+        out[o++] = ',';
+        for(int i = decimals - 1; i >= 0; i--) {
+            uint32_t d = fp;
+            for(int j = 0; j < i; j++) d /= 10;
+            out[o++] = (char)('0' + (d % 10));
+        }
+    }
+    out[o] = '\0';
+
+    lv_snprintf(buf, n, "%s", out);
+}
+
+static void setValue(calCell_t id, float v, int decimals)
+{
+    char buf[24];
+    formatBR(buf, sizeof(buf), v, decimals);
+    lv_label_set_text(cell[id].lb_value, buf);
 }
 
 static void calorimeterTask(lv_timer_t * timer)
@@ -471,6 +551,15 @@ static void calorimeterTask(lv_timer_t * timer)
 
     setValue(CELL_REE,  mdcap.sensorData.REE,  0);
     setValue(CELL_RQ,   mdcap.sensorData.RQ,   2);
+
+    /* Aqui a cor comunica ESTADO, nao identidade do parametro — que e o uso
+     * que o design system permite. RQ fora de 0,70-1,00 e achado clinico
+     * (hiperventilacao, cetose, erro de coleta), entao o numero muda de cor. */
+    {
+        float rq = mdcap.sensorData.RQ;
+        lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;
+        lv_obj_set_style_text_color(cell[CELL_RQ].lb_value, c, 0);
+    }
     setValue(CELL_VO2,  mdcap.sensorData.VO2,  0);
     setValue(CELL_VCO2, mdcap.sensorData.VCO2, 0);
 
@@ -490,10 +579,13 @@ static void calorimeterTask(lv_timer_t * timer)
         /* Predito por Harris-Benedict exige peso/altura/idade/sexo. Enquanto o
          * cadastro nao os fornece, a linha mostra "--" em vez de um numero
          * inventado — um predito errado e pior que nenhum. */
+        /* Harris-Benedict exige idade, e o cadastro so guarda data de
+         * nascimento sem calcula-la. Enquanto isso, "--" em vez de um numero
+         * inventado: predito errado orienta prescricao errada. */
         if(mdcap.patient.weightKg > 0 && mdcap.patient.heightCm > 0)
-            lv_label_set_text(cell[CELL_REE].lb_sub, "-- % pred");
+            lv_label_set_text(cell[CELL_REE].lb_sub, "--% do predito");
         else
-            lv_label_set_text(cell[CELL_REE].lb_sub, "sem predito");
+            lv_label_set_text(cell[CELL_REE].lb_sub, "predito indisponivel");
     }
 
     lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);

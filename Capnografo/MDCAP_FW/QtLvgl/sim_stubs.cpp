@@ -9,6 +9,10 @@
 
 #include <app.h>
 #include <stdio.h>
+#include <time.h>
+#include <examStore.h>
+
+extern void examStoreInstallSimBackend();
 
 void initPowerManager()
 {
@@ -44,6 +48,48 @@ static void simTick(lv_timer_t * t)
     mdcap.sensorData.VT    = (uint16_t)(480 + wobble * 20);
     mdcap.sensorData.VE    = 7.8f + wobble * 0.4f;
     mdcap.sensorData.FR    = (uint16_t)(16 + (k % 3));
+}
+
+/* Grava um exame completo e exporta o CSV, exercitando FW04 e FW05 de ponta a
+ * ponta sem hardware. Roda uma vez no arranque do simulador, com MDCAP_EXAMS
+ * apontando para onde os arquivos devem sair. */
+void simulateExamRecording(const char * csvPath)
+{
+    examStoreInstallSimBackend();
+
+    /* 30 minutos a uma amostra por 10 s = 180 amostras, que e a ordem de
+     * grandeza de um exame real de calorimetria de beira de leito. */
+    const uint32_t N = 180;
+    if(!examStoreBegin((uint32_t)time(NULL), 10000)) return;
+
+    for(uint32_t i = 0; i < N; i++) {
+        simTick(NULL);
+
+        examSample_t s = {};
+        s.t_s   = i * 10;
+        s.REE   = mdcap.sensorData.REE;
+        s.RQ    = mdcap.sensorData.RQ;
+        s.VO2   = mdcap.sensorData.VO2;
+        s.VCO2  = mdcap.sensorData.VCO2;
+        s.FiO2  = mdcap.sensorData.FiO2;
+        s.FeO2  = mdcap.sensorData.FeO2;
+        s.FeCO2 = mdcap.sensorData.FeCO2;
+        s.VE    = mdcap.sensorData.VE;
+        s.VT    = mdcap.sensorData.VT;
+        s.FR    = mdcap.sensorData.FR;
+        /* Primeiras amostras fora do estado estacionario, como num teste real:
+         * o paciente leva alguns minutos para estabilizar. */
+        s.flags = (i > 18) ? EXAM_FLAG_STEADY : 0;
+        if(i == 60) s.flags |= EXAM_FLAG_MARKER;
+
+        examStoreAppend(&s);
+    }
+
+    examStoreEnd();
+
+    examInfo_t info[8];
+    uint32_t n = examStoreList(info, 8);
+    if(n > 0) examStoreExportCsv(info[0].id, csvPath);
 }
 
 void simulateSensorsStart()

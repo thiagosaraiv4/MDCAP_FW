@@ -31,6 +31,7 @@
 #include <QCoreApplication>
 
 extern void simulateSensorsStart();
+extern void simulateExamRecording(const char * csvPath);
 
 static void loadCalVentilator(void)
 {
@@ -191,6 +192,12 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     main_app();
     simulateSensorsStart();
+
+    /* Exercita FW04/FW05 quando MDCAP_EXAM_CSV aponta para um destino. */
+    {
+        QString csv = QString::fromLocal8Bit(qgetenv("MDCAP_EXAM_CSV"));
+        if(!csv.isEmpty()) simulateExamRecording(csv.toLocal8Bit().constData());
+    }
 
     m_shotDir = QString::fromLocal8Bit(qgetenv("MDCAP_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);

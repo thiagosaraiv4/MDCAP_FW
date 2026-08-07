@@ -74,12 +74,17 @@ SOURCES += $$files($$PWD/../Core/Application/App/gui/*.c, true)
 
 SOURCES += \
     ../Core/Application/App/app.cpp \
+    ../Core/Application/App/examStore.c \
     ../Core/Application/Commons/perf_measure.c
 
 # powerManager.cpp fica de fora de proposito: fala com os CIs BQ24295/BQ27441
 # por I2C. sim_stubs.cpp fornece initPowerManager() e BatteryStats() no lugar.
+#
+# examStore_sim.cpp e o backend de armazenamento do simulador, gravando no
+# disco do PC. No equipamento entra um sobre FatFS e examStore.c nao muda.
 SOURCES += \
     sim_stubs.cpp \
+    examStore_sim.cpp \
     Drivers/DRV_BASE/drv_base.cpp \
     Drivers/DRV_PIT/drv_pit.cpp \
     Drivers/DRV_UART/drv_uart.cpp \

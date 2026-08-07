@@ -27,6 +27,14 @@ void calorimeterTranslateWidgets(void);
 void calorimeterSetMode(testMode_t mode);
 
 /**
+ * @brief Diz se a variabilidade esta abaixo do limiar de estado estacionario.
+ *
+ * O exame usa este mesmo criterio ao gravar cada amostra, para que o arquivo e
+ * a tela nunca discordem sobre a confiabilidade de um instante.
+ */
+bool calorimeterIsSteady(void);
+
+/**
  * @brief Preenche a tendencia com o valor corrente em todos os pontos.
  *
  * Existe para o simulador: uma captura feita segundos apos abrir a tela pega o

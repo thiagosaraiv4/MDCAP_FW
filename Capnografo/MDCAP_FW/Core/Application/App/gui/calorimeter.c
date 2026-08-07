@@ -25,6 +25,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "lucide.h"
+#include "examFlow.h"
 #include <math.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
@@ -108,6 +109,7 @@ static float varHistVO2[VAR_WINDOW];
 static float varHistVCO2[VAR_WINDOW];
 static uint8_t varIdx;
 static uint8_t varCount;
+static float lastCvVO2, lastCvVCO2;
 
 static void calorimeterTask(lv_timer_t * timer);
 
@@ -194,6 +196,32 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
     lv_obj_set_width(v->lb_name, 56);
     lv_obj_set_style_text_align(v->lb_name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(v->lb_name, x, 60);
+}
+
+/* ----- acoes do rodape -----
+ *
+ * A tela nao decide nada sobre o exame: ela chama examFlow e volta a se
+ * desenhar. Manter a regra num lugar so evita que "estamos gravando?" tenha
+ * duas respostas possiveis. */
+static void recordEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(examFlowState() == EXAM_RECORDING) examFlowFinish();
+    else                                  examFlowStartRecording();
+    calorimeterTranslateWidgets();
+}
+
+static void abortEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    examFlowAbort();
+    calorimeterTranslateWidgets();
+}
+
+static void markerEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    examFlowMarker();
 }
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
@@ -510,6 +538,7 @@ void calorimeterInit(void)
 
     /* 44px de altura = 8,4mm na tela de 7". Os calorimetros de referencia
      * usam ~9mm nesta barra; abaixo disso fica ruim de acertar com luva. */
+
     /* Abortar tem contorno vermelho, nao preenchimento: descarta o exame
      * inteiro e nao deve ser o botao mais chamativo da barra. Quem domina e
      * "Salvar / Finalizar", que e a acao esperada ao fim de um teste. */
@@ -616,7 +645,12 @@ void calorimeterTranslateWidgets(void)
                       mdcap.monitor.testMode == MODE_VENTILATOR
                           ? "Modo Ventilador" : "Modo Espontaneo");
 
-    lv_label_set_text(lb_record, "Salvar / Finalizar teste");
+    /* O botao primario muda de significado com o estado: antes de gravar ele
+     * inicia, durante ele finaliza. Dois botoes separados dariam ao operador a
+     * chance de finalizar um exame que nunca comecou. */
+    lv_label_set_text(lb_record, examFlowState() == EXAM_RECORDING
+                                     ? "Salvar / Finalizar teste"
+                                     : "Iniciar gravacao");
 }
 
 /* ---------------------------------------------------------------------------
@@ -759,8 +793,10 @@ static void calorimeterTask(lv_timer_t * timer)
     varIdx = (uint8_t)((varIdx + 1) % VAR_WINDOW);
     if(varCount < VAR_WINDOW) varCount++;
 
-    updateVarArc(&arcVO2,  coefVariation(varHistVO2,  varCount));
-    updateVarArc(&arcVCO2, coefVariation(varHistVCO2, varCount));
+    lastCvVO2  = coefVariation(varHistVO2,  varCount);
+    lastCvVCO2 = coefVariation(varHistVCO2, varCount);
+    updateVarArc(&arcVO2,  lastCvVO2);
+    updateVarArc(&arcVCO2, lastCvVCO2);
     updateSubstrates(mdcap.sensorData.RQ);
 
     setValue(CELL_REE,  mdcap.sensorData.REE,  0);
@@ -807,6 +843,8 @@ static void calorimeterTask(lv_timer_t * timer)
     lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
     lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE));
 
+    examFlowTick(500);   /* periodo do calTimer */
+
     mdcap.monitor.elapsedSec++;
     lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
                           (unsigned)(mdcap.monitor.elapsedSec / 120),
@@ -816,6 +854,13 @@ static void calorimeterTask(lv_timer_t * timer)
         lv_label_set_text_fmt(lb_headerPatient, "%s", mdcap.patient.name);
     else
         lv_label_set_text(lb_headerPatient, "Paciente nao identificado");
+}
+
+bool calorimeterIsSteady(void)
+{
+    /* Exige as duas grandezas dentro do limiar: RQ sai de VCO2/VO2, entao uma
+     * so estavel nao garante que o quociente esteja. */
+    return varCount >= 2 && lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;
 }
 
 void calorimeterSeedTrend(void)

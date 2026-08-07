@@ -1,0 +1,150 @@
+/**
+ * @file examFlow.c
+ * @brief Maquina de estados do exame (FW07 — regra de negocio).
+ */
+
+#include "app.h"
+#include "examFlow.h"
+#include "examStore.h"
+#include "gui/calorimeter.h"
+#include "gui/testFlow.h"
+
+#include <time.h>
+
+/** Intervalo entre amostras gravadas. Os calorimetros de referencia usam 30 s;
+ *  10 s da mais resolucao na tendencia sem inchar o arquivo (8 KB por hora). */
+#define SAMPLE_INTERVAL_MS 10000
+
+static examState_t state = EXAM_IDLE;
+static uint32_t    elapsedMs;
+static uint32_t    sinceSampleMs;
+static bool        markerPending;
+static uint32_t    lastExamId;
+
+void examFlowInit(void)
+{
+    state = EXAM_IDLE;
+    elapsedMs = 0;
+    sinceSampleMs = 0;
+    markerPending = false;
+    lastExamId = 0;
+}
+
+examState_t examFlowState(void)
+{
+    return state;
+}
+
+uint32_t examFlowElapsedSec(void)
+{
+    return elapsedMs / 1000u;
+}
+
+void examFlowStartSetup(void)
+{
+    /* Exame anterior em curso e descartado aqui e nao silenciosamente mais
+     * tarde: comecar um cadastro novo e uma decisao explicita do operador. */
+    if(state == EXAM_RECORDING) examStoreAbort();
+
+    examFlowInit();
+    state = EXAM_SETUP;
+    loadPatientSetupScreen();
+}
+
+void examFlowSetupDone(void)
+{
+    if(state != EXAM_SETUP) return;
+    state = EXAM_CALIBRATING;
+    loadCalibrationScreen();
+}
+
+void examFlowCalibrationPassed(void)
+{
+    if(state != EXAM_CALIBRATING) return;
+
+    /* READY e nao RECORDING: o operador ve os valores ao vivo e decide quando
+     * comeca o registro. Gravar automaticamente ao calibrar guardaria os
+     * minutos em que o paciente ainda esta se acomodando. */
+    state = EXAM_READY;
+    elapsedMs = 0;
+    loadCalorimeterScreen();
+}
+
+bool examFlowStartRecording(void)
+{
+    if(state != EXAM_READY) return false;
+
+    if(!examStoreBegin((uint32_t)time(NULL), SAMPLE_INTERVAL_MS)) return false;
+
+    state = EXAM_RECORDING;
+    elapsedMs = 0;
+    sinceSampleMs = SAMPLE_INTERVAL_MS;  /* grava a primeira amostra de imediato */
+    return true;
+}
+
+void examFlowMarker(void)
+{
+    /* Marca a proxima amostra em vez de gravar uma fora do ritmo: manter o
+     * intervalo constante e o que permite indexar o arquivo por multiplicacao
+     * e ler a tendencia sem corrigir eixo. */
+    if(state == EXAM_RECORDING) markerPending = true;
+}
+
+void examFlowAbort(void)
+{
+    if(state == EXAM_RECORDING) examStoreAbort();
+
+    state = EXAM_IDLE;
+    elapsedMs = 0;
+    markerPending = false;
+}
+
+uint32_t examFlowFinish(void)
+{
+    if(state != EXAM_RECORDING) return 0;
+
+    if(!examStoreEnd()) return 0;
+
+    examInfo_t info[1];
+    lastExamId = (examStoreList(info, 1) > 0) ? info[0].id : 0;
+
+    state = EXAM_FINISHED;
+    return lastExamId;
+}
+
+void examFlowTick(uint32_t dtMs)
+{
+    if(state != EXAM_RECORDING) return;
+
+    elapsedMs     += dtMs;
+    sinceSampleMs += dtMs;
+
+    if(sinceSampleMs < SAMPLE_INTERVAL_MS) return;
+    sinceSampleMs -= SAMPLE_INTERVAL_MS;
+
+    examSample_t s;
+    s.t_s      = elapsedMs / 1000u;
+    s.REE      = mdcap.sensorData.REE;
+    s.RQ       = mdcap.sensorData.RQ;
+    s.VO2      = mdcap.sensorData.VO2;
+    s.VCO2     = mdcap.sensorData.VCO2;
+    s.FiO2     = mdcap.sensorData.FiO2;
+    s.FeO2     = mdcap.sensorData.FeO2;
+    s.FeCO2    = mdcap.sensorData.FeCO2;
+    s.VE       = mdcap.sensorData.VE;
+    s.VT       = mdcap.sensorData.VT;
+    s.FR       = mdcap.sensorData.FR;
+    s.reserved = 0;
+
+    s.flags = 0;
+    /* A tela ja calcula o coeficiente de variacao para os arcos; reaproveitar
+     * o mesmo criterio evita que o arquivo diga "estavel" e a tela diga o
+     * contrario no mesmo instante. */
+    if(calorimeterIsSteady()) s.flags |= EXAM_FLAG_STEADY;
+    if(markerPending) {
+        s.flags |= EXAM_FLAG_MARKER;
+        markerPending = false;
+    }
+
+    examStoreAppend(&s);
+}

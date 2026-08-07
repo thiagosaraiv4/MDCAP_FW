@@ -8,6 +8,9 @@
 #include "guiNav.h"
 #include "testFlow.h"
 #include "calorimeter.h"
+#include "examFlow.h"
+#include <string.h>
+#include <stdlib.h>
 
 lv_obj_t * wd_patientSetupPage;
 lv_obj_t * wd_calibrationPage;
@@ -67,6 +70,12 @@ static lv_obj_t * makeButton(lv_obj_t * parent, const char * txt, bool primary,
  * como escolha explicita e nao escondido em configuracoes.
  * ------------------------------------------------------------------------- */
 
+static lv_obj_t * ta_name;
+static lv_obj_t * ta_dob;
+static lv_obj_t * ta_weight;
+static lv_obj_t * ta_height;
+static lv_obj_t * dd_gender;
+
 static lv_obj_t * bt_modeVent;
 static lv_obj_t * bt_modeSpont;
 
@@ -117,11 +126,36 @@ static void modeEvent(lv_event_t * e)
     refreshModeButtons();
 }
 
+/** Copia o formulario para mdcap.patient. Ate aqui os campos eram enfeite: o
+ *  operador digitava e nada era gravado. */
+static void commitPatientForm(void)
+{
+    const char * s;
+
+    s = lv_textarea_get_text(ta_name);
+    strncpy(mdcap.patient.name, s, sizeof(mdcap.patient.name) - 1);
+    mdcap.patient.name[sizeof(mdcap.patient.name) - 1] = '\0';
+
+    s = lv_textarea_get_text(ta_dob);
+    strncpy(mdcap.patient.dateOfBirth, s, sizeof(mdcap.patient.dateOfBirth) - 1);
+    mdcap.patient.dateOfBirth[sizeof(mdcap.patient.dateOfBirth) - 1] = '\0';
+
+    /* Antropometria fora de faixa vira zero em vez de entrar torta: o predito
+     * de REE depende dela, e um peso de 800 kg produziria um alvo calorico
+     * absurdo com cara de numero medido. */
+    uint32_t w = (uint32_t)atoi(lv_textarea_get_text(ta_weight));
+    uint32_t h = (uint32_t)atoi(lv_textarea_get_text(ta_height));
+    mdcap.patient.weightKg = (w >= 1 && w <= 400) ? (uint16_t)w : 0;
+    mdcap.patient.heightCm = (h >= 30 && h <= 250) ? (uint16_t)h : 0;
+
+    mdcap.patient.gender = (patientGender_t)lv_dropdown_get_selected(dd_gender);
+}
+
 static void continueEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    lv_obj_add_flag(wd_patientSetupPage, LV_OBJ_FLAG_HIDDEN);
-    loadCalibrationScreen();
+    commitPatientForm();
+    examFlowSetupDone();
 }
 
 void patientSetupInit(void)
@@ -129,10 +163,10 @@ void patientSetupInit(void)
     wd_patientSetupPage = makePage();
     makeTitle(wd_patientSetupPage, "Paciente e modo de teste");
 
-    makeField(wd_patientSetupPage, "Identificacao",     24,  64, 340);
-    makeField(wd_patientSetupPage, "Data de nascimento", 24, 148, 340);
-    makeField(wd_patientSetupPage, "Peso (kg)",          24, 232, 160);
-    makeField(wd_patientSetupPage, "Altura (cm)",       204, 232, 160);
+    ta_name   = makeField(wd_patientSetupPage, "Identificacao",      24,  64, 340);
+    ta_dob    = makeField(wd_patientSetupPage, "Data de nascimento", 24, 148, 340);
+    ta_weight = makeField(wd_patientSetupPage, "Peso (kg)",          24, 232, 160);
+    ta_height = makeField(wd_patientSetupPage, "Altura (cm)",       204, 232, 160);
 
     lv_obj_t * lbSex = lv_label_create(wd_patientSetupPage);
     lv_label_set_text(lbSex, "Sexo");
@@ -141,6 +175,7 @@ void patientSetupInit(void)
     lv_obj_set_pos(lbSex, 24, 316);
 
     lv_obj_t * dd = lv_dropdown_create(wd_patientSetupPage);
+    dd_gender = dd;
     lv_dropdown_set_options(dd, "Nao informado\nMasculino\nFeminino");
     lv_dropdown_set_symbol(dd, ICON_DOWN_OPEN);
     lv_obj_set_pos(dd, 24, 340);
@@ -225,8 +260,7 @@ static lv_obj_t * lb_start;
 static void startEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    lv_obj_add_flag(wd_calibrationPage, LV_OBJ_FLAG_HIDDEN);
-    loadCalorimeterScreen();
+    examFlowCalibrationPassed();
 }
 
 /** Verde/ambar/vermelho aqui NAO contradizem a regra de cor: sao estados, e

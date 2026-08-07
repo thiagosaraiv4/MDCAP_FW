@@ -75,6 +75,7 @@ SOURCES += $$files($$PWD/../Core/Application/App/gui/*.c, true)
 SOURCES += \
     ../Core/Application/App/app.cpp \
     ../Core/Application/App/examStore.c \
+    ../Core/Application/App/examFlow.c \
     ../Core/Application/Commons/perf_measure.c
 
 # powerManager.cpp fica de fora de proposito: fala com os CIs BQ24295/BQ27441

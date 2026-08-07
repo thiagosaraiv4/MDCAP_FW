@@ -1,0 +1,76 @@
+/**
+ * @file examFlow.h
+ * @brief Maquina de estados do exame (FW07 — regra de negocio).
+ *
+ * Ate aqui as telas eram desenhos soltos: os campos de cadastro nao escreviam
+ * no modelo, "Iniciar teste" nao iniciava nada e "Finalizar" nao salvava. Este
+ * modulo e o que amarra tudo — ele decide o que cada botao significa conforme
+ * o estado, e e o unico lugar que fala com examStore.
+ *
+ * As telas nao guardam estado de exame. Elas chamam examFlow* e perguntam
+ * examFlowState() para se desenhar. Assim nao ha duas fontes de verdade sobre
+ * "estamos gravando?", que e o tipo de divergencia que produz exame perdido.
+ */
+
+#ifndef APPLICATION_APP_EXAMFLOW_H_
+#define APPLICATION_APP_EXAMFLOW_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdint.h>
+#include <stdbool.h>
+
+typedef enum
+{
+    EXAM_IDLE,        /**< Nenhum exame em curso. */
+    EXAM_SETUP,       /**< Cadastro de paciente e escolha de modo. */
+    EXAM_CALIBRATING, /**< Calibracao dos sensores. */
+    EXAM_READY,       /**< Calibrado: mostra dados ao vivo, ainda sem gravar. */
+    EXAM_RECORDING,   /**< Gravando amostras. */
+    EXAM_FINISHED     /**< Exame salvo. */
+} examState_t;
+
+void        examFlowInit(void);
+examState_t examFlowState(void);
+
+/** Comeca um exame novo: leva ao cadastro. */
+void examFlowStartSetup(void);
+
+/** Cadastro concluido; leva a calibracao. */
+void examFlowSetupDone(void);
+
+/** Todos os sensores aprovados (ERU-K03); leva ao monitoramento. */
+void examFlowCalibrationPassed(void);
+
+/** Inicia a gravacao (ERU-R04). Devolve false se o estado nao permitir. */
+bool examFlowStartRecording(void);
+
+/** Marca o instante atual como evento (ERU-R02). */
+void examFlowMarker(void);
+
+/** Descarta o exame em curso sem salvar. */
+void examFlowAbort(void);
+
+/** Fecha e salva o exame. Devolve o id gravado, ou 0 em falha. */
+uint32_t examFlowFinish(void);
+
+/**
+ * @brief Avanca o tempo do exame. Chamar do timer da tela de monitoramento.
+ * @param dtMs milissegundos desde a chamada anterior
+ *
+ * A amostragem do exame (uma a cada 10 s) e independente da taxa de
+ * atualizacao da tela (2 Hz): o acumulador vive aqui para que mudar o ritmo da
+ * interface nao altere o conteudo do registro clinico.
+ */
+void examFlowTick(uint32_t dtMs);
+
+/** Segundos decorridos do exame, para o cabecalho da tela. */
+uint32_t examFlowElapsedSec(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_EXAMFLOW_H_ */

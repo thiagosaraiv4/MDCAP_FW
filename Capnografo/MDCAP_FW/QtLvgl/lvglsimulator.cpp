@@ -27,6 +27,7 @@
 #include <gui/calorimeter.h>
 #include <gui/guiNav.h>
 #include <gui/testFlow.h>
+#include <gui/examList.h>
 #include <QDir>
 #include <QCoreApplication>
 
@@ -74,6 +75,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"11-calorimetro-espontaneo",  loadCalSpontaneous},
     {"12-paciente-e-modo",         loadPatientSetupScreen},
     {"13-calibracao",              loadCalibrationDemo},
+    {"14-exames",                  loadExamListScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

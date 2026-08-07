@@ -14,6 +14,7 @@
 #include "calorimeter.h"
 #include "testFlow.h"
 #include "examFlow.h"
+#include "examList.h"
 #include "home.h"
 #include "monitor.h"
 #include "newPatient.h"
@@ -44,7 +45,8 @@ enum
     CALORIMETER_INIT,
     PATIENT_SETUP_INIT,
     CALIBRATION_INIT,
-    EXAM_FLOW_INIT
+    EXAM_FLOW_INIT,
+    EXAM_LIST_INIT
 };
 
 /**
@@ -153,13 +155,14 @@ void SplashTask(lv_timer_t * timer)
     case PATIENT_SETUP_INIT:    patientSetupInit(); break;
     case CALIBRATION_INIT:      calibrationInit();  break;
     case EXAM_FLOW_INIT:        examFlowInit();     break;
+    case EXAM_LIST_INIT:        examListInit();     break;
     default: break;
     }
 
     initScreen++;
 
     // Check if all screens initialized (MENU_INIT is the last = 8, so initScreen becomes 9)
-    if(initScreen > EXAM_FLOW_INIT)
+    if(initScreen > EXAM_LIST_INIT)
     {
         lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
 

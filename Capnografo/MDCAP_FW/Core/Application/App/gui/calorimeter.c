@@ -26,6 +26,7 @@
 #include "guiNav.h"
 #include "lucide.h"
 #include "examFlow.h"
+#include "examList.h"
 #include <math.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
@@ -206,8 +207,14 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
 static void recordEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    if(examFlowState() == EXAM_RECORDING) examFlowFinish();
-    else                                  examFlowStartRecording();
+    if(examFlowState() == EXAM_RECORDING) {
+        examFlowFinish();
+        /* Ao finalizar, leva direto a listagem: e o unico lugar de onde o
+         * exame recem-salvo pode ser exportado. */
+        loadExamListScreen();
+        return;
+    }
+    examFlowStartRecording();
     calorimeterTranslateWidgets();
 }
 

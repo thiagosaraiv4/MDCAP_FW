@@ -1,0 +1,181 @@
+/**
+ * @file examList.c
+ * @brief Tela de exames salvos e exportacao CSV (FW05, SW06).
+ */
+
+#include "app.h"
+#include "examList.h"
+#include "mdiTheme.h"
+#include "guiNav.h"
+#include "examStore.h"
+
+#include <time.h>
+
+#define MAX_ROWS 6   /**< Cabe na altura util sem rolagem; alvo de 56px cada. */
+
+lv_obj_t * wd_examListPage;
+
+static lv_obj_t * rowBtn[MAX_ROWS];
+static lv_obj_t * rowLabel[MAX_ROWS];
+static examInfo_t rows[MAX_ROWS];
+static uint32_t   rowCount;
+static int        selected = -1;
+
+static lv_obj_t * lb_status;
+static lv_obj_t * bt_export;
+static lv_obj_t * lb_export;
+
+static void refreshSelection(void)
+{
+    for(uint32_t i = 0; i < MAX_ROWS; i++) {
+        bool sel = ((int)i == selected);
+        lv_obj_set_style_bg_color(rowBtn[i], sel ? COL_BG_SURFACE : COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(rowBtn[i], sel ? COL_ACCENT : COL_BORDER, 0);
+        lv_obj_set_style_border_width(rowBtn[i], sel ? 2 : 1, 0);
+    }
+
+    /* Exportar so faz sentido com exame escolhido. Desabilitado de verdade e
+     * nao apenas apagado, pela mesma razao do "Iniciar teste" da calibracao. */
+    bool on = (selected >= 0);
+    if(on) lv_obj_remove_state(bt_export, LV_STATE_DISABLED);
+    else   lv_obj_add_state(bt_export, LV_STATE_DISABLED);
+    lv_obj_set_style_bg_color(bt_export, on ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_text_color(lb_export, on ? COL_BG_APP : COL_TEXT_TER, 0);
+}
+
+static void rowEvent(lv_event_t * e)
+{
+    lv_obj_t * t = lv_event_get_target(e);
+    for(uint32_t i = 0; i < rowCount; i++) {
+        if(rowBtn[i] == t) { selected = (int)i; break; }
+    }
+    refreshSelection();
+}
+
+static void exportEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(selected < 0) return;
+
+    /* Nome com o id do exame: dois exames do mesmo paciente no mesmo dia nao
+     * podem se sobrescrever no pendrive. */
+    char path[64];
+    lv_snprintf(path, sizeof(path), "/exame-%06u.csv", (unsigned)rows[selected].id);
+
+    if(examStoreExportCsv(rows[selected].id, path)) {
+        lv_label_set_text_fmt(lb_status, "Exportado: %s", path);
+        lv_obj_set_style_text_color(lb_status, COL_OK, 0);
+    }
+    else {
+        /* Mensagem diz o que fazer, nao so que falhou (regra de conteudo do
+         * design system: alarmes e erros sao literais e acionaveis). */
+        lv_label_set_text(lb_status, "Falha ao exportar - verifique o pendrive");
+        lv_obj_set_style_text_color(lb_status, COL_ALARM, 0);
+    }
+}
+
+void examListInit(void)
+{
+    wd_examListPage = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(wd_examListPage, 800, SCR_H);
+    lv_obj_set_pos(wd_examListPage, 0, SCR_Y0);
+    lv_obj_remove_flag(wd_examListPage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_examListPage, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_examListPage, 0, 0);
+    lv_obj_set_style_radius(wd_examListPage, 0, 0);
+    lv_obj_set_style_pad_all(wd_examListPage, 0, 0);
+    lv_obj_add_flag(wd_examListPage, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t * title = lv_label_create(wd_examListPage);
+    lv_label_set_text(title, "Exames salvos");
+    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(title, COL_TEXT, 0);
+    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 14);
+
+    for(uint32_t i = 0; i < MAX_ROWS; i++) {
+        rowBtn[i] = lv_button_create(wd_examListPage);
+        lv_obj_set_size(rowBtn[i], 752, 52);
+        lv_obj_set_pos(rowBtn[i], 24, 56 + (lv_coord_t)i * 56);
+        lv_obj_set_style_radius(rowBtn[i], 6, 0);
+        lv_obj_set_style_bg_color(rowBtn[i], COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(rowBtn[i], COL_BORDER, 0);
+        lv_obj_set_style_border_width(rowBtn[i], 1, 0);
+        lv_obj_add_event_cb(rowBtn[i], rowEvent, LV_EVENT_CLICKED, NULL);
+
+        rowLabel[i] = lv_label_create(rowBtn[i]);
+        lv_obj_set_style_text_font(rowLabel[i], &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(rowLabel[i], COL_TEXT, 0);
+        lv_obj_align(rowLabel[i], LV_ALIGN_LEFT_MID, 12, 0);
+
+        lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    lb_status = lv_label_create(wd_examListPage);
+    lv_label_set_text(lb_status, "");
+    lv_obj_set_style_text_font(lb_status, &lv_font_tt_20, 0);
+    lv_obj_align(lb_status, LV_ALIGN_BOTTOM_LEFT, 24, -84);
+
+    lv_obj_t * bt_back = lv_button_create(wd_examListPage);
+    lv_obj_set_size(bt_back, 160, TOUCH_MIN);
+    lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -24);
+    lv_obj_set_style_radius(bt_back, 6, 0);
+    lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_back, 1, 0);
+    lv_obj_t * lbb = lv_label_create(bt_back);
+    lv_label_set_text(lbb, "Voltar");
+    lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
+    lv_obj_center(lbb);
+
+    bt_export = lv_button_create(wd_examListPage);
+    lv_obj_set_size(bt_export, 240, TOUCH_MIN);
+    lv_obj_align(bt_export, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
+    lv_obj_set_style_radius(bt_export, 6, 0);
+    lb_export = lv_label_create(bt_export);
+    lv_label_set_text(lb_export, "Exportar CSV");
+    lv_obj_set_style_text_font(lb_export, &lv_font_tt_20, 0);
+    lv_obj_center(lb_export);
+    lv_obj_add_event_cb(bt_export, exportEvent, LV_EVENT_CLICKED, NULL);
+
+    refreshSelection();
+}
+
+void loadExamListScreen(void)
+{
+    rowCount = examStoreList(rows, MAX_ROWS);
+    selected = -1;
+
+    for(uint32_t i = 0; i < MAX_ROWS; i++) {
+        if(i >= rowCount) { lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN); continue; }
+
+        time_t t = (time_t)rows[i].startEpoch;
+        struct tm tmv;
+#ifdef _WIN32
+        localtime_s(&tmv, &t);
+#else
+        localtime_r(&t, &tmv);
+#endif
+        /* Duracao vem da contagem de amostras vezes o intervalo; nao precisa
+         * abrir o exame para saber. */
+        uint32_t minutes = (rows[i].sampleCount * 10u) / 60u;
+
+        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %02d:%02d   %s   %s   %u min",
+                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
+                              tmv.tm_hour, tmv.tm_min,
+                              rows[i].patientName[0] ? rows[i].patientName : "sem identificacao",
+                              rows[i].testMode == 0 ? "Ventilador" : "Espontaneo",
+                              (unsigned)minutes);
+        lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    if(rowCount == 0) {
+        lv_label_set_text(lb_status, "Nenhum exame gravado ainda.");
+        lv_obj_set_style_text_color(lb_status, COL_TEXT_TER, 0);
+    }
+    else {
+        lv_label_set_text(lb_status, "");
+    }
+
+    refreshSelection();
+    guiShowPage(wd_examListPage);
+}

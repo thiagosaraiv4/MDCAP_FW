@@ -54,6 +54,18 @@
  *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel. */
 #define VAR_STEADY_PCT 10.0f
 
+/* Faixas de plausibilidade fisiologica. Fora delas o sinal nao e "ruim", e
+ * impossivel: RQ so pode estar entre oxidacao de gordura pura e de carboidrato
+ * puro, e VO2 negativo ou zero significa sensor desconectado, nao paciente sem
+ * consumo. Serve como criterio de "sinal comprometido" enquanto o MAG4 nao
+ * informa estado proprio — e continua valendo depois, como segunda barreira. */
+#define PLAUS_VO2_MIN    30.0f
+#define PLAUS_VO2_MAX  1200.0f
+#define PLAUS_RQ_MIN     0.60f
+#define PLAUS_RQ_MAX     1.30f
+#define PLAUS_FIO2_MIN  15.0f
+#define PLAUS_FIO2_MAX 100.0f
+
 lv_obj_t * wd_calorimeterPage;
 
 typedef enum
@@ -111,8 +123,10 @@ static float varHistVCO2[VAR_WINDOW];
 static uint8_t varIdx;
 static uint8_t varCount;
 static float lastCvVO2, lastCvVCO2;
+static bool  signalOk = true;
 
 static void calorimeterTask(lv_timer_t * timer);
+static bool valuesPlausible(void);
 
 /* ---------------------------------------------------------------------------
  * Construcao
@@ -648,9 +662,31 @@ void calorimeterTranslateWidgets(void)
 {
     /* TODO: estas strings ainda nao passaram pela tabela de traducao (TR).
      * Sao poucas e todas ficam aqui; entram junto com a revisao de idiomas. */
-    lv_label_set_text(lb_headerMode,
-                      mdcap.monitor.testMode == MODE_VENTILATOR
-                          ? "Modo Ventilador" : "Modo Espontaneo");
+    /* O centro do cabecalho comunica ESTADO, nao modo. O modo ja aparece pelo
+     * conjunto de parametros na tela (VT/VE/RF so existem com ventilador),
+     * enquanto o estado nao aparece em lugar nenhum — e e ele que diz se os
+     * numeros valem. Os tres estados vem do mockup Metabolix. */
+    const char * txt;
+    lv_color_t   col;
+
+    if(!signalOk) {
+        /* Precede o estado de gravacao: se o sinal nao presta, saber que
+         * estamos coletando e irrelevante — o que importa e que o numero na
+         * tela nao deve orientar conduta. Mensagem literal e acionavel. */
+        txt = "Sinal comprometido - verifique as conexoes";
+        col = COL_ALARM;
+    }
+    else switch(examFlowState()) {
+        case EXAM_RECORDING: txt = "Coletando dados";  col = COL_ACCENT;   break;
+        case EXAM_FINISHED:  txt = "Teste finalizado"; col = COL_OK;       break;
+        case EXAM_READY:     txt = "Pronto para iniciar"; col = COL_TEXT_SEC; break;
+        default:             txt = mdcap.monitor.testMode == MODE_VENTILATOR
+                                       ? "Modo Ventilador" : "Modo Espontaneo";
+                             col = COL_TEXT_SEC;       break;
+    }
+
+    lv_label_set_text(lb_headerMode, txt);
+    lv_obj_set_style_text_color(lb_headerMode, col, 0);
 
     /* O botao primario muda de significado com o estado: antes de gravar ele
      * inicia, durante ele finaliza. Dois botoes separados dariam ao operador a
@@ -800,6 +836,12 @@ static void calorimeterTask(lv_timer_t * timer)
     varIdx = (uint8_t)((varIdx + 1) % VAR_WINDOW);
     if(varCount < VAR_WINDOW) varCount++;
 
+    /* Valores implausiveis derrubam a confianca ANTES de qualquer calculo:
+     * variabilidade de um sinal invalido nao significa nada. */
+    bool prevOk = signalOk;
+    signalOk = valuesPlausible();
+    if(signalOk != prevOk) calorimeterTranslateWidgets();
+
     lastCvVO2  = coefVariation(varHistVO2,  varCount);
     lastCvVCO2 = coefVariation(varHistVCO2, varCount);
     updateVarArc(&arcVO2,  lastCvVO2);
@@ -863,8 +905,31 @@ static void calorimeterTask(lv_timer_t * timer)
         lv_label_set_text(lb_headerPatient, "Paciente nao identificado");
 }
 
+/**
+ * Plausibilidade dos valores recebidos. Nao julga qualidade do sinal em si —
+ * julga se o numero pode existir. Fora destas faixas o problema e de conexao
+ * ou de sensor, nao do paciente.
+ */
+static bool valuesPlausible(void)
+{
+    float vo2  = mdcap.sensorData.VO2;
+    float rq   = mdcap.sensorData.RQ;
+    float fio2 = mdcap.sensorData.FiO2;
+
+    if(vo2  < PLAUS_VO2_MIN  || vo2  > PLAUS_VO2_MAX)  return false;
+    if(rq   < PLAUS_RQ_MIN   || rq   > PLAUS_RQ_MAX)   return false;
+    if(fio2 < PLAUS_FIO2_MIN || fio2 > PLAUS_FIO2_MAX) return false;
+    return true;
+}
+
+bool calorimeterSignalOk(void)
+{
+    return signalOk;
+}
+
 bool calorimeterIsSteady(void)
 {
+    if(!signalOk) return false;   /* sinal invalido nunca e "estavel" */
     /* Exige as duas grandezas dentro do limiar: RQ sai de VCO2/VO2, entao uma
      * so estavel nao garante que o quociente esteja. */
     return varCount >= 2 && lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;

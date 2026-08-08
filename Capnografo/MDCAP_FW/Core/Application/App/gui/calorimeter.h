@@ -35,6 +35,16 @@ void calorimeterSetMode(testMode_t mode);
 bool calorimeterIsSteady(void);
 
 /**
+ * @brief Sinal plausivel?
+ *
+ * Falso quando os valores recebidos sao fisicamente impossiveis — o que indica
+ * sensor desconectado ou falha de leitura, nao paciente atipico. O exame marca
+ * essas amostras com EXAM_FLAG_SUSPECT, para que quem ler o CSV depois saiba
+ * que aquele instante nao era confiavel.
+ */
+bool calorimeterSignalOk(void);
+
+/**
  * @brief Preenche a tendencia com o valor corrente em todos os pontos.
  *
  * Existe para o simulador: uma captura feita segundos apos abrir a tela pega o

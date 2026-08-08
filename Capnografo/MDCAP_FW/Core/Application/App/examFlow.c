@@ -141,6 +141,10 @@ void examFlowTick(uint32_t dtMs)
      * o mesmo criterio evita que o arquivo diga "estavel" e a tela diga o
      * contrario no mesmo instante. */
     if(calorimeterIsSteady()) s.flags |= EXAM_FLAG_STEADY;
+    /* Marca a amostra no arquivo tambem: quem ler o CSV depois precisa saber
+     * que aquele instante nao era confiavel, nao so quem estava na frente da
+     * tela na hora. */
+    if(!calorimeterSignalOk()) s.flags |= EXAM_FLAG_SUSPECT;
     if(markerPending) {
         s.flags |= EXAM_FLAG_MARKER;
         markerPending = false;

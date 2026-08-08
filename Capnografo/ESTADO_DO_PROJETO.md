@@ -51,6 +51,25 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 
 As telas em negrito são as novas do calorímetro.
 
+### Percorrer o aparelho inteiro
+
+Com **PageDown** até a tela 12 (paciente e modo), dá para fazer o fluxo completo:
+
+1. Preencher os campos — **toque num campo e o teclado sobe**
+2. Escolher o modo → **Continuar**
+3. A calibração roda sozinha; em ~5 s os três sensores passam
+4. **Iniciar teste** → monitoramento
+5. **Iniciar gravação** → o estado muda para "Coletando dados"
+6. **Marcador de evento** marca a próxima amostra
+7. **Salvar / Finalizar teste** → cai na lista de exames
+8. Selecionar o exame → **Exportar CSV**
+
+> ⚠️ **Este percurso nunca foi testado por uso, só por leitura de código.** As
+> telas compilam e desenham, e cada ligação foi verificada no fonte, mas
+> ninguém apertou os botões em sequência. Espere encontrar defeitos de
+> interação — teclado cobrindo botão, foco que não sai do campo, transição que
+> pisca. Rodar isso é a primeira coisa a fazer numa sessão nova.
+
 ### Captura de telas (suíte de regressão visual)
 
 ```bash
@@ -202,6 +221,13 @@ pressão de memória no H7, restrição que não existe mais.
 - **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
 - **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
   só guarda data de nascimento sem calculá-la.
+- **Nenhuma tela foi testada por uso.** Tudo foi verificado por compilacao,
+  captura de imagem e leitura de codigo. Defeitos de interacao (foco, ordem de
+  toque, teclado sobrepondo botao) ainda nao foram procurados.
+- **A tela de exames lista no maximo 6 exames** e nao tem rolagem nem
+  paginacao. Passa disso, os mais antigos ficam invisiveis.
+- **O botao Voltar da monitoracao nao existe** — nao ha como sair dela a nao
+  ser finalizando ou abortando o exame.
 - **Duas versões da tela de monitoramento**: `calorimeter.c` (nova) e
   TAB_11/TAB_12 do `monitor.c` (anteriores, também estilo Q-nRG). **Decisão de
   consolidação em aberto** — manter as duas é dívida.

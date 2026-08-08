@@ -291,12 +291,7 @@ void loadSettingsScreen()
 }
 
 
-/**
- * @brief Resets the alarm settings to their default values.
- *
- * This function resets the alarm settings for each sensor type (EtCO2, SpO2, FR, PR)
- * to predefined default values.
- */
+#if 0 /* Movida para App/appDefaults.c — esta tela esta sendo removida. */
 void resetSettings()
 {
     // Reset Alarms settings
@@ -334,6 +329,7 @@ void resetSettings()
     mdcap.settings.sensorCO2.frRange    = DEFAULT_FR_RANGE;
     mdcap.settings.sensorCO2.chartSpeed = DEFAULT_CO2_CHART_SPEED;
 }
+#endif
 
 
 /**

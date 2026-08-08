@@ -230,10 +230,10 @@ pressão de memória no H7, restrição que não existe mais.
 - **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
 - **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
   só guarda data de nascimento sem calculá-la.
-- **Conferir se peso e altura nao estao cruzados** no cadastro: um CSV de teste
-  saiu com "Peso 180" e "Altura 80". Pode ter sido erro de digitacao, mas a
-  validacao e por campo isolado (180 kg passa, 80 cm passa) e nao pega a
-  combinacao implausivel.
+- **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
+  então a combinação implausível não é barrada. Um CSV de teste saiu assim por
+  erro de digitação e não houve nenhum aviso. Vale um aviso não-bloqueante
+  quando o IMC cair fora de faixa fisiológica.
 - **Nenhuma tela foi testada por uso.** Tudo foi verificado por compilacao,
   captura de imagem e leitura de codigo. Defeitos de interacao (foco, ordem de
   toque, teclado sobrepondo botao) ainda nao foram procurados.

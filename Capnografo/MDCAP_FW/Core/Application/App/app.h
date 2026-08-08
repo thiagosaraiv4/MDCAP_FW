@@ -440,6 +440,10 @@ void powerOff();
 
 void beep(bool en);
 
+/** Carrega os valores de fabrica em mdcap. Chamada uma vez pelo splash, antes
+ *  de qualquer tela existir. Definida em appDefaults.c. */
+void resetSettings(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -20,7 +20,6 @@ extern "C" {
 
 void settingsInit();
 void loadSettingsScreen();
-void resetSettings();
 void settingsTranslateWidgets();
 
 

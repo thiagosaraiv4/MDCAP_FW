@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/08/2026**
+> Última atualização: **08/08/2026** (fim da sessão longa)
 > Este arquivo é o ponto de partida para retomar o trabalho. Se você abriu uma
 > sessão nova, leia daqui.
 
@@ -64,11 +64,20 @@ Com **PageDown** até a tela 12 (paciente e modo), dá para fazer o fluxo comple
 7. **Salvar / Finalizar teste** → cai na lista de exames
 8. Selecionar o exame → **Exportar CSV**
 
-> ⚠️ **Este percurso nunca foi testado por uso, só por leitura de código.** As
-> telas compilam e desenham, e cada ligação foi verificada no fonte, mas
-> ninguém apertou os botões em sequência. Espere encontrar defeitos de
-> interação — teclado cobrindo botão, foco que não sai do campo, transição que
-> pisca. Rodar isso é a primeira coisa a fazer numa sessão nova.
+> ✅ **Percorrido de ponta a ponta em 08/08/2026** — cadastro, calibração,
+> gravação, marcador, finalização, listagem e CSV aberto no editor com
+> formatação pt-BR correta.
+>
+> Chegar aqui custou **quatro rodadas de correção**, todas de integração e
+> nenhuma de lógica: backend de armazenamento não instalado, três callbacks de
+> rodapé nunca registrados, `loadCalorimeterScreen()` sem chamar
+> `calorimeterTranslateWidgets()`, e o caminho `/exame-000001.csv` caindo na
+> raiz do `C:`.
+>
+> **Nenhuma delas aparece em compilação, captura de tela ou verificação ARM.**
+> Todas foram achadas pelo operador usando o aparelho. Enquanto o tour de
+> captura não injetar toques sintéticos, é assim que vão continuar sendo
+> achadas — leve isso em conta ao planejar sessão nova.
 
 ### Captura de telas (suíte de regressão visual)
 
@@ -221,6 +230,10 @@ pressão de memória no H7, restrição que não existe mais.
 - **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
 - **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
   só guarda data de nascimento sem calculá-la.
+- **Conferir se peso e altura nao estao cruzados** no cadastro: um CSV de teste
+  saiu com "Peso 180" e "Altura 80". Pode ter sido erro de digitacao, mas a
+  validacao e por campo isolado (180 kg passa, 80 cm passa) e nao pega a
+  combinacao implausivel.
 - **Nenhuma tela foi testada por uso.** Tudo foi verificado por compilacao,
   captura de imagem e leitura de codigo. Defeitos de interacao (foco, ordem de
   toque, teclado sobrepondo botao) ainda nao foram procurados.
@@ -261,3 +274,65 @@ QtLvgl/
 ```
 
 Trocar o `examBackend_t` é tudo que separa o simulador do equipamento.
+
+---
+
+## 9. Como remover as telas do capnógrafo (plano)
+
+Escrito para ser executado por uma sessão nova. **Faça numa branch** e valide a
+cada passo com a captura (`MDCAP_SHOTS`), que é o teste binário mais rápido.
+
+### O que sai e o que fica
+
+| Arquivo | Destino |
+|---|---|
+| `monitor.c/h` | **sai** — 12 abas do capnógrafo; TAB_11/12 são a versão anterior da monitoração |
+| `EtCO2.c/h`, `SpO2.c/h` | **sai** — propriedades de sensores que este produto não tem |
+| `setAlarms.c/h` | **sai** — alarmes de EtCO2/FR/SpO2/PR; o do calorímetro é FW03, ainda por fazer |
+| `newPatient.c/h` | **sai** — substituída por `testFlow.c` (paciente e modo) |
+| `settings.c/h` | **sai** — substituída por `calSettings.c`; **atenção**: leva junto `resetSettings()`, que inicializa os defaults |
+| `menu.c/h` | **sai** — o menu novo nasce na tela inicial |
+| `home.c/h` | **sai**, mas serve de molde para a tela inicial nova |
+| `general.c/h` | **fica** — data, hora e idioma são ajustes de sistema e a tela funciona |
+| `power.c`, `screenTemplate.c` | **fica** — não são do capnógrafo |
+
+### Ordem que eu seguiria
+
+1. **Antes de apagar, mova `resetSettings()`** de `settings.c` para um lugar que
+   sobreviva — provavelmente `app.cpp`. Ela preenche todos os defaults, inclusive
+   os novos `sampleIntervalS` e `averageIntervalMin`. Se sair junto, o firmware
+   arranca com configuração zerada e o intervalo de amostragem vira 0.
+2. **Crie a tela inicial nova** (`calHome.c/h`) nos moldes da `home.c`: título com
+   o nome da instituição, botões grandes empilhados, cartão de estado no canto.
+   Os três destinos: **Novo exame** (`examFlowStartSetup`), **Exames salvos**
+   (`loadExamListScreen`), **Configurações** (`loadCalSettingsScreen`).
+   Use `guiShowPage()` — não repita o erro da `general.c`, que só remove o
+   próprio flag e aparece atrás das outras.
+3. **Só então remova**, um arquivo por vez, compilando entre cada um. O `.pro`
+   usa glob em `App/gui/*.c`, então apagar o arquivo basta — mas os `#include`
+   e as chamadas em `splash.c` e `lvglsimulator.cpp` precisam sair junto.
+4. **Ajuste `splash.c`**: o enum de inicialização e o `switch` referenciam cada
+   `xInit()`. Remova as entradas e conserte o limite do `if(initScreen > ...)`.
+5. **Ajuste o tour** em `lvglsimulator.cpp`: renumere os PNGs para não deixar
+   buracos, e lembre que **o índice do tour é o número da tecla F** — o prefixo
+   do arquivo tem de acompanhar.
+6. **Verifique `app.h`**: `sensor_t` ainda tem EtCO2, SpO2, FR, PR. FR é usado
+   pelo calorímetro (frequência respiratória); os outros três provavelmente
+   saem, mas eles indexam `Alarms[_VAR_NUM_]` — mexer no enum mexe no tamanho
+   do array de alarmes. Deixe por último e avalie se compensa.
+
+### Armadilhas conhecidas
+
+- **`monitor.c` é o maior arquivo do projeto** e contém o gerador
+  `SIMULATE_CALORIMETRY`, que alimenta `mdcap.sensorData`. No simulador quem faz
+  isso é `sim_stubs.cpp`, então não há perda — mas confirme antes de apagar.
+- **`app.cpp` chama `SplashInit()` e `PowerInit()`**, não as telas diretamente.
+  O acoplamento real está em `splash.c`.
+- Depois de cada remoção, rode a captura: **exit 0 e o número esperado de PNGs**
+  é a evidência de que nada quebrou.
+
+### Por que assim
+
+Remover primeiro e criar depois deixa o aparelho sem tela inicial no meio do
+caminho, e sem como navegar não há como validar nada. Criar a nova antes
+mantém o simulador utilizável em todos os passos.

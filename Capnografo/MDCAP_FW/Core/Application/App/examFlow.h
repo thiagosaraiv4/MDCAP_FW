@@ -38,6 +38,13 @@ examState_t examFlowState(void);
 /** Comeca um exame novo: leva ao cadastro. */
 void examFlowStartSetup(void);
 
+/** Entra no cadastro sem descartar exame anterior. Usado tambem pelos atalhos
+ *  do simulador, para que entrar numa tela ponha a maquina no estado dela. */
+void examFlowEnterSetup(void);
+
+/** Entra na calibracao. */
+void examFlowEnterCalibration(void);
+
 /** Cadastro concluido; leva a calibracao. */
 void examFlowSetupDone(void);
 

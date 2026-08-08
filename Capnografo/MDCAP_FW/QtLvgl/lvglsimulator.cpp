@@ -29,6 +29,7 @@
 #include <gui/testFlow.h>
 #include <gui/examList.h>
 #include <gui/calSettings.h>
+#include <examFlow.h>
 #include <QDir>
 #include <QCoreApplication>
 
@@ -56,10 +57,7 @@ static void loadCalSpontaneous(void)
  * tres casos de uma vez em vez de so o inicial. */
 static void loadCalibrationDemo(void)
 {
-    calibrationSetStatus(0, CAL_PASS);
-    calibrationSetStatus(1, CAL_RUNNING);
-    calibrationSetStatus(2, CAL_FAIL);
-    loadCalibrationScreen();
+    examFlowEnterCalibration();
 }
 
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
@@ -74,7 +72,10 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"09-SpO2",       loadSpO2Screen},
     {"10-calorimetro-ventilador",  loadCalVentilator},
     {"11-calorimetro-espontaneo",  loadCalSpontaneous},
-    {"12-paciente-e-modo",         loadPatientSetupScreen},
+    /* Pelas funcoes do fluxo, nao pelas de tela: entrar por atalho tem de por
+     * a maquina de estados no estado da tela, senao os botoes dela retornam em
+     * silencio por causa das guardas. */
+    {"12-paciente-e-modo",         examFlowEnterSetup},
     {"13-calibracao",              loadCalibrationDemo},
     {"14-exames",                  loadExamListScreen},
     {"15-configuracoes",           loadCalSettingsScreen},

@@ -106,6 +106,9 @@ static void backEvent(lv_event_t * e)
 static void dateTimeEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    /* general.c e anterior ao guiShowPage e so remove o proprio flag HIDDEN —
+     * apareceria atras desta tela. Esconder tudo antes resolve. */
+    guiShowPage(NULL);
     loadGeneralScreen();
 }
 

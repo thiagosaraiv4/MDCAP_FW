@@ -51,11 +51,24 @@ void examFlowStartSetup(void)
     loadPatientSetupScreen();
 }
 
+void examFlowEnterSetup(void)
+{
+    /* Nao descarta exame em curso, ao contrario de examFlowStartSetup: isto e
+     * so "abrir a tela de cadastro", nao "comecar exame novo". */
+    state = EXAM_SETUP;
+    loadPatientSetupScreen();
+}
+
+void examFlowEnterCalibration(void)
+{
+    state = EXAM_CALIBRATING;
+    loadCalibrationScreen();
+}
+
 void examFlowSetupDone(void)
 {
     if(state != EXAM_SETUP) return;
-    state = EXAM_CALIBRATING;
-    loadCalibrationScreen();
+    examFlowEnterCalibration();
 }
 
 void examFlowCalibrationPassed(void)

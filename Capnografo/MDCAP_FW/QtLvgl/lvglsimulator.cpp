@@ -35,6 +35,7 @@
 
 extern void simulateSensorsStart();
 extern void simulateExamRecording(const char * csvPath);
+extern void examStoreInstallSimBackend();
 
 static void loadCalVentilator(void)
 {
@@ -196,6 +197,14 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     lv_indev_set_read_cb(indev_keypad, keypad_read);
 
     main_app();
+
+    /* Backend de armazenamento SEMPRE, nao so no modo de demonstracao. Ficava
+     * dentro de simulateExamRecording(), que so roda com MDCAP_EXAM_CSV
+     * definida — sem ela o examStore ficava sem backend, examStoreBegin()
+     * falhava na primeira linha e o botao "Iniciar gravacao" nao fazia nada
+     * nem mudava o estado. */
+    examStoreInstallSimBackend();
+
     simulateSensorsStart();
 
     /* Exercita FW04/FW05 quando MDCAP_EXAM_CSV aponta para um destino. */

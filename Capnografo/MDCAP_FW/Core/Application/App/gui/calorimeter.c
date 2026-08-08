@@ -590,6 +590,7 @@ void calorimeterInit(void)
     lv_label_set_text(lb_avgToggle, "Abortar");
     lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
+    lv_obj_add_event_cb(bt_avgToggle, abortEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_info = lv_button_create(footer);
     lv_obj_set_size(bt_info, 120, 44);
@@ -614,6 +615,7 @@ void calorimeterInit(void)
     lv_obj_t * lb_marker = lv_label_create(bt_marker);
     lv_label_set_text(lb_marker, "Marcador de evento");
     lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
+    lv_obj_add_event_cb(bt_marker, markerEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_record = lv_button_create(footer);
     lv_obj_set_size(bt_record, 260, 44);
@@ -624,6 +626,7 @@ void calorimeterInit(void)
     lb_record = lv_label_create(bt_record);
     lv_obj_set_style_text_font(lb_record, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_record, COL_BG_APP, 0);
+    lv_obj_add_event_cb(bt_record, recordEvent, LV_EVENT_CLICKED, NULL);
 
     calorimeterSetMode(MODE_VENTILATOR);
     calorimeterTranslateWidgets();

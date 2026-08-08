@@ -8,6 +8,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "general.h"
+#include "calorimeter.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -96,6 +97,12 @@ static void volumeEvent(lv_event_t * e)
     lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", (int)v);
 }
 
+static void backEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalorimeterScreen();
+}
+
 static void dateTimeEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -182,6 +189,7 @@ void calSettingsInit(void)
     lv_label_set_text(lbb, "Voltar");
     lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
     lv_obj_center(lbb);
+    lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 }
 
 void loadCalSettingsScreen(void)

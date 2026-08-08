@@ -8,6 +8,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "examStore.h"
+#include "calorimeter.h"
 
 #include <time.h>
 
@@ -50,6 +51,13 @@ static void rowEvent(lv_event_t * e)
         if(rowBtn[i] == t) { selected = (int)i; break; }
     }
     refreshSelection();
+}
+
+/* Volta ao monitoramento: e de la que se chega aqui, ao finalizar um exame. */
+static void backEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalorimeterScreen();
 }
 
 static void exportEvent(lv_event_t * e)
@@ -126,6 +134,7 @@ void examListInit(void)
     lv_label_set_text(lbb, "Voltar");
     lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
     lv_obj_center(lbb);
+    lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
     bt_export = lv_button_create(wd_examListPage);
     lv_obj_set_size(bt_export, 240, TOUCH_MIN);

@@ -79,6 +79,36 @@ static lv_obj_t * dd_gender;
 static lv_obj_t * bt_modeVent;
 static lv_obj_t * bt_modeSpont;
 
+static lv_obj_t * kb;
+
+/**
+ * Teclado virtual. Sem ele os campos nao sao preenchiveis num aparelho de
+ * toque — o operador ve as caixas e nao consegue escrever nada.
+ *
+ * Fica escondido e sobe ao focar um campo, cobrindo a metade de baixo. Peso e
+ * altura abrem o teclado numerico: oferecer letras onde so cabem digitos
+ * convida ao erro e gasta toque.
+ */
+static void kbEvent(lv_event_t * e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t * ta = lv_event_get_target(e);
+
+    if(code == LV_EVENT_FOCUSED) {
+        lv_keyboard_set_textarea(kb, ta);
+        lv_keyboard_set_mode(kb, (ta == ta_weight || ta == ta_height)
+                                     ? LV_KEYBOARD_MODE_NUMBER
+                                     : LV_KEYBOARD_MODE_TEXT_LOWER);
+        lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(kb);
+    }
+    else if(code == LV_EVENT_DEFOCUSED || code == LV_EVENT_READY ||
+            code == LV_EVENT_CANCEL) {
+        lv_keyboard_set_textarea(kb, NULL);
+        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 static lv_obj_t * makeField(lv_obj_t * parent, const char * label,
                             lv_coord_t x, lv_coord_t y, lv_coord_t w)
 {
@@ -99,6 +129,11 @@ static lv_obj_t * makeField(lv_obj_t * parent, const char * label,
     lv_obj_set_style_text_font(f, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(f, COL_TEXT, 0);
     lv_obj_set_style_pad_all(f, 10, 0);
+
+    lv_obj_add_event_cb(f, kbEvent, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(f, kbEvent, LV_EVENT_DEFOCUSED, NULL);
+    lv_obj_add_event_cb(f, kbEvent, LV_EVENT_READY, NULL);
+    lv_obj_add_event_cb(f, kbEvent, LV_EVENT_CANCEL, NULL);
     return f;
 }
 
@@ -221,6 +256,19 @@ void patientSetupInit(void)
                                200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lv_obj_add_event_cb(bt, continueEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Teclado por ultimo, para ficar acima de tudo na ordem de desenho. */
+    kb = lv_keyboard_create(wd_patientSetupPage);
+    lv_obj_set_size(kb, 800, 232);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(kb, COL_BG_SURFACE, 0);
+    lv_obj_set_style_text_font(kb, &lv_font_tt_20, 0);
+    lv_obj_set_style_bg_color(kb, COL_BG_PANEL, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(kb, COL_TEXT, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(kb, COL_BORDER, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
+    lv_keyboard_set_textarea(kb, NULL);
+    lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+
     refreshModeButtons();
 }
 
@@ -253,9 +301,39 @@ static struct
     calStatus_t status;
 } sensorRow[SENSOR_COUNT];
 
+static lv_timer_t * calRunTimer;
+
 static lv_obj_t * lb_overall;
 static lv_obj_t * bt_start;
 static lv_obj_t * lb_start;
+
+/**
+ * Executa a calibracao: cada sensor passa por "em andamento" e termina
+ * aprovado, um a um.
+ *
+ * Enquanto nao ha sensor de verdade, isto e cenografia — mas cenografia
+ * necessaria: sem ela o botao "Iniciar teste" nunca libera e o fluxo fica
+ * intransitavel no simulador. Quando o MAG4 existir, quem chama
+ * calibrationSetStatus() e o driver, e este timer sai.
+ */
+static void calRunTick(lv_timer_t * t)
+{
+    LV_UNUSED(t);
+    static uint8_t step;
+
+    uint8_t sensor = step / 2;
+    if(sensor >= SENSOR_COUNT) { lv_timer_pause(calRunTimer); return; }
+
+    calibrationSetStatus(sensor, (step % 2 == 0) ? CAL_RUNNING : CAL_PASS);
+    step++;
+}
+
+static void calBackEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(calRunTimer) lv_timer_pause(calRunTimer);
+    loadPatientSetupScreen();
+}
 
 static void startEvent(lv_event_t * e)
 {
@@ -364,7 +442,12 @@ void calibrationInit(void)
     lv_obj_set_style_text_color(note, COL_TEXT_TER, 0);
     lv_obj_set_pos(note, 24, 336);
 
-    makeButton(wd_calibrationPage, "Voltar", false, 160, LV_ALIGN_BOTTOM_LEFT, 24, -24);
+    lv_obj_t * bt_calBack = makeButton(wd_calibrationPage, "Voltar", false, 160,
+                                       LV_ALIGN_BOTTOM_LEFT, 24, -24);
+    lv_obj_add_event_cb(bt_calBack, calBackEvent, LV_EVENT_CLICKED, NULL);
+
+    calRunTimer = lv_timer_create(calRunTick, 900, NULL);
+    lv_timer_pause(calRunTimer);
 
     bt_start = makeButton(wd_calibrationPage, "Iniciar teste", true,
                           220, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
@@ -376,6 +459,12 @@ void calibrationInit(void)
 
 void loadCalibrationScreen(void)
 {
+    /* Recomeca do zero a cada entrada: reaproveitar o resultado anterior
+     * deixaria passar um teste com sensor que ja nao esta conectado. */
+    for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
+    lv_timer_reset(calRunTimer);
+    lv_timer_resume(calRunTimer);
+
     guiShowPage(wd_calibrationPage);
     refreshCalibration();
 }

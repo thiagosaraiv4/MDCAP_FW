@@ -28,6 +28,7 @@
 #include <gui/guiNav.h>
 #include <gui/testFlow.h>
 #include <gui/examList.h>
+#include <gui/calSettings.h>
 #include <QDir>
 #include <QCoreApplication>
 
@@ -76,6 +77,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"12-paciente-e-modo",         loadPatientSetupScreen},
     {"13-calibracao",              loadCalibrationDemo},
     {"14-exames",                  loadExamListScreen},
+    {"15-configuracoes",           loadCalSettingsScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

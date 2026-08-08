@@ -187,6 +187,8 @@ typedef enum
 #define DEFAULT_HOUR_FORMAT HH_24
 #define DEFAULT_VOLUME 50
 #define DEFAULT_BACKLIGHT 70
+#define DEFAULT_SAMPLE_INTERVAL_S   10
+#define DEFAULT_AVERAGE_INTERVAL_M   5
 #define DEFAULT_SILENT_MODE false
 
 // SpO2 sensor settings
@@ -257,6 +259,8 @@ typedef struct
             hourFormat_t hourFormat; /**< Format of the time. */
             uint8_t volume;         /**< Volume level of the system. */
             uint8_t backLigth;      /**< Backlight level of the display. */
+            uint16_t sampleIntervalS;    /**< Intervalo entre amostras gravadas (s). */
+            uint16_t averageIntervalMin; /**< Janela da media exibida (min). */
         } general;
 
         /**

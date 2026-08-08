@@ -318,6 +318,8 @@ void resetSettings()
     mdcap.settings.general.hourFormat = DEFAULT_HOUR_FORMAT;
     mdcap.settings.general.volume = DEFAULT_VOLUME;
     mdcap.settings.general.backLigth = DEFAULT_BACKLIGHT;
+    mdcap.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
+    mdcap.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
     mdcap.monitor.silent = DEFAULT_SILENT_MODE;
 
     // Reset SpO2 sensor settings

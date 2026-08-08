@@ -259,6 +259,12 @@ int LvglSimulator::tourCount()
     return S_TOUR_N;
 }
 
+const char * LvglSimulator::tourName(int idx)
+{
+    if(idx < 0 || idx >= S_TOUR_N) return "?";
+    return s_tour[idx].name;
+}
+
 void LvglSimulator::showTourScreen(int idx)
 {
     if(idx < 0 || idx >= S_TOUR_N) return;

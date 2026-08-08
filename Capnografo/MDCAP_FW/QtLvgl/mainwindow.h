@@ -25,6 +25,7 @@ private:
     Ui::MainWindow *ui;
     LvglSimulator *lvgl;
     int act_key;
+    int m_tourIdx = 0;   /**< Posicao atual para o ciclo PageUp/PageDown. */
 
 protected:
     virtual void mousePressEvent(QMouseEvent *event) override;

@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **07/08/2026**
+> Última atualização: **08/08/2026**
 > Este arquivo é o ponto de partida para retomar o trabalho. Se você abriu uma
 > sessão nova, leia daqui.
 
@@ -32,15 +32,22 @@ original ia até dezembro; foi comprimido.
 
 Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
 
-**Teclas F1–F14** abrem cada tela direto. O número da tecla é o mesmo do
-prefixo do PNG que a captura gera:
+**Navegação no simulador:**
+
+- **PageDown / PageUp** percorrem todas as 15 telas em ciclo. **Use isto** — a
+  maioria dos teclados para no F12 e as telas de 13 em diante ficariam
+  inalcançáveis pelas teclas F.
+- **F1–F15** abrem direto, para quem tem as teclas. O número da tecla é o mesmo
+  do prefixo do PNG que a captura gera.
+
+O nome da tela aparece no console do Qt Creator a cada troca.
 
 | | | | |
 |---|---|---|---|
-| F1 monitor (antiga) | F2 menu | F3 home | F4 configurações |
-| F5 geral | F6 alarmes | F7 paciente (antiga) | F8 sensor CO2 |
-| F9 sensor SpO2 | **F10 calorímetro Ventilador** | **F11 calorímetro Espontâneo** | **F12 paciente e modo** |
-| **F13 calibração** | **F14 exames salvos** | | |
+| 1 monitor (antiga) | 2 menu | 3 home | 4 configurações (antiga) |
+| 5 geral | 6 alarmes | 7 paciente (antiga) | 8 sensor CO2 |
+| 9 sensor SpO2 | **10 calorímetro Ventilador** | **11 calorímetro Espontâneo** | **12 paciente e modo** |
+| **13 calibração** | **14 exames salvos** | **15 configurações** | |
 
 As telas em negrito são as novas do calorímetro.
 
@@ -50,8 +57,8 @@ As telas em negrito são as novas do calorímetro.
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 14 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 14 e morre por timeout** — é um teste
+Percorre as 15 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 15 e morre por timeout** — é um teste
 binário rápido.
 
 Foi assim que a migração LVGL 9.2.2 → 9.5.0 foi validada em minutos: capturar
@@ -80,7 +87,7 @@ instância do simulador rodando** travando o `.exe`. Feche antes de recompilar.
 | SW02 cadastro de paciente | ✅ tela + campos ligados ao modelo |
 | SW03 calibração | ✅ tela + estados por sensor; **sem sensor real** |
 | SW04 monitoramento | ✅ dois modos, tendências, variabilidade, substratos |
-| SW05 configurações | ⬜ existe a tela antiga do capnógrafo |
+| SW05 configurações | ✅ `calSettings.c` — intervalo de amostra/média, brilho, volume |
 | SW06 serviço | 🟡 a tela de exames cobre parte |
 | FW01 integrar telas | ✅ navegação central com transição |
 | FW04 armazenamento | ✅ formato binário versionado |
@@ -195,8 +202,6 @@ pressão de memória no H7, restrição que não existe mais.
 - **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
 - **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
   só guarda data de nascimento sem calculá-la.
-- **`EXAM_FLAG_SUSPECT`** existe no formato mas ninguém preenche — depende de
-  detecção de sinal comprometido.
 - **Duas versões da tela de monitoramento**: `calorimeter.c` (nova) e
   TAB_11/TAB_12 do `monitor.c` (anteriores, também estilo Q-nRG). **Decisão de
   consolidação em aberto** — manter as duas é dívida.

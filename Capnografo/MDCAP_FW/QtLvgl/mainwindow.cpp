@@ -53,13 +53,29 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      *   F12 paciente e modo             F13 calibracao
      * Atalho de simulador: as telas novas ainda nao tem caminho de navegacao
      * no firmware, e sem isto nao ha como olha-las rodando. */
+    /* PageDown/PageUp percorrem TODAS as telas em ciclo. Existe porque a maioria
+     * dos teclados para no F12, e as telas de 13 em diante ficariam
+     * inalcancaveis. Este e o caminho que sempre funciona; as teclas F sao
+     * atalho para quem tem. */
+    if(event->key() == Qt::Key_PageDown || event->key() == Qt::Key_PageUp)
+    {
+        int n = LvglSimulator::tourCount();
+        m_tourIdx = (event->key() == Qt::Key_PageDown)
+                        ? (m_tourIdx + 1) % n
+                        : (m_tourIdx + n - 1) % n;
+        lvgl->showTourScreen(m_tourIdx);
+        qDebug() << "tela" << (m_tourIdx + 1) << LvglSimulator::tourName(m_tourIdx);
+        return;
+    }
+
     if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F15)
     {
         int idx = event->key() - Qt::Key_F1;
         if(idx < LvglSimulator::tourCount())
         {
+            m_tourIdx = idx;
             lvgl->showTourScreen(idx);
-            qDebug() << "tela" << idx;
+            qDebug() << "tela" << (idx + 1) << LvglSimulator::tourName(idx);
             return;
         }
     }

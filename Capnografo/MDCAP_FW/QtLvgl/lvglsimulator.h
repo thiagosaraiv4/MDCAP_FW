@@ -38,6 +38,8 @@ public:
      */
     void showTourScreen(int idx);
     static int tourCount();
+    /** Nome da tela no tour, para registro no console. */
+    static const char * tourName(int idx);
 
     int32_t m_last_x = 0;
     int32_t m_last_y = 0;

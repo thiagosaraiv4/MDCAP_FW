@@ -243,6 +243,14 @@ static void markerEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     examFlowMarker();
+
+    /* Confirmacao visivel: sem ela o operador aperta e nao sabe se registrou.
+     * O marcador so entra na proxima amostra, entao nada muda na tela por conta
+     * propria — o aviso e a unica evidencia de que o toque foi aceito. */
+    if(examFlowState() == EXAM_RECORDING) {
+        lv_label_set_text(lb_headerElapsed, "marcador registrado");
+        lv_obj_set_style_text_color(lb_headerElapsed, COL_ACCENT, 0);
+    }
 }
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
@@ -401,6 +409,10 @@ void calorimeterInit(void)
     /* Em 300px nao cabe titulo mais legenda separada. Entao o titulo E a
      * legenda: cada grandeza pintada com a cor da sua propria curva. Ocupa uma
      * linha so e dispensa o bloco de amostras de cor. */
+    /* So o grafico de baixo tem escala a direita (REE); o de cima sobrava esse
+     * espaco vazio. Devolve-se a largura a ele. */
+    lv_obj_set_width(chartTop, CHART_W - 8 - SCALE_W);
+
     chartLegend(chartTop, "VO2",      COL_ACCENT,   4);
     chartLegend(chartTop, "/",        COL_TEXT_TER, 40);
     chartLegend(chartTop, "VCO2",     COL_ACCENT_2, 52);
@@ -955,5 +967,9 @@ void loadCalorimeterScreen(void)
 {
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);
+    /* Sem isto o cabecalho e o botao ficam com o texto do momento da
+     * inicializacao: a tela abria em EXAM_READY dizendo "Modo Espontaneo" e o
+     * operador nao tinha como saber em que estado estava. */
+    calorimeterTranslateWidgets();
     calorimeterTask(NULL);
 }

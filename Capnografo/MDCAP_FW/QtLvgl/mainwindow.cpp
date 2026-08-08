@@ -22,20 +22,40 @@ MainWindow::~MainWindow()
     delete ui;
 }
 
+/**
+ * Converte a posicao do mouse para o espaco de coordenadas do LVGL.
+ *
+ * event->pos() e relativo a JANELA. O widget do LVGL fica dentro de um layout,
+ * abaixo da barra de titulo, entao havia um deslocamento constante para cima:
+ * o LVGL recebia sempre um Y menor que o ponto realmente clicado.
+ *
+ * No meio da tela isso passava despercebido — o alvo e grande e o erro cabia
+ * dentro dele. Na ultima fileira de botoes o deslocamento jogava o toque para
+ * fora do botao, e "Iniciar gravacao" nunca era clicado. mapFrom() resolve
+ * qualquer que seja a margem do layout.
+ */
+QPoint MainWindow::toLvgl(const QPoint &windowPos) const
+{
+    return lvgl->mapFrom(const_cast<MainWindow *>(this), windowPos);
+}
+
 void MainWindow::mousePressEvent(QMouseEvent *event)
 {
-    lvgl->setLeft_button_down(true, event->pos().x(), event->pos().y());
-    qDebug() << "X: " << event->pos().x() << "Y: " <<  event->pos().y();
+    QPoint p = toLvgl(event->pos());
+    lvgl->setLeft_button_down(true, p.x(), p.y());
+    qDebug() << "toque janela" << event->pos() << "-> lvgl" << p;
 }
 
 void MainWindow::mouseReleaseEvent(QMouseEvent *event)
 {
-    lvgl->setLeft_button_down(false, event->pos().x(), event->pos().y());
+    QPoint p = toLvgl(event->pos());
+    lvgl->setLeft_button_down(false, p.x(), p.y());
 }
 
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
-    lvgl->setLeft_button_down(true, event->pos().x(), event->pos().y());
+    QPoint p = toLvgl(event->pos());
+    lvgl->setLeft_button_down(true, p.x(), p.y());
 }
 
 extern "C"

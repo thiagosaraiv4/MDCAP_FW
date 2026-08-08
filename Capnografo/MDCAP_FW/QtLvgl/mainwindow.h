@@ -5,6 +5,7 @@
 #include "lvglsimulator.h"
 #include <QMouseEvent>
 #include <QKeyEvent>
+#include <QPoint>
 
 
 
@@ -32,5 +33,9 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent *event) override;
     virtual void mouseMoveEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+
+private:
+    /** Posicao da janela -&gt; coordenadas do LVGL, corrigindo o offset do layout. */
+    QPoint toLvgl(const QPoint &windowPos) const;
 };
 #endif // MAINWINDOW_H

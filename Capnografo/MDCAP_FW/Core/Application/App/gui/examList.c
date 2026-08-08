@@ -71,7 +71,9 @@ static void exportEvent(lv_event_t * e)
     lv_snprintf(path, sizeof(path), "/exame-%06u.csv", (unsigned)rows[selected].id);
 
     if(examStoreExportCsv(rows[selected].id, path)) {
-        lv_label_set_text_fmt(lb_status, "Exportado: %s", path);
+        /* Mostra so o nome do arquivo: o caminho completo do simulador nao
+         * cabe na linha e nao diz nada ao operador. */
+        lv_label_set_text_fmt(lb_status, "Exportado: %s", path + 1);
         lv_obj_set_style_text_color(lb_status, COL_OK, 0);
     }
     else {

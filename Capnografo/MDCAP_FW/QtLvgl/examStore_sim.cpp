@@ -17,6 +17,7 @@
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QStringList>
+#include <QDebug>
 
 static QString examDir()
 {
@@ -102,12 +103,40 @@ static bool simRemove(uint32_t id)
     return QFile::remove(examPath(id));
 }
 
+/**
+ * Traduz o caminho do equipamento para um caminho do PC.
+ *
+ * A aplicacao exporta para "/exame-000001.csv" — no aparelho isso e a raiz do
+ * pendrive. No Windows resolve para "C:\exame-000001.csv", e escrever na raiz
+ * do disco exige privilegio de administrador, entao a exportacao falhava
+ * sempre com "verifique o pendrive".
+ *
+ * A traducao fica aqui e nao na aplicacao: o backend e justamente a peca que
+ * sabe onde os arquivos moram, e o codigo de produto deve continuar falando em
+ * caminhos do dispositivo.
+ */
+static QString exportDir()
+{
+    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXPORT"));
+    if(d.isEmpty()) d = examDir() + "/export";
+    QDir().mkpath(d);
+    return d;
+}
+
 static bool simExportOpen(const char * path)
 {
     if(g_export.isOpen()) g_export.close();
-    g_export.setFileName(QString::fromUtf8(path));
+
+    QString p = QString::fromUtf8(path);
+    if(p.startsWith('/') || p.startsWith('\\'))
+        p = exportDir() + "/" + QFileInfo(p).fileName();
+
+    g_export.setFileName(p);
     QDir().mkpath(QFileInfo(g_export.fileName()).absolutePath());
-    return g_export.open(QIODevice::WriteOnly | QIODevice::Truncate);
+
+    bool ok = g_export.open(QIODevice::WriteOnly | QIODevice::Truncate);
+    qDebug() << "export" << p << (ok ? "ok" : "FALHOU");
+    return ok;
 }
 
 static bool simExportWrite(const char * text, uint32_t len)

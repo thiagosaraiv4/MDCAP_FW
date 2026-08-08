@@ -45,6 +45,9 @@ void examFlowEnterSetup(void);
 /** Entra na calibracao. */
 void examFlowEnterCalibration(void);
 
+/** Entra na monitoracao. Se ja estiver gravando, nao interrompe. */
+void examFlowEnterMonitoring(void);
+
 /** Cadastro concluido; leva a calibracao. */
 void examFlowSetupDone(void);
 

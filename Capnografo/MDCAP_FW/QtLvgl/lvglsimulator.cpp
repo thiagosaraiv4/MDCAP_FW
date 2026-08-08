@@ -39,14 +39,14 @@ extern void simulateExamRecording(const char * csvPath);
 static void loadCalVentilator(void)
 {
     calorimeterSetMode(MODE_VENTILATOR);
-    loadCalorimeterScreen();
+    examFlowEnterMonitoring();
     calorimeterSeedTrend();
 }
 
 static void loadCalSpontaneous(void)
 {
     calorimeterSetMode(MODE_SPONTANEOUS);
-    loadCalorimeterScreen();
+    examFlowEnterMonitoring();
     calorimeterSeedTrend();
 }
 

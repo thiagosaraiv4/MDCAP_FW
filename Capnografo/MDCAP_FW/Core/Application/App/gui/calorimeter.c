@@ -691,9 +691,13 @@ void calorimeterTranslateWidgets(void)
     /* O botao primario muda de significado com o estado: antes de gravar ele
      * inicia, durante ele finaliza. Dois botoes separados dariam ao operador a
      * chance de finalizar um exame que nunca comecou. */
-    lv_label_set_text(lb_record, examFlowState() == EXAM_RECORDING
-                                     ? "Salvar / Finalizar teste"
-                                     : "Iniciar gravacao");
+    /* Tres textos, um por situacao: gravando, ja salvo, e pronto para comecar.
+     * Sem o "Novo exame" o operador nao teria pista de que o botao volta a
+     * funcionar depois de finalizar. */
+    lv_label_set_text(lb_record,
+                      examFlowState() == EXAM_RECORDING ? "Salvar / Finalizar teste" :
+                      examFlowState() == EXAM_FINISHED  ? "Novo exame" :
+                                                          "Iniciar gravacao");
 }
 
 /* ---------------------------------------------------------------------------

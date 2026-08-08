@@ -65,6 +65,14 @@ void examFlowEnterCalibration(void)
     loadCalibrationScreen();
 }
 
+void examFlowEnterMonitoring(void)
+{
+    /* Nao mexe no estado se houver gravacao em curso: abrir a tela nao pode
+     * interromper um exame. */
+    if(state != EXAM_RECORDING) state = EXAM_READY;
+    loadCalorimeterScreen();
+}
+
 void examFlowSetupDone(void)
 {
     if(state != EXAM_SETUP) return;
@@ -85,7 +93,9 @@ void examFlowCalibrationPassed(void)
 
 bool examFlowStartRecording(void)
 {
-    if(state != EXAM_READY) return false;
+    /* FINISHED tambem inicia: depois de salvar um exame, o passo natural e
+     * comecar outro sem ter de voltar ao cadastro. */
+    if(state != EXAM_READY && state != EXAM_FINISHED) return false;
 
     if(!examStoreBegin((uint32_t)time(NULL), SAMPLE_INTERVAL_MS)) return false;
 

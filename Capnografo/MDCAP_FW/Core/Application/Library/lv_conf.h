@@ -817,18 +817,29 @@
 
     /*1: Show CPU usage and FPS count
      * Requires `LV_USE_SYSMON = 1`*/
-    /* DESLIGADO. Nao ha canto livre nas telas de calorimetria: o inferior
-     * esquerdo cobria o botao Abortar, o inferior direito cobre o Salvar, e o
-     * topo cobre a status bar. Como as capturas do tour servem para avaliar o
-     * layout, o overlay atrapalhava mais do que informava. Religar
-     * pontualmente quando for preciso medir custo de renderizacao. */
-    /* Religado. Ficou desligado durante a investigacao dos icones porque o
-     * overlay cobre exatamente o botao Abortar no canto inferior esquerdo.
-     * A saida nao e desliga-lo: e move-lo para o canto superior esquerdo, que
-     * a StatusBar deixa vazio (ela usa o centro e a direita). */
-    #define LV_USE_PERF_MONITOR 1
+    /* Ferramenta de desenvolvimento, e nao parte do produto — por isso sai da
+     * build de entrega. Quem recebe o simulador para criticar o desenho ve
+     * "62 FPS, 1% CPU" desenhado por cima da barra de status e supoe que a
+     * interface tem defeito.
+     *
+     * QT_NO_DEBUG e o que o qmake define em release; NDEBUG cobre o CubeIDE.
+     * Em debug continua ligado, que e quando ele serve.
+     *
+     * Historico das posicoes, porque cada canto ja foi tentado: inferior
+     * esquerdo cobre o botao Abortar, inferior direito cobre Salvar, e o
+     * superior esquerdo — usado ate agora — passou a cobrir o nome do paciente
+     * quando a barra de status deixou de ficar vazia do lado esquerdo.
+     *
+     * Com o overlay fora da entrega, o canto inferior esquerdo volta a servir:
+     * durante o desenvolvimento, cobrir o Abortar incomoda menos que esconder
+     * de quem e a medida. */
+    #if defined(QT_NO_DEBUG) || defined(NDEBUG)
+        #define LV_USE_PERF_MONITOR 0
+    #else
+        #define LV_USE_PERF_MONITOR 1
+    #endif
     #if LV_USE_PERF_MONITOR
-        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_TOP_LEFT
+        #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
 
         /*0: Displays performance data on the screen, 1: Prints performance data using log.*/
         #define LV_USE_PERF_MONITOR_LOG_MODE 0

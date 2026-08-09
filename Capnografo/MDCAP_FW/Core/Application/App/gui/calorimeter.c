@@ -626,9 +626,16 @@ void calorimeterInit(void)
     lv_obj_set_style_radius(header, 0, 0);
     lv_obj_set_style_pad_all(header, 0, 0);
 
+    /* O modo, e nao o paciente. A identificacao subiu para a barra de status,
+     * que aparece em todas as telas; mante-la aqui tambem punha o mesmo nome
+     * duas vezes, uma embaixo da outra.
+     *
+     * O modo ganha o lugar porque decide QUAIS parametros a tela mostra —
+     * VT/VE/RF so existem com ventilador — e ate agora so aparecia de relance
+     * no texto de estado, quando nao havia exame em curso. */
     lb_headerPatient = lv_label_create(header);
     lv_obj_set_style_text_font(lb_headerPatient, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_headerPatient, COL_TEXT, 0);
+    lv_obj_set_style_text_color(lb_headerPatient, COL_TEXT_SEC, 0);
     lv_obj_align(lb_headerPatient, LV_ALIGN_LEFT_MID, 12, 0);
 
     lb_headerMode = lv_label_create(header);
@@ -1227,10 +1234,11 @@ static void calorimeterTask(lv_timer_t * timer)
                           (unsigned)((mdcap.monitor.elapsedSec / 2) % 60));
     }
 
-    if(mdcap.patient.name[0] != '\0')
-        lv_label_set_text_fmt(lb_headerPatient, "%s", mdcap.patient.name);
-    else
-        lv_label_set_text(lb_headerPatient, "Paciente nao identificado");
+    /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda
+     * era do tempo em que este rotulo mostrava a identificacao. */
+    lv_label_set_text(lb_headerPatient,
+                      mdcap.monitor.testMode == MODE_VENTILATOR
+                          ? "Modo Ventilador" : "Modo Espontaneo");
 }
 
 /**

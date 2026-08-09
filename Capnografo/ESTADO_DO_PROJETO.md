@@ -125,6 +125,33 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
+### Barra de status
+
+`app.cpp`. Era herança do capnógrafo — cinza `0x202020` fora da paleta e a
+metade esquerda vazia. Agora:
+
+| | |
+|---|---|
+| Esquerda | paciente, e **"gravando"** em teal quando há exame correndo |
+| Centro | data e hora, cedendo lugar à mensagem de alarme |
+| Direita | sino, percentual da bateria, ícone da bateria |
+
+A identificação subiu para cá porque a barra é o **único elemento visível em
+todas as telas**: consultando uma configuração no meio de um exame, é aqui que
+se lembra que a gravação continua. O cabeçalho da monitoração deixou de repetir
+o nome — mostrava o mesmo texto duas linhas abaixo — e passou a mostrar o modo,
+que decide quais parâmetros a tela exibe.
+
+O percentual entrou ao lado do ícone porque quatro níveis não dizem se há
+quinze minutos ou duas horas pela frente, e um exame dura de trinta minutos a
+uma hora.
+
+**O monitor de FPS não é parte do produto.** Fica ligado só em build de debug
+(`QT_NO_DEBUG`/`NDEBUG` o desligam) e desceu para o canto inferior esquerdo.
+No superior ele cobria o nome do paciente; em release não aparece, então quem
+recebe o simulador não vê "62 FPS, 1% CPU" e supõe defeito. Em debug ele cobre
+o botão "Início" — é o preço, e nenhum canto está livre.
+
 ### Abertura com brilho
 
 `gui/splash.c`. A marca aparece parada por 300 ms e um reflexo a atravessa em

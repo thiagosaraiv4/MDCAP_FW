@@ -13,6 +13,7 @@
 #include "gui/splash.h"
 #include "gui/mdiTheme.h"
 #include "alarms.h"
+#include "examFlow.h"
 #include <stdio.h>
 #include <main.h>
 #include <Devices.hpp>
@@ -40,6 +41,7 @@ static void appTask(lv_timer_t * timer);
 #define ALARM_TICK_MS 100
 
 static lv_obj_t * lb_alarm;
+static lv_obj_t * lb_battPct;
 
 static void silenceEvent(lv_event_t * e)
 {
@@ -108,6 +110,24 @@ void appTask(lv_timer_t * timer)
     strftime(&timeStr[2], 28, dateFormat[mdcap.settings.general.dateFormat],&localTime);  //localtime(&mdcap.time));
     lv_label_set_text(ic_dateTime, timeStr);
 
+    /* Quem esta sendo medido, e em que pe esta.
+     *
+     * Repete o que o cabecalho da monitoracao ja diz, e de proposito: aquele
+     * cabecalho some quando se abre ajustes ou a lista de exames, e e
+     * exatamente ai que o operador precisa lembrar que ha exame correndo. */
+    {
+        const char * who = mdcap.patient.name[0] ? mdcap.patient.name
+                                                 : "Sem paciente";
+        if(examFlowState() == EXAM_RECORDING) {
+            lv_label_set_text_fmt(lb_patient_data, "%s  -  gravando", who);
+            lv_obj_set_style_text_color(lb_patient_data, COL_ACCENT, 0);
+        }
+        else {
+            lv_label_set_text(lb_patient_data, who);
+            lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
+        }
+    }
+
     BatteryStats();
 
     if(mdcap.batt.current > 0)
@@ -116,6 +136,11 @@ void appTask(lv_timer_t * timer)
     }
     else
     {
+        /* Porcentagem ao lado do icone: quatro niveis de bateria nao dizem se
+         * ha quinze minutos ou duas horas de exame pela frente, e exame de
+         * calorimetria dura de trinta minutos a uma hora. */
+        lv_label_set_text_fmt(lb_battPct, "%u%%", (unsigned)mdcap.batt.soc);
+
         if(mdcap.batt.soc >= 80)
             lv_label_set_text(ic_battery, ICON_BAT4);
         else if(mdcap.batt.soc < 20)
@@ -143,7 +168,10 @@ void appInit()
 
     lv_style_init(&StatusStyle);
     lv_style_set_border_opa(&StatusStyle, LV_OPA_0);
-    lv_style_set_bg_color(&StatusStyle, lv_color_hex(0x202020));
+    /* Era 0x202020, um cinza do capnografo fora da paleta que destoava de
+     * todas as telas novas. COL_BG_SURFACE fica um degrau acima do fundo da
+     * aplicacao, que separa a barra do conteudo sem precisar de borda. */
+    lv_style_set_bg_color(&StatusStyle, COL_BG_SURFACE);
     lv_style_set_radius(&StatusStyle, 0);
 
     lv_style_init(&TitleStyle);
@@ -165,10 +193,17 @@ void appInit()
     lv_obj_remove_flag(StatusBar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_add_style(StatusBar, &StatusStyle, 0);
 
+    /* A esquerda diz de QUEM e a medida e se ela esta sendo gravada.
+     *
+     * O campo existia vazio desde o capnografo. Vale preencher justamente
+     * porque a barra e o unico elemento visivel em todas as telas: consultando
+     * uma configuracao no meio de um exame, e aqui que se ve que a gravacao
+     * continua correndo. */
     lb_patient_data = lv_label_create(StatusBar);
-    lv_obj_align(lb_patient_data, LV_ALIGN_LEFT_MID, 5, 0);
-    //lv_label_set_size(lb_patient_data, 20);
-    lv_label_set_text(lb_patient_data, "");
+    lv_obj_set_style_text_font(lb_patient_data, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
+    lv_obj_align(lb_patient_data, LV_ALIGN_LEFT_MID, 12, 0);
+    lv_label_set_text(lb_patient_data, "Sem paciente");
 
     ic_dateTime = lv_label_create(StatusBar);
     lv_obj_align(ic_dateTime, LV_ALIGN_CENTER, 10, 0);
@@ -176,7 +211,8 @@ void appInit()
     lv_label_set_text(ic_dateTime, ICON_CLOCK "" );
 
     ic_silent = lv_label_create(StatusBar);
-    lv_obj_align(ic_silent, LV_ALIGN_RIGHT_MID, -50, 0);
+    lv_obj_set_style_text_color(ic_silent, COL_TEXT_SEC, 0);
+    lv_obj_align(ic_silent, LV_ALIGN_RIGHT_MID, -96, 0);
     //lv_label_set_size(ic_silent, 24);
     lv_label_set_text(ic_silent, ICON_BELL);
 
@@ -191,9 +227,15 @@ void appInit()
     lv_label_set_text(lb_alarm, "");
     lv_obj_add_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
 
+    lb_battPct = lv_label_create(StatusBar);
+    lv_obj_set_style_text_font(lb_battPct, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_battPct, COL_TEXT_TER, 0);
+    lv_obj_align(lb_battPct, LV_ALIGN_RIGHT_MID, -40, 0);
+    lv_label_set_text(lb_battPct, "--%");
+
     ic_battery = lv_label_create(StatusBar);
-    lv_obj_align(ic_battery, LV_ALIGN_RIGHT_MID, -5, 0);
-    //lv_label_set_size(ic_battery, 30);
+    lv_obj_set_style_text_color(ic_battery, COL_TEXT_SEC, 0);
+    lv_obj_align(ic_battery, LV_ALIGN_RIGHT_MID, -12, 0);
     lv_label_set_text(ic_battery, ICON_BAT2);
 
 

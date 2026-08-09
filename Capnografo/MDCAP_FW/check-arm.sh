@@ -45,6 +45,24 @@ VERBOSE=0
 fails=0
 warns=0
 
+# --- nomes de arquivo duplicados -------------------------------------------
+#
+# O .pro do simulador globa a arvore com $$files(..., true) e o qmake nomeia o
+# objeto pelo basename. Dois fontes com o mesmo nome em pastas diferentes
+# colidem em um so .o, e o make avisa "overriding recipe" e COMPILA SO UM —
+# o outro some sem erro.
+#
+# Hoje o unico par e vg_lite_matrix.c na arvore do LVGL, e e inofensivo porque
+# LV_USE_DRAW_VG_LITE e LV_USE_VG_LITE_THORVG estao em 0 e os dois compilam
+# vazios. A guarda existe para o nosso codigo: dois arquivos nossos com o mesmo
+# nome fariam um deles desaparecer do binario em silencio.
+dups=$(find Core/Application/App Core/Src -name "*.c" -o -name "*.cpp" 2>/dev/null        | xargs -n1 basename | sort | uniq -d)
+if [ -n "$dups" ]; then
+    echo "ERRO  nomes de arquivo duplicados (colidem no mesmo .o):"
+    echo "$dups" | sed 's/^/      /'
+    fails=$((fails + 1))
+fi
+
 check() {
     local compiler="$1" std="$2" extra="$3" file="$4"
     local out

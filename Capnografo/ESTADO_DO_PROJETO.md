@@ -193,7 +193,17 @@ trata como erro.
 **Não substitui o build do CubeIDE**: `-fsyntax-only` não linka, então símbolo
 que falta só aparece lá.
 
-Duas armadilhas que custaram tempo e estão resolvidas dentro do script:
+Ele também barra **nomes de arquivo duplicados**. O `.pro` globa a árvore e o
+qmake nomeia o objeto pelo basename: dois fontes com o mesmo nome em pastas
+diferentes colidem num só `.o`, o make avisa `overriding recipe` e **compila só
+um** — o outro some do binário sem erro.
+
+Hoje o único par é `vg_lite_matrix.c` na árvore do LVGL, e é inofensivo porque
+`LV_USE_DRAW_VG_LITE` e `LV_USE_VG_LITE_THORVG` estão em 0 e os dois compilam
+vazios. A guarda existe para o nosso código, e foi verificada duplicando um
+arquivo de propósito: sai com código 1.
+
+Três armadilhas que custaram tempo e estão resolvidas dentro do script:
 
 - `-DMCU=stm32h7xx` não é enfeite. `commons.hpp` monta o include da HAL com
   `HAL_PATH(TARGET(MCU))`; sem valor, `-DMCU` vira `1` e ele procura `1_hal.h`.
@@ -220,6 +230,18 @@ O projeto no CubeIDE descobre fontes por pasta (`Core`, `Drivers`), sem
 exclusões por arquivo — então arquivo novo entra sozinho e arquivo apagado não
 deixa referência pendurada. Foi conferido no `.cproject` depois da remoção das
 telas do capnógrafo.
+
+### Avisos do build do simulador
+
+O build do Qt Creator sai com **muitos avisos e nenhum erro**. Quase todos são
+`-Wunused-parameter` do **ThorVG e do `lv_tlsf`** — código de terceiro (SOUP),
+não se mexe.
+
+Do nosso código restam três, todos cosméticos e anteriores a este trabalho:
+`power.c` e `screenTemplate.c` com `timer` não usado, e `beep(bool en)` em
+`app.cpp`, cujo corpo é vazio fora do MCU.
+
+O que **não** é ruído nesse log é o `overriding recipe` — ver acima.
 
 ### Teste de navegação
 

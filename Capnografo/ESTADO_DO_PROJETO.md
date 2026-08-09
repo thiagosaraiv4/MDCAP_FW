@@ -206,6 +206,12 @@ limiares:
 - Sinalizador na StatusBar, o único elemento que o `guiShowPage` nunca esconde.
 - Silenciar sem alarme não arma nada.
 
+O som sai por `App/audio.c`, atrás de um backend trocável como o do
+armazenamento. O `beep(bool)` do capnógrafo (PWM no TIM3) não servia: **o
+STM32 aciona um DAC**, e a norma pede pulso com frequência definida — além de
+que o ajuste de volume que já existe na tela é impossível de honrar com onda
+quadrada liga/desliga. Falta o backend do dispositivo (DAC + DMA).
+
 **Falta**: os limiares (vêm de `mdcap.settings.Alarms[]`, hoje desabilitados por
 padrão, esperando a planilha) e uma tela para ajustá-los.
 
@@ -262,6 +268,27 @@ Das 118 HH travadas, estas **não** precisam de placa:
 - **SW06 telas de serviço** — versão, horas de uso, histórico, diagnóstico.
 - **Boa parte do relatório** (6 HH) — o que é de projeto de SW/FW se escreve
   agora; só os resultados de teste esperam o hardware.
+
+### Arquitetura de hardware (confirmada pelo Thiago em 09/08/2026)
+
+- **O MAG4 faz só a leitura da parte de gases.** Comunicação por **RS-232**.
+- **O STM32 controla o DAC** que aciona o alto-falante. O alarme sonoro é
+  gerado pelo MCU, não por um buzzer com PWM — o que torna possível cumprir o
+  perfil sonoro da IEC 60601-1-8 e honrar o ajuste de volume.
+
+Costuras de hardware no código, hoje:
+
+| Costura | Estado |
+|---|---|
+| Armazenamento (`examBackend_t`) | ✅ pronta — backend FatFS entra sem tocar acima |
+| Áudio (`audioBackend_t`) | ✅ pronta — falta o backend DAC + DMA |
+| Alarme técnico do driver (`alarmsSetCondition`) | ✅ pronta — é por aqui que o MAG4 reporta link caído |
+| **Sensores** | ⬜ **não existe** — `sim_stubs.cpp` escreve direto em `mdcap.sensorData` |
+
+A costura de sensores é a que falta e **dá para fazer sem o MAG4**: um
+`sensorBackend_t` no mesmo padrão, com o gerador do simulador de um lado e o
+driver RS-232 do outro. Feita agora, a chegada da placa vira um arquivo novo em
+vez de alteração espalhada.
 
 ### O que está travado em terceiros
 

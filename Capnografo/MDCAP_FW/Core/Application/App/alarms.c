@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "alarms.h"
+#include "audio.h"
 
 /* ---------------------------------------------------------------------------
  * Tabela de condicoes fisiologicas
@@ -113,6 +114,38 @@ static uint32_t burstGapMs(alarmPriority_t p)
 #define PULSE_ON_MS   150
 #define PULSE_OFF_MS  120
 
+/* Alturas dos pulsos.
+ *
+ * A norma distingue prioridade tambem pela ALTURA, nao so pelo numero de
+ * pulsos: com o alto-falante longe ou o ambiente ruidoso, contar pulsos falha
+ * e reconhecer o timbre nao. Alta usa um padrao descendente-ascendente que
+ * chama mais atencao; media, tres notas iguais mais graves; baixa, uma nota.
+ *
+ * Isto so passou a fazer sentido agora: com o DAC do STM32 no lugar do PWM do
+ * capnografo, da para escolher a frequencia de cada pulso. */
+#define FREQ_HIGH_A   880
+#define FREQ_HIGH_B   660
+#define FREQ_MEDIUM   523
+#define FREQ_LOW      440
+
+static uint16_t pulseFreq(alarmPriority_t p, uint8_t idx)
+{
+    switch(p) {
+    /* C-C-C--C-C: as duas ultimas notas do padrao alto sobem de novo. */
+    case ALARM_PRIO_HIGH:   return (idx >= 3) ? FREQ_HIGH_A : FREQ_HIGH_B;
+    case ALARM_PRIO_MEDIUM: return FREQ_MEDIUM;
+    default:                return FREQ_LOW;
+    }
+}
+
+/** Volume efetivo. O minimo de 10% vem do slider e existe porque silenciar o
+ *  alarme por configuracao contraria a IEC 60601-1-8. */
+static uint8_t effectiveVolume(void)
+{
+    uint8_t v = mdcap.settings.general.volume;
+    return (v < 10) ? 10 : v;
+}
+
 void alarmsInit(void)
 {
     for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) techActive[i] = false;
@@ -125,7 +158,7 @@ void alarmsInit(void)
     toneAccMs     = 0;
     tonePulse     = 0;
     toneOn        = false;
-    beep(false);
+    audioInit();
 }
 
 void alarmsSetCondition(alarmTech_t id, bool active)
@@ -194,7 +227,7 @@ static void evaluate(void)
 static void driveTone(uint32_t dtMs)
 {
     if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0 || mdcap.monitor.silent) {
-        if(toneOn) { beep(false); toneOn = false; }
+        if(toneOn) { audioPulseOff(); toneOn = false; }
         toneAccMs = 0;
         tonePulse = 0;
         return;
@@ -216,7 +249,8 @@ static void driveTone(uint32_t dtMs)
 
     toneAccMs = 0;
     toneOn    = !toneOn;
-    beep(toneOn);
+    if(toneOn) audioPulseOn(pulseFreq(topPrio, tonePulse), effectiveVolume());
+    else       audioPulseOff();
     if(!toneOn) tonePulse++;   /* pulso conta ao terminar */
 }
 

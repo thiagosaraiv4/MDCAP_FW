@@ -25,6 +25,7 @@
 #include <gui/calCharts.h>
 #include <examFlow.h>
 #include <alarms.h>
+#include <audio.h>
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
@@ -248,6 +249,26 @@ static void runNavTest()
     navCheck("silencio ainda vale antes do prazo", alarmsAudioPaused());
     alarmsTick(200);
     navCheck("silencio expira sozinho", !alarmsAudioPaused());
+
+    /* Sequencia sonora. Sem placa nao ha som, entao o que se confere e o
+     * PADRAO: que pulso saiu, em que altura e com que volume. Sem estes
+     * contadores o padrao seria escrito e nunca conferido. */
+    mdcap.settings.general.volume = 60;
+    mdcap.monitor.silent = false;
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    audioResetStats();
+    for(int i = 0; i < 40; i++) alarmsTick(100);   /* 4 s de rajada alta */
+    navCheck("alta emite pulsos", audioPulseCount() > 0);
+    navCheck("volume do ajuste chega no audio", audioLastVolume() == 60);
+    navCheck("frequencia dentro da faixa da norma",
+             audioLastFreq() >= 150 && audioLastFreq() <= 1000);
+
+    /* Audio pausado nao pode emitir; o alarme continua visivel. */
+    alarmsSilence();
+    audioResetStats();
+    for(int i = 0; i < 20; i++) alarmsTick(100);
+    navCheck("pausa de audio cala os pulsos", audioPulseCount() == 0);
+    navCheck("pausa nao apaga o alarme", alarmsHighest() == ALARM_PRIO_HIGH);
 
     alarmsSetCondition(ALARM_TECH_SIGNAL_BAD, false);
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);

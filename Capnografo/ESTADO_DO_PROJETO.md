@@ -159,23 +159,53 @@ instância do simulador rodando** travando o `.exe`. Feche antes de recompilar.
 
 ---
 
-## 3. O que está pronto
+## 3. Estado contra o escopo contratado
 
-| Item da proposta | Estado |
-|---|---|
-| SW01 simulador LVGL + Qt | ✅ funcionando, com captura automática |
-| SW02 cadastro de paciente | ✅ tela + campos ligados ao modelo |
-| SW03 calibração | ✅ tela + estados por sensor; **sem sensor real** |
-| SW04 monitoramento | ✅ dois modos, tendências, variabilidade, substratos |
-| SW05 configurações | ✅ `calSettings.c` — intervalo de amostra/média, brilho, volume |
-| SW06 serviço | 🟡 a tela de exames cobre parte |
-| FW01 integrar telas | ✅ navegação central com transição |
-| FW04 armazenamento | ✅ formato binário versionado |
-| FW05 exportação CSV | ✅ pt-BR, testado ponta a ponta |
-| FW07 aplicação principal | ✅ máquina de estados do exame |
-| FW02 energia | 🟡 `powerManager.cpp` herdado do MDCAP (BQ24295 + BQ27441) |
-| FW03 alarmes | ⬜ o do capnógrafo saiu junto com `setAlarms.c`; falta o do calorímetro |
-| FW06 comunicação sensores | ⬜ **bloqueado** — protocolo do MAG4 |
+Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
+**Faltam 53 dias** para 30/09/2026.
+
+| Item | Estado | Falta |
+|---|---|---|
+| SW01 simulador LVGL + Qt | ✅ | — |
+| SW02 telas de cadastro de paciente | ✅ | — |
+| SW03 telas de calibração de sensores | ✅ tela | ligar no sensor real (depende de FW06) |
+| SW04 telas de monitoramento | ✅ | — |
+| SW05 telas de configurações | ✅ | — |
+| SW06 telas de serviço | 🟡 **parcial** | é o maior buraco de SW — ver abaixo |
+| FW01 integrar telas | ✅ | — |
+| FW02 sistema de energia | 🟡 herdado | **bloqueado**: depende dos CIs da placa nova |
+| FW03 alarmes normatizados | ⬜ **não começou** | maior buraco de FW que **não** depende de terceiros |
+| FW04 armazenamento de exames | ✅ | — |
+| FW05 exportação CSV via USB | ✅ | validar em pendrive real (FatFS) |
+| FW06 comunicação com sensores | ⬜ | **bloqueado**: protocolo do MAG4 com o Ricardo |
+| FW07 aplicação principal | ✅ | — |
+
+### O que dá para entregar sem depender de ninguém
+
+**1. FW03 — alarmes (o mais crítico).** O do capnógrafo saiu junto com
+`setAlarms.c` e o do calorímetro não existe. Não precisa da planilha de ERU
+para começar: o *mecanismo* exigido pela IEC 60601-1-8 independe dos limiares —
+níveis de prioridade, sinal visual **e** sonoro, silenciamento temporário com
+retorno automático, e alarme que não pode ser desligado por configuração (isso
+já está respeitado no `calSettings.c`, cujo slider de volume tem mínimo de 10%).
+Os limiares entram como configuração; a planilha só preenche os valores.
+
+**2. SW06 — telas de serviço.** Hoje só existe a lista de exames. Falta o que
+costuma compor serviço: versão de firmware e do hardware, horas de uso,
+histórico de calibração, diagnóstico de sensores, e reset de fábrica.
+
+**3. Relatório de SW e FW.** É entregável e ainda não foi começado. Boa parte
+do conteúdo já está escrita nos comentários do código e neste arquivo, mas
+precisa virar documento.
+
+### O que está travado em terceiros
+
+- **FW02** depende dos CIs de carga/chaveamento da placa nova.
+- **FW06** depende do Ricardo definir o protocolo do MAG4. **É o de maior
+  risco**: se o MAG4 entregar dado bruto em vez de valor calculado, alguém
+  precisa fazer detecção de ciclo, integração de fluxo, correção de Haldane e
+  equação de Weir — e isso não cabe nas horas de "Desenvolvimento da aplicação".
+  Ver seção 6.
 
 **O aparelho pode ser percorrido inteiro no simulador**: cadastra → calibra →
 monitora → grava → finaliza → lista → exporta CSV. Sem hardware.

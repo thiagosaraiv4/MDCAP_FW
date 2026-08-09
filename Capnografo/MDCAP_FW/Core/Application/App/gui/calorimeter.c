@@ -309,9 +309,14 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
     lv_obj_set_style_border_width(wrap, 0, 0);
     lv_obj_set_style_pad_all(wrap, 0, 0);
 
+    /* Ancorado a ESQUERDA, encostado na escala. Estava alinhado a direita com
+     * a largura ja descontando as duas escalas — entao a folga reservada para a
+     * escala da DIREITA aparecia como uma faixa vazia a esquerda, entre os
+     * rotulos e a moldura. So o grafico de cima escapava, porque a largura dele
+     * e sobrescrita depois. */
     lv_obj_t * ch = lv_chart_create(wrap);
-    lv_obj_set_size(ch, CHART_W - 8 - SCALE_W - (SCALE_W + 6), LV_PCT(100));
-    lv_obj_align(ch, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_set_size(ch, CHART_W - 8 - (SCALE_W - 4) - (SCALE_W + 6), LV_PCT(100));
+    lv_obj_align(ch, LV_ALIGN_LEFT_MID, SCALE_W - 4, 0);
     lv_chart_set_type(ch, LV_CHART_TYPE_LINE);
     lv_chart_set_point_count(ch, TREND_POINTS);
     lv_chart_set_range(ch, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
@@ -434,9 +439,10 @@ void calorimeterInit(void)
     /* Em 300px nao cabe titulo mais legenda separada. Entao o titulo E a
      * legenda: cada grandeza pintada com a cor da sua propria curva. Ocupa uma
      * linha so e dispensa o bloco de amostras de cor. */
-    /* So o grafico de baixo tem escala a direita (REE); o de cima sobrava esse
-     * espaco vazio. Devolve-se a largura a ele. */
-    lv_obj_set_width(chartTop, CHART_W - 8 - SCALE_W);
+    /* So o grafico de baixo tem escala a direita (REE); o de cima nao precisa
+     * reservar esse espaco e recebe a largura de volta. Os dois comecam no
+     * mesmo x; o de baixo termina 44px antes, que e onde a escala do REE mora. */
+    lv_obj_set_width(chartTop, CHART_W - 8 - (SCALE_W - 4));
 
     chartLegend(chartTop, "VO2",      COL_ACCENT,   4);
     chartLegend(chartTop, "/",        COL_TEXT_TER, 40);

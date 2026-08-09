@@ -751,7 +751,13 @@ de dados, bateria).
 
 **SW02 — Cadastro de paciente.** ✅
 `gui/testFlow.c`. Nome, nascimento, sexo, peso, altura e modo de teste, com
-teclado virtual. Campos ligados a `mdcap.patient`; validação por campo.
+teclado virtual.
+
+Data fora do formato `dd/mm/aaaa` não entra no modelo — texto inválido no CSV é
+pior que campo vazio, porque parece informação. Antropometria ausente é
+apontada com o que se perde, mas **não bloqueia**: peso desconhecido é comum à
+beira do leito e a medida de VO2/VCO2 não depende dele.
+
 *Débito conhecido*: a validação não olha a combinação — 180 kg com 80 cm passa.
 
 **SW03 — Calibração de sensores.** ✅ tela

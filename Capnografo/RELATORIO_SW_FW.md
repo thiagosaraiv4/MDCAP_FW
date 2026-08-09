@@ -38,11 +38,12 @@ pode estar até existir hardware.
 ### 2.1 Organização
 
 ```
-Core/Application/App/          lógica da aplicação — 7.790 linhas
-    alarms.c     audio.c     sensors.c
-    examFlow.c   examStore.c appDefaults.c
-    gui/         14 telas
-QtLvgl/                        simulador e backends de teste — 1.256 linhas
+Core/Application/App/          lógica da aplicação — 8.387 linhas
+    alarms.c     audio.c      sensors.c
+    examFlow.c   examStore.c  appDefaults.c
+    gui/         14 arquivos: 11 telas + navegação, ícones,
+                 energia e o modelo de tela
+QtLvgl/                        simulador e instrumentos — 1.390 linhas
 Core/Application/Library/lvgl/ SOUP
 ```
 
@@ -84,7 +85,7 @@ mesmo padrão de tabela de funções:
 
 **Medição de acoplamento.** Dos arquivos de `Core/Application/App`, apenas três
 referenciam a HAL: `app.cpp` (TIM3 e RTC), `gui/power.c` (GPIO) e
-`powerManager.cpp` (I²C). As 14 telas e os módulos `alarms`, `audio`,
+`powerManager.cpp` (I²C). As 11 telas e os módulos `alarms`, `audio`,
 `sensors`, `examStore`, `examFlow` e `appDefaults` **não chamam HAL alguma** e
 recompilam para Cortex-M33 sem edição.
 
@@ -107,6 +108,12 @@ recompilam para Cortex-M33 sem edição.
 Executa as telas em PC a 60 fps e hospeda dois dos três instrumentos de
 verificação descritos na seção 4.
 
+**SW02.** Cadastro com teclado virtual e validação: data fora do formato
+`dd/mm/aaaa` não entra no modelo, e antropometria ausente é apontada com o que
+se perde — predito de gasto energético e dose por quilo. **Avisa sem
+bloquear**, porque peso desconhecido é comum à beira do leito e a medida de VO2
+e VCO2 não depende dele.
+
 **SW03.** A tela e a máquina de estados estão completas; a progressão dos
 sensores é cenografia temporizada enquanto não há MAG4. Quando houver, quem
 chama `calibrationSetStatus()` é o driver e o temporizador sai.
@@ -123,6 +130,17 @@ fábrica com confirmação. **Só aparecem campos com valor real**: número de s
 e versão de hardware entram quando a placa existir, porque campo de
 identificação errado numa tela de serviço é pior que campo ausente — alguém o
 transcreve para um laudo.
+
+**Abertura.** `gui/splash.c` mostra a marca com um reflexo que a atravessa em
+1,4 s, e ao mesmo tempo constrói as onze telas — uma por ciclo, com barra de
+progresso que serve de diagnóstico: parando antes do fim, ela diz qual
+inicialização travou.
+
+O efeito **não** usa `transform_rotation` nem mistura aditiva. Rotação obriga a
+renderizar numa camada intermediária, um retângulo de brilho não se limita aos
+glifos, e mistura aditiva sobre fundo escuro acende o próprio fundo. O brilho é
+a marca redesenhada em branco, recortada em faixas verticais cuja opacidade
+segue uma envoltória móvel — onde não há glifo, não há o que acender.
 
 ### 3.2 Firmware
 
@@ -275,7 +293,12 @@ RGB565 deixam cerca de 484 KB para pilha, estáticos e internos da biblioteca.
 Cabe, sem folga confortável. Se apertar na integração, a saída indicada é mover
 os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 
-**6.6 Textos não passam pela tabela de tradução.** As telas novas têm texto
+**6.6 O arranque leva cerca de 1,7 s.** A construção das telas termina em
+~220 ms; o restante é a animação de abertura. É escolha deliberada e reversível
+numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
+e o temporizador de alarme são criados antes da tela de abertura.
+
+**6.7 Textos não passam pela tabela de tradução.** As telas novas têm texto
 fixo em português. A tabela existe e é usada pelas telas herdadas; a unificação
 entra com a revisão de idiomas.
 
@@ -325,8 +348,17 @@ O que já está implementado e verificável:
 - **Teste do transdutor sonoro** disponível na tela de serviço, porque alarme
   inaudível é falha silenciosa que nenhuma verificação automática detecta.
 
+- **Limites configuráveis por variável**, com mínimo e máximo independentes e
+  travados para não se cruzarem. Cruzados, toda leitura ficaria fora de faixa e
+  o alarme não pararia — levando o operador a desligá-lo, que é o desfecho que
+  a norma existe para evitar.
+
 Pendente de validação em hardware: nível de pressão sonora, frequências
 efetivamente reproduzidas e tempos medidos no alvo.
+
+Pendente de definição clínica: **os limiares**. Os valores oferecidos hoje são
+ponto de partida derivado de faixas de plausibilidade fisiológica, e a tela
+declara isso ao operador em vez de deixá-lo supor.
 
 ### 8.2 IEC 62304 — SOUP
 

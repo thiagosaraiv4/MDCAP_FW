@@ -205,8 +205,16 @@ bool examStoreExportCsv(uint32_t id, const char * destPath)
     snprintf(line, sizeof(line), "Nascimento;%s\r\n", h.patientDob);           emit(line);
     snprintf(line, sizeof(line), "Sexo;%s\r\n",
              h.gender == 1 ? "Masculino" : (h.gender == 2 ? "Feminino" : "Nao informado")); emit(line);
-    snprintf(line, sizeof(line), "Peso (kg);%u\r\n", (unsigned)h.weightKg);    emit(line);
-    snprintf(line, sizeof(line), "Altura (cm);%u\r\n", (unsigned)h.heightCm);  emit(line);
+    /* Zero significa "nao informado" e nao "pesa zero". Escrever o numero cru
+     * poe no arquivo um valor que parece medido; quem abrir a planilha depois
+     * nao tem como distinguir. */
+    if(h.weightKg) snprintf(line, sizeof(line), "Peso (kg);%u\r\n", (unsigned)h.weightKg);
+    else           snprintf(line, sizeof(line), "Peso (kg);nao informado\r\n");
+    emit(line);
+
+    if(h.heightCm) snprintf(line, sizeof(line), "Altura (cm);%u\r\n", (unsigned)h.heightCm);
+    else           snprintf(line, sizeof(line), "Altura (cm);nao informado\r\n");
+    emit(line);
     snprintf(line, sizeof(line), "Modo;%s\r\n",
              h.testMode == 0 ? "Ventilador" : "Espontaneo");                   emit(line);
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);

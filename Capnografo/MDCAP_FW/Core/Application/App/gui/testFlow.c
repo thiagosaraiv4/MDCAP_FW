@@ -77,6 +77,11 @@ static lv_obj_t * ta_weight;
 static lv_obj_t * ta_height;
 static lv_obj_t * dd_gender;
 
+/* Aviso de cadastro incompleto, e se ele ja foi mostrado uma vez. */
+static lv_obj_t * bt_continue;
+static lv_obj_t * lb_missing;
+static bool       missingShown;
+
 static lv_obj_t * bt_modeVent;
 static lv_obj_t * bt_modeSpont;
 
@@ -164,6 +169,34 @@ static void modeEvent(lv_event_t * e)
 
 /** Copia o formulario para mdcap.patient. Ate aqui os campos eram enfeite: o
  *  operador digitava e nada era gravado. */
+/**
+ * A data esta no formato dd/mm/aaaa e e plausivel?
+ *
+ * Um "11111" digitado no campo era guardado como estava e reaparecia no CSV
+ * como se fosse data de nascimento. Texto invalido no arquivo e pior que campo
+ * vazio: vazio diz "nao informado", invalido parece informacao.
+ */
+static bool dobValid(const char * s)
+{
+    if(!s || lv_strlen(s) != 10) return false;
+    if(s[2] != '/' || s[5] != '/') return false;
+    for(int i = 0; i < 10; i++) {
+        if(i == 2 || i == 5) continue;
+        if(s[i] < '0' || s[i] > '9') return false;
+    }
+    int d = (s[0] - '0') * 10 + (s[1] - '0');
+    int m = (s[3] - '0') * 10 + (s[4] - '0');
+    int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
+    return d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= 2100;
+}
+
+/** Contorno de alerta no campo que nao passou. */
+static void markField(lv_obj_t * f, bool ok)
+{
+    lv_obj_set_style_border_color(f, ok ? COL_BORDER : COL_WARN, 0);
+    lv_obj_set_style_border_width(f, ok ? 1 : 2, 0);
+}
+
 static void commitPatientForm(void)
 {
     const char * s;
@@ -172,9 +205,16 @@ static void commitPatientForm(void)
     strncpy(mdcap.patient.name, s, sizeof(mdcap.patient.name) - 1);
     mdcap.patient.name[sizeof(mdcap.patient.name) - 1] = '\0';
 
+    /* Data invalida vira campo vazio em vez de entrar torta, pela mesma razao
+     * que peso fora de faixa vira zero logo abaixo. */
     s = lv_textarea_get_text(ta_dob);
-    strncpy(mdcap.patient.dateOfBirth, s, sizeof(mdcap.patient.dateOfBirth) - 1);
-    mdcap.patient.dateOfBirth[sizeof(mdcap.patient.dateOfBirth) - 1] = '\0';
+    if(dobValid(s)) {
+        strncpy(mdcap.patient.dateOfBirth, s, sizeof(mdcap.patient.dateOfBirth) - 1);
+        mdcap.patient.dateOfBirth[sizeof(mdcap.patient.dateOfBirth) - 1] = '\0';
+    }
+    else {
+        mdcap.patient.dateOfBirth[0] = '\0';
+    }
 
     /* Antropometria fora de faixa vira zero em vez de entrar torta: o predito
      * de REE depende dela, e um peso de 800 kg produziria um alvo calorico
@@ -187,10 +227,55 @@ static void commitPatientForm(void)
     mdcap.patient.gender = (patientGender_t)lv_dropdown_get_selected(dd_gender);
 }
 
+/**
+ * Aponta o que falta e o que isso custa, sem impedir de seguir.
+ *
+ * Bloquear seria errado: peso desconhecido e comum a beira do leito, e a
+ * medida de VO2 e VCO2 nao depende dele — o exame continua valido. O que se
+ * perde e o predito de Harris-Benedict e a dose por quilo, e isso o operador
+ * precisa saber ANTES de comecar, nao ao abrir o CSV depois.
+ *
+ * @return true se ha alguma pendencia.
+ */
+static bool flagMissing(void)
+{
+    bool dobOk = dobValid(lv_textarea_get_text(ta_dob)) ||
+                 lv_textarea_get_text(ta_dob)[0] == '\0';
+    bool wOk = mdcap.patient.weightKg > 0;
+    bool hOk = mdcap.patient.heightCm > 0;
+    bool sexOk = mdcap.patient.gender != UNKNOW;
+
+    markField(ta_dob,    dobOk);
+    markField(ta_weight, wOk);
+    markField(ta_height, hOk);
+
+    if(dobOk && wOk && hOk && sexOk) {
+        lv_label_set_text(lb_missing, "");
+        return false;
+    }
+
+    if(!dobOk)
+        lv_label_set_text(lb_missing,
+            "Data de nascimento invalida - use dd/mm/aaaa. Sera gravada em branco.");
+    else
+        lv_label_set_text(lb_missing,
+            "Sem peso, altura, idade ou sexo nao ha predito de gasto energetico\n"
+            "nem dose por quilo. A medida em si nao e afetada.");
+    return true;
+}
+
 static void continueEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     commitPatientForm();
+
+    /* Primeiro toque com pendencia so avisa; o segundo segue. Nao e obstaculo
+     * — e garantir que o aviso foi visto, porque depois de comecar o exame ja
+     * nao da para voltar e completar o cadastro. */
+    if(flagMissing() && !missingShown) {
+        missingShown = true;
+        return;
+    }
     examFlowSetupDone();
 }
 
@@ -203,6 +288,17 @@ void patientSetupInit(void)
     ta_dob    = makeField(wd_patientSetupPage, "Data de nascimento", 24, 148, 340);
     ta_weight = makeField(wd_patientSetupPage, "Peso (kg)",          24, 232, 160);
     ta_height = makeField(wd_patientSetupPage, "Altura (cm)",       204, 232, 160);
+
+    lb_missing = lv_label_create(wd_patientSetupPage);
+    lv_label_set_text(lb_missing, "");
+    lv_obj_set_style_text_font(lb_missing, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_missing, COL_WARN, 0);
+    lv_obj_set_width(lb_missing, 350);
+    lv_label_set_long_mode(lb_missing, LV_LABEL_LONG_WRAP);
+    /* Coluna direita: a esquerda vai ate o campo Sexo em y=340, e o aviso
+     * caia por cima dele. Aqui sobra o vao entre a explicacao dos modos e o
+     * botao Continuar, e o aviso fica ao lado do botao que ele qualifica. */
+    lv_obj_set_pos(lb_missing, 420, 268);
 
     lv_obj_t * lbSex = lv_label_create(wd_patientSetupPage);
     lv_label_set_text(lbSex, "Sexo");
@@ -253,9 +349,9 @@ void patientSetupInit(void)
     lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(hint, 420, 164);
 
-    lv_obj_t * bt = makeButton(wd_patientSetupPage, "Continuar", true,
-                               200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
-    lv_obj_add_event_cb(bt, continueEvent, LV_EVENT_CLICKED, NULL);
+    bt_continue = makeButton(wd_patientSetupPage, "Continuar", true,
+                             200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
+    lv_obj_add_event_cb(bt_continue, continueEvent, LV_EVENT_CLICKED, NULL);
 
     /* Teclado por ultimo, para ficar acima de tudo na ordem de desenho. */
     kb = lv_keyboard_create(wd_patientSetupPage);
@@ -275,6 +371,15 @@ void patientSetupInit(void)
 
 void loadPatientSetupScreen(void)
 {
+    /* O aviso e o "ja mostrei" recomecam a cada entrada: cadastro novo tem de
+     * mostrar a pendencia de novo, senao o segundo paciente passaria direto
+     * com o aviso que o primeiro ja tinha lido. */
+    missingShown = false;
+    lv_label_set_text(lb_missing, "");
+    markField(ta_dob, true);
+    markField(ta_weight, true);
+    markField(ta_height, true);
+
     refreshModeButtons();
     guiShowPage(wd_patientSetupPage);
 }
@@ -478,6 +583,24 @@ void calibrationInit(void)
     lv_obj_add_event_cb(bt_start, startEvent, LV_EVENT_CLICKED, NULL);
 
     refreshCalibration();
+}
+
+lv_obj_t * patientContinueButton(void) { return bt_continue; }
+
+void patientSetFieldsForTest(const char * name, const char * dob,
+                             uint16_t weightKg, uint16_t heightCm,
+                             patientGender_t gender)
+{
+    char buf[16];
+    /* Escreve no dropdown e nao em mdcap.patient: commitPatientForm rele o
+     * widget, entao escrever no modelo seria sobrescrito no proximo toque. */
+    lv_dropdown_set_selected(dd_gender, (uint32_t)gender);
+    lv_textarea_set_text(ta_name, name);
+    lv_textarea_set_text(ta_dob, dob);
+    lv_snprintf(buf, sizeof(buf), "%u", (unsigned)weightKg);
+    lv_textarea_set_text(ta_weight, buf);
+    lv_snprintf(buf, sizeof(buf), "%u", (unsigned)heightCm);
+    lv_textarea_set_text(ta_height, buf);
 }
 
 uint32_t calibrationLastEpoch(void)  { return calLastEpoch; }

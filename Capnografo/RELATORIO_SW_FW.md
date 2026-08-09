@@ -171,12 +171,12 @@ amostra.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 14 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 15 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**77 verificações**: destinos de navegação, pilha de retorno, máquina de
+**82 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -191,8 +191,8 @@ binário em silêncio.
 
 | Instrumento | Resultado |
 |---|---|
-| Captura de telas | 14/14, código 0 |
-| Teste de navegação e lógica | 77/77, código 0 |
+| Captura de telas | 15/15, código 0 |
+| Teste de navegação e lógica | 82/82, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -227,6 +227,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 10 | Três eventos de rodapé sem registro | Botões sem efeito algum |
 | 11 | Confirmação do marcador sobrescrita em 500 ms | Botão indistinguível de quebrado |
 | 12 | Estado estacionário aceito com 2 amostras | **CSV declarava exame estável no segundo zero** |
+| 13 | Cadastro aceitava data inválida e antropometria zerada | CSV gravava `11111` como nascimento e `0` como peso |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4 e 10 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum deles é
@@ -348,7 +349,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 77 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 82 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -365,8 +366,8 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 77 verificações
-automáticas e 14 capturas, todas passando.
+supervisão do enlace de sensores e desenho das telas — 82 verificações
+automáticas e 15 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em

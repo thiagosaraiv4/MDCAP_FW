@@ -77,6 +77,15 @@ static void loadGeneralDemo(void)
  * captura registrar a faixa de alarme desenhada. */
 /* Abre a monitoracao com o painel de informacoes na frente. Como o alarme, e
  * um ESTADO que nenhuma captura mostrava. */
+/* Cadastro com pendencia e o aviso ja disparado. Como o alarme e o painel de
+ * info, e um estado que nenhuma captura mostrava. */
+static void loadPatientIncompleteDemo(void)
+{
+    examFlowEnterSetup();
+    patientSetFieldsForTest("teste", "11111", 0, 0, UNKNOW);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+}
+
 static void loadInfoDemo(void)
 {
     examFlowEnterMonitoring();
@@ -114,6 +123,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"12-servico",                 loadCalServiceScreen},
     {"13-limites-alarme",          loadCalAlarmsScreen},
     {"14-info",                    loadInfoDemo},
+    {"15-cadastro-incompleto",     loadPatientIncompleteDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -141,6 +151,7 @@ static const char * visiblePage()
         {"exames",      wd_examListPage},
         {"ajustes",     wd_calSettingsPage},
         {"graficos",    wd_calChartsPage},
+        {"paciente",    wd_patientSetupPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
         {"gerais",      wd_general},
@@ -155,6 +166,11 @@ static void navCheck(const char * what, bool ok)
 {
     if(!ok) navFails++;
     navLog << QString("%1 %2").arg(ok ? "  ok " : "FALHA", what);
+}
+
+static bool visiblePageIs(const char * name)
+{
+    return strcmp(visiblePage(), name) == 0;
 }
 
 static void navExpect(const char * what, const char * want)
@@ -498,6 +514,32 @@ static void runNavTest()
     }
     navCheck("janela cheia e dado estavel viram estado estacionario",
              calorimeterIsSteady());
+
+    /* --- validacao do cadastro ---
+     *
+     * Um CSV real saiu com Nascimento=11111, Peso=0 e Altura=0, e o exame foi
+     * gravado assim. Texto invalido no arquivo e pior que campo vazio: vazio
+     * diz "nao informado", invalido parece informacao. */
+    examFlowEnterSetup();
+    patientSetFieldsForTest("teste", "11111", 0, 0, UNKNOW);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("data invalida nao vai para o modelo",
+             mdcap.patient.dateOfBirth[0] == ' ');
+    navCheck("pendencia segura o primeiro toque", visiblePageIs("paciente"));
+
+    /* Segundo toque segue: avisar nao e bloquear — peso desconhecido e comum
+     * a beira do leito e a medida de VO2/VCO2 nao depende dele. */
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("segundo toque prossegue mesmo incompleto",
+             !visiblePageIs("paciente"));
+
+    /* Cadastro completo passa de primeira. */
+    examFlowEnterSetup();
+    patientSetFieldsForTest("thiago", "07/02/2000", 80, 180, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("data valida chega ao modelo",
+             mdcap.patient.dateOfBirth[0] == '0');
+    navCheck("cadastro completo passa de primeira", !visiblePageIs("paciente"));
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

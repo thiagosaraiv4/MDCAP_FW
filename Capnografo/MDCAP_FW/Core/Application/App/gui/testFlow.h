@@ -42,6 +42,14 @@ uint8_t calibrationDebugStep(void);
 /** Quando a ultima calibracao terminou (epoch) e se ela passou.
  *  Zero significa "sem registro nesta sessao": sem memoria nao volatil nao da
  *  para distinguir isso de "nunca calibrou", e afirmar "nunca" seria pior. */
+/* Expostos para o teste. O botao dispara o evento real, pelo mesmo motivo dos
+ * outros: o rodape desta aplicacao ja teve quatro botoes desenhados sem
+ * callback registrado. O setter escreve nos campos como o teclado escreveria. */
+lv_obj_t * patientContinueButton(void);
+void patientSetFieldsForTest(const char * name, const char * dob,
+                             uint16_t weightKg, uint16_t heightCm,
+                             patientGender_t gender);
+
 uint32_t calibrationLastEpoch(void);
 bool     calibrationLastPassed(void);
 

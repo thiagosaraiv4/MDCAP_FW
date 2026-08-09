@@ -111,17 +111,26 @@ Quem gera continua sendo `calorimeterTask()`.
 Usa `lv_tileview` e não `lv_tabview` (que era o do capnógrafo): a barra de abas
 tiraria altura útil para repetir o que dois pontinhos já dizem.
 
-### Bloqueio do Smart App Control
+### Smart App Control (resolvido em 09/08/2026)
 
-Em 09/08/2026 o **Smart App Control** desta máquina passou a bloquear o
-`QtLvgl.exe` recém-linkado (`SmartAppControlState: On`, WDAC em modo forçado).
-A compilação continua funcionando; **o binário não executa**.
+Por algumas horas o Smart App Control bloqueou o `QtLvgl.exe` recém-linkado
+(evento CodeIntegrity 3118 + 3077, "did not meet the Enterprise signing level
+requirements"). Todo build é um binário novo sem assinatura, então nenhum
+executava — nem pelo Qt Creator.
 
-Enquanto isso valer, `MDCAP_SHOTS` e `MDCAP_NAVTEST` não rodam por linha de
-comando, e a única verificação disponível é a compilação — que não pega nada
-de interação. Não há exclusão possível: o Smart App Control não aceita
-exceções, e desligá-lo é **irreversível sem reinstalar o Windows**. A
-alternativa sem esse custo é assinar o binário.
+Foi resolvido desligando o recurso, o que é **irreversível sem reinstalar o
+Windows**. Se esta máquina for trocada ou reinstalada, o problema volta: o
+Smart App Control liga sozinho depois de um período em modo Avaliação.
+
+**Armadilha ao diagnosticar isto de novo:** `126` é bloqueio de política
+("Permission denied"); `127` é DLL faltando — quase sempre o Qt fora do PATH.
+São causas diferentes e foram confundidas na primeira vez. Sempre rodar com
+
+```bash
+export PATH="/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.11.1/mingw_64/bin:$PATH"
+```
+
+antes de concluir qualquer coisa sobre bloqueio.
 
 ### Teste de navegação
 

@@ -143,8 +143,16 @@ ela. Agora é uma chamada só, `i18nRetranslateAll()`.
 Não entram na tabela nomes de parâmetro e unidades — VO2, RQ, kcal/d, mL/min.
 São internacionais, e traduzi-los criaria divergência entre a tela e o CSV.
 
-**Pendente**: os rótulos de campo da tela de paciente (`makeField` não devolve
-o rótulo) e os do rodapé da monitoração. Estão em português fixo.
+**Armadilha que já custou uma sessão:** `calorimeterTranslateWidgets()` é
+chamada de dentro de `calorimeterSetMode()`, que roda no meio do `Init`. Um
+rótulo retraduzido ali precisa ter sido criado **antes** desse ponto — se for
+`NULL`, `lv_label_set_text` dispara `LV_ASSERT`, cujo handler é `while(1)`, e o
+programa trava no arranque **sem crash e sem log**.
+
+Foi assim que travou na primeira tentativa: um `.replace()` de script não
+encontrou a linha, não substituiu nada, e o ponteiro estático ficou nulo
+enquanto o local continuava existindo. **Substituição de código sem asserção
+não é edição, é aposta.**
 
 ### Barra de status
 

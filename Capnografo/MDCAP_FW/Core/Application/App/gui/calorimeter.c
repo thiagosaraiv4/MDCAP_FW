@@ -123,6 +123,9 @@ static uint32_t markerMsgMs;
 static lv_obj_t * bt_avgToggle;
 static lv_obj_t * lb_avgToggle;
 static lv_obj_t * ic_avgToggle;
+static lv_obj_t * lb_info;
+static lv_obj_t * lb_marker;
+static lv_obj_t * lb_substTitle;
 static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
 static lv_obj_t * bt_info;
@@ -771,11 +774,10 @@ void calorimeterInit(void)
     buildVarArc(&arcVO2,  band, "VO2",  6);
     buildVarArc(&arcVCO2, band, "VCO2", 72);
 
-    lv_obj_t * lbSub = lv_label_create(band);
-    lv_label_set_text(lbSub, "SUBSTRATOS");
-    lv_obj_set_style_text_font(lbSub, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lbSub, COL_TEXT_TER, 0);
-    lv_obj_set_pos(lbSub, 146, 6);
+    lb_substTitle = lv_label_create(band);
+    lv_obj_set_style_text_font(lb_substTitle, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_substTitle, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_substTitle, 146, 6);
 
     /* Barra empilhada de tres segmentos. A largura de cada um e definida em
      * porcentagem, entao a soma preenche a barra sem calculo de pixel. */
@@ -896,8 +898,7 @@ void calorimeterInit(void)
     lv_obj_set_style_border_width(bt_info, 1, 0);
     lv_obj_set_style_radius(bt_info, 6, 0);
     footerIcon(bt_info, lucide_info, COL_TEXT);
-    lv_obj_t * lb_info = lv_label_create(bt_info);
-    lv_label_set_text(lb_info, "Info");
+    lb_info = lv_label_create(bt_info);
     lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
     lv_obj_add_event_cb(bt_info, infoEvent, LV_EVENT_CLICKED, NULL);
 
@@ -909,8 +910,7 @@ void calorimeterInit(void)
     lv_obj_set_style_border_width(bt_marker, 1, 0);
     lv_obj_set_style_radius(bt_marker, 6, 0);
     footerIcon(bt_marker, lucide_flag, COL_TEXT);
-    lv_obj_t * lb_marker = lv_label_create(bt_marker);
-    lv_label_set_text(lb_marker, "Marcador de evento");
+    lb_marker = lv_label_create(bt_marker);
     lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
     lv_obj_add_event_cb(bt_marker, markerEvent, LV_EVENT_CLICKED, NULL);
 
@@ -1021,6 +1021,10 @@ void calorimeterTranslateWidgets(void)
     lv_obj_set_style_text_color(lb_avgToggle, abortCol, 0);
     lv_obj_set_style_border_color(bt_avgToggle, rec ? COL_ALARM : COL_BORDER, 0);
     lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
+
+    lv_label_set_text(lb_info,       TXT(STR_INFO));
+    lv_label_set_text(lb_marker,     TXT(STR_MARKER));
+    lv_label_set_text(lb_substTitle, TXT(STR_SUBSTRATES));
 }
 
 /* ---------------------------------------------------------------------------

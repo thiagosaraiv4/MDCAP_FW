@@ -79,6 +79,12 @@ static lv_obj_t * ta_height;
 static lv_obj_t * dd_gender;
 
 /* Aviso de cadastro incompleto, e se ele ja foi mostrado uma vez. */
+static lv_obj_t * lb_fName;
+static lv_obj_t * lb_fDob;
+static lv_obj_t * lb_fWeight;
+static lv_obj_t * lb_fHeight;
+static lv_obj_t * lb_fSex;
+static lv_obj_t * lb_continue;
 static lv_obj_t * bt_continue;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
@@ -116,11 +122,13 @@ static void kbEvent(lv_event_t * e)
     }
 }
 
-static lv_obj_t * makeField(lv_obj_t * parent, const char * label,
-                            lv_coord_t x, lv_coord_t y, lv_coord_t w)
+/* Devolve o campo e, por outLabel, o rotulo acima dele. O rotulo precisa ser
+ * guardado para mudar de idioma; sem isso os campos ficavam em portugues fixo
+ * enquanto o resto da tela traduzia. */
+static lv_obj_t * makeField(lv_obj_t * parent, lv_coord_t x, lv_coord_t y,
+                            lv_coord_t w, lv_obj_t ** outLabel)
 {
     lv_obj_t * lb = lv_label_create(parent);
-    lv_label_set_text(lb, label);
     lv_obj_set_style_text_font(lb, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb, COL_TEXT_SEC, 0);
     lv_obj_set_pos(lb, x, y);
@@ -141,6 +149,7 @@ static lv_obj_t * makeField(lv_obj_t * parent, const char * label,
     lv_obj_add_event_cb(f, kbEvent, LV_EVENT_DEFOCUSED, NULL);
     lv_obj_add_event_cb(f, kbEvent, LV_EVENT_READY, NULL);
     lv_obj_add_event_cb(f, kbEvent, LV_EVENT_CANCEL, NULL);
+    if(outLabel) *outLabel = lb;
     return f;
 }
 
@@ -285,10 +294,10 @@ void patientSetupInit(void)
     wd_patientSetupPage = makePage();
     makeTitle(wd_patientSetupPage, "Paciente e modo de teste");
 
-    ta_name   = makeField(wd_patientSetupPage, "Identificacao",      24,  64, 340);
-    ta_dob    = makeField(wd_patientSetupPage, "Data de nascimento", 24, 148, 340);
-    ta_weight = makeField(wd_patientSetupPage, "Peso (kg)",          24, 232, 160);
-    ta_height = makeField(wd_patientSetupPage, "Altura (cm)",       204, 232, 160);
+    ta_name   = makeField(wd_patientSetupPage,  24,  64, 340, &lb_fName);
+    ta_dob    = makeField(wd_patientSetupPage,  24, 148, 340, &lb_fDob);
+    ta_weight = makeField(wd_patientSetupPage,  24, 232, 160, &lb_fWeight);
+    ta_height = makeField(wd_patientSetupPage, 204, 232, 160, &lb_fHeight);
 
     lb_missing = lv_label_create(wd_patientSetupPage);
     lv_label_set_text(lb_missing, "");
@@ -301,11 +310,10 @@ void patientSetupInit(void)
      * botao Continuar, e o aviso fica ao lado do botao que ele qualifica. */
     lv_obj_set_pos(lb_missing, 420, 268);
 
-    lv_obj_t * lbSex = lv_label_create(wd_patientSetupPage);
-    lv_label_set_text(lbSex, "Sexo");
-    lv_obj_set_style_text_font(lbSex, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lbSex, COL_TEXT_SEC, 0);
-    lv_obj_set_pos(lbSex, 24, 316);
+    lb_fSex = lv_label_create(wd_patientSetupPage);
+    lv_obj_set_style_text_font(lb_fSex, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_fSex, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_fSex, 24, 316);
 
     lv_obj_t * dd = lv_dropdown_create(wd_patientSetupPage);
     dd_gender = dd;
@@ -374,6 +382,23 @@ static void refreshCalibration(void);
 
 void testFlowTranslateWidgets(void)
 {
+    lv_label_set_text(lb_fName,   TXT(STR_ID));
+    lv_label_set_text(lb_fDob,    TXT(STR_DOB));
+    lv_label_set_text(lb_fWeight, TXT(STR_WEIGHT));
+    lv_label_set_text(lb_fHeight, TXT(STR_HEIGHT));
+    lv_label_set_text(lb_fSex,    TXT(STR_SEX));
+
+    /* O dropdown de sexo se reescreve por inteiro: as tres opcoes sao uma
+     * string so, separada por \n. */
+    {
+        char opts[96];
+        lv_snprintf(opts, sizeof(opts), "%s\n%s\n%s",
+                    TXT(STR_SEX_UNKNOWN), TXT(STR_SEX_MALE), TXT(STR_SEX_FEMALE));
+        uint32_t sel = lv_dropdown_get_selected(dd_gender);
+        lv_dropdown_set_options(dd_gender, opts);
+        lv_dropdown_set_selected(dd_gender, sel);
+    }
+
     refreshCalibration();
 }
 

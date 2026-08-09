@@ -3,12 +3,14 @@
  * @brief Icones Lucide rasterizados em A8.
  *
  * O design system especifica o Lucide (lucide.dev). Os SVGs originais estao em
- * C:/dev/icons/*.svg e foram rasterizados por script para bitmaps de alfa.
+ * C:/dev/icons/ (arquivos .svg) e foram rasterizados por script para bitmaps
+ * de alfa. O caminho vai sem curinga: barra seguida de asterisco dentro de um
+ * comentario dispara -Wcomment no GCC.
  *
  * POR QUE NAO VETOR EM TEMPO DE EXECUCAO
  * O caminho vetorial funciona (ThorVG desenha os icones corretamente), mas o
- * lv_draw_sw_vector aloca um canvas ARGB8888 de TELA INTEIRA para desenhar —
- * 800x480x4 = 1,46 MB — independente de o icone ter 18 px. No STM32U5G9, com
+ * lv_draw_sw_vector aloca um canvas ARGB8888 de TELA INTEIRA para desenhar ï¿½
+ * 800x480x4 = 1,46 MB ï¿½ independente de o icone ter 18 px. No STM32U5G9, com
  * 3.008 KB de SRAM contigua, esse canvas mais os dois framebuffers RGB565
  * (1.500 KB) somariam 2.960 KB e nao sobraria nada para heap, pilha e
  * aplicacao. Foi esse mesmo estouro que travava o simulador com o pool de
@@ -19,7 +21,7 @@
  * tamanho ou desenho, roda-se o script de novo.
  *
  * BONUS DO A8: o bitmap guarda so o alfa, entao a cor vem do estilo
- * (image_recolor). Um unico dado serve o icone em qualquer cor de estado — o
+ * (image_recolor). Um unico dado serve o icone em qualquer cor de estado ï¿½ o
  * que o SVG embutido nao dava, porque ali o stroke ficava cozido na string.
  */
 

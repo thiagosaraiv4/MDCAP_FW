@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+#
+# Checagem de sintaxe para o alvo ARM, sem abrir o STM32CubeIDE.
+#
+# O simulador Qt compila com MinGW e nao prova nada sobre o firmware: ele nao
+# ve os headers da HAL, usa outra libc e ja aceitou como aviso o que o
+# arm-none-eabi trata como erro. Isto roda em segundos e responde "vai
+# compilar no CubeIDE?" antes de commitar.
+#
+# Nao substitui o build do CubeIDE: -fsyntax-only nao linka, entao simbolo que
+# falta so aparece la.
+#
+#   ./check-arm.sh          # so erros
+#   ./check-arm.sh -v       # avisos tambem
+#
+set -u
+
+GCC_DIR="/c/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/bin"
+GCC="$GCC_DIR/arm-none-eabi-gcc.exe"
+GPP="$GCC_DIR/arm-none-eabi-g++.exe"
+
+if [ ! -x "$GCC" ]; then
+    echo "toolchain nao encontrado em $GCC_DIR"
+    echo "ajuste GCC_DIR: o caminho muda a cada versao do CubeIDE."
+    exit 2
+fi
+
+cd "$(dirname "$0")" || exit 2
+
+INC="-ICore/Inc -ICore/Application/App -ICore/Application/Commons"
+INC="$INC -ICore/Application/Fonts -ICore/Application/Library"
+INC="$INC -ICore/Application/Library/lvgl -ICore/Application/Devices"
+INC="$INC -ICore/Application/Drivers -IDrivers/STM32H7xx_HAL_Driver/Inc"
+INC="$INC -IDrivers/STM32H7xx_HAL_Driver/Inc/Legacy"
+INC="$INC -IDrivers/CMSIS/Device/ST/STM32H7xx/Include -IDrivers/CMSIS/Include"
+
+# MCU=stm32h7xx nao e enfeite: commons.hpp monta o include da HAL com
+# HAL_PATH(TARGET(MCU)). Sem valor, -DMCU vira 1 e ele procura "1_hal.h".
+DEFS="-DSTM32H743xx -DUSE_HAL_DRIVER -DLV_LVGL_H_INCLUDE_SIMPLE -DMCU=stm32h7xx"
+COMMON="-mcpu=cortex-m7 $DEFS -fsyntax-only -Wall"
+
+VERBOSE=0
+[ "${1:-}" = "-v" ] && VERBOSE=1
+
+fails=0
+warns=0
+
+check() {
+    local compiler="$1" std="$2" extra="$3" file="$4"
+    local out
+    out=$("$compiler" $COMMON $std $extra $INC "$file" 2>&1)
+    [ -z "$out" ] && return
+
+    if echo "$out" | grep -q "error:"; then
+        echo "ERRO  $file"
+        echo "$out" | grep "error:" | head -3
+        fails=$((fails + 1))
+    else
+        warns=$((warns + 1))
+        if [ $VERBOSE -eq 1 ]; then
+            echo "aviso $file"
+            echo "$out" | grep "warning:" | head -3
+        fi
+    fi
+}
+
+# A arvore do LVGL fica de fora: e SOUP, compila no CubeIDE e checa-la aqui
+# levaria minutos para dizer o que ja se sabe.
+for f in $(find Core/Application/App Core/Src -name "*.c" 2>/dev/null); do
+    check "$GCC" "-std=gnu11" "" "$f"
+done
+
+for f in $(find Core/Application -name "*.cpp" -not -path "*lvgl*" 2>/dev/null); do
+    check "$GPP" "-std=gnu++17" "-fno-exceptions" "$f"
+done
+
+echo
+if [ $fails -eq 0 ]; then
+    echo "sem erros ($warns arquivo(s) com aviso; -v para ver)"
+else
+    echo "$fails arquivo(s) com erro"
+fi
+exit $fails

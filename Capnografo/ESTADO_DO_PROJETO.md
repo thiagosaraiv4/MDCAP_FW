@@ -132,6 +132,38 @@ export PATH="/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.11.1/mingw_64/bin:$PATH"
 
 antes de concluir qualquer coisa sobre bloqueio.
 
+### Compila no STM32CubeIDE?
+
+```bash
+./check-arm.sh        # so erros
+./check-arm.sh -v     # avisos tambem
+```
+
+Checa sintaxe de todo `Core/Application` e `Core/Src` com o `arm-none-eabi` do
+próprio CubeIDE. Responde em segundos, antes de commitar.
+
+**Existe porque o simulador não prova nada sobre o firmware**: MinGW não vê os
+headers da HAL, usa outra libc, e já aceitou como aviso o que o `arm-none-eabi`
+trata como erro.
+
+**Não substitui o build do CubeIDE**: `-fsyntax-only` não linka, então símbolo
+que falta só aparece lá.
+
+Duas armadilhas que custaram tempo e estão resolvidas dentro do script:
+
+- `-DMCU=stm32h7xx` não é enfeite. `commons.hpp` monta o include da HAL com
+  `HAL_PATH(TARGET(MCU))`; sem valor, `-DMCU` vira `1` e ele procura `1_hal.h`.
+- O caminho do toolchain tem a versão embutida e **muda a cada atualização do
+  CubeIDE**. Se o script disser que não achou, é só esse caminho.
+
+Estado em 09/08/2026: **sem erros**. Restam dois avisos de variável não usada
+(`rtc.c`, `BQ27441.cpp`), ambos anteriores a este trabalho.
+
+O projeto no CubeIDE descobre fontes por pasta (`Core`, `Drivers`), sem
+exclusões por arquivo — então arquivo novo entra sozinho e arquivo apagado não
+deixa referência pendurada. Foi conferido no `.cproject` depois da remoção das
+telas do capnógrafo.
+
 ### Teste de navegação
 
 ```bash

@@ -44,7 +44,12 @@
 
 #define TREND_POINTS  60
 #define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
-#define BAND_H        76   /**< Faixa de qualidade da medida, sob os graficos. */
+/* 70 e nao 76. Os seis pixels vao para os graficos, que sao flex-grow e
+ * crescem sozinhos. Nao sai de graca: o rotulo do arco ficava em y=60 com
+ * fonte de 16px, ou seja exigia os 76 — baixar a faixa sem mexer nele cortava
+ * "VO2" e "VCO2" pela metade. O arco encolheu de 56 para 50 e os dois rotulos
+ * subiram junto. */
+#define BAND_H        70   /**< Faixa de qualidade da medida, sob os graficos. */
 
 /** Janela da variabilidade: 30 amostras a 500 ms. Curta demais e o coeficiente
  *  oscila com qualquer respiracao fora do padrao; longa demais e ele demora a
@@ -184,8 +189,8 @@ static void buildCell(metricCell_t * c, lv_obj_t * parent,
 static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_coord_t x)
 {
     v->arc = lv_arc_create(parent);
-    lv_obj_set_size(v->arc, 56, 56);
-    lv_obj_set_pos(v->arc, x, 4);
+    lv_obj_set_size(v->arc, 50, 50);
+    lv_obj_set_pos(v->arc, x + 3, 2);
     lv_arc_set_rotation(v->arc, 135);
     lv_arc_set_bg_angles(v->arc, 0, 270);
     lv_arc_set_range(v->arc, 0, 20);   /* acima de 20% a leitura ja nao importa */
@@ -205,7 +210,7 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
      * ficam ambos no meio, sem recalcular posicao a cada atualizacao. */
     lv_obj_set_width(v->lb_value, 56);
     lv_obj_set_style_text_align(v->lb_value, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(v->lb_value, x, 24);
+    lv_obj_set_pos(v->lb_value, x, 20);
 
     v->lb_name = lv_label_create(parent);
     lv_label_set_text(v->lb_name, name);
@@ -213,7 +218,7 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
     lv_obj_set_style_text_color(v->lb_name, COL_TEXT_TER, 0);
     lv_obj_set_width(v->lb_name, 56);
     lv_obj_set_style_text_align(v->lb_name, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(v->lb_name, x, 60);
+    lv_obj_set_pos(v->lb_name, x, 54);
 }
 
 /* ----- acoes do rodape -----
@@ -321,7 +326,13 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
     lv_chart_set_point_count(ch, TREND_POINTS);
     lv_chart_set_range(ch, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
     lv_chart_set_update_mode(ch, LV_CHART_UPDATE_MODE_SHIFT);
-    lv_chart_set_div_line_count(ch, 4, 6);
+    /* 5 e nao 4, para casar com a escala.
+     *
+     * O LVGL espaca as linhas em h*i/(hdiv-1) e o lv_scale espaca os tracos em
+     * i/(ticks-1). Com hdiv=4 e 5 tracos, a grade caia em 0/33/67/100% e os
+     * rotulos em 0/50/100% — so as pontas coincidiam, e o valor do meio ficava
+     * flutuando entre duas linhas. Com hdiv=5 cada traco tem a sua linha. */
+    lv_chart_set_div_line_count(ch, 5, 6);
 
     lv_obj_set_style_bg_color(ch, COL_BG_SURFACE, 0);
     lv_obj_set_style_border_color(ch, COL_BORDER, 0);

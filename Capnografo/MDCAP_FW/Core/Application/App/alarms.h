@@ -31,6 +31,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "app.h"
+
 /**
  * Prioridades da norma. A ordem numerica importa: o codigo compara com > para
  * achar a condicao mais grave em curso.
@@ -58,6 +60,31 @@ typedef enum {
  *  o operador cala o som para conversar ou intervir, e o equipamento cobra de
  *  volta sem depender de ele lembrar. */
 #define ALARM_SILENCE_MS  120000u
+
+/**
+ * Limite de partida sugerido para uma variavel.
+ *
+ * Mora aqui, e nao na tela, porque quem precisa deles primeiro e o
+ * resetSettings(): DEFAULT_MAX_THRESHOLD e 120, que vem do capnografo e nao
+ * significa nada em mL/min — um maximo de 120 para VO2 dispararia alarme com
+ * qualquer paciente vivo. A tela le a mesma tabela, entao ha uma fonte so.
+ *
+ * **Nao sao limiares clinicos validados.** Derivam das faixas de
+ * plausibilidade fisiologica que o codigo ja usa, e existem para o sistema
+ * poder ser exercitado antes da planilha de ERU chegar.
+ */
+typedef struct {
+    sensor_t var;
+    int16_t  min;
+    int16_t  max;
+} alarmSuggestion_t;
+
+/** @param n recebe quantas entradas ha. */
+const alarmSuggestion_t * alarmsSuggestions(uint32_t * n);
+
+/** Escreve os sugeridos em mdcap.settings.Alarms[].
+ *  @param enable liga os limites; false so preenche os valores. */
+void alarmsApplySuggestions(bool enable);
 
 void alarmsInit(void);
 

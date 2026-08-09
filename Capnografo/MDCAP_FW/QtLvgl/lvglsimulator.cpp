@@ -24,6 +24,8 @@
 #include <gui/calSettings.h>
 #include <gui/calCharts.h>
 #include <gui/calService.h>
+#include <gui/calAlarms.h>
+#include <alarms.h>
 #include <examFlow.h>
 #include <alarms.h>
 #include <audio.h>
@@ -102,6 +104,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
      * com o estilo do capnografo. */
     {"11-alarme-ativo",            loadAlarmDemo},
     {"12-servico",                 loadCalServiceScreen},
+    {"13-limites-alarme",          loadCalAlarmsScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -130,6 +133,7 @@ static const char * visiblePage()
         {"ajustes",     wd_calSettingsPage},
         {"graficos",    wd_calChartsPage},
         {"servico",     wd_calServicePage},
+        {"limites",     wd_calAlarmsPage},
         {"gerais",      wd_general},
     };
     for(size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); i++)
@@ -378,6 +382,44 @@ static void runNavTest()
     /* Zerar contadores nao pode esquecer onde a sequencia estava. */
     sensorsResetStats();
     navCheck("zerar contadores zera os quadros", sensorsFrameCount() == 0);
+
+    /* --- limites de alarme (FW03) --- */
+    loadCalSettingsScreen();
+    loadCalAlarmsScreen();             navExpect("ajustes > limites", "limites");
+    guiBack();                         navExpect("limites > voltar", "ajustes");
+
+    /* O padrao de fabrica nao pode deixar limiar do capnografo em variavel de
+     * calorimetria: DEFAULT_MAX_THRESHOLD e 120, e um maximo de 120 mL/min
+     * para VO2 dispararia alarme com qualquer paciente vivo. */
+    resetSettings();
+    navCheck("fabrica nao habilita alarme de calorimetria",
+             !mdcap.settings.Alarms[VO2].maxEnable &&
+             !mdcap.settings.Alarms[REE].maxEnable);
+    navCheck("fabrica deixa VO2 com maximo plausivel",
+             mdcap.settings.Alarms[VO2].max > 200);
+    navCheck("fabrica deixa REE com maximo plausivel",
+             mdcap.settings.Alarms[REE].max > 1000);
+
+    /* Uma fonte so para os sugeridos: a tela e o resetSettings tem de
+     * concordar, senao "Carregar sugeridos" mudaria o que a fabrica pos. */
+    int16_t vo2maxFabrica = mdcap.settings.Alarms[VO2].max;
+    calAlarmsLoadSuggested();
+    navCheck("sugeridos batem com os de fabrica",
+             mdcap.settings.Alarms[VO2].max == vo2maxFabrica);
+    navCheck("carregar sugeridos habilita", mdcap.settings.Alarms[VO2].maxEnable);
+
+    /* Limite habilitado e valor fora da faixa disparam de verdade. */
+    mdcap.settings.Alarms[VO2].min = 900;
+    mdcap.settings.Alarms[VO2].minEnable = true;
+    mdcap.sensorData.VO2 = 250.0f;
+    alarmsTick(100);
+    navCheck("valor abaixo do minimo dispara", alarmsHighest() != ALARM_PRIO_NONE);
+
+    mdcap.settings.Alarms[VO2].min = 100;
+    alarmsTick(100);
+    navCheck("valor dentro da faixa nao dispara", alarmsHighest() == ALARM_PRIO_NONE);
+
+    resetSettings();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

@@ -11,6 +11,7 @@
  */
 
 #include "app.h"
+#include "alarms.h"
 
 void resetSettings(void)
 {
@@ -48,4 +49,11 @@ void resetSettings(void)
     mdcap.settings.sensorCO2.CO2Tend    = DEFAULT_CO2_TEND;
     mdcap.settings.sensorCO2.frRange    = DEFAULT_FR_RANGE;
     mdcap.settings.sensorCO2.chartSpeed = DEFAULT_CO2_CHART_SPEED;
+
+    /* Por cima do laco acima, que deu 0 e 120 a TODAS as variaveis. Em
+     * kcal/dia e mL/min esses numeros nao significam nada — um maximo de 120
+     * para VO2 dispararia alarme com qualquer paciente vivo. Os limites de
+     * calorimetria continuam desabilitados, mas ja com valor plausivel para
+     * quando forem ligados. */
+    alarmsApplySuggestions(false);
 }

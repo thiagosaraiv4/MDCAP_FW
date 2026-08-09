@@ -57,6 +57,42 @@ static const struct {
         "Calibracao vencida - recalibre antes do exame" },
 };
 
+/* Valores de partida. Mesmas variaveis do physRule, pela mesma razao: oferecer
+ * limite para o que o motor nao vigia seria oferecer um ajuste que nao faz
+ * nada.
+ *
+ * O teto de 60% na FiO2 tem motivo tecnico alem do clinico: acima disso a
+ * calorimetria indireta perde confiabilidade, porque a transformacao de
+ * Haldane amplifica o erro quando a fracao de O2 e alta. */
+static const alarmSuggestion_t suggestion[] = {
+    { FiO2,  18,   60 },
+    { VO2,  100,  500 },
+    { VCO2,  80,  450 },
+    { REE,  800, 3000 },
+    { RQ,    65,  130 },   /* centesimos: 0,65 a 1,30 */
+    { FR,     8,   35 },
+};
+#define SUGGESTION_N (sizeof(suggestion) / sizeof(suggestion[0]))
+
+const alarmSuggestion_t * alarmsSuggestions(uint32_t * n)
+{
+    if(n) *n = SUGGESTION_N;
+    return suggestion;
+}
+
+void alarmsApplySuggestions(bool enable)
+{
+    for(uint32_t i = 0; i < SUGGESTION_N; i++) {
+        sensor_t v = suggestion[i].var;
+        mdcap.settings.Alarms[v].min = suggestion[i].min;
+        mdcap.settings.Alarms[v].max = suggestion[i].max;
+        if(enable) {
+            mdcap.settings.Alarms[v].minEnable = true;
+            mdcap.settings.Alarms[v].maxEnable = true;
+        }
+    }
+}
+
 /* ---------------------------------------------------------------------------
  * Estado
  * ------------------------------------------------------------------------- */

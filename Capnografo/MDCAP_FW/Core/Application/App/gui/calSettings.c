@@ -11,6 +11,7 @@
 #include "calorimeter.h"
 #include "calHome.h"
 #include "calService.h"
+#include "calAlarms.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -97,6 +98,12 @@ static void volumeEvent(lv_event_t * e)
     int32_t v = lv_slider_get_value(sl_volume);
     mdcap.settings.general.volume = (uint8_t)v;
     lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", (int)v);
+}
+
+static void alarmsEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalAlarmsScreen();
 }
 
 static void serviceEvent(lv_event_t * e)
@@ -189,6 +196,21 @@ void calSettingsInit(void)
     lv_obj_set_style_text_font(lbdt, &lv_font_tt_20, 0);
     lv_obj_center(lbdt);
     lv_obj_add_event_cb(bt_dt, dateTimeEvent, LV_EVENT_CLICKED, NULL);
+
+    /* Limites de alarme entram aqui, na coluna do que muda o exame: e ajuste
+     * por paciente, nao manutencao do aparelho. */
+    lv_obj_t * bt_alm = lv_button_create(wd_calSettingsPage);
+    lv_obj_set_size(bt_alm, 300, TOUCH_MIN);
+    lv_obj_set_pos(bt_alm, 24, 280);
+    lv_obj_set_style_radius(bt_alm, 6, 0);
+    lv_obj_set_style_bg_color(bt_alm, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_alm, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_alm, 1, 0);
+    lv_obj_t * lbalm = lv_label_create(bt_alm);
+    lv_label_set_text(lbalm, "Limites de alarme");
+    lv_obj_set_style_text_font(lbalm, &lv_font_tt_20, 0);
+    lv_obj_center(lbalm);
+    lv_obj_add_event_cb(bt_alm, alarmsEvent, LV_EVENT_CLICKED, NULL);
 
     /* Servico entra pelos ajustes e nao pela tela inicial: quem procura
      * diagnostico de enlace e o tecnico chamado, nao quem vai medir um

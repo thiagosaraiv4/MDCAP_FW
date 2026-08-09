@@ -306,7 +306,7 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 | SW06 telas de serviço | ✅ | — |
 | FW01 integrar telas | ✅ | — |
 | FW02 sistema de energia | 🟡 herdado | **bloqueado**: depende dos CIs da placa nova |
-| FW03 alarmes normatizados | 🟡 motor pronto | limiares (planilha ERU) e tela de ajuste de limites |
+| FW03 alarmes normatizados | ✅ | só faltam os **valores** da planilha de ERU |
 | FW04 armazenamento de exames | ✅ | — |
 | FW05 exportação CSV via USB | ✅ | validar em pendrive real (FatFS) |
 | FW06 comunicação com sensores | 🟡 camada pronta | falta só o parser RS-232 (depende do protocolo do MAG4) |
@@ -332,8 +332,27 @@ STM32 aciona um DAC**, e a norma pede pulso com frequência definida — além d
 que o ajuste de volume que já existe na tela é impossível de honrar com onda
 quadrada liga/desliga. Falta o backend do dispositivo (DAC + DMA).
 
-**Falta**: os limiares (vêm de `mdcap.settings.Alarms[]`, hoje desabilitados por
-padrão, esperando a planilha) e uma tela para ajustá-los.
+Os limites se ajustam em `gui/calAlarms.c` — mínimo e máximo por variável, com
+liga/desliga independente, e um botão que carrega valores de partida.
+
+**Os sugeridos não são limiares clínicos validados**, e a tela diz isso em
+âmbar. Derivam das faixas de plausibilidade fisiológica que o código já usa;
+existem para o sistema poder ser exercitado antes da planilha. Quem define os
+valores de verdade é a equipe clínica — **é só isso que falta no FW03**.
+
+Duas armadilhas resolvidas por baixo:
+
+- **`resetSettings()` dava 0 e 120 a todas as variáveis**, incluindo as de
+  calorimetria. Em mL/min isso é absurdo: um máximo de 120 para VO2 dispararia
+  alarme com qualquer paciente vivo. Agora a fábrica já grava valores
+  plausíveis, ainda desabilitados.
+- **Mínimo e máximo não podem se cruzar.** Cruzados, toda leitura fica fora de
+  faixa e o alarme não para — e o operador desligaria o alarme para calar, que
+  é exatamente o que a norma quer evitar.
+
+A tabela de sugestões mora em `App/alarms.c` e não na tela, para que o padrão
+de fábrica e o botão "Carregar sugeridos" não possam discordar. Há um caso de
+teste que confere isso.
 
 **3. Relatório de SW e FW.** É entregável e ainda não foi começado. Boa parte
 do conteúdo já está escrita nos comentários do código e neste arquivo, mas

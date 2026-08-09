@@ -27,6 +27,7 @@
 #include <gui/calAlarms.h>
 #include <gui/splash.h>
 #include <alarms.h>
+#include <i18n.h>
 #include <examFlow.h>
 #include <alarms.h>
 #include <audio.h>
@@ -554,6 +555,41 @@ static void runNavTest()
     navCheck("data valida chega ao modelo",
              mdcap.patient.dateOfBirth[0] == '0');
     navCheck("cadastro completo passa de primeira", !visiblePageIs("paciente"));
+
+    /* --- idiomas ---
+     *
+     * O seletor mudava so a propria tela de ajustes gerais: a cascata de
+     * traducao era uma lista escrita a mao e nenhuma tela criada depois foi
+     * acrescentada a ela. */
+    mdcap.settings.general.idiom = PORTUGUESE;
+    i18nRetranslateAll();
+    navCheck("portugues", strcmp(TXT(STR_NEW_EXAM), "Novo exame") == 0);
+
+    mdcap.settings.general.idiom = ENGLISH;
+    i18nRetranslateAll();
+    navCheck("ingles muda o texto", strcmp(TXT(STR_NEW_EXAM), "New exam") == 0);
+
+    mdcap.settings.general.idiom = SPANISH;
+    i18nRetranslateAll();
+    navCheck("espanhol muda o texto", strcmp(TXT(STR_NEW_EXAM), "Nuevo examen") == 0);
+
+    /* Coluna vazia vira rotulo invisivel, que parece defeito de desenho em vez
+     * de traducao faltando. */
+    {
+        int vazias = 0;
+        for(int lang = 0; lang < __NUM_LANG__; lang++) {
+            mdcap.settings.general.idiom = (systemLang_t)lang;
+            for(int id = 0; id < STR_COUNT; id++) {
+                if(id == STR_YES_NO_PLACEHOLDER) continue;
+                const char * t = TXT((strId_t)id);
+                if(!t || !t[0]) vazias++;
+            }
+        }
+        navCheck("nenhuma entrada da tabela esta vazia", vazias == 0);
+    }
+
+    mdcap.settings.general.idiom = PORTUGUESE;
+    i18nRetranslateAll();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

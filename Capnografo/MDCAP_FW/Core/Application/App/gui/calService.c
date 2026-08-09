@@ -27,6 +27,7 @@
 #include "sensors.h"
 #include "audio.h"
 #include "testFlow.h"
+#include "i18n.h"
 
 #include <time.h>
 
@@ -52,6 +53,24 @@ static uint32_t     bootEpoch;
 
 /* Confirmacao do reset */
 static lv_obj_t * wd_confirm;
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_pLink;
+static lv_obj_t * lb_pId;
+static lv_obj_t * lb_pMaint;
+static lv_obj_t * lb_rState;
+static lv_obj_t * lb_rFrames;
+static lv_obj_t * lb_rLost;
+static lv_obj_t * lb_rSince;
+static lv_obj_t * lb_rFw;
+static lv_obj_t * lb_rUp;
+static lv_obj_t * lb_rCal;
+static lv_obj_t * lb_btTest;
+static lv_obj_t * lb_btZero;
+static lv_obj_t * lb_btBack;
+static lv_obj_t * lb_btReset;
+static lv_obj_t * lb_cText;
+static lv_obj_t * lb_btCancel;
+static lv_obj_t * lb_btRestore;
 
 #define COL_L   24
 #define COL_R   412
@@ -61,7 +80,8 @@ static lv_obj_t * wd_confirm;
  * Construcao
  * ------------------------------------------------------------------------- */
 
-static lv_obj_t * panel(lv_coord_t x, lv_coord_t y, lv_coord_t h, const char * title)
+static lv_obj_t * panel(lv_coord_t x, lv_coord_t y, lv_coord_t h,
+                        lv_obj_t ** outTitle)
 {
     lv_obj_t * p = lv_obj_create(wd_calServicePage);
     lv_obj_set_size(p, PANEL_W, h);
@@ -74,18 +94,17 @@ static lv_obj_t * panel(lv_coord_t x, lv_coord_t y, lv_coord_t h, const char * t
     lv_obj_set_style_pad_all(p, 12, 0);
 
     lv_obj_t * t = lv_label_create(p);
-    lv_label_set_text(t, title);
     lv_obj_set_style_text_font(t, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(t, COL_TEXT_SEC, 0);
     lv_obj_align(t, LV_ALIGN_TOP_LEFT, 0, 0);
+    if(outTitle) *outTitle = t;
     return p;
 }
 
 /** Linha "rotulo .... valor". O valor volta para ser atualizado. */
-static lv_obj_t * row(lv_obj_t * parent, const char * label, lv_coord_t y)
+static lv_obj_t * row(lv_obj_t * parent, lv_coord_t y, lv_obj_t ** outLabel)
 {
     lv_obj_t * l = lv_label_create(parent);
-    lv_label_set_text(l, label);
     lv_obj_set_style_text_font(l, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(l, COL_TEXT_TER, 0);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 0, y);
@@ -95,6 +114,7 @@ static lv_obj_t * row(lv_obj_t * parent, const char * label, lv_coord_t y)
     lv_obj_set_style_text_font(v, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(v, COL_TEXT, 0);
     lv_obj_align(v, LV_ALIGN_TOP_RIGHT, 0, y - 2);
+    if(outLabel) *outLabel = l;
     return v;
 }
 
@@ -149,7 +169,7 @@ static void testTick(lv_timer_t * t)
         audioPulseOff();
         if(++testPulse >= 3) {
             lv_timer_pause(testTimer);
-            lv_label_set_text(lb_testState, "Ouviu os tres bipes?");
+            lv_label_set_text(lb_testState, TXT(STR_HEARD_THREE));
             lv_obj_set_style_text_color(lb_testState, COL_TEXT_SEC, 0);
         }
     }
@@ -159,7 +179,7 @@ static void testEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     testPulse = 0;
-    lv_label_set_text(lb_testState, "Tocando...");
+    lv_label_set_text(lb_testState, TXT(STR_PLAYING));
     lv_obj_set_style_text_color(lb_testState, COL_ACCENT, 0);
     lv_timer_reset(testTimer);
     lv_timer_resume(testTimer);
@@ -211,7 +231,7 @@ static void refresh(lv_timer_t * t)
     LV_UNUSED(t);
 
     bool up = sensorsLinkUp();
-    lv_label_set_text(lb_linkState, up ? "Conectado" : "Sem comunicacao");
+    lv_label_set_text(lb_linkState, TXT(up ? STR_LINK_UP : STR_LINK_DOWN));
     lv_obj_set_style_text_color(lb_linkState, up ? COL_OK : COL_ALARM, 0);
 
     lv_label_set_text_fmt(lb_frames, "%u", (unsigned)sensorsFrameCount());
@@ -230,7 +250,7 @@ static void refresh(lv_timer_t * t)
 
     uint32_t cal = calibrationLastEpoch();
     if(cal == 0) {
-        lv_label_set_text(lb_calib, "sem registro");
+        lv_label_set_text(lb_calib, TXT(STR_NO_RECORD));
         lv_obj_set_style_text_color(lb_calib, COL_TEXT_TER, 0);
     }
     else {
@@ -243,7 +263,7 @@ static void refresh(lv_timer_t * t)
 #endif
         lv_label_set_text_fmt(lb_calib, "%02d/%02d %02d:%02d  %s",
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_hour, tmv.tm_min,
-                              calibrationLastPassed() ? "OK" : "falhou");
+                              calibrationLastPassed() ? TXT(STR_CAL_OK) : TXT(STR_CAL_FAIL));
         lv_obj_set_style_text_color(lb_calib,
                                     calibrationLastPassed() ? COL_OK : COL_ALARM, 0);
     }
@@ -267,45 +287,43 @@ void calServiceInit(void)
     lv_obj_set_style_pad_all(wd_calServicePage, 0, 0);
     lv_obj_add_flag(wd_calServicePage, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * title = lv_label_create(wd_calServicePage);
-    lv_label_set_text(title, "Servico");
-    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
-    lv_obj_set_style_text_color(title, COL_TEXT, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 12);
+    lb_title = lv_label_create(wd_calServicePage);
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 12);
 
     /* ----- enlace de sensores: primeiro, e o que se vem investigar ----- */
-    lv_obj_t * pLink = panel(COL_L, 52, 168, "Enlace com os sensores");
-    lb_linkState = row(pLink, "Estado",             34);
-    lb_frames    = row(pLink, "Quadros recebidos",  66);
-    lb_lost      = row(pLink, "Quadros perdidos",   98);
-    lb_silence   = row(pLink, "Desde o ultimo",    130);
+    lv_obj_t * pLink = panel(COL_L, 52, 168, &lb_pLink);
+    lb_linkState = row(pLink, 34, &lb_rState);
+    lb_frames    = row(pLink, 66, &lb_rFrames);
+    lb_lost      = row(pLink, 98, &lb_rLost);
+    lb_silence   = row(pLink, 130, &lb_rSince);
 
     /* ----- identificacao ----- */
-    lv_obj_t * pId = panel(COL_R, 52, 168, "Identificacao");
+    lv_obj_t * pId = panel(COL_R, 52, 168, &lb_pId);
     lv_obj_t * v;
-    v = row(pId, "Firmware", 34);
+    v = row(pId, 34, &lb_rFw);
     lv_label_set_text(v, MDCAP_FW_VERSION);
-    v = row(pId, "LVGL", 66);
+    v = row(pId, 66, NULL);
     lv_label_set_text_fmt(v, "%d.%d.%d", LVGL_VERSION_MAJOR,
                           LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
-    lb_uptime = row(pId, "Tempo ligado", 98);
-    lb_calib  = row(pId, "Ultima calibracao", 130);
+    lb_uptime = row(pId, 98, &lb_rUp);
+    lb_calib  = row(pId, 130, &lb_rCal);
 
     /* ----- manutencao ----- */
-    lv_obj_t * pMaint = panel(COL_L, 232, 108, "Manutencao");
+    lv_obj_t * pMaint = panel(COL_L, 232, 108, &lb_pMaint);
     lb_testState = lv_label_create(pMaint);
-    lv_label_set_text(lb_testState, "Confirme que o alarme e audivel.");
     lv_obj_set_style_text_font(lb_testState, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_testState, COL_TEXT_TER, 0);
     lv_obj_align(lb_testState, LV_ALIGN_TOP_LEFT, 0, 34);
 
-    button(pMaint, "Testar alarme", 0, 56, 180, COL_BORDER, COL_TEXT, testEvent);
-    button(pMaint, "Zerar contadores", 188, 56, 152, COL_BORDER, COL_TEXT, resetStatsEvent);
+    lb_btTest = lv_obj_get_child(button(pMaint, "", 0, 56, 180, COL_BORDER, COL_TEXT, testEvent), 0);
+    lb_btZero = lv_obj_get_child(button(pMaint, "", 188, 56, 152, COL_BORDER, COL_TEXT, resetStatsEvent), 0);
 
     /* ----- rodape ----- */
-    button(wd_calServicePage, "Voltar", 24, SCR_H - 68, 160, COL_BORDER, COL_TEXT, backEvent);
-    button(wd_calServicePage, "Restaurar padrao de fabrica", COL_R,
-           SCR_H - 68, 364, COL_ALARM, COL_ALARM, askResetEvent);
+    lb_btBack = lv_obj_get_child(button(wd_calServicePage, "", 24, SCR_H - 68, 160, COL_BORDER, COL_TEXT, backEvent), 0);
+    lb_btReset = lv_obj_get_child(button(wd_calServicePage, "", COL_R,
+           SCR_H - 68, 364, COL_ALARM, COL_ALARM, askResetEvent), 0);
 
     /* ----- dialogo de confirmacao ----- */
     wd_confirm = lv_obj_create(wd_calServicePage);
@@ -319,30 +337,52 @@ void calServiceInit(void)
     lv_obj_set_style_pad_all(wd_confirm, 16, 0);
     lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * ct = lv_label_create(wd_confirm);
+    lb_cText = lv_label_create(wd_confirm);
     /* Diz o que se perde, e nao "tem certeza?". A pergunta generica nao ajuda
      * quem nao sabe o que o botao faz. */
-    lv_label_set_text(ct, "Restaurar padrao de fabrica?\n\n"
-                          "Os limiares de alarme ajustados para este paciente\n"
-                          "voltam ao padrao. Os exames gravados nao sao apagados.");
-    lv_obj_set_style_text_font(ct, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(ct, COL_TEXT, 0);
-    lv_obj_align(ct, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_style_text_font(lb_cText, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_cText, COL_TEXT, 0);
+    lv_obj_align(lb_cText, LV_ALIGN_TOP_LEFT, 0, 0);
 
-    button(wd_confirm, "Cancelar", 0, 84, 180, COL_BORDER, COL_TEXT, confirmCloseEvent);
-    button(wd_confirm, "Restaurar", 240, 84, 180, COL_ALARM, COL_ALARM, confirmResetEvent);
+    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);
+    lb_btRestore = lv_obj_get_child(button(wd_confirm, "", 240, 84, 180, COL_ALARM, COL_ALARM, confirmResetEvent), 0);
 
     testTimer = lv_timer_create(testTick, 180, NULL);
     lv_timer_pause(testTimer);
 
     refreshTimer = lv_timer_create(refresh, 500, NULL);
     lv_timer_pause(refreshTimer);
+
+    calServiceTranslateWidgets();
+}
+
+void calServiceTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title,  TXT(STR_SERVICE_TITLE));
+    lv_label_set_text(lb_pLink,  TXT(STR_LINK));
+    lv_label_set_text(lb_pId,    TXT(STR_IDENT));
+    lv_label_set_text(lb_pMaint, TXT(STR_MAINT));
+    lv_label_set_text(lb_rState,  TXT(STR_LINK_STATE));
+    lv_label_set_text(lb_rFrames, TXT(STR_FRAMES_RX));
+    lv_label_set_text(lb_rLost,   TXT(STR_FRAMES_LOST));
+    lv_label_set_text(lb_rSince,  TXT(STR_SINCE_LAST));
+    lv_label_set_text(lb_rFw,     TXT(STR_FIRMWARE));
+    lv_label_set_text(lb_rUp,     TXT(STR_UPTIME));
+    lv_label_set_text(lb_rCal,    TXT(STR_LAST_CALIB));
+    lv_label_set_text(lb_btTest,    TXT(STR_TEST_ALARM));
+    lv_label_set_text(lb_btZero,    TXT(STR_RESET_COUNTERS));
+    lv_label_set_text(lb_btBack,    TXT(STR_BACK));
+    lv_label_set_text(lb_btReset,   TXT(STR_FACTORY_RESET));
+    lv_label_set_text(lb_btCancel,  TXT(STR_CANCEL));
+    lv_label_set_text(lb_btRestore, TXT(STR_RESTORE));
+    lv_label_set_text(lb_cText,     TXT(STR_FACTORY_CONFIRM));
+    lv_label_set_text(lb_testState, TXT(STR_ALARM_AUDIBLE_Q));
 }
 
 void loadCalServiceScreen(void)
 {
     lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(lb_testState, "Confirme que o alarme e audivel.");
+    lv_label_set_text(lb_testState, TXT(STR_ALARM_AUDIBLE_Q));
     lv_obj_set_style_text_color(lb_testState, COL_TEXT_TER, 0);
 
     refresh(NULL);

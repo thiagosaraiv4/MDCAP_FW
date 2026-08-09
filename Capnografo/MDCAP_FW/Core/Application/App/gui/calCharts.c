@@ -23,6 +23,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "calorimeter.h"
+#include "i18n.h"
 
 lv_obj_t * wd_calChartsPage;
 
@@ -42,6 +43,7 @@ static bigChart_t metab;   /* RQ  / EE   */
 
 static lv_obj_t * tileview;
 static lv_obj_t * lb_title;
+static lv_obj_t * lb_back;
 static lv_obj_t * dot[CAL_CHART_COUNT];
 static lv_timer_t * mirrorTimer;
 
@@ -155,7 +157,10 @@ static void refreshDots(void)
     for(uint32_t i = 0; i < CAL_CHART_COUNT; i++)
         lv_obj_set_style_bg_color(dot[i], i == idx ? COL_ACCENT : COL_BORDER, 0);
 
-    lv_label_set_text(lb_title, idx == 0 ? "VO2 e VCO2" : "RQ e gasto energetico");
+    /* "VO2 e VCO2" nao entra na tabela: sao nomes de parametro, iguais em
+     * qualquer idioma. So o titulo do segundo grafico tem prosa. */
+    if(idx == 0) lv_label_set_text(lb_title, "VO2 / VCO2");
+    else         lv_label_set_text_fmt(lb_title, "RQ / %s", TXT(STR_INFO_ENERGY));
 }
 
 static void tileEvent(lv_event_t * e)
@@ -200,10 +205,9 @@ void calChartsInit(void)
     lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_back, 1, 0);
-    lv_obj_t * lbb = lv_label_create(bt_back);
-    lv_label_set_text(lbb, "Voltar");
-    lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
-    lv_obj_center(lbb);
+    lb_back = lv_label_create(bt_back);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
     /* ----- tileview ----- */
@@ -267,7 +271,13 @@ void calChartsInit(void)
     mirrorTimer = lv_timer_create(mirrorTick, 500, NULL);
     lv_timer_pause(mirrorTimer);
 
-    refreshDots();
+    calChartsTranslateWidgets();
+}
+
+void calChartsTranslateWidgets(void)
+{
+    lv_label_set_text(lb_back, TXT(STR_BACK));
+    refreshDots();   /* o titulo depende de qual grafico esta visivel */
 }
 
 void loadCalChartsScreen(calChartTile_t tile)

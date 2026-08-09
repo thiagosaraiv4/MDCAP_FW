@@ -78,6 +78,7 @@ SOURCES += \
     ../Core/Application/App/alarms.c \
     ../Core/Application/App/audio.c \
     ../Core/Application/App/sensors.c \
+    ../Core/Application/App/i18n.c \
     ../Core/Application/App/examStore.c \
     ../Core/Application/App/examFlow.c \
     ../Core/Application/Commons/perf_measure.c

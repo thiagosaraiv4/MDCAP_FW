@@ -12,6 +12,7 @@
 #include "calHome.h"
 #include "calService.h"
 #include "calAlarms.h"
+#include "i18n.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -19,6 +20,16 @@ static lv_obj_t * dd_sample;
 static lv_obj_t * dd_average;
 static lv_obj_t * sl_bright;
 static lv_obj_t * sl_volume;
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_secSample;
+static lv_obj_t * lb_hint;
+static lv_obj_t * lb_secAvg;
+static lv_obj_t * lb_warn;
+static lv_obj_t * lb_secDate;
+static lv_obj_t * lb_btDate;
+static lv_obj_t * lb_btAlarms;
+static lv_obj_t * lb_btSvc;
+static lv_obj_t * lb_back;
 static lv_obj_t * lb_bright;
 static lv_obj_t * lb_volume;
 
@@ -89,7 +100,7 @@ static void brightEvent(lv_event_t * e)
     LV_UNUSED(e);
     int32_t v = lv_slider_get_value(sl_bright);
     mdcap.settings.general.backLigth = (uint8_t)v;
-    lv_label_set_text_fmt(lb_bright, "Brilho  %d%%", (int)v);
+    lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), (int)v);
 }
 
 static void volumeEvent(lv_event_t * e)
@@ -97,7 +108,7 @@ static void volumeEvent(lv_event_t * e)
     LV_UNUSED(e);
     int32_t v = lv_slider_get_value(sl_volume);
     mdcap.settings.general.volume = (uint8_t)v;
-    lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", (int)v);
+    lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME), (int)v);
 }
 
 static void alarmsEvent(lv_event_t * e)
@@ -140,27 +151,26 @@ void calSettingsInit(void)
     lv_obj_set_style_pad_all(wd_calSettingsPage, 0, 0);
     lv_obj_add_flag(wd_calSettingsPage, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * title = lv_label_create(wd_calSettingsPage);
-    lv_label_set_text(title, "Configuracoes");
-    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
-    lv_obj_set_style_text_color(title, COL_TEXT, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 14);
+    lb_title = lv_label_create(wd_calSettingsPage);
+    
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 14);
 
     /* ----- coluna esquerda: o que muda o exame ----- */
-    sectionLabel(wd_calSettingsPage, "Intervalo entre amostras", 24, 62);
+    lb_secSample = sectionLabel(wd_calSettingsPage, "", 24, 62);
     dd_sample = makeDropdown(wd_calSettingsPage, "10 s\n30 s\n60 s", 24, 86);
     lv_obj_add_event_cb(dd_sample, sampleEvent, LV_EVENT_VALUE_CHANGED, NULL);
 
-    lv_obj_t * hint = lv_label_create(wd_calSettingsPage);
-    lv_label_set_text(hint, "Define a resolucao da tendencia e o tamanho do exame.\n"
-                            "A 10 s, uma hora ocupa cerca de 8 KB.");
-    lv_obj_set_style_text_font(hint, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(hint, COL_TEXT_TER, 0);
-    lv_obj_set_width(hint, 320);
-    lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(hint, 24, 138);
+    lb_hint = lv_label_create(wd_calSettingsPage);
+    
+    lv_obj_set_style_text_font(lb_hint, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_hint, COL_TEXT_TER, 0);
+    lv_obj_set_width(lb_hint, 320);
+    lv_label_set_long_mode(lb_hint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(lb_hint, 24, 138);
 
-    sectionLabel(wd_calSettingsPage, "Intervalo de media", 24, 190);
+    lb_secAvg = sectionLabel(wd_calSettingsPage, "", 24, 190);
     dd_average = makeDropdown(wd_calSettingsPage, "1 min\n5 min\n10 min", 24, 214);
     lv_obj_add_event_cb(dd_average, averageEvent, LV_EVENT_VALUE_CHANGED, NULL);
 
@@ -177,13 +187,13 @@ void calSettingsInit(void)
      * configuracao contraria a IEC 60601-1-8. Silenciar temporariamente e
      * funcao do botao de alarme, com retorno automatico — nao de um ajuste
      * que fica esquecido. O minimo do slider e 10%. */
-    lv_obj_t * warn = lv_label_create(wd_calSettingsPage);
-    lv_label_set_text(warn, "O alarme nao pode ser silenciado por configuracao.");
-    lv_obj_set_style_text_font(warn, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(warn, COL_TEXT_TER, 0);
-    lv_obj_set_pos(warn, 420, 210);
+    lb_warn = lv_label_create(wd_calSettingsPage);
+    
+    lv_obj_set_style_text_font(lb_warn, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_warn, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_warn, 420, 210);
 
-    sectionLabel(wd_calSettingsPage, "Data, hora e idioma", 420, 250);
+    lb_secDate = sectionLabel(wd_calSettingsPage, "", 420, 250);
     lv_obj_t * bt_dt = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_dt, 300, TOUCH_MIN);
     lv_obj_set_pos(bt_dt, 420, 274);
@@ -191,10 +201,10 @@ void calSettingsInit(void)
     lv_obj_set_style_bg_color(bt_dt, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_dt, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_dt, 1, 0);
-    lv_obj_t * lbdt = lv_label_create(bt_dt);
-    lv_label_set_text(lbdt, "Abrir ajustes gerais");
-    lv_obj_set_style_text_font(lbdt, &lv_font_tt_20, 0);
-    lv_obj_center(lbdt);
+    lb_btDate = lv_label_create(bt_dt);
+    
+    lv_obj_set_style_text_font(lb_btDate, &lv_font_tt_20, 0);
+    lv_obj_center(lb_btDate);
     lv_obj_add_event_cb(bt_dt, dateTimeEvent, LV_EVENT_CLICKED, NULL);
 
     /* Limites de alarme entram aqui, na coluna do que muda o exame: e ajuste
@@ -206,10 +216,10 @@ void calSettingsInit(void)
     lv_obj_set_style_bg_color(bt_alm, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_alm, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_alm, 1, 0);
-    lv_obj_t * lbalm = lv_label_create(bt_alm);
-    lv_label_set_text(lbalm, "Limites de alarme");
-    lv_obj_set_style_text_font(lbalm, &lv_font_tt_20, 0);
-    lv_obj_center(lbalm);
+    lb_btAlarms = lv_label_create(bt_alm);
+    
+    lv_obj_set_style_text_font(lb_btAlarms, &lv_font_tt_20, 0);
+    lv_obj_center(lb_btAlarms);
     lv_obj_add_event_cb(bt_alm, alarmsEvent, LV_EVENT_CLICKED, NULL);
 
     /* Servico entra pelos ajustes e nao pela tela inicial: quem procura
@@ -222,10 +232,10 @@ void calSettingsInit(void)
     lv_obj_set_style_bg_color(bt_svc, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_svc, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_svc, 1, 0);
-    lv_obj_t * lbsvc = lv_label_create(bt_svc);
-    lv_label_set_text(lbsvc, "Servico e diagnostico");
-    lv_obj_set_style_text_font(lbsvc, &lv_font_tt_20, 0);
-    lv_obj_center(lbsvc);
+    lb_btSvc = lv_label_create(bt_svc);
+    
+    lv_obj_set_style_text_font(lb_btSvc, &lv_font_tt_20, 0);
+    lv_obj_center(lb_btSvc);
     lv_obj_add_event_cb(bt_svc, serviceEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_back = lv_button_create(wd_calSettingsPage);
@@ -235,11 +245,32 @@ void calSettingsInit(void)
     lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_back, 1, 0);
-    lv_obj_t * lbb = lv_label_create(bt_back);
-    lv_label_set_text(lbb, "Voltar");
-    lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
-    lv_obj_center(lbb);
+    lb_back = lv_label_create(bt_back);
+    
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
+
+    calSettingsTranslateWidgets();
+}
+
+void calSettingsTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title,     TXT(STR_SETTINGS_TITLE));
+    lv_label_set_text(lb_secSample, TXT(STR_SAMPLE_INTERVAL));
+    lv_label_set_text(lb_hint,      TXT(STR_SAMPLE_HINT));
+    lv_label_set_text(lb_secAvg,    TXT(STR_AVG_INTERVAL));
+    lv_label_set_text(lb_warn,      TXT(STR_ALARM_CANNOT_MUTE));
+    lv_label_set_text(lb_secDate,   TXT(STR_DATETIME_LANG));
+    lv_label_set_text(lb_btDate,    TXT(STR_OPEN_GENERAL));
+    lv_label_set_text(lb_btAlarms,  TXT(STR_ALARM_LIMITS));
+    lv_label_set_text(lb_btSvc,     TXT(STR_SERVICE_DIAG));
+    lv_label_set_text(lb_back,      TXT(STR_BACK));
+
+    lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS),
+                          mdcap.settings.general.backLigth);
+    lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME),
+                          mdcap.settings.general.volume);
 }
 
 void loadCalSettingsScreen(void)
@@ -257,8 +288,8 @@ void loadCalSettingsScreen(void)
 
     lv_slider_set_value(sl_bright, mdcap.settings.general.backLigth, LV_ANIM_OFF);
     lv_slider_set_value(sl_volume, mdcap.settings.general.volume, LV_ANIM_OFF);
-    lv_label_set_text_fmt(lb_bright, "Brilho  %d%%", mdcap.settings.general.backLigth);
-    lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", mdcap.settings.general.volume);
+    lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), mdcap.settings.general.backLigth);
+    lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME), mdcap.settings.general.volume);
 
     guiEnter(loadCalSettingsScreen);
     guiShowPage(wd_calSettingsPage);

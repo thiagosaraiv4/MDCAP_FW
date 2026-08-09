@@ -20,6 +20,7 @@ extern lv_obj_t * wd_examListPage;
 
 void examListInit(void);
 void loadExamListScreen(void);
+void examListTranslateWidgets(void);
 
 #ifdef __cplusplus
 }

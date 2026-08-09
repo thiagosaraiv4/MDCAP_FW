@@ -15,6 +15,7 @@ extern "C" {
 extern lv_obj_t * wd_calServicePage;
 
 void calServiceInit(void);
+void calServiceTranslateWidgets(void);
 void loadCalServiceScreen(void);
 
 #ifdef __cplusplus

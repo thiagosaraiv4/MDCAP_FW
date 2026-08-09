@@ -10,6 +10,7 @@
 #include "examStore.h"
 #include "calorimeter.h"
 #include "calHome.h"
+#include "i18n.h"
 
 #include <time.h>
 
@@ -34,6 +35,8 @@ static uint32_t   rowCount;
 static int        selected = -1;
 
 static lv_obj_t * wd_list;
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_back;
 static lv_obj_t * lb_status;
 static lv_obj_t * bt_export;
 static lv_obj_t * lb_export;
@@ -88,13 +91,13 @@ static void exportEvent(lv_event_t * e)
     if(examStoreExportCsv(rows[selected].id, path)) {
         /* Mostra so o nome do arquivo: o caminho completo do simulador nao
          * cabe na linha e nao diz nada ao operador. */
-        lv_label_set_text_fmt(lb_status, "Exportado: %s", path + 1);
+        lv_label_set_text_fmt(lb_status, "%s: %s", TXT(STR_EXPORTED), path + 1);
         lv_obj_set_style_text_color(lb_status, COL_OK, 0);
     }
     else {
         /* Mensagem diz o que fazer, nao so que falhou (regra de conteudo do
          * design system: alarmes e erros sao literais e acionaveis). */
-        lv_label_set_text(lb_status, "Falha ao exportar - verifique o pendrive");
+        lv_label_set_text(lb_status, TXT(STR_EXPORT_FAIL));
         lv_obj_set_style_text_color(lb_status, COL_ALARM, 0);
     }
 }
@@ -111,11 +114,10 @@ void examListInit(void)
     lv_obj_set_style_pad_all(wd_examListPage, 0, 0);
     lv_obj_add_flag(wd_examListPage, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * title = lv_label_create(wd_examListPage);
-    lv_label_set_text(title, "Exames salvos");
-    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
-    lv_obj_set_style_text_color(title, COL_TEXT, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 14);
+    lb_title = lv_label_create(wd_examListPage);
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 14);
 
     /* Container rolavel: as linhas eram posicionadas direto na pagina, entao a
      * setima em diante caia por baixo dos botoes ou fora da tela. */
@@ -164,10 +166,9 @@ void examListInit(void)
     lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_back, 1, 0);
-    lv_obj_t * lbb = lv_label_create(bt_back);
-    lv_label_set_text(lbb, "Voltar");
-    lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
-    lv_obj_center(lbb);
+    lb_back = lv_label_create(bt_back);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
     bt_export = lv_button_create(wd_examListPage);
@@ -175,12 +176,19 @@ void examListInit(void)
     lv_obj_align(bt_export, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lv_obj_set_style_radius(bt_export, 6, 0);
     lb_export = lv_label_create(bt_export);
-    lv_label_set_text(lb_export, "Exportar CSV");
     lv_obj_set_style_text_font(lb_export, &lv_font_tt_20, 0);
     lv_obj_center(lb_export);
     lv_obj_add_event_cb(bt_export, exportEvent, LV_EVENT_CLICKED, NULL);
 
+    examListTranslateWidgets();
     refreshSelection();
+}
+
+void examListTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title,  TXT(STR_EXAMS_TITLE));
+    lv_label_set_text(lb_back,   TXT(STR_BACK));
+    lv_label_set_text(lb_export, TXT(STR_EXPORT_CSV));
 }
 
 void loadExamListScreen(void)
@@ -202,17 +210,18 @@ void loadExamListScreen(void)
          * abrir o exame para saber. */
         uint32_t minutes = (rows[i].sampleCount * 10u) / 60u;
 
-        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %02d:%02d   %s   %s   %u min",
+        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %02d:%02d   %s   %s   %u %s",
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
                               tmv.tm_hour, tmv.tm_min,
-                              rows[i].patientName[0] ? rows[i].patientName : "sem identificacao",
-                              rows[i].testMode == 0 ? "Ventilador" : "Espontaneo",
-                              (unsigned)minutes);
+                              rows[i].patientName[0] ? rows[i].patientName
+                                                     : TXT(STR_UNIDENTIFIED),
+                              TXT(rows[i].testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),
+                              (unsigned)minutes, TXT(STR_MIN_SHORT));
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
 
     if(rowCount == 0) {
-        lv_label_set_text(lb_status, "Nenhum exame gravado ainda.");
+        lv_label_set_text(lb_status, TXT(STR_NO_EXAMS));
         lv_obj_set_style_text_color(lb_status, COL_TEXT_TER, 0);
     }
     else {

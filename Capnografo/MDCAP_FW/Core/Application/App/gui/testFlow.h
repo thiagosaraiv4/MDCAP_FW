@@ -30,6 +30,8 @@ extern lv_obj_t * wd_calibrationPage;
 
 void patientSetupInit(void);
 void loadPatientSetupScreen(void);
+void testFlowTranslateWidgets(void);
+void testFlowTranslateWidgets(void);
 
 void calibrationInit(void);
 void loadCalibrationScreen(void);

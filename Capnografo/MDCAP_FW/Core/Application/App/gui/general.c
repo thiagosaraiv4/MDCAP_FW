@@ -11,6 +11,7 @@
 
 #include "app.h"
 #include "guiNav.h"
+#include "i18n.h"
 #include "mdiTheme.h"
 #include "calHome.h"
 #include "calSettings.h"
@@ -388,12 +389,11 @@ void event_handler(lv_event_t *e)
             mdcap.settings.general.idiom = lv_dropdown_get_selected(cb_idiom);
 
             // Update widgets' text with new language
-            /* So as telas que ainda existem. As demais telas novas
-             * (calibracao, exames, ajustes) ainda tem texto fixo — estao na
-             * lista de dividas do ESTADO_DO_PROJETO.md. */
+            /* Uma chamada so. Antes eram tres escolhidas a mao, e as telas
+             * criadas depois nunca foram acrescentadas — por isso o idioma so
+             * mudava nesta tela. */
             generalTranslateWidgets();
-            calHomeTranslateWidgets();
-            calorimeterTranslateWidgets();
+            i18nRetranslateAll();
         }
     }
     else if (obj == cb_HourFormat)

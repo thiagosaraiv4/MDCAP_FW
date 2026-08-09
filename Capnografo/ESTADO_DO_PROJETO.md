@@ -125,6 +125,27 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
+### Idiomas
+
+`App/i18n.c` — tabela central indexada por identificador e idioma. Cada tela
+chama `TXT(ID)`; nenhuma guarda literal, então acrescentar um idioma é
+preencher uma coluna.
+
+O seletor **mudava só a própria tela de ajustes gerais**: a cascata de tradução
+era uma lista escrita à mão e nenhuma tela criada depois foi acrescentada a
+ela. Agora é uma chamada só, `i18nRetranslateAll()`.
+
+> ⚠️ **Inglês e espanhol precisam de revisão.** As frases clínicas foram
+> traduzidas por quem escreveu o código, não por falante nativo nem por
+> profissional da área. Antes de qualquer uso fora de bancada, precisam passar
+> por alguém que domine o idioma **e** o domínio.
+
+Não entram na tabela nomes de parâmetro e unidades — VO2, RQ, kcal/d, mL/min.
+São internacionais, e traduzi-los criaria divergência entre a tela e o CSV.
+
+**Pendente**: os rótulos de campo da tela de paciente (`makeField` não devolve
+o rótulo) e os do rodapé da monitoração. Estão em português fixo.
+
 ### Barra de status
 
 `app.cpp`. Era herança do capnógrafo — cinza `0x202020` fora da paleta e a

@@ -15,6 +15,7 @@ extern "C" {
 extern lv_obj_t * wd_calAlarmsPage;
 
 void calAlarmsInit(void);
+void calAlarmsTranslateWidgets(void);
 void loadCalAlarmsScreen(void);
 
 /**

@@ -1,0 +1,333 @@
+/**
+ * @file i18n.c
+ * @brief Tabela central de textos. Ver i18n.h para o porque e para a ressalva
+ *        sobre revisao do ingles e do espanhol.
+ */
+
+#include "i18n.h"
+
+#include "gui/calHome.h"
+#include "gui/calorimeter.h"
+#include "gui/calSettings.h"
+#include "gui/calAlarms.h"
+#include "gui/calService.h"
+#include "gui/calCharts.h"
+#include "gui/examList.h"
+#include "gui/testFlow.h"
+
+
+/* A ordem das colunas segue systemLang_t: PORTUGUESE, ENGLISH, SPANISH. */
+static const strLang_t str[STR_COUNT] = {
+    [STR_BACK]        = {"Voltar",   "Back",   "Volver"},
+    [STR_START]       = {"Iniciar",  "Start",  "Iniciar"},
+    [STR_CANCEL]      = {"Cancelar", "Cancel", "Cancelar"},
+    [STR_YES_NO_PLACEHOLDER] = {"", "", ""},
+
+    /* ----- tela inicial ----- */
+    [STR_SUBTITLE] = {"Calorimetro indireto de beira de leito",
+                      "Bedside indirect calorimeter",
+                      "Calorimetro indirecto de cabecera"},
+    [STR_NEW_EXAM] = {"Novo exame", "New exam", "Nuevo examen"},
+    [STR_NEW_EXAM_HINT] = {"Cadastro do paciente, calibracao e medida.",
+                           "Patient details, calibration and measurement.",
+                           "Datos del paciente, calibracion y medicion."},
+    [STR_EXAMS] = {"Exames", "Exams", "Examenes"},
+    [STR_EXAMS_HINT] = {"Consultar gravados e exportar CSV.",
+                        "Review saved exams and export CSV.",
+                        "Consultar guardados y exportar CSV."},
+    [STR_SETTINGS_CARD] = {"Ajustes", "Settings", "Ajustes"},
+    [STR_SETTINGS_HINT] = {"Intervalo de amostra, brilho e volume.",
+                           "Sample interval, brightness and volume.",
+                           "Intervalo de muestreo, brillo y volumen."},
+    [STR_READY] = {"Equipamento pronto", "Device ready", "Equipo listo"},
+    [STR_READY_HINT] = {"Nenhum exame em andamento.",
+                        "No exam in progress.",
+                        "Ningun examen en curso."},
+    [STR_EXAM_RUNNING] = {"Exame em andamento", "Exam in progress",
+                          "Examen en curso"},
+    [STR_EXAM_RUNNING_HINT] = {"Toque para voltar a monitoracao. A gravacao continua.",
+                               "Tap to return to monitoring. Recording continues.",
+                               "Toque para volver al monitoreo. La grabacion continua."},
+    [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
+                           "Prueba finalizada"},
+    [STR_RESUME_HINT] = {"Toque para voltar a monitoracao.",
+                         "Tap to return to monitoring.",
+                         "Toque para volver al monitoreo."},
+
+    /* ----- paciente e modo ----- */
+    [STR_PATIENT_TITLE] = {"Paciente e modo de teste", "Patient and test mode",
+                           "Paciente y modo de prueba"},
+    [STR_ID]     = {"Identificacao", "Identification", "Identificacion"},
+    [STR_DOB]    = {"Data de nascimento", "Date of birth", "Fecha de nacimiento"},
+    [STR_WEIGHT] = {"Peso (kg)", "Weight (kg)", "Peso (kg)"},
+    [STR_HEIGHT] = {"Altura (cm)", "Height (cm)", "Altura (cm)"},
+    [STR_SEX]    = {"Sexo", "Sex", "Sexo"},
+    [STR_SEX_UNKNOWN] = {"Nao informado", "Not informed", "No informado"},
+    [STR_SEX_MALE]    = {"Masculino", "Male", "Masculino"},
+    [STR_SEX_FEMALE]  = {"Feminino", "Female", "Femenino"},
+    [STR_TEST_MODE]   = {"Modo de teste", "Test mode", "Modo de prueba"},
+    [STR_MODE_VENT]   = {"Ventilador", "Ventilator", "Ventilador"},
+    [STR_MODE_SPONT]  = {"Espontaneo", "Spontaneous", "Espontaneo"},
+    [STR_MODE_HINT] = {"Ventilador: paciente sob ventilacao mecanica.\n"
+                       "Espontaneo: respiracao espontanea (canopy ou mascara).",
+                       "Ventilator: patient on mechanical ventilation.\n"
+                       "Spontaneous: spontaneous breathing (canopy or mask).",
+                       "Ventilador: paciente con ventilacion mecanica.\n"
+                       "Espontaneo: respiracion espontanea (canopy o mascarilla)."},
+    [STR_CONTINUE] = {"Continuar", "Continue", "Continuar"},
+    [STR_DOB_INVALID] = {"Data de nascimento invalida - use dd/mm/aaaa. Sera gravada em branco.",
+                         "Invalid date of birth - use dd/mm/yyyy. It will be saved blank.",
+                         "Fecha de nacimiento invalida - use dd/mm/aaaa. Se guardara en blanco."},
+    [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo nao ha predito de gasto energetico\n"
+                        "nem dose por quilo. A medida em si nao e afetada.",
+                        "Without weight, height, age or sex there is no predicted energy\n"
+                        "expenditure and no dose per kilogram. The measurement itself is\n"
+                        "unaffected.",
+                        "Sin peso, altura, edad o sexo no hay gasto energetico predicho\n"
+                        "ni dosis por kilogramo. La medicion en si no se ve afectada."},
+
+    /* ----- calibracao ----- */
+    [STR_CALIB_TITLE] = {"Calibracao e conexao", "Calibration and connection",
+                         "Calibracion y conexion"},
+    [STR_SENSOR_O2]   = {"Oxigenio (O2)", "Oxygen (O2)", "Oxigeno (O2)"},
+    [STR_SENSOR_CO2]  = {"Gas carbonico (CO2)", "Carbon dioxide (CO2)",
+                         "Dioxido de carbono (CO2)"},
+    [STR_SENSOR_FLOW] = {"Fluxo", "Flow", "Flujo"},
+    [STR_CAL_WAITING] = {"Aguardando", "Waiting", "Esperando"},
+    [STR_CAL_RUNNING] = {"Em andamento", "In progress", "En curso"},
+    [STR_CAL_OK]      = {"OK", "OK", "OK"},
+    [STR_CAL_FAIL]    = {"Falha", "Failed", "Fallo"},
+    [STR_CAL_IN_PROGRESS] = {"Calibracao em andamento", "Calibration in progress",
+                             "Calibracion en curso"},
+    [STR_CAL_PASSED] = {"Calibracao aprovada", "Calibration passed",
+                        "Calibracion aprobada"},
+    [STR_CAL_FAILED] = {"Calibracao reprovada - verifique as conexoes",
+                        "Calibration failed - check connections",
+                        "Calibracion fallida - verifique las conexiones"},
+    [STR_CAL_NEED_ALL] = {"O teste so pode comecar com os tres sensores aprovados.",
+                          "The test can only start with all three sensors passed.",
+                          "La prueba solo puede comenzar con los tres sensores aprobados."},
+    [STR_START_TEST] = {"Iniciar teste", "Start test", "Iniciar prueba"},
+
+    /* ----- monitoracao ----- */
+    [STR_MODE_VENT_HDR]  = {"Modo Ventilador", "Ventilator mode", "Modo Ventilador"},
+    [STR_MODE_SPONT_HDR] = {"Modo Espontaneo", "Spontaneous mode", "Modo Espontaneo"},
+    [STR_COLLECTING]     = {"Coletando dados", "Collecting data", "Recolectando datos"},
+    [STR_TEST_DONE]      = {"Teste finalizado", "Test finished", "Prueba finalizada"},
+    [STR_READY_TO_START] = {"Pronto para iniciar", "Ready to start", "Listo para iniciar"},
+    [STR_SIGNAL_BAD] = {"Sinal comprometido - verifique as conexoes",
+                        "Signal compromised - check connections",
+                        "Senal comprometida - verifique las conexiones"},
+    [STR_HOME]   = {"Inicio", "Home", "Inicio"},
+    [STR_ABORT]  = {"Abortar", "Abort", "Abortar"},
+    [STR_INFO]   = {"Info", "Info", "Info"},
+    [STR_MARKER] = {"Marcador de evento", "Event marker", "Marcador de evento"},
+    [STR_MARKER_NEXT] = {"marcador na proxima amostra", "marker on next sample",
+                         "marcador en la proxima muestra"},
+    [STR_MARKER_NEED_REC] = {"grave o exame para marcar", "record the exam to mark",
+                             "grabe el examen para marcar"},
+    [STR_START_REC]    = {"Iniciar gravacao", "Start recording", "Iniciar grabacion"},
+    [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
+                          "Guardar / Finalizar prueba"},
+    [STR_NEW_EXAM_BTN] = {"Novo exame", "New exam", "Nuevo examen"},
+    [STR_SUBSTRATES]   = {"SUBSTRATOS", "SUBSTRATES", "SUSTRATOS"},
+    [STR_FAT]  = {"GORD", "FAT", "GRASA"},
+    [STR_CARB] = {"CARB", "CARB", "CARB"},
+    [STR_PROT_NA] = {"PROT n/d", "PROT n/a", "PROT n/d"},
+    [STR_PRED_NA]  = {"predito indisponivel", "predicted unavailable",
+                      "predicho no disponible"},
+    [STR_PRED_PCT] = {"do predito", "of predicted", "de lo predicho"},
+    [STR_RQ_NORMAL] = {"normal 0,70-1,00", "normal 0.70-1.00", "normal 0,70-1,00"},
+
+    /* ----- painel de informacoes ----- */
+    [STR_INFO_PATIENT] = {"PACIENTE", "PATIENT", "PACIENTE"},
+    [STR_INFO_NOT_ID]  = {"nao identificado", "not identified", "no identificado"},
+    [STR_INFO_AGE]     = {"anos", "years", "anos"},
+    [STR_INFO_NO_AGE]  = {"idade nao informada", "age not informed",
+                          "edad no informada"},
+    [STR_INFO_ENERGY]  = {"GASTO ENERGETICO", "ENERGY EXPENDITURE",
+                          "GASTO ENERGETICO"},
+    [STR_INFO_MEASURED]  = {"Medido", "Measured", "Medido"},
+    [STR_INFO_PREDICTED] = {"Predito", "Predicted", "Predicho"},
+    [STR_INFO_PRED_NOTE] = {"Predito por Harris-Benedict e referencia, nao meta:\n"
+                            "e por ele ser pouco confiavel no paciente critico\n"
+                            "que se mede.",
+                            "Harris-Benedict prediction is a reference, not a target:\n"
+                            "measuring exists because it is unreliable in the\n"
+                            "critically ill.",
+                            "Lo predicho por Harris-Benedict es referencia, no meta:\n"
+                            "se mide precisamente porque es poco fiable en el\n"
+                            "paciente critico."},
+    [STR_INFO_PRED_MISSING] = {"Predito indisponivel: falta idade,\npeso, altura ou sexo no cadastro.",
+                               "Predicted unavailable: age, weight,\nheight or sex missing.",
+                               "Predicho no disponible: falta edad,\npeso, altura o sexo."},
+    [STR_INFO_EXAM]     = {"EXAME", "EXAM", "EXAMEN"},
+    [STR_INFO_ELAPSED]  = {"Decorrido", "Elapsed", "Transcurrido"},
+    [STR_INFO_INTERVAL] = {"Intervalo", "Interval", "Intervalo"},
+    [STR_INFO_MARKERS]  = {"Marcadores gravados", "Markers recorded",
+                           "Marcadores grabados"},
+    [STR_INFO_QUALITY]  = {"QUALIDADE DA MEDIDA", "MEASUREMENT QUALITY",
+                           "CALIDAD DE LA MEDICION"},
+    [STR_INFO_VARIATION] = {"Variacao", "Variation", "Variacion"},
+    [STR_INFO_STEADY]     = {"Estado estacionario atingido", "Steady state reached",
+                             "Estado estacionario alcanzado"},
+    [STR_INFO_NOT_STEADY] = {"Fora do estado estacionario", "Not in steady state",
+                             "Fuera del estado estacionario"},
+    [STR_INFO_SIGNAL_OK]  = {"Sinal dentro da faixa plausivel",
+                             "Signal within plausible range",
+                             "Senal dentro del rango plausible"},
+    [STR_INFO_SIGNAL_BAD] = {"Sinal comprometido", "Signal compromised",
+                             "Senal comprometida"},
+    [STR_CLOSE] = {"Fechar", "Close", "Cerrar"},
+
+    /* ----- exames ----- */
+    [STR_EXAMS_TITLE] = {"Exames salvos", "Saved exams", "Examenes guardados"},
+    [STR_NO_EXAMS] = {"Nenhum exame gravado ainda.", "No exams recorded yet.",
+                      "Ningun examen grabado aun."},
+    [STR_EXPORT_CSV] = {"Exportar CSV", "Export CSV", "Exportar CSV"},
+    [STR_EXPORTED]   = {"Exportado", "Exported", "Exportado"},
+    [STR_EXPORT_FAIL] = {"Falha ao exportar - verifique o pendrive",
+                         "Export failed - check the USB drive",
+                         "Fallo al exportar - verifique la memoria USB"},
+    [STR_UNIDENTIFIED] = {"sem identificacao", "unidentified", "sin identificacion"},
+    [STR_MIN_SHORT] = {"min", "min", "min"},
+
+    /* ----- configuracoes ----- */
+    [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},
+    [STR_SAMPLE_INTERVAL] = {"Intervalo entre amostras", "Sample interval",
+                             "Intervalo entre muestras"},
+    [STR_SAMPLE_HINT] = {"Define a resolucao da tendencia e o tamanho do exame.\n"
+                         "A 10 s, uma hora ocupa cerca de 8 KB.",
+                         "Sets trend resolution and exam size.\n"
+                         "At 10 s, one hour takes about 8 KB.",
+                         "Define la resolucion de la tendencia y el tamano del examen.\n"
+                         "A 10 s, una hora ocupa unos 8 KB."},
+    [STR_AVG_INTERVAL] = {"Intervalo de media", "Averaging interval",
+                          "Intervalo de promedio"},
+    [STR_BRIGHTNESS] = {"Brilho", "Brightness", "Brillo"},
+    [STR_VOLUME]     = {"Volume do alarme", "Alarm volume", "Volumen de alarma"},
+    [STR_ALARM_CANNOT_MUTE] = {"O alarme nao pode ser silenciado por configuracao.",
+                               "The alarm cannot be muted by configuration.",
+                               "La alarma no puede silenciarse por configuracion."},
+    [STR_DATETIME_LANG] = {"Data, hora e idioma", "Date, time and language",
+                           "Fecha, hora e idioma"},
+    [STR_OPEN_GENERAL] = {"Abrir ajustes gerais", "Open general settings",
+                          "Abrir ajustes generales"},
+    [STR_ALARM_LIMITS] = {"Limites de alarme", "Alarm limits", "Limites de alarma"},
+    [STR_SERVICE_DIAG] = {"Servico e diagnostico", "Service and diagnostics",
+                          "Servicio y diagnostico"},
+
+    /* ----- limites de alarme ----- */
+    [STR_LIMITS_TITLE] = {"Limites de alarme", "Alarm limits", "Limites de alarma"},
+    [STR_LIMITS_WARN] = {"Valores sugeridos sao ponto de partida - confirme com a equipe clinica.",
+                         "Suggested values are a starting point - confirm with the clinical team.",
+                         "Los valores sugeridos son un punto de partida - confirme con el equipo clinico."},
+    [STR_MIN] = {"Minimo", "Minimum", "Minimo"},
+    [STR_MAX] = {"Maximo", "Maximum", "Maximo"},
+    [STR_LOAD_SUGGESTED] = {"Carregar sugeridos", "Load suggested",
+                            "Cargar sugeridos"},
+
+    /* ----- servico ----- */
+    [STR_SERVICE_TITLE] = {"Servico", "Service", "Servicio"},
+    [STR_LINK]       = {"Enlace com os sensores", "Sensor link", "Enlace con los sensores"},
+    [STR_LINK_STATE] = {"Estado", "State", "Estado"},
+    [STR_LINK_UP]    = {"Conectado", "Connected", "Conectado"},
+    [STR_LINK_DOWN]  = {"Sem comunicacao", "No communication", "Sin comunicacion"},
+    [STR_FRAMES_RX]   = {"Quadros recebidos", "Frames received", "Tramas recibidas"},
+    [STR_FRAMES_LOST] = {"Quadros perdidos", "Frames lost", "Tramas perdidas"},
+    [STR_SINCE_LAST]  = {"Desde o ultimo", "Since last", "Desde la ultima"},
+    [STR_IDENT]     = {"Identificacao", "Identification", "Identificacion"},
+    [STR_FIRMWARE]  = {"Firmware", "Firmware", "Firmware"},
+    [STR_UPTIME]    = {"Tempo ligado", "Uptime", "Tiempo encendido"},
+    [STR_LAST_CALIB] = {"Ultima calibracao", "Last calibration", "Ultima calibracion"},
+    [STR_NO_RECORD] = {"sem registro", "no record", "sin registro"},
+    [STR_MAINT]     = {"Manutencao", "Maintenance", "Mantenimiento"},
+    [STR_ALARM_AUDIBLE_Q] = {"Confirme que o alarme e audivel.",
+                             "Confirm the alarm is audible.",
+                             "Confirme que la alarma es audible."},
+    [STR_TEST_ALARM] = {"Testar alarme", "Test alarm", "Probar alarma"},
+    [STR_PLAYING]    = {"Tocando...", "Playing...", "Sonando..."},
+    [STR_HEARD_THREE] = {"Ouviu os tres bipes?", "Did you hear three beeps?",
+                         "Escucho los tres pitidos?"},
+    [STR_RESET_COUNTERS] = {"Zerar contadores", "Reset counters",
+                            "Poner contadores a cero"},
+    [STR_FACTORY_RESET] = {"Restaurar padrao de fabrica", "Restore factory defaults",
+                           "Restaurar valores de fabrica"},
+    [STR_FACTORY_CONFIRM] = {"Restaurar padrao de fabrica?\n\n"
+                             "Os limiares de alarme ajustados para este paciente\n"
+                             "voltam ao padrao. Os exames gravados nao sao apagados.",
+                             "Restore factory defaults?\n\n"
+                             "Alarm limits adjusted for this patient return to default.\n"
+                             "Recorded exams are not erased.",
+                             "Restaurar valores de fabrica?\n\n"
+                             "Los limites de alarma ajustados para este paciente\n"
+                             "vuelven al valor por defecto. Los examenes no se borran."},
+    [STR_RESTORE] = {"Restaurar", "Restore", "Restaurar"},
+
+    /* ----- alarmes ----- */
+    [STR_AL_FIO2_LOW]  = {"FiO2 baixa - verifique a fonte de O2",
+                          "Low FiO2 - check the O2 supply",
+                          "FiO2 baja - verifique la fuente de O2"},
+    [STR_AL_FIO2_HIGH] = {"FiO2 alta - verifique a mistura",
+                          "High FiO2 - check the gas mixture",
+                          "FiO2 alta - verifique la mezcla"},
+    [STR_AL_VO2_LOW]   = {"VO2 abaixo da faixa", "VO2 below range",
+                          "VO2 por debajo del rango"},
+    [STR_AL_VO2_HIGH]  = {"VO2 acima da faixa", "VO2 above range",
+                          "VO2 por encima del rango"},
+    [STR_AL_VCO2_LOW]  = {"VCO2 abaixo da faixa", "VCO2 below range",
+                          "VCO2 por debajo del rango"},
+    [STR_AL_VCO2_HIGH] = {"VCO2 acima da faixa", "VCO2 above range",
+                          "VCO2 por encima del rango"},
+    [STR_AL_REE_LOW]   = {"Gasto energetico abaixo da faixa",
+                          "Energy expenditure below range",
+                          "Gasto energetico por debajo del rango"},
+    [STR_AL_REE_HIGH]  = {"Gasto energetico acima da faixa",
+                          "Energy expenditure above range",
+                          "Gasto energetico por encima del rango"},
+    [STR_AL_RQ_LOW]    = {"RQ baixo - avalie jejum ou vazamento",
+                          "Low RQ - consider fasting or leak",
+                          "RQ bajo - evalue ayuno o fuga"},
+    [STR_AL_RQ_HIGH]   = {"RQ alto - avalie hiperalimentacao",
+                          "High RQ - consider overfeeding",
+                          "RQ alto - evalue sobrealimentacion"},
+    [STR_AL_FR_LOW]    = {"Frequencia respiratoria baixa", "Low respiratory rate",
+                          "Frecuencia respiratoria baja"},
+    [STR_AL_FR_HIGH]   = {"Frequencia respiratoria alta", "High respiratory rate",
+                          "Frecuencia respiratoria alta"},
+    [STR_AL_SENSOR_LINK] = {"Sem comunicacao com os sensores - verifique o cabo",
+                            "No communication with sensors - check the cable",
+                            "Sin comunicacion con los sensores - verifique el cable"},
+    [STR_AL_SENSOR_FAIL] = {"Falha no sensor - exame nao pode continuar",
+                            "Sensor failure - exam cannot continue",
+                            "Fallo del sensor - el examen no puede continuar"},
+    [STR_AL_SIGNAL_BAD]  = {"Sinal comprometido - verifique as conexoes",
+                            "Signal compromised - check connections",
+                            "Senal comprometida - verifique las conexiones"},
+    [STR_AL_CALIB_EXPIRED] = {"Calibracao vencida - recalibre antes do exame",
+                              "Calibration expired - recalibrate before the exam",
+                              "Calibracion vencida - recalibre antes del examen"},
+};
+
+const char * TXT(strId_t id)
+{
+    if(id >= STR_COUNT) return "?";
+
+    const char * s = str[id][IDIOM];
+    /* Coluna vazia cai no portugues em vez de sumir da tela. Um rotulo em
+     * branco parece defeito de desenho; texto no idioma errado pelo menos se
+     * le e denuncia o que falta traduzir. */
+    return (s && s[0]) ? s : str[id][PORTUGUESE];
+}
+
+void i18nRetranslateAll(void)
+{
+    calHomeTranslateWidgets();
+    calorimeterTranslateWidgets();
+    calSettingsTranslateWidgets();
+    calAlarmsTranslateWidgets();
+    calServiceTranslateWidgets();
+    calChartsTranslateWidgets();
+    examListTranslateWidgets();
+    testFlowTranslateWidgets();
+}

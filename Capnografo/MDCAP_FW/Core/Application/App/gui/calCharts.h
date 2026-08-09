@@ -22,6 +22,7 @@ typedef enum {
 } calChartTile_t;
 
 void calChartsInit(void);
+void calChartsTranslateWidgets(void);
 
 /** Abre a tela ja no grafico pedido. */
 void loadCalChartsScreen(calChartTile_t tile);

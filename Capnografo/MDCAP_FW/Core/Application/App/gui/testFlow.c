@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include <time.h>
+#include "i18n.h"
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "testFlow.h"
@@ -369,6 +370,13 @@ void patientSetupInit(void)
     refreshModeButtons();
 }
 
+static void refreshCalibration(void);
+
+void testFlowTranslateWidgets(void)
+{
+    refreshCalibration();
+}
+
 void loadPatientSetupScreen(void)
 {
     /* O aviso e o "ja mostrei" recomecam a cada entrada: cadastro novo tem de
@@ -473,10 +481,10 @@ static void refreshCalibration(void)
         lv_color_t c;
 
         switch(sensorRow[i].status) {
-        case CAL_PASS:    txt = "OK";           c = COL_OK;       pass++; break;
-        case CAL_RUNNING: txt = "Em andamento"; c = COL_WARN;     break;
-        case CAL_FAIL:    txt = "Falha";        c = COL_ALARM;    fail++; break;
-        default:          txt = "Aguardando";   c = COL_TEXT_TER; break;
+        case CAL_PASS:    txt = TXT(STR_CAL_OK);      c = COL_OK;       pass++; break;
+        case CAL_RUNNING: txt = TXT(STR_CAL_RUNNING); c = COL_WARN;     break;
+        case CAL_FAIL:    txt = TXT(STR_CAL_FAIL);    c = COL_ALARM;    fail++; break;
+        default:          txt = TXT(STR_CAL_WAITING); c = COL_TEXT_TER; break;
         }
 
         lv_label_set_text(sensorRow[i].lb_state, txt);
@@ -494,7 +502,7 @@ static void refreshCalibration(void)
         lv_obj_set_style_text_color(lb_overall, COL_OK, 0);
     }
     else {
-        lv_label_set_text(lb_overall, "Calibracao em andamento");
+        lv_label_set_text(lb_overall, TXT(STR_CAL_IN_PROGRESS));
         lv_obj_set_style_text_color(lb_overall, COL_TEXT_SEC, 0);
     }
 

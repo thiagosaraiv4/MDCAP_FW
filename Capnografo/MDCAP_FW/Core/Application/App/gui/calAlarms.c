@@ -26,6 +26,7 @@
 #include "guiNav.h"
 #include "calSettings.h"
 #include "alarms.h"
+#include "i18n.h"
 
 /* ---------------------------------------------------------------------------
  * Tabela das variaveis editaveis
@@ -77,6 +78,12 @@ typedef struct {
 
 static limitWidgets_t wg[ROW_N];
 static lv_obj_t * wd_list;
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_warn;
+static lv_obj_t * lb_hMin;
+static lv_obj_t * lb_hMax;
+static lv_obj_t * lb_back;
+static lv_obj_t * lb_sug;
 
 #define ROW_H   56
 #define LIST_H  268
@@ -330,33 +337,29 @@ void calAlarmsInit(void)
     lv_obj_set_style_pad_all(wd_calAlarmsPage, 0, 0);
     lv_obj_add_flag(wd_calAlarmsPage, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * title = lv_label_create(wd_calAlarmsPage);
-    lv_label_set_text(title, "Limites de alarme");
-    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
-    lv_obj_set_style_text_color(title, COL_TEXT, 0);
-    lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 10);
+    lb_title = lv_label_create(wd_calAlarmsPage);
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 10);
 
     /* O aviso fica na tela e nao so no codigo: quem ajusta precisa saber que
      * os numeros oferecidos nao vieram de validacao clinica. */
-    lv_obj_t * warn = lv_label_create(wd_calAlarmsPage);
-    lv_label_set_text(warn, "Valores sugeridos sao ponto de partida - confirme com a equipe clinica.");
-    lv_obj_set_style_text_font(warn, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(warn, COL_WARN, 0);
-    lv_obj_align(warn, LV_ALIGN_TOP_LEFT, 24, 44);
+    lb_warn = lv_label_create(wd_calAlarmsPage);
+    lv_obj_set_style_text_font(lb_warn, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_warn, COL_WARN, 0);
+    lv_obj_align(lb_warn, LV_ALIGN_TOP_LEFT, 24, 44);
 
     /* Cabecalho das colunas, uma vez so em vez de repetir "Min"/"Max" em cada
      * uma das seis linhas. */
-    lv_obj_t * hMin = lv_label_create(wd_calAlarmsPage);
-    lv_label_set_text(hMin, "Minimo");
-    lv_obj_set_style_text_font(hMin, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(hMin, COL_TEXT_SEC, 0);
-    lv_obj_set_pos(hMin, 116, 68);
+    lb_hMin = lv_label_create(wd_calAlarmsPage);
+    lv_obj_set_style_text_font(lb_hMin, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_hMin, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_hMin, 116, 68);
 
-    lv_obj_t * hMax = lv_label_create(wd_calAlarmsPage);
-    lv_label_set_text(hMax, "Maximo");
-    lv_obj_set_style_text_font(hMax, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(hMax, COL_TEXT_SEC, 0);
-    lv_obj_set_pos(hMax, 408, 68);
+    lb_hMax = lv_label_create(wd_calAlarmsPage);
+    lv_obj_set_style_text_font(lb_hMax, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_hMax, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_hMax, 408, 68);
 
     wd_list = lv_obj_create(wd_calAlarmsPage);
     lv_obj_set_size(wd_list, 752, LIST_H);
@@ -383,10 +386,9 @@ void calAlarmsInit(void)
     lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_back, 1, 0);
-    lv_obj_t * lbb = lv_label_create(bt_back);
-    lv_label_set_text(lbb, "Voltar");
-    lv_obj_set_style_text_font(lbb, &lv_font_tt_20, 0);
-    lv_obj_center(lbb);
+    lb_back = lv_label_create(bt_back);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_sug = lv_button_create(wd_calAlarmsPage);
@@ -396,13 +398,23 @@ void calAlarmsInit(void)
     lv_obj_set_style_bg_color(bt_sug, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_sug, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_sug, 1, 0);
-    lv_obj_t * lbs = lv_label_create(bt_sug);
-    lv_label_set_text(lbs, "Carregar sugeridos");
-    lv_obj_set_style_text_font(lbs, &lv_font_tt_20, 0);
-    lv_obj_center(lbs);
+    lb_sug = lv_label_create(bt_sug);
+    lv_obj_set_style_text_font(lb_sug, &lv_font_tt_20, 0);
+    lv_obj_center(lb_sug);
     lv_obj_add_event_cb(bt_sug, suggestEvent, LV_EVENT_CLICKED, NULL);
 
+    calAlarmsTranslateWidgets();
     refreshAll();
+}
+
+void calAlarmsTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title, TXT(STR_LIMITS_TITLE));
+    lv_label_set_text(lb_warn,  TXT(STR_LIMITS_WARN));
+    lv_label_set_text(lb_hMin,  TXT(STR_MIN));
+    lv_label_set_text(lb_hMax,  TXT(STR_MAX));
+    lv_label_set_text(lb_back,  TXT(STR_BACK));
+    lv_label_set_text(lb_sug,   TXT(STR_LOAD_SUGGESTED));
 }
 
 void loadCalAlarmsScreen(void)

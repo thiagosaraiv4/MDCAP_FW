@@ -26,6 +26,7 @@
 #include "guiNav.h"
 #include "calHome.h"
 #include "calCharts.h"
+#include "i18n.h"
 #include "lucide.h"
 #include "examFlow.h"
 #include "examList.h"
@@ -483,14 +484,14 @@ static void markerEvent(lv_event_t * e)
         /* Diz tambem QUANDO entra. O marcador vai para a proxima amostra, nao
          * para o instante do toque, e sem essa frase o operador olha o CSV
          * logo depois, nao encontra a marca, e conclui que o botao falhou. */
-        lv_label_set_text(lb_headerElapsed, "marcador na proxima amostra");
+        lv_label_set_text(lb_headerElapsed, TXT(STR_MARKER_NEXT));
         lv_obj_set_style_text_color(lb_headerElapsed, COL_ACCENT, 0);
     }
     else {
         /* Fora da gravacao nao ha o que marcar. Antes o toque era engolido em
          * silencio, que e o mesmo que estar quebrado do ponto de vista de quem
          * aperta. */
-        lv_label_set_text(lb_headerElapsed, "grave o exame para marcar");
+        lv_label_set_text(lb_headerElapsed, TXT(STR_MARKER_NEED_REC));
         lv_obj_set_style_text_color(lb_headerElapsed, COL_WARN, 0);
     }
     markerMsgMs = MARKER_MSG_MS;
@@ -984,15 +985,15 @@ void calorimeterTranslateWidgets(void)
         /* Precede o estado de gravacao: se o sinal nao presta, saber que
          * estamos coletando e irrelevante — o que importa e que o numero na
          * tela nao deve orientar conduta. Mensagem literal e acionavel. */
-        txt = "Sinal comprometido - verifique as conexoes";
+        txt = TXT(STR_SIGNAL_BAD);
         col = COL_ALARM;
     }
     else switch(examFlowState()) {
-        case EXAM_RECORDING: txt = "Coletando dados";  col = COL_ACCENT;   break;
-        case EXAM_FINISHED:  txt = "Teste finalizado"; col = COL_OK;       break;
-        case EXAM_READY:     txt = "Pronto para iniciar"; col = COL_TEXT_SEC; break;
-        default:             txt = mdcap.monitor.testMode == MODE_VENTILATOR
-                                       ? "Modo Ventilador" : "Modo Espontaneo";
+        case EXAM_RECORDING: txt = TXT(STR_COLLECTING);     col = COL_ACCENT;   break;
+        case EXAM_FINISHED:  txt = TXT(STR_TEST_DONE);      col = COL_OK;       break;
+        case EXAM_READY:     txt = TXT(STR_READY_TO_START); col = COL_TEXT_SEC; break;
+        default:             txt = TXT(mdcap.monitor.testMode == MODE_VENTILATOR
+                                          ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR);
                              col = COL_TEXT_SEC;       break;
     }
 
@@ -1006,9 +1007,9 @@ void calorimeterTranslateWidgets(void)
      * Sem o "Novo exame" o operador nao teria pista de que o botao volta a
      * funcionar depois de finalizar. */
     lv_label_set_text(lb_record,
-                      examFlowState() == EXAM_RECORDING ? "Salvar / Finalizar teste" :
-                      examFlowState() == EXAM_FINISHED  ? "Novo exame" :
-                                                          "Iniciar gravacao");
+                      TXT(examFlowState() == EXAM_RECORDING ? STR_SAVE_FINISH :
+                          examFlowState() == EXAM_FINISHED  ? STR_NEW_EXAM_BTN :
+                                                              STR_START_REC));
 
     /* Gravando, o botao da esquerda descarta e por isso e vermelho. Fora da
      * gravacao ele so sai da tela: vermelho ali sugeriria perda de dado onde
@@ -1016,7 +1017,7 @@ void calorimeterTranslateWidgets(void)
     bool rec = (examFlowState() == EXAM_RECORDING);
     lv_color_t abortCol = rec ? COL_ALARM : COL_TEXT_SEC;
 
-    lv_label_set_text(lb_avgToggle, rec ? "Abortar" : "Inicio");
+    lv_label_set_text(lb_avgToggle, TXT(rec ? STR_ABORT : STR_HOME));
     lv_obj_set_style_text_color(lb_avgToggle, abortCol, 0);
     lv_obj_set_style_border_color(bt_avgToggle, rec ? COL_ALARM : COL_BORDER, 0);
     lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
@@ -1148,9 +1149,9 @@ static void updateSubstrates(float rq)
     lv_obj_set_width(segBar[1], LV_PCT(cho));
     lv_obj_set_width(segBar[2], LV_PCT(pro));
 
-    lv_label_set_text_fmt(segLabel[0], "GORD %d%%", fat);
-    lv_label_set_text_fmt(segLabel[1], "CARB %d%%", cho);
-    lv_label_set_text(segLabel[2], "PROT n/d");
+    lv_label_set_text_fmt(segLabel[0], "%s %d%%", TXT(STR_FAT), fat);
+    lv_label_set_text_fmt(segLabel[1], "%s %d%%", TXT(STR_CARB), cho);
+    lv_label_set_text(segLabel[2], TXT(STR_PROT_NA));
 }
 
 static void calorimeterTask(lv_timer_t * timer)
@@ -1209,7 +1210,7 @@ static void calorimeterTask(lv_timer_t * timer)
             lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% do predito",
                                   (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
         else
-            lv_label_set_text(cell[CELL_REE].lb_sub, "predito indisponivel");
+            lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
 
     lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
@@ -1237,8 +1238,8 @@ static void calorimeterTask(lv_timer_t * timer)
     /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda
      * era do tempo em que este rotulo mostrava a identificacao. */
     lv_label_set_text(lb_headerPatient,
-                      mdcap.monitor.testMode == MODE_VENTILATOR
-                          ? "Modo Ventilador" : "Modo Espontaneo");
+                      TXT(mdcap.monitor.testMode == MODE_VENTILATOR
+                              ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR));
 }
 
 /**

@@ -1,0 +1,119 @@
+/**
+ * @file i18n.h
+ * @brief Tabela central de textos.
+ *
+ * As telas do calorimetro nasceram com texto fixo em portugues, e o seletor de
+ * idioma herdado do capnografo so mudava a propria tela de ajustes gerais — um
+ * controle que prometia o que o aparelho nao fazia.
+ *
+ * Aqui a tabela e uma so, indexada por identificador e idioma. Cada tela chama
+ * TXT(ID) e nao guarda literal nenhum, entao acrescentar um idioma passa a ser
+ * preencher uma coluna, sem tocar em tela alguma.
+ *
+ * NAO ENTRAM AQUI: nomes de parametro e unidades — VO2, VCO2, RQ, FiO2,
+ * kcal/d, mL/min, irpm. Sao internacionais e traduzi-los criaria divergencia
+ * entre a tela e o CSV, que o medico abre em qualquer idioma.
+ *
+ * SEM ACENTOS, por consistencia com o resto do codigo destas telas. Misturar
+ * acentuado e nao acentuado fica pior que qualquer um dos dois; a unificacao
+ * entra junto com a revisao tipografica.
+ *
+ * >>> INGLES E ESPANHOL PRECISAM DE REVISAO <<<
+ * As frases clinicas foram traduzidas por quem escreveu o codigo, nao por
+ * falante nativo nem por profissional da area. "Avalie hiperalimentacao" e
+ * "verifique vazamento" carregam sentido clinico que uma traducao literal pode
+ * perder. Antes de qualquer uso fora de bancada, precisam passar por alguem
+ * que domine o idioma E o dominio.
+ */
+
+#ifndef APPLICATION_APP_I18N_H_
+#define APPLICATION_APP_I18N_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "app.h"
+
+typedef enum {
+    /* ----- comuns ----- */
+    STR_BACK, STR_START, STR_CANCEL, STR_YES_NO_PLACEHOLDER,
+
+    /* ----- tela inicial ----- */
+    STR_SUBTITLE,
+    STR_NEW_EXAM, STR_NEW_EXAM_HINT,
+    STR_EXAMS, STR_EXAMS_HINT,
+    STR_SETTINGS_CARD, STR_SETTINGS_HINT,
+    STR_READY, STR_READY_HINT,
+    STR_EXAM_RUNNING, STR_EXAM_RUNNING_HINT,
+    STR_EXAM_FINISHED, STR_RESUME_HINT,
+
+    /* ----- paciente e modo ----- */
+    STR_PATIENT_TITLE, STR_ID, STR_DOB, STR_WEIGHT, STR_HEIGHT, STR_SEX,
+    STR_SEX_UNKNOWN, STR_SEX_MALE, STR_SEX_FEMALE,
+    STR_TEST_MODE, STR_MODE_VENT, STR_MODE_SPONT, STR_MODE_HINT,
+    STR_CONTINUE, STR_DOB_INVALID, STR_INCOMPLETE,
+
+    /* ----- calibracao ----- */
+    STR_CALIB_TITLE, STR_SENSOR_O2, STR_SENSOR_CO2, STR_SENSOR_FLOW,
+    STR_CAL_WAITING, STR_CAL_RUNNING, STR_CAL_OK, STR_CAL_FAIL,
+    STR_CAL_IN_PROGRESS, STR_CAL_PASSED, STR_CAL_FAILED, STR_CAL_NEED_ALL,
+    STR_START_TEST,
+
+    /* ----- monitoracao ----- */
+    STR_MODE_VENT_HDR, STR_MODE_SPONT_HDR,
+    STR_COLLECTING, STR_TEST_DONE, STR_READY_TO_START, STR_SIGNAL_BAD,
+    STR_HOME, STR_ABORT, STR_INFO, STR_MARKER, STR_MARKER_NEXT,
+    STR_MARKER_NEED_REC, STR_START_REC, STR_SAVE_FINISH, STR_NEW_EXAM_BTN,
+    STR_SUBSTRATES, STR_FAT, STR_CARB, STR_PROT_NA,
+    STR_PRED_NA, STR_PRED_PCT, STR_RQ_NORMAL,
+
+    /* ----- painel de informacoes ----- */
+    STR_INFO_PATIENT, STR_INFO_NOT_ID, STR_INFO_AGE, STR_INFO_NO_AGE,
+    STR_INFO_ENERGY, STR_INFO_MEASURED, STR_INFO_PREDICTED,
+    STR_INFO_PRED_NOTE, STR_INFO_PRED_MISSING,
+    STR_INFO_EXAM, STR_INFO_ELAPSED, STR_INFO_INTERVAL, STR_INFO_MARKERS,
+    STR_INFO_QUALITY, STR_INFO_VARIATION, STR_INFO_STEADY, STR_INFO_NOT_STEADY,
+    STR_INFO_SIGNAL_OK, STR_INFO_SIGNAL_BAD, STR_CLOSE,
+
+    /* ----- exames ----- */
+    STR_EXAMS_TITLE, STR_NO_EXAMS, STR_EXPORT_CSV, STR_EXPORTED,
+    STR_EXPORT_FAIL, STR_UNIDENTIFIED, STR_MIN_SHORT,
+
+    /* ----- configuracoes ----- */
+    STR_SETTINGS_TITLE, STR_SAMPLE_INTERVAL, STR_SAMPLE_HINT,
+    STR_AVG_INTERVAL, STR_BRIGHTNESS, STR_VOLUME, STR_ALARM_CANNOT_MUTE,
+    STR_DATETIME_LANG, STR_OPEN_GENERAL, STR_ALARM_LIMITS, STR_SERVICE_DIAG,
+
+    /* ----- limites de alarme ----- */
+    STR_LIMITS_TITLE, STR_LIMITS_WARN, STR_MIN, STR_MAX, STR_LOAD_SUGGESTED,
+
+    /* ----- servico ----- */
+    STR_SERVICE_TITLE, STR_LINK, STR_LINK_STATE, STR_LINK_UP, STR_LINK_DOWN,
+    STR_FRAMES_RX, STR_FRAMES_LOST, STR_SINCE_LAST,
+    STR_IDENT, STR_FIRMWARE, STR_UPTIME, STR_LAST_CALIB, STR_NO_RECORD,
+    STR_MAINT, STR_ALARM_AUDIBLE_Q, STR_TEST_ALARM, STR_PLAYING,
+    STR_HEARD_THREE, STR_RESET_COUNTERS, STR_FACTORY_RESET,
+    STR_FACTORY_CONFIRM, STR_RESTORE,
+
+    /* ----- alarmes ----- */
+    STR_AL_FIO2_LOW, STR_AL_FIO2_HIGH, STR_AL_VO2_LOW, STR_AL_VO2_HIGH,
+    STR_AL_VCO2_LOW, STR_AL_VCO2_HIGH, STR_AL_REE_LOW, STR_AL_REE_HIGH,
+    STR_AL_RQ_LOW, STR_AL_RQ_HIGH, STR_AL_FR_LOW, STR_AL_FR_HIGH,
+    STR_AL_SENSOR_LINK, STR_AL_SENSOR_FAIL, STR_AL_SIGNAL_BAD,
+    STR_AL_CALIB_EXPIRED,
+
+    STR_COUNT
+} strId_t;
+
+/** Texto no idioma corrente. */
+const char * TXT(strId_t id);
+
+/** Reaplica todos os textos das telas. Chamada quando o idioma muda. */
+void i18nRetranslateAll(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_I18N_H_ */

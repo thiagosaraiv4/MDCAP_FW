@@ -20,6 +20,7 @@ extern lv_obj_t * wd_calSettingsPage;
 
 void calSettingsInit(void);
 void loadCalSettingsScreen(void);
+void calSettingsTranslateWidgets(void);
 
 #ifdef __cplusplus
 }

@@ -21,6 +21,7 @@
 #include "examFlow.h"
 #include "examList.h"
 #include "calSettings.h"
+#include "i18n.h"
 
 lv_obj_t * wd_calHomePage;
 
@@ -35,6 +36,8 @@ static lv_obj_t * lb_newExamHint;
 static lv_obj_t * lb_examsHint;
 static lv_obj_t * lb_settingsHint;
 
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_sub;
 static lv_obj_t * wd_state;
 static lv_obj_t * ic_state;
 static lv_obj_t * lb_state;
@@ -127,17 +130,17 @@ void calHomeInit(void)
     lv_obj_set_style_pad_all(wd_calHomePage, 0, 0);
     lv_obj_add_flag(wd_calHomePage, LV_OBJ_FLAG_HIDDEN);
 
-    lv_obj_t * title = lv_label_create(wd_calHomePage);
-    lv_label_set_text(title, "Metabolix M1");
-    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
-    lv_obj_set_style_text_color(title, COL_TEXT, 0);
-    lv_obj_set_pos(title, 32, 22);
+    /* O nome do produto nao entra na tabela: marca nao se traduz. */
+    lb_title = lv_label_create(wd_calHomePage);
+    lv_label_set_text(lb_title, "Metabolix M1");
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_set_pos(lb_title, 32, 22);
 
-    lv_obj_t * sub = lv_label_create(wd_calHomePage);
-    lv_label_set_text(sub, "Calorimetro indireto de beira de leito");
-    lv_obj_set_style_text_font(sub, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(sub, COL_TEXT_TER, 0);
-    lv_obj_set_pos(sub, 32, 58);
+    lb_sub = lv_label_create(wd_calHomePage);
+    lv_obj_set_style_text_font(lb_sub, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_sub, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_sub, 32, 58);
 
     bt_newExam  = makeCard(32, ICON_USER, &lb_newExam, &lb_newExamHint);
     /* Calendario e nao disquete: a fonte nao tem icone de documento, e exame
@@ -194,12 +197,13 @@ void calHomeInit(void)
 
 void calHomeTranslateWidgets(void)
 {
-    lv_label_set_text(lb_newExam,      "Novo exame");
-    lv_label_set_text(lb_newExamHint,  "Cadastro do paciente, calibracao e medida.");
-    lv_label_set_text(lb_exams,        "Exames");
-    lv_label_set_text(lb_examsHint,    "Consultar gravados e exportar CSV.");
-    lv_label_set_text(lb_settings,     "Ajustes");
-    lv_label_set_text(lb_settingsHint, "Intervalo de amostra, brilho e volume.");
+    lv_label_set_text(lb_sub,          TXT(STR_SUBTITLE));
+    lv_label_set_text(lb_newExam,      TXT(STR_NEW_EXAM));
+    lv_label_set_text(lb_newExamHint,  TXT(STR_NEW_EXAM_HINT));
+    lv_label_set_text(lb_exams,        TXT(STR_EXAMS));
+    lv_label_set_text(lb_examsHint,    TXT(STR_EXAMS_HINT));
+    lv_label_set_text(lb_settings,     TXT(STR_SETTINGS_CARD));
+    lv_label_set_text(lb_settingsHint, TXT(STR_SETTINGS_HINT));
 }
 
 void loadCalHomeScreen(void)
@@ -212,23 +216,24 @@ void loadCalHomeScreen(void)
     if(st == EXAM_RECORDING) {
         lv_label_set_text(ic_state, ICON_HEARTBEAT);
         lv_obj_set_style_text_color(ic_state, COL_ACCENT, 0);
-        lv_label_set_text(lb_state, "Exame em andamento");
+        lv_label_set_text(lb_state, TXT(STR_EXAM_RUNNING));
         lv_obj_set_style_text_color(lb_state, COL_ACCENT, 0);
-        lv_label_set_text(lb_stateHint, "Toque para voltar a monitoracao. A gravacao continua.");
+        lv_label_set_text(lb_stateHint, TXT(STR_EXAM_RUNNING_HINT));
     }
     else if(live) {
         lv_label_set_text(ic_state, ICON_HEARTBEAT);
         lv_obj_set_style_text_color(ic_state, COL_TEXT_SEC, 0);
-        lv_label_set_text(lb_state, st == EXAM_FINISHED ? "Teste finalizado" : "Pronto para iniciar");
+        lv_label_set_text(lb_state, TXT(st == EXAM_FINISHED ? STR_EXAM_FINISHED
+                                                            : STR_READY_TO_START));
         lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
-        lv_label_set_text(lb_stateHint, "Toque para voltar a monitoracao.");
+        lv_label_set_text(lb_stateHint, TXT(STR_RESUME_HINT));
     }
     else {
         lv_label_set_text(ic_state, ICON_OK_CIRCLED);
         lv_obj_set_style_text_color(ic_state, COL_OK, 0);
-        lv_label_set_text(lb_state, "Equipamento pronto");
+        lv_label_set_text(lb_state, TXT(STR_READY));
         lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
-        lv_label_set_text(lb_stateHint, "Nenhum exame em andamento.");
+        lv_label_set_text(lb_stateHint, TXT(STR_READY_HINT));
     }
 
     /* Sem exame vivo a faixa continua desenhada igual, so deixa de reagir ao

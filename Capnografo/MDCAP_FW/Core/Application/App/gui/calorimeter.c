@@ -102,6 +102,7 @@ static lv_obj_t * lb_avgToggle;
 static lv_obj_t * ic_avgToggle;
 static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
+static lv_obj_t * bt_info;
 
 static lv_obj_t * chartTop;
 static lv_obj_t * chartBottom;
@@ -136,6 +137,63 @@ static bool  signalOk = true;
 
 static void calorimeterTask(lv_timer_t * timer);
 static bool valuesPlausible(void);
+
+/* ---------------------------------------------------------------------------
+ * Idade e gasto energetico predito
+ * ------------------------------------------------------------------------- */
+
+/**
+ * Idade em anos a partir de mdcap.patient.dateOfBirth ("dd/mm/aaaa").
+ * Zero quando a data nao foi preenchida ou nao e plausivel.
+ */
+static uint16_t patientAgeYears(void)
+{
+    const char * s = mdcap.patient.dateOfBirth;
+    if(!s || lv_strlen(s) < 10) return 0;
+
+    int d = (s[0] - '0') * 10 + (s[1] - '0');
+    int m = (s[3] - '0') * 10 + (s[4] - '0');
+    int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
+    if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return 0;
+
+    time_t now = time(NULL);
+    struct tm tmv;
+#ifdef _WIN32
+    localtime_s(&tmv, &now);
+#else
+    localtime_r(&now, &tmv);
+#endif
+    int age = (tmv.tm_year + 1900) - y;
+    /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
+     * faz anos em dezembro apareceria um ano mais velho durante onze meses. */
+    if((tmv.tm_mon + 1) < m || ((tmv.tm_mon + 1) == m && tmv.tm_mday < d)) age--;
+
+    if(age < 0 || age > 130) return 0;
+    return (uint16_t)age;
+}
+
+/**
+ * Gasto energetico predito por Harris-Benedict revisada (Roza e Shizgal, 1984).
+ * Zero quando falta qualquer parcela — predito errado orienta prescricao
+ * errada, e um numero inventado e pior que campo vazio.
+ *
+ * O predito serve de referencia, NAO de meta: e justamente por ele ser pouco
+ * confiavel no paciente critico que existe a calorimetria indireta. A tela de
+ * informacoes diz isso ao lado do numero.
+ */
+static float predictedREE(void)
+{
+    uint16_t age = patientAgeYears();
+    float w = (float)mdcap.patient.weightKg;
+    float h = (float)mdcap.patient.heightCm;
+
+    if(age == 0 || w == 0.0f || h == 0.0f) return 0.0f;
+    if(mdcap.patient.gender == FEMALE)
+        return 447.593f + 9.247f * w + 3.098f * h - 4.330f * (float)age;
+    if(mdcap.patient.gender == MALE)
+        return 88.362f + 13.397f * w + 4.799f * h - 5.677f * (float)age;
+    return 0.0f;   /* sexo nao informado: a equacao difere demais entre os dois */
+}
 
 /* ---------------------------------------------------------------------------
  * Construcao
@@ -220,6 +278,124 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
     lv_obj_set_width(v->lb_name, 56);
     lv_obj_set_style_text_align(v->lb_name, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(v->lb_name, x, 54);
+}
+
+/* ---------------------------------------------------------------------------
+ * Painel de informacoes
+ *
+ * O botao Info existia desenhado e sem funcao. Carrega o que a tela de
+ * monitoracao nao comporta sem tirar espaco dos numeros: quem e o paciente,
+ * como o exame esta indo, e quanto a medida merece confianca.
+ *
+ * E sobreposicao e nao tela nova de proposito — consultar isto no meio de uma
+ * medida nao pode tirar as curvas da frente do operador.
+ * ------------------------------------------------------------------------- */
+
+static lv_obj_t * wd_info;
+static lv_obj_t * lb_infoBody;
+
+static void infoCloseEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+}
+
+/** Monta o texto do painel no momento da abertura. */
+static void infoRefresh(void)
+{
+    char buf[640];
+    char tmp[48];
+
+    uint16_t age = patientAgeYears();
+    float    pred = predictedREE();
+    uint32_t el  = examFlowElapsedSec();
+
+    int n = 0;
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "PACIENTE\n%s\n",
+                     mdcap.patient.name[0] ? mdcap.patient.name : "nao identificado");
+
+    if(age) lv_snprintf(tmp, sizeof(tmp), "%u anos", (unsigned)age);
+    else    lv_snprintf(tmp, sizeof(tmp), "idade nao informada");
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s   %s   %u kg   %u cm\n\n",
+                     mdcap.patient.gender == FEMALE ? "Feminino" :
+                     mdcap.patient.gender == MALE   ? "Masculino" : "sexo nao informado",
+                     tmp,
+                     (unsigned)mdcap.patient.weightKg, (unsigned)mdcap.patient.heightCm);
+
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "GASTO ENERGETICO\n");
+    if(pred > 0.0f) {
+        n += lv_snprintf(buf + n, sizeof(buf) - n,
+                         "Medido %d kcal/d   Predito %d kcal/d   (%d%%)\n",
+                         (int)(mdcap.sensorData.REE + 0.5f), (int)(pred + 0.5f),
+                         (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
+        n += lv_snprintf(buf + n, sizeof(buf) - n,
+                         "Predito por Harris-Benedict e referencia, nao meta:\n"
+                         "e por ele ser pouco confiavel no paciente critico\n"
+                         "que se mede.\n\n");
+    }
+    else {
+        n += lv_snprintf(buf + n, sizeof(buf) - n,
+                         "Medido %d kcal/d\nPredito indisponivel: falta idade,\n"
+                         "peso, altura ou sexo no cadastro.\n\n",
+                         (int)(mdcap.sensorData.REE + 0.5f));
+    }
+
+    n += lv_snprintf(buf + n, sizeof(buf) - n,
+                     "EXAME\nDecorrido %02u:%02u   Intervalo %u s\n\n",
+                     (unsigned)(el / 60), (unsigned)(el % 60),
+                     (unsigned)mdcap.settings.general.sampleIntervalS);
+
+    n += lv_snprintf(buf + n, sizeof(buf) - n,
+                     "QUALIDADE DA MEDIDA\nVariacao VO2 %d%%   VCO2 %d%%\n%s\n%s",
+                     (int)(lastCvVO2 + 0.5f), (int)(lastCvVCO2 + 0.5f),
+                     calorimeterIsSteady() ? "Estado estacionario atingido"
+                                           : "Fora do estado estacionario",
+                     signalOk ? "Sinal dentro da faixa plausivel"
+                              : "Sinal comprometido");
+
+    lv_label_set_text(lb_infoBody, buf);
+}
+
+static void infoEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    infoRefresh();
+    lv_obj_remove_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_info);
+}
+
+static void buildInfoPanel(void)
+{
+    wd_info = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_info, 560, 340);
+    lv_obj_center(wd_info);
+    lv_obj_remove_flag(wd_info, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_info, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_info, COL_ACCENT, 0);
+    lv_obj_set_style_border_width(wd_info, 2, 0);
+    lv_obj_set_style_radius(wd_info, 8, 0);
+    lv_obj_set_style_pad_all(wd_info, 16, 0);
+    lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+
+    lb_infoBody = lv_label_create(wd_info);
+    lv_obj_set_width(lb_infoBody, 528);
+    lv_label_set_long_mode(lb_infoBody, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_infoBody, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_infoBody, COL_TEXT, 0);
+    lv_obj_align(lb_infoBody, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    lv_obj_t * bt = lv_button_create(wd_info);
+    lv_obj_set_size(bt, 140, TOUCH_MIN);
+    lv_obj_align(bt, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_style_radius(bt, 6, 0);
+    lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt, 1, 0);
+    lv_obj_t * l = lv_label_create(bt);
+    lv_label_set_text(l, "Fechar");
+    lv_obj_set_style_text_font(l, &lv_font_tt_20, 0);
+    lv_obj_center(l);
+    lv_obj_add_event_cb(bt, infoCloseEvent, LV_EVENT_CLICKED, NULL);
 }
 
 /* ----- acoes do rodape -----
@@ -521,6 +697,8 @@ void calorimeterInit(void)
     lv_obj_set_size(scREE, SCALE_W + 6, LV_PCT(100));
     lv_obj_align(scREE, LV_ALIGN_RIGHT_MID, 0, 0);
 
+    buildInfoPanel();
+
     lv_obj_add_flag(chartTop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(chartTop, chartTapEvent, LV_EVENT_CLICKED,
                         (void *)(uintptr_t)CAL_CHART_GASES);
@@ -665,7 +843,7 @@ void calorimeterInit(void)
     lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
     lv_obj_add_event_cb(bt_avgToggle, abortEvent, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t * bt_info = lv_button_create(footer);
+    bt_info = lv_button_create(footer);
     lv_obj_set_size(bt_info, 120, 44);
     lv_obj_align(bt_info, LV_ALIGN_LEFT_MID, 166, 0);
     lv_obj_set_style_bg_color(bt_info, COL_BG_PANEL, 0);
@@ -676,6 +854,7 @@ void calorimeterInit(void)
     lv_obj_t * lb_info = lv_label_create(bt_info);
     lv_label_set_text(lb_info, "Info");
     lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
+    lv_obj_add_event_cb(bt_info, infoEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_marker = lv_button_create(footer);
     lv_obj_set_size(bt_marker, 230, 44);
@@ -978,14 +1157,13 @@ static void calorimeterTask(lv_timer_t * timer)
     }
 
     if(cell[CELL_REE].lb_sub) {
-        /* Predito por Harris-Benedict exige peso/altura/idade/sexo. Enquanto o
-         * cadastro nao os fornece, a linha mostra "--" em vez de um numero
-         * inventado — um predito errado e pior que nenhum. */
-        /* Harris-Benedict exige idade, e o cadastro so guarda data de
-         * nascimento sem calcula-la. Enquanto isso, "--" em vez de um numero
+        /* Harris-Benedict exige peso, altura, idade e sexo. Faltando qualquer
+         * um, a linha diz que nao ha predito em vez de mostrar um numero
          * inventado: predito errado orienta prescricao errada. */
-        if(mdcap.patient.weightKg > 0 && mdcap.patient.heightCm > 0)
-            lv_label_set_text(cell[CELL_REE].lb_sub, "--% do predito");
+        float pred = predictedREE();
+        if(pred > 0.0f)
+            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% do predito",
+                                  (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
         else
             lv_label_set_text(cell[CELL_REE].lb_sub, "predito indisponivel");
     }
@@ -1071,8 +1249,12 @@ lv_obj_t * calorimeterRecordButton(void)
     return bt_record;
 }
 
+lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
+lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
+
 void loadCalorimeterScreen(void)
 {
+    if(wd_info) lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
     guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);

@@ -75,6 +75,14 @@ static void loadGeneralDemo(void)
 
 /* Forca uma condicao tecnica de alta prioridade e abre a monitoracao, para a
  * captura registrar a faixa de alarme desenhada. */
+/* Abre a monitoracao com o painel de informacoes na frente. Como o alarme, e
+ * um ESTADO que nenhuma captura mostrava. */
+static void loadInfoDemo(void)
+{
+    examFlowEnterMonitoring();
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+}
+
 static void loadAlarmDemo(void)
 {
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
@@ -105,6 +113,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"11-alarme-ativo",            loadAlarmDemo},
     {"12-servico",                 loadCalServiceScreen},
     {"13-limites-alarme",          loadCalAlarmsScreen},
+    {"14-info",                    loadInfoDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -420,6 +429,24 @@ static void runNavTest()
     navCheck("valor dentro da faixa nao dispara", alarmsHighest() == ALARM_PRIO_NONE);
 
     resetSettings();
+
+    /* --- painel de informacoes ---
+     *
+     * Dispara o botao real e nao infoEvent por fora: este rodape ja teve tres
+     * botoes desenhados sem callback registrado, e so o evento de verdade
+     * cobre esse modo de falha. */
+    examFlowEnterMonitoring();
+    navCheck("painel de info comeca escondido",
+             lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN));
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("botao Info abre o painel",
+             !lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN));
+
+    /* Sair e voltar nao pode deixar o painel aberto por cima das curvas. */
+    loadCalHomeScreen();
+    examFlowEnterMonitoring();
+    navCheck("reabrir a monitoracao fecha o painel",
+             lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN));
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

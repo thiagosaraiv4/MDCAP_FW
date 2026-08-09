@@ -45,7 +45,8 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 |---|---|---|---|
 | 1 inicial | 2 calorímetro Ventilador | 3 calorímetro Espontâneo | 4 paciente e modo |
 | 5 calibração | 6 exames salvos | 7 configurações | 8 gerais (data/hora/idioma) |
-| 9 gráfico VO2/VCO2 | 10 gráfico RQ/EE | | |
+| 9 gráfico VO2/VCO2 | 10 gráfico RQ/EE | 11 alarme ativo | 12 serviço |
+| 13 limites de alarme | 14 painel de informações | | |
 
 **As telas do capnógrafo foram removidas em 08/08/2026.** Todas as 7 restantes
 são do calorímetro e cabem nas teclas F, então PageDown deixou de ser

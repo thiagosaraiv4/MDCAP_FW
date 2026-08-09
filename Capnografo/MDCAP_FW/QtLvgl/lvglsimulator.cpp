@@ -22,6 +22,7 @@
 #include <gui/testFlow.h>
 #include <gui/examList.h>
 #include <gui/calSettings.h>
+#include <gui/calCharts.h>
 #include <examFlow.h>
 #include <QDir>
 #include <QFile>
@@ -80,6 +81,8 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     /* Estava fora do tour e por isso escapou da revisao visual: continuou com
      * o estilo do capnografo depois que todas as outras mudaram. */
     {"08-gerais",                  loadGeneralDemo},
+    {"09-grafico-gases",           loadCalChartsGases},
+    {"10-grafico-metabolico",      loadCalChartsMetab},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -106,6 +109,7 @@ static const char * visiblePage()
         {"calorimetro", wd_calorimeterPage},
         {"exames",      wd_examListPage},
         {"ajustes",     wd_calSettingsPage},
+        {"graficos",    wd_calChartsPage},
         {"gerais",      wd_general},
     };
     for(size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); i++)
@@ -162,6 +166,14 @@ static void runNavTest()
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
                                        navExpect("finalizado > exames", "exames");
     guiBack();                         navExpect("finalizado > exames > voltar", "inicial");
+
+    /* Graficos ampliados: abrem no tile pedido e o "Voltar" devolve a
+     * monitoracao, nao a tela inicial. */
+    examFlowEnterMonitoring();
+    loadCalChartsGases();              navExpect("monitoracao > grafico", "graficos");
+    guiBack();                         navExpect("grafico > voltar", "calorimetro");
+    loadCalChartsMetab();              navExpect("monitoracao > grafico 2", "graficos");
+    guiBack();                         navExpect("grafico 2 > voltar", "calorimetro");
 
     /* Segunda calibracao. O contador da cenografia era static local e nao
      * zerava: na segunda entrada ja estava no fim, o timer pausava no primeiro

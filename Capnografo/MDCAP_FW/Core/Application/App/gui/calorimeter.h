@@ -30,6 +30,23 @@ void loadCalorimeterScreen(void);
  * tambem cobre o callback estar registrado — falha que ja aconteceu neste
  * rodape e que nada mais detecta. */
 lv_obj_t * calorimeterRecordButton(void);
+
+/* --- historico das tendencias ---------------------------------------------
+ *
+ * Exposto para as telas de grafico ampliado espelharem a MESMA serie em vez de
+ * manterem a propria. Duas fontes acumulando em paralelo divergiriam assim que
+ * uma das telas ficasse escondida e a outra nao, e o operador veria duas
+ * historias diferentes do mesmo exame. */
+typedef enum {
+    CAL_TREND_VO2,
+    CAL_TREND_VCO2,
+    CAL_TREND_RQ,     /**< em centesimos: 86 = 0,86 */
+    CAL_TREND_REE,
+    CAL_TREND_COUNT
+} calTrendId_t;
+
+uint32_t        calorimeterTrendPoints(void);
+const int32_t * calorimeterTrendData(calTrendId_t id);
 void calorimeterTranslateWidgets(void);
 
 /** Troca entre Ventilador e Espontaneo, remontando a faixa secundaria. */

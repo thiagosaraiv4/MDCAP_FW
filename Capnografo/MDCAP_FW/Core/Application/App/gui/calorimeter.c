@@ -25,6 +25,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "calHome.h"
+#include "calCharts.h"
 #include "lucide.h"
 #include "examFlow.h"
 #include "examList.h"
@@ -252,6 +253,14 @@ static void recordEvent(lv_event_t * e)
  * faixa "Teste finalizado" da tela inicial, ficava-se preso: abortar nao
  * navegava e os demais botoes so mexem no exame. Fora da gravacao, "Abortar"
  * ainda era pior que inutil: oferecia descartar o que ja tinha sido salvo. */
+/* Tocar no grafico pequeno abre o ampliado correspondente. E a unica entrada
+ * para aquelas telas: um botao a mais no rodape tiraria largura de "Marcador
+ * de evento" sem dizer nada que o proprio grafico nao diga. */
+static void chartTapEvent(lv_event_t * e)
+{
+    loadCalChartsScreen((calChartTile_t)(uintptr_t)lv_event_get_user_data(e));
+}
+
 static void abortEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -511,6 +520,13 @@ void calorimeterInit(void)
     lv_obj_set_style_pad_ver(scREE, 8, 0);
     lv_obj_set_size(scREE, SCALE_W + 6, LV_PCT(100));
     lv_obj_align(scREE, LV_ALIGN_RIGHT_MID, 0, 0);
+
+    lv_obj_add_flag(chartTop, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(chartTop, chartTapEvent, LV_EVENT_CLICKED,
+                        (void *)(uintptr_t)CAL_CHART_GASES);
+    lv_obj_add_flag(chartBottom, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(chartBottom, chartTapEvent, LV_EVENT_CLICKED,
+                        (void *)(uintptr_t)CAL_CHART_METAB);
 
     /* ----- faixa de qualidade da medida -----
      *
@@ -1031,6 +1047,22 @@ void calorimeterSeedTrend(void)
         lv_chart_set_next_value(chartTop, srVCO2, (int32_t)(mdcap.sensorData.VCO2 * ramp));
         lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
         lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE * ramp));
+    }
+}
+
+uint32_t calorimeterTrendPoints(void)
+{
+    return TREND_POINTS;
+}
+
+const int32_t * calorimeterTrendData(calTrendId_t id)
+{
+    switch(id) {
+    case CAL_TREND_VO2:  return lv_chart_get_y_array(chartTop,    srVO2);
+    case CAL_TREND_VCO2: return lv_chart_get_y_array(chartTop,    srVCO2);
+    case CAL_TREND_RQ:   return lv_chart_get_y_array(chartBottom, srRQ);
+    case CAL_TREND_REE:  return lv_chart_get_y_array(chartBottom, srREE);
+    default:             return NULL;
     }
 }
 

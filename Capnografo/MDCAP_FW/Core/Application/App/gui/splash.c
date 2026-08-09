@@ -23,6 +23,7 @@
 #include "splash.h"
 #include "general.h"
 #include <main.h>
+#include "mdiTheme.h"
 
 LV_IMAGE_DECLARE(Logo);
 
@@ -59,6 +60,98 @@ lv_obj_t * wd_splashPage;
  */
 static lv_obj_t * mdcapLogo;
 
+/* ---------------------------------------------------------------------------
+ * Brilho de abertura
+ *
+ * O efeito das demos da ST varre um reflexo sobre a marca. A receita comum —
+ * retangulo com gradiente, girado por transform_rotation e misturado em modo
+ * aditivo — nao serve aqui, por tres razoes concretas:
+ *
+ *  1. transform_rotation obriga o objeto a renderizar numa camada
+ *     intermediaria. E a mesma armadilha que lv_draw_sw_vector ja pregou neste
+ *     projeto: alocacao grande e silenciosa, que trava sem log quando o pool
+ *     nao comporta.
+ *  2. O retangulo nao se limita aos glifos. Recortado pelo pai ou por
+ *     clip_corner, o brilho aparece tambem no vazio entre as letras — que e
+ *     exatamente o que o efeito nao pode fazer.
+ *  3. Mistura aditiva de branco sobre fundo escuro acende o FUNDO, entao o
+ *     retangulo do brilho fica visivel como retangulo.
+ *
+ * O que mascara texto perfeitamente e o proprio texto. O brilho e a mesma
+ * string desenhada de novo em branco, recortada em faixas verticais estreitas,
+ * com a opacidade de cada faixa seguindo uma envoltoria que atravessa a marca.
+ * Onde nao ha glifo nao ha o que acender.
+ *
+ * Roda em software, entao o simulador mostra o efeito de verdade; quando o
+ * NemaGFX entrar, ele acelera isto sem alteracao nenhuma.
+ *
+ * Sem inclinacao de 45 graus, de proposito: numa marca de uma linha o corte
+ * inclinado difere do vertical por poucos pixels e nao se percebe. Nao vale o
+ * recorte em paralelogramo que ele exigiria.
+ * ------------------------------------------------------------------------- */
+
+#define LOGO_TEXT       "Metabolix M1"
+#define LOGO_W          480
+#define LOGO_H          64
+#define SHINE_SLICES    24
+#define SHINE_W         (LOGO_W / SHINE_SLICES)
+
+/** Duracao da varredura, e portanto do arranque percebido: a inicializacao das
+ *  telas termina em ~220 ms e o resto e animacao.
+ *
+ *  Isto NAO adia a capacidade de alarmar: alarmsInit() e o temporizador de
+ *  alarme sao criados em main_app() antes de SplashInit(), entao o sistema de
+ *  alarmes ja esta no ar enquanto a marca brilha. */
+#define SHINE_MS        1400
+#define SHINE_HOLD_MS   300   /**< Marca parada antes de comecar a varrer. */
+
+/** Largura da envoltoria, em faixas. Estreita demais vira um risco; larga
+ *  demais acende a marca inteira de uma vez e deixa de parecer reflexo. */
+#define SHINE_SPREAD    4.5f
+
+static lv_obj_t * shineClip[SHINE_SLICES];
+static bool       shineDone;
+static bool       initDone;
+
+/** Envoltoria triangular centrada em `centre`, ambos em unidades de faixa. */
+static lv_opa_t sliceOpa(float centre, int i)
+{
+    float d = (float)i - centre;
+    if(d < 0) d = -d;
+    if(d >= SHINE_SPREAD) return LV_OPA_TRANSP;
+
+    float k = 1.0f - (d / SHINE_SPREAD);
+    /* Ao quadrado para a borda cair mais rapido que o centro: linear deixa a
+     * faixa com cara de bloco em vez de reflexo. */
+    return (lv_opa_t)(LV_OPA_COVER * k * k);
+}
+
+static void shineExec(void * var, int32_t v)
+{
+    LV_UNUSED(var);
+
+    /* Comeca e termina fora da marca, para o reflexo entrar e sair em vez de
+     * nascer e morrer sobre as letras. */
+    float centre = ((float)v / 1000.0f) * (SHINE_SLICES + 2 * SHINE_SPREAD)
+                   - SHINE_SPREAD;
+
+    for(int i = 0; i < SHINE_SLICES; i++) {
+        lv_opa_t o = sliceOpa(centre, i);
+        /* Escondido de fato quando invisivel: LVGL nao desenha objeto oculto, e
+         * sao 24 copias do mesmo texto. Com a envoltoria estreita, apenas ~7
+         * ficam visiveis por quadro. */
+        if(o == LV_OPA_TRANSP) lv_obj_add_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
+        else                   lv_obj_remove_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_opa(shineClip[i], o, 0);
+    }
+}
+
+static void shineDoneCb(lv_anim_t * a)
+{
+    LV_UNUSED(a);
+    shineDone = true;
+}
+
 /**
  * @brief Task function for the Splash Screen.
  *
@@ -79,7 +172,10 @@ static void SplashTask(lv_timer_t * timer);
  *
  * @note This function should be called once before showing the Splash Screen.
  */
-void SplashInit()
+/** So o visual. Separado de SplashInit porque a captura precisa desenhar a
+ *  abertura sem disparar de novo a inicializacao das telas — chamar SplashInit
+ *  duas vezes criaria cada tela em duplicata. */
+static void buildSplashVisual(void)
 {
     // Create and configure main page
     wd_splashPage = lv_obj_create(lv_screen_active());
@@ -87,22 +183,97 @@ void SplashInit()
     lv_obj_align(wd_splashPage, LV_ALIGN_CENTER, 0, 20);
     lv_obj_add_style(wd_splashPage, &mainPageStyle, 0);
 
-    // Create and set up the title text display ("HANDMET HOSPITAL")
+    lv_obj_set_style_bg_color(wd_splashPage, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_splashPage, 0, 0);
+    lv_obj_set_style_radius(wd_splashPage, 0, 0);
+    lv_obj_remove_flag(wd_splashPage, LV_OBJ_FLAG_SCROLLABLE);
+
+    /* ----- a marca, em texto por enquanto ----- */
     mdcapLogo = lv_label_create(wd_splashPage);
-    lv_label_set_text(mdcapLogo, "HANDMET HOSPITAL");
-    lv_obj_set_style_text_font(mdcapLogo, &lv_font_tt, 0);
-    lv_obj_set_style_text_color(mdcapLogo, lv_color_white(), 0);
-    lv_obj_align(mdcapLogo, LV_ALIGN_CENTER, 0, -20);
+    lv_label_set_text(mdcapLogo, LOGO_TEXT);
+    lv_obj_set_style_text_font(mdcapLogo, &lv_font_tt_44, 0);
+    /* Base no cinza mais apagado da paleta, e nao em branco: o brilho precisa
+     * de amplitude para subir. Com COL_TEXT_SEC a diferenca ate o branco era
+     * pequena demais e a varredura mal se via. */
+    lv_obj_set_style_text_color(mdcapLogo, COL_TEXT_TER, 0);
+    lv_obj_set_size(mdcapLogo, LOGO_W, LOGO_H);
+    lv_obj_set_style_text_align(mdcapLogo, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(mdcapLogo, LV_ALIGN_CENTER, 0, -30);
 
-    // Create and set up the progress bar
+    lv_obj_t * sub = lv_label_create(wd_splashPage);
+    lv_label_set_text(sub, "Calorimetro indireto de beira de leito");
+    lv_obj_set_style_text_font(sub, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(sub, COL_TEXT_TER, 0);
+    lv_obj_align(sub, LV_ALIGN_CENTER, 0, 20);
+
+    /* ----- faixas do brilho -----
+     *
+     * Cada faixa recorta uma coluna estreita e contem a marca INTEIRA,
+     * deslocada para a esquerda pelo tanto que a faixa esta a direita. As
+     * letras coincidem com as da base e cada faixa mostra so o pedaco que lhe
+     * cabe. */
+    for(int i = 0; i < SHINE_SLICES; i++) {
+        shineClip[i] = lv_obj_create(wd_splashPage);
+        lv_obj_set_size(shineClip[i], SHINE_W, LOGO_H);
+        lv_obj_remove_flag(shineClip[i], LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_opa(shineClip[i], LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_width(shineClip[i], 0, 0);
+        lv_obj_set_style_pad_all(shineClip[i], 0, 0);
+        lv_obj_align(shineClip[i], LV_ALIGN_CENTER,
+                     -LOGO_W / 2 + i * SHINE_W + SHINE_W / 2, -30);
+
+        lv_obj_t * t = lv_label_create(shineClip[i]);
+        lv_label_set_text(t, LOGO_TEXT);
+        lv_obj_set_style_text_font(t, &lv_font_tt_44, 0);
+        lv_obj_set_style_text_color(t, lv_color_white(), 0);
+        lv_obj_set_size(t, LOGO_W, LOGO_H);
+        lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+        /* A faixa i comeca em (-LOGO_W/2 + i*SHINE_W) a partir do centro, e a
+         * base comeca em -LOGO_W/2. Para as letras coincidirem, a copia recua
+         * exatamente o quanto a faixa avancou. Qualquer outra conta joga a
+         * janela nas margens vazias do rotulo e nao se ve brilho nenhum. */
+        lv_obj_set_pos(t, -i * SHINE_W, 0);
+
+        lv_obj_add_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
+    }
+
+    /* Barra fina no rodape. Continua sendo diagnostico e nao enfeite: parando
+     * antes do fim, diz qual init travou. */
     SplashBar = lv_bar_create(wd_splashPage);
-    lv_obj_align(SplashBar, LV_ALIGN_CENTER, 0, 60);
+    lv_obj_set_size(SplashBar, 240, 6);
+    lv_obj_align(SplashBar, LV_ALIGN_BOTTOM_MID, 0, -48);
+    lv_obj_set_style_bg_color(SplashBar, COL_BG_PANEL, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(SplashBar, COL_ACCENT, LV_PART_INDICATOR);
 
-    // Create an LVGL timer to periodically update the Splash Screen
+}
+
+void SplashInit()
+{
+    buildSplashVisual();
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, wd_splashPage);
+    lv_anim_set_values(&a, 0, 1000);
+    lv_anim_set_duration(&a, SHINE_MS);
+    lv_anim_set_delay(&a, SHINE_HOLD_MS);
+    lv_anim_set_exec_cb(&a, shineExec);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
+    lv_anim_set_completed_cb(&a, shineDoneCb);
+    lv_anim_start(&a);
+
     lv_timer_create(SplashTask, 20, NULL);
 
     resetSettings();
+}
 
+void SplashPreviewForTest(int32_t pos)
+{
+    buildSplashVisual();
+    /* Congelada: sem animacao nem temporizador, a captura tem tempo de salvar
+     * o quadro com o brilho onde ele foi posto. */
+    shineExec(NULL, pos);
+    lv_obj_move_foreground(wd_splashPage);
 }
 
 /**
@@ -130,9 +301,14 @@ void SplashTask(lv_timer_t * timer)
         beep(false);
     }
 
-    /* DIAGNÓSTICO: Atualiza a barra ANTES de chamar a função init.
-     * Se a barra parar em N*10%, sabemos que a N-ésima init trava. */
-    lv_bar_set_value(SplashBar, (initScreen + 1) * 10, LV_ANIM_OFF);
+    /* DIAGNOSTICO: atualiza a barra ANTES de chamar a init. Parando em N/11,
+     * sabe-se qual delas travou. Divisao pelo total e nao por 10 fixo: eram 10
+     * telas quando isto foi escrito e hoje sao 11, e a barra nunca chegava ao
+     * fim sozinha. */
+    if(!initDone)
+        lv_bar_set_value(SplashBar,
+                         (int32_t)((initScreen + 1) * 100 / (CAL_ALARMS_INIT + 1)),
+                         LV_ANIM_OFF);
 
     switch (initScreen)
     {
@@ -150,18 +326,25 @@ void SplashTask(lv_timer_t * timer)
     default: break;
     }
 
-    initScreen++;
+    if(!initDone) {
+        initScreen++;
+        if(initScreen > CAL_ALARMS_INIT) {
+            initDone = true;
+            lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
+        }
+    }
 
-    // CAL_HOME_INIT e a ultima; a barra chega a 100% quando passa dela.
-    if(initScreen > CAL_ALARMS_INIT)
+    /* Espera as DUAS coisas: as telas construidas e o brilho terminado.
+     *
+     * A inicializacao acaba em ~220 ms e a animacao dura 1,7 s, entao na
+     * pratica quem manda e o brilho. A condicao dupla existe para o caso
+     * inverso: numa placa mais lenta, ou com uma tela nova custando mais, o
+     * splash espera a inicializacao em vez de entregar tela pela metade. */
+    if(initDone && shineDone)
     {
-        lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
-
-        // Pause and delete the timer
         lv_timer_pause(timer);
         lv_timer_del(timer);
         beep(false);
-        // Delete the Splash Screen container and all its children
         if(wd_splashPage) {
             lv_obj_del(wd_splashPage);
             wd_splashPage = NULL;

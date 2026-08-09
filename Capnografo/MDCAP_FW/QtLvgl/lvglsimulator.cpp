@@ -25,6 +25,7 @@
 #include <gui/calCharts.h>
 #include <gui/calService.h>
 #include <gui/calAlarms.h>
+#include <gui/splash.h>
 #include <alarms.h>
 #include <examFlow.h>
 #include <alarms.h>
@@ -79,6 +80,18 @@ static void loadGeneralDemo(void)
  * um ESTADO que nenhuma captura mostrava. */
 /* Cadastro com pendencia e o aviso ja disparado. Como o alarme e o painel de
  * info, e um estado que nenhuma captura mostrava. */
+/* Reabre a abertura para a captura registrar o brilho no meio da varredura.
+ * O splash normal se apaga sozinho ao terminar, entao sem isto ele nunca
+ * aparece numa captura — e a abertura seria a unica tela do aparelho sem
+ * revisao visual. */
+static void loadSplashDemo(void)
+{
+    guiShowPage(NULL);
+    /* Meio da varredura: com a marca parada a captura mostraria so o texto
+     * cinza, e o efeito e justamente o que se quer revisar. */
+    SplashPreviewForTest(500);
+}
+
 static void loadPatientIncompleteDemo(void)
 {
     examFlowEnterSetup();
@@ -124,6 +137,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"13-limites-alarme",          loadCalAlarmsScreen},
     {"14-info",                    loadInfoDemo},
     {"15-cadastro-incompleto",     loadPatientIncompleteDemo},
+    {"16-abertura",                loadSplashDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

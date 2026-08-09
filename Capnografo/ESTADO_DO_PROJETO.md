@@ -46,7 +46,7 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 | 1 inicial | 2 calorímetro Ventilador | 3 calorímetro Espontâneo | 4 paciente e modo |
 | 5 calibração | 6 exames salvos | 7 configurações | 8 gerais (data/hora/idioma) |
 | 9 gráfico VO2/VCO2 | 10 gráfico RQ/EE | 11 alarme ativo | 12 serviço |
-| 13 limites de alarme | 14 painel de informações | 15 cadastro incompleto | |
+| 13 limites de alarme | 14 painel de informações | 15 cadastro incompleto | 16 abertura |
 
 As telas 11, 14 e 15 não são telas novas: são **estados** que só aparecem por
 interação. Entraram no tour porque estado que ninguém fotografa é estado que
@@ -92,8 +92,8 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 15 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 15 e morre por timeout** — é um teste
+Percorre as 16 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 16 e morre por timeout** — é um teste
 binário rápido.
 
 Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e
@@ -122,8 +122,40 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 | Instrumento | Resultado |
 |---|---|
 | `MDCAP_NAVTEST` | **82/82**, código 0 |
-| `MDCAP_SHOTS` | **15/15**, código 0 |
+| `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
+
+### Abertura com brilho
+
+`gui/splash.c`. A marca aparece parada por 300 ms e um reflexo a atravessa em
+1,4 s.
+
+**Não usa `transform_rotation` nem mistura aditiva**, que é a receita comum. O
+motivo é técnico e vale ficar registrado, porque a receita comum reaparece toda
+vez que alguém pesquisa o assunto:
+
+- `transform_rotation` obriga o objeto a renderizar numa camada intermediária —
+  a mesma armadilha do `lv_draw_sw_vector`, que já travou este projeto sem log.
+- Um retângulo não se limita aos glifos: o brilho apareceria no vazio entre as
+  letras.
+- Mistura aditiva de branco sobre fundo escuro acende o **fundo**, e o
+  retângulo do brilho fica visível como retângulo.
+
+O que mascara texto perfeitamente é o próprio texto. O brilho é a mesma string
+desenhada de novo em branco, recortada em 24 faixas verticais, com a opacidade
+de cada uma seguindo uma envoltória que atravessa a marca. Roda em software —
+o simulador mostra o efeito real — e o NemaGFX acelera depois sem alteração.
+
+**Sobre o backend gráfico:** a receita que circula manda ligar
+`LV_USE_DRAW_VG_LITE`. Isso está errado para este chip. VG-Lite é Vivante; o
+NeoChrom do U5G9 é Think Silicon NEMA, e o backend correspondente é
+`LV_USE_NEMA_GFX` com `LV_NEMA_HAL_STM32` — como já está documentado no
+`lv_conf.h`.
+
+**Tempo de arranque:** a inicialização das telas termina em ~220 ms e a
+animação leva 1,7 s, então o splash espera as duas coisas. Isso **não** adia a
+capacidade de alarmar: `alarmsInit()` roda em `main_app()` antes de
+`SplashInit()`.
 
 ### Smart App Control (resolvido em 09/08/2026)
 

@@ -171,7 +171,7 @@ amostra.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 15 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 16 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
@@ -191,7 +191,7 @@ binário em silêncio.
 
 | Instrumento | Resultado |
 |---|---|
-| Captura de telas | 15/15, código 0 |
+| Captura de telas | 16/16, código 0 |
 | Teste de navegação e lógica | 82/82, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
@@ -367,7 +367,7 @@ cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores e desenho das telas — 82 verificações
-automáticas e 15 capturas, todas passando.
+automáticas e 16 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em

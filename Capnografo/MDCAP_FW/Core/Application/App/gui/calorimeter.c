@@ -414,8 +414,17 @@ void calorimeterInit(void)
     lv_obj_set_style_pad_row(chartCol, 4, 0);
     lv_obj_set_flex_flow(chartCol, LV_FLEX_FLOW_COLUMN);
 
+    /* Mesmo criterio do grafico de baixo, que ficou faltando aqui: a faixa
+     * cobre onde a grandeza vive, nao onde ela caberia. VO2 e VCO2 de adulto em
+     * UTI ficam entre ~150 e ~350 mL/min; comecando em zero, quase metade da
+     * altura era grade vazia e as duas curvas andavam coladas la em cima, onde
+     * a variacao entre elas fica ilegivel.
+     *
+     * O preco e que valor fora de 100..400 encosta na borda. E aceitavel:
+     * plausibilidade ja e vigiada a parte (PLAUS_VO2_*) e o numero exato esta
+     * na celula ao lado — este grafico existe para mostrar tendencia. */
     lv_obj_t * scVO2 = NULL;
-    chartTop = buildChart(chartCol, 0, 400, &scVO2);
+    chartTop = buildChart(chartCol, 100, 400, &scVO2);
     LV_UNUSED(scVO2);
     srVO2  = lv_chart_add_series(chartTop, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
     srVCO2 = lv_chart_add_series(chartTop, COL_ACCENT_2, LV_CHART_AXIS_PRIMARY_Y);

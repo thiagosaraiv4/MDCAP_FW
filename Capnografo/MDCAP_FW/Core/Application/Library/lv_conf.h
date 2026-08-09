@@ -78,13 +78,25 @@
      * para memoria externa (e a SDRAM precisa ser exercitada antes), ou o
      * display migra para RENDER_MODE_PARTIAL - que reduz a camada e, com ela,
      * a alocacao acima -, ou o vetorial sai e os icones voltam a bitmap A8. */
-    /* 1 MB, dimensionado para o U5G9: 3.008 KB de SRAM contigua, dos quais os
-     * dois framebuffers RGB565 levam 1.500 KB. O pool de 4 MB que a
-     * rasterizacao dos icones tornou desnecessario nao caberia la.
+    /* 256 KB.
      *
-     * Com LV_MEM_ADR = 0 este pool e um array estatico em .bss — ou seja, sai
-     * do orcamento de SRAM e nao da memoria externa. */
-    #define LV_MEM_SIZE (1024 * 1024U)             /*[bytes]*/
+     * O 1 MB anterior existia por UMA razao que deixou de valer: o
+     * lv_draw_sw_vector() alocava um canvas ARGB8888 de tela inteira (1,46 MB)
+     * para desenhar os icones SVG. Os icones viraram bitmap A8 e o vetorial
+     * saiu (ver LV_USE_VECTOR_GRAPHIC abaixo), entao essa alocacao nao existe
+     * mais.
+     *
+     * No U5G9 isso muda o orcamento de folga apertada para folga confortavel:
+     *     heap 256 + estaticos 35 + framebuffers 1.500 = 1.791 KB de 3.008,
+     *     sobrando 1.217 KB em vez de 449 KB.
+     *
+     * Com LV_MEM_ADR = 0 o pool e um array estatico em .bss, entao sai do
+     * orcamento de SRAM e nao da memoria externa.
+     *
+     * Se voltar a faltar, o sintoma e caracteristico: LV_ASSERT_MALLOC dispara
+     * e o handler e while(1) — trava sem crash e sem log. A captura pega,
+     * porque para antes do fim. */
+    #define LV_MEM_SIZE (256 * 1024U)              /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/
     #define LV_MEM_POOL_EXPAND_SIZE 0
@@ -773,14 +785,25 @@
 #define LV_USE_MATRIX 1
 
 /*Enable Vector Graphic APIs*/
-#define LV_USE_VECTOR_GRAPHIC  1
+/* DESLIGADO. Nada desenha vetor desde que os icones viraram bitmap A8.
+ *
+ * ThorVG e rasterizador de SOFTWARE, nao e o NeoChrom — confundir os dois
+ * custava 182 KB de flash e forcava o pool a 1 MB, porque
+ * lv_draw_sw_vector() aloca um canvas ARGB8888 de TELA INTEIRA (1,46 MB) para
+ * desenhar qualquer vetor.
+ *
+ * Isto nao fecha porta para os efeitos do U5: transicoes, fades, escala,
+ * cantos e gradientes sao composicao e nao geometria vetorial, e quem acelera
+ * isso e LV_USE_NEMA_GFX. Se um dia forem pedidos SVG ou Lottie, o caminho
+ * neste chip e o NemaVG (LV_NEMA_LIB_M33_NEMAPVG), nao o ThorVG. */
+#define LV_USE_VECTOR_GRAPHIC  0
 
 /* Enable ThorVG (vector graphics library) from the src/libs folder */
-#define LV_USE_THORVG_INTERNAL 1
+#define LV_USE_THORVG_INTERNAL 0
 
 /* Parser SVG nativo (src/libs/svg), em C. Permite usar os icones Lucide do
  * design system como vetor, em vez de rasteriza-los em A8 por tamanho. */
-#define LV_USE_SVG 1
+#define LV_USE_SVG 0
 #define LV_USE_SVG_ANIMATION 0
 #define LV_USE_SVG_DEBUG 0
 

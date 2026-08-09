@@ -193,14 +193,24 @@ não é edição, é aposta.**
 Orçamento no U5G9: heap 1.024 + estáticos 35 + framebuffers 1.500 = **2.559 KB
 de 3.008**, sobrando 449 KB.
 
-**Pendente de execução: desligar o vetorial.** `LV_USE_VECTOR_GRAPHIC`,
-`LV_USE_THORVG_INTERNAL` e `LV_USE_SVG` continuam ligados, mas **nada desenha
-vetor** desde que os ícones foram rasterizados para A8. O heap de 1 MB existe
-só por causa do canvas ARGB8888 de tela inteira (1,46 MB) que o
-`lv_draw_sw_vector()` pede. Desligando os três, o pool volta a ~256 KB:
+**Feito em 09/08/2026: o vetorial foi desligado.** `LV_USE_VECTOR_GRAPHIC`,
+`LV_USE_THORVG_INTERNAL` e `LV_USE_SVG` foram para 0 e o pool caiu de 1 MB para
+256 KB. Nada desenhava vetor desde que os ícones viraram A8; o heap grande
+existia só pelo canvas ARGB8888 de tela inteira (1,46 MB) do
+`lv_draw_sw_vector()`.
 
-**economiza 768 KB de SRAM e 182 KB de flash.** Precisa passar pela captura
-antes de ser declarado bom.
+Medido depois:
+
+| | Antes | Depois |
+|---|---|---|
+| LVGL flash | 352 KB | 322 KB |
+| ThorVG flash | 182 KB | **0** |
+| Pool na SRAM | 1.024 KB | 256 KB |
+| **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.791 KB / 3.008** |
+| **Sobra** | 449 KB | **1.217 KB** |
+
+**212 KB de flash e 768 KB de SRAM.** Verificado: captura 16/16, navtest 86/86,
+`check-arm` sem erros, e os ícones A8 continuam desenhando.
 
 **ThorVG não é o NeoChrom, e confundir os dois custa memória à toa.** ThorVG é
 rasterizador de **software** empacotado no LVGL. O NeoChrom é a GPU, e no LVGL

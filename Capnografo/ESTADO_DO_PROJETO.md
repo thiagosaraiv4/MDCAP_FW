@@ -555,3 +555,131 @@ cada passo com a captura (`MDCAP_SHOTS`), que é o teste binário mais rápido.
 Remover primeiro e criar depois deixa o aparelho sem tela inicial no meio do
 caminho, e sem como navegar não há como validar nada. Criar a nova antes
 mantém o simulador utilizável em todos os passos.
+
+---
+
+## 10. Inventário item a item (para o relatório)
+
+Estado de cada entregável da proposta, com os arquivos que o implementam e
+como foi verificado. Escrito para virar base do **Relatório de SW e FW**.
+
+Verificação disponível hoje: **49 casos** no `MDCAP_NAVTEST` e **11 telas** no
+`MDCAP_SHOTS`, ambos com saída 0. Nenhum dos dois injeta toque — cobrem
+decisão de navegação, lógica de estado e desenho, não o alvo do dedo.
+
+### Software
+
+**SW01 — Simulador com LVGL e Qt.** ✅
+`QtLvgl/` (1.071 linhas). Roda as telas em PC com Qt 6.11.1/MinGW, a 60 FPS,
+com o agendamento dirigido pelo `lv_timer_handler()`. Passou de ferramenta a
+banco de ensaio: `MDCAP_SHOTS` grava o framebuffer das 11 telas e `MDCAP_NAVTEST`
+percorre navegação, máquina de estados, alarmes e enlace de sensores.
+Backends de simulação: `examStore_sim.cpp` (disco) e `sim_stubs.cpp` (gerador
+de dados, bateria).
+
+**SW02 — Cadastro de paciente.** ✅
+`gui/testFlow.c`. Nome, nascimento, sexo, peso, altura e modo de teste, com
+teclado virtual. Campos ligados a `mdcap.patient`; validação por campo.
+*Débito conhecido*: a validação não olha a combinação — 180 kg com 80 cm passa.
+
+**SW03 — Calibração de sensores.** ✅ tela
+`gui/testFlow.c`. Três sensores (O2, CO2, fluxo) com estados aguardando /
+em andamento / OK / falha, e "Iniciar teste" liberado só com os três aprovados.
+Hoje é cenografia temporizada; quando o MAG4 existir, quem chama
+`calibrationSetStatus()` é o driver e o timer sai.
+
+**SW04 — Monitoramento.** ✅
+`gui/calorimeter.c` (1.084 linhas) e `gui/calCharts.c` (290). Dois modos
+(ventilador/espontâneo), duas tendências com eixos independentes, oito células
+de valor, arcos de variabilidade (coeficiente de variação, limite de 10% para
+estado estacionário) e barra de substratos por RQ não-proteico. Mais duas telas
+de gráfico ampliado com arraste lateral.
+
+**SW05 — Configurações.** ✅
+`gui/calSettings.c`. Intervalo de amostra e de média, brilho, volume — com
+mínimo de 10%, porque silenciar alarme por configuração contraria a
+IEC 60601-1-8. Data, hora e idioma em `gui/general.c`.
+
+**SW06 — Telas de serviço.** 🟡 parcial
+`gui/examList.c` cobre a listagem e exportação. **Falta** a tela de serviço
+propriamente dita: versão de FW/HW, horas de uso, histórico de calibração,
+diagnóstico do enlace e reset de fábrica. Os dados de diagnóstico já existem —
+`sensorsFrameCount()`, `sensorsLostCount()`, `sensorsMsSinceFrame()`.
+
+### Firmware
+
+**FW01 — Integrar telas.** ✅
+`gui/guiNav.c`. Troca central de página com transição de 180 ms e pilha de
+retorno de 6 níveis. A pilha guarda o *loader* e não o objeto: reabrir a lista
+de exames tem de reler o disco e reabrir a inicial tem de reavaliar o estado.
+
+**FW02 — Energia.** 🟡 herdado
+`gui/power.c` e o `powerManager.cpp` do MDCAP (BQ24295 + BQ27441 por I2C), fora
+da build do simulador. **Bloqueado** até os CIs da placa nova serem definidos.
+
+**FW03 — Alarmes normatizados.** 🟡 motor pronto
+`App/alarms.c` (295) e `App/audio.c` (53). Três prioridades com pisca e rajada
+distintos, alarme técnico separado do fisiológico, pausa de 120 s com retorno
+automático, subida de prioridade rearmando o áudio, sinalizador na StatusBar.
+Som atrás de `audioBackend_t` porque o STM32 aciona um DAC — o `beep(bool)` do
+capnógrafo não atendia nem o perfil sonoro da norma nem o ajuste de volume.
+**Falta**: limiares (planilha de ERU) e tela para ajustá-los.
+
+**FW04 — Armazenamento de exames.** ✅
+`App/examStore.c` (249). Formato binário versionado com `EXAM_MAGIC`,
+`EXAM_FORMAT_VERSION` e travas de layout em tempo de compilação
+(cabeçalho 104 B, amostra 44 B). Backend trocável; falta o de FatFS.
+
+**FW05 — Exportação CSV via USB.** ✅
+`App/examStore.c`. pt-BR: separador `;`, vírgula decimal, CRLF, oito linhas de
+metadados. Testado ponta a ponta e conferido em editor.
+
+**FW06 — Comunicação com sensores.** 🟡 camada pronta
+`App/sensors.c` (123). Dono único da leitura: deriva RQ e REE por Weir, vigia o
+enlace com tolerância de 3 s, conta quadro perdido pelo sequencial e separa
+enlace mudo de falha do sensor e de valor implausível. **Falta** o parser do
+quadro RS-232 — depende do protocolo do MAG4.
+
+**FW07 — Aplicação principal.** ✅
+`App/examFlow.c` (177). Máquina de seis estados (IDLE, SETUP, CALIBRATING,
+READY, RECORDING, FINISHED), amostragem a cada 10 s, marcador de evento e as
+flags de estado estacionário e amostra suspeita gravadas junto.
+
+---
+
+## 11. Arquitetura de execução: sem RTOS
+
+**O projeto é bare-metal.** Verificável em três lugares independentes:
+
+- `MDCAP_FW.ioc` lista sistema 16 periféricos e **nenhum middleware**; não há
+  pasta `Middlewares/`.
+- `lv_conf.h` tem `LV_USE_OS = LV_OS_NONE`.
+- `Core/Src/main.c` é superloop: `lv_timer_handler()` e `HAL_Delay()` do tempo
+  que ele devolver, limitado a 5 ms.
+
+Toda a concorrência é **cooperativa via `lv_timer`**: alarmes a 100 ms,
+monitoramento, espelho dos gráficos ampliados, relógio e bateria a 1 s. Cada
+callback roda até o fim e devolve o controle.
+
+### Por que isso é adequado aqui
+
+O aparelho tem uma tarefa dominante — desenhar a 60 FPS — e um punhado de
+atividades periódicas curtas. RTOS resolve preempção entre tarefas que
+competem de verdade; a única candidata é a serial do MAG4, e isso se resolve
+com **interrupção + buffer circular**, com o `sensorsTick()` consumindo no
+laço. A camada de sensores foi desenhada com essa forma justamente por isso.
+
+Sob **IEC 62304** há um argumento a mais: um RTOS entraria como SOUP, a
+qualificar e documentar. Não vale o preço sem necessidade demonstrada.
+
+### O risco que isso cria, e a resposta
+
+Com superloop, **o alarme sonoro depende de o laço não travar**. Um redesenho
+que estoure o orçamento de tempo atrasa o pulso. Hoje o quadro custa ~2–7 ms
+com folga larga, mas isso precisa aparecer no relatório de FW, e no U5 pede
+**watchdog** — que é a resposta bare-metal para o que um RTOS daria por
+prioridade de tarefa.
+
+Se o watchdog não bastar quando a serial do MAG4 entrar, a saída natural é
+`LV_USE_OS = LV_OS_FREERTOS` (opção de primeira classe no LVGL 9) e não uma
+reescrita.

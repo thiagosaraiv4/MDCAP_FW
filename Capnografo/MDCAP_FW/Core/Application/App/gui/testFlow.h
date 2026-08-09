@@ -34,6 +34,11 @@ void loadPatientSetupScreen(void);
 void calibrationInit(void);
 void loadCalibrationScreen(void);
 
+/** Passo atual da cenografia de calibracao; 0 = ainda nao comecou.
+ *  Existe para o teste conferir que reentrar na tela recomeca do zero — foi
+ *  justamente nao recomecar que impediu o segundo exame de calibrar. */
+uint8_t calibrationDebugStep(void);
+
 /** Atualiza o estado de um sensor e reavalia a liberacao do botao. */
 void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st);
 

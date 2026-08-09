@@ -13,7 +13,17 @@
 
 #include <time.h>
 
-#define MAX_ROWS 6   /**< Cabe na altura util sem rolagem; alvo de 56px cada. */
+/* Era 6, o que cabia na tela sem rolagem — e exame alem do sexto simplesmente
+ * sumia da listagem, sem aviso. Com a lista rolavel o limite passa a ser so
+ * quanto se quer manter em RAM: 32 linhas custam ~2,6 KB de examInfo_t. */
+#define MAX_ROWS  32
+#define ROW_H     52
+#define LIST_Y    56
+/* Termina acima do rotulo de status, que fica em BOTTOM_LEFT -84 e ocupa a
+ * faixa 336..356 da pagina. Com 300 a lista invadia essa faixa e a mensagem
+ * "Exportado: ..." saia por baixo das linhas — a confirmacao da acao ficava
+ * invisivel justamente depois de exportar. */
+#define LIST_H    268
 
 lv_obj_t * wd_examListPage;
 
@@ -23,6 +33,7 @@ static examInfo_t rows[MAX_ROWS];
 static uint32_t   rowCount;
 static int        selected = -1;
 
+static lv_obj_t * wd_list;
 static lv_obj_t * lb_status;
 static lv_obj_t * bt_export;
 static lv_obj_t * lb_export;
@@ -106,10 +117,27 @@ void examListInit(void)
     lv_obj_set_style_text_color(title, COL_TEXT, 0);
     lv_obj_align(title, LV_ALIGN_TOP_LEFT, 24, 14);
 
+    /* Container rolavel: as linhas eram posicionadas direto na pagina, entao a
+     * setima em diante caia por baixo dos botoes ou fora da tela. */
+    wd_list = lv_obj_create(wd_examListPage);
+    lv_obj_set_size(wd_list, 752, LIST_H);
+    lv_obj_set_pos(wd_list, 24, LIST_Y);
+    lv_obj_set_style_bg_opa(wd_list, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(wd_list, 0, 0);
+    lv_obj_set_style_pad_all(wd_list, 0, 0);
+    lv_obj_set_style_pad_row(wd_list, 4, 0);
+    lv_obj_set_flex_flow(wd_list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_scroll_dir(wd_list, LV_DIR_VER);
+    /* Rolagem por linha inteira: parar no meio de um exame deixa duas metades
+     * na tela e nenhuma legivel. */
+    lv_obj_set_scroll_snap_y(wd_list, LV_SCROLL_SNAP_START);
+    lv_obj_set_style_bg_color(wd_list, COL_ACCENT, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(wd_list, LV_OPA_60, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(wd_list, 6, LV_PART_SCROLLBAR);
+
     for(uint32_t i = 0; i < MAX_ROWS; i++) {
-        rowBtn[i] = lv_button_create(wd_examListPage);
-        lv_obj_set_size(rowBtn[i], 752, 52);
-        lv_obj_set_pos(rowBtn[i], 24, 56 + (lv_coord_t)i * 56);
+        rowBtn[i] = lv_button_create(wd_list);
+        lv_obj_set_size(rowBtn[i], 740, ROW_H);
         lv_obj_set_style_radius(rowBtn[i], 6, 0);
         lv_obj_set_style_bg_color(rowBtn[i], COL_BG_PANEL, 0);
         lv_obj_set_style_border_color(rowBtn[i], COL_BORDER, 0);
@@ -190,6 +218,10 @@ void loadExamListScreen(void)
     else {
         lv_label_set_text(lb_status, "");
     }
+
+    /* Volta ao topo: reabrir mostrando o meio da lista esconderia justamente o
+     * exame recem-salvo, que e o primeiro. */
+    lv_obj_scroll_to_y(wd_list, 0, LV_ANIM_OFF);
 
     refreshSelection();
     guiEnter(loadExamListScreen);

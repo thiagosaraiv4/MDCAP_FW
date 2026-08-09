@@ -441,9 +441,18 @@ void calorimeterInit(void)
      * Forcar as duas na mesma escala — que era o que este grafico fazia —
      * produz um eixo que nao descreve nenhuma das duas. Cada uma ganha o seu:
      * RQ a esquerda, REE a direita. */
+    /* Faixas escolhidas pelo que a grandeza faz, nao pelo que ela poderia
+     * fazer. RQ fisiologico vai de 0,7 (gordura pura) a 1,0 (carboidrato puro);
+     * 0,6 a 1,4 cobre isso com folga e ainda mostra o valor implausivel quando
+     * ele aparece. Comecar em zero gastaria mais de um terco da altura numa
+     * faixa onde a curva nunca entra, achatando justamente a variacao que
+     * interessa ler.
+     *
+     * REE de UTI fica entre ~1000 e ~2500 kcal/d. O teto de 4000 deixava a
+     * curva rastejando no terco de baixo. */
     lv_obj_t * scRQ = NULL;
-    chartBottom = buildChart(chartCol, 0, 160, &scRQ);
-    lv_chart_set_range(chartBottom, LV_CHART_AXIS_SECONDARY_Y, 0, 4000);
+    chartBottom = buildChart(chartCol, 60, 140, &scRQ);
+    lv_chart_set_range(chartBottom, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
     srRQ  = lv_chart_add_series(chartBottom, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
     srREE = lv_chart_add_series(chartBottom, COL_ACCENT_2, LV_CHART_AXIS_SECONDARY_Y);
     chartLegend(chartBottom, "RQ",       COL_ACCENT,   4);
@@ -451,14 +460,20 @@ void calorimeterInit(void)
     chartLegend(chartBottom, "EE",       COL_ACCENT_2, 44);
     chartLegend(chartBottom, "kcal/dia", COL_TEXT_TER, 74);
 
-    /* O lv_scale rotula em inteiros, e a RQ e lida com duas casas. A serie
-     * anda em centesimos (0..160) e os rotulos sao fixos em texto. */
-    static const char * rqTicks[] = {"0.0", "0.4", "0.8", "1.2", "1.6", NULL};
+    /* O lv_scale rotula em inteiros e a RQ e lida com uma casa decimal, entao
+     * a serie anda em centesimos e os rotulos sao texto fixo.
+     *
+     * Sao 5 ticks com major a cada 2 = tres rotulos, e eles precisam
+     * corresponder a faixa: com 0..160 no grafico e esta lista comecando em
+     * "0.0", o topo do desenho (1,6) aparecia rotulado como 0,8 e o eixo
+     * mentia sobre onde a curva estava. Virgula decimal como no resto da
+     * interface. */
+    static const char * rqTicks[] = {"0,6", "1,0", "1,4", NULL};
     lv_scale_set_text_src(scRQ, rqTicks);
 
     lv_obj_t * scREE = lv_scale_create(lv_obj_get_parent(chartBottom));
     lv_scale_set_mode(scREE, LV_SCALE_MODE_VERTICAL_RIGHT);
-    lv_scale_set_range(scREE, 0, 4000);
+    lv_scale_set_range(scREE, 0, 3000);
     lv_scale_set_total_tick_count(scREE, 5);
     lv_scale_set_major_tick_every(scREE, 2);
     lv_scale_set_label_show(scREE, true);

@@ -26,6 +26,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
+#include <QThread>
 #include <QStringList>
 #include <QCoreApplication>
 
@@ -113,6 +114,12 @@ static const char * visiblePage()
     return "(nenhuma)";
 }
 
+static void navCheck(const char * what, bool ok)
+{
+    if(!ok) navFails++;
+    navLog << QString("%1 %2").arg(ok ? "  ok " : "FALHA", what);
+}
+
 static void navExpect(const char * what, const char * want)
 {
     const char * got = visiblePage();
@@ -155,6 +162,28 @@ static void runNavTest()
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
                                        navExpect("finalizado > exames", "exames");
     guiBack();                         navExpect("finalizado > exames > voltar", "inicial");
+
+    /* Segunda calibracao. O contador da cenografia era static local e nao
+     * zerava: na segunda entrada ja estava no fim, o timer pausava no primeiro
+     * tick e os sensores ficavam em "Aguardando" para sempre. */
+    examFlowEnterCalibration();
+    navCheck("1a calibracao comeca do zero", calibrationDebugStep() == 0);
+
+    /* Com sleep de verdade, e nao chamando lv_timer_handler() em rajada: o
+     * timer da calibracao tem periodo de 900 ms e so dispara quando o tempo
+     * passa no relogio. Sem o sleep, quarenta chamadas seguidas levam
+     * microssegundos, o timer nunca corre e calStep fica em zero — a
+     * verificacao seguinte passava sozinha e nao provava nada. */
+    QElapsedTimer wait;
+    wait.start();
+    while(calibrationDebugStep() < 6 && wait.elapsed() < 10000) {
+        lv_timer_handler();
+        QThread::msleep(20);
+    }
+    navCheck("1a calibracao progride ate o fim", calibrationDebugStep() == 6);
+
+    examFlowEnterCalibration();
+    navCheck("2a calibracao comeca do zero", calibrationDebugStep() == 0);
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

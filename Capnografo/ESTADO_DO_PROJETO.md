@@ -117,9 +117,13 @@ rodapé e que nada mais detecta.
 **Não cobre** o widget estar no lugar certo nem receber o toque de fato. Cobre
 a decisão de para onde ir, que é onde os erros estavam.
 
-Foi verificado que ele falha sem a correção: desfazendo o `guiEnterRoot()` do
-`recordEvent`, o teste sai com código 1 e aponta `obtido calorimetro`. Um teste
-que nunca se viu falhar não é evidência de nada.
+**Todo caso novo é verificado desfazendo a correção** e conferindo que o teste
+sai com código 1. Um teste que nunca se viu falhar não é evidência de nada —
+e isso já pegou um caso vazio aqui: a primeira versão do teste de calibração
+chamava `lv_timer_handler()` quarenta vezes em rajada, o que leva microssegundos.
+O timer da calibração tem período de 900 ms, nunca disparava, e o contador ficava
+em zero pelo motivo errado. Passava com e sem a correção. Agora o teste dorme de
+verdade entre as chamadas.
 
 Ele roda depois do splash, dentro do `tick()`. No construtor não funciona: as
 telas só passam a existir quando `SplashTask()` as inicializa, uma por tick, e
@@ -262,6 +266,7 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
 - **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
 - **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
   só guarda data de nascimento sem calculá-la.
+- **`TREND_POINTS 60`** pode crescer; foi dimensionado sob a memória do H7.
 - **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
   então a combinação implausível não é barrada. Um CSV de teste saiu assim por
   erro de digitação e não houve nenhum aviso. Vale um aviso não-bloqueante

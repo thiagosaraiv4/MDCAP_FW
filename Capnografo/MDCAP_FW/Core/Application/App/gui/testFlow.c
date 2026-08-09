@@ -303,6 +303,14 @@ static struct
 
 static lv_timer_t * calRunTimer;
 
+/** Passo da cenografia de calibracao. Fica no escopo do arquivo e nao dentro de
+ *  calRunTick porque precisa ser zerado ao reentrar na tela: como static local
+ *  ele guardava o valor final do exame anterior, o primeiro tick ja encontrava
+ *  step >= SENSOR_COUNT*2, pausava o timer na hora e os tres sensores ficavam
+ *  em "Aguardando" para sempre — o segundo exame nao calibrava e "Iniciar
+ *  teste" nunca liberava. */
+static uint8_t calStep;
+
 static lv_obj_t * lb_overall;
 static lv_obj_t * bt_start;
 static lv_obj_t * lb_start;
@@ -319,13 +327,12 @@ static lv_obj_t * lb_start;
 static void calRunTick(lv_timer_t * t)
 {
     LV_UNUSED(t);
-    static uint8_t step;
 
-    uint8_t sensor = step / 2;
+    uint8_t sensor = calStep / 2;
     if(sensor >= SENSOR_COUNT) { lv_timer_pause(calRunTimer); return; }
 
-    calibrationSetStatus(sensor, (step % 2 == 0) ? CAL_RUNNING : CAL_PASS);
-    step++;
+    calibrationSetStatus(sensor, (calStep % 2 == 0) ? CAL_RUNNING : CAL_PASS);
+    calStep++;
 }
 
 static void calBackEvent(lv_event_t * e)
@@ -457,11 +464,17 @@ void calibrationInit(void)
     refreshCalibration();
 }
 
+uint8_t calibrationDebugStep(void)
+{
+    return calStep;
+}
+
 void loadCalibrationScreen(void)
 {
     /* Recomeca do zero a cada entrada: reaproveitar o resultado anterior
      * deixaria passar um teste com sensor que ja nao esta conectado. */
     for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
+    calStep = 0;
     lv_timer_reset(calRunTimer);
     lv_timer_resume(calRunTimer);
 

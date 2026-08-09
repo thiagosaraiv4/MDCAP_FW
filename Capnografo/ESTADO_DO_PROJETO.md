@@ -179,6 +179,48 @@ encontrou a linha, não substituiu nada, e o ponteiro estático ficou nulo
 enquanto o local continuava existindo. **Substituição de código sem asserção
 não é edição, é aposta.**
 
+### Vetorial, NeoChrom e memória — decisão pendente
+
+**Medido em 09/08/2026** (`-Os`, Cortex-M, soma de objetos antes do
+`--gc-sections`):
+
+| | Flash | SRAM estática |
+|---|---|---|
+| Aplicação + fontes | 181 KB | 35 KB |
+| LVGL (462 `.c`) | 352 KB | 1.024 KB (o pool) |
+| ThorVG (67 `.cpp`) | 182 KB | — |
+
+Orçamento no U5G9: heap 1.024 + estáticos 35 + framebuffers 1.500 = **2.559 KB
+de 3.008**, sobrando 449 KB.
+
+**Pendente de execução: desligar o vetorial.** `LV_USE_VECTOR_GRAPHIC`,
+`LV_USE_THORVG_INTERNAL` e `LV_USE_SVG` continuam ligados, mas **nada desenha
+vetor** desde que os ícones foram rasterizados para A8. O heap de 1 MB existe
+só por causa do canvas ARGB8888 de tela inteira (1,46 MB) que o
+`lv_draw_sw_vector()` pede. Desligando os três, o pool volta a ~256 KB:
+
+**economiza 768 KB de SRAM e 182 KB de flash.** Precisa passar pela captura
+antes de ser declarado bom.
+
+**ThorVG não é o NeoChrom, e confundir os dois custa memória à toa.** ThorVG é
+rasterizador de **software** empacotado no LVGL. O NeoChrom é a GPU, e no LVGL
+ela é `LV_USE_NEMA_GFX` — hoje **desligado**. Ou seja: paga-se por vetor em
+software e não se usa nem o vetor nem a GPU.
+
+O que dá aparência "premium" — transições, fades, deslizes, escala, cantos
+arredondados, gradientes, curvas de aceleração — é **composição, não geometria
+vetorial**, e o NeoChrom acelera tudo isso sem ThorVG. O brilho da abertura é
+exemplo: opacidade pura, roda em software hoje e o NemaGFX acelera sem mudar
+uma linha.
+
+Vetor só é necessário para **arte SVG escalável, Lottie e desfoque**. E se
+esses vierem a ser pedidos, o caminho no U5 **não é o ThorVG**: é o **NemaVG**,
+a unidade de path da própria NeoChrom (`LV_NEMA_LIB_M33_NEMAPVG`), que
+rasteriza por hardware sem o canvas gigante.
+
+**Ordem quando a DK2 chegar:** ligar `LV_USE_NEMA_GFX` primeiro; só depois, e
+só se pedirem SVG ou Lottie, trocar para a variante NemaPVG.
+
 ### Barra de status
 
 `app.cpp`. Era herança do capnógrafo — cinza `0x202020` fora da paleta e a

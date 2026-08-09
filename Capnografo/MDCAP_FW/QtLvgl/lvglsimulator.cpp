@@ -57,6 +57,14 @@ static void loadCalibrationDemo(void)
     examFlowEnterCalibration();
 }
 
+/* general.c e anterior ao guiShowPage e so remove o proprio flag HIDDEN;
+ * sem esconder as demais antes, ela apareceria por cima da anterior. */
+static void loadGeneralDemo(void)
+{
+    guiShowPage(NULL);
+    loadGeneralScreen();
+}
+
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"01-inicial",    loadCalHomeScreen},
     {"02-calorimetro-ventilador",  loadCalVentilator},
@@ -68,6 +76,9 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"05-calibracao",              loadCalibrationDemo},
     {"06-exames",                  loadExamListScreen},
     {"07-configuracoes",           loadCalSettingsScreen},
+    /* Estava fora do tour e por isso escapou da revisao visual: continuou com
+     * o estilo do capnografo depois que todas as outras mudaram. */
+    {"08-gerais",                  loadGeneralDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

@@ -44,7 +44,7 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 | | | | |
 |---|---|---|---|
 | 1 inicial | 2 calorímetro Ventilador | 3 calorímetro Espontâneo | 4 paciente e modo |
-| 5 calibração | 6 exames salvos | 7 configurações | |
+| 5 calibração | 6 exames salvos | 7 configurações | 8 gerais (data/hora/idioma) |
 
 **As telas do capnógrafo foram removidas em 08/08/2026.** Todas as 7 restantes
 são do calorímetro e cabem nas teclas F, então PageDown deixou de ser
@@ -85,9 +85,13 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 7 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 7 e morre por timeout** — é um teste
+Percorre as 8 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 8 e morre por timeout** — é um teste
 binário rápido.
+
+Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e
+continuou com o estilo do capnógrafo enquanto todas as outras mudaram —
+ninguém a viu. **Tela nova entra no tour no mesmo commit.**
 
 Foi assim que a migração LVGL 9.2.2 → 9.5.0 foi validada em minutos: capturar
 antes, migrar, capturar depois, comparar pixel a pixel.

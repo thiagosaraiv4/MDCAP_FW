@@ -11,6 +11,7 @@
 
 #include "app.h"
 #include "guiNav.h"
+#include "mdiTheme.h"
 #include "calHome.h"
 #include "calSettings.h"
 #include "calorimeter.h"
@@ -121,6 +122,89 @@ static void generalTranslateWidgets();
  * This function sets up various UI elements and their properties for displaying
  * and configuring general settings.
  */
+
+/**
+ * Aplica a paleta MDI por cima dos estilos herdados do capnografo.
+ *
+ * Sobrepor em vez de reescrever a tela: o layout desta tela funciona e o que
+ * destoava era so a aparencia — fundo claro demais, titulo em azul de link e o
+ * azul padrao do LVGL na selecao dos rollers, que colide com o vermelho de
+ * alarme por ser igualmente saturado. Estilo local vence o add_style anterior,
+ * entao mainPageStyle/TitleStyle/buttonStyle continuam aplicados e sem efeito
+ * visivel. Some quando a tela for refeita no padrao das demais.
+ */
+static void applyMdiTheme(void)
+{
+    lv_obj_set_style_bg_color(wd_general, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_general, 0, 0);
+    lv_obj_set_style_radius(wd_general, 0, 0);
+
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+
+    lv_obj_t * const labels[] = { lb_idiom, lb_dateFormat, lb_HourFormat,
+                                  lb_hour, lb_min, lb_sec,
+                                  lb_day, lb_month, lb_year };
+    for(unsigned i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
+        lv_obj_set_style_text_font(labels[i], &lv_font_tt_16, 0);
+        lv_obj_set_style_text_color(labels[i], COL_TEXT_SEC, 0);
+    }
+
+    lv_obj_t * const drops[] = { cb_idiom, cb_dateFormat, cb_HourFormat };
+    for(unsigned i = 0; i < sizeof(drops) / sizeof(drops[0]); i++) {
+        lv_obj_set_style_bg_color(drops[i], COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(drops[i], COL_BORDER, 0);
+        lv_obj_set_style_border_width(drops[i], 1, 0);
+        lv_obj_set_style_radius(drops[i], 6, 0);
+        lv_obj_set_style_text_font(drops[i], &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(drops[i], COL_TEXT, 0);
+
+        /* A lista aberta e um objeto separado e nao herda o estilo do campo. */
+        lv_obj_t * list = lv_dropdown_get_list(drops[i]);
+        if(list) {
+            lv_obj_set_style_bg_color(list, COL_BG_PANEL, 0);
+            lv_obj_set_style_border_color(list, COL_BORDER, 0);
+            lv_obj_set_style_text_font(list, &lv_font_tt_20, 0);
+            lv_obj_set_style_text_color(list, COL_TEXT, 0);
+            lv_obj_set_style_bg_color(list, COL_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
+            lv_obj_set_style_text_color(list, COL_BG_APP, LV_PART_SELECTED | LV_STATE_CHECKED);
+        }
+    }
+
+    lv_obj_t * const panels[] = { wd_Hour, wd_date };
+    for(unsigned i = 0; i < sizeof(panels) / sizeof(panels[0]); i++) {
+        lv_obj_set_style_bg_opa(panels[i], LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(panels[i], COL_BG_SURFACE, 0);
+        lv_obj_set_style_border_color(panels[i], COL_BORDER, 0);
+        lv_obj_set_style_border_width(panels[i], 1, 0);
+        lv_obj_set_style_radius(panels[i], 8, 0);
+    }
+
+    lv_obj_t * const rollers[] = { rl_hour, rl_min, rl_sec,
+                                   rl_day, rl_month, rl_year };
+    for(unsigned i = 0; i < sizeof(rollers) / sizeof(rollers[0]); i++) {
+        lv_obj_set_style_bg_color(rollers[i], COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(rollers[i], COL_BORDER, 0);
+        lv_obj_set_style_border_width(rollers[i], 1, 0);
+        lv_obj_set_style_radius(rollers[i], 6, 0);
+        lv_obj_set_style_text_font(rollers[i], &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(rollers[i], COL_TEXT_SEC, 0);
+        /* Teal e nao o azul padrao: o azul do LVGL tem saturacao de cor de
+         * alarme e disputa atencao com o vermelho na mesma tela. */
+        lv_obj_set_style_bg_color(rollers[i], COL_ACCENT, LV_PART_SELECTED);
+        lv_obj_set_style_text_color(rollers[i], COL_BG_APP, LV_PART_SELECTED);
+        lv_obj_set_style_border_width(rollers[i], 0, LV_PART_SELECTED);
+    }
+
+    lv_obj_set_size(bt_back, 160, TOUCH_MIN);
+    lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_back, 1, 0);
+    lv_obj_set_style_radius(bt_back, 6, 0);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_back, COL_TEXT, 0);
+}
+
 void screenGeneralInit()
 {
     wd_general = lv_obj_create(lv_screen_active());
@@ -260,6 +344,8 @@ void screenGeneralInit()
     lb_back = lv_label_create(bt_back);
     lv_obj_align(lb_back, LV_ALIGN_CENTER, 0, 0);
     lv_label_set_text(lb_back, TR(BACK)); // Position and label the back button
+
+    applyMdiTheme();
 
     generalPageGroup = lv_group_create();
     // Add objects to the group for navigation

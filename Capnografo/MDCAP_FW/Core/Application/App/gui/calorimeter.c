@@ -93,6 +93,7 @@ static lv_obj_t * lb_headerMode;
 static lv_obj_t * lb_headerElapsed;
 static lv_obj_t * bt_avgToggle;
 static lv_obj_t * lb_avgToggle;
+static lv_obj_t * ic_avgToggle;
 static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
 
@@ -240,11 +241,18 @@ static void recordEvent(lv_event_t * e)
     calorimeterTranslateWidgets();
 }
 
+/* Botao da esquerda: descarta durante a gravacao, sai da tela fora dela.
+ *
+ * Antes era so "Abortar" e a tela nao tinha saida nenhuma — entrando nela pela
+ * faixa "Teste finalizado" da tela inicial, ficava-se preso: abortar nao
+ * navegava e os demais botoes so mexem no exame. Fora da gravacao, "Abortar"
+ * ainda era pior que inutil: oferecia descartar o que ja tinha sido salvo. */
 static void abortEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    examFlowAbort();
-    calorimeterTranslateWidgets();
+    if(examFlowState() == EXAM_RECORDING) examFlowAbort();
+    guiEnterRoot(loadCalHomeScreen);
+    loadCalHomeScreen();
 }
 
 static void markerEvent(lv_event_t * e)
@@ -263,14 +271,14 @@ static void markerEvent(lv_event_t * e)
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
  *  Chamar ANTES de criar o label — o flex ordena pela ordem de criacao. */
-static void footerIcon(lv_obj_t * btn, const lv_image_dsc_t * icon, lv_color_t color)
+static lv_obj_t * footerIcon(lv_obj_t * btn, const lv_image_dsc_t * icon, lv_color_t color)
 {
     lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(btn, 8, 0);
     /* A cor entra aqui e nao no dado: o A8 guarda so o alfa, entao o mesmo
      * icone serve o vermelho do abortar e o escuro sobre o botao de acento. */
-    lucideIcon(btn, icon, color);
+    return lucideIcon(btn, icon, color);
 }
 
 /** Fileira flex: esconder uma celula faz as demais reocuparem a largura, que e
@@ -593,7 +601,7 @@ void calorimeterInit(void)
     lv_obj_set_style_border_color(bt_avgToggle, COL_ALARM, 0);
     lv_obj_set_style_border_width(bt_avgToggle, 1, 0);
     lv_obj_set_style_radius(bt_avgToggle, 6, 0);
-    footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
+    ic_avgToggle = footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
     lb_avgToggle = lv_label_create(bt_avgToggle);
     lv_label_set_text(lb_avgToggle, "Abortar");
     lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
@@ -721,6 +729,17 @@ void calorimeterTranslateWidgets(void)
                       examFlowState() == EXAM_RECORDING ? "Salvar / Finalizar teste" :
                       examFlowState() == EXAM_FINISHED  ? "Novo exame" :
                                                           "Iniciar gravacao");
+
+    /* Gravando, o botao da esquerda descarta e por isso e vermelho. Fora da
+     * gravacao ele so sai da tela: vermelho ali sugeriria perda de dado onde
+     * nao ha nenhuma. */
+    bool rec = (examFlowState() == EXAM_RECORDING);
+    lv_color_t abortCol = rec ? COL_ALARM : COL_TEXT_SEC;
+
+    lv_label_set_text(lb_avgToggle, rec ? "Abortar" : "Inicio");
+    lv_obj_set_style_text_color(lb_avgToggle, abortCol, 0);
+    lv_obj_set_style_border_color(bt_avgToggle, rec ? COL_ALARM : COL_BORDER, 0);
+    lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
 }
 
 /* ---------------------------------------------------------------------------

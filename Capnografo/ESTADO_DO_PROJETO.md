@@ -198,6 +198,52 @@ histórico de calibração, diagnóstico de sensores, e reset de fábrica.
 do conteúdo já está escrita nos comentários do código e neste arquivo, mas
 precisa virar documento.
 
+### O cronograma contra o prazo do bônus
+
+Taxa da proposta: R$ 27.440 / 196 HH = **R$ 140/hora**.
+
+O seu escopo vai de "Revisão de telas a ser implementadas" até "Relatório de
+testes de HW e FW" — **158 HH, R$ 22.120**. Três dessas linhas são de hardware
+(Montagem 16, Testes de HW 8, Revisão/Ajustes de HW 16 = 40 HH); se forem do
+Ricardo, sobram **118 HH, R$ 16.520**.
+
+| Linha do cronograma | HH | Quando | Estado |
+|---|---|---|---|
+| Revisão de telas a ser implementadas | 20 | set S1–S2 | ✅ feito |
+| Dev. de telas em simulador (Qt) | 20 | set S3–S4 | ✅ feito e ultrapassado (10 telas) |
+| Montagem de hardware (2 placas) | 16 | out S1–S2 | ⬜ sem placa |
+| Testes de hardware | 8 | out S2 | ⬜ sem placa |
+| Comunicação com periféricos da placa | 12 | out S3 | ⬜ sem placa |
+| Integração com placa de sensores | 12 | out S4 | ⬜ sem MAG4 |
+| Desenvolvimento da aplicação | 24 | nov S1–S2 | 🟡 FW04/05/07 feitos; **falta FW03** |
+| Testes de integração / ajustes de FW | 24 | nov S3–S4 | ⬜ precisa de hardware |
+| Revisão / ajustes de hardware | 16 | nov S4–dez S1 | ⬜ sem placa |
+| Relatório de testes de HW e FW | 6 | dez S2 | ⬜ precisa dos testes |
+
+**O conflito, dito com todas as letras:** pelo cronograma, só **40 das suas
+158 HH** caem antes de 30/09 — e essas 40 estão feitas. As outras 118 estão
+alocadas em outubro, novembro e dezembro, e dependem de placa fabricada e do
+MAG4. Entregar "tudo até 30/09" não é questão de ritmo: é impossível enquanto
+não houver hardware.
+
+Duas leituras possíveis, e vale confirmar qual vale antes de setembro:
+
+1. **O bônus se refere ao que estava previsto para setembro** — nesse caso já
+   está cumprido, e convém registrar isso por escrito agora.
+2. **O bônus se refere ao escopo inteiro** — nesse caso ele depende de terceiros
+   entregarem a placa em agosto, o que não está no cronograma. Precisa
+   renegociar prazo ou destravar a fabricação.
+
+### O que dá para adiantar de outubro/novembro sem hardware
+
+Das 118 HH travadas, estas **não** precisam de placa:
+
+- **FW03 alarmes** (parte de "Desenvolvimento da aplicação", 24 HH) — o
+  mecanismo normativo independe dos limiares.
+- **SW06 telas de serviço** — versão, horas de uso, histórico, diagnóstico.
+- **Boa parte do relatório** (6 HH) — o que é de projeto de SW/FW se escreve
+  agora; só os resultados de teste esperam o hardware.
+
 ### O que está travado em terceiros
 
 - **FW02** depende dos CIs de carga/chaveamento da placa nova.

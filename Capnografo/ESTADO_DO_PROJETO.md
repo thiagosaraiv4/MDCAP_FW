@@ -1,8 +1,33 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/08/2026** (fim da sessão longa)
+> Última atualização: **09/08/2026**
 > Este arquivo é o ponto de partida para retomar o trabalho. Se você abriu uma
-> sessão nova, leia daqui.
+> sessão nova, leia daqui antes de mexer em qualquer coisa.
+
+## Leia isto primeiro
+
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 86/86, `MDCAP_SHOTS` 16/16,
+`./check-arm.sh` sem erros. Tudo commitado e no `main`.
+
+**Do escopo contratado, resta apenas o que depende de terceiros:** FW02 (CIs da
+placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
+estão fechados. O relatório de SW e FW está em `RELATORIO_SW_FW.md`.
+
+**A armadilha que pegou três vezes seguidas nesta sessão**, e vai pegar de
+novo: remover um texto literal de um widget confiando que a função de
+retradução o repõe — e ela não rodar onde se supôs. As três vezes compilaram.
+Duas travaram o arranque em `LV_ASSERT` (handler é `while(1)`: sem crash, sem
+log) e uma deixou `"Text"` na tela.
+
+Regra que evita: **a função de retradução só pode ser chamada depois que o
+último widget que ela toca existir.** Em `testFlow.c` isso significa o fim de
+`calibrationInit()`, não o de `patientSetupInit()`, porque as duas telas moram
+no mesmo arquivo e o splash inicializa o cadastro primeiro.
+
+E a regra que evita a causa raiz: **substituição de código sem asserção não é
+edição, é aposta.** Um `.replace()` que não encontra a linha não faz nada e não
+avisa; foi assim que ponteiros estáticos ficaram nulos enquanto os locais
+continuavam existindo.
 
 ---
 
@@ -121,7 +146,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **82/82**, código 0 |
+| `MDCAP_NAVTEST` | **86/86**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
@@ -344,6 +369,23 @@ Do nosso código restam três, todos cosméticos e anteriores a este trabalho:
 `app.cpp`, cujo corpo é vazio fora do MCU.
 
 O que **não** é ruído nesse log é o `overriding recipe` — ver acima.
+
+### Mandar o simulador para alguém
+
+```bash
+# build Release (1,6 MB, sem o overlay de FPS)
+qmake QtLvgl.pro -spec win32-g++ "CONFIG+=release" && mingw32-make -j8
+# empacotar com o runtime do Qt
+windeployqt --release --compiler-runtime --no-translations \
+            --no-system-d3d-compiler --no-opengl-sw MetabolixM1.exe
+```
+
+Dá ~39 MB descompactado, 15 MB em ZIP. **O teste que importa é rodar com o Qt
+fora do PATH** — só assim se prova que está autocontido.
+
+O `LEIA-ME.txt` que acompanha o ZIP explica a navegação, o percurso completo, o
+que olhar com atenção, e avisa sobre o SmartScreen. Recomenda **pedir capturas
+em vez de desligar o Smart App Control**, que é irreversível.
 
 ### Teste de navegação
 

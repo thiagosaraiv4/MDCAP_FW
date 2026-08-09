@@ -194,7 +194,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**82 verificações**: destinos de navegação, pilha de retorno, máquina de
+**86 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -210,7 +210,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 16/16, código 0 |
-| Teste de navegação e lógica | 82/82, código 0 |
+| Teste de navegação e lógica | 86/86, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -298,9 +298,12 @@ os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
 e o temporizador de alarme são criados antes da tela de abertura.
 
-**6.7 Textos não passam pela tabela de tradução.** As telas novas têm texto
-fixo em português. A tabela existe e é usada pelas telas herdadas; a unificação
-entra com a revisão de idiomas.
+**6.7 Inglês e espanhol não foram revisados.** A interface passou a ter tabela
+central de textos (`App/i18n.c`) e o seletor de idioma vale em todas as telas.
+As traduções foram feitas por quem escreveu o código, **não** por falante nativo
+nem por profissional da área. Frases como "RQ alto - avalie hiperalimentação"
+carregam sentido clínico que tradução literal pode perder. Antes de uso fora de
+bancada, precisam de revisão por alguém que domine o idioma **e** o domínio.
 
 ---
 
@@ -381,7 +384,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 82 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 86 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -398,7 +401,7 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 82 verificações
+supervisão do enlace de sensores e desenho das telas — 86 verificações
 automáticas e 16 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

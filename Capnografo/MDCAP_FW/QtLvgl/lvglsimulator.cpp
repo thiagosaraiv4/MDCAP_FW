@@ -477,6 +477,28 @@ static void runNavTest()
 
     examFlowAbort();
 
+    /* --- estado estacionario ---
+     *
+     * O CSV de um exame real saiu com "Estavel;sim" ja na amostra do segundo
+     * zero, o que e fisiologicamente impossivel: o criterio e cinco minutos
+     * consecutivos com CV abaixo de 10%. */
+    navCheck("janela cobre 5 min a 500 ms", calorimeterVarWindow() == 600);
+
+    examFlowEnterMonitoring();
+    navCheck("estabilidade exige a janela cheia",
+             calorimeterVarCount() < calorimeterVarWindow()
+                 ? !calorimeterIsSteady() : true);
+
+    /* Enche a janela com dado estavel e confere que so entao vira estavel. */
+    for(uint32_t i = 0; i < calorimeterVarWindow() + 4; i++) {
+        if(calorimeterVarCount() + 1 == calorimeterVarWindow())
+            navCheck("um passo antes da janela cheia ainda nao e estavel",
+                     !calorimeterIsSteady());
+        calorimeterTaskForTest();
+    }
+    navCheck("janela cheia e dado estavel viram estado estacionario",
+             calorimeterIsSteady());
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 

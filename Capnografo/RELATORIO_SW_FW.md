@@ -113,7 +113,7 @@ chama `calibrationSetStatus()` é o driver e o temporizador sai.
 
 **SW04.** Dois modos (ventilador e espontâneo), duas tendências com eixos
 independentes, oito células de valor, arcos de variabilidade com critério de
-estado estacionário (coeficiente de variação < 10 %) e barra de composição de
+estado estacionário (coeficiente de variação < 10 % em 5 min) e barra de composição de
 substratos por RQ não-proteico. Mais duas telas de gráfico ampliado, com
 arraste lateral e marcador por ponto.
 
@@ -176,7 +176,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**73 verificações**: destinos de navegação, pilha de retorno, máquina de
+**77 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -192,7 +192,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 14/14, código 0 |
-| Teste de navegação e lógica | 73/73, código 0 |
+| Teste de navegação e lógica | 77/77, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -225,6 +225,8 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 8 | Mínimo e máximo podiam se cruzar | Alarme permanente, induzindo o operador a desligá-lo |
 | 9 | Zerar contadores apagava o sequencial | Primeiro quadro após zerar nunca contava perda |
 | 10 | Três eventos de rodapé sem registro | Botões sem efeito algum |
+| 11 | Confirmação do marcador sobrescrita em 500 ms | Botão indistinguível de quebrado |
+| 12 | Estado estacionário aceito com 2 amostras | **CSV declarava exame estável no segundo zero** |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4 e 10 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum deles é
@@ -346,7 +348,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 73 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 77 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -363,7 +365,7 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 73 verificações
+supervisão do enlace de sensores e desenho das telas — 77 verificações
 automáticas e 14 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

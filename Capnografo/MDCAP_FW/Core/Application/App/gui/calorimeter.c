@@ -56,10 +56,21 @@
  * subiram junto. */
 #define BAND_H        70   /**< Faixa de qualidade da medida, sob os graficos. */
 
-/** Janela da variabilidade: 30 amostras a 500 ms. Curta demais e o coeficiente
- *  oscila com qualquer respiracao fora do padrao; longa demais e ele demora a
- *  reagir quando o paciente sai do estado estacionario. */
-#define VAR_WINDOW    30
+/** Janela da variabilidade: 5 minutos a 500 ms.
+ *
+ *  Nao e um numero escolhido por conveniencia de memoria. O criterio classico
+ *  de estado estacionario em calorimetria indireta e CINCO MINUTOS consecutivos
+ *  com coeficiente de variacao abaixo de 10% em VO2 e VCO2 — e um paciente leva
+ *  minutos para acomodar, nao segundos.
+ *
+ *  A janela era de 30 amostras, ou seja 15 segundos, e o teste de estabilidade
+ *  aceitava a partir de DUAS amostras. Com isso todo exame saia com "estavel"
+ *  desde a primeira linha do CSV, inclusive no instante em que o paciente
+ *  acabava de ser conectado. O proprio gerador do simulador ja contrariava o
+ *  codigo real, marcando estavel so depois de tres minutos.
+ *
+ *  Custo: 600 amostras x 4 bytes x 2 grandezas = 4,8 KB de SRAM. */
+#define VAR_WINDOW    600
 
 /** Limite classico de estado estacionario em calorimetria indireta: com
  *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel. */
@@ -142,8 +153,10 @@ static lv_obj_t * segLabel[3];
 /* Historico curto para o coeficiente de variacao. Circular, sem realocacao. */
 static float varHistVO2[VAR_WINDOW];
 static float varHistVCO2[VAR_WINDOW];
-static uint8_t varIdx;
-static uint8_t varCount;
+/* uint16_t e nao uint8_t: 600 nao cabe em 255, e o contador daria a volta
+ * silenciosamente no meio da janela. */
+static uint16_t varIdx;
+static uint16_t varCount;
 static float lastCvVO2, lastCvVCO2;
 static bool  signalOk = true;
 
@@ -1071,17 +1084,17 @@ static void setValue(calCell_t id, float v, int decimals)
 }
 
 /** Coeficiente de variacao (desvio padrao / media, em %) da janela. */
-static float coefVariation(const float * hist, uint8_t n)
+static float coefVariation(const float * hist, uint16_t n)
 {
     if(n < 2) return 0.0f;
 
     float sum = 0.0f;
-    for(uint8_t i = 0; i < n; i++) sum += hist[i];
+    for(uint16_t i = 0; i < n; i++) sum += hist[i];
     float mean = sum / n;
     if(mean <= 0.0f) return 0.0f;
 
     float acc = 0.0f;
-    for(uint8_t i = 0; i < n; i++) {
+    for(uint16_t i = 0; i < n; i++) {
         float d = hist[i] - mean;
         acc += d * d;
     }
@@ -1139,7 +1152,7 @@ static void calorimeterTask(lv_timer_t * timer)
 
     varHistVO2[varIdx]  = mdcap.sensorData.VO2;
     varHistVCO2[varIdx] = mdcap.sensorData.VCO2;
-    varIdx = (uint8_t)((varIdx + 1) % VAR_WINDOW);
+    varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
     if(varCount < VAR_WINDOW) varCount++;
 
     /* Valores implausiveis derrubam a confianca ANTES de qualquer calculo:
@@ -1245,9 +1258,14 @@ bool calorimeterSignalOk(void)
 bool calorimeterIsSteady(void)
 {
     if(!signalOk) return false;   /* sinal invalido nunca e "estavel" */
-    /* Exige as duas grandezas dentro do limiar: RQ sai de VCO2/VO2, entao uma
+    /* Janela CHEIA, e nao "pelo menos duas amostras": estado estacionario e uma
+     * afirmacao sobre cinco minutos de historia, e declara-lo com um segundo de
+     * dados seria dizer algo que nao se sabe.
+     *
+     * Exige as duas grandezas dentro do limiar, porque RQ sai de VCO2/VO2 e uma
      * so estavel nao garante que o quociente esteja. */
-    return varCount >= 2 && lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;
+    return varCount >= VAR_WINDOW &&
+           lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;
 }
 
 void calorimeterSeedTrend(void)
@@ -1282,6 +1300,11 @@ lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;
 }
+
+void calorimeterTaskForTest(void) { calorimeterTask(NULL); }
+
+uint16_t calorimeterVarCount(void)  { return varCount; }
+uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }

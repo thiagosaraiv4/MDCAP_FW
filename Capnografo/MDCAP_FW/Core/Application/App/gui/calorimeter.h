@@ -34,6 +34,16 @@ lv_obj_t * calorimeterRecordButton(void);
 /** Botao "Info" do rodape e o painel que ele abre. Expostos para o teste
  *  disparar o evento real e conferir que o painel aparece — o botao ja passou
  *  por aqui uma vez desenhado e sem callback nenhum. */
+/** Quantas amostras de variabilidade ja entraram na janela, e quantas a janela
+ *  comporta. Expostos para o teste conferir que "estavel" exige a janela
+ *  cheia — o criterio de cinco minutos nao da para verificar por captura. */
+/** Executa um ciclo do task de monitoracao. Existe para o teste encher a
+ *  janela de variabilidade sem esperar cinco minutos de relogio. */
+void calorimeterTaskForTest(void);
+
+uint16_t calorimeterVarCount(void);
+uint16_t calorimeterVarWindow(void);
+
 lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
 lv_obj_t * calorimeterInfoPanel(void);

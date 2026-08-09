@@ -24,6 +24,7 @@
 
 #include "mdiTheme.h"
 #include "guiNav.h"
+#include "calHome.h"
 #include "lucide.h"
 #include "examFlow.h"
 #include "examList.h"
@@ -93,6 +94,7 @@ static lv_obj_t * lb_headerElapsed;
 static lv_obj_t * bt_avgToggle;
 static lv_obj_t * lb_avgToggle;
 static lv_obj_t * lb_record;
+static lv_obj_t * bt_record;
 
 static lv_obj_t * chartTop;
 static lv_obj_t * chartBottom;
@@ -224,7 +226,13 @@ static void recordEvent(lv_event_t * e)
     if(examFlowState() == EXAM_RECORDING) {
         examFlowFinish();
         /* Ao finalizar, leva direto a listagem: e o unico lugar de onde o
-         * exame recem-salvo pode ser exportado. */
+         * exame recem-salvo pode ser exportado.
+         *
+         * A pilha e refeita com a tela inicial na base, e nao empilhada sobre
+         * esta tela. Voltar da listagem para os graficos de um exame ja
+         * encerrado e beco sem saida: os botoes de la sao "Abortar" e
+         * "Finalizar", e nenhum dos dois se aplica mais. */
+        guiEnterRoot(loadCalHomeScreen);
         loadExamListScreen();
         return;
     }
@@ -617,7 +625,7 @@ void calorimeterInit(void)
     lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
     lv_obj_add_event_cb(bt_marker, markerEvent, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t * bt_record = lv_button_create(footer);
+    bt_record = lv_button_create(footer);
     lv_obj_set_size(bt_record, 260, 44);
     lv_obj_align(bt_record, LV_ALIGN_RIGHT_MID, -8, 0);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
@@ -964,6 +972,11 @@ void calorimeterSeedTrend(void)
         lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
         lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE * ramp));
     }
+}
+
+lv_obj_t * calorimeterRecordButton(void)
+{
+    return bt_record;
 }
 
 void loadCalorimeterScreen(void)

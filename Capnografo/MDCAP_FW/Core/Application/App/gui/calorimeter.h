@@ -21,6 +21,15 @@ extern lv_obj_t * wd_calorimeterPage;
 
 void calorimeterInit(void);
 void loadCalorimeterScreen(void);
+
+/** Botao "Iniciar gravacao / Finalizar teste" do rodape.
+ *
+ * Exposto para o teste de navegacao poder disparar o evento real em vez de
+ * repetir a sequencia por fora. Repetindo, o teste passaria a validar a si
+ * mesmo: tirar a navegacao daqui nao o quebraria. Disparando o evento, ele
+ * tambem cobre o callback estar registrado — falha que ja aconteceu neste
+ * rodape e que nada mais detecta. */
+lv_obj_t * calorimeterRecordButton(void);
 void calorimeterTranslateWidgets(void);
 
 /** Troca entre Ventilador e Espontaneo, remontando a faixa secundaria. */

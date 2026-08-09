@@ -135,6 +135,16 @@ static void runNavTest()
     loadExamListScreen();              navExpect("monitoracao > exames", "exames");
     guiBack();                         navExpect("exames > voltar", "calorimetro");
 
+    /* Exame finalizado: a listagem tem de devolver a tela inicial, nao os
+     * graficos do exame que acabou de encerrar. */
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    /* Dispara o botao de verdade: cobre o destino e, de quebra, o callback
+     * estar registrado. */
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+                                       navExpect("finalizado > exames", "exames");
+    guiBack();                         navExpect("finalizado > exames > voltar", "inicial");
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 

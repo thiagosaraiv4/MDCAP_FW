@@ -105,9 +105,17 @@ Existe porque a captura não exercita navegação — ela abre cada tela por ata
 e fotografa. Os "Voltar" que caíam na tela errada passaram limpos por
 compilação, captura e verificação ARM.
 
-Não injeta toque: chama os mesmos loaders que os botões chamam e confere qual
-página ficou visível. **Não cobre** o widget estar clicável nem estar no lugar
-certo — cobre a decisão de para onde ir, que é onde os erros estavam.
+Na maior parte dos casos chama os mesmos loaders que os botões chamam. No caso
+de finalizar exame ele **dispara o evento no botão real** (`lv_obj_send_event`),
+o que também cobre o callback estar registrado — falha que já aconteceu neste
+rodapé e que nada mais detecta.
+
+**Não cobre** o widget estar no lugar certo nem receber o toque de fato. Cobre
+a decisão de para onde ir, que é onde os erros estavam.
+
+Foi verificado que ele falha sem a correção: desfazendo o `guiEnterRoot()` do
+`recordEvent`, o teste sai com código 1 e aponta `obtido calorimetro`. Um teste
+que nunca se viu falhar não é evidência de nada.
 
 Ele roda depois do splash, dentro do `tick()`. No construtor não funciona: as
 telas só passam a existir quando `SplashTask()` as inicializa, uma por tick, e

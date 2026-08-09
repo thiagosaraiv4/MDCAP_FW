@@ -10,17 +10,10 @@
  */
 
 #include "app.h"
-#include "home.h"
-#include "monitor.h"
-#include "newPatient.h"
-#include "setAlarms.h"
-#include "settings.h"
+#include "calHome.h"
+#include "calSettings.h"
+#include "calorimeter.h"
 #include "general.h"
-#include "EtCO2.h"
-#include "SpO2.h"
-#include "EtCO2.h"
-#include "menu.h"
-#include "setAlarms.h"
 
 lv_obj_t *wd_general;
 static lv_obj_t *lb_title;
@@ -295,11 +288,10 @@ void event_handler(lv_event_t *e)
 
     if (obj == bt_back)
     {
-        // Hide the general settings window
+        /* Volta aos ajustes do calorimetro: e de la que se chega aqui, pelo
+         * botao "Abrir ajustes gerais". */
         lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
-
-        // Load the settings screen
-        loadSettingsScreen();
+        loadCalSettingsScreen();
     }
     else if (obj == cb_idiom)
     {
@@ -310,15 +302,12 @@ void event_handler(lv_event_t *e)
             mdcap.settings.general.idiom = lv_dropdown_get_selected(cb_idiom);
 
             // Update widgets' text with new language
-            EtCO2translateWidgets();
+            /* So as telas que ainda existem. As demais telas novas
+             * (calibracao, exames, ajustes) ainda tem texto fixo — estao na
+             * lista de dividas do ESTADO_DO_PROJETO.md. */
             generalTranslateWidgets();
-            homeTranslateWidgets();
-            menuTranslateWidgets();
-            monitorTranslateWidgets();
-            newPatientTranslateWidgets();
-            setAlarmsTranslateWidgets();
-            settingsTranslateWidgets();
-            SpO2translateWidgets();
+            calHomeTranslateWidgets();
+            calorimeterTranslateWidgets();
         }
     }
     else if (obj == cb_HourFormat)

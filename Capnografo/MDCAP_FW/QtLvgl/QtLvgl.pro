@@ -98,16 +98,9 @@ SOURCES += \
 
 HEADERS += \
     ../Core/Application/App/app.h \
-    ../Core/Application/App/gui/EtCO2.h \
-    ../Core/Application/App/gui/SpO2.h \
     ../Core/Application/App/gui/general.h \
-    ../Core/Application/App/gui/home.h \
-    ../Core/Application/App/gui/menu.h \
-    ../Core/Application/App/gui/monitor.h \
-    ../Core/Application/App/gui/newPatient.h \
+    ../Core/Application/App/gui/calHome.h \
     ../Core/Application/App/gui/screenTemplate.h \
-    ../Core/Application/App/gui/setAlarms.h \
-    ../Core/Application/App/gui/settings.h \
     ../Core/Application/App/gui/splash.h \
     ../Core/Application/Commons/commons.hpp \
     ../Core/Application/Commons/perf_measure.h \

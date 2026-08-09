@@ -16,16 +16,9 @@
 #include "examFlow.h"
 #include "examList.h"
 #include "calSettings.h"
-#include "home.h"
-#include "monitor.h"
-#include "newPatient.h"
-#include "setAlarms.h"
-#include "settings.h"
+#include "calHome.h"
 #include "splash.h"
 #include "general.h"
-#include "EtCO2.h"
-#include "SpO2.h"
-#include "menu.h"
 #include <main.h>
 
 LV_IMAGE_DECLARE(Logo);
@@ -34,28 +27,21 @@ uint32_t timeout = 0;
 
 enum
 {
-    HOME_SCREEN_INIT,
-    NEW_PATIENT_INIT,
-    MONITOR_INIT,
-    SETTINGS_INIT,
     SCREEN_GENERAL_INIT,
-    SET_ALARMS_INIT,
-    SCREEN_ETCO2_INIT,
-    SCREEN_SPO2_INIT,
-    MENU_INIT,
     CALORIMETER_INIT,
     PATIENT_SETUP_INIT,
     CALIBRATION_INIT,
     EXAM_FLOW_INIT,
     EXAM_LIST_INIT,
-    CAL_SETTINGS_INIT
+    CAL_SETTINGS_INIT,
+    CAL_HOME_INIT
 };
 
 /**
  * @brief LVGL object representing the progress bar of the Splash Screen.
  */
 static lv_obj_t * SplashBar;
-static uint8_t initScreen = HOME_SCREEN_INIT;
+static uint8_t initScreen = SCREEN_GENERAL_INIT;
 
 /**
  * @brief LVGL object representing the main application page.
@@ -144,28 +130,21 @@ void SplashTask(lv_timer_t * timer)
 
     switch (initScreen)
     {
-    case HOME_SCREEN_INIT:      homeScreenInit();   break;
-    case NEW_PATIENT_INIT:      newPatientInit();   break;
-    case MONITOR_INIT:          monitorInit();      break;
-    case SETTINGS_INIT:         settingsInit();     break;
     case SCREEN_GENERAL_INIT:   screenGeneralInit();break;
-    case SET_ALARMS_INIT:       setAlarmsInit();    break;
-    case SCREEN_ETCO2_INIT:     ScreenEtCO2Init();  break;
-    case SCREEN_SPO2_INIT:      ScreenSpO2Init();   break;
-    case MENU_INIT:             menuInit();         break;
     case CALORIMETER_INIT:      calorimeterInit();  break;
     case PATIENT_SETUP_INIT:    patientSetupInit(); break;
     case CALIBRATION_INIT:      calibrationInit();  break;
     case EXAM_FLOW_INIT:        examFlowInit();     break;
     case EXAM_LIST_INIT:        examListInit();     break;
     case CAL_SETTINGS_INIT:     calSettingsInit();  break;
+    case CAL_HOME_INIT:         calHomeInit();      break;
     default: break;
     }
 
     initScreen++;
 
-    // Check if all screens initialized (MENU_INIT is the last = 8, so initScreen becomes 9)
-    if(initScreen > CAL_SETTINGS_INIT)
+    // CAL_HOME_INIT e a ultima; a barra chega a 100% quando passa dela.
+    if(initScreen > CAL_HOME_INIT)
     {
         lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
 
@@ -178,6 +157,6 @@ void SplashTask(lv_timer_t * timer)
             lv_obj_del(wd_splashPage);
             wd_splashPage = NULL;
         }
-        loadHomeScreen();
+        loadCalHomeScreen();
     }
 }

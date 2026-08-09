@@ -34,26 +34,26 @@ Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
 
 **Navegação no simulador:**
 
-- **PageDown / PageUp** percorrem todas as 15 telas em ciclo. **Use isto** — a
-  maioria dos teclados para no F12 e as telas de 13 em diante ficariam
-  inalcançáveis pelas teclas F.
-- **F1–F15** abrem direto, para quem tem as teclas. O número da tecla é o mesmo
-  do prefixo do PNG que a captura gera.
+- **F1–F7** abrem cada tela direto. O número da tecla é o mesmo do prefixo do
+  PNG que a captura gera.
+- **PageDown / PageUp** percorrem em ciclo. Deixou de ser obrigatório agora que
+  são 7 telas, mas continua sendo o caminho que sempre funciona.
 
 O nome da tela aparece no console do Qt Creator a cada troca.
 
 | | | | |
 |---|---|---|---|
-| 1 monitor (antiga) | 2 menu | 3 home | 4 configurações (antiga) |
-| 5 geral | 6 alarmes | 7 paciente (antiga) | 8 sensor CO2 |
-| 9 sensor SpO2 | **10 calorímetro Ventilador** | **11 calorímetro Espontâneo** | **12 paciente e modo** |
-| **13 calibração** | **14 exames salvos** | **15 configurações** | |
+| 1 inicial | 2 calorímetro Ventilador | 3 calorímetro Espontâneo | 4 paciente e modo |
+| 5 calibração | 6 exames salvos | 7 configurações | |
 
-As telas em negrito são as novas do calorímetro.
+**As telas do capnógrafo foram removidas em 08/08/2026.** Todas as 7 restantes
+são do calorímetro e cabem nas teclas F, então PageDown deixou de ser
+obrigatório — mas continua funcionando.
 
 ### Percorrer o aparelho inteiro
 
-Com **PageDown** até a tela 12 (paciente e modo), dá para fazer o fluxo completo:
+Com **F4** (paciente e modo) — ou pelo cartão **Novo exame** da tela inicial —
+dá para fazer o fluxo completo:
 
 1. Preencher os campos — **toque num campo e o teclado sobe**
 2. Escolher o modo → **Continuar**
@@ -85,8 +85,8 @@ Com **PageDown** até a tela 12 (paciente e modo), dá para fazer o fluxo comple
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 15 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 15 e morre por timeout** — é um teste
+Percorre as 7 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 7 e morre por timeout** — é um teste
 binário rápido.
 
 Foi assim que a migração LVGL 9.2.2 → 9.5.0 foi validada em minutos: capturar
@@ -122,7 +122,7 @@ instância do simulador rodando** travando o `.exe`. Feche antes de recompilar.
 | FW05 exportação CSV | ✅ pt-BR, testado ponta a ponta |
 | FW07 aplicação principal | ✅ máquina de estados do exame |
 | FW02 energia | 🟡 `powerManager.cpp` herdado do MDCAP (BQ24295 + BQ27441) |
-| FW03 alarmes | ⬜ existe o do capnógrafo; falta o do calorímetro |
+| FW03 alarmes | ⬜ o do capnógrafo saiu junto com `setAlarms.c`; falta o do calorímetro |
 | FW06 comunicação sensores | ⬜ **bloqueado** — protocolo do MAG4 |
 
 **O aparelho pode ser percorrido inteiro no simulador**: cadastra → calibra →
@@ -187,9 +187,8 @@ O SRAM4 (16 KB) é do domínio SmartRun, fora dessa faixa.
 **Orçamento:** dois framebuffers 800×480 RGB565 = 1.500 KB. Sobram ~1.500 KB
 para heap do LVGL, pilha e aplicação. `LV_MEM_SIZE` está em 1 MB.
 
-Isso também significa que o `TREND_POINTS 60` e as tendências reduzidas de 1440
-para 360 pontos no `monitor.c` **podem voltar a crescer** — foram cortadas por
-pressão de memória no H7, restrição que não existe mais.
+Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer**
+— foi dimensionado sob a pressão de memória do H7, restrição que não existe mais.
 
 ---
 
@@ -277,7 +276,31 @@ Trocar o `examBackend_t` é tudo que separa o simulador do equipamento.
 
 ---
 
-## 9. Como remover as telas do capnógrafo (plano)
+## 9. Remoção das telas do capnógrafo (feita em 08/08/2026)
+
+Executada nesta ordem, com build e captura verdes entre cada passo. Ficou
+registrado o plano original abaixo porque as armadilhas continuam valendo para
+o que ainda não saiu (a struct `sensor_t` e o enum de alarmes).
+
+**Removidos:** `monitor.c/h`, `EtCO2.c/h`, `SpO2.c/h`, `setAlarms.c/h`,
+`newPatient.c/h`, `settings.c/h`, `menu.c/h`, `home.c/h`.
+**Criado:** `calHome.c/h` — tela inicial com três cartões e faixa de estado.
+**Movido:** `resetSettings()` para `App/appDefaults.c`.
+
+Dois achados durante a execução:
+
+1. **`monitor.c` e `sim_stubs.cpp` tinham cada um seu gerador de dados, e os
+   dois escreviam em `mdcap.sensorData`.** Era uma corrida: quem escrevesse por
+   último ganhava. Explica dois CSVs de teste seguidos saírem com FiO2 40,0 e
+   21,0 sem nada ter mudado. Com `monitor.c` fora, `sim_stubs.cpp` é a única
+   fonte.
+2. **O tema do LVGL tinge `LV_STATE_DISABLED`** com um cinza quente que estilo
+   local não venceu. Onde o desabilitado é a aparência normal — a faixa de
+   estado passa a maior parte do tempo sem exame para retomar — vale usar
+   `lv_obj` com `LV_OBJ_FLAG_CLICKABLE` em vez de `lv_button`, e guardar a ação
+   no callback.
+
+### Plano original (o que ainda vale)
 
 Escrito para ser executado por uma sessão nova. **Faça numa branch** e valide a
 cada passo com a captura (`MDCAP_SHOTS`), que é o teste binário mais rápido.

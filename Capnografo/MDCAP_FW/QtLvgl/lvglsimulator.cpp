@@ -15,15 +15,8 @@
  * Sao os pixels exatos que o LVGL desenhou, sem moldura de janela nem
  * reescala. Sem a variavel definida, nada disto roda.
  * ------------------------------------------------------------------------- */
-#include <gui/monitor.h>
-#include <gui/menu.h>
-#include <gui/home.h>
-#include <gui/settings.h>
+#include <gui/calHome.h>
 #include <gui/general.h>
-#include <gui/setAlarms.h>
-#include <gui/newPatient.h>
-#include <gui/EtCO2.h>
-#include <gui/SpO2.h>
 #include <gui/calorimeter.h>
 #include <gui/guiNav.h>
 #include <gui/testFlow.h>
@@ -62,24 +55,16 @@ static void loadCalibrationDemo(void)
 }
 
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
-    {"01-monitor",    loadMonitorScreen},
-    {"02-menu",       loadMenuScreen},
-    {"03-home",       loadHomeScreen},
-    {"04-settings",   loadSettingsScreen},
-    {"05-general",    loadGeneralScreen},
-    {"06-setAlarms",  loadAlarmScreen},
-    {"07-newPatient", loadNewPatientScreen},
-    {"08-EtCO2",      loadEtCO2Screen},
-    {"09-SpO2",       loadSpO2Screen},
-    {"10-calorimetro-ventilador",  loadCalVentilator},
-    {"11-calorimetro-espontaneo",  loadCalSpontaneous},
+    {"01-inicial",    loadCalHomeScreen},
+    {"02-calorimetro-ventilador",  loadCalVentilator},
+    {"03-calorimetro-espontaneo",  loadCalSpontaneous},
     /* Pelas funcoes do fluxo, nao pelas de tela: entrar por atalho tem de por
      * a maquina de estados no estado da tela, senao os botoes dela retornam em
      * silencio por causa das guardas. */
-    {"12-paciente-e-modo",         examFlowEnterSetup},
-    {"13-calibracao",              loadCalibrationDemo},
-    {"14-exames",                  loadExamListScreen},
-    {"15-configuracoes",           loadCalSettingsScreen},
+    {"04-paciente-e-modo",         examFlowEnterSetup},
+    {"05-calibracao",              loadCalibrationDemo},
+    {"06-exames",                  loadExamListScreen},
+    {"07-configuracoes",           loadCalSettingsScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

@@ -1,0 +1,240 @@
+/**
+ * @file calHome.c
+ * @brief Tela inicial do calorimetro.
+ *
+ * Substitui home.c. Mantem o que fazia a tela do capnografo funcionar — titulo,
+ * poucos destinos grandes, cartao de estado — e troca a lista vertical de
+ * botoes estreitos por tres cartoes largos, porque o alvo aqui e um dedo com
+ * luva e nao um cursor.
+ *
+ * A faixa de estado no rodape e o unico elemento que muda sozinho: quando ha
+ * exame em andamento ela vira botao de retomar. Sem isso, sair da monitoracao
+ * para consultar uma configuracao deixaria o operador sem caminho de volta
+ * visivel, com o exame gravando por tras.
+ */
+
+#include "calHome.h"
+
+#include "app.h"
+#include "mdiTheme.h"
+#include "guiNav.h"
+#include "examFlow.h"
+#include "examList.h"
+#include "calSettings.h"
+
+lv_obj_t * wd_calHomePage;
+
+static lv_obj_t * bt_newExam;
+static lv_obj_t * bt_exams;
+static lv_obj_t * bt_settings;
+
+static lv_obj_t * lb_newExam;
+static lv_obj_t * lb_exams;
+static lv_obj_t * lb_settings;
+static lv_obj_t * lb_newExamHint;
+static lv_obj_t * lb_examsHint;
+static lv_obj_t * lb_settingsHint;
+
+static lv_obj_t * wd_state;
+static lv_obj_t * ic_state;
+static lv_obj_t * lb_state;
+static lv_obj_t * lb_stateHint;
+
+#define CARD_W   232
+#define CARD_H   168
+#define CARD_Y   104
+#define CARD_GAP  20
+
+static void newExamEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    /* StartSetup e nao EnterSetup: partir da tela inicial e comecar exame novo,
+     * e um exame em curso deve ser descartado explicitamente aqui. */
+    examFlowStartSetup();
+}
+
+static void examsEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadExamListScreen();
+}
+
+static void settingsEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalSettingsScreen();
+}
+
+static void resumeEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    /* So faz sentido com exame vivo; o estado visual ja diz quando nao ha, mas
+     * a guarda evita abrir a monitoracao a partir de IDLE. */
+    examState_t st = examFlowState();
+    if(st == EXAM_RECORDING || st == EXAM_READY || st == EXAM_FINISHED)
+        examFlowEnterMonitoring();
+}
+
+/** Cartao grande: icone, titulo e uma linha de explicacao. */
+static lv_obj_t * makeCard(lv_coord_t x, const char * icon,
+                           lv_obj_t ** outTitle, lv_obj_t ** outHint)
+{
+    lv_obj_t * bt = lv_button_create(wd_calHomePage);
+    lv_obj_set_size(bt, CARD_W, CARD_H);
+    lv_obj_set_pos(bt, x, CARD_Y);
+    lv_obj_set_style_radius(bt, 8, 0);
+    lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt, 1, 0);
+    /* O pressionado muda a borda e nao so o fundo: no painel do leito, com a
+     * tela de lado, diferenca de luminancia some antes de diferenca de contorno. */
+    lv_obj_set_style_border_color(bt, COL_ACCENT, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(bt, 2, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_color(bt, COL_BG_SURFACE, LV_STATE_PRESSED);
+
+    lv_obj_t * ic = lv_label_create(bt);
+    lv_label_set_text(ic, icon);
+    lv_obj_set_style_text_font(ic, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(ic, COL_ACCENT, 0);
+    lv_obj_align(ic, LV_ALIGN_TOP_LEFT, 4, 4);
+
+    lv_obj_t * ti = lv_label_create(bt);
+    lv_obj_set_style_text_font(ti, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(ti, COL_TEXT, 0);
+    lv_obj_align(ti, LV_ALIGN_TOP_LEFT, 4, 56);
+
+    lv_obj_t * hi = lv_label_create(bt);
+    lv_obj_set_style_text_font(hi, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(hi, COL_TEXT_TER, 0);
+    lv_obj_set_width(hi, CARD_W - 40);
+    lv_label_set_long_mode(hi, LV_LABEL_LONG_WRAP);
+    lv_obj_align(hi, LV_ALIGN_TOP_LEFT, 4, 94);
+
+    *outTitle = ti;
+    *outHint  = hi;
+    return bt;
+}
+
+void calHomeInit(void)
+{
+    wd_calHomePage = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(wd_calHomePage, 800, SCR_H);
+    lv_obj_set_pos(wd_calHomePage, 0, SCR_Y0);
+    lv_obj_remove_flag(wd_calHomePage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_calHomePage, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_calHomePage, 0, 0);
+    lv_obj_set_style_radius(wd_calHomePage, 0, 0);
+    lv_obj_set_style_pad_all(wd_calHomePage, 0, 0);
+    lv_obj_add_flag(wd_calHomePage, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t * title = lv_label_create(wd_calHomePage);
+    lv_label_set_text(title, "Metabolix M1");
+    lv_obj_set_style_text_font(title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(title, COL_TEXT, 0);
+    lv_obj_set_pos(title, 32, 22);
+
+    lv_obj_t * sub = lv_label_create(wd_calHomePage);
+    lv_label_set_text(sub, "Calorimetro indireto de beira de leito");
+    lv_obj_set_style_text_font(sub, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(sub, COL_TEXT_TER, 0);
+    lv_obj_set_pos(sub, 32, 58);
+
+    bt_newExam  = makeCard(32, ICON_USER, &lb_newExam, &lb_newExamHint);
+    /* Calendario e nao disquete: a fonte nao tem icone de documento, e exame
+     * gravado e um registro datado — e por data que se procura na lista. */
+    bt_exams    = makeCard(32 + CARD_W + CARD_GAP, ICON_CALENDAR,
+                           &lb_exams, &lb_examsHint);
+    bt_settings = makeCard(32 + 2 * (CARD_W + CARD_GAP), ICON_COG,
+                           &lb_settings, &lb_settingsHint);
+
+    lv_obj_add_event_cb(bt_newExam,  newExamEvent,  LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt_exams,    examsEvent,    LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt_settings, settingsEvent, LV_EVENT_CLICKED, NULL);
+
+    /* lv_obj e nao lv_button: o tema tinge LV_STATE_DISABLED com um cinza quente
+     * que sai da paleta, e estilo local nao venceu esse tingimento. Como a
+     * faixa passa a maior parte do tempo sem exame para retomar, o estado
+     * desabilitado e a aparencia normal dela — nao pode ser o feio. Sem o
+     * widget de botao nao ha estado DISABLED para tingir; a guarda de quando o
+     * toque vale fica em resumeEvent(), onde ja estava. */
+    wd_state = lv_obj_create(wd_calHomePage);
+    lv_obj_remove_flag(wd_state, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(wd_state, 736, 72);
+    lv_obj_set_pos(wd_state, 32, CARD_Y + CARD_H + 24);
+    lv_obj_set_style_radius(wd_state, 8, 0);
+    lv_obj_set_style_bg_color(wd_state, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_state, COL_BORDER, 0);
+    lv_obj_set_style_border_width(wd_state, 1, 0);
+    lv_obj_set_style_border_color(wd_state, COL_ACCENT, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(wd_state, 2, LV_STATE_PRESSED);
+    lv_obj_add_event_cb(wd_state, resumeEvent, LV_EVENT_CLICKED, NULL);
+
+    ic_state = lv_label_create(wd_state);
+    lv_obj_set_style_text_font(ic_state, &lv_font_tt_28, 0);
+    lv_obj_align(ic_state, LV_ALIGN_LEFT_MID, 4, 0);
+
+    lb_state = lv_label_create(wd_state);
+    lv_obj_set_style_text_font(lb_state, &lv_font_tt_20, 0);
+    lv_obj_align(lb_state, LV_ALIGN_LEFT_MID, 44, -11);
+
+    lb_stateHint = lv_label_create(wd_state);
+    lv_obj_set_style_text_font(lb_stateHint, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_stateHint, COL_TEXT_TER, 0);
+    lv_obj_align(lb_stateHint, LV_ALIGN_LEFT_MID, 44, 11);
+
+    lv_obj_t * ver = lv_label_create(wd_state);
+    lv_label_set_text(ver, "v1.0");
+    lv_obj_set_style_text_font(ver, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(ver, COL_TEXT_TER, 0);
+    lv_obj_align(ver, LV_ALIGN_RIGHT_MID, -8, 0);
+
+    calHomeTranslateWidgets();
+}
+
+void calHomeTranslateWidgets(void)
+{
+    lv_label_set_text(lb_newExam,      "Novo exame");
+    lv_label_set_text(lb_newExamHint,  "Cadastro do paciente, calibracao e medida.");
+    lv_label_set_text(lb_exams,        "Exames");
+    lv_label_set_text(lb_examsHint,    "Consultar gravados e exportar CSV.");
+    lv_label_set_text(lb_settings,     "Ajustes");
+    lv_label_set_text(lb_settingsHint, "Intervalo de amostra, brilho e volume.");
+}
+
+void loadCalHomeScreen(void)
+{
+    /* O estado e lido a cada entrada e nao por timer: esta tela nao tem nada
+     * que mude sozinho enquanto ela esta na frente. */
+    examState_t st = examFlowState();
+    bool live = (st == EXAM_RECORDING || st == EXAM_READY || st == EXAM_FINISHED);
+
+    if(st == EXAM_RECORDING) {
+        lv_label_set_text(ic_state, ICON_HEARTBEAT);
+        lv_obj_set_style_text_color(ic_state, COL_ACCENT, 0);
+        lv_label_set_text(lb_state, "Exame em andamento");
+        lv_obj_set_style_text_color(lb_state, COL_ACCENT, 0);
+        lv_label_set_text(lb_stateHint, "Toque para voltar a monitoracao. A gravacao continua.");
+    }
+    else if(live) {
+        lv_label_set_text(ic_state, ICON_HEARTBEAT);
+        lv_obj_set_style_text_color(ic_state, COL_TEXT_SEC, 0);
+        lv_label_set_text(lb_state, st == EXAM_FINISHED ? "Teste finalizado" : "Pronto para iniciar");
+        lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
+        lv_label_set_text(lb_stateHint, "Toque para voltar a monitoracao.");
+    }
+    else {
+        lv_label_set_text(ic_state, ICON_OK_CIRCLED);
+        lv_obj_set_style_text_color(ic_state, COL_OK, 0);
+        lv_label_set_text(lb_state, "Equipamento pronto");
+        lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
+        lv_label_set_text(lb_stateHint, "Nenhum exame em andamento.");
+    }
+
+    /* Sem exame vivo a faixa continua desenhada igual, so deixa de reagir ao
+     * toque: e um indicador de estado, e some-lo seria perder a informacao. */
+    if(live) lv_obj_add_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
+    else     lv_obj_remove_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
+
+    guiShowPage(wd_calHomePage);
+}

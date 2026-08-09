@@ -9,6 +9,7 @@
 #include "guiNav.h"
 #include "general.h"
 #include "calorimeter.h"
+#include "calHome.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -100,7 +101,8 @@ static void volumeEvent(lv_event_t * e)
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    loadCalorimeterScreen();
+    if(guiCanGoBack()) guiBack();
+    else               loadCalHomeScreen();
 }
 
 static void dateTimeEvent(lv_event_t * e)
@@ -213,5 +215,6 @@ void loadCalSettingsScreen(void)
     lv_label_set_text_fmt(lb_bright, "Brilho  %d%%", mdcap.settings.general.backLigth);
     lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", mdcap.settings.general.volume);
 
+    guiEnter(loadCalSettingsScreen);
     guiShowPage(wd_calSettingsPage);
 }

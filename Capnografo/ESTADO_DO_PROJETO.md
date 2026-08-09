@@ -92,6 +92,27 @@ binário rápido.
 Foi assim que a migração LVGL 9.2.2 → 9.5.0 foi validada em minutos: capturar
 antes, migrar, capturar depois, comparar pixel a pixel.
 
+### Teste de navegação
+
+```bash
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe
+```
+
+Percorre os caminhos de ida e volta entre as telas e escreve o resultado no
+arquivo indicado; **sai com código 0 se tudo passou**, 1 se algo falhou.
+
+Existe porque a captura não exercita navegação — ela abre cada tela por atalho
+e fotografa. Os "Voltar" que caíam na tela errada passaram limpos por
+compilação, captura e verificação ARM.
+
+Não injeta toque: chama os mesmos loaders que os botões chamam e confere qual
+página ficou visível. **Não cobre** o widget estar clicável nem estar no lugar
+certo — cobre a decisão de para onde ir, que é onde os erros estavam.
+
+Ele roda depois do splash, dentro do `tick()`. No construtor não funciona: as
+telas só passam a existir quando `SplashTask()` as inicializa, uma por tick, e
+rodar antes disso trava sem dizer nada.
+
 ### Exercitar armazenamento e CSV
 
 ```bash

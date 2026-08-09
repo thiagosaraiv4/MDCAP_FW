@@ -9,6 +9,7 @@
 #include "guiNav.h"
 #include "examStore.h"
 #include "calorimeter.h"
+#include "calHome.h"
 
 #include <time.h>
 
@@ -53,11 +54,14 @@ static void rowEvent(lv_event_t * e)
     refreshSelection();
 }
 
-/* Volta ao monitoramento: e de la que se chega aqui, ao finalizar um exame. */
+/* Volta para quem abriu: tela inicial ou monitoracao, conforme o caminho.
+ * Era fixo em loadCalorimeterScreen(), o que jogava na monitoracao mesmo quem
+ * tinha entrado pelo cartao "Exames" da tela inicial. */
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    loadCalorimeterScreen();
+    if(guiCanGoBack()) guiBack();
+    else               loadCalHomeScreen();
 }
 
 static void exportEvent(lv_event_t * e)
@@ -188,5 +192,6 @@ void loadExamListScreen(void)
     }
 
     refreshSelection();
+    guiEnter(loadExamListScreen);
     guiShowPage(wd_examListPage);
 }

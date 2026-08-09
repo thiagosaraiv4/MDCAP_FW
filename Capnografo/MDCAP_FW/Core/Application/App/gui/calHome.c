@@ -236,5 +236,8 @@ void loadCalHomeScreen(void)
     if(live) lv_obj_add_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
     else     lv_obj_remove_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
 
+    /* Raiz: chegar aqui zera a pilha. Sem isso, ir e voltar varias vezes
+     * acumularia caminho de volta para dentro da propria tela inicial. */
+    guiEnterRoot(loadCalHomeScreen);
     guiShowPage(wd_calHomePage);
 }

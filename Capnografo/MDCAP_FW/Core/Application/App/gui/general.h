@@ -18,6 +18,10 @@ extern "C" {
 
 #include "lvgl.h"
 
+/** Pagina desta tela. As demais telas exportam a sua; esta nao exportava, e o
+ *  teste de navegacao precisa saber se ela esta visivel. */
+extern lv_obj_t * wd_general;
+
 void screenGeneralInit();
 void loadGeneralScreen();
 

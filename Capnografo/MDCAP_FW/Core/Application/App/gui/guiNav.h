@@ -37,6 +37,37 @@ extern "C" {
  */
 void guiShowPage(lv_obj_t * page);
 
+/* ---------------------------------------------------------------------------
+ * Pilha de retorno
+ *
+ * Os botoes "Voltar" eram fixos: examList e calSettings chamavam
+ * loadCalorimeterScreen() porque, quando foram escritos, a monitoracao era a
+ * unica origem possivel. Com a tela inicial existindo, voltar de "Exames" caia
+ * na monitoracao mesmo tendo se entrado pela tela inicial.
+ *
+ * Guarda-se o *loader* e nao o objeto da pagina: reabrir a lista de exames tem
+ * de reler o disco, e reabrir a tela inicial tem de reavaliar o estado do
+ * exame. Mostrar o objeto cru devolveria a tela com o conteudo velho.
+ *
+ * Profundidade 6 para um aparelho que aninha no maximo 3 niveis (inicial →
+ * ajustes → gerais). Estourando, a entrada mais antiga cai — perder o caminho
+ * de volta mais remoto e melhor que travar a navegacao.
+ * ------------------------------------------------------------------------- */
+
+typedef void (*guiLoader_t)(void);
+
+/** Declara que esta tela entrou em cena, empilhando a anterior. */
+void guiEnter(guiLoader_t self);
+
+/** Como guiEnter, mas zera a pilha: esta tela e a raiz da navegacao. */
+void guiEnterRoot(guiLoader_t self);
+
+/** Reabre a tela anterior. Sem nada empilhado, nao faz nada. */
+void guiBack(void);
+
+/** Ha para onde voltar? Util para esconder o botao em vez de deixa-lo morto. */
+bool guiCanGoBack(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -24,6 +24,9 @@
 #include <gui/calSettings.h>
 #include <examFlow.h>
 #include <QDir>
+#include <QFile>
+#include <QTextStream>
+#include <QStringList>
 #include <QCoreApplication>
 
 extern void simulateSensorsStart();
@@ -67,6 +70,88 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"07-configuracoes",           loadCalSettingsScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
+
+/* ---------------------------------------------------------------------------
+ * Teste de navegacao (MDCAP_NAVTEST=1)
+ *
+ * Existe porque a captura de telas nao exercita o caminho de entrada: ela abre
+ * cada tela por atalho e fotografa. Todo defeito de navegacao desta sessao —
+ * "Voltar" caindo na tela errada, botao sem callback registrado — passou limpo
+ * por compilacao, captura e verificacao ARM, e foi achado pelo operador.
+ *
+ * Isto nao injeta toque; chama os mesmos loaders que os botoes chamam e
+ * confere qual pagina ficou visivel. Nao cobre o widget estar clicavel nem
+ * estar no lugar certo, mas cobre a decisao de para onde ir, que e onde os
+ * erros estao acontecendo.
+ * ------------------------------------------------------------------------- */
+static int navFails = 0;
+static QStringList navLog;
+
+static const char * visiblePage()
+{
+    struct { const char * name; lv_obj_t * page; } pages[] = {
+        {"inicial",     wd_calHomePage},
+        {"calorimetro", wd_calorimeterPage},
+        {"exames",      wd_examListPage},
+        {"ajustes",     wd_calSettingsPage},
+        {"gerais",      wd_general},
+    };
+    for(size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); i++)
+        if(pages[i].page && !lv_obj_has_flag(pages[i].page, LV_OBJ_FLAG_HIDDEN))
+            return pages[i].name;
+    return "(nenhuma)";
+}
+
+static void navExpect(const char * what, const char * want)
+{
+    const char * got = visiblePage();
+    bool ok = (strcmp(got, want) == 0);
+    if(!ok) navFails++;
+    navLog << QString("%1 %2 -> esperado %3, obtido %4")
+                  .arg(ok ? "  ok " : "FALHA", what, want, got);
+}
+
+static void runNavTest()
+{
+    qDebug().noquote() << "== teste de navegacao ==";
+
+    loadCalHomeScreen();               navExpect("inicial", "inicial");
+    loadExamListScreen();              navExpect("inicial > exames", "exames");
+    guiBack();                         navExpect("exames > voltar", "inicial");
+
+    loadCalSettingsScreen();           navExpect("inicial > ajustes", "ajustes");
+    guiBack();                         navExpect("ajustes > voltar", "inicial");
+
+    loadCalSettingsScreen();
+    guiShowPage(NULL); loadGeneralScreen();
+                                       navExpect("ajustes > gerais", "gerais");
+    lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN); guiBack();
+                                       navExpect("gerais > voltar", "ajustes");
+    guiBack();                         navExpect("ajustes > voltar", "inicial");
+
+    /* Vindo da monitoracao, voltar tem de devolver a monitoracao e nao a
+     * tela inicial: e o mesmo botao com destino diferente. */
+    examFlowEnterMonitoring();         navExpect("inicial > monitoracao", "calorimetro");
+    loadExamListScreen();              navExpect("monitoracao > exames", "exames");
+    guiBack();                         navExpect("exames > voltar", "calorimetro");
+
+    navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
+                        : QString("== tudo certo =="));
+
+    /* Em arquivo e nao qDebug(): com -subsystem,windows o qDebug() vai para o
+     * OutputDebugString e so aparece dentro do Qt Creator. Rodando por linha de
+     * comando o teste passava mudo, e um resultado que nao da para ler nao e
+     * verificacao. */
+    QString path = QString::fromLocal8Bit(qgetenv("MDCAP_NAVTEST"));
+    if(path.isEmpty() || path == "1") path = "navtest.log";
+    QFile f(path);
+    if(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        QTextStream ts(&f);
+        for(const QString & line : navLog) ts << line << Qt::endl;
+    }
+}
+
+
 
 LvglSimulator * _lvglSimulator;
 
@@ -198,6 +283,8 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
         if(!csv.isEmpty()) simulateExamRecording(csv.toLocal8Bit().constData());
     }
 
+    m_navTest = !qgetenv("MDCAP_NAVTEST").isEmpty();
+
     m_shotDir = QString::fromLocal8Bit(qgetenv("MDCAP_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);
 
@@ -241,6 +328,19 @@ void LvglSimulator::tick()
     m_timer.start((int)next_ms);
 
     if(!m_shotDir.isEmpty()) captureStep();
+
+    /* Depois do splash, nao no construtor: as telas so passam a existir quando
+     * SplashTask() as inicializa, uma por tick. Rodar antes disso pegava
+     * ponteiros nulos e travava sem dizer nada. Os 1500 ms sao os mesmos que a
+     * captura espera, pela mesma razao. */
+    if(m_navTest) {
+        if(!m_shotTimer.isValid()) m_shotTimer.start();
+        if(m_shotTimer.elapsed() >= 1500) {
+            m_navTest = false;
+            runNavTest();
+            ::exit(navFails ? 1 : 0);
+        }
+    }
 
     g_perf.render_us = perf_stop_us(t_render_start);
     if(g_perf.render_us > g_perf.max_render_us) {

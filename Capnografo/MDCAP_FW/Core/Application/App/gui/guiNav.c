@@ -11,6 +11,54 @@ static void fadeExec(void * obj, int32_t v)
     lv_obj_set_style_opa((lv_obj_t *)obj, (lv_opa_t)v, 0);
 }
 
+/* --------------------------------- pilha --------------------------------- */
+
+#define GUI_NAV_DEPTH 6
+
+static guiLoader_t s_stack[GUI_NAV_DEPTH];
+static int         s_depth;
+static guiLoader_t s_current;
+static bool        s_inBack;
+
+void guiEnter(guiLoader_t self)
+{
+    /* Voltando: nao empilha, senao "voltar" viraria ida e o par de telas
+     * ficaria trocando entre si para sempre. */
+    if(s_inBack) { s_current = self; return; }
+
+    /* Reentrar na mesma tela nao e navegacao. Sem esta guarda, um botao que
+     * recarrega a propria tela empilharia uma copia dela a cada toque. */
+    if(s_current != NULL && s_current != self) {
+        if(s_depth == GUI_NAV_DEPTH) {
+            for(int i = 1; i < GUI_NAV_DEPTH; i++) s_stack[i - 1] = s_stack[i];
+            s_depth--;
+        }
+        s_stack[s_depth++] = s_current;
+    }
+    s_current = self;
+}
+
+void guiEnterRoot(guiLoader_t self)
+{
+    s_depth   = 0;
+    s_current = self;
+}
+
+bool guiCanGoBack(void)
+{
+    return s_depth > 0;
+}
+
+void guiBack(void)
+{
+    if(s_depth == 0) return;
+
+    guiLoader_t f = s_stack[--s_depth];
+    s_inBack = true;
+    f();
+    s_inBack = false;
+}
+
 void guiShowPage(lv_obj_t * page)
 {
     lv_obj_t * scr = lv_screen_active();

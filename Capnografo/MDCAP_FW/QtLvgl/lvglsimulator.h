@@ -53,6 +53,7 @@ private:
     void captureStep();
 
     QString m_shotDir;
+    bool m_navTest = false;
     QElapsedTimer m_shotTimer;
     int m_shot = -1;
 

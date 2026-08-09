@@ -10,6 +10,7 @@
  */
 
 #include "app.h"
+#include "guiNav.h"
 #include "calHome.h"
 #include "calSettings.h"
 #include "calorimeter.h"
@@ -288,10 +289,9 @@ void event_handler(lv_event_t *e)
 
     if (obj == bt_back)
     {
-        /* Volta aos ajustes do calorimetro: e de la que se chega aqui, pelo
-         * botao "Abrir ajustes gerais". */
         lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
-        loadCalSettingsScreen();
+        if(guiCanGoBack()) guiBack();
+        else               loadCalSettingsScreen();
     }
     else if (obj == cb_idiom)
     {
@@ -353,6 +353,7 @@ void loadGeneralScreen()
     /**< Focus on the language dropdown. */
     lv_group_focus_obj(cb_idiom);
     /**< Make the general settings container visible. */
+    guiEnter(loadGeneralScreen);
     lv_obj_clear_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
 }
 

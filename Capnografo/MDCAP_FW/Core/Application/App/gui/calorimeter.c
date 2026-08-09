@@ -968,6 +968,7 @@ void calorimeterSeedTrend(void)
 
 void loadCalorimeterScreen(void)
 {
+    guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);
     /* Sem isto o cabecalho e o botao ficam com o texto do momento da

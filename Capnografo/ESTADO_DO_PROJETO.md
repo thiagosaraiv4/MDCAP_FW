@@ -46,7 +46,12 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 | 1 inicial | 2 calorímetro Ventilador | 3 calorímetro Espontâneo | 4 paciente e modo |
 | 5 calibração | 6 exames salvos | 7 configurações | 8 gerais (data/hora/idioma) |
 | 9 gráfico VO2/VCO2 | 10 gráfico RQ/EE | 11 alarme ativo | 12 serviço |
-| 13 limites de alarme | 14 painel de informações | | |
+| 13 limites de alarme | 14 painel de informações | 15 cadastro incompleto | |
+
+As telas 11, 14 e 15 não são telas novas: são **estados** que só aparecem por
+interação. Entraram no tour porque estado que ninguém fotografa é estado que
+ninguém revisa — foi assim que a tela de ajustes gerais ficou para trás com o
+estilo do capnógrafo.
 
 **As telas do capnógrafo foram removidas em 08/08/2026.** Todas as 7 restantes
 são do calorímetro e cabem nas teclas F, então PageDown deixou de ser
@@ -87,8 +92,8 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 14 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 14 e morre por timeout** — é um teste
+Percorre as 15 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 15 e morre por timeout** — é um teste
 binário rápido.
 
 Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e
@@ -111,6 +116,14 @@ Quem gera continua sendo `calorimeterTask()`.
 
 Usa `lv_tileview` e não `lv_tabview` (que era o do capnógrafo): a barra de abas
 tiraria altura útil para repetir o que dois pontinhos já dizem.
+
+### Estado da verificação em 09/08/2026
+
+| Instrumento | Resultado |
+|---|---|
+| `MDCAP_NAVTEST` | **82/82**, código 0 |
+| `MDCAP_SHOTS` | **15/15**, código 0 |
+| `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
 ### Smart App Control (resolvido em 09/08/2026)
 

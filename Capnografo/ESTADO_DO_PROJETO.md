@@ -34,7 +34,7 @@ Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
 
 **Navegação no simulador:**
 
-- **F1–F10** abrem cada tela direto. O número da tecla é o mesmo do prefixo do
+- **F1–F12** abrem tela direto; da 13 em diante use PageDown. O número da tecla é o mesmo do prefixo do
   PNG que a captura gera.
 - **PageDown / PageUp** percorrem em ciclo. Deixou de ser obrigatório agora que
   são 7 telas, mas continua sendo o caminho que sempre funciona.
@@ -87,8 +87,8 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 10 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 10 e morre por timeout** — é um teste
+Percorre as 14 telas, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 14 e morre por timeout** — é um teste
 binário rápido.
 
 Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e

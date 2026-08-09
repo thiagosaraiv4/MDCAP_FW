@@ -615,7 +615,16 @@ void calibrationInit(void)
     lb_start = lv_obj_get_child(bt_start, 0);
     lv_obj_add_event_cb(bt_start, startEvent, LV_EVENT_CLICKED, NULL);
 
-    refreshCalibration();
+    /* Aqui e nao no fim de patientSetupInit: testFlowTranslateWidgets chama
+     * refreshCalibration, que toca widgets criados NESTA funcao. O splash
+     * inicializa o cadastro antes da calibracao, entao chamar la encontraria
+     * ponteiros nulos — e lv_label_set_text(NULL) dispara LV_ASSERT, cujo
+     * handler e while(1): trava no arranque sem crash e sem log.
+     *
+     * Sem esta chamada os rotulos dos campos ficavam com o "Text" padrao do
+     * LVGL, porque makeField deixou de escrever o texto quando passou a
+     * devolver o rotulo para a tabela de traducao. */
+    testFlowTranslateWidgets();
 }
 
 lv_obj_t * patientContinueButton(void) { return bt_continue; }

@@ -132,7 +132,51 @@ export PATH="/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.11.1/mingw_64/bin:$PATH"
 
 antes de concluir qualquer coisa sobre bloqueio.
 
-### Compila no STM32CubeIDE?
+### Compila para o U5?
+
+**Hoje não, e não por causa do nosso código: o projeto U5 não existe.** O que
+está no repositório é o projeto do H743 — `.ioc` STM32H743ZIT6, linker
+`STM32H743ZITX_FLASH.ld`, `Drivers/STM32H7xx_HAL_Driver`, `-mcpu=cortex-m7`.
+
+Falta, e nada disso é da camada de aplicação:
+
+1. Projeto CubeMX para o STM32U5G9 (Cortex-M33, `-mcpu=cortex-m33`).
+2. `Drivers/STM32U5xx_HAL_Driver` — não está no repositório.
+3. Linker script e startup do U5.
+4. `MCU=stm32u5xx` nas definições, porque `commons.hpp` monta o include da HAL
+   com `HAL_PATH(TARGET(MCU))`.
+5. Bring-up do display: o caminho gráfico do U5G9 não é o do H7.
+
+**O que porta sem alteração.** Dos arquivos de `Core/Application/App`, apenas
+três referenciam HAL:
+
+| Arquivo | Refs | O que usa |
+|---|---|---|
+| `app.cpp` | 9 | TIM3 (beep) e RTC |
+| `gui/power.c` | 24 | GPIO de energia |
+| `powerManager.cpp` | 7 | I2C dos CIs de bateria |
+
+As 12 telas, `alarms.c`, `audio.c`, `sensors.c`, `examStore.c`, `examFlow.c` e
+`appDefaults.c` **não chamam HAL** — falam com LVGL e com o modelo. Recompilam
+para Cortex-M33 sem edição.
+
+E os três que tocam hardware já estão isolados por design: o `beep()` do
+`app.cpp` foi substituído pelo `audioBackend_t` justamente porque o U5 aciona
+um DAC, e `powerManager` fica atrás de FW02, que espera os CIs da placa nova.
+
+**Orçamento de memória no U5G9**, com os 3.008 KB de SRAM contígua:
+
+| | |
+|---|---|
+| Heap do LVGL (`LV_MEM_SIZE`) | 1.024 KB |
+| Dois framebuffers 800×480 RGB565 | 1.500 KB |
+| **Sobra** | **~484 KB** para pilha, estáticos da aplicação e internos do LVGL |
+
+Cabe, mas sem folga confortável. Se apertar, a saída natural é pôr os
+framebuffers na HyperRAM externa da DK2 via OctoSPI — o `LV_MEM_ADR` aceita
+endereço fixo — em vez de encolher o heap.
+
+### Compila no STM32CubeIDE (alvo H7 atual)?
 
 ```bash
 ./check-arm.sh        # so erros
@@ -156,8 +200,21 @@ Duas armadilhas que custaram tempo e estão resolvidas dentro do script:
 - O caminho do toolchain tem a versão embutida e **muda a cada atualização do
   CubeIDE**. Se o script disser que não achou, é só esse caminho.
 
-Estado em 09/08/2026: **sem erros**. Restam dois avisos de variável não usada
-(`rtc.c`, `BQ27441.cpp`), ambos anteriores a este trabalho.
+Estado em 09/08/2026: **sem erros de sintaxe**. Restam dois avisos de variável
+não usada (`rtc.c`, `BQ27441.cpp`), anteriores a este trabalho.
+
+> ⚠️ **O build completo do H7 não linka**, e isso é conhecido e aceito.
+> `LV_MEM_SIZE` é 1 MB, dimensionado para o U5; com `LV_MEM_ADR = 0` o pool é
+> um array estático em `.bss`, e no H743 o `.bss` cai em RAM_D1, que tem 512 KB.
+> Medido: o objeto de `lv_mem_core_builtin.c` tem 1.048.576 bytes de `.bss`,
+> o dobro da região.
+>
+> Não vale corrigir dimensionando pelo H7 — ele deixou de ser alvo de gravação.
+> O `check-arm.sh` continua útil como rede de sintaxe; o link só volta a fazer
+> sentido quando existir o projeto U5.
+>
+> Os `subdir.mk` em `Debug/` também estão defasados (são do LVGL 9.2.2). O
+> CubeIDE os regenera ao atualizar o projeto.
 
 O projeto no CubeIDE descobre fontes por pasta (`Core`, `Drivers`), sem
 exclusões por arquivo — então arquivo novo entra sozinho e arquivo apagado não

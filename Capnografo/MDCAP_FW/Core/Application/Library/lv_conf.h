@@ -78,9 +78,12 @@
      * para memoria externa (e a SDRAM precisa ser exercitada antes), ou o
      * display migra para RENDER_MODE_PARTIAL - que reduz a camada e, com ela,
      * a alocacao acima -, ou o vetorial sai e os icones voltam a bitmap A8. */
-    /* 1 MB. O pool de 4 MB que a rasterizacao dos icones tornou desnecessario
-     * nao caberia no U5G9 de qualquer forma: sao 3.008 KB de SRAM contigua, e
-     * os dois framebuffers RGB565 ja levam 1.500 KB. */
+    /* 1 MB, dimensionado para o U5G9: 3.008 KB de SRAM contigua, dos quais os
+     * dois framebuffers RGB565 levam 1.500 KB. O pool de 4 MB que a
+     * rasterizacao dos icones tornou desnecessario nao caberia la.
+     *
+     * Com LV_MEM_ADR = 0 este pool e um array estatico em .bss — ou seja, sai
+     * do orcamento de SRAM e nao da memoria externa. */
     #define LV_MEM_SIZE (1024 * 1024U)             /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/

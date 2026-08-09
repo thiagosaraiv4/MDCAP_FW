@@ -24,6 +24,7 @@
 #include <gui/calSettings.h>
 #include <gui/calCharts.h>
 #include <examFlow.h>
+#include <alarms.h>
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
@@ -67,6 +68,15 @@ static void loadGeneralDemo(void)
     loadGeneralScreen();
 }
 
+/* Forca uma condicao tecnica de alta prioridade e abre a monitoracao, para a
+ * captura registrar a faixa de alarme desenhada. */
+static void loadAlarmDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    alarmsTick(100);
+    examFlowEnterMonitoring();
+}
+
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"01-inicial",    loadCalHomeScreen},
     {"02-calorimetro-ventilador",  loadCalVentilator},
@@ -83,6 +93,11 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"08-gerais",                  loadGeneralDemo},
     {"09-grafico-gases",           loadCalChartsGases},
     {"10-grafico-metabolico",      loadCalChartsMetab},
+    /* Nao e uma tela nova, e um ESTADO que nenhuma captura mostrava. A faixa
+     * de alarme so aparece com condicao ativa, e o que ninguem fotografa
+     * ninguem revisa — foi assim que a tela de ajustes gerais ficou para tras
+     * com o estilo do capnografo. */
+    {"11-alarme-ativo",            loadAlarmDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -196,6 +211,48 @@ static void runNavTest()
 
     examFlowEnterCalibration();
     navCheck("2a calibracao comeca do zero", calibrationDebugStep() == 0);
+
+    /* --- alarmes (FW03) ---
+     *
+     * Cobre o mecanismo, que e o que a norma exige e o que existe hoje. Os
+     * limiares fisiologicos vem da planilha de ERU e ainda nao existem, entao
+     * nao ha o que testar deles. */
+    alarmsInit();
+    alarmsTick(100);
+    navCheck("sem condicao, sem alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* Silenciar no silencio nao pode armar nada: daria ao operador a impressao
+     * de ter blindado os proximos dois minutos. */
+    alarmsSilence();
+    navCheck("silenciar sem alarme nao arma", !alarmsAudioPaused());
+
+    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD, true);
+    alarmsTick(100);
+    navCheck("condicao media eleva prioridade", alarmsHighest() == ALARM_PRIO_MEDIUM);
+    navCheck("alarme tem mensagem", alarmsTopMessage() != nullptr);
+
+    alarmsSilence();
+    navCheck("silencio arma com alarme", alarmsAudioPaused());
+
+    /* Subir de prioridade tem de rearmar o audio: senao, silenciar um medio
+     * calaria tambem o alto que surgisse nos dois minutos seguintes. */
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    alarmsTick(100);
+    navCheck("prioridade sobe para alta", alarmsHighest() == ALARM_PRIO_HIGH);
+    navCheck("subida de prioridade rearma o audio", !alarmsAudioPaused());
+
+    /* O silencio volta sozinho no tempo da norma, sem depender de o operador
+     * lembrar. */
+    alarmsSilence();
+    alarmsTick(ALARM_SILENCE_MS - 100);
+    navCheck("silencio ainda vale antes do prazo", alarmsAudioPaused());
+    alarmsTick(200);
+    navCheck("silencio expira sozinho", !alarmsAudioPaused());
+
+    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD, false);
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    alarmsTick(100);
+    navCheck("condicao resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

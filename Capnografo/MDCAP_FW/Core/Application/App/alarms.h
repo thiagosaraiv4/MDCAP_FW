@@ -1,0 +1,96 @@
+/**
+ * @file alarms.h
+ * @brief Sistema de alarmes (FW03), na forma que a IEC 60601-1-8 exige.
+ *
+ * O mecanismo nao depende dos limiares. Prioridades, sinal visual E sonoro,
+ * pausa de audio com retorno automatico e a proibicao de desligar alarme por
+ * configuracao sao requisitos da norma; os numeros que disparam cada condicao
+ * saem da planilha de ERU e entram como configuracao em
+ * mdcap.settings.Alarms[]. Por isso este modulo foi escrito antes da planilha
+ * existir — esperar por ela custaria semanas sem necessidade.
+ *
+ * Duas familias de alarme, com origem diferente:
+ *
+ *  - FISIOLOGICO: o valor medido saiu da faixa configurada para o paciente.
+ *    Avaliado aqui, comparando mdcap.sensorData com mdcap.settings.Alarms.
+ *  - TECNICO: o equipamento nao consegue medir — sensor sem comunicacao,
+ *    calibracao vencida. Quem sabe disso e o driver, entao a condicao e
+ *    empurrada de fora por alarmsSetCondition().
+ *
+ * A distincao importa porque alarme tecnico invalida a leitura: de nada serve
+ * dizer que o VO2 esta na faixa se o numero veio de um sensor mudo.
+ */
+
+#ifndef APPLICATION_APP_ALARMS_H_
+#define APPLICATION_APP_ALARMS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/**
+ * Prioridades da norma. A ordem numerica importa: o codigo compara com > para
+ * achar a condicao mais grave em curso.
+ */
+typedef enum {
+    ALARM_PRIO_NONE = 0,
+    ALARM_PRIO_LOW,      /**< Ciente. Sem intermitencia sonora. */
+    ALARM_PRIO_MEDIUM,   /**< Resposta pronta. Rajada de 3 pulsos.  */
+    ALARM_PRIO_HIGH      /**< Resposta imediata. Rajada de 10 pulsos. */
+} alarmPriority_t;
+
+/** Condicoes tecnicas. As fisiologicas nao entram aqui: sao derivadas do
+ *  sensor_t + limite violado, e avaliadas a cada tick. */
+typedef enum {
+    ALARM_TECH_SENSOR_LINK,   /**< Sem comunicacao com a placa de sensores. */
+    ALARM_TECH_SENSOR_FAIL,   /**< Sensor respondeu, mas acusou falha propria. */
+    ALARM_TECH_SIGNAL_BAD,    /**< Valores implausiveis; medida nao confiavel. */
+    ALARM_TECH_CALIB_EXPIRED, /**< Calibracao vencida para iniciar exame. */
+    ALARM_TECH_COUNT
+} alarmTech_t;
+
+/** Tempo que o audio fica pausado antes de voltar sozinho.
+ *
+ *  A norma limita a 120 s justamente para que "silenciar" nao vire "desligar":
+ *  o operador cala o som para conversar ou intervir, e o equipamento cobra de
+ *  volta sem depender de ele lembrar. */
+#define ALARM_SILENCE_MS  120000u
+
+void alarmsInit(void);
+
+/** Avalia as condicoes fisiologicas e conduz o padrao sonoro.
+ *  @param dtMs tempo desde a chamada anterior. */
+void alarmsTick(uint32_t dtMs);
+
+/** Liga/desliga uma condicao tecnica. Chamada pelo driver, nao pela tela. */
+void alarmsSetCondition(alarmTech_t id, bool active);
+
+/** Prioridade da condicao mais grave em curso. */
+alarmPriority_t alarmsHighest(void);
+
+/** Texto da condicao mais grave, ou NULL se nao ha alarme.
+ *  Literal e acionavel, como o design system pede. */
+const char * alarmsTopMessage(void);
+
+/** Quantas condicoes estao ativas agora. */
+uint32_t alarmsActiveCount(void);
+
+/** Pausa o audio. Sem efeito se nao ha alarme — silenciar o que nao toca
+ *  esconderia do operador que a pausa nao esta armada. */
+void alarmsSilence(void);
+
+bool     alarmsAudioPaused(void);
+uint32_t alarmsSilenceRemainingMs(void);
+
+/** Estado do sinalizador visual neste instante, para quem desenha.
+ *  Alterna conforme a prioridade: a norma pede taxas distintas por nivel. */
+bool alarmsFlashOn(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_ALARMS_H_ */

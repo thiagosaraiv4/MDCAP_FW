@@ -111,6 +111,18 @@ Quem gera continua sendo `calorimeterTask()`.
 Usa `lv_tileview` e não `lv_tabview` (que era o do capnógrafo): a barra de abas
 tiraria altura útil para repetir o que dois pontinhos já dizem.
 
+### Bloqueio do Smart App Control
+
+Em 09/08/2026 o **Smart App Control** desta máquina passou a bloquear o
+`QtLvgl.exe` recém-linkado (`SmartAppControlState: On`, WDAC em modo forçado).
+A compilação continua funcionando; **o binário não executa**.
+
+Enquanto isso valer, `MDCAP_SHOTS` e `MDCAP_NAVTEST` não rodam por linha de
+comando, e a única verificação disponível é a compilação — que não pega nada
+de interação. Não há exclusão possível: o Smart App Control não aceita
+exceções, e desligá-lo é **irreversível sem reinstalar o Windows**. A
+alternativa sem esse custo é assinar o binário.
+
 ### Teste de navegação
 
 ```bash
@@ -174,7 +186,7 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 | SW06 telas de serviço | 🟡 **parcial** | é o maior buraco de SW — ver abaixo |
 | FW01 integrar telas | ✅ | — |
 | FW02 sistema de energia | 🟡 herdado | **bloqueado**: depende dos CIs da placa nova |
-| FW03 alarmes normatizados | ⬜ **não começou** | maior buraco de FW que **não** depende de terceiros |
+| FW03 alarmes normatizados | 🟡 motor pronto | limiares (planilha ERU) e tela de ajuste de limites |
 | FW04 armazenamento de exames | ✅ | — |
 | FW05 exportação CSV via USB | ✅ | validar em pendrive real (FatFS) |
 | FW06 comunicação com sensores | ⬜ | **bloqueado**: protocolo do MAG4 com o Ricardo |
@@ -182,13 +194,20 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 
 ### O que dá para entregar sem depender de ninguém
 
-**1. FW03 — alarmes (o mais crítico).** O do capnógrafo saiu junto com
-`setAlarms.c` e o do calorímetro não existe. Não precisa da planilha de ERU
-para começar: o *mecanismo* exigido pela IEC 60601-1-8 independe dos limiares —
-níveis de prioridade, sinal visual **e** sonoro, silenciamento temporário com
-retorno automático, e alarme que não pode ser desligado por configuração (isso
-já está respeitado no `calSettings.c`, cujo slider de volume tem mínimo de 10%).
-Os limiares entram como configuração; a planilha só preenche os valores.
+**1. FW03 — alarmes. O motor está pronto** (`App/alarms.c`), escrito antes da
+planilha de ERU porque o mecanismo que a IEC 60601-1-8 exige independe dos
+limiares:
+
+- Três prioridades, com pisca e rajada sonora distintos por nível.
+- Alarme técnico (sensor mudo, sinal ruim, calibração vencida) separado do
+  fisiológico, porque técnico invalida a leitura.
+- Pausa de áudio de 120 s com **retorno automático**, e subida de prioridade
+  **rearma** o áudio — silenciar um médio não pode calar o alto que vier depois.
+- Sinalizador na StatusBar, o único elemento que o `guiShowPage` nunca esconde.
+- Silenciar sem alarme não arma nada.
+
+**Falta**: os limiares (vêm de `mdcap.settings.Alarms[]`, hoje desabilitados por
+padrão, esperando a planilha) e uma tela para ajustá-los.
 
 **2. SW06 — telas de serviço.** Hoje só existe a lista de exames. Falta o que
 costuma compor serviço: versão de firmware e do hardware, horas de uso,

@@ -75,6 +75,7 @@ SOURCES += $$files($$PWD/../Core/Application/App/gui/*.c, true)
 SOURCES += \
     ../Core/Application/App/app.cpp \
     ../Core/Application/App/appDefaults.c \
+    ../Core/Application/App/alarms.c \
     ../Core/Application/App/examStore.c \
     ../Core/Application/App/examFlow.c \
     ../Core/Application/Commons/perf_measure.c

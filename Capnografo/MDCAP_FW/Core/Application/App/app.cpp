@@ -11,6 +11,8 @@
 
 #include "app.h"
 #include "gui/splash.h"
+#include "gui/mdiTheme.h"
+#include "alarms.h"
 #include <stdio.h>
 #include <main.h>
 #include <Devices.hpp>
@@ -34,6 +36,55 @@ SensorEtCO2 EtCO2Sensor(&huart7, &mdcap.sensorData.EtCo2Wave, &mdcap.sensorData.
 Rtc rtc(&hrtc);
 
 static void appTask(lv_timer_t * timer);
+
+#define ALARM_TICK_MS 100
+
+static lv_obj_t * lb_alarm;
+
+static void silenceEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    alarmsSilence();
+}
+
+/**
+ * Desenha o estado do alarme. Cor por prioridade e intermitencia conduzida
+ * pelo motor, para que o visual e o som contem a mesma historia.
+ */
+static void alarmTask(lv_timer_t * timer)
+{
+    LV_UNUSED(timer);
+    alarmsTick(ALARM_TICK_MS);
+
+    alarmPriority_t p = alarmsHighest();
+
+    if(p == ALARM_PRIO_NONE) {
+        lv_obj_add_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(ic_dateTime, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(ic_silent, ICON_BELL);
+        lv_obj_set_style_text_color(ic_silent, COL_TEXT_SEC, 0);
+        return;
+    }
+
+    /* O relogio sai de cena: a faixa precisa da largura e, durante um alarme,
+     * a hora e a informacao menos util da barra. */
+    lv_obj_add_flag(ic_dateTime, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
+    lv_label_set_text(lb_alarm, alarmsTopMessage());
+
+    lv_color_t c = (p == ALARM_PRIO_HIGH)   ? COL_ALARM
+                 : (p == ALARM_PRIO_MEDIUM) ? COL_WARN
+                                            : COL_ACCENT_2;
+    /* Baixa fica acesa; media e alta piscam em taxas distintas, para que o
+     * nivel seja reconhecivel sem ler o texto. Apaga para COL_TEXT_TER e nao
+     * para o fundo: texto que some por completo e ilegivel em movimento. */
+    lv_obj_set_style_text_color(lb_alarm, alarmsFlashOn() ? c : COL_TEXT_TER, 0);
+
+    /* Sino cortado enquanto o audio esta pausado, como nos monitores: diz que
+     * o som esta em pausa sem esconder que o alarme continua. */
+    lv_label_set_text(ic_silent, alarmsAudioPaused() ? ICON_BLOCK : ICON_BELL);
+    lv_obj_set_style_text_color(ic_silent, c, 0);
+}
 
 
 void appTask(lv_timer_t * timer)
@@ -129,11 +180,34 @@ void appInit()
     //lv_label_set_size(ic_silent, 24);
     lv_label_set_text(ic_silent, ICON_BELL);
 
+    /* Faixa de alarme na StatusBar, e nao em cada tela: a IEC 60601-1-8 exige
+     * que o sinalizador esteja visivel independentemente do que o operador
+     * esteja olhando, e a StatusBar e o unico elemento que o guiShowPage nunca
+     * esconde. Fica sobre o relogio, que e o que menos importa durante um
+     * alarme. */
+    lb_alarm = lv_label_create(StatusBar);
+    lv_obj_align(lb_alarm, LV_ALIGN_LEFT_MID, 200, 0);
+    lv_obj_set_style_text_font(lb_alarm, &lv_font_tt_20, 0);
+    lv_label_set_text(lb_alarm, "");
+    lv_obj_add_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
+
     ic_battery = lv_label_create(StatusBar);
     lv_obj_align(ic_battery, LV_ALIGN_RIGHT_MID, -5, 0);
     //lv_label_set_size(ic_battery, 30);
     lv_label_set_text(ic_battery, ICON_BAT2);
 
+
+    /* O sino silencia. Ja estava desenhado na barra sem fazer nada — agora e o
+     * comando de pausa de audio que a norma pede, com retorno automatico. */
+    lv_obj_add_flag(ic_silent, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_ext_click_area(ic_silent, 12);
+    lv_obj_add_event_cb(ic_silent, silenceEvent, LV_EVENT_CLICKED, NULL);
+
+    alarmsInit();
+    /* 100 ms: o pisca da prioridade alta tem meio periodo de 250 ms e o pulso
+     * sonoro dura 150 ms. O appTimer de 1 s nao serve para conduzir nenhum dos
+     * dois. */
+    lv_timer_create(alarmTask, ALARM_TICK_MS, NULL);
 
     // Initialize Splash Screen
     SplashInit();

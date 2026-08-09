@@ -1,0 +1,261 @@
+/**
+ * @file alarms.c
+ * @brief Motor de alarmes (FW03).
+ */
+
+#include "app.h"
+#include "alarms.h"
+
+/* ---------------------------------------------------------------------------
+ * Tabela de condicoes fisiologicas
+ *
+ * Quais variaveis viram alarme e com que prioridade. A prioridade e do
+ * PARAMETRO e nao do limite: FiO2 fora da faixa e alta porque significa
+ * mistura errada chegando ao paciente; RQ fora da faixa e media porque quase
+ * sempre e problema de medida ou de dieta, nao risco imediato.
+ *
+ * Os LIMIARES nao estao aqui — vem de mdcap.settings.Alarms[], preenchidos
+ * pela planilha de ERU quando ela chegar. Esta tabela diz o que e grave; a
+ * configuracao diz onde a fronteira fica.
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    sensor_t        var;
+    alarmPriority_t prio;
+    const char *    lowMsg;
+    const char *    highMsg;
+} physRule_t;
+
+static const physRule_t physRule[] = {
+    { FiO2,  ALARM_PRIO_HIGH,   "FiO2 baixa - verifique a fonte de O2",
+                                "FiO2 alta - verifique a mistura"          },
+    { VO2,   ALARM_PRIO_MEDIUM, "VO2 abaixo da faixa",
+                                "VO2 acima da faixa"                        },
+    { VCO2,  ALARM_PRIO_MEDIUM, "VCO2 abaixo da faixa",
+                                "VCO2 acima da faixa"                       },
+    { REE,   ALARM_PRIO_MEDIUM, "Gasto energetico abaixo da faixa",
+                                "Gasto energetico acima da faixa"           },
+    { RQ,    ALARM_PRIO_MEDIUM, "RQ baixo - avalie jejum ou vazamento",
+                                "RQ alto - avalie hiperalimentacao"         },
+    { FR,    ALARM_PRIO_MEDIUM, "Frequencia respiratoria baixa",
+                                "Frequencia respiratoria alta"              },
+};
+#define PHYS_RULE_N (sizeof(physRule) / sizeof(physRule[0]))
+
+/* Condicoes tecnicas: prioridade fixa e mensagem fixa. */
+static const struct {
+    alarmPriority_t prio;
+    const char *    msg;
+} techRule[ALARM_TECH_COUNT] = {
+    [ALARM_TECH_SENSOR_LINK]   = { ALARM_PRIO_HIGH,
+        "Sem comunicacao com os sensores - verifique o cabo" },
+    [ALARM_TECH_SENSOR_FAIL]   = { ALARM_PRIO_HIGH,
+        "Falha no sensor - exame nao pode continuar" },
+    [ALARM_TECH_SIGNAL_BAD]    = { ALARM_PRIO_MEDIUM,
+        "Sinal comprometido - verifique as conexoes" },
+    [ALARM_TECH_CALIB_EXPIRED] = { ALARM_PRIO_LOW,
+        "Calibracao vencida - recalibre antes do exame" },
+};
+
+/* ---------------------------------------------------------------------------
+ * Estado
+ * ------------------------------------------------------------------------- */
+
+static bool techActive[ALARM_TECH_COUNT];
+
+static alarmPriority_t topPrio;
+static const char *    topMsg;
+static uint32_t        activeCount;
+
+static uint32_t silenceLeftMs;
+static uint32_t flashAccMs;
+static bool     flashState;
+
+/* Padrao sonoro: rajada de N pulsos, pausa, repete. */
+static uint32_t toneAccMs;
+static uint8_t  tonePulse;
+static bool     toneOn;
+
+/** Meio periodo do pisca, por prioridade.
+ *
+ *  A norma pede taxas distintas para que o nivel seja reconhecivel sem ler o
+ *  texto: alta pisca depressa (~2 Hz), media devagar (~0,6 Hz), baixa fica
+ *  acesa sem piscar. */
+static uint32_t flashHalfPeriod(alarmPriority_t p)
+{
+    switch(p) {
+    case ALARM_PRIO_HIGH:   return 250;
+    case ALARM_PRIO_MEDIUM: return 800;
+    default:                return 0;   /* aceso continuo */
+    }
+}
+
+/** Pulsos por rajada, por prioridade. */
+static uint8_t burstPulses(alarmPriority_t p)
+{
+    switch(p) {
+    case ALARM_PRIO_HIGH:   return 10;
+    case ALARM_PRIO_MEDIUM: return 3;
+    case ALARM_PRIO_LOW:    return 1;
+    default:                return 0;
+    }
+}
+
+/** Intervalo entre rajadas. Alta repete rapido; baixa avisa uma vez e cala. */
+static uint32_t burstGapMs(alarmPriority_t p)
+{
+    switch(p) {
+    case ALARM_PRIO_HIGH:   return 4000;
+    case ALARM_PRIO_MEDIUM: return 12000;
+    default:                return 0;   /* nao repete */
+    }
+}
+
+#define PULSE_ON_MS   150
+#define PULSE_OFF_MS  120
+
+void alarmsInit(void)
+{
+    for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) techActive[i] = false;
+    topPrio       = ALARM_PRIO_NONE;
+    topMsg        = NULL;
+    activeCount   = 0;
+    silenceLeftMs = 0;
+    flashAccMs    = 0;
+    flashState    = false;
+    toneAccMs     = 0;
+    tonePulse     = 0;
+    toneOn        = false;
+    beep(false);
+}
+
+void alarmsSetCondition(alarmTech_t id, bool active)
+{
+    if(id < ALARM_TECH_COUNT) techActive[id] = active;
+}
+
+/** Valor atual da variavel, na mesma unidade em que o limite e guardado. */
+static float readVar(sensor_t v)
+{
+    switch(v) {
+    case FiO2:  return mdcap.sensorData.FiO2;
+    case VO2:   return mdcap.sensorData.VO2;
+    case VCO2:  return mdcap.sensorData.VCO2;
+    case REE:   return mdcap.sensorData.REE;
+    /* RQ e adimensional e os limites sao inteiros; guarda-se em centesimos,
+     * como ja se faz no grafico. */
+    case RQ:    return mdcap.sensorData.RQ * 100.0f;
+    case FR:    return (float)mdcap.sensorData.FR;
+    default:    return 0.0f;
+    }
+}
+
+/** Percorre tecnicas e fisiologicas e guarda a mais grave. */
+static void evaluate(void)
+{
+    alarmPriority_t best = ALARM_PRIO_NONE;
+    const char *    msg  = NULL;
+    uint32_t        n    = 0;
+
+    for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) {
+        if(!techActive[i]) continue;
+        n++;
+        if(techRule[i].prio > best) { best = techRule[i].prio; msg = techRule[i].msg; }
+    }
+
+    for(uint32_t i = 0; i < PHYS_RULE_N; i++) {
+        const physRule_t * r = &physRule[i];
+        float v = readVar(r->var);
+
+        if(mdcap.settings.Alarms[r->var].minEnable &&
+           v < (float)mdcap.settings.Alarms[r->var].min) {
+            n++;
+            if(r->prio > best) { best = r->prio; msg = r->lowMsg; }
+        }
+        if(mdcap.settings.Alarms[r->var].maxEnable &&
+           v > (float)mdcap.settings.Alarms[r->var].max) {
+            n++;
+            if(r->prio > best) { best = r->prio; msg = r->highMsg; }
+        }
+    }
+
+    /* Subida de prioridade rearma o audio.
+     *
+     * Sem isto, silenciar um alarme medio calaria tambem o alarme alto que
+     * surgisse nos dois minutos seguintes — o operador teria pausado uma coisa
+     * e, sem saber, pausado outra mais grave. */
+    if(best > topPrio) silenceLeftMs = 0;
+
+    topPrio     = best;
+    topMsg      = msg;
+    activeCount = n;
+}
+
+/** Conduz a rajada sonora. */
+static void driveTone(uint32_t dtMs)
+{
+    if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0 || mdcap.monitor.silent) {
+        if(toneOn) { beep(false); toneOn = false; }
+        toneAccMs = 0;
+        tonePulse = 0;
+        return;
+    }
+
+    toneAccMs += dtMs;
+
+    if(tonePulse >= burstPulses(topPrio)) {
+        /* Rajada terminou: espera o intervalo e recomeca. Gap zero significa
+         * "avisa uma vez", que e o caso da prioridade baixa. */
+        uint32_t gap = burstGapMs(topPrio);
+        if(gap == 0) return;
+        if(toneAccMs >= gap) { toneAccMs = 0; tonePulse = 0; }
+        return;
+    }
+
+    uint32_t step = toneOn ? PULSE_ON_MS : PULSE_OFF_MS;
+    if(toneAccMs < step) return;
+
+    toneAccMs = 0;
+    toneOn    = !toneOn;
+    beep(toneOn);
+    if(!toneOn) tonePulse++;   /* pulso conta ao terminar */
+}
+
+void alarmsTick(uint32_t dtMs)
+{
+    evaluate();
+
+    if(silenceLeftMs > 0) {
+        silenceLeftMs = (silenceLeftMs > dtMs) ? (silenceLeftMs - dtMs) : 0;
+    }
+
+    uint32_t half = flashHalfPeriod(topPrio);
+    if(topPrio == ALARM_PRIO_NONE) {
+        flashState = false;
+        flashAccMs = 0;
+    }
+    else if(half == 0) {
+        flashState = true;      /* baixa: aceso continuo */
+    }
+    else {
+        flashAccMs += dtMs;
+        if(flashAccMs >= half) { flashAccMs = 0; flashState = !flashState; }
+    }
+
+    driveTone(dtMs);
+}
+
+void alarmsSilence(void)
+{
+    /* So arma com alarme em curso. Deixar armar no silencio daria ao operador
+     * a impressao de ter blindado os proximos dois minutos, o que a norma nao
+     * permite e o codigo nao faz. */
+    if(topPrio == ALARM_PRIO_NONE) return;
+    silenceLeftMs = ALARM_SILENCE_MS;
+}
+
+alarmPriority_t alarmsHighest(void)        { return topPrio; }
+const char *    alarmsTopMessage(void)     { return topMsg; }
+uint32_t        alarmsActiveCount(void)    { return activeCount; }
+bool            alarmsAudioPaused(void)    { return silenceLeftMs > 0; }
+uint32_t        alarmsSilenceRemainingMs(void) { return silenceLeftMs; }
+bool            alarmsFlashOn(void)        { return flashState; }

@@ -192,7 +192,7 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 | SW03 telas de calibração de sensores | ✅ tela | ligar no sensor real (depende de FW06) |
 | SW04 telas de monitoramento | ✅ | — |
 | SW05 telas de configurações | ✅ | — |
-| SW06 telas de serviço | 🟡 **parcial** | é o maior buraco de SW — ver abaixo |
+| SW06 telas de serviço | ✅ | — |
 | FW01 integrar telas | ✅ | — |
 | FW02 sistema de energia | 🟡 herdado | **bloqueado**: depende dos CIs da placa nova |
 | FW03 alarmes normatizados | 🟡 motor pronto | limiares (planilha ERU) e tela de ajuste de limites |
@@ -223,10 +223,6 @@ quadrada liga/desliga. Falta o backend do dispositivo (DAC + DMA).
 
 **Falta**: os limiares (vêm de `mdcap.settings.Alarms[]`, hoje desabilitados por
 padrão, esperando a planilha) e uma tela para ajustá-los.
-
-**2. SW06 — telas de serviço.** Hoje só existe a lista de exames. Falta o que
-costuma compor serviço: versão de firmware e do hardware, horas de uso,
-histórico de calibração, diagnóstico de sensores, e reset de fábrica.
 
 **3. Relatório de SW e FW.** É entregável e ainda não foi começado. Boa parte
 do conteúdo já está escrita nos comentários do código e neste arquivo, mas
@@ -600,11 +596,29 @@ de gráfico ampliado com arraste lateral.
 mínimo de 10%, porque silenciar alarme por configuração contraria a
 IEC 60601-1-8. Data, hora e idioma em `gui/general.c`.
 
-**SW06 — Telas de serviço.** 🟡 parcial
-`gui/examList.c` cobre a listagem e exportação. **Falta** a tela de serviço
-propriamente dita: versão de FW/HW, horas de uso, histórico de calibração,
-diagnóstico do enlace e reset de fábrica. Os dados de diagnóstico já existem —
-`sensorsFrameCount()`, `sensorsLostCount()`, `sensorsMsSinceFrame()`.
+**SW06 — Telas de serviço.** ✅
+`gui/examList.c` (listagem e exportação) e `gui/calService.c` (serviço e
+diagnóstico, entrada pelos ajustes).
+
+A tela de serviço mostra o enlace com os sensores em tempo real (estado,
+quadros recebidos, perdidos, silêncio desde o último), identificação (firmware,
+LVGL, tempo ligado, última calibração com resultado), teste do alto-falante e
+restauração de fábrica com confirmação.
+
+Duas decisões que valem registro:
+
+- **Só aparecem campos com valor real.** Número de série e versão de hardware
+  ficariam bonitos e seriam mentira enquanto a placa não existe — e campo de
+  identificação errado numa tela de serviço é pior que campo ausente, porque
+  alguém anota num laudo. Entram quando a placa entrar.
+- **O teste do alto-falante existe porque alarme inaudível é falha silenciosa.**
+  O equipamento parece bem, a tela pisca, e ninguém no corredor escuta. É o
+  único modo de falha do sistema de alarmes que nenhuma verificação automática
+  pega: precisa de um humano confirmando que ouviu.
+
+*Débito*: o diálogo de confirmação do reset não está no tour de captura — ele
+só aparece ao tocar, e o tour chama loaders. Foi revisado por leitura, não por
+imagem.
 
 ### Firmware
 

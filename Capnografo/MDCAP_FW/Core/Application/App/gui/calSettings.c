@@ -10,6 +10,7 @@
 #include "general.h"
 #include "calorimeter.h"
 #include "calHome.h"
+#include "calService.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -98,6 +99,12 @@ static void volumeEvent(lv_event_t * e)
     lv_label_set_text_fmt(lb_volume, "Volume do alarme  %d%%", (int)v);
 }
 
+static void serviceEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalServiceScreen();
+}
+
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -182,6 +189,22 @@ void calSettingsInit(void)
     lv_obj_set_style_text_font(lbdt, &lv_font_tt_20, 0);
     lv_obj_center(lbdt);
     lv_obj_add_event_cb(bt_dt, dateTimeEvent, LV_EVENT_CLICKED, NULL);
+
+    /* Servico entra pelos ajustes e nao pela tela inicial: quem procura
+     * diagnostico de enlace e o tecnico chamado, nao quem vai medir um
+     * paciente. A tela inicial fica com os tres destinos do uso normal. */
+    lv_obj_t * bt_svc = lv_button_create(wd_calSettingsPage);
+    lv_obj_set_size(bt_svc, 300, TOUCH_MIN);
+    lv_obj_set_pos(bt_svc, 420, 330);
+    lv_obj_set_style_radius(bt_svc, 6, 0);
+    lv_obj_set_style_bg_color(bt_svc, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_svc, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_svc, 1, 0);
+    lv_obj_t * lbsvc = lv_label_create(bt_svc);
+    lv_label_set_text(lbsvc, "Servico e diagnostico");
+    lv_obj_set_style_text_font(lbsvc, &lv_font_tt_20, 0);
+    lv_obj_center(lbsvc);
+    lv_obj_add_event_cb(bt_svc, serviceEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_back = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_back, 160, TOUCH_MIN);

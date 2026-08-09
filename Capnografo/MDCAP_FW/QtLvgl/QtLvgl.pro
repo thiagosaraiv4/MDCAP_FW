@@ -104,6 +104,7 @@ HEADERS += \
     ../Core/Application/App/gui/general.h \
     ../Core/Application/App/gui/calHome.h \
     ../Core/Application/App/gui/calCharts.h \
+    ../Core/Application/App/gui/calService.h \
     ../Core/Application/App/gui/screenTemplate.h \
     ../Core/Application/App/gui/splash.h \
     ../Core/Application/Commons/commons.hpp \

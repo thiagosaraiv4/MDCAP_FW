@@ -1,0 +1,24 @@
+/**
+ * @file calService.h
+ * @brief Tela de servico (SW06).
+ */
+
+#ifndef APPLICATION_APP_GUI_CALSERVICE_H_
+#define APPLICATION_APP_GUI_CALSERVICE_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include "lvgl.h"
+
+extern lv_obj_t * wd_calServicePage;
+
+void calServiceInit(void);
+void loadCalServiceScreen(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_GUI_CALSERVICE_H_ */

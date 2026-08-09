@@ -18,6 +18,7 @@
 #include "calSettings.h"
 #include "calHome.h"
 #include "calCharts.h"
+#include "calService.h"
 #include "splash.h"
 #include "general.h"
 #include <main.h>
@@ -36,7 +37,8 @@ enum
     EXAM_LIST_INIT,
     CAL_SETTINGS_INIT,
     CAL_HOME_INIT,
-    CAL_CHARTS_INIT
+    CAL_CHARTS_INIT,
+    CAL_SERVICE_INIT
 };
 
 /**
@@ -141,13 +143,14 @@ void SplashTask(lv_timer_t * timer)
     case CAL_SETTINGS_INIT:     calSettingsInit();  break;
     case CAL_HOME_INIT:         calHomeInit();      break;
     case CAL_CHARTS_INIT:       calChartsInit();    break;
+    case CAL_SERVICE_INIT:      calServiceInit();   break;
     default: break;
     }
 
     initScreen++;
 
     // CAL_HOME_INIT e a ultima; a barra chega a 100% quando passa dela.
-    if(initScreen > CAL_CHARTS_INIT)
+    if(initScreen > CAL_SERVICE_INIT)
     {
         lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
 

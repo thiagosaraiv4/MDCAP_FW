@@ -438,6 +438,10 @@ void silent();
 void powerOn();
 void powerOff();
 
+/* Versao do firmware, num lugar so. A tela inicial e a de servico liam "v1.0"
+ * escrito na mao em cada uma. */
+#define MDCAP_FW_VERSION "1.0.0"
+
 void beep(bool en);
 
 /** Carrega os valores de fabrica em mdcap. Chamada uma vez pelo splash, antes

@@ -39,6 +39,12 @@ void loadCalibrationScreen(void);
  *  justamente nao recomecar que impediu o segundo exame de calibrar. */
 uint8_t calibrationDebugStep(void);
 
+/** Quando a ultima calibracao terminou (epoch) e se ela passou.
+ *  Zero significa "sem registro nesta sessao": sem memoria nao volatil nao da
+ *  para distinguir isso de "nunca calibrou", e afirmar "nunca" seria pior. */
+uint32_t calibrationLastEpoch(void);
+bool     calibrationLastPassed(void);
+
 /** Atualiza o estado de um sensor e reavalia a liberacao do botao. */
 void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st);
 

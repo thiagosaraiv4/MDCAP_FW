@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include <time.h>
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "testFlow.h"
@@ -311,6 +312,13 @@ static lv_timer_t * calRunTimer;
  *  teste" nunca liberava. */
 static uint8_t calStep;
 
+/* Quando a ultima calibracao terminou e se passou. Guardado aqui, onde o
+ * resultado e conhecido, e lido pela tela de servico. Zero = nunca calibrou
+ * desde que ligou — sem memoria nao volatil nao ha como distinguir de "nunca
+ * calibrou", e dizer "nunca" seria mais errado que dizer "nao ha registro". */
+static uint32_t calLastEpoch;
+static bool     calLastPassed;
+
 static lv_obj_t * lb_overall;
 static lv_obj_t * bt_start;
 static lv_obj_t * lb_start;
@@ -388,6 +396,14 @@ static void refreshCalibration(void)
     /* O botao so libera com tudo aprovado (ERU-K03). Desabilitado de verdade,
      * nao apenas apagado: comecar um teste com sensor reprovado produz um
      * numero que parece valido e nao e. */
+    /* Registra o desfecho no instante em que ele fica conhecido, e nao quando
+     * o operador aperta "Iniciar teste": calibracao que passou e depois foi
+     * abandonada continua tendo acontecido. */
+    if(ready || fail) {
+        calLastEpoch  = (uint32_t)time(NULL);
+        calLastPassed = ready;
+    }
+
     if(ready) {
         lv_obj_remove_state(bt_start, LV_STATE_DISABLED);
         lv_obj_set_style_bg_color(bt_start, COL_ACCENT, 0);
@@ -463,6 +479,9 @@ void calibrationInit(void)
 
     refreshCalibration();
 }
+
+uint32_t calibrationLastEpoch(void)  { return calLastEpoch; }
+bool     calibrationLastPassed(void) { return calLastPassed; }
 
 uint8_t calibrationDebugStep(void)
 {

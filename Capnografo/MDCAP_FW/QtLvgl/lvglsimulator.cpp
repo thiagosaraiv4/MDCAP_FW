@@ -23,6 +23,7 @@
 #include <gui/examList.h>
 #include <gui/calSettings.h>
 #include <gui/calCharts.h>
+#include <gui/calService.h>
 #include <examFlow.h>
 #include <alarms.h>
 #include <audio.h>
@@ -100,6 +101,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
      * ninguem revisa — foi assim que a tela de ajustes gerais ficou para tras
      * com o estilo do capnografo. */
     {"11-alarme-ativo",            loadAlarmDemo},
+    {"12-servico",                 loadCalServiceScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -127,6 +129,7 @@ static const char * visiblePage()
         {"exames",      wd_examListPage},
         {"ajustes",     wd_calSettingsPage},
         {"graficos",    wd_calChartsPage},
+        {"servico",     wd_calServicePage},
         {"gerais",      wd_general},
     };
     for(size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); i++)
@@ -355,6 +358,26 @@ static void runNavTest()
     sensorsTick(100);
     alarmsTick(100);
     navCheck("falha resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* --- tela de servico (SW06) --- */
+    loadCalSettingsScreen();
+    loadCalServiceScreen();            navExpect("ajustes > servico", "servico");
+    guiBack();                         navExpect("servico > voltar", "ajustes");
+
+    /* Restaurar padrao de fabrica tem de repor os defaults, e em especial o
+     * intervalo de amostragem: se ele voltasse zerado, a gravacao pararia sem
+     * dizer por que — foi o motivo de resetSettings ter saido de settings.c
+     * antes de aquele arquivo ser apagado. */
+    mdcap.settings.general.sampleIntervalS = 99;
+    mdcap.settings.general.volume = 1;
+    resetSettings();
+    navCheck("reset repoe o intervalo de amostragem",
+             mdcap.settings.general.sampleIntervalS == DEFAULT_SAMPLE_INTERVAL_S);
+    navCheck("reset repoe o volume", mdcap.settings.general.volume == DEFAULT_VOLUME);
+
+    /* Zerar contadores nao pode esquecer onde a sequencia estava. */
+    sensorsResetStats();
+    navCheck("zerar contadores zera os quadros", sensorsFrameCount() == 0);
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

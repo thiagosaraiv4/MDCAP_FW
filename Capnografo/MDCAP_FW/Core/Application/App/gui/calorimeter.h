@@ -34,6 +34,7 @@ lv_obj_t * calorimeterRecordButton(void);
 /** Botao "Info" do rodape e o painel que ele abre. Expostos para o teste
  *  disparar o evento real e conferir que o painel aparece — o botao ja passou
  *  por aqui uma vez desenhado e sem callback nenhum. */
+lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
 lv_obj_t * calorimeterInfoPanel(void);
 

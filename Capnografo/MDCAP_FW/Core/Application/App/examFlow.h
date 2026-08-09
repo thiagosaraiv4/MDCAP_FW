@@ -79,6 +79,12 @@ void examFlowTick(uint32_t dtMs);
 /** Segundos decorridos do exame, para o cabecalho da tela. */
 uint32_t examFlowElapsedSec(void);
 
+/** Marcadores efetivamente gravados neste exame.
+ *  Conta no instante em que a flag entra na amostra, e nao no toque: entre um
+ *  e outro passa ate um intervalo inteiro, e contar o toque diria que ha
+ *  marcador onde o arquivo ainda nao tem. */
+uint16_t examFlowMarkerCount(void);
+
 #ifdef __cplusplus
 }
 #endif

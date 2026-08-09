@@ -19,6 +19,7 @@ static examState_t state = EXAM_IDLE;
 static uint32_t    elapsedMs;
 static uint32_t    sinceSampleMs;
 static bool        markerPending;
+static uint16_t    markerCount;
 static uint32_t    lastExamId;
 
 void examFlowInit(void)
@@ -105,6 +106,11 @@ bool examFlowStartRecording(void)
     return true;
 }
 
+uint16_t examFlowMarkerCount(void)
+{
+    return markerCount;
+}
+
 void examFlowMarker(void)
 {
     /* Marca a proxima amostra em vez de gravar uma fora do ritmo: manter o
@@ -171,6 +177,7 @@ void examFlowTick(uint32_t dtMs)
     if(markerPending) {
         s.flags |= EXAM_FLAG_MARKER;
         markerPending = false;
+        markerCount++;
     }
 
     examStoreAppend(&s);

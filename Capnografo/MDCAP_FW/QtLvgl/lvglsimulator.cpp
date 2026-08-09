@@ -448,6 +448,35 @@ static void runNavTest()
     navCheck("reabrir a monitoracao fecha o painel",
              lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN));
 
+    /* --- marcador de evento ---
+     *
+     * O caminho inteiro, do toque ate a flag na amostra. Ate aqui nao havia
+     * caso nenhum cobrindo este botao, e ele e o unico do rodape cujo efeito
+     * so aparece num arquivo, minutos depois. */
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("marcar fora da gravacao nao conta",
+             examFlowMarkerCount() == 0);
+
+    navCheck("gravacao inicia", examFlowStartRecording());
+    navCheck("contador zera no exame novo", examFlowMarkerCount() == 0);
+
+    /* Sem toque, nenhuma amostra sai marcada. */
+    examFlowTick(10000);
+    navCheck("amostra sem toque nao vira marcador", examFlowMarkerCount() == 0);
+
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("o toque ainda nao conta sozinho", examFlowMarkerCount() == 0);
+    examFlowTick(10000);
+    navCheck("a proxima amostra recebe o marcador", examFlowMarkerCount() == 1);
+
+    /* Um toque marca uma amostra, nao todas as seguintes. */
+    examFlowTick(10000);
+    navCheck("marcador nao vaza para a amostra seguinte", examFlowMarkerCount() == 1);
+
+    examFlowAbort();
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 

@@ -43,6 +43,10 @@
 #define ROW2_H        114
 #define ROW3_H        (BODY_H - ROW1_H - ROW2_H)      /* 114 */
 
+/* Periodo do calorimeterTask. Estava escrito 500 em tres lugares — na criacao
+ * do timer, no examFlowTick e no comentario que os ligava. */
+#define CAL_TASK_MS   500
+
 #define TREND_POINTS  60
 #define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
 /* 70 e nao 76. Os seis pixels vao para os graficos, que sao flex-grow e
@@ -97,12 +101,20 @@ static metricCell_t cell[CELL_COUNT];
 static lv_obj_t * lb_headerPatient;
 static lv_obj_t * lb_headerMode;
 static lv_obj_t * lb_headerElapsed;
+
+/* Quanto tempo a confirmacao do marcador ainda tem de ficar na tela.
+ *
+ * Ela ocupa o mesmo rotulo do tempo decorrido, que calorimeterTask reescreve a
+ * cada 500 ms — sem esta contagem a mensagem sumia antes de ser lida, e o
+ * operador concluia que o botao nao fazia nada. */
+static uint32_t markerMsgMs;
 static lv_obj_t * bt_avgToggle;
 static lv_obj_t * lb_avgToggle;
 static lv_obj_t * ic_avgToggle;
 static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
 static lv_obj_t * bt_info;
+static lv_obj_t * bt_marker;
 
 static lv_obj_t * chartTop;
 static lv_obj_t * chartBottom;
@@ -341,9 +353,11 @@ static void infoRefresh(void)
     }
 
     n += lv_snprintf(buf + n, sizeof(buf) - n,
-                     "EXAME\nDecorrido %02u:%02u   Intervalo %u s\n\n",
+                     "EXAME\nDecorrido %02u:%02u   Intervalo %u s\n"
+                     "Marcadores gravados: %u\n\n",
                      (unsigned)(el / 60), (unsigned)(el % 60),
-                     (unsigned)mdcap.settings.general.sampleIntervalS);
+                     (unsigned)mdcap.settings.general.sampleIntervalS,
+                     (unsigned)examFlowMarkerCount());
 
     n += lv_snprintf(buf + n, sizeof(buf) - n,
                      "QUALIDADE DA MEDIDA\nVariacao VO2 %d%%   VCO2 %d%%\n%s\n%s",
@@ -445,18 +459,28 @@ static void abortEvent(lv_event_t * e)
     loadCalHomeScreen();
 }
 
+#define MARKER_MSG_MS 2500
+
 static void markerEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     examFlowMarker();
 
-    /* Confirmacao visivel: sem ela o operador aperta e nao sabe se registrou.
-     * O marcador so entra na proxima amostra, entao nada muda na tela por conta
-     * propria — o aviso e a unica evidencia de que o toque foi aceito. */
     if(examFlowState() == EXAM_RECORDING) {
-        lv_label_set_text(lb_headerElapsed, "marcador registrado");
+        /* Diz tambem QUANDO entra. O marcador vai para a proxima amostra, nao
+         * para o instante do toque, e sem essa frase o operador olha o CSV
+         * logo depois, nao encontra a marca, e conclui que o botao falhou. */
+        lv_label_set_text(lb_headerElapsed, "marcador na proxima amostra");
         lv_obj_set_style_text_color(lb_headerElapsed, COL_ACCENT, 0);
     }
+    else {
+        /* Fora da gravacao nao ha o que marcar. Antes o toque era engolido em
+         * silencio, que e o mesmo que estar quebrado do ponto de vista de quem
+         * aperta. */
+        lv_label_set_text(lb_headerElapsed, "grave o exame para marcar");
+        lv_obj_set_style_text_color(lb_headerElapsed, COL_WARN, 0);
+    }
+    markerMsgMs = MARKER_MSG_MS;
 }
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
@@ -856,7 +880,7 @@ void calorimeterInit(void)
     lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
     lv_obj_add_event_cb(bt_info, infoEvent, LV_EVENT_CLICKED, NULL);
 
-    lv_obj_t * bt_marker = lv_button_create(footer);
+    bt_marker = lv_button_create(footer);
     lv_obj_set_size(bt_marker, 230, 44);
     lv_obj_align(bt_marker, LV_ALIGN_LEFT_MID, 294, 0);
     lv_obj_set_style_bg_color(bt_marker, COL_BG_PANEL, 0);
@@ -883,7 +907,7 @@ void calorimeterInit(void)
     calorimeterSetMode(MODE_VENTILATOR);
     calorimeterTranslateWidgets();
 
-    calTimer = lv_timer_create(calorimeterTask, 500, NULL);
+    calTimer = lv_timer_create(calorimeterTask, CAL_TASK_MS, NULL);
     lv_timer_pause(calTimer);
 
     lv_obj_add_flag(wd_calorimeterPage, LV_OBJ_FLAG_HIDDEN);
@@ -1173,12 +1197,22 @@ static void calorimeterTask(lv_timer_t * timer)
     lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
     lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE));
 
-    examFlowTick(500);   /* periodo do calTimer */
+    examFlowTick(CAL_TASK_MS);
 
     mdcap.monitor.elapsedSec++;
+    /* A confirmacao do marcador tem prioridade sobre o relogio enquanto durar:
+     * o tempo decorrido volta sozinho e nao se perde nada, mas a confirmacao
+     * so aparece uma vez. */
+    if(markerMsgMs > CAL_TASK_MS) {
+        markerMsgMs -= CAL_TASK_MS;
+    }
+    else {
+        markerMsgMs = 0;
+        lv_obj_set_style_text_color(lb_headerElapsed, COL_TEXT_SEC, 0);
     lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
                           (unsigned)(mdcap.monitor.elapsedSec / 120),
                           (unsigned)((mdcap.monitor.elapsedSec / 2) % 60));
+    }
 
     if(mdcap.patient.name[0] != '\0')
         lv_label_set_text_fmt(lb_headerPatient, "%s", mdcap.patient.name);
@@ -1249,6 +1283,7 @@ lv_obj_t * calorimeterRecordButton(void)
     return bt_record;
 }
 
+lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
 lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 

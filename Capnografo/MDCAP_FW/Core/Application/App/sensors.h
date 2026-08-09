@@ -1,0 +1,98 @@
+/**
+ * @file sensors.h
+ * @brief Entrada de dados dos sensores, atras de um backend trocavel (FW06).
+ *
+ * Ate aqui o gerador do simulador escrevia direto em mdcap.sensorData, e o
+ * driver do MAG4 teria de fazer o mesmo — dois escritores no mesmo destino,
+ * sem ninguem responsavel por vigiar o enlace. Ja custou caro uma vez: o
+ * monitor.c antigo tinha o proprio gerador e disputava esse campo com o do
+ * simulador, e dois CSVs seguidos sairam com FiO2 diferente sem nada ter
+ * mudado.
+ *
+ * Aqui a aplicacao passa a ter um dono unico da leitura. O backend so entrega
+ * quadros; quem escreve em mdcap.sensorData, conta quadro perdido e decide que
+ * o enlace caiu e esta camada.
+ *
+ * O MAG4 faz a leitura da parte de gases e conversa por RS-232. O backend do
+ * dispositivo vai ser o parser desse quadro serial — e o resto do firmware nao
+ * fica sabendo.
+ */
+
+#ifndef APPLICATION_APP_SENSORS_H_
+#define APPLICATION_APP_SENSORS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+/**
+ * Um quadro de leitura.
+ *
+ * Espelha o que a tela consome, e nao o que o MAG4 por acaso mandar: se o
+ * quadro serial vier com outro layout ou outra unidade, a conversao e do
+ * backend. Trocar de sensor nao pode mexer na aplicacao.
+ */
+typedef struct {
+    float    VO2;    /**< mL/min */
+    float    VCO2;   /**< mL/min */
+    float    FiO2;   /**< %      */
+    float    FeO2;   /**< %      */
+    float    FeCO2;  /**< %      */
+    float    VE;     /**< L/min  */
+    uint16_t VT;     /**< mL     */
+    uint16_t FR;     /**< irpm   */
+
+    /** Sequencial do quadro, como veio do sensor. Serve para detectar perda:
+     *  enlace que entrega o mesmo numero repetido esta vivo mas parado, o que
+     *  e diferente de enlace mudo e diferente de enlace saudavel. */
+    uint32_t seq;
+
+    /** O proprio sensor acusou falha interna. Nao e a mesma coisa que valor
+     *  implausivel: aqui e ele dizendo que nao confia no que mediu. */
+    bool     fault;
+} sensorReading_t;
+
+typedef struct {
+    void (*init)(void);
+
+    /** Le o quadro mais recente.
+     *  @return false quando nao ha quadro novo — o que e normal entre leituras
+     *          e vira alarme so depois de SENSOR_TIMEOUT_MS. */
+    bool (*poll)(sensorReading_t * out);
+
+    void (*deinit)(void);
+} sensorBackend_t;
+
+/** Silencio tolerado antes de declarar o enlace caido.
+ *
+ *  3 s: o MAG4 publica bem mais rapido que isso, e um limite curto demais
+ *  transformaria qualquer engasgo de barramento em alarme de alta prioridade
+ *  na cara do operador. Alarme que dispara a toa e alarme que se aprende a
+ *  ignorar. */
+#define SENSOR_TIMEOUT_MS 3000u
+
+void sensorsSetBackend(const sensorBackend_t * be);
+void sensorsInit(void);
+
+/** Puxa o que houver, atualiza mdcap.sensorData e vigia o enlace.
+ *  @param dtMs tempo desde a chamada anterior. */
+void sensorsTick(uint32_t dtMs);
+
+/** O enlace entregou algo dentro de SENSOR_TIMEOUT_MS? */
+bool sensorsLinkUp(void);
+
+/* Estatisticas do enlace. Existem para a tela de servico (SW06) poder mostrar
+ * que o cabo esta ruim antes de ele parar de funcionar de vez. */
+uint32_t sensorsFrameCount(void);
+uint32_t sensorsLostCount(void);
+uint32_t sensorsMsSinceFrame(void);
+void     sensorsResetStats(void);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_SENSORS_H_ */

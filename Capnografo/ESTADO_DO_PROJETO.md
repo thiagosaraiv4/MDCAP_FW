@@ -198,7 +198,7 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 | FW03 alarmes normatizados | 🟡 motor pronto | limiares (planilha ERU) e tela de ajuste de limites |
 | FW04 armazenamento de exames | ✅ | — |
 | FW05 exportação CSV via USB | ✅ | validar em pendrive real (FatFS) |
-| FW06 comunicação com sensores | ⬜ | **bloqueado**: protocolo do MAG4 com o Ricardo |
+| FW06 comunicação com sensores | 🟡 camada pronta | falta só o parser RS-232 (depende do protocolo do MAG4) |
 | FW07 aplicação principal | ✅ | — |
 
 ### O que dá para entregar sem depender de ninguém
@@ -292,12 +292,24 @@ Costuras de hardware no código, hoje:
 | Armazenamento (`examBackend_t`) | ✅ pronta — backend FatFS entra sem tocar acima |
 | Áudio (`audioBackend_t`) | ✅ pronta — falta o backend DAC + DMA |
 | Alarme técnico do driver (`alarmsSetCondition`) | ✅ pronta — é por aqui que o MAG4 reporta link caído |
-| **Sensores** | ⬜ **não existe** — `sim_stubs.cpp` escreve direto em `mdcap.sensorData` |
+| Sensores (`sensorBackend_t`) | ✅ pronta — falta o parser do quadro RS-232 |
 
-A costura de sensores é a que falta e **dá para fazer sem o MAG4**: um
-`sensorBackend_t` no mesmo padrão, com o gerador do simulador de um lado e o
-driver RS-232 do outro. Feita agora, a chegada da placa vira um arquivo novo em
-vez de alteração espalhada.
+Todas as quatro costuras estão prontas. Quando a placa chegar, cada uma é um
+arquivo novo — nada acima delas muda.
+
+A camada de sensores (`App/sensors.c`) faz mais que repassar valores:
+
+- **Deriva RQ e REE** a partir de VO2/VCO2 (Weir abreviada). Ficam aqui e não
+  na tela para que exista uma resposta só — tela, arquivo do exame e CSV
+  precisam concordar sobre qual REE foi medido em cada instante.
+- **Vigia o enlace**: silêncio acima de 3 s derruba e vira alarme de alta
+  prioridade; abaixo disso, não. Alarme que dispara à toa é alarme que se
+  aprende a ignorar.
+- **Conta quadro perdido** pelo sequencial, sem derrubar o enlace — perder um
+  entre dezenas é normal em serial. A contagem é o que a tela de serviço vai
+  mostrar para flagrar cabo ruim antes de ele parar de vez.
+- **Separa três coisas que pareciam uma**: enlace mudo, sensor acusando falha
+  própria, e valor implausível.
 
 ### O que está travado em terceiros
 

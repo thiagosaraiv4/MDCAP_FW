@@ -26,6 +26,7 @@
 #include <examFlow.h>
 #include <alarms.h>
 #include <audio.h>
+#include <sensors.h>
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
@@ -274,6 +275,86 @@ static void runNavTest()
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
     alarmsTick(100);
     navCheck("condicao resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* --- camada de sensores (FW06) ---
+     *
+     * Backend de mentira controlado pelo teste: e a unica forma de exercitar
+     * enlace caido e falha de sensor, que sao justamente os casos que nao dao
+     * para provocar com o MAG4 na bancada sem arrancar o cabo. */
+    static bool  fakeDeliver = true;
+    static bool  fakeFault   = false;
+    static uint32_t fakeSeq  = 0;
+
+    struct Fake {
+        static void init(void) {}
+        static bool poll(sensorReading_t * o) {
+            if(!fakeDeliver) return false;
+            *o = sensorReading_t{};
+            o->VO2 = 250.0f; o->VCO2 = 212.0f;
+            o->FiO2 = 40.0f; o->FeO2 = 34.5f; o->FeCO2 = 4.2f;
+            o->VE = 7.8f; o->VT = 480; o->FR = 16;
+            o->seq = ++fakeSeq;
+            o->fault = fakeFault;
+            return true;
+        }
+    };
+    static const sensorBackend_t fakeBackend = { Fake::init, Fake::poll, nullptr };
+
+    sensorsSetBackend(&fakeBackend);
+    sensorsInit();
+
+    /* Antes do primeiro quadro o enlace nao pode ser dado como bom: nao ha
+     * nada que sustente dizer que o sensor responde. */
+    navCheck("enlace nasce caido", !sensorsLinkUp());
+    /* alarmsTick e o que avalia; no aparelho ele roda a cada 100 ms por conta
+     * propria, entao o teste precisa faze-lo rodar tambem. */
+    alarmsTick(100);
+    navCheck("enlace caido vira alarme", alarmsHighest() == ALARM_PRIO_HIGH);
+
+    sensorsTick(100);
+    alarmsTick(100);
+    navCheck("primeiro quadro levanta o enlace", sensorsLinkUp());
+    navCheck("enlace ok limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* RQ e REE nao vem do sensor: sao derivados aqui, para que tela, arquivo e
+     * CSV concordem sobre qual REE foi medido. */
+    navCheck("RQ derivado do par medido",
+             mdcap.sensorData.RQ > 0.83f && mdcap.sensorData.RQ < 0.87f);
+    navCheck("REE derivado por Weir",
+             mdcap.sensorData.REE > 1600.0f && mdcap.sensorData.REE < 1900.0f);
+
+    /* Quadro perdido conta, mas nao derruba: perder um entre dezenas e normal
+     * em serial. O que a tela de servico mostra e a contagem subindo. */
+    sensorsResetStats();
+    fakeSeq += 3;                 /* buraco de 3 no sequencial */
+    sensorsTick(100);
+    navCheck("buraco no sequencial conta como perda", sensorsLostCount() == 3);
+    navCheck("perda nao derruba o enlace", sensorsLinkUp());
+
+    /* Silencio abaixo do limite nao alarma; alarme que dispara a toa e alarme
+     * que se aprende a ignorar. */
+    fakeDeliver = false;
+    sensorsTick(SENSOR_TIMEOUT_MS - 200);
+    navCheck("silencio curto nao derruba", sensorsLinkUp());
+    sensorsTick(400);
+    alarmsTick(100);
+    navCheck("silencio longo derruba o enlace", !sensorsLinkUp());
+    navCheck("queda vira alarme alto", alarmsHighest() == ALARM_PRIO_HIGH);
+
+    fakeDeliver = true;
+    sensorsTick(100);
+    navCheck("enlace se recupera sozinho", sensorsLinkUp());
+
+    /* Sensor dizendo que nao confia no que mediu e diferente de valor
+     * implausivel: aqui e ele acusando falha propria. */
+    fakeFault = true;
+    sensorsTick(100);
+    alarmsTick(100);
+    navCheck("falha do sensor vira alarme", alarmsHighest() == ALARM_PRIO_HIGH);
+    fakeFault = false;
+    sensorsTick(100);
+    alarmsTick(100);
+    navCheck("falha resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

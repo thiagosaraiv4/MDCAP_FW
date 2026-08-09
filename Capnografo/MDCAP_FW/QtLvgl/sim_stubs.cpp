@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <time.h>
 #include <examStore.h>
+#include <sensors.h>
 
 extern void examStoreInstallSimBackend();
 
@@ -25,11 +26,11 @@ void initPowerManager()
  * Os valores rondam um adulto ventilado tipico (REE ~1800 kcal/d, RQ ~0,85,
  * VO2 ~250 mL/min) com deriva lenta, para as curvas terem forma sem virar
  * ruido. Nao e modelo fisiologico — e cenografia para avaliar a interface. */
-static void simTick(lv_timer_t * t)
+static uint32_t simSeq;
+
+static bool simPoll(sensorReading_t * out)
 {
-    LV_UNUSED(t);
-    static uint32_t k = 0;
-    k++;
+    uint32_t k = ++simSeq;
 
     /* lv_trigo_sin devolve -32767..32767 para um angulo em graus. Dividindo
      * pela amplitude cheia temos -1..1, e dai a oscilacao em torno da linha de
@@ -38,16 +39,34 @@ static void simTick(lv_timer_t * t)
     float osc = (float)lv_trigo_sin((int16_t)((k * 3) % 360)) / 32767.0f;
     float wobble = (float)((k * 37) % 100) / 100.0f - 0.5f;
 
-    mdcap.sensorData.VO2   = 250.0f + 15.0f * osc + wobble * 4.0f;
-    mdcap.sensorData.VCO2  = mdcap.sensorData.VO2 * 0.85f + wobble * 3.0f;
-    mdcap.sensorData.RQ    = mdcap.sensorData.VCO2 / mdcap.sensorData.VO2;
-    mdcap.sensorData.REE   = (3.941f * mdcap.sensorData.VO2 + 1.106f * mdcap.sensorData.VCO2) * 1.44f;
-    mdcap.sensorData.FiO2  = 40.0f + wobble * 0.6f;
-    mdcap.sensorData.FeO2  = 34.5f + wobble * 0.5f;
-    mdcap.sensorData.FeCO2 = 4.2f + wobble * 0.2f;
-    mdcap.sensorData.VT    = (uint16_t)(480 + wobble * 20);
-    mdcap.sensorData.VE    = 7.8f + wobble * 0.4f;
-    mdcap.sensorData.FR    = (uint16_t)(16 + (k % 3));
+    /* Nao preenche RQ nem REE: eles sao derivados de VO2 e VCO2 pela camada de
+     * sensores, como sera com o MAG4. Calcula-los aqui deixaria o simulador
+     * exercitando um caminho que o aparelho nao tem. */
+    out->VO2   = 250.0f + 15.0f * osc + wobble * 4.0f;
+    out->VCO2  = out->VO2 * 0.85f + wobble * 3.0f;
+    out->FiO2  = 40.0f + wobble * 0.6f;
+    out->FeO2  = 34.5f + wobble * 0.5f;
+    out->FeCO2 = 4.2f + wobble * 0.2f;
+    out->VT    = (uint16_t)(480 + wobble * 20);
+    out->VE    = 7.8f + wobble * 0.4f;
+    out->FR    = (uint16_t)(16 + (k % 3));
+    out->seq   = k;
+    out->fault = false;
+    return true;
+}
+
+static void simSensorInit(void) { simSeq = 0; }
+
+static const sensorBackend_t simSensorBackend = {
+    simSensorInit, simPoll, nullptr,
+};
+
+/* Bomba a camada de sensores. No aparelho quem chama sensorsTick() e o laco
+ * principal ou a interrupcao da serial; aqui, um timer do LVGL. */
+static void sensorPump(lv_timer_t * t)
+{
+    LV_UNUSED(t);
+    sensorsTick(500);
 }
 
 /* Grava um exame completo e exporta o CSV, exercitando FW04 e FW05 de ponta a
@@ -63,7 +82,7 @@ void simulateExamRecording(const char * csvPath)
     if(!examStoreBegin((uint32_t)time(NULL), 10000)) return;
 
     for(uint32_t i = 0; i < N; i++) {
-        simTick(NULL);
+        sensorsTick(500);
 
         examSample_t s = {};
         s.t_s   = i * 10;
@@ -100,7 +119,9 @@ void simulateSensorsStart()
     mdcap.patient.weightKg = 80;
     mdcap.patient.heightCm = 170;
 
-    lv_timer_create(simTick, 500, NULL);
+    sensorsSetBackend(&simSensorBackend);
+    sensorsInit();
+    lv_timer_create(sensorPump, 500, NULL);
 }
 
 void BatteryStats()

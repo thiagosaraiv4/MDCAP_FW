@@ -267,11 +267,13 @@ conhecimento de causa.
 consequência prática é que o desempenho gráfico, o consumo, a integridade da
 SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.
 
-**6.2 O caminho de toque não é exercitado automaticamente.** O teste de
-navegação chama as mesmas funções que os botões chamam, e num caso dispara o
-evento no botão real — o que cobre também o registro do callback. Mas nenhum
-instrumento injeta coordenada de toque, então **o alvo do dedo estar no lugar
-certo é verificado por uso, não por automação**.
+**6.2 A coordenada de toque não é exercitada automaticamente.** O teste de
+navegação dispara eventos nos botões reais (`lv_obj_send_event`) em boa parte
+dos casos, o que cobre o registro do callback e a decisão de para onde ir — foi
+assim que os defeitos do caminho de gravar e apagar exame foram encontrados.
+Mas **nenhum instrumento injeta coordenada de toque**: o alvo do dedo estar no
+lugar certo, a ordem de foco e o teclado sobrepondo botão continuam sendo
+verificados por uso, não por automação.
 
 **6.3 Ausência de memória não volátil.** Configurações, contadores de uso e
 histórico de calibração não sobrevivem ao desligamento. Depende de definição de
@@ -305,8 +307,12 @@ os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
 e o temporizador de alarme são criados antes da tela de abertura.
 
-**6.7 Inglês e espanhol não foram revisados.** A interface passou a ter tabela
-central de textos (`App/i18n.c`) e o seletor de idioma vale em todas as telas.
+**6.7 Inglês e espanhol não foram revisados, e a cobertura não é total.** A
+interface tem tabela central de textos (`App/i18n.c`) e o seletor de idioma vale
+na maioria das telas. **Duas exceções conhecidas:** oito rótulos de botão do
+cadastro e da calibração (`testFlow.c`) continuam literais em português, e a
+tela de ajustes gerais usa uma tabela própria, herdada do capnógrafo, em vez da
+central. Nenhuma captura pega isso, porque captura não troca de idioma.
 As traduções foram feitas por quem escreveu o código, **não** por falante nativo
 nem por profissional da área. Frases como "RQ alto - avalie hiperalimentação"
 carregam sentido clínico que tradução literal pode perder. Antes de uso fora de

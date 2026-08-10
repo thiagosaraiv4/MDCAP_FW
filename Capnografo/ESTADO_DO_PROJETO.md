@@ -1,51 +1,176 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **09/08/2026**
-> Este arquivo é o ponto de partida para retomar o trabalho. Se você abriu uma
-> sessão nova, leia daqui antes de mexer em qualquer coisa.
+> Última atualização: **10/08/2026**
+> Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
+> em qualquer coisa, e atualiza isto ao sair.
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 162/162, `MDCAP_SHOTS` 19/19,
-`./check-arm.sh` sem erros. Tudo commitado e no `main`.
+### Estado verificado em 10/08/2026
 
-**Dois gráficos novos, 10/08/2026: FiO2 e energia acumulada.** São o 3º e o 4º
-tiles das telas ampliadas — chega-se neles arrastando. Total de quatro.
+| Instrumento | Resultado |
+|---|---|
+| `MDCAP_NAVTEST` | **162/162**, código 0 |
+| `MDCAP_SHOTS` | **19/19** telas |
+| `./check-arm.sh` | sem erros (2 avisos antigos) |
+| `lv_assert.txt` | não apareceu |
+
+Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
+
+**Do escopo contratado resta só o que depende de terceiros:** FW02 (CIs da
+placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
+estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
+
+### As três armadilhas que já pegaram mais de uma vez
+
+**1. Guarda silenciosa + função que troca a tela sem trocar o estado.** Pegou
+quatro vezes. `examFlowSetupDone()` começa com `if(state != EXAM_SETUP) return;`
+— chamar `loadPatientSetupScreen()` em vez de `examFlowEnterSetup()` carrega a
+tela e deixa o estado errado, e o botão seguinte desiste calado. O operador fica
+apertando um botão morto sem nenhuma mensagem.
+
+A forma geral é mais ampla que o `grep` sugere: **caminho de falha que um botão
+alcança e ninguém informa.** `grep -n "if(state !=" App/*.c` acha só a
+comparação; o que interessa também são retornos `bool` descartados.
+
+**2. Substituição de código sem asserção não é edição, é aposta.** Um
+`.replace()` que não encontra a linha não faz nada e não avisa. Foi assim que
+ponteiros estáticos ficaram nulos enquanto os locais continuavam existindo, e o
+arranque travou em `LV_ASSERT` — que no MCU é `while(1)`: sem crash, sem log.
+
+Corolário: **a função de retradução só pode ser chamada depois que o último
+widget que ela toca existir.** Em `testFlow.c` isso é o fim de
+`calibrationInit()`, não o de `patientSetupInit()` — as duas telas moram no
+mesmo arquivo e o splash inicializa o cadastro primeiro.
+
+**3. Verde que não prova nada.** O caso mais caro: 256 KB de pool passaram
+16/16 na captura uma vez, eu chamei aquilo de "evidência direta de que o heap
+comporta as telas", e era sorte — a falha era intermitente. Regras que saíram
+disso:
+
+- **Todo caso de teste novo tem de ser visto FALHAR** com a correção desfeita.
+- **Confira o código de saída do `make`** antes de acreditar num teste: binário
+  velho rodando dá verde que não vale.
+- **`grep ... | head` devolve o código do `head`.** Um verificador escrito
+  assim nunca dispara o ramo de "teste vazio".
+- Teste que compara valores num sinal **constante** não detecta movimento;
+  marque o dado com valores distinguíveis.
+- Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
+  **forçar a premissa e verificar que forçou**.
+
+### Onde estão as coisas
+
+Registro do dia em "Registro de 10/08/2026", logo abaixo. Memória e pool em
+"O pool tem tamanho medido". Integração com o MAG4 em "Camada de sensores".
+Pendências reais e verificadas na seção 7.
+
+---
+
+## Registro de 10/08/2026
+
+### Falha de armazenamento deixou de ser silenciosa (4 pontos)
+
+| Onde | Era | Virou |
+|---|---|---|
+| `examFlow.c` `examStoreAppend` | retorno descartado; amostra sumia calada | alarme técnico `ALARM_TECH_STORAGE_FAIL` |
+| `calorimeter.c` `examFlowFinish` | navegava para a lista mesmo falhando | avisa e fica na tela, dá para repetir |
+| `calorimeter.c` `examFlowStartRecording` | botão mudo | mensagem `STR_REC_FAIL` |
+| `examStore.c` `examStoreEnd` | zerava `recording` mesmo falhando, repetir era impossível | só encerra se gravou |
+
+Prioridade **média** para a condição nova, não alta: a prioridade da norma mede
+a consequência do atraso em responder, e quem corre risco aqui é o dado, não o
+paciente. **A atribuição definitiva pertence à análise de risco.**
+
+Para testar isso foi preciso poder falhar sob comando —
+`examStoreSimFailWrites()` e `examStoreSimFailRemove()` no backend do simulador.
+
+Achado de passagem: **a faixa de alarme nunca traduziu.** As frases estavam
+duplicadas — literais em português dentro de `alarms.c` e as mesmas já
+traduzidas em `i18n.c`, sem ninguém usar. As tabelas passaram a guardar
+`strId_t`. Nenhuma captura pegaria: captura não troca de idioma.
+
+### Apagar exame, com confirmação que nomeia o exame
+
+`examStoreDelete()` estava declarado e nunca era chamado. Botão "Apagar" na
+lista — só contorno, nunca a cor de ação principal, porque o botão mais
+chamativo da tela não pode ser o destrutivo.
+
+- **Véu por cima da página.** Sem ele o painel *parecia* modal: as linhas
+  continuavam clicáveis nas faixas ao lado, dava para abrir a confirmação num
+  exame, tocar noutro por trás e apagar o errado. **A captura mostrou isso.**
+  Além do véu, o id é capturado na hora de perguntar, e é esse que se apaga.
+- **`examStoreDelete()` recusa o exame em gravação**, que arrancaria o arquivo
+  por baixo das escritas seguintes. A tela distingue as duas recusas: em
+  gravação resolve-se finalizando, falha de memória não.
+
+### Paginação da lista de exames
+
+A listagem saturava em 32 e `examStoreList` em 64: com 76 exames guardados, os
+44 mais antigos eram invisíveis — e, desde que existe o botão de apagar,
+**memória que não havia como liberar.**
+
+`skip` entrou no backend (`list(ids, max, skip)`), mais um `count()`. `MAX_ROWS`
+passou a ser o tamanho da **página**, não o teto do que existe; o custo em RAM
+não muda. Setas e faixa no cabeçalho — o rodapé já tem três botões e mais dois
+dariam alvos abaixo de `TOUCH_MIN`. O rótulo diz **"1-32 de 64"**, não "página 1
+de 2": quem procura pensa em posição, e o total é a única pista de que há mais
+guardado do que se vê.
+
+Três coisas que o teste cobrou:
+
+- **Apagar chama `fillPage()`, não `loadExamListScreen()`** — senão joga de
+  volta na primeira página quem limpava as antigas na terceira.
+- **Página que deixou de existir volta para uma que existe.** Esvaziar a última
+  deixava a lista vazia com as duas setas mortas, sem saída.
+- **A seleção morre ao trocar de página**, senão o índice aponta para outro
+  exame.
+
+### Botão "Voltar" no cadastro de paciente
+
+A tela não tinha saída: entrando pelo "Novo exame", só se saía continuando.
+Fica à esquerda do "Continuar" e não no canto inferior esquerdo como nas outras
+telas, porque o dropdown de Sexo ocupa 24..364 em y=340..384.
+
+Solta o estado `EXAM_SETUP` junto com a tela. **A guarda por `EXAM_SETUP` não é
+decorativa:** `examFlowAbort()` com gravação em curso descarta o exame, e voltar
+de uma tela nunca pode jogar fora dado de paciente.
+
+### Dois gráficos novos: FiO2 e energia acumulada
+
+3º e 4º tiles das telas ampliadas, alcançados por arraste. Total de quatro.
 
 **FiO2 com a linha dos 60%.** A linha é uma **segunda série presa em 60**, não
-um desenho por cima: assim ela é escalada, recortada e redesenhada pelo próprio
-gráfico, e continua no lugar se o eixo mudar. Os 60% não são limite de alarme —
-é a fronteira acima da qual a calorimetria indireta perde confiabilidade,
-porque Haldane amplifica o erro com fração de O2 alta.
+um desenho por cima: assim é escalada, recortada e redesenhada pelo próprio
+gráfico. Os 60% não são limite de alarme — é a fronteira acima da qual a
+calorimetria indireta perde confiabilidade, porque Haldane amplifica o erro com
+fração de O2 alta.
 
 **Energia acumulada (kcal do exame).** Só corre com `EXAM_RECORDING`; fora
 disso seria tempo de tela, não energia de exame. Zera quando uma gravação nova
-começa. `REE * (500/1000) / 86400` por tick, com REE em kcal/dia.
+começa.
 
-A série **decima**: as outras rolam (`set_next_value`), mas acumulado só faz
-sentido cobrindo o exame **inteiro** — rolando, o começo sai da tela e sobra uma
-reta subindo sem origem. Quando os 60 pontos enchem, joga fora um ponto sim
-outro não e dobra o passo (10 s → 20 s → 40 s...). Cobre sempre o exame todo,
-com resolução caindo pela metade a cada dobra.
+A série **decima** em vez de rolar: acumulado só faz sentido cobrindo o exame
+**inteiro** — rolando, o começo sai da tela e sobra uma reta subindo sem origem.
+Enchendo os 60 pontos, fica com um sim outro não e dobra o passo. O eixo Y sobe
+em degraus (25, 50, 100, 250...) e **nunca desce**: eixo que se reajusta a cada
+ponto faz a curva parecer parada.
 
-O eixo Y sobe em degraus (25, 50, 100, 250...) e **nunca desce**: eixo que se
-reajusta a cada ponto faz a curva parecer parada, porque o desenho se reescala
-junto com o dado.
+Há **trava dura de índice** antes de escrever no array, além da decimação:
+limite de array não pode depender de outra parte do código estar certa.
 
-**Cadência das tendências: 10 minutos.** Era um ponto por tick de 500 ms — 30 s
-de janela — com a legenda dizendo "10 min", errando o eixo do tempo por vinte
-vezes. Foi a **cadência** que mudou para casar com o rótulo, não o contrário:
-30 s não comportam os 5 min do critério de estado estacionário.
+### Cadência das tendências: 10 minutos
+
+Era um ponto por tick de 500 ms — 30 s de janela — com a legenda dizendo
+"10 min", errando o eixo do tempo por vinte vezes. Foi a **cadência** que mudou
+para casar com o rótulo: 30 s não comportam os 5 min do critério de estado
+estacionário.
 
 `TREND_STEP_MS` é **10 s, o mesmo `SAMPLE_INTERVAL_MS`** com que `examFlowTick`
-grava no arquivo. Assim a curva na tela e as linhas do CSV falam do mesmo
-instante. Empilha o **instantâneo**, não a média dos 20 ticks: média na tela com
-instantâneo no arquivo faria os dois discordarem. Se um dia se quiser média, tem
-de mudar nos **dois** lugares junto.
-
-Todas as séries avançam no mesmo passo — uma noutra cadência poria pontos de
-instantes diferentes na mesma coluna, e comparar VO2 com RQ na vertical
-deixaria de valer.
+grava no arquivo — a curva na tela e as linhas do CSV falam do mesmo instante.
+Empilha o **instantâneo**, não a média dos 20 ticks: média na tela com
+instantâneo no arquivo faria os dois discordarem. **Para mudar para média, tem
+de ser nos dois lugares junto.** Todas as séries avançam no mesmo passo, senão
+pontos de instantes diferentes cairiam na mesma coluna.
 
 ### O anel do `lv_chart`, e o defeito que ele escondia
 
@@ -55,124 +180,15 @@ deixaria de valer.
 
 `copySeries()` copiava o array cru para um gráfico cujo `start_point` é zero —
 então **as telas ampliadas vinham desenhando a série rotacionada** desde que
-foram feitas. Dado certo, ordem errada, com um degrau no meio da curva onde as
-pontas se encontram.
+foram feitas. Dado certo, ordem errada, com um degrau onde as pontas se
+encontram.
 
 Nunca apareceu numa captura porque o gerador do simulador é suave: curva
-rotacionada de dado suave ainda parece curva plausível. **Só apareceu quando um
-teste foi ler "o último ponto" e não o encontrou no fim do array.**
+rotacionada de dado suave ainda parece plausível. **Só apareceu quando um teste
+foi ler "o último ponto" e não o encontrou no fim do array.**
 
-Corrigido: `calorimeterTrendStart()` expõe o índice do mais antigo e a cópia sai
-em ordem cronológica.
-
-**Botão "Voltar" no cadastro de paciente, 10/08/2026.** A tela não tinha
-saída: entrando pelo "Novo exame", só se saía continuando. Fica à esquerda do
-"Continuar" e não no canto inferior esquerdo como nas outras telas, porque o
-dropdown de Sexo ocupa 24..364 em y=340..384 e o botão cairia por cima.
-
-Solta o estado `EXAM_SETUP` junto com a tela — mesma lição do "Voltar" da
-calibração. **A guarda por `EXAM_SETUP` não é decorativa:** `examFlowAbort()`
-com gravação em curso descarta o exame, e voltar de uma tela nunca pode jogar
-fora dado de paciente. Há caso de teste para os dois.
-
-**Gap achado ao fazer isso, ainda aberto:** oito rótulos destas duas telas
-continuam literais em português — "Continuar", "Ventilador", "Espontaneo",
-"Modo de teste", a explicação dos modos, "Iniciar teste", o "Voltar" da
-calibração e a nota dos três sensores. A tradução passou por `testFlow.c` mas
-só pegou os rótulos dos campos. Nenhuma captura pega: captura não troca idioma.
-
-**Guardas silenciosas: varredura de 10/08/2026, fechada.** O `grep` por
-`if(state !=` acha só `examFlow.c` — ele procura a comparação, e a armadilha é
-outra: **caminho de falha que um botão alcança e ninguém informa.** Procurando
-por essa forma, apareceram quatro, todas em gravar/salvar exame, todas
-corrigidas:
-
-| Onde | Era | Virou |
-|---|---|---|
-| `examFlow.c` `examStoreAppend` | retorno descartado; amostra sumia calada | alarme técnico `ALARM_TECH_STORAGE_FAIL` |
-| `calorimeter.c` `examFlowFinish` | navegava para a lista mesmo falhando | mensagem e fica na tela, dá para repetir |
-| `calorimeter.c` `examFlowStartRecording` | botão mudo | mensagem `STR_REC_FAIL` |
-| `examStore.c` `examStoreEnd` | zerava `recording` mesmo falhando, repetir era impossível | só encerra se gravou |
-
-Achado de passagem: **a faixa de alarme nunca traduziu.** As frases estavam
-duplicadas — literais em português dentro de `alarms.c` e as mesmas frases
-traduzidas em `i18n.c`, sem ninguém usar. As tabelas passaram a guardar
-`strId_t`. Nenhuma captura pegaria isso: captura não troca de idioma.
-
-**Apagar exame, feito em 10/08/2026.** `examStoreDelete()` estava declarado e
-nunca era chamado. A tela de exames ganhou botão "Apagar" (só contorno, nunca a
-cor de ação principal) com painel de confirmação que **nomeia o exame** e diz
-que não há como desfazer.
-
-Duas coisas que o painel precisou e não eram óbvias:
-
-- **Véu por cima da página.** Sem ele o painel *parecia* modal: as linhas
-  continuavam clicáveis nas faixas ao lado dele, dava para abrir a confirmação
-  num exame, tocar noutro por trás e apagar o errado. **A captura mostrou isso**
-  — as linhas aparecendo dos dois lados do painel. Além do véu, o id do exame é
-  capturado na hora de perguntar, e é esse que se apaga.
-- **`examStoreDelete()` recusa o exame em gravação.** Apagá-lo arrancaria o
-  arquivo por baixo das escritas seguintes. A tela distingue as duas recusas,
-  porque pedem ações diferentes: em gravação resolve-se finalizando, falha de
-  memória não.
-
-**Paginação, feita em 10/08/2026 — fecha a limitação acima.** A listagem
-saturava em 32 e `examStoreList` em 64: com 76 exames guardados, os 44 mais
-antigos eram invisíveis e, desde que existe o botão de apagar, **memória que não
-havia como liberar.**
-
-O `skip` entrou no backend (`list(ids, max, skip)`), mais um `count()`. Sem isso
-não há paginação possível: o backend devolvia sempre a partir do mais recente e
-o que ficasse além do teto não existia para a tela. `MAX_ROWS` passou a ser o
-tamanho da **página**, não o teto do que existe — o custo em RAM é o mesmo,
-porque só uma página fica em memória.
-
-Setas e faixa no cabeçalho, porque o rodapé já tem Voltar, Apagar e Exportar e
-mais dois botões lá dariam alvos abaixo de `TOUCH_MIN`. O rótulo diz **"1-32 de
-64"** e não "página 1 de 2": quem procura pensa em "o quinquagésimo mais
-recente", e o total é a única pista de que há mais guardado do que se vê.
-
-Três coisas que o teste cobrou e não eram óbvias:
-
-- **Apagar chama `fillPage()`, não `loadExamListScreen()`** — senão apagar joga
-  de volta na primeira página quem estava limpando as antigas na terceira.
-- **Página que deixou de existir volta para uma que existe.** Esvaziar a última
-  página deixava `pageFirst` além do total: lista vazia, as duas setas mortas,
-  sem saída.
-- **A seleção morre ao trocar de página**, senão o índice aponta para outro
-  exame — e apagar o errado é o que a confirmação existe para evitar.
-
-**Duas correções de 09/08/2026, à tarde.** A primeira: o "Voltar" da calibração
-carregava a tela do cadastro mas deixava o estado em `EXAM_CALIBRATING`, então o
-"Continuar" caía na guarda `if(state != EXAM_SETUP) return;` e desistia calado —
-o operador ficava preso apertando um botão morto. Trocado por
-`examFlowEnterSetup()`, que devolve o estado junto com a tela. **É a mesma
-armadilha de sempre: guarda silenciosa mais função que mexe na tela sem mexer no
-estado.** Vale procurar por outras: `grep -n "if(state !=" App/*.c`.
-
-A segunda, achada por acidente ao verificar a primeira: o pool do LVGL estava
-pequeno e a interface travava de vez em quando. Ver "O pool tem tamanho medido"
-mais abaixo.
-
-**Do escopo contratado, resta apenas o que depende de terceiros:** FW02 (CIs da
-placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
-estão fechados. O relatório de SW e FW está em `RELATORIO_SW_FW.md`.
-
-**A armadilha que pegou três vezes seguidas nesta sessão**, e vai pegar de
-novo: remover um texto literal de um widget confiando que a função de
-retradução o repõe — e ela não rodar onde se supôs. As três vezes compilaram.
-Duas travaram o arranque em `LV_ASSERT` (handler é `while(1)`: sem crash, sem
-log) e uma deixou `"Text"` na tela.
-
-Regra que evita: **a função de retradução só pode ser chamada depois que o
-último widget que ela toca existir.** Em `testFlow.c` isso significa o fim de
-`calibrationInit()`, não o de `patientSetupInit()`, porque as duas telas moram
-no mesmo arquivo e o splash inicializa o cadastro primeiro.
-
-E a regra que evita a causa raiz: **substituição de código sem asserção não é
-edição, é aposta.** Um `.replace()` que não encontra a linha não faz nada e não
-avisa; foi assim que ponteiros estáticos ficaram nulos enquanto os locais
-continuavam existindo.
+`calorimeterTrendStart()` expõe o índice do mais antigo e a cópia sai em ordem
+cronológica.
 
 ---
 
@@ -252,9 +268,13 @@ dá para fazer o fluxo completo:
 > raiz do `C:`.
 >
 > **Nenhuma delas aparece em compilação, captura de tela ou verificação ARM.**
-> Todas foram achadas pelo operador usando o aparelho. Enquanto o tour de
-> captura não injetar toques sintéticos, é assim que vão continuar sendo
-> achadas — leve isso em conta ao planejar sessão nova.
+> Todas foram achadas pelo operador usando o aparelho.
+>
+> **Mudou em parte desde então:** o teste de navegação passou a injetar eventos
+> nos widgets (`lv_obj_send_event`), e é assim que os defeitos de gravar/apagar
+> exame foram pegos antes de chegarem a você. Isso cobre a decisão de para onde
+> ir e o que o botão faz — **não** cobre alvo de toque, ordem de foco nem
+> teclado sobrepondo botão. Esses continuam só aparecendo no uso.
 
 ### Captura de telas (suíte de regressão visual)
 
@@ -262,9 +282,13 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as 16 telas, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 16 e morre por timeout** — é um teste
+Percorre as **19 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 19 e morre por timeout** — é um teste
 binário rápido.
+
+Desde 10/08/2026 grava também `heap.csv` no mesmo diretório, com
+`lv_mem_monitor()` tela a tela. Foi esse arquivo que mostrou que o pool de
+256 KB estava a 88% com 83% de fragmentação.
 
 Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e
 continuou com o estilo do capnógrafo enquanto todas as outras mudaram —
@@ -276,8 +300,20 @@ antes, migrar, capturar depois, comparar pixel a pixel.
 ### Gráficos ampliados
 
 Tocar num dos gráficos da monitoração abre a versão grande dele; **arrastar
-para o lado** alterna entre os dois, como no capnógrafo. Os pontinhos no
-rodapé dizem em qual você está.
+para o lado** alterna entre eles, como no capnógrafo. Os pontinhos no rodapé
+dizem em qual você está.
+
+São **quatro** desde 10/08/2026:
+
+| # | Gráfico | Como se chega |
+|---|---|---|
+| 1 | VO2 / VCO2 | toque no gráfico de cima |
+| 2 | RQ / EE | toque no gráfico de baixo |
+| 3 | FiO2, com a linha dos 60% | arraste |
+| 4 | Energia acumulada (kcal) | arraste |
+
+Os dois últimos não têm gráfico pequeno correspondente na monitoração — só se
+chega neles arrastando.
 
 Eles **espelham** a série da tela de monitoração em vez de acumular a própria.
 Duas fontes contando em paralelo divergiriam assim que uma das telas ficasse
@@ -287,13 +323,10 @@ Quem gera continua sendo `calorimeterTask()`.
 Usa `lv_tileview` e não `lv_tabview` (que era o do capnógrafo): a barra de abas
 tiraria altura útil para repetir o que dois pontinhos já dizem.
 
-### Estado da verificação em 09/08/2026
+### Estado da verificação
 
-| Instrumento | Resultado |
-|---|---|
-| `MDCAP_NAVTEST` | **162/162**, código 0 |
-| `MDCAP_SHOTS` | **16/16**, código 0 |
-| `./check-arm.sh` | sem erros, 2 avisos anteriores |
+Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
+divergir. Em 10/08/2026: navtest 162/162, captura 19/19, `check-arm` limpo.
 
 ### Idiomas
 
@@ -681,7 +714,7 @@ instância do simulador rodando** travando o `.exe`. Feche antes de recompilar.
 ## 3. Estado contra o escopo contratado
 
 Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
-**Faltam 53 dias** para 30/09/2026.
+**Faltam 51 dias** para 30/09/2026 (contados de 10/08).
 
 | Item | Estado | Falta |
 |---|---|---|
@@ -935,31 +968,62 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
 
 ## 7. Pendências técnicas conhecidas
 
-- **Strings sem tradução**: as telas novas não passaram pela tabela `TR()`.
-- **"% do predito" mostra "--"**: Harris-Benedict precisa de idade, e o cadastro
-  só guarda data de nascimento sem calculá-la.
-- **`TREND_POINTS 60`** pode crescer; foi dimensionado sob a memória do H7.
+Conferidas uma a uma em 10/08/2026. O que estava resolvido saiu da lista; o que
+não deu para confirmar está marcado.
+
+### Interface
+
+- **Oito rótulos de `testFlow.c` continuam literais em português**:
+  "Continuar", "Ventilador", "Espontaneo", "Modo de teste", a explicação dos
+  modos, "Iniciar teste", o "Voltar" da calibração e a nota dos três sensores.
+  A tradução passou por esse arquivo e só pegou os rótulos dos campos.
+  **Nenhuma captura pega isto: captura não troca idioma.**
+- **`general.c` tem tabela de tradução própria** (`TR()` com `langGeneral[]`),
+  separada de `i18n.c`. Duas tabelas para o mesmo fim é dívida; a segunda existe
+  desde o capnógrafo.
 - **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
   então a combinação implausível não é barrada. Um CSV de teste saiu assim por
-  erro de digitação e não houve nenhum aviso. Vale um aviso não-bloqueante
-  quando o IMC cair fora de faixa fisiológica.
-- **Nenhuma tela foi testada por uso.** Tudo foi verificado por compilacao,
-  captura de imagem e leitura de codigo. Defeitos de interacao (foco, ordem de
-  toque, teclado sobrepondo botao) ainda nao foram procurados.
-- **A tela de exames lista no maximo 6 exames** e nao tem rolagem nem
-  paginacao. Passa disso, os mais antigos ficam invisiveis.
-- **O botao Voltar da monitoracao nao existe** — nao ha como sair dela a nao
-  ser finalizando ou abortando o exame.
-- **Duas versões da tela de monitoramento**: `calorimeter.c` (nova) e
-  TAB_11/TAB_12 do `monitor.c` (anteriores, também estilo Q-nRG). **Decisão de
-  consolidação em aberto** — manter as duas é dívida.
-- **"Março" aparece como "Marco"**: a cedilha se perde. Suspeita de recorte pelo
-  `base_line = 3` do `lv_font_tt_14`, não confirmado.
-- **Copy contraditória na tela de alarmes**: "Alarme ligado" com "Nenhum som
-  será emitido".
-- **Recuperação de queda de energia**: se faltar energia durante um exame, o
+  erro de digitação, sem aviso. Vale um aviso não-bloqueante por IMC fora de
+  faixa fisiológica.
+- **"Março" pode perder a cedilha** — suspeita de recorte pelo `base_line = 3`
+  do `lv_font_tt_14`. **Não confirmado**: a captura da tela de ajustes mostra o
+  seletor em "Janeiro"/"Fevereiro". Para verificar, abra a tela 8 e role o mês
+  até Março.
+
+### Dados e execução
+
+- **`calorimeterTask` redesenha widgets de página escondida a cada 500 ms.** O
+  `calTimer` é retomado ao abrir a monitoração e nunca mais é pausado — o que é
+  **certo** para a gravação continuar fora da tela, mas o trabalho de desenho
+  vai junto à toa. No U5 é CPU e bateria; separar a parte visual da parte de
+  dados resolve.
+- **`TREND_POINTS 60`** foi dimensionado sob a memória do H7 e pode crescer. Com
+  `TREND_STEP_MS` em 10 s, 60 pontos são 10 min de janela.
+- **Tendência empilha o instantâneo, não a média do intervalo.** É deliberado,
+  para a tela e o CSV concordarem. Média seria melhor dado; se um dia for feita,
+  **tem de mudar na tela e no arquivo junto**.
+- **Recuperação de queda de energia**: faltando energia durante um exame, o
   cabeçalho fica com `sampleCount = 0`. Deduzir a contagem pelo tamanho do
   arquivo é trabalho pendente.
+
+### Integração com o MAG4 (antes do primeiro teste com hardware)
+
+- **O contador de quadros perdidos vai mentir.** `sensorsTick()` chama `poll()`
+  uma vez por tick; se o MAG4 publicar mais rápido, o backend entrega o mais
+  recente, o `seq` pula, e `sensors.c` conta isso como perda. **Não se perdeu
+  nada no cabo — nós é que descartamos**, e a tela de serviço existe para o
+  técnico confiar nesse número. Ou o backend enfileira e entrega um a um, ou
+  `sensors.c` separa "descartado por nós" de "perdido no caminho".
+- **Nada valida integridade de quadro.** `sensorReading_t` tem `seq` e `fault`,
+  mas quadro corrompido é aceito se o backend devolver `true`. O CRC tem de ser
+  conferido no backend, antes de devolver.
+
+### Verificação
+
+- **Nenhuma tela foi testada por uso real.** Tudo foi verificado por
+  compilação, captura e injeção de evento (`lv_obj_send_event`). Isso cobre a
+  decisão de para onde ir, **não** cobre alvo de toque, ordem de foco, teclado
+  sobrepondo botão, nem dedo com luva.
 
 ---
 
@@ -987,6 +1051,10 @@ Trocar o `examBackend_t` é tudo que separa o simulador do equipamento.
 ---
 
 ## 9. Remoção das telas do capnógrafo (feita em 08/08/2026)
+
+> **Histórico.** A remoção está concluída — `monitor.c/h` e os demais já não
+> existem no repositório. O que segue é o registro de como foi feita e por quê,
+> útil se alguma decisão precisar ser revista. **Não é um plano pendente.**
 
 Executada nesta ordem, com build e captura verdes entre cada passo. Ficou
 registrado o plano original abaixo porque as armadilhas continuam valendo para

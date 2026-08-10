@@ -108,6 +108,13 @@ EXAM_STATIC_ASSERT(sizeof(examHeader_t) == 104, "layout de examHeader_t mudou: s
  */
 EXAM_STATIC_ASSERT(sizeof(examSample_t) == 44, "layout de examSample_t mudou: subir EXAM_FORMAT_VERSION");
 
+/** Quantos exames ha no armazenamento. */
+uint32_t examStoreCount(void);
+
+/** Teto de uma pagina de listagem. Dimensiona o buffer de ids na pilha de
+ *  examStoreList e o numero de linhas que a tela mantem. */
+#define EXAM_PAGE_MAX 32
+
 /** Resumo para a tela de listagem, sem abrir o exame inteiro. */
 typedef struct
 {
@@ -130,7 +137,17 @@ typedef struct
     bool     (*write)(uint32_t id, uint32_t offset, const void * data, uint32_t len);
     bool     (*read)(uint32_t id, uint32_t offset, void * data, uint32_t len);
     uint32_t (*size)(uint32_t id);
-    uint32_t (*list)(uint32_t * ids, uint32_t max);
+    /** Ids do mais recente para o mais antigo, pulando os `skip` primeiros.
+     *
+     *  O `skip` existe porque sem ele nao ha paginacao possivel: o backend
+     *  devolvia no maximo `max` ids sempre a partir do mais novo, e tudo que
+     *  ficasse alem disso era inalcancavel pela tela — inclusive para apagar.
+     *  Com 76 exames guardados e teto de 32, os 44 mais antigos nao tinham como
+     *  sair da memoria. */
+    uint32_t (*list)(uint32_t * ids, uint32_t max, uint32_t skip);
+    /** Quantos exames existem ao todo. A tela precisa disto para saber quantas
+     *  paginas ha, sem enumerar tudo. */
+    uint32_t (*count)(void);
     bool     (*remove)(uint32_t id);
     /** Abre destino de exportacao (pendrive). NULL se nao suportado. */
     bool     (*exportOpen)(const char * path);
@@ -168,7 +185,8 @@ uint32_t examStoreRecordingId(void);
 uint32_t examStoreRecordingId(void);
 
 /** Lista exames, do mais recente para o mais antigo. Devolve quantos coube. */
-uint32_t examStoreList(examInfo_t * out, uint32_t max);
+/** @param skip quantos pular a partir do mais recente (paginacao). */
+uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip);
 
 /**
  * Exporta um exame em CSV para o caminho dado.

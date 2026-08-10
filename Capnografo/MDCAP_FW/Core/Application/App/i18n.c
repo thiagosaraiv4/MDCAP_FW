@@ -333,6 +333,9 @@ static const strLang_t str[STR_COUNT] = {
     [STR_DELETE_BUSY] = {"Exame em gravacao - finalize ou aborte antes",
                          "Exam is recording - finish or abort it first",
                          "Examen en grabacion - finalice o aborte antes"},
+    /* Usado em "1-32 de 76". Palavra solta, mas so ela varia entre idiomas: os
+     * numeros sao montados com lv_snprintf. */
+    [STR_OF] = {"de", "of", "de"},
 };
 
 const char * TXT(strId_t id)

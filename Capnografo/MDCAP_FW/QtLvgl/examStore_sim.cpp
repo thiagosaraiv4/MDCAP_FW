@@ -101,15 +101,22 @@ static uint32_t simSize(uint32_t id)
     return (uint32_t)QFileInfo(examPath(id)).size();
 }
 
-static uint32_t simList(uint32_t * ids, uint32_t max)
+static uint32_t simList(uint32_t * ids, uint32_t max, uint32_t skip)
 {
     QDir d(examDir());
     /* Mais recente primeiro, que e a ordem util na tela de listagem. */
     QStringList files = d.entryList(QStringList() << "exame-*.bin", QDir::Files, QDir::Name);
     uint32_t n = 0;
-    for(int i = files.size() - 1; i >= 0 && n < max; i--)
+    int i = files.size() - 1 - (int)skip;
+    for(; i >= 0 && n < max; i--)
         ids[n++] = files[i].mid(6, 6).toUInt();
     return n;
+}
+
+static uint32_t simCount(void)
+{
+    QDir d(examDir());
+    return (uint32_t)d.entryList(QStringList() << "exame-*.bin", QDir::Files).size();
 }
 
 static bool g_failRemove = false;
@@ -173,7 +180,7 @@ static bool simExportClose(void)
 
 static const examBackend_t simBackend = {
     simInit, simCreate, simWrite, simRead, simSize,
-    simList, simRemove, simExportOpen, simExportWrite, simExportClose,
+    simList, simCount, simRemove, simExportOpen, simExportWrite, simExportClose,
 };
 
 void examStoreInstallSimBackend(void)

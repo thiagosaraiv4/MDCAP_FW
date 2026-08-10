@@ -779,6 +779,77 @@ static void runNavTest()
         navCheck("nao apaga o vizinho tocado por tras do painel", vizinhoVivo);
     }
 
+    /* --- paginacao ---
+     *
+     * A razao de existir: com mais exames guardados que MAX_ROWS, os mais
+     * antigos eram invisiveis e, desde que ha botao de apagar, memoria que nao
+     * havia como liberar. */
+    loadExamListScreen();
+    uint32_t tudo = examStoreCount();
+    navCheck("ha exames suficientes para paginar", tudo > 32);
+
+    if(tudo > 32) {
+        navCheck("comeca na primeira pagina", examListPageFirst() == 0);
+        navCheck("primeira pagina nao tem 'anteriores'",
+                 lv_obj_has_state(examListPrevButton(), LV_STATE_DISABLED));
+        navCheck("havendo mais, 'proximos' esta ativo",
+                 !lv_obj_has_state(examListNextButton(), LV_STATE_DISABLED));
+
+        uint32_t primeiroDaUm = examListRowId(0);
+
+        lv_obj_send_event(examListNextButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("avancar muda de pagina", examListPageFirst() == 32);
+        navCheck("a pagina dois mostra outros exames",
+                 examListRowId(0) != primeiroDaUm && examListRowId(0) != 0);
+        navCheck("na pagina dois da para voltar",
+                 !lv_obj_has_state(examListPrevButton(), LV_STATE_DISABLED));
+
+        /* o que motivou tudo: alcancar e apagar um exame antigo */
+        lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+        uint32_t antigo = examListRowId(0);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+        navCheck("apagar exame de pagina alem da primeira",
+                 examStoreCount() == tudo - 1);
+        navCheck("apagar nao joga de volta na primeira pagina",
+                 examListPageFirst() == 32);
+
+        lv_obj_send_event(examListPrevButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("voltar volta para a primeira pagina", examListPageFirst() == 0);
+        navCheck("de volta na um, o primeiro exame e o mesmo de antes",
+                 examListRowId(0) == primeiroDaUm);
+
+        /* ultima pagina: 'proximos' tem de morrer no fim */
+        while(!lv_obj_has_state(examListNextButton(), LV_STATE_DISABLED))
+            lv_obj_send_event(examListNextButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("a ultima pagina desabilita 'proximos'",
+                 lv_obj_has_state(examListNextButton(), LV_STATE_DISABLED));
+        navCheck("a ultima pagina alcanca o exame mais antigo",
+                 examListPageFirst() + examListRowCount() == examStoreCount());
+
+        /* Esvaziar a ultima pagina nao pode deixar a tela num beco: sem
+         * correcao, pageFirst aponta para alem do que existe e a lista fica
+         * vazia com as duas setas mortas. */
+        while(!lv_obj_has_state(examListNextButton(), LV_STATE_DISABLED))
+            lv_obj_send_event(examListNextButton(), LV_EVENT_CLICKED, NULL);
+
+        for(int guard = 0; guard < 40 && examListRowCount() > 0
+                           && examListPageFirst() > 0; guard++) {
+            lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+            lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+            lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()),
+                              LV_EVENT_CLICKED, NULL);
+        }
+        navCheck("esvaziar a ultima pagina nao deixa a tela vazia sem saida",
+                 examStoreCount() == 0 || examListRowCount() > 0);
+        navCheck("esvaziar a ultima pagina nao deixa pageFirst alem do total",
+                 examListPageFirst() < examStoreCount() || examStoreCount() == 0);
+
+        loadExamListScreen();
+        navCheck("reabrir a tela volta a primeira pagina",
+                 examListPageFirst() == 0);
+    }
+
     /* falha de memoria nao pode ser calada */
     uint32_t sobrou = examListRowCount();
     if(sobrou > 0) {

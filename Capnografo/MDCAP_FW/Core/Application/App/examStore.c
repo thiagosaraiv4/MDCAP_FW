@@ -139,12 +139,22 @@ static bool readHeader(uint32_t id, examHeader_t * h)
     return true;
 }
 
-uint32_t examStoreList(examInfo_t * out, uint32_t max)
+uint32_t examStoreCount(void)
+{
+    return (be && be->count) ? be->count() : 0;
+}
+
+uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
 {
     if(!be || !out || max == 0) return 0;
 
-    uint32_t ids[64];
-    uint32_t n = be->list(ids, (uint32_t)(sizeof(ids) / sizeof(ids[0])));
+    /* O buffer local nao limita mais o alcance: ele so precisa comportar uma
+     * pagina. Antes eram 64 fixos a partir do mais recente, e o que caisse
+     * alem disso nao existia para a tela. */
+    uint32_t ids[EXAM_PAGE_MAX];
+    if(max > EXAM_PAGE_MAX) max = EXAM_PAGE_MAX;
+
+    uint32_t n = be->list(ids, max, skip);
     uint32_t k = 0;
 
     for(uint32_t i = 0; i < n && k < max; i++) {

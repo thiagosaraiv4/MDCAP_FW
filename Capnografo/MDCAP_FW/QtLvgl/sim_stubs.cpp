@@ -107,7 +107,7 @@ void simulateExamRecording(const char * csvPath)
     examStoreEnd();
 
     examInfo_t info[8];
-    uint32_t n = examStoreList(info, 8);
+    uint32_t n = examStoreList(info, 8, 0);
     if(n > 0) examStoreExportCsv(info[0].id, csvPath);
 }
 

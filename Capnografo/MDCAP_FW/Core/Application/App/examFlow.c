@@ -149,7 +149,7 @@ uint32_t examFlowFinish(void)
     }
 
     examInfo_t info[1];
-    lastExamId = (examStoreList(info, 1) > 0) ? info[0].id : 0;
+    lastExamId = (examStoreList(info, 1, 0) > 0) ? info[0].id : 0;
 
     state = EXAM_FINISHED;
     return lastExamId;

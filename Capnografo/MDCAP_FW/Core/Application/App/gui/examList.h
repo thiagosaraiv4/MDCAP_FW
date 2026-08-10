@@ -31,6 +31,10 @@ lv_obj_t * examListConfirmNo(void);
 lv_obj_t * examListStatus(void);
 uint32_t   examListRowCount(void);
 uint32_t   examListRowId(uint32_t i);
+lv_obj_t * examListPrevButton(void);
+lv_obj_t * examListNextButton(void);
+lv_obj_t * examListPageLabel(void);
+uint32_t   examListPageFirst(void);
 void examListTranslateWidgets(void);
 
 #ifdef __cplusplus

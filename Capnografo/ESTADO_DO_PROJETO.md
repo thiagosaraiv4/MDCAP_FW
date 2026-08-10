@@ -6,7 +6,7 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 117/117, `MDCAP_SHOTS` 17/17,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 133/133, `MDCAP_SHOTS` 17/17,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
 
 **Guardas silenciosas: varredura de 10/08/2026, fechada.** O `grep` por
@@ -44,12 +44,31 @@ Duas coisas que o painel precisou e não eram óbvias:
   porque pedem ações diferentes: em gravação resolve-se finalizando, falha de
   memória não.
 
-**Limitação que apareceu ao testar, e continua aberta:** a listagem satura em
-`MAX_ROWS` 32 (e `examStoreList` em 64). Havia 76 exames no armazenamento do
-simulador e só 32 apareciam — **os 44 mais antigos são invisíveis e portanto
-impossíveis de apagar.** Como apagar existe justamente para liberar memória,
-isso derrota o propósito num aparelho que rode bastante. Precisa de paginação
-ou de uma ação "apagar os mais antigos". Não foi feito.
+**Paginação, feita em 10/08/2026 — fecha a limitação acima.** A listagem
+saturava em 32 e `examStoreList` em 64: com 76 exames guardados, os 44 mais
+antigos eram invisíveis e, desde que existe o botão de apagar, **memória que não
+havia como liberar.**
+
+O `skip` entrou no backend (`list(ids, max, skip)`), mais um `count()`. Sem isso
+não há paginação possível: o backend devolvia sempre a partir do mais recente e
+o que ficasse além do teto não existia para a tela. `MAX_ROWS` passou a ser o
+tamanho da **página**, não o teto do que existe — o custo em RAM é o mesmo,
+porque só uma página fica em memória.
+
+Setas e faixa no cabeçalho, porque o rodapé já tem Voltar, Apagar e Exportar e
+mais dois botões lá dariam alvos abaixo de `TOUCH_MIN`. O rótulo diz **"1-32 de
+64"** e não "página 1 de 2": quem procura pensa em "o quinquagésimo mais
+recente", e o total é a única pista de que há mais guardado do que se vê.
+
+Três coisas que o teste cobrou e não eram óbvias:
+
+- **Apagar chama `fillPage()`, não `loadExamListScreen()`** — senão apagar joga
+  de volta na primeira página quem estava limpando as antigas na terceira.
+- **Página que deixou de existir volta para uma que existe.** Esvaziar a última
+  página deixava `pageFirst` além do total: lista vazia, as duas setas mortas,
+  sem saída.
+- **A seleção morre ao trocar de página**, senão o índice aponta para outro
+  exame — e apagar o errado é o que a confirmação existe para evitar.
 
 **Duas correções de 09/08/2026, à tarde.** A primeira: o "Voltar" da calibração
 carregava a tela do cadastro mas deixava o estado em `EXAM_CALIBRATING`, então o
@@ -200,7 +219,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **117/117**, código 0 |
+| `MDCAP_NAVTEST` | **133/133**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 

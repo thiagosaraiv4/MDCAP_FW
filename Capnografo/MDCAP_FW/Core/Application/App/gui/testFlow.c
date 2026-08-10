@@ -87,9 +87,15 @@ static lv_obj_t * lb_fHeight;
 static lv_obj_t * lb_fSex;
 static lv_obj_t * lb_continue;
 static lv_obj_t * bt_calBack;
+/* Sobe para junto dos demais: testFlowTranslateWidgets() fica antes da secao
+ * da calibracao e precisa alcanca-lo. */
+static lv_obj_t * bt_start;
 static lv_obj_t * bt_continue;
 static lv_obj_t * bt_patientBack;
 static lv_obj_t * lb_patientBack;
+static lv_obj_t * lb_modeTitle;
+static lv_obj_t * lb_modeHint;
+static lv_obj_t * lb_calNote;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
 
@@ -352,7 +358,7 @@ void patientSetupInit(void)
 
     /* ----- modo de teste ----- */
     lv_obj_t * lbMode = lv_label_create(wd_patientSetupPage);
-    lv_label_set_text(lbMode, "Modo de teste");
+    lb_modeTitle = lbMode;
     lv_obj_set_style_text_font(lbMode, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lbMode, COL_TEXT_SEC, 0);
     lv_obj_set_pos(lbMode, 420, 64);
@@ -360,10 +366,10 @@ void patientSetupInit(void)
     /* Sao apenas dois modos, simplificacao deliberada frente aos tres dos
      * equipamentos de referencia (ERU-M01, ERU-M02). Com dois, botoes lado a
      * lado mostram as opcoes de uma vez — melhor que esconder numa lista. */
-    bt_modeVent = makeButton(wd_patientSetupPage, "Ventilador", true,
+    bt_modeVent = makeButton(wd_patientSetupPage, "", true,
                              170, LV_ALIGN_TOP_LEFT, 420, 88);
     lv_obj_set_height(bt_modeVent, 64);
-    bt_modeSpont = makeButton(wd_patientSetupPage, "Espontaneo", false,
+    bt_modeSpont = makeButton(wd_patientSetupPage, "", false,
                               170, LV_ALIGN_TOP_LEFT, 600, 88);
     lv_obj_set_height(bt_modeSpont, 64);
 
@@ -371,9 +377,7 @@ void patientSetupInit(void)
     lv_obj_add_event_cb(bt_modeSpont, modeEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * hint = lv_label_create(wd_patientSetupPage);
-    lv_label_set_text(hint,
-                      "Ventilador: paciente sob ventilacao mecanica.\n"
-                      "Espontaneo: respiracao espontanea (canopy ou mascara).");
+    lb_modeHint = hint;
     lv_obj_set_style_text_font(hint, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(hint, COL_TEXT_TER, 0);
     /* Sem largura fixa o label cresce ate sair da tela e a segunda linha fica
@@ -382,7 +386,7 @@ void patientSetupInit(void)
     lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(hint, 420, 164);
 
-    bt_continue = makeButton(wd_patientSetupPage, "Continuar", true,
+    bt_continue = makeButton(wd_patientSetupPage, "", true,
                              200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lv_obj_add_event_cb(bt_continue, continueEvent, LV_EVENT_CLICKED, NULL);
 
@@ -391,7 +395,7 @@ void patientSetupInit(void)
      * Fica a esquerda do "Continuar", com 32 px de folga — perto o bastante
      * para o par se ler junto, longe o bastante para nao trocar um pelo
      * outro no toque. */
-    bt_patientBack = makeButton(wd_patientSetupPage, "Voltar", false,
+    bt_patientBack = makeButton(wd_patientSetupPage, "", false,
                                 160, LV_ALIGN_BOTTOM_RIGHT, -256, -24);
     lb_patientBack = lv_obj_get_child(bt_patientBack, 0);
     lv_obj_add_event_cb(bt_patientBack, patientBackEvent, LV_EVENT_CLICKED, NULL);
@@ -422,6 +426,17 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lb_fHeight, TXT(STR_HEIGHT));
     lv_label_set_text(lb_fSex,    TXT(STR_SEX));
     lv_label_set_text(lb_patientBack, TXT(STR_BACK));
+    lv_label_set_text(lb_modeTitle,   TXT(STR_TEST_MODE));
+    lv_label_set_text(lb_modeHint,    TXT(STR_MODE_HINT));
+    lv_label_set_text(lb_calNote,     TXT(STR_CAL_SENSORS_NOTE));
+
+    /* makeButton cria o rotulo como filho 0. Guardar seis ponteiros repetiria
+     * o que lv_obj_get_child ja da, e cada ponteiro a mais e um a esquecer. */
+    lv_label_set_text(lv_obj_get_child(bt_modeVent, 0),  TXT(STR_MODE_VENT));
+    lv_label_set_text(lv_obj_get_child(bt_modeSpont, 0), TXT(STR_MODE_SPONT));
+    lv_label_set_text(lv_obj_get_child(bt_continue, 0),  TXT(STR_CONTINUE));
+    lv_label_set_text(lv_obj_get_child(bt_calBack, 0),   TXT(STR_BACK));
+    lv_label_set_text(lv_obj_get_child(bt_start, 0),     TXT(STR_START_TEST));
 
     /* O dropdown de sexo se reescreve por inteiro: as tres opcoes sao uma
      * string so, separada por \n. */
@@ -493,7 +508,6 @@ static uint32_t calLastEpoch;
 static bool     calLastPassed;
 
 static lv_obj_t * lb_overall;
-static lv_obj_t * bt_start;
 static lv_obj_t * lb_start;
 
 /**
@@ -641,19 +655,19 @@ void calibrationInit(void)
     lv_obj_set_pos(lb_overall, 24, 308);
 
     lv_obj_t * note = lv_label_create(wd_calibrationPage);
-    lv_label_set_text(note, "O teste so pode comecar com os tres sensores aprovados.");
+    lb_calNote = note;
     lv_obj_set_style_text_font(note, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(note, COL_TEXT_TER, 0);
     lv_obj_set_pos(note, 24, 336);
 
-    bt_calBack = makeButton(wd_calibrationPage, "Voltar", false, 160,
+    bt_calBack = makeButton(wd_calibrationPage, "", false, 160,
                                        LV_ALIGN_BOTTOM_LEFT, 24, -24);
     lv_obj_add_event_cb(bt_calBack, calBackEvent, LV_EVENT_CLICKED, NULL);
 
     calRunTimer = lv_timer_create(calRunTick, 900, NULL);
     lv_timer_pause(calRunTimer);
 
-    bt_start = makeButton(wd_calibrationPage, "Iniciar teste", true,
+    bt_start = makeButton(wd_calibrationPage, "", true,
                           220, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lb_start = lv_obj_get_child(bt_start, 0);
     lv_obj_add_event_cb(bt_start, startEvent, LV_EVENT_CLICKED, NULL);
@@ -673,6 +687,8 @@ void calibrationInit(void)
 lv_obj_t * patientContinueButton(void) { return bt_continue; }
 lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
 lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
+lv_obj_t * patientModeTitle(void)      { return lb_modeTitle; }
+lv_obj_t * calibrationStartButton(void){ return bt_start; }
 
 void patientSetFieldsForTest(const char * name, const char * dob,
                              uint16_t weightKg, uint16_t heightCm,

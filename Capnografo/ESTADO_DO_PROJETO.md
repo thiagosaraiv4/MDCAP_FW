@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **199/199**, código 0 |
+| `MDCAP_NAVTEST` | **206/206**, código 0 |
 | `MDCAP_SHOTS` | **20/20** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
@@ -67,6 +67,34 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Tradução fechada: os oito rótulos e a tabela do general
+
+**Os oito rótulos de `testFlow.c`** ("Modo de teste", "Ventilador",
+"Espontaneo", a explicação dos modos, "Continuar", os dois "Voltar", "Iniciar
+teste" e a nota dos três sensores) passaram para a tabela central.
+
+**Três deles já existiam traduzidos e ninguém os chamava** — `STR_TEST_MODE`,
+`STR_MODE_HINT` e `STR_START_TEST`. Exatamente o padrão da faixa de alarme:
+string na tabela, tela com literal ao lado. Descobri porque o compilador
+recusou os ids duplicados que eu ia acrescentar.
+
+**A tabela própria de `general.c` acabou.** Sumiram o `enum LangKeys`, o array
+`langGeneral[]` e o `TR()`. A tela entrou em `i18nRetranslateAll()` e deixou de
+se retraduzir sozinha — era a única que fazia isso, e por isso a única que
+podia ficar para trás quando outra tela nova aparecesse.
+
+Dois defeitos corrigidos de passagem, ambos da mesma família do dropdown de
+sexo: **reescrever as opções de um `roller` ou `dropdown` zera a seleção.** Ao
+trocar de idioma, o mês voltava para Janeiro e os dois dropdowns para a
+primeira opção. Agora a seleção é guardada e reposta.
+
+Sete casos novos verificam a troca de idioma **nas duas telas** e que o mês
+sobrevive à troca. Os três pontos foram vistos falhar desfeitos.
+
+**Restam literais só dentro de comentários.** A varredura por
+`"Voltar"|"Continuar"|"Ventilador"|...` nos dois arquivos devolve cinco
+ocorrências, todas em texto explicativo.
 
 ### Ajustar o relógio passou a ajustar o relógio
 
@@ -432,7 +460,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 199/199, captura 20/20, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 206/206, captura 20/20, `check-arm` limpo.
 
 ### Idiomas
 
@@ -1079,16 +1107,11 @@ não deu para confirmar está marcado.
 
 ### Interface
 
-- **Oito rótulos de `testFlow.c` continuam literais em português**:
-  "Continuar", "Ventilador", "Espontaneo", "Modo de teste", a explicação dos
-  modos, "Iniciar teste", o "Voltar" da calibração e a nota dos três sensores.
-  A tradução passou por esse arquivo e só pegou os rótulos dos campos.
-  **Nenhuma captura pega isto: captura não troca idioma.**
-- **`general.c` tem tabela de tradução própria** (`TR()` com `langGeneral[]`),
-  separada de `i18n.c`. Duas tabelas para o mesmo fim é dívida; a segunda existe
-  desde o capnógrafo.
-  **O relógio dela foi corrigido em 10/08/2026** (ver o registro do dia); o que
-  resta nesta tela é a tabela de tradução separada.
+- **A cobertura de idioma está fechada** desde 10/08/2026: uma tabela só
+  (`i18n.c`), todas as telas em `i18nRetranslateAll()`, e caso de teste que
+  troca o idioma e confere. **O que continua valendo é o aviso de sempre:**
+  inglês e espanhol foram escritos por quem escreveu o código, não por falante
+  nativo nem por profissional da área.
 - **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
   então a combinação implausível não é barrada. Um CSV de teste saiu assim por
   erro de digitação, sem aviso. Vale um aviso não-bloqueante por IMC fora de

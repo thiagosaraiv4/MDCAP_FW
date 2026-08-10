@@ -1103,6 +1103,50 @@ static void runNavTest()
     navCheck("titulo volta para o tile de gases",
              QString(lv_label_get_text(calChartsTitle())) == QString("VO2 / VCO2"));
 
+    /* --- a troca de idioma alcanca TODAS as telas ---
+     *
+     * Duas ficavam para tras. O cadastro e a calibracao tinham oito rotulos
+     * literais em portugues — e tres deles ja existiam traduzidos na tabela,
+     * sem ninguem chamar, como as mensagens de alarme. A tela de ajustes
+     * gerais tinha tabela propria, herdada do capnografo, e por isso era a
+     * unica que se retraduzia sozinha, fora de i18nRetranslateAll(). */
+    {
+        systemLang_t antes = IDIOM;
+
+        examFlowEnterSetup();
+        loadGeneralScreen();
+
+        IDIOM = ENGLISH;
+        i18nRetranslateAll();
+
+        navCheck("cadastro: 'Continuar' traduz",
+                 QString(lv_label_get_text(lv_obj_get_child(patientContinueButton(), 0)))
+                     == QString("Continue"));
+        navCheck("cadastro: modo de teste traduz",
+                 QString(lv_label_get_text(patientModeTitle())) == QString("Test mode"));
+        navCheck("calibracao: 'Iniciar teste' traduz",
+                 QString(lv_label_get_text(lv_obj_get_child(calibrationStartButton(), 0)))
+                     == QString("Start test"));
+        navCheck("ajustes gerais: titulo traduz",
+                 QString(lv_label_get_text(generalTitleLabel())) == QString("General"));
+
+        /* Reescrever as opcoes do roller zera a selecao. O mes tem de
+         * sobreviver a troca de idioma. */
+        loadGeneralScreen();
+        uint32_t mes = lv_roller_get_selected(generalRollerMonth());
+        IDIOM = SPANISH;
+        i18nRetranslateAll();
+        navCheck("trocar de idioma nao zera o mes selecionado",
+                 lv_roller_get_selected(generalRollerMonth()) == mes);
+        navCheck("ajustes gerais: titulo em espanhol",
+                 QString(lv_label_get_text(generalTitleLabel())) == QString("General"));
+
+        IDIOM = antes;
+        i18nRetranslateAll();
+        navCheck("volta ao portugues",
+                 QString(lv_label_get_text(generalTitleLabel())) == QString("Geral"));
+    }
+
     /* --- ajustar o relogio muda o relogio ---
      *
      * Ate aqui nao mudava: updateDateTime() era um corpo vazio com // TODO, a

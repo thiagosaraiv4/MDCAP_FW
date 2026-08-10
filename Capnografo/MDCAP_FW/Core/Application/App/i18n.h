@@ -117,6 +117,16 @@ typedef enum {
     STR_CAL_REFS, STR_CAL_REF_HINT, STR_CAL_GAS_O2, STR_CAL_GAS_CO2,
     STR_CAL_WARMUP_HINT,
 
+    /* ----- cadastro e calibracao pre-exame ----- */
+    /* STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST ja existiam mais acima —
+     * estavam na tabela e NINGUEM os usava, como a faixa de alarme. */
+    STR_CAL_SENSORS_NOTE,
+
+    /* ----- ajustes gerais (eram tabela propria em general.c) ----- */
+    STR_GEN_TITLE, STR_GEN_LANG_OPTS, STR_GEN_LANG, STR_GEN_HOURFMT_OPTS,
+    STR_GEN_HOURFMT, STR_GEN_DATEFMT, STR_GEN_HOUR, STR_GEN_MIN, STR_GEN_SEC,
+    STR_GEN_DAY, STR_GEN_MONTH, STR_GEN_YEAR, STR_GEN_MONTHS,
+
     STR_COUNT
 } strId_t;
 

@@ -12,6 +12,7 @@
 #include "gui/calAlarms.h"
 #include "gui/calService.h"
 #include "gui/calCalib.h"
+#include "gui/general.h"
 #include "gui/calCharts.h"
 #include "gui/examList.h"
 #include "gui/testFlow.h"
@@ -413,6 +414,43 @@ static const strLang_t str[STR_COUNT] = {
     [STR_CAL_WARMUP_HINT] = {"Calibrar com gas exige 20 min de aquecimento.",
                              "Gas calibration requires 20 min of warm-up.",
                              "La calibracion con gas exige 20 min de calentamiento."},
+
+    /* ----- calibracao pre-exame -----
+     *
+     * STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST nao entram aqui: ja
+     * existiam mais acima nesta tabela e ninguem os usava, exatamente como
+     * as mensagens de alarme. O que faltava era a tela chama-los. */
+    [STR_CAL_SENSORS_NOTE] = {"O teste so pode comecar com os tres sensores aprovados.",
+                              "The test can only start with all three sensors passed.",
+                              "La prueba solo puede empezar con los tres sensores aprobados."},
+
+    /* ----- ajustes gerais -----
+     *
+     * Vieram da tabela langGeneral[] que morava dentro de general.c, com um
+     * TR() proprio. Duas tabelas para o mesmo fim significavam que acrescentar
+     * idioma exigia lembrar das duas, e a segunda so existia por ser herdada do
+     * capnografo. */
+    [STR_GEN_TITLE] = {"Geral", "General", "General"},
+    [STR_GEN_LANG_OPTS] = {"Portugues\nIngles\nEspanhol",
+                           "Portuguese\nEnglish\nSpanish",
+                           "Portugues\nIngles\nEspanol"},
+    [STR_GEN_LANG]    = {"Idioma", "Language", "Idioma"},
+    [STR_GEN_HOURFMT_OPTS] = {"12 horas\n24 horas", "12-hour\n24-hour",
+                              "12 horas\n24 horas"},
+    [STR_GEN_HOURFMT] = {"Formato de hora:", "Time format:", "Formato de hora:"},
+    [STR_GEN_DATEFMT] = {"Formato de data:", "Date format:", "Formato de fecha:"},
+    [STR_GEN_HOUR]    = {"Hora", "Hour", "Hora"},
+    [STR_GEN_MIN]     = {"Minuto", "Minute", "Minuto"},
+    [STR_GEN_SEC]     = {"Segundo", "Second", "Segundo"},
+    [STR_GEN_DAY]     = {"Dia", "Day", "Dia"},
+    [STR_GEN_MONTH]   = {"Mes", "Month", "Mes"},
+    [STR_GEN_YEAR]    = {"Ano", "Year", "Ano"},
+    [STR_GEN_MONTHS]  = {"Janeiro\nFevereiro\nMarco\nAbril\nMaio\nJunho\n"
+                         "Julho\nAgosto\nSetembro\nOutubro\nNovembro\nDezembro",
+                         "January\nFebruary\nMarch\nApril\nMay\nJune\n"
+                         "July\nAugust\nSeptember\nOctober\nNovember\nDecember",
+                         "Enero\nFebrero\nMarzo\nAbril\nMayo\nJunio\n"
+                         "Julio\nAgosto\nSeptiembre\nOctubre\nNoviembre\nDiciembre"},
 };
 
 const char * TXT(strId_t id)
@@ -437,4 +475,7 @@ void i18nRetranslateAll(void)
     calChartsTranslateWidgets();
     examListTranslateWidgets();
     testFlowTranslateWidgets();
+    /* Estava de fora: era a unica tela com tabela propria, e por isso a
+     * unica que se retraduzia sozinha. */
+    generalTranslateWidgets();
 }

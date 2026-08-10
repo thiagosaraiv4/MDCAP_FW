@@ -161,8 +161,19 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max)
     return k;
 }
 
+uint32_t examStoreRecordingId(void)
+{
+    return recording ? curId : 0;
+}
+
 bool examStoreDelete(uint32_t id)
 {
+    /* Apagar o exame em gravacao arrancaria o arquivo por baixo das escritas
+     * seguintes: examStoreAppend continuaria mirando curId, agora inexistente,
+     * e cada amostra viraria falha de escrita. Recusa e deixa a tela explicar,
+     * que e melhor do que aceitar e quebrar depois. */
+    if(recording && id == curId) return false;
+
     return (be && be->remove) ? be->remove(id) : false;
 }
 

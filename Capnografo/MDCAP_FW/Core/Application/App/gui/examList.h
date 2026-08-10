@@ -20,6 +20,17 @@ extern lv_obj_t * wd_examListPage;
 
 void examListInit(void);
 void loadExamListScreen(void);
+
+/* Para o teste de navegacao: apagar e destrutivo e o caminho todo precisa ser
+ * exercitado — pedir, cancelar, confirmar, e a recusa com exame em gravacao. */
+lv_obj_t * examListRow(uint32_t i);
+lv_obj_t * examListDeleteButton(void);
+lv_obj_t * examListConfirmPanel(void);
+lv_obj_t * examListConfirmYes(void);
+lv_obj_t * examListConfirmNo(void);
+lv_obj_t * examListStatus(void);
+uint32_t   examListRowCount(void);
+uint32_t   examListRowId(uint32_t i);
 void examListTranslateWidgets(void);
 
 #ifdef __cplusplus

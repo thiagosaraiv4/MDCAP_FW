@@ -157,6 +157,16 @@ void examStoreAbort(void);
 
 bool examStoreIsRecording(void);
 
+/** Id do exame em gravacao, 0 se nao ha. Existe para a tela poder dizer
+ *  POR QUE o apagar foi recusado: memoria com defeito e exame em curso
+ *  pedem acoes diferentes do operador. */
+uint32_t examStoreRecordingId(void);
+
+/** Id do exame em gravacao, 0 se nao ha. Existe para a tela poder dizer
+ *  POR QUE o apagar foi recusado: memoria com defeito e exame em curso
+ *  pedem acoes diferentes do operador. */
+uint32_t examStoreRecordingId(void);
+
 /** Lista exames, do mais recente para o mais antigo. Devolve quantos coube. */
 uint32_t examStoreList(examInfo_t * out, uint32_t max);
 

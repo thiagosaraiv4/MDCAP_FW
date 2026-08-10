@@ -40,6 +40,28 @@ static lv_obj_t * lb_back;
 static lv_obj_t * lb_status;
 static lv_obj_t * bt_export;
 static lv_obj_t * lb_export;
+static lv_obj_t * bt_delete;
+static lv_obj_t * lb_delete;
+
+/* Confirmacao de apagar. Painel, e nao dois toques no mesmo botao: apagar exame
+ * de paciente nao pode acontecer por toque repetido sem querer, e acao
+ * destrutiva tem de dizer O QUE vai sumir antes de sumir. */
+static lv_obj_t * wd_scrim;
+static lv_obj_t * wd_confirm;
+
+/* O exame que a confirmacao NOMEIA, capturado no momento de perguntar.
+ *
+ * Nao se pode apagar rows[selected] na hora do confirmar: o painel nao cobre a
+ * pagina toda, entao sobrava faixa de linha clicavel dos dois lados dele. Dava
+ * para abrir a confirmacao num exame, tocar noutro por tras, confirmar, e
+ * apagar um exame diferente do que o painel dizia. A captura mostrou as linhas
+ * aparecendo ao lado do painel. */
+static uint32_t   confirmId;
+static lv_obj_t * lb_confirmAsk;
+static lv_obj_t * lb_confirmWhat;
+static lv_obj_t * lb_confirmWarn;
+static lv_obj_t * lb_confirmNo;
+static lv_obj_t * lb_confirmYes;
 
 static void refreshSelection(void)
 {
@@ -57,6 +79,19 @@ static void refreshSelection(void)
     else   lv_obj_add_state(bt_export, LV_STATE_DISABLED);
     lv_obj_set_style_bg_color(bt_export, on ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_text_color(lb_export, on ? COL_BG_APP : COL_TEXT_TER, 0);
+
+    /* Apagar segue a mesma regra, mas nunca ganha a cor de acao principal: o
+     * botao mais chamativo da tela nao pode ser o destrutivo. */
+    if(on) lv_obj_remove_state(bt_delete, LV_STATE_DISABLED);
+    else   lv_obj_add_state(bt_delete, LV_STATE_DISABLED);
+    lv_obj_set_style_border_color(bt_delete, on ? COL_ALARM : COL_BORDER, 0);
+    lv_obj_set_style_text_color(lb_delete, on ? COL_ALARM : COL_TEXT_TER, 0);
+}
+
+static void statusMsg(strId_t id, lv_color_t col)
+{
+    lv_label_set_text(lb_status, TXT(id));
+    lv_obj_set_style_text_color(lb_status, col, 0);
 }
 
 static void rowEvent(lv_event_t * e)
@@ -101,6 +136,135 @@ static void exportEvent(lv_event_t * e)
         lv_obj_set_style_text_color(lb_status, COL_ALARM, 0);
     }
 }
+
+/* ----- apagar ----- */
+
+static void confirmCloseEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
+}
+
+static void deleteAskEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(selected < 0) return;
+
+    /* Repete na confirmacao QUAL exame sai. A lista rola: quem confirma pode
+     * ja nao estar vendo a linha que escolheu. */
+    confirmId = rows[selected].id;
+    lv_label_set_text(lb_confirmWhat, lv_label_get_text(rowLabel[selected]));
+    lv_obj_remove_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void deleteDoEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
+    if(confirmId == 0) return;
+
+    uint32_t id = confirmId;
+
+    /* O retorno E lido, nos dois ramos. Foi retorno descartado que deixou tres
+     * defeitos calados no caminho de gravar exame. */
+    if(!examStoreDelete(id)) {
+        /* Duas recusas possiveis, e elas pedem acoes diferentes: exame em
+         * gravacao se resolve finalizando, falha de memoria nao. Dizer so
+         * "falhou" mandaria metade das pessoas tentar a coisa errada. */
+        statusMsg(examStoreRecordingId() == id ? STR_DELETE_BUSY
+                                               : STR_DELETE_FAIL, COL_ALARM);
+        return;
+    }
+
+    /* Recarrega do armazenamento em vez de so esconder a linha: a tela passa a
+     * mostrar o que existe, nao o que se supoe que exista. */
+    loadExamListScreen();
+    statusMsg(STR_DELETED, COL_OK);
+}
+
+static void buildConfirmPanel(void)
+{
+    /* Veu por cima da pagina inteira: escurece o que esta atras e, por ser
+     * clicavel, engole o toque que chegaria nas linhas. Sem ele o painel
+     * parece modal e nao e. */
+    wd_scrim = lv_obj_create(wd_examListPage);
+    lv_obj_set_size(wd_scrim, 800, SCR_H);
+    lv_obj_set_pos(wd_scrim, 0, 0);
+    lv_obj_remove_flag(wd_scrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(wd_scrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(wd_scrim, COL_BG_APP, 0);
+    lv_obj_set_style_bg_opa(wd_scrim, LV_OPA_70, 0);
+    lv_obj_set_style_border_width(wd_scrim, 0, 0);
+    lv_obj_set_style_radius(wd_scrim, 0, 0);
+    lv_obj_add_flag(wd_scrim, LV_OBJ_FLAG_HIDDEN);
+
+    wd_confirm = lv_obj_create(wd_examListPage);
+    lv_obj_set_size(wd_confirm, 560, 260);
+    lv_obj_center(wd_confirm);
+    lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_confirm, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_confirm, COL_ALARM, 0);
+    lv_obj_set_style_border_width(wd_confirm, 2, 0);
+    lv_obj_set_style_radius(wd_confirm, 8, 0);
+    lv_obj_set_style_pad_all(wd_confirm, 16, 0);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+
+    lb_confirmAsk = lv_label_create(wd_confirm);
+    lv_obj_set_style_text_font(lb_confirmAsk, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_confirmAsk, COL_TEXT, 0);
+    lv_obj_align(lb_confirmAsk, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    lb_confirmWhat = lv_label_create(wd_confirm);
+    lv_obj_set_width(lb_confirmWhat, 528);
+    lv_label_set_long_mode(lb_confirmWhat, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_confirmWhat, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_confirmWhat, COL_ACCENT, 0);
+    lv_obj_align(lb_confirmWhat, LV_ALIGN_TOP_LEFT, 0, 48);
+
+    lb_confirmWarn = lv_label_create(wd_confirm);
+    lv_obj_set_width(lb_confirmWarn, 528);
+    lv_label_set_long_mode(lb_confirmWarn, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_confirmWarn, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_confirmWarn, COL_TEXT_SEC, 0);
+    lv_obj_align(lb_confirmWarn, LV_ALIGN_TOP_LEFT, 0, 112);
+
+    /* Cancelar a esquerda, neutro; apagar a direita, vermelho. Quem so quer
+     * fechar o painel acerta sem ler; quem vai apagar precisa mirar. */
+    lv_obj_t * btNo = lv_button_create(wd_confirm);
+    lv_obj_set_size(btNo, 160, TOUCH_MIN);
+    lv_obj_align(btNo, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_set_style_radius(btNo, 6, 0);
+    lv_obj_set_style_bg_color(btNo, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(btNo, COL_BORDER, 0);
+    lv_obj_set_style_border_width(btNo, 1, 0);
+    lb_confirmNo = lv_label_create(btNo);
+    lv_obj_set_style_text_font(lb_confirmNo, &lv_font_tt_20, 0);
+    lv_obj_center(lb_confirmNo);
+    lv_obj_add_event_cb(btNo, confirmCloseEvent, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t * btYes = lv_button_create(wd_confirm);
+    lv_obj_set_size(btYes, 200, TOUCH_MIN);
+    lv_obj_align(btYes, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_style_radius(btYes, 6, 0);
+    lv_obj_set_style_bg_color(btYes, COL_ALARM, 0);
+    lb_confirmYes = lv_label_create(btYes);
+    lv_obj_set_style_text_font(lb_confirmYes, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_confirmYes, COL_BG_APP, 0);
+    lv_obj_center(lb_confirmYes);
+    lv_obj_add_event_cb(btYes, deleteDoEvent, LV_EVENT_CLICKED, NULL);
+}
+
+lv_obj_t * examListRow(uint32_t i)      { return i < MAX_ROWS ? rowBtn[i] : NULL; }
+lv_obj_t * examListDeleteButton(void)   { return bt_delete; }
+lv_obj_t * examListConfirmPanel(void)   { return wd_confirm; }
+lv_obj_t * examListConfirmYes(void)     { return lb_confirmYes; }
+lv_obj_t * examListConfirmNo(void)      { return lb_confirmNo; }
+lv_obj_t * examListStatus(void)         { return lb_status; }
+uint32_t   examListRowCount(void)       { return rowCount; }
+uint32_t   examListRowId(uint32_t i)     { return i < rowCount ? rows[i].id : 0; }
 
 void examListInit(void)
 {
@@ -180,6 +344,21 @@ void examListInit(void)
     lv_obj_center(lb_export);
     lv_obj_add_event_cb(bt_export, exportEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Entre "Voltar" (24..184) e "Exportar" (536..776), encostado no exportar
+     * com 16 px de folga. So contorno, sem preenchimento. */
+    bt_delete = lv_button_create(wd_examListPage);
+    lv_obj_set_size(bt_delete, 200, TOUCH_MIN);
+    lv_obj_align(bt_delete, LV_ALIGN_BOTTOM_RIGHT, -280, -24);
+    lv_obj_set_style_radius(bt_delete, 6, 0);
+    lv_obj_set_style_bg_color(bt_delete, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(bt_delete, 1, 0);
+    lb_delete = lv_label_create(bt_delete);
+    lv_obj_set_style_text_font(lb_delete, &lv_font_tt_20, 0);
+    lv_obj_center(lb_delete);
+    lv_obj_add_event_cb(bt_delete, deleteAskEvent, LV_EVENT_CLICKED, NULL);
+
+    buildConfirmPanel();
+
     examListTranslateWidgets();
     refreshSelection();
 }
@@ -189,10 +368,22 @@ void examListTranslateWidgets(void)
     lv_label_set_text(lb_title,  TXT(STR_EXAMS_TITLE));
     lv_label_set_text(lb_back,   TXT(STR_BACK));
     lv_label_set_text(lb_export, TXT(STR_EXPORT_CSV));
+    lv_label_set_text(lb_delete, TXT(STR_DELETE));
+
+    lv_label_set_text(lb_confirmAsk,  TXT(STR_DELETE_ASK));
+    lv_label_set_text(lb_confirmWarn, TXT(STR_DELETE_WARN));
+    lv_label_set_text(lb_confirmNo,   TXT(STR_CANCEL));
+    lv_label_set_text(lb_confirmYes,  TXT(STR_DELETE));
 }
 
 void loadExamListScreen(void)
 {
+    /* Painel some ao reabrir: confirmacao pendente de uma visita anterior
+     * apareceria sobre outro exame selecionado. */
+    if(wd_confirm) lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+    if(wd_scrim)   lv_obj_add_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
+    confirmId = 0;
+
     rowCount = examStoreList(rows, MAX_ROWS);
     selected = -1;
 

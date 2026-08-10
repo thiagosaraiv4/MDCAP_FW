@@ -318,6 +318,21 @@ static const strLang_t str[STR_COUNT] = {
     [STR_SAVE_FAIL] = {"Falha ao salvar - nao saia desta tela",
                        "Save failed - do not leave this screen",
                        "Fallo al guardar - no salga de esta pantalla"},
+    [STR_DELETE]     = {"Apagar", "Delete", "Borrar"},
+    [STR_DELETE_ASK] = {"Apagar este exame?", "Delete this exam?",
+                        "Borrar este examen?"},
+    /* Diz que e irreversivel ANTES, nao depois. Nao ha lixeira nem desfazer:
+     * o arquivo sai da memoria e o exame do paciente vai junto. */
+    [STR_DELETE_WARN] = {"Nao ha como desfazer. O exame sai da memoria do aparelho.",
+                         "This cannot be undone. The exam leaves the device memory.",
+                         "No se puede deshacer. El examen sale de la memoria del equipo."},
+    [STR_DELETED]     = {"Exame apagado", "Exam deleted", "Examen borrado"},
+    [STR_DELETE_FAIL] = {"Falha ao apagar - o exame continua na memoria",
+                         "Delete failed - the exam is still in memory",
+                         "Fallo al borrar - el examen sigue en la memoria"},
+    [STR_DELETE_BUSY] = {"Exame em gravacao - finalize ou aborte antes",
+                         "Exam is recording - finish or abort it first",
+                         "Examen en grabacion - finalice o aborte antes"},
 };
 
 const char * TXT(strId_t id)

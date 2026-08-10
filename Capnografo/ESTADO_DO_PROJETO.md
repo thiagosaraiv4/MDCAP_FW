@@ -6,7 +6,7 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 101/101, `MDCAP_SHOTS` 16/16,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 117/117, `MDCAP_SHOTS` 17/17,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
 
 **Guardas silenciosas: varredura de 10/08/2026, fechada.** O `grep` por
@@ -27,9 +27,29 @@ duplicadas — literais em português dentro de `alarms.c` e as mesmas frases
 traduzidas em `i18n.c`, sem ninguém usar. As tabelas passaram a guardar
 `strId_t`. Nenhuma captura pegaria isso: captura não troca de idioma.
 
-Ainda aberto e relacionado: **`examStoreDelete()` está declarado e nunca é
-chamado** — não há como apagar exame pela interface. Somado ao primeiro item, a
-memória enche e o aparelho para de gravar.
+**Apagar exame, feito em 10/08/2026.** `examStoreDelete()` estava declarado e
+nunca era chamado. A tela de exames ganhou botão "Apagar" (só contorno, nunca a
+cor de ação principal) com painel de confirmação que **nomeia o exame** e diz
+que não há como desfazer.
+
+Duas coisas que o painel precisou e não eram óbvias:
+
+- **Véu por cima da página.** Sem ele o painel *parecia* modal: as linhas
+  continuavam clicáveis nas faixas ao lado dele, dava para abrir a confirmação
+  num exame, tocar noutro por trás e apagar o errado. **A captura mostrou isso**
+  — as linhas aparecendo dos dois lados do painel. Além do véu, o id do exame é
+  capturado na hora de perguntar, e é esse que se apaga.
+- **`examStoreDelete()` recusa o exame em gravação.** Apagá-lo arrancaria o
+  arquivo por baixo das escritas seguintes. A tela distingue as duas recusas,
+  porque pedem ações diferentes: em gravação resolve-se finalizando, falha de
+  memória não.
+
+**Limitação que apareceu ao testar, e continua aberta:** a listagem satura em
+`MAX_ROWS` 32 (e `examStoreList` em 64). Havia 76 exames no armazenamento do
+simulador e só 32 apareciam — **os 44 mais antigos são invisíveis e portanto
+impossíveis de apagar.** Como apagar existe justamente para liberar memória,
+isso derrota o propósito num aparelho que rode bastante. Precisa de paginação
+ou de uma ação "apagar os mais antigos". Não foi feito.
 
 **Duas correções de 09/08/2026, à tarde.** A primeira: o "Voltar" da calibração
 carregava a tela do cadastro mas deixava o estado em `EXAM_CALIBRATING`, então o
@@ -180,7 +200,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **101/101**, código 0 |
+| `MDCAP_NAVTEST` | **117/117**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
@@ -243,7 +263,7 @@ Medido depois:
 | **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.919 KB / 3.008** |
 | **Sobra** | 449 KB | **1.089 KB** |
 
-**212 KB de flash e 640 KB de SRAM.** Verificado: captura 16/16, navtest 101/101,
+**212 KB de flash e 640 KB de SRAM.** Verificado: captura 17/17, navtest 101/101,
 `check-arm` sem erros, e os ícones A8 continuam desenhando.
 
 ### O pool tem tamanho medido, não escolhido

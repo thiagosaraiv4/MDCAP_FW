@@ -29,6 +29,7 @@
 #include <alarms.h>
 #include <i18n.h>
 #include <examFlow.h>
+#include <examStore.h>
 #include <alarms.h>
 #include <audio.h>
 #include <sensors.h>
@@ -43,6 +44,7 @@ extern void simulateSensorsStart();
 extern void simulateExamRecording(const char * csvPath);
 extern void examStoreInstallSimBackend();
 extern void examStoreSimFailWrites(bool on);
+extern void examStoreSimFailRemove(bool on);
 
 static void loadCalVentilator(void)
 {
@@ -107,6 +109,18 @@ static void loadInfoDemo(void)
     lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
 }
 
+/* Confirmacao de apagar: estado que so existe depois de escolher exame e tocar
+ * "Apagar". Entra no tour pela regra que a tela de ajustes gerais ensinou —
+ * estado que nenhuma captura mostra e estado que ninguem revisa. */
+static void loadDeleteConfirmDemo(void)
+{
+    loadExamListScreen();
+    if(examListRowCount() > 0) {
+        lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+    }
+}
+
 static void loadAlarmDemo(void)
 {
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
@@ -140,6 +154,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"14-info",                    loadInfoDemo},
     {"15-cadastro-incompleto",     loadPatientIncompleteDemo},
     {"16-abertura",                loadSplashDemo},
+    {"17-apagar-confirmacao",      loadDeleteConfirmDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -687,6 +702,108 @@ static void runNavTest()
 
     alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
     alarmsTick(100);
+
+    /* --- apagar exame ---
+     *
+     * Destrutivo e irreversivel: o caminho inteiro precisa de teste, inclusive
+     * o cancelar. Um "Cancelar" que apaga do mesmo jeito e pior do que nao ter
+     * confirmacao nenhuma, porque ensina o operador a confiar nela. */
+    examFlowAbort();
+    examStoreSimFailWrites(false);
+
+    /* dois exames, para sobrar um depois de apagar */
+    for(int k = 0; k < 2; k++) {
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        examFlowTick(20000);
+        examFlowFinish();
+    }
+    loadExamListScreen();
+    uint32_t antes = examListRowCount();
+    navCheck("ha exames para apagar", antes >= 2);
+
+    /* sem selecao o botao esta desabilitado de verdade */
+    navCheck("apagar comeca desabilitado",
+             lv_obj_has_state(examListDeleteButton(), LV_STATE_DISABLED));
+
+    lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+    navCheck("selecionar libera o apagar",
+             !lv_obj_has_state(examListDeleteButton(), LV_STATE_DISABLED));
+
+    /* pedir abre a confirmacao e nao apaga nada ainda */
+    lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("apagar pede confirmacao",
+             !lv_obj_has_flag(examListConfirmPanel(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("pedir confirmacao ainda nao apaga", examListRowCount() == antes);
+
+    /* cancelar fecha e nao apaga */
+    lv_obj_send_event(lv_obj_get_parent(examListConfirmNo()), LV_EVENT_CLICKED, NULL);
+    navCheck("cancelar fecha a confirmacao",
+             lv_obj_has_flag(examListConfirmPanel(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("cancelar nao apaga", examListRowCount() == antes);
+
+    /* confirmar apaga de verdade */
+    lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+    uint32_t alvo = examListRowId(0);
+    lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+    /* Confere pelo ID, nao pela contagem: examStoreList satura em MAX_ROWS, e
+     * com mais exames guardados que isso a contagem nao muda ao apagar um.
+     * A primeira versao deste caso comparava contagens e falhou por esse
+     * motivo, apontando para um defeito que nao existia. */
+    bool sumiu = true;
+    for(uint32_t i = 0; i < examListRowCount(); i++)
+        if(examListRowId(i) == alvo) sumiu = false;
+    navCheck("confirmar apaga o exame", sumiu);
+    navCheck("confirmar fecha a confirmacao",
+             lv_obj_has_flag(examListConfirmPanel(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("apagar avisa que apagou",
+             QString(lv_label_get_text(examListStatus())) == QString(TXT(STR_DELETED)));
+
+    /* tocar noutra linha com a confirmacao aberta nao pode trocar o alvo */
+    if(examListRowCount() >= 2) {
+        lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+        uint32_t nomeado = examListRowId(0);
+        uint32_t vizinho = examListRowId(1);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        /* o toque que o veu deveria engolir */
+        lv_obj_send_event(examListRow(1), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+
+        bool nomeadoSumiu = true, vizinhoVivo = false;
+        for(uint32_t i = 0; i < examListRowCount(); i++) {
+            if(examListRowId(i) == nomeado) nomeadoSumiu = false;
+            if(examListRowId(i) == vizinho) vizinhoVivo  = true;
+        }
+        navCheck("apaga o exame que a confirmacao nomeia", nomeadoSumiu);
+        navCheck("nao apaga o vizinho tocado por tras do painel", vizinhoVivo);
+    }
+
+    /* falha de memoria nao pode ser calada */
+    uint32_t sobrou = examListRowCount();
+    if(sobrou > 0) {
+        lv_obj_send_event(examListRow(0), LV_EVENT_CLICKED, NULL);
+        uint32_t alvoFalha = examListRowId(0);
+        examStoreSimFailRemove(true);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+        bool aindaLa = false;
+        for(uint32_t i = 0; i < examListRowCount(); i++)
+            if(examListRowId(i) == alvoFalha) aindaLa = true;
+        navCheck("apagar que falha nao some com a linha", aindaLa);
+        navCheck("apagar que falha avisa",
+                 QString(lv_label_get_text(examListStatus())) == QString(TXT(STR_DELETE_FAIL)));
+        examStoreSimFailRemove(false);
+    }
+
+    /* exame em gravacao nao pode ser apagado por baixo das escritas */
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    examFlowTick(20000);
+    uint32_t emCurso = examStoreRecordingId();
+    navCheck("ha exame em gravacao", emCurso != 0);
+    navCheck("apagar o exame em gravacao e recusado", !examStoreDelete(emCurso));
+    examFlowAbort();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

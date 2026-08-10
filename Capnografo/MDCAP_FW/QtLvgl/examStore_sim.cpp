@@ -112,8 +112,13 @@ static uint32_t simList(uint32_t * ids, uint32_t max)
     return n;
 }
 
+static bool g_failRemove = false;
+
+void examStoreSimFailRemove(bool on) { g_failRemove = on; }
+
 static bool simRemove(uint32_t id)
 {
+    if(g_failRemove) return false;
     return QFile::remove(examPath(id));
 }
 

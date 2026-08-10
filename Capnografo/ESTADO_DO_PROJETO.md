@@ -477,8 +477,21 @@ windeployqt --release --compiler-runtime --no-translations \
             --no-system-d3d-compiler --no-opengl-sw MetabolixM1.exe
 ```
 
-Dá ~39 MB descompactado, 15 MB em ZIP. **O teste que importa é rodar com o Qt
-fora do PATH** — só assim se prova que está autocontido.
+Dá ~38 MB descompactado, 15,8 MB em ZIP. **O teste que importa é rodar com o
+Qt fora do PATH, a partir de uma extração limpa** — só assim se prova que está
+autocontido. Rodar da pasta de build não prova nada: ela acha as DLLs pelo PATH
+do desenvolvedor.
+
+Cuidado com uma armadilha ao verificar: rodar o `.exe` por baixo do `timeout` e
+do `env` do MSYS com o PATH mutilado dá código 1 e zero telas, e **isso não é
+defeito do programa** — são as ferramentas do MSYS que faltam. Chame o `.exe`
+direto e passe caminhos no formato do Windows (`C:/dev/...`), que ele não
+entende `/tmp`.
+
+**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.1.zip`, de 10/08/2026.**
+Verificado da cópia extraída, com o Qt fora do PATH: navtest 89/89, três
+capturas 16/16, nenhum `lv_assert.txt`. A 1.0.0 (09/08 14:39) continua em
+`C:\dev\` e é anterior às correções de hoje.
 
 O `LEIA-ME.txt` que acompanha o ZIP explica a navegação, o percurso completo, o
 que olhar com atenção, e avisa sobre o SmartScreen. Recomenda **pedir capturas

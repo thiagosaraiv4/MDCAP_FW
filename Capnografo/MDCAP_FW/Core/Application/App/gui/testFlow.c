@@ -11,6 +11,7 @@
 #include "testFlow.h"
 #include "calorimeter.h"
 #include "examFlow.h"
+#include "calHome.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -87,6 +88,8 @@ static lv_obj_t * lb_fSex;
 static lv_obj_t * lb_continue;
 static lv_obj_t * bt_calBack;
 static lv_obj_t * bt_continue;
+static lv_obj_t * bt_patientBack;
+static lv_obj_t * lb_patientBack;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
 
@@ -275,6 +278,26 @@ static bool flagMissing(void)
     return true;
 }
 
+static void patientBackEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+
+    /* O estado volta junto com a tela.
+     *
+     * Mesma licao do "Voltar" da calibracao, que carregava a tela do cadastro e
+     * deixava o estado em EXAM_CALIBRATING: o botao seguinte caia numa guarda e
+     * desistia calado. Sair do cadastro sem continuar significa que nao ha
+     * exame — o estado tem de dizer isso.
+     *
+     * A guarda por EXAM_SETUP nao e decorativa: examFlowAbort() com uma
+     * gravacao em curso DESCARTA o exame. Voltar de uma tela nunca pode jogar
+     * fora dado de paciente. */
+    if(examFlowState() == EXAM_SETUP) examFlowAbort();
+
+    if(guiCanGoBack()) guiBack();
+    else               loadCalHomeScreen();
+}
+
 static void continueEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -363,6 +386,16 @@ void patientSetupInit(void)
                              200, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lv_obj_add_event_cb(bt_continue, continueEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Nao vai no canto inferior esquerdo como nas outras telas: o dropdown de
+     * Sexo ocupa 24..364 em y=340..384, e o botao ali cairia por cima dele.
+     * Fica a esquerda do "Continuar", com 32 px de folga — perto o bastante
+     * para o par se ler junto, longe o bastante para nao trocar um pelo
+     * outro no toque. */
+    bt_patientBack = makeButton(wd_patientSetupPage, "Voltar", false,
+                                160, LV_ALIGN_BOTTOM_RIGHT, -256, -24);
+    lb_patientBack = lv_obj_get_child(bt_patientBack, 0);
+    lv_obj_add_event_cb(bt_patientBack, patientBackEvent, LV_EVENT_CLICKED, NULL);
+
     /* Teclado por ultimo, para ficar acima de tudo na ordem de desenho. */
     kb = lv_keyboard_create(wd_patientSetupPage);
     lv_obj_set_size(kb, 800, 232);
@@ -388,6 +421,7 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lb_fWeight, TXT(STR_WEIGHT));
     lv_label_set_text(lb_fHeight, TXT(STR_HEIGHT));
     lv_label_set_text(lb_fSex,    TXT(STR_SEX));
+    lv_label_set_text(lb_patientBack, TXT(STR_BACK));
 
     /* O dropdown de sexo se reescreve por inteiro: as tres opcoes sao uma
      * string so, separada por \n. */
@@ -638,6 +672,7 @@ void calibrationInit(void)
 
 lv_obj_t * patientContinueButton(void) { return bt_continue; }
 lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
+lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
 
 void patientSetFieldsForTest(const char * name, const char * dob,
                              uint16_t weightKg, uint16_t heightCm,

@@ -194,7 +194,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**133 verificações**: destinos de navegação, pilha de retorno, máquina de
+**138 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -210,7 +210,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 16/16, código 0 |
-| Teste de navegação e lógica | 133/133, código 0 |
+| Teste de navegação e lógica | 138/138, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -391,7 +391,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 133 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 138 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -408,7 +408,7 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 133 verificações
+supervisão do enlace de sensores e desenho das telas — 138 verificações
 automáticas e 16 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

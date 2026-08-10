@@ -608,6 +608,26 @@ static void runNavTest()
     mdcap.settings.general.idiom = PORTUGUESE;
     i18nRetranslateAll();
 
+    /* --- voltar do cadastro para a inicial ---
+     *
+     * A tela nao tinha saida: entrando pelo "Novo exame" so se saia
+     * continuando. */
+    examFlowEnterSetup();
+    navCheck("cadastro esta aberto", visiblePageIs("paciente"));
+    lv_obj_send_event(patientBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("voltar do cadastro vai para a inicial", visiblePageIs("inicial"));
+    navCheck("voltar do cadastro solta o estado EXAM_SETUP",
+             examFlowState() != EXAM_SETUP);
+
+    /* e voltar nao pode descartar exame em gravacao */
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    navCheck("gravando antes do teste", examFlowState() == EXAM_RECORDING);
+    lv_obj_send_event(patientBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("voltar do cadastro nao aborta exame em gravacao",
+             examFlowState() == EXAM_RECORDING);
+    examFlowAbort();
+
     /* --- voltar da calibracao para o cadastro ---
      *
      * O "Voltar" da calibracao carregava so a tela e deixava o estado em

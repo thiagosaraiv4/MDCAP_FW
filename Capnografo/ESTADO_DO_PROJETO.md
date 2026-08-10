@@ -6,8 +6,24 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 133/133, `MDCAP_SHOTS` 17/17,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 138/138, `MDCAP_SHOTS` 17/17,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
+
+**Botão "Voltar" no cadastro de paciente, 10/08/2026.** A tela não tinha
+saída: entrando pelo "Novo exame", só se saía continuando. Fica à esquerda do
+"Continuar" e não no canto inferior esquerdo como nas outras telas, porque o
+dropdown de Sexo ocupa 24..364 em y=340..384 e o botão cairia por cima.
+
+Solta o estado `EXAM_SETUP` junto com a tela — mesma lição do "Voltar" da
+calibração. **A guarda por `EXAM_SETUP` não é decorativa:** `examFlowAbort()`
+com gravação em curso descarta o exame, e voltar de uma tela nunca pode jogar
+fora dado de paciente. Há caso de teste para os dois.
+
+**Gap achado ao fazer isso, ainda aberto:** oito rótulos destas duas telas
+continuam literais em português — "Continuar", "Ventilador", "Espontaneo",
+"Modo de teste", a explicação dos modos, "Iniciar teste", o "Voltar" da
+calibração e a nota dos três sensores. A tradução passou por `testFlow.c` mas
+só pegou os rótulos dos campos. Nenhuma captura pega: captura não troca idioma.
 
 **Guardas silenciosas: varredura de 10/08/2026, fechada.** O `grep` por
 `if(state !=` acha só `examFlow.c` — ele procura a comparação, e a armadilha é
@@ -219,7 +235,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **133/133**, código 0 |
+| `MDCAP_NAVTEST` | **138/138**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 

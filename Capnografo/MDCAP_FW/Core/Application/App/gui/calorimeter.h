@@ -30,6 +30,8 @@ void loadCalorimeterScreen(void);
  * tambem cobre o callback estar registrado — falha que ja aconteceu neste
  * rodape e que nada mais detecta. */
 lv_obj_t * calorimeterRecordButton(void);
+/** Rotulo do cabecalho onde as mensagens passageiras aparecem. */
+lv_obj_t * calorimeterHeaderMsg(void);
 
 /** Botao "Info" do rodape e o painel que ele abre. Expostos para o teste
  *  disparar o evento real e conferir que o painel aparece — o botao ja passou

@@ -429,6 +429,20 @@ static void buildInfoPanel(void)
     lv_obj_add_event_cb(bt, infoCloseEvent, LV_EVENT_CLICKED, NULL);
 }
 
+#define MARKER_MSG_MS 2500
+/* Falha fica mais tempo que confirmacao: quem ve "marcador registrado" ja
+ * esperava, quem ve "falha ao salvar" precisa ler duas vezes. */
+#define FAIL_MSG_MS   5000
+
+/* Mensagem passageira no lugar do cronometro. Um so caminho para isso, senao
+ * cada chamador escolhe sua cor e seu tempo e a tela fica incoerente. */
+static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
+{
+    lv_label_set_text(lb_headerElapsed, TXT(id));
+    lv_obj_set_style_text_color(lb_headerElapsed, col, 0);
+    markerMsgMs = ms;
+}
+
 /* ----- acoes do rodape -----
  *
  * A tela nao decide nada sobre o exame: ela chama examFlow e volta a se
@@ -438,7 +452,19 @@ static void recordEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     if(examFlowState() == EXAM_RECORDING) {
-        examFlowFinish();
+        /* O retorno E lido. Zero quer dizer que a escrita do cabecalho falhou,
+         * e e nela que a contagem de amostras entra: sem ela o arquivo fica
+         * ilegivel. Antes o retorno era descartado e a tela navegava para a
+         * listagem do mesmo jeito — o operador procurava o exame que acabara
+         * de fazer, nao achava, e nao tinha como saber por que.
+         *
+         * Nao navega: o estado continua RECORDING, as amostras continuam
+         * entrando e o botao continua sendo "Salvar / Finalizar", entao da
+         * para tentar de novo quando a causa passar. */
+        if(examFlowFinish() == 0) {
+            headerMsg(STR_SAVE_FAIL, COL_ALARM, FAIL_MSG_MS);
+            return;
+        }
         /* Ao finalizar, leva direto a listagem: e o unico lugar de onde o
          * exame recem-salvo pode ser exportado.
          *
@@ -450,7 +476,9 @@ static void recordEvent(lv_event_t * e)
         loadExamListScreen();
         return;
     }
-    examFlowStartRecording();
+    /* Idem: falhar aqui deixava um botao morto. Aperta "Iniciar gravacao", a
+     * tela se redesenha identica, e nada diz que a memoria recusou. */
+    if(!examFlowStartRecording()) headerMsg(STR_REC_FAIL, COL_ALARM, FAIL_MSG_MS);
     calorimeterTranslateWidgets();
 }
 
@@ -476,8 +504,6 @@ static void abortEvent(lv_event_t * e)
     loadCalHomeScreen();
 }
 
-#define MARKER_MSG_MS 2500
-
 static void markerEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -487,17 +513,14 @@ static void markerEvent(lv_event_t * e)
         /* Diz tambem QUANDO entra. O marcador vai para a proxima amostra, nao
          * para o instante do toque, e sem essa frase o operador olha o CSV
          * logo depois, nao encontra a marca, e conclui que o botao falhou. */
-        lv_label_set_text(lb_headerElapsed, TXT(STR_MARKER_NEXT));
-        lv_obj_set_style_text_color(lb_headerElapsed, COL_ACCENT, 0);
+        headerMsg(STR_MARKER_NEXT, COL_ACCENT, MARKER_MSG_MS);
     }
     else {
         /* Fora da gravacao nao ha o que marcar. Antes o toque era engolido em
          * silencio, que e o mesmo que estar quebrado do ponto de vista de quem
          * aperta. */
-        lv_label_set_text(lb_headerElapsed, TXT(STR_MARKER_NEED_REC));
-        lv_obj_set_style_text_color(lb_headerElapsed, COL_WARN, 0);
+        headerMsg(STR_MARKER_NEED_REC, COL_WARN, MARKER_MSG_MS);
     }
-    markerMsgMs = MARKER_MSG_MS;
 }
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
@@ -1309,6 +1332,7 @@ const int32_t * calorimeterTrendData(calTrendId_t id)
     }
 }
 
+lv_obj_t * calorimeterHeaderMsg(void)   { return lb_headerElapsed; }
 lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;

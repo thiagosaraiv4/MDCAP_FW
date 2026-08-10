@@ -42,10 +42,22 @@ static bool simInit(void)
     return true;
 }
 
+/* Injecao de falha de escrita, so para teste.
+ *
+ * Sem isto os caminhos de erro do armazenamento nao tem como ser exercitados:
+ * eram tres retornos de falha que ninguem lia, e "ninguem le" so se prova
+ * fazendo a falha acontecer. Encher o disco de verdade nao serve como teste
+ * automatico. */
+static bool g_failWrites = false;
+
+void examStoreSimFailWrites(bool on) { g_failWrites = on; }
+
 /** Id sequencial a partir do maior existente: sobrevive a reinicios sem manter
  *  contador em lugar nenhum. */
 static uint32_t simCreate(void)
 {
+    if(g_failWrites) return 0;
+
     QDir d(examDir());
     uint32_t maxId = 0;
     for(const QString & f : d.entryList(QStringList() << "exame-*.bin", QDir::Files)) {
@@ -62,6 +74,8 @@ static uint32_t simCreate(void)
 
 static bool simWrite(uint32_t id, uint32_t offset, const void * data, uint32_t len)
 {
+    if(g_failWrites) return false;
+
     QFile file(examPath(id));
     /* ReadWrite e nao Append: o cabecalho e reescrito no fim do exame, quando a
      * contagem de amostras passa a ser conhecida. */

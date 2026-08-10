@@ -8,6 +8,7 @@
 #include "examStore.h"
 #include "gui/calorimeter.h"
 #include "gui/testFlow.h"
+#include "alarms.h"
 
 #include <time.h>
 
@@ -98,7 +99,13 @@ bool examFlowStartRecording(void)
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
 
-    if(!examStoreBegin((uint32_t)time(NULL), SAMPLE_INTERVAL_MS)) return false;
+    if(!examStoreBegin((uint32_t)time(NULL), SAMPLE_INTERVAL_MS)) {
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        return false;
+    }
+
+    /* So aqui a condicao se apaga: exame novo, arquivo novo. */
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
 
     state = EXAM_RECORDING;
     elapsedMs = 0;
@@ -132,7 +139,14 @@ uint32_t examFlowFinish(void)
 {
     if(state != EXAM_RECORDING) return 0;
 
-    if(!examStoreEnd()) return 0;
+    /* Falhar aqui e pior do que parece: e nesta escrita que o cabecalho recebe
+     * a contagem de amostras. Sem ela o arquivo fica com sampleCount = 0 e o
+     * exame inteiro se torna ilegivel, ainda que as amostras estejam la. O
+     * estado NAO passa para FINISHED — a tela precisa poder tentar de novo. */
+    if(!examStoreEnd()) {
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        return 0;
+    }
 
     examInfo_t info[1];
     lastExamId = (examStoreList(info, 1) > 0) ? info[0].id : 0;
@@ -180,5 +194,16 @@ void examFlowTick(uint32_t dtMs)
         markerCount++;
     }
 
-    examStoreAppend(&s);
+    /* Gravacao que falha VIRA ALARME, e nao um retorno descartado.
+     *
+     * Antes o retorno era ignorado: a amostra sumia, sampleCount nao andava, e
+     * a tela seguia com o cronometro correndo e os graficos desenhando. Dava
+     * exame de quarenta minutos que exportava tres amostras, descoberto no
+     * Excel, depois que o paciente ja tinha ido.
+     *
+     * A condicao FICA ligada ate a proxima gravacao comecar. Limpar na
+     * primeira escrita que voltasse a funcionar apagaria o aviso de um buraco
+     * que continua no arquivo — o operador precisa saber que aquele exame tem
+     * falha, mesmo que a memoria tenha voltado a aceitar. */
+    if(!examStoreAppend(&s)) alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
 }

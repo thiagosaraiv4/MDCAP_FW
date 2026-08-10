@@ -307,6 +307,17 @@ static const strLang_t str[STR_COUNT] = {
     [STR_AL_CALIB_EXPIRED] = {"Calibracao vencida - recalibre antes do exame",
                               "Calibration expired - recalibrate before the exam",
                               "Calibracion vencida - recalibre antes del examen"},
+    /* Diz o que fazer, nao so que falhou: quem esta a beira do leito precisa
+     * saber que os dados estao parando de ser gravados AGORA. */
+    [STR_AL_STORAGE_FAIL] = {"Falha ao gravar - dados do exame estao sendo perdidos",
+                             "Write failure - exam data is being lost",
+                             "Fallo de grabacion - se estan perdiendo datos del examen"},
+    [STR_REC_FAIL] = {"Nao foi possivel iniciar a gravacao",
+                      "Could not start recording",
+                      "No se pudo iniciar la grabacion"},
+    [STR_SAVE_FAIL] = {"Falha ao salvar - nao saia desta tela",
+                       "Save failed - do not leave this screen",
+                       "Fallo al guardar - no salga de esta pantalla"},
 };
 
 const char * TXT(strId_t id)

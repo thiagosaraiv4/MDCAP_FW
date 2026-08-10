@@ -112,7 +112,13 @@ bool examStoreEnd(void)
     curHeader.crc = headerCrc(&curHeader);
     bool ok = be->write(curId, 0, &curHeader, sizeof(curHeader));
 
-    recording = false;
+    /* So encerra se de fato gravou. Antes zerava sempre, e ai a segunda
+     * tentativa caia no if(!recording) acima e devolvia false para sempre:
+     * quem falhasse ao salvar nao tinha como tentar de novo, e o exame ficava
+     * com sampleCount = 0 no arquivo, ilegivel. Continuando "gravando", as
+     * amostras seguem sendo acrescentadas e o operador pode repetir o
+     * Finalizar quando a causa passar. */
+    if(ok) recording = false;
     return ok;
 }
 

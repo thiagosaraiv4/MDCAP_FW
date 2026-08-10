@@ -6,6 +6,7 @@
 #include "app.h"
 #include "alarms.h"
 #include "audio.h"
+#include "i18n.h"
 
 /* ---------------------------------------------------------------------------
  * Tabela de condicoes fisiologicas
@@ -19,42 +20,47 @@
  * pela planilha de ERU quando ela chegar. Esta tabela diz o que e grave; a
  * configuracao diz onde a fronteira fica.
  * ------------------------------------------------------------------------- */
+/* As mensagens sao IDS da tabela de traducao, nao literais.
+ *
+ * Antes eram literais em portugues aqui dentro — e as MESMAS frases ja
+ * existiam traduzidas em i18n.c, sem ninguem usar. A faixa de alarme da barra
+ * de status ficava em portugues com a interface em ingles ou espanhol. Duas
+ * copias do mesmo texto e uma so em uso e o jeito mais confiavel de manter uma
+ * delas errada. */
 typedef struct {
     sensor_t        var;
     alarmPriority_t prio;
-    const char *    lowMsg;
-    const char *    highMsg;
+    strId_t         lowMsg;
+    strId_t         highMsg;
 } physRule_t;
 
 static const physRule_t physRule[] = {
-    { FiO2,  ALARM_PRIO_HIGH,   "FiO2 baixa - verifique a fonte de O2",
-                                "FiO2 alta - verifique a mistura"          },
-    { VO2,   ALARM_PRIO_MEDIUM, "VO2 abaixo da faixa",
-                                "VO2 acima da faixa"                        },
-    { VCO2,  ALARM_PRIO_MEDIUM, "VCO2 abaixo da faixa",
-                                "VCO2 acima da faixa"                       },
-    { REE,   ALARM_PRIO_MEDIUM, "Gasto energetico abaixo da faixa",
-                                "Gasto energetico acima da faixa"           },
-    { RQ,    ALARM_PRIO_MEDIUM, "RQ baixo - avalie jejum ou vazamento",
-                                "RQ alto - avalie hiperalimentacao"         },
-    { FR,    ALARM_PRIO_MEDIUM, "Frequencia respiratoria baixa",
-                                "Frequencia respiratoria alta"              },
+    { FiO2,  ALARM_PRIO_HIGH,   STR_AL_FIO2_LOW, STR_AL_FIO2_HIGH },
+    { VO2,   ALARM_PRIO_MEDIUM, STR_AL_VO2_LOW,  STR_AL_VO2_HIGH  },
+    { VCO2,  ALARM_PRIO_MEDIUM, STR_AL_VCO2_LOW, STR_AL_VCO2_HIGH },
+    { REE,   ALARM_PRIO_MEDIUM, STR_AL_REE_LOW,  STR_AL_REE_HIGH  },
+    { RQ,    ALARM_PRIO_MEDIUM, STR_AL_RQ_LOW,   STR_AL_RQ_HIGH   },
+    { FR,    ALARM_PRIO_MEDIUM, STR_AL_FR_LOW,   STR_AL_FR_HIGH   },
 };
 #define PHYS_RULE_N (sizeof(physRule) / sizeof(physRule[0]))
 
 /* Condicoes tecnicas: prioridade fixa e mensagem fixa. */
 static const struct {
     alarmPriority_t prio;
-    const char *    msg;
+    strId_t         msg;
 } techRule[ALARM_TECH_COUNT] = {
-    [ALARM_TECH_SENSOR_LINK]   = { ALARM_PRIO_HIGH,
-        "Sem comunicacao com os sensores - verifique o cabo" },
-    [ALARM_TECH_SENSOR_FAIL]   = { ALARM_PRIO_HIGH,
-        "Falha no sensor - exame nao pode continuar" },
-    [ALARM_TECH_SIGNAL_BAD]    = { ALARM_PRIO_MEDIUM,
-        "Sinal comprometido - verifique as conexoes" },
-    [ALARM_TECH_CALIB_EXPIRED] = { ALARM_PRIO_LOW,
-        "Calibracao vencida - recalibre antes do exame" },
+    [ALARM_TECH_SENSOR_LINK]   = { ALARM_PRIO_HIGH,   STR_AL_SENSOR_LINK },
+    [ALARM_TECH_SENSOR_FAIL]   = { ALARM_PRIO_HIGH,   STR_AL_SENSOR_FAIL },
+    [ALARM_TECH_SIGNAL_BAD]    = { ALARM_PRIO_MEDIUM, STR_AL_SIGNAL_BAD },
+    [ALARM_TECH_CALIB_EXPIRED] = { ALARM_PRIO_LOW,    STR_AL_CALIB_EXPIRED },
+    /* MEDIA e nao ALTA, ainda que perder exame doa.
+     *
+     * A prioridade da norma mede consequencia do ATRASO em responder, e o
+     * paciente nao corre risco aqui: quem corre e o dado. Media pede resposta
+     * pronta, que e o certo — cada minuto sem responder e mais amostra
+     * perdida. A atribuicao definitiva pertence a analise de risco, nao a
+     * este arquivo; mudar e uma linha. */
+    [ALARM_TECH_STORAGE_FAIL]  = { ALARM_PRIO_MEDIUM, STR_AL_STORAGE_FAIL },
 };
 
 /* Valores de partida. Mesmas variaveis do physRule, pela mesma razao: oferecer
@@ -100,7 +106,8 @@ void alarmsApplySuggestions(bool enable)
 static bool techActive[ALARM_TECH_COUNT];
 
 static alarmPriority_t topPrio;
-static const char *    topMsg;
+static strId_t         topMsg;
+static bool            topMsgValid;
 static uint32_t        activeCount;
 
 static uint32_t silenceLeftMs;
@@ -186,7 +193,8 @@ void alarmsInit(void)
 {
     for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) techActive[i] = false;
     topPrio       = ALARM_PRIO_NONE;
-    topMsg        = NULL;
+    topMsg        = STR_COUNT;
+    topMsgValid   = false;
     activeCount   = 0;
     silenceLeftMs = 0;
     flashAccMs    = 0;
@@ -221,14 +229,17 @@ static float readVar(sensor_t v)
 /** Percorre tecnicas e fisiologicas e guarda a mais grave. */
 static void evaluate(void)
 {
-    alarmPriority_t best = ALARM_PRIO_NONE;
-    const char *    msg  = NULL;
-    uint32_t        n    = 0;
+    alarmPriority_t best  = ALARM_PRIO_NONE;
+    strId_t         msg   = STR_COUNT;
+    bool            valid = false;
+    uint32_t        n     = 0;
 
     for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) {
         if(!techActive[i]) continue;
         n++;
-        if(techRule[i].prio > best) { best = techRule[i].prio; msg = techRule[i].msg; }
+        if(techRule[i].prio > best) {
+            best = techRule[i].prio; msg = techRule[i].msg; valid = true;
+        }
     }
 
     for(uint32_t i = 0; i < PHYS_RULE_N; i++) {
@@ -238,12 +249,12 @@ static void evaluate(void)
         if(mdcap.settings.Alarms[r->var].minEnable &&
            v < (float)mdcap.settings.Alarms[r->var].min) {
             n++;
-            if(r->prio > best) { best = r->prio; msg = r->lowMsg; }
+            if(r->prio > best) { best = r->prio; msg = r->lowMsg; valid = true; }
         }
         if(mdcap.settings.Alarms[r->var].maxEnable &&
            v > (float)mdcap.settings.Alarms[r->var].max) {
             n++;
-            if(r->prio > best) { best = r->prio; msg = r->highMsg; }
+            if(r->prio > best) { best = r->prio; msg = r->highMsg; valid = true; }
         }
     }
 
@@ -256,6 +267,7 @@ static void evaluate(void)
 
     topPrio     = best;
     topMsg      = msg;
+    topMsgValid = valid;
     activeCount = n;
 }
 
@@ -324,7 +336,7 @@ void alarmsSilence(void)
 }
 
 alarmPriority_t alarmsHighest(void)        { return topPrio; }
-const char *    alarmsTopMessage(void)     { return topMsg; }
+const char *    alarmsTopMessage(void)     { return topMsgValid ? TXT(topMsg) : NULL; }
 uint32_t        alarmsActiveCount(void)    { return activeCount; }
 bool            alarmsAudioPaused(void)    { return silenceLeftMs > 0; }
 uint32_t        alarmsSilenceRemainingMs(void) { return silenceLeftMs; }

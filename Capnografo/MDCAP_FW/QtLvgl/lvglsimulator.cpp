@@ -42,6 +42,7 @@
 extern void simulateSensorsStart();
 extern void simulateExamRecording(const char * csvPath);
 extern void examStoreInstallSimBackend();
+extern void examStoreSimFailWrites(bool on);
 
 static void loadCalVentilator(void)
 {
@@ -609,6 +610,83 @@ static void runNavTest()
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
     navCheck("continuar volta a funcionar depois de voltar",
              visiblePageIs("calibracao"));
+
+    /* --- falha de armazenamento: os tres retornos que ninguem lia ---
+     *
+     * Cada caso aqui foi visto falhar antes de a correcao existir. Teste que
+     * nunca se viu falhar nao e evidencia de nada. */
+    examFlowAbort();
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    examFlowEnterMonitoring();
+
+    examStoreSimFailWrites(true);
+
+    /* 1. nem comeca: o botao nao pode ficar mudo */
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("gravacao que falha nao entra em RECORDING",
+             examFlowState() != EXAM_RECORDING);
+    navCheck("gravacao que falha avisa na tela",
+             QString(lv_label_get_text(calorimeterHeaderMsg())) == QString(TXT(STR_REC_FAIL)));
+    alarmsTick(100);
+    navCheck("gravacao que falha levanta alarme tecnico",
+             alarmsHighest() != ALARM_PRIO_NONE);
+
+    /* 2. amostra perdida no meio do exame */
+    examStoreSimFailWrites(false);
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("gravacao comeca quando a memoria aceita",
+             examFlowState() == EXAM_RECORDING);
+    alarmsTick(100);
+    navCheck("sem falha, sem alarme de memoria", alarmsHighest() == ALARM_PRIO_NONE);
+
+    examStoreSimFailWrites(true);
+    examFlowTick(20000);      /* forca duas amostras */
+    alarmsTick(100);
+    navCheck("amostra perdida levanta alarme tecnico",
+             alarmsHighest() != ALARM_PRIO_NONE);
+
+    /* 3. salvar que falha nao pode navegar como se tivesse salvo */
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("salvar que falha nao sai da monitoracao", visiblePageIs("calorimetro"));
+    navCheck("salvar que falha avisa na tela",
+             QString(lv_label_get_text(calorimeterHeaderMsg())) == QString(TXT(STR_SAVE_FAIL)));
+    navCheck("salvar que falha mantem RECORDING para poder repetir",
+             examFlowState() == EXAM_RECORDING);
+
+    /* 4. e repetir funciona quando a causa passa */
+    examStoreSimFailWrites(false);
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("repetir o salvar funciona depois que a memoria volta",
+             examFlowState() == EXAM_FINISHED);
+
+    examStoreSimFailWrites(false);
+    examFlowAbort();
+
+    /* --- a faixa de alarme traduz? ---
+     *
+     * As mensagens moravam como literais em portugues dentro de alarms.c,
+     * enquanto as MESMAS frases ja estavam traduzidas em i18n.c sem ninguem
+     * usar. Com a interface em ingles, a barra de status continuava em
+     * portugues — e nenhuma captura pegava, porque captura nao troca idioma. */
+    {
+        systemLang_t before = IDIOM;
+
+        IDIOM = ENGLISH;
+        alarmsTick(100);
+        navCheck("faixa de alarme traduz para ingles",
+                 QString(alarmsTopMessage()) == QString("Write failure - exam data is being lost"));
+
+        IDIOM = PORTUGUESE;
+        alarmsTick(100);
+        navCheck("faixa de alarme volta ao portugues",
+                 QString(alarmsTopMessage()).startsWith("Falha ao gravar"));
+
+        IDIOM = before;
+    }
+
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    alarmsTick(100);
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

@@ -6,8 +6,30 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 89/89, `MDCAP_SHOTS` 16/16,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 101/101, `MDCAP_SHOTS` 16/16,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
+
+**Guardas silenciosas: varredura de 10/08/2026, fechada.** O `grep` por
+`if(state !=` acha só `examFlow.c` — ele procura a comparação, e a armadilha é
+outra: **caminho de falha que um botão alcança e ninguém informa.** Procurando
+por essa forma, apareceram quatro, todas em gravar/salvar exame, todas
+corrigidas:
+
+| Onde | Era | Virou |
+|---|---|---|
+| `examFlow.c` `examStoreAppend` | retorno descartado; amostra sumia calada | alarme técnico `ALARM_TECH_STORAGE_FAIL` |
+| `calorimeter.c` `examFlowFinish` | navegava para a lista mesmo falhando | mensagem e fica na tela, dá para repetir |
+| `calorimeter.c` `examFlowStartRecording` | botão mudo | mensagem `STR_REC_FAIL` |
+| `examStore.c` `examStoreEnd` | zerava `recording` mesmo falhando, repetir era impossível | só encerra se gravou |
+
+Achado de passagem: **a faixa de alarme nunca traduziu.** As frases estavam
+duplicadas — literais em português dentro de `alarms.c` e as mesmas frases
+traduzidas em `i18n.c`, sem ninguém usar. As tabelas passaram a guardar
+`strId_t`. Nenhuma captura pegaria isso: captura não troca de idioma.
+
+Ainda aberto e relacionado: **`examStoreDelete()` está declarado e nunca é
+chamado** — não há como apagar exame pela interface. Somado ao primeiro item, a
+memória enche e o aparelho para de gravar.
 
 **Duas correções de 09/08/2026, à tarde.** A primeira: o "Voltar" da calibração
 carregava a tela do cadastro mas deixava o estado em `EXAM_CALIBRATING`, então o
@@ -158,7 +180,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **89/89**, código 0 |
+| `MDCAP_NAVTEST` | **101/101**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
@@ -221,7 +243,7 @@ Medido depois:
 | **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.919 KB / 3.008** |
 | **Sobra** | 449 KB | **1.089 KB** |
 
-**212 KB de flash e 640 KB de SRAM.** Verificado: captura 16/16, navtest 89/89,
+**212 KB de flash e 640 KB de SRAM.** Verificado: captura 16/16, navtest 101/101,
 `check-arm` sem erros, e os ícones A8 continuam desenhando.
 
 ### O pool tem tamanho medido, não escolhido
@@ -489,7 +511,7 @@ direto e passe caminhos no formato do Windows (`C:/dev/...`), que ele não
 entende `/tmp`.
 
 **Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.1.zip`, de 10/08/2026.**
-Verificado da cópia extraída, com o Qt fora do PATH: navtest 89/89, três
+Verificado da cópia extraída, com o Qt fora do PATH: navtest 101/101, três
 capturas 16/16, nenhum `lv_assert.txt`. A 1.0.0 (09/08 14:39) continua em
 `C:\dev\` e é anterior às correções de hoje.
 

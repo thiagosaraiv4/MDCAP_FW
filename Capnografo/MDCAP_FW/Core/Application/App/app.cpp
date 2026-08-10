@@ -72,7 +72,11 @@ static void alarmTask(lv_timer_t * timer)
      * a hora e a informacao menos util da barra. */
     lv_obj_add_flag(ic_dateTime, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
-    lv_label_set_text(lb_alarm, alarmsTopMessage());
+    /* Nunca NULL para o rotulo: lv_label_set_text(NULL) cai em LV_ASSERT, que
+     * no MCU e while(1). Aqui p != NONE garante que ha mensagem, mas a garantia
+     * mora noutro arquivo — e travar sem log por causa disso ja aconteceu. */
+    const char * am = alarmsTopMessage();
+    lv_label_set_text(lb_alarm, am ? am : "");
 
     lv_color_t c = (p == ALARM_PRIO_HIGH)   ? COL_ALARM
                  : (p == ALARM_PRIO_MEDIUM) ? COL_WARN

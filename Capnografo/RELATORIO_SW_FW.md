@@ -120,13 +120,52 @@ chama `calibrationSetStatus()` é o driver e o temporizador sai.
 
 **SW04.** Dois modos (ventilador e espontâneo), duas tendências com eixos
 independentes, oito células de valor, arcos de variabilidade com critério de
-estado estacionário (coeficiente de variação < 10 % em 5 min) e barra de composição de
-substratos por RQ não-proteico. Mais duas telas de gráfico ampliado, com
-arraste lateral e marcador por ponto.
+estado estacionário (coeficiente de variação < 10 % em 5 min) e barra de
+composição de substratos por RQ não-proteico.
 
-**SW06.** Lista de exames com exportação, e tela de serviço com diagnóstico do
-enlace em tempo real, identificação, teste do alto-falante e restauração de
-fábrica com confirmação. **Só aparecem campos com valor real**: número de série
+**Quatro telas de gráfico ampliado**, com arraste lateral e marcador por ponto:
+
+| Gráfico | Observação |
+|---|---|
+| VO2 / VCO2 | eixo comum, mL/min |
+| RQ / EE | dois eixos, RQ à esquerda e kcal/dia à direita |
+| FiO2 com a linha dos 60 % | a linha é uma segunda série presa em 60, escalada e recortada pelo próprio gráfico |
+| Energia acumulada (kcal do exame) | eixo cresce em degraus e nunca desce |
+
+A linha dos 60 % **não é limite de alarme**: é a fronteira acima da qual a
+calorimetria indireta perde confiabilidade, porque a transformação de Haldane
+amplifica o erro quando a fração de O2 é alta. Aparece no gráfico porque é uma
+decisão sobre a validade da medida, não sobre o paciente.
+
+A energia acumulada só corre com exame em gravação e zera a cada exame novo. A
+série **decima** em vez de rolar: acumulado só faz sentido cobrindo o exame
+inteiro, e uma janela deslizante deixaria o começo fora da tela. Enchendo os 60
+pontos, mantém um ponto sim outro não e dobra o passo.
+
+**Janela das tendências: 10 minutos** — 60 pontos a cada 10 s. O passo é o mesmo
+`SAMPLE_INTERVAL_MS` com que o exame é gravado, de modo que a curva na tela e as
+linhas do CSV se referem ao mesmo instante. Empilha o valor instantâneo, não a
+média do intervalo, pela mesma razão: média na tela com instantâneo no arquivo
+faria a tela e o exame discordarem.
+
+**SW06.** Lista de exames com exportação, **exclusão e paginação**, e tela de
+serviço com diagnóstico do enlace em tempo real, identificação, teste do
+alto-falante e restauração de fábrica com confirmação.
+
+A exclusão pede confirmação num painel que **nomeia o exame** — a lista rola, e
+quem confirma pode já não estar vendo a linha que escolheu. O painel escurece a
+página inteira e absorve o toque; sem isso as linhas continuavam alcançáveis nas
+faixas ao lado dele, e era possível abrir a confirmação num exame, tocar noutro
+por trás e apagar o errado. O identificador do exame é fixado no momento de
+perguntar, e é esse que se apaga. **Exame em gravação não pode ser apagado**:
+arrancaria o arquivo por baixo das escritas seguintes.
+
+A paginação existe por consequência da exclusão. A listagem mostrava no máximo
+32 exames e o armazenamento devolvia no máximo 64 a partir do mais recente: com
+mais que isso guardado, os mais antigos eram invisíveis — e, havendo botão de
+apagar, **memória que não havia como liberar**. O armazenamento passou a aceitar
+deslocamento (`list(ids, max, skip)`) e a informar o total, e a tela mostra a
+faixa corrente, `1-32 de 64`, em vez do número da página. **Só aparecem campos com valor real**: número de série
 e versão de hardware entram quando a placa existir, porque campo de
 identificação errado numa tela de serviço é pior que campo ausente — alguém o
 transcreve para um laudo.
@@ -167,13 +206,34 @@ também o alto que surgisse nos dois minutos seguintes. Sinalizador na barra de
 status, único elemento que a navegação nunca esconde. Limites configuráveis por
 variável em tela própria.
 
+**Falha de gravação é condição técnica de alarme.** Escrita recusada durante um
+exame levanta `ALARM_TECH_STORAGE_FAIL`, que a barra de status mostra em
+qualquer tela, e a condição permanece até a gravação seguinte começar — limpá-la
+na primeira escrita bem-sucedida apagaria o aviso de um buraco que continua no
+arquivo. Prioridade **média**: a norma gradua pela consequência do atraso em
+responder, e o risco aqui é sobre o dado, não sobre o paciente. **A atribuição
+definitiva pertence à análise de risco.**
+
 **FW04.** Formato binário versionado, com número mágico, versão de formato e
 travas de layout em tempo de compilação (cabeçalho 104 B, amostra 44 B). A trava
 existe porque alterar um campo sem alterar a versão tornaria ilegíveis os exames
 já gravados, sem erro visível.
 
+Toda falha de escrita é reportada. Encerrar um exame reescreve o cabeçalho com a
+contagem de amostras; falhando essa escrita, o arquivo ficaria com contagem zero
+e ilegível, então o encerramento **não** é dado por concluído e a tela permite
+repetir quando a causa passar.
+
 **FW05.** CSV em pt-BR: separador `;`, vírgula decimal, CRLF e oito linhas de
 metadados antes da tabela. Verificado ponta a ponta e conferido em editor.
+
+**FW06.** A camada de entrada está fechada por trás de um backend com três
+funções (`init`, `poll`, `deinit`); o driver do MAG4 implementa essas três e
+nada acima disso muda. A camada é dona única de `mdcap.sensorData`, deriva RQ e
+REE num lugar só, vigia o enlace por tempo de silêncio e conta quadro perdido
+por descontinuidade de sequencial. Falta o parser RS-232, que depende do
+protocolo do fabricante. **Duas decisões precisam ser tomadas antes do primeiro
+ensaio com hardware** — estão em 7.3.
 
 **FW07.** Máquina de seis estados (`IDLE`, `SETUP`, `CALIBRATING`, `READY`,
 `RECORDING`, `FINISHED`), amostragem a cada 10 s, marcador de evento, e as
@@ -189,7 +249,7 @@ amostra.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 16 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 19 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
@@ -209,7 +269,7 @@ binário em silêncio.
 
 | Instrumento | Resultado |
 |---|---|
-| Captura de telas | 16/16, código 0 |
+| Captura de telas | 19/19, código 0 |
 | Teste de navegação e lógica | 162/162, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
@@ -246,15 +306,40 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 11 | Confirmação do marcador sobrescrita em 500 ms | Botão indistinguível de quebrado |
 | 12 | Estado estacionário aceito com 2 amostras | **CSV declarava exame estável no segundo zero** |
 | 13 | Cadastro aceitava data inválida e antropometria zerada | CSV gravava `11111` como nascimento e `0` como peso |
+| 14 | Retorno de tela sem devolver o estado | "Continuar" caía numa guarda e desistia calado; **operador preso apertando botão morto** |
+| 15 | Pool gráfico dimensionado sem medida | Travamento intermitente, um núcleo a 100 %, tela diferente a cada vez |
+| 16 | Amostra recusada pela memória era descartada em silêncio | **Exame de quarenta minutos podia exportar três amostras**, descoberto só na planilha |
+| 17 | Falha ao encerrar exame navegava como se tivesse salvo | Operador procurava na lista o exame que acabara de fazer |
+| 18 | Falha ao iniciar gravação não avisava | Botão indistinguível de quebrado |
+| 19 | Encerramento falho marcava o exame como fechado | Repetir era impossível; arquivo ficava ilegível |
+| 20 | Painel de confirmação não bloqueava o que estava atrás | Era possível confirmar a exclusão de um exame e **apagar outro** |
+| 21 | Série copiada sem o índice de início do anel | Gráficos ampliados desenhavam a curva **rotacionada** desde que foram criados |
+| 22 | Faixa de alarme fora da tabela de tradução | Mensagem em português com a interface em inglês ou espanhol |
+| 23 | Legenda de tempo divergente da cadência real | Eixo do tempo indicava 10 min sobre 30 s de dados |
 
-**Distribuição.** Os defeitos 1, 2, 3, 4 e 10 são de **integração** — o
-componente funcionava isolado e falhava ligado ao resto. Nenhum deles é
-detectável por compilação. Foi essa constatação que motivou construir o teste de
-navegação, que hoje cobre todos.
+**Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
+componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
+compilação. Foi essa constatação que motivou construir o teste de navegação, que
+hoje cobre todos.
 
-Os defeitos 5, 6, 7 e 8 são de **coerência entre o que a tela mostra e o que o
-sistema faz**. São os mais perigosos num equipamento médico, porque a tela
-continua bonita e plausível enquanto informa errado.
+Os defeitos 5, 6, 7, 8, 21 e 23 são de **coerência entre o que a tela mostra e o
+que o sistema faz**. São os mais perigosos num equipamento médico, porque a tela
+continua bonita e plausível enquanto informa errado. O 21 é o exemplo extremo: a
+curva rotacionada de um sinal suave ainda parece uma curva plausível, e passou
+por várias revisões visuais sem ser notada — apareceu quando um teste foi ler o
+último ponto da série e não o encontrou no fim do vetor.
+
+Os defeitos 16 a 19 formam uma família: **retorno de falha descartado**. Todos
+no caminho de gravar e salvar exame, todos silenciosos, e todos com a mesma
+consequência de fundo — o equipamento perdia dado de exame sem dizer nada. Foram
+encontrados por varredura deliberada depois que o 14 mostrou o padrão, e não por
+sintoma relatado.
+
+**Sobre o 15**, que é de método e não de código: o pool havia sido reduzido com
+base numa única execução bem-sucedida da suíte de captura. A falha era
+intermitente, e uma amostra não a distingue de ausência de falha. O tamanho
+atual vem de medição — a captura passou a gravar o uso de memória tela a tela — e
+foi confirmado por oito execuções consecutivas.
 
 ---
 
@@ -344,6 +429,33 @@ está junto dos sensores.
 **Esta é a pendência de maior impacto do projeto** e convém resolvê-la por
 definição escrita antes do início da integração.
 
+### 7.3 Decisões de integração a tomar antes do primeiro ensaio
+
+São duas, ambas na fronteira entre a camada de sensores e o futuro driver, e
+ambas produzem sintoma enganoso se ficarem como estão.
+
+**A contagem de quadros perdidos vai acusar perda onde não houve.** A camada
+consulta o backend uma vez por ciclo. Se o MAG4 publicar mais rápido que isso, o
+backend entrega o quadro mais recente, o sequencial salta, e o salto é
+contabilizado como perda. **Nada se perdeu no enlace — o descarte é nosso.** A
+tela de serviço existe para que o técnico decida sobre o cabo a partir desse
+número, então ele não pode confundir descarte deliberado com falha física. As
+saídas são enfileirar no backend e entregar quadro a quadro, ou distinguir os
+dois casos na contagem. **A escolha depende da taxa de publicação do MAG4**, que
+ainda não é conhecida.
+
+**Nenhuma camada valida integridade de quadro.** A estrutura de leitura carrega
+sequencial e sinalizador de falha do próprio sensor, mas quadro corrompido em
+trânsito é aceito se o backend o devolver como válido. A verificação de CRC ou
+soma tem de ficar no backend, **antes** de devolver o quadro — a aplicação não
+tem como distinguir um valor corrompido de um valor real implausível, e trataria
+o primeiro como condição clínica.
+
+Some-se a estas a definição de **unidades e condições de referência**: VO2 e
+VCO2 em STPD e ventilação em BTPS é a convenção da calorimetria indireta. Se o
+MAG4 entregar em outra condição, a conversão é do backend, e precisa estar
+escrita antes de alguém comparar medidas com equipamento de referência.
+
 ---
 
 ## 8. Conformidade normativa
@@ -414,8 +526,13 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 162 verificações
-automáticas e 16 capturas, todas passando.
+supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
+das telas — **162 verificações automáticas e 19 capturas**, todas passando.
+
+Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
+Sem isso não há como distinguir um teste que protege de um teste que apenas
+acompanha: durante esta fase, cinco casos deram resultado favorável sem
+exercitar o que pretendiam, e foram refeitos.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em
@@ -423,4 +540,4 @@ pendrive e integração com o MAG4 só podem ser medidos sobre a placa.
 
 ---
 
-*Documento gerado a partir do repositório `MDCAP_FW` em 09/08/2026.*
+*Documento gerado a partir do repositório `MDCAP_FW` em 10/08/2026.*

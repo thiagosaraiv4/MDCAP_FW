@@ -13,6 +13,7 @@
 #include "calService.h"
 #include "calAlarms.h"
 #include "i18n.h"
+#include "calCalib.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -29,6 +30,7 @@ static lv_obj_t * lb_secDate;
 static lv_obj_t * lb_btDate;
 static lv_obj_t * lb_btAlarms;
 static lv_obj_t * lb_btSvc;
+static lv_obj_t * lb_btCal;
 static lv_obj_t * lb_back;
 static lv_obj_t * lb_bright;
 static lv_obj_t * lb_volume;
@@ -115,6 +117,12 @@ static void alarmsEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     loadCalAlarmsScreen();
+}
+
+static void calibEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalCalibScreen();
 }
 
 static void serviceEvent(lv_event_t * e)
@@ -238,6 +246,21 @@ void calSettingsInit(void)
     lv_obj_center(lb_btSvc);
     lv_obj_add_event_cb(bt_svc, serviceEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Calibracao entra aqui pela mesma razao de Servico: quem revisa fator de
+     * calibracao e o tecnico. Fica acima do Servico, porque calibracao e
+     * rotina periodica e diagnostico e excecao. */
+    lv_obj_t * bt_cal = lv_button_create(wd_calSettingsPage);
+    lv_obj_set_size(bt_cal, 300, TOUCH_MIN);
+    lv_obj_set_pos(bt_cal, 420, 274);
+    lv_obj_set_style_radius(bt_cal, 6, 0);
+    lv_obj_set_style_bg_color(bt_cal, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_cal, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_cal, 1, 0);
+    lb_btCal = lv_label_create(bt_cal);
+    lv_obj_set_style_text_font(lb_btCal, &lv_font_tt_20, 0);
+    lv_obj_center(lb_btCal);
+    lv_obj_add_event_cb(bt_cal, calibEvent, LV_EVENT_CLICKED, NULL);
+
     lv_obj_t * bt_back = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_back, 160, TOUCH_MIN);
     lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -24);
@@ -256,6 +279,7 @@ void calSettingsInit(void)
 
 void calSettingsTranslateWidgets(void)
 {
+    lv_label_set_text(lb_btCal, TXT(STR_CAL_BTN));
     lv_label_set_text(lb_title,     TXT(STR_SETTINGS_TITLE));
     lv_label_set_text(lb_secSample, TXT(STR_SAMPLE_INTERVAL));
     lv_label_set_text(lb_hint,      TXT(STR_SAMPLE_HINT));

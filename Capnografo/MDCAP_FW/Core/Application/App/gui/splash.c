@@ -20,6 +20,8 @@
 #include "calCharts.h"
 #include "calService.h"
 #include "calAlarms.h"
+#include "calCalib.h"
+#include "../calibration.h"
 #include "splash.h"
 #include "general.h"
 #include <main.h>
@@ -41,6 +43,7 @@ enum
     CAL_HOME_INIT,
     CAL_CHARTS_INIT,
     CAL_SERVICE_INIT,
+    CAL_CALIB_INIT,
     CAL_ALARMS_INIT
 };
 
@@ -322,6 +325,10 @@ void SplashTask(lv_timer_t * timer)
     case CAL_HOME_INIT:         calHomeInit();      break;
     case CAL_CHARTS_INIT:       calChartsInit();    break;
     case CAL_SERVICE_INIT:      calServiceInit();   break;
+    /* Os fatores antes da tela: calCalibInit() ja desenha os valores, e
+     * desenhar antes de calFactorsInit() mostraria zeros. */
+    case CAL_CALIB_INIT:        calFactorsInit();
+                                calCalibInit();     break;
     case CAL_ALARMS_INIT:       calAlarmsInit();    break;
     default: break;
     }

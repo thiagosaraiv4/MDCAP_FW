@@ -107,8 +107,13 @@
      * contiguo um pouco maior falha. O sintoma era travar com um nucleo a 100%,
      * em tela diferente a cada execucao, umas vezes sim outras nao.
      *
-     * 384 KB deixa o uso em 57% e 165 KB de folga. */
-    #define LV_MEM_SIZE (384 * 1024U)              /*[bytes]*/
+     * 384 KB deixava o uso em 57% quando eram 16 telas. Com 20 telas o pico
+     * medido subiu para 265 KB e o uso para 76% — perto demais dos 88% que
+     * fizeram a interface travar. 512 KB devolve a folga: 52% de uso.
+     *
+     * A regra que sai daqui: tela nova mexe no orcamento de heap. Conferir o
+     * heap.csv da captura faz parte de acrescentar tela, nao e passo extra. */
+    #define LV_MEM_SIZE (512 * 1024U)              /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/
     #define LV_MEM_POOL_EXPAND_SIZE 0

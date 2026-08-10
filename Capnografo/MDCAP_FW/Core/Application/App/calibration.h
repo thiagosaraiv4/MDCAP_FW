@@ -1,0 +1,145 @@
+/**
+ * @file calibration.h
+ * @brief Fatores de calibracao dos analisadores de gases e suas faixas.
+ *
+ * TUDO AQUI SE CHAMA calFactors*, e nao calibration*, por um motivo concreto:
+ * o testFlow.c ja tem calibrationLastEpoch() para a verificacao pre-exame, e
+ * a primeira versao deste arquivo colidiu com ele no link. Dois conceitos
+ * diferentes com o mesmo nome nao sao um problema de compilacao, sao um
+ * problema de alguem chamar o errado.
+ *
+ * NAO e a tela de calibracao pre-exame do testFlow.c. Aquela verifica os tres
+ * sensores antes de comecar um exame; esta guarda os FATORES resultantes da
+ * calibracao periodica com gas de referencia, que valem por semanas.
+ *
+ * A tabela de fatores, as faixas aceitaveis e os valores de referencia vem do
+ * manual do COSMED Q-NRG (edicao 4.2, "Calibration Results and References
+ * values", pag. 54-55), que e o equipamento de referencia do projeto. Adotar a
+ * mesma tabela nao e copia por conveniencia: sao os fatores que um analisador
+ * de O2 e CO2 por celula tem de expor para o tecnico decidir se o aparelho
+ * ainda mede, e faixas inventadas nao teriam com que ser comparadas em campo.
+ *
+ * O que NAO foi trazido do Q-NRG, de proposito:
+ *
+ *  - Pneumotacografo, soprador e turbina. Sao tres calibracoes de FLUXO, e o
+ *    hardware de fluxo do Metabolix M1 ainda nao esta definido. Trazer ganhos
+ *    de um flumetro que nao existe seria inventar faixa para conferir.
+ *  - Seringa de 3 L e vazao de calibracao do pneumotacografo, pela mesma razao.
+ *
+ * O MAG4 le a parte de gases, entao os fatores de gases sao os que este
+ * projeto tem como preencher. Quem os escrever e o driver, por
+ * calFactorsSet(); esta camada so guarda, confere faixa e diz PASS/FAIL.
+ *
+ * SEM MEMORIA NAO VOLATIL: os valores voltam ao padrao a cada arranque. E por
+ * isso que a tela mostra "nunca calibrado" enquanto ninguem chamar
+ * calFactorsMarkDone() — dizer "calibrado" sobre valores de fabrica seria a
+ * pior mentira que uma tela de servico pode contar.
+ */
+
+#ifndef APPLICATION_APP_CALIBRATION_H_
+#define APPLICATION_APP_CALIBRATION_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "i18n.h"
+
+typedef enum {
+    /* ----- ambiente e estado no momento da calibracao ----- */
+    CAL_F_WARMUP,          /**< min desde o arranque; o Q-NRG exige > 20 */
+    CAL_F_AMB_PRESS,       /**< mmHg */
+    CAL_F_ANALYZER_PRESS,  /**< mmHg */
+
+    /* ----- analisador de O2 ----- */
+    CAL_F_O2_TRIMMER,      /**< span de hardware */
+    CAL_F_O2_GAIN,         /**< span de software */
+    CAL_F_O2_BASE_SPONT,   /**< linha de base, modo espontaneo (0-22%) */
+    CAL_F_O2_BASE_VENT,    /**< linha de base, modo ventilador (0-75%) */
+
+    /* ----- analisador de CO2 ----- */
+    CAL_F_CO2_TRIMMER,     /**< fator de hardware */
+    CAL_F_CO2_GAIN,        /**< span de software */
+    CAL_F_CO2_BASELINE,
+
+    /* ----- ar ambiente lido na ultima calibracao ----- */
+    CAL_F_FIO2,            /**< % */
+    CAL_F_FICO2,           /**< % */
+
+    CAL_F_COUNT
+} calFactorId_t;
+
+/** Definicao imutavel de um fator. */
+typedef struct {
+    const char * name;      /**< "O2 Gain" — nome tecnico, igual em qualquer idioma */
+    strId_t      note;      /**< o que ele significa, este sim traduzido */
+    const char * unit;      /**< "" quando adimensional */
+    float        min;       /**< faixa aceitavel */
+    float        max;
+    float        dflt;      /**< valor de partida */
+    uint8_t      decimals;
+    bool         hasRange;  /**< false: registrado, mas sem faixa para conferir */
+} calFactorDef_t;
+
+void calFactorsInit(void);
+
+const calFactorDef_t * calFactorsDef(calFactorId_t id);
+float calFactorsValue(calFactorId_t id);
+void  calFactorsSet(calFactorId_t id, float v);
+
+/** Fator dentro da faixa? Fator sem faixa devolve true — nao ha o que reprovar. */
+bool calFactorsInRange(calFactorId_t id);
+
+/** PASS global: todos os fatores com faixa estao dentro dela.
+ *
+ *  E a mesma pergunta que a coluna "Note" do manual do Q-NRG faz em cada
+ *  bloco: "are all factors within range?". Um so fora reprova o conjunto,
+ *  porque o resultado do exame depende de todos. */
+bool calFactorsAllInRange(void);
+
+/** Quantos fatores estao fora da faixa. */
+uint32_t calFactorsOutOfRangeCount(void);
+
+/** Epoch da ultima calibracao, 0 se nunca. */
+uint32_t calFactorsLastEpoch(void);
+
+/** Marca calibracao concluida agora. Chamada pelo driver ao terminar o
+ *  procedimento, nao pela tela. */
+void calFactorsMarkDone(uint32_t epoch);
+
+/** Volta tudo ao padrao de fabrica e APAGA a data — restaurar padroes nao
+ *  calibra nada, e deixar a data anterior faria a tela dizer que o aparelho
+ *  foi calibrado com valores que ninguem mediu. */
+void calFactorsRestoreDefaults(void);
+
+/* ----- referencias do cilindro de gas -----
+ *
+ * Vem impressos no certificado do cilindro e precisam ser digitados: a mistura
+ * nominal e 16% O2 / 5% CO2, mas o valor certificado de cada lote difere, e
+ * calibrar contra o nominal joga esse erro dentro de toda medida seguinte. */
+#define CAL_REF_O2_MIN   12.00f
+#define CAL_REF_O2_MAX   20.50f
+#define CAL_REF_O2_DFLT  16.00f
+#define CAL_REF_CO2_MIN   0.50f
+#define CAL_REF_CO2_MAX   6.00f
+#define CAL_REF_CO2_DFLT  5.00f
+
+float calFactorsRefO2(void);
+float calFactorsRefCO2(void);
+
+/** @return false e nao aplica se estiver fora da faixa admissivel. */
+bool calFactorsSetRefO2(float pct);
+bool calFactorsSetRefCO2(float pct);
+
+/** Aquecimento minimo antes de calibrar analisador de gas, em minutos.
+ *  O Q-NRG pede 20 min a partir do arranque para a calibracao com cilindro. */
+#define CAL_WARMUP_MIN_MINUTES 20u
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_CALIBRATION_H_ */

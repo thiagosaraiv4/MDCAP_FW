@@ -25,6 +25,8 @@
 #include <gui/calCharts.h>
 #include <gui/calService.h>
 #include <gui/calAlarms.h>
+#include <gui/calCalib.h>
+#include <calibration.h>
 #include <gui/splash.h>
 #include <alarms.h>
 #include <i18n.h>
@@ -169,6 +171,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"17-apagar-confirmacao",      loadDeleteConfirmDemo},
     {"18-grafico-fio2",            loadCalChartsFiO2},
     {"19-grafico-energia",         loadCalChartsEnergyDemo},
+    {"20-calibracao-fatores",      loadCalCalibScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -197,6 +200,7 @@ static const char * visiblePage()
         {"ajustes",     wd_calSettingsPage},
         {"graficos",    wd_calChartsPage},
         {"paciente",    wd_patientSetupPage},
+        {"calibracao-fatores", wd_calCalibPage},
         {"calibracao",  wd_calibrationPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
@@ -1066,6 +1070,79 @@ static void runNavTest()
     loadCalChartsGases();
     navCheck("titulo volta para o tile de gases",
              QString(lv_label_get_text(calChartsTitle())) == QString("VO2 / VCO2"));
+
+    /* --- fatores de calibracao dos analisadores --- */
+    calFactorsRestoreDefaults();
+    loadCalCalibScreen();
+    navCheck("ajustes levam aos fatores de calibracao", visiblePageIs("calibracao-fatores"));
+
+    /* Padrao de fabrica tem de nascer aprovado: um aparelho que ainda nao foi
+     * calibrado nao pode abrir a tela toda vermelha, senao o vermelho perde o
+     * sentido quando houver defeito de verdade. */
+    navCheck("padroes de fabrica ficam todos na faixa", calFactorsAllInRange());
+    navCheck("sem calibracao executada nao ha data", calFactorsLastEpoch() == 0);
+
+    /* ...mas nao pode dizer que foi calibrado. */
+    navCheck("tela diz que nunca foi calibrado",
+             QString(lv_label_get_text(calCalibLastLabel())) == QString(TXT(STR_CAL_NEVER)));
+
+    /* Fator fora da faixa reprova o conjunto e aparece na contagem. */
+    calFactorsSet(CAL_F_O2_GAIN, 1500.0f);          /* faixa 800-1200 */
+    navCheck("fator fora da faixa e detectado", !calFactorsInRange(CAL_F_O2_GAIN));
+    navCheck("um fator fora reprova o conjunto", !calFactorsAllInRange());
+    navCheck("a contagem de fora da faixa e 1", calFactorsOutOfRangeCount() == 1);
+
+    loadCalCalibScreen();
+    navCheck("o cabecalho mostra quantos estao fora",
+             QString(lv_label_get_text(calCalibResultLabel())).startsWith("1 "));
+
+    /* Fator sem faixa nunca reprova: pressao ambiente e registro, nao criterio. */
+    calFactorsSet(CAL_F_AMB_PRESS, 99999.0f);
+    navCheck("fator sem faixa nao entra na reprovacao",
+             calFactorsInRange(CAL_F_AMB_PRESS));
+    navCheck("a contagem continua 1", calFactorsOutOfRangeCount() == 1);
+
+    /* Restaurar padroes conserta os valores E apaga a data. */
+    calFactorsMarkDone(1000000000u);
+    navCheck("marcar calibracao grava a data", calFactorsLastEpoch() != 0);
+    lv_obj_send_event(calCalibDefaultsButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("restaurar padroes traz tudo para a faixa", calFactorsAllInRange());
+    navCheck("restaurar padroes APAGA a data", calFactorsLastEpoch() == 0);
+
+    /* Os botoes de ajuste mexem no valor de verdade e param na faixa. */
+    calFactorsRestoreDefaults();
+    loadCalCalibScreen();
+    {
+        float antes = calFactorsRefO2();
+        lv_obj_send_event(calCalibRefO2Plus(), LV_EVENT_CLICKED, NULL);
+        navCheck("botao + sobe a referencia de O2", calFactorsRefO2() > antes);
+        lv_obj_send_event(calCalibRefO2Minus(), LV_EVENT_CLICKED, NULL);
+        navCheck("botao - devolve ao valor anterior",
+                 calFactorsRefO2() > antes - 0.001f && calFactorsRefO2() < antes + 0.001f);
+
+        /* Levar ao teto e insistir: o botao nao pode passar da faixa. */
+        for(int i = 0; i < 600; i++)
+            lv_obj_send_event(calCalibRefO2Plus(), LV_EVENT_CLICKED, NULL);
+        navCheck("ajuste para no teto da faixa",
+                 calFactorsRefO2() <= CAL_REF_O2_MAX + 0.001f);
+        navCheck("ajuste chegou ao teto",
+                 calFactorsRefO2() > CAL_REF_O2_MAX - 0.02f);
+
+        for(int i = 0; i < 1200; i++)
+            lv_obj_send_event(calCalibRefO2Minus(), LV_EVENT_CLICKED, NULL);
+        navCheck("ajuste para no piso da faixa",
+                 calFactorsRefO2() >= CAL_REF_O2_MIN - 0.001f);
+    }
+    calFactorsRestoreDefaults();
+
+    /* Referencias do cilindro: fora da faixa admissivel nao entram. */
+    navCheck("referencia de O2 dentro da faixa e aceita", calFactorsSetRefO2(16.5f));
+    navCheck("referencia de O2 foi aplicada", calFactorsRefO2() > 16.4f);
+    navCheck("referencia de O2 fora da faixa e recusada", !calFactorsSetRefO2(99.0f));
+    navCheck("recusar nao altera o valor anterior", calFactorsRefO2() > 16.4f);
+    navCheck("referencia de CO2 fora da faixa e recusada", !calFactorsSetRefCO2(0.1f));
+
+    calFactorsRestoreDefaults();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

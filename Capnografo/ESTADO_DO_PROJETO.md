@@ -10,8 +10,8 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **162/162**, código 0 |
-| `MDCAP_SHOTS` | **19/19** telas |
+| `MDCAP_NAVTEST` | **185/185**, código 0 |
+| `MDCAP_SHOTS` | **20/20** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
 
@@ -67,6 +67,54 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Tela de fatores de calibração (entra pelos Ajustes)
+
+`App/calibration.c` + `gui/calCalib.c`. **A tabela de fatores, as faixas e os
+valores de referência vêm do manual do COSMED Q-NRG 4.2, "Calibration Results
+and References values", pág. 54-55** — é o equipamento de referência do
+projeto, e faixa inventada não teria com que ser comparada em campo.
+
+Doze fatores: `Warm-up`, pressão ambiente e dos analisadores, `O2 Trimmer`,
+`O2 Gain`, duas linhas de base de O2 (uma por modo, faixas diferentes),
+`CO2 Trimmer`, `CO2 Gain`, `CO2 Baseline`, `Cal. FiO2` e `Cal. FiCO2`. Cada um
+com valor, faixa aceitável e cor de situação; o cabeçalho diz **quantos** estão
+fora, não só que reprovou.
+
+**O que ficou de fora do Q-NRG, de propósito:** pneumotacógrafo, soprador e
+turbina — são três calibrações de **fluxo**, e o hardware de fluxo do M1 não
+está definido. Trazer ganho de um flumetro que não existe seria inventar faixa
+para conferir. O MAG4 lê gases, e é isso que temos como preencher.
+
+Decisões que valem lembrar:
+
+- **Padrão de fábrica nasce dentro da faixa.** Onde o manual não dá padrão, o
+  valor é o **meio** da faixa e não zero: aparelho ainda não calibrado abrindo
+  todo vermelho ensina a ignorar o vermelho. Quem distingue "nunca calibrado"
+  de "calibrado e reprovado" é a data, não os valores.
+- **Restaurar padrões apaga a data.** Restaurar não calibra; manter a data
+  faria a tela afirmar que o aparelho foi calibrado com valores que ninguém
+  mediu.
+- **Fator sem faixa não reprova.** Pressão ambiente é registro, não critério.
+- **As referências do cilindro são editáveis** com `-`/`+` de 0,01 e repetição
+  no toque longo, limitadas pela faixa admissível. Sem isso a tela mostraria um
+  valor que ninguém consegue pôr — e é justamente o que muda a cada cilindro.
+  O certificado do lote difere do nominal 16%/5%, e calibrar contra o nominal
+  joga esse erro dentro de toda medida seguinte.
+- **Não há botão "Calibrar".** Calibrar exige gás de referência e circuito
+  pneumático; entra com o driver do MAG4. Botão que não faz nada já custou caro
+  neste projeto.
+
+**Colisão de nome que virou regra:** o `testFlow.c` já tinha
+`calibrationLastEpoch()` para a verificação pré-exame, e o módulo novo colidiu
+no link. Tudo aqui passou a ser `calFactors*`. Dois conceitos com o mesmo nome
+não são problema de compilação, são alguém chamando o errado.
+
+**O pool subiu para 512 KB.** Vinte telas levaram o pico a 265 KB e o uso a
+76% — perto demais dos 88% que travaram a interface. Com 512 KB: 56% de uso,
+3% de fragmentação, 4 de 4 capturas. **Tela nova mexe no orçamento de heap:
+conferir o `heap.csv` da captura faz parte de acrescentar tela.**
+
 
 ### Falha de armazenamento deixou de ser silenciosa (4 pontos)
 
@@ -282,8 +330,8 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **19 telas**, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 19 e morre por timeout** — é um teste
+Percorre as **20 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 20 e morre por timeout** — é um teste
 binário rápido.
 
 Desde 10/08/2026 grava também `heap.csv` no mesmo diretório, com
@@ -326,7 +374,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 162/162, captura 19/19, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 185/185, captura 20/20, `check-arm` limpo.
 
 ### Idiomas
 

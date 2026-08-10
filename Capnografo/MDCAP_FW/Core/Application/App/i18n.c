@@ -11,6 +11,7 @@
 #include "gui/calSettings.h"
 #include "gui/calAlarms.h"
 #include "gui/calService.h"
+#include "gui/calCalib.h"
 #include "gui/calCharts.h"
 #include "gui/examList.h"
 #include "gui/testFlow.h"
@@ -345,6 +346,73 @@ static const strLang_t str[STR_COUNT] = {
                         "limite de fiabilidad"},
     [STR_ACCUMULATED] = {"acumulado no exame", "accumulated in the exam",
                          "acumulado en el examen"},
+
+    /* ----- calibracao dos analisadores -----
+     *
+     * As notas dizem o que o fator SIGNIFICA, nao o que ele se chama: o nome
+     * tecnico ("O2 Gain") fica em ingles na tela, igual ao do equipamento de
+     * referencia, para o tecnico comparar numero com numero. O que precisa ser
+     * entendido e a nota. */
+    [STR_CALF_WARMUP]    = {"tempo desde o arranque na ultima calibracao",
+                            "time since power on at last calibration",
+                            "tiempo desde el arranque en la ultima calibracion"},
+    [STR_CALF_AMB_PRESS] = {"pressao ambiente na calibracao",
+                            "ambient pressure during calibration",
+                            "presion ambiente en la calibracion"},
+    [STR_CALF_ANA_PRESS] = {"pressao nos analisadores na calibracao",
+                            "analyzer pressure during calibration",
+                            "presion en los analizadores en la calibracion"},
+    [STR_CALF_O2_TRIM]   = {"span de hardware do O2", "O2 hardware span",
+                            "span de hardware del O2"},
+    [STR_CALF_O2_GAIN]   = {"span de software do O2", "O2 software span",
+                            "span de software del O2"},
+    [STR_CALF_O2_BASE_SPONT] = {"linha de base do O2, modo espontaneo",
+                                "O2 baseline, spontaneous mode",
+                                "linea de base del O2, modo espontaneo"},
+    [STR_CALF_O2_BASE_VENT]  = {"linha de base do O2, modo ventilador",
+                                "O2 baseline, ventilator mode",
+                                "linea de base del O2, modo ventilador"},
+    [STR_CALF_CO2_TRIM]  = {"fator de hardware do CO2", "CO2 hardware factor",
+                            "factor de hardware del CO2"},
+    [STR_CALF_CO2_GAIN]  = {"span de software do CO2 (faixa vale ao nivel do mar)",
+                            "CO2 software span (range is at sea level)",
+                            "span de software del CO2 (rango al nivel del mar)"},
+    [STR_CALF_CO2_BASE]  = {"linha de base do CO2", "CO2 baseline",
+                            "linea de base del CO2"},
+    [STR_CALF_FIO2]      = {"O2 do ar ambiente na ultima calibracao",
+                            "ambient O2 at last calibration",
+                            "O2 del aire ambiente en la ultima calibracion"},
+    [STR_CALF_FICO2]     = {"CO2 do ar ambiente na ultima calibracao",
+                            "ambient CO2 at last calibration",
+                            "CO2 del aire ambiente en la ultima calibracion"},
+
+    [STR_CAL_TITLE]  = {"Calibracao dos analisadores", "Analyzer calibration",
+                        "Calibracion de los analizadores"},
+    [STR_CAL_BTN]    = {"Calibracao", "Calibration", "Calibracion"},
+    [STR_CAL_NEVER]  = {"nunca calibrado", "never calibrated", "nunca calibrado"},
+    [STR_CAL_LAST]   = {"ultima calibracao", "last calibration",
+                        "ultima calibracion"},
+    [STR_CAL_PASS]   = {"todos os fatores na faixa", "all factors within range",
+                        "todos los factores en rango"},
+    /* Diz QUANTOS, nao so que falhou: um fator fora e outra conversa de dez. */
+    [STR_CAL_OUT_OF_RANGE] = {"fora da faixa", "out of range", "fuera de rango"},
+    [STR_CAL_RANGE]  = {"faixa", "range", "rango"},
+    [STR_CAL_DEFAULTS] = {"Restaurar padroes", "Restore defaults",
+                          "Restaurar valores"},
+    [STR_CAL_REFS]   = {"Gas de referencia do cilindro", "Cylinder reference gas",
+                        "Gas de referencia del cilindro"},
+    /* Por que digitar em vez de assumir a mistura nominal. */
+    [STR_CAL_REF_HINT] = {"Use os valores do certificado do cilindro, nao os "
+                          "nominais: o erro do lote entra em toda medida.",
+                          "Use the values from the cylinder certificate, not the "
+                          "nominal ones: the batch error enters every measurement.",
+                          "Use los valores del certificado del cilindro, no los "
+                          "nominales: el error del lote entra en cada medida."},
+    [STR_CAL_GAS_O2]  = {"O2 de referencia", "O2 reference", "O2 de referencia"},
+    [STR_CAL_GAS_CO2] = {"CO2 de referencia", "CO2 reference", "CO2 de referencia"},
+    [STR_CAL_WARMUP_HINT] = {"Calibrar com gas exige 20 min de aquecimento.",
+                             "Gas calibration requires 20 min of warm-up.",
+                             "La calibracion con gas exige 20 min de calentamiento."},
 };
 
 const char * TXT(strId_t id)
@@ -365,6 +433,7 @@ void i18nRetranslateAll(void)
     calSettingsTranslateWidgets();
     calAlarmsTranslateWidgets();
     calServiceTranslateWidgets();
+    calCalibTranslateWidgets();
     calChartsTranslateWidgets();
     examListTranslateWidgets();
     testFlowTranslateWidgets();

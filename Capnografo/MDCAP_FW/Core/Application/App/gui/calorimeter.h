@@ -61,11 +61,20 @@ typedef enum {
     CAL_TREND_VCO2,
     CAL_TREND_RQ,     /**< em centesimos: 86 = 0,86 */
     CAL_TREND_REE,
+    CAL_TREND_FIO2,   /**< em % inteiro */
+    CAL_TREND_ENERGY, /**< kcal acumulados; LV_CHART_POINT_NONE no que falta */
     CAL_TREND_COUNT
 } calTrendId_t;
 
 uint32_t        calorimeterTrendPoints(void);
 const int32_t * calorimeterTrendData(calTrendId_t id);
+
+/** kcal acumulados no exame corrente. Zera quando uma gravacao comeca. */
+void  calorimeterResetEnergy(void);
+float calorimeterEnergyKcal(void);
+
+/** Quantos pontos da serie de energia ja existem (o resto e POINT_NONE). */
+uint32_t calorimeterEnergyCount(void);
 void calorimeterTranslateWidgets(void);
 
 /** Troca entre Ventilador e Espontaneo, remontando a faixa secundaria. */

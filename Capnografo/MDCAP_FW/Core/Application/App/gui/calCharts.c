@@ -40,10 +40,19 @@ typedef struct {
 
 static bigChart_t gases;   /* VO2 / VCO2 */
 static bigChart_t metab;   /* RQ  / EE   */
+static bigChart_t fio2;    /* FiO2 + linha dos 60% */
+static bigChart_t energy;  /* kcal acumulados */
+
+static lv_obj_t * sc_energy;     /* escala da energia: o topo muda com o exame */
+static lv_obj_t * lb_energyNow;  /* o total em texto, que e o numero que se usa */
+static lv_obj_t * lb_fio2Limit;
+static lv_obj_t * lb_energyLeg;
+static int32_t    energyTop;     /* topo corrente do eixo, para nao redesenhar a toa */
 
 static lv_obj_t * tileview;
 static lv_obj_t * lb_title;
 static lv_obj_t * lb_back;
+static const char * tileTitle[CAL_CHART_COUNT];
 static lv_obj_t * dot[CAL_CHART_COUNT];
 static lv_timer_t * mirrorTimer;
 
@@ -144,23 +153,51 @@ static void mirrorTick(lv_timer_t * t)
     copySeries(gases.chart, gases.s2, CAL_TREND_VCO2);
     copySeries(metab.chart, metab.s1, CAL_TREND_RQ);
     copySeries(metab.chart, metab.s2, CAL_TREND_REE);
+    copySeries(fio2.chart,  fio2.s1,  CAL_TREND_FIO2);
+    copySeries(energy.chart, energy.s1, CAL_TREND_ENERGY);
+
+    /* O eixo da energia cresce com o exame. Sobe em degraus fixos e nunca
+     * desce: eixo que se reajusta a cada ponto faz a curva parecer parada,
+     * porque o desenho se reescala junto com o dado. */
+    {
+        float k = calorimeterEnergyKcal();
+        /* Comeca em 25 e nao em 100: exame de meia hora a 1500 kcal/dia acumula
+         * ~31 kcal, e com o topo em 100 a curva fica colada no chao justamente
+         * na parte do exame em que ainda se decide se vale continuar. */
+        static const int32_t degrau[] = {25, 50, 100, 250, 500, 1000, 2500,
+                                         5000, 10000};
+        int32_t topo = degrau[sizeof(degrau) / sizeof(degrau[0]) - 1];
+
+        for(uint32_t i = 0; i < sizeof(degrau) / sizeof(degrau[0]); i++) {
+            if(k <= (float)degrau[i]) { topo = degrau[i]; break; }
+        }
+        if(topo > energyTop) {
+            energyTop = topo;
+            lv_chart_set_range(energy.chart, LV_CHART_AXIS_PRIMARY_Y, 0, energyTop);
+            lv_scale_set_range(sc_energy, 0, energyTop);
+        }
+        lv_label_set_text_fmt(lb_energyNow, "%d kcal %s",
+                              (int)(k + 0.5f), TXT(STR_ACCUMULATED));
+    }
 
     lv_chart_refresh(gases.chart);
     lv_chart_refresh(metab.chart);
+    lv_chart_refresh(fio2.chart);
+    lv_chart_refresh(energy.chart);
 }
 
 static void refreshDots(void)
 {
     lv_obj_t * act = lv_tileview_get_tile_active(tileview);
-    uint32_t idx = (act && lv_obj_get_x(act) > 0) ? 1u : 0u;
+    /* Indice pela coluna, e nao "x > 0 logo e a segunda": com duas telas aquilo
+     * bastava, com quatro passa a apontar sempre para a segunda. */
+    uint32_t idx = act ? (uint32_t)(lv_obj_get_x(act) / 800) : 0u;
+    if(idx >= CAL_CHART_COUNT) idx = CAL_CHART_COUNT - 1u;
 
     for(uint32_t i = 0; i < CAL_CHART_COUNT; i++)
         lv_obj_set_style_bg_color(dot[i], i == idx ? COL_ACCENT : COL_BORDER, 0);
 
-    /* "VO2 e VCO2" nao entra na tabela: sao nomes de parametro, iguais em
-     * qualquer idioma. So o titulo do segundo grafico tem prosa. */
-    if(idx == 0) lv_label_set_text(lb_title, "VO2 / VCO2");
-    else         lv_label_set_text_fmt(lb_title, "RQ / %s", TXT(STR_INFO_ENERGY));
+    if(tileTitle[idx]) lv_label_set_text(lb_title, tileTitle[idx]);
 }
 
 static void tileEvent(lv_event_t * e)
@@ -220,10 +257,15 @@ void calChartsInit(void)
     lv_obj_set_scrollbar_mode(tileview, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_event_cb(tileview, tileEvent, LV_EVENT_VALUE_CHANGED, NULL);
 
+    /* Os do meio aceitam arraste nos dois sentidos; as pontas so para dentro. */
     lv_obj_t * t0 = lv_tileview_add_tile(tileview, 0, 0, LV_DIR_RIGHT);
-    lv_obj_t * t1 = lv_tileview_add_tile(tileview, 1, 0, LV_DIR_LEFT);
+    lv_obj_t * t1 = lv_tileview_add_tile(tileview, 1, 0, LV_DIR_HOR);
+    lv_obj_t * t2 = lv_tileview_add_tile(tileview, 2, 0, LV_DIR_HOR);
+    lv_obj_t * t3 = lv_tileview_add_tile(tileview, 3, 0, LV_DIR_LEFT);
     lv_obj_set_style_pad_all(t0, 0, 0);
     lv_obj_set_style_pad_all(t1, 0, 0);
+    lv_obj_set_style_pad_all(t2, 0, 0);
+    lv_obj_set_style_pad_all(t3, 0, 0);
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
     buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);
@@ -232,7 +274,14 @@ void calChartsInit(void)
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
     legend(t0, "VCO2",   COL_ACCENT_2, SCALE_W2 + 56);
     legend(t0, "mL/min", COL_TEXT_TER, SCALE_W2 + 108);
-    legend(t0, "10 min", COL_TEXT_TER, SCALE_W2 + 200);
+    /* "30 s" e nao "10 min", que era o que estava escrito.
+     *
+     * Sao TREND_POINTS (60) pontos empilhados uma vez por tick de
+     * calorimeterTask (500 ms): 30 segundos de historia. O rotulo antigo errava
+     * o eixo do tempo por vinte vezes. Se a janela util for mesmo 10 min — e
+     * para calorimetria indireta faz sentido, o criterio de estado estacionario
+     * sao 5 min — o que muda e a CADENCIA de empilhamento, nao o rotulo. */
+    legend(t0, "30 s", COL_TEXT_TER, SCALE_W2 + 200);
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
@@ -254,6 +303,31 @@ void calChartsInit(void)
     legend(t1, "/",        COL_TEXT_TER, SCALE_W2 + 36);
     legend(t1, "EE",       COL_ACCENT_2, SCALE_W2 + 48);
     legend(t1, "kcal/dia", COL_TEXT_TER, SCALE_W2 + 78);
+
+    /* ----- grafico 3: FiO2 com a linha dos 60% -----
+     *
+     * A linha e uma SEGUNDA SERIE presa em 60, e nao um desenho por cima: assim
+     * ela e escalada, recortada e redesenhada pelo proprio grafico, e continua
+     * no lugar certo se o eixo mudar. */
+    buildBig(&fio2, t2, 20, 100, false, COL_ACCENT, COL_ALARM);
+    makeScale(t2, 20, 100, false, NULL);
+    lv_chart_set_all_value(fio2.chart, fio2.s2, 60);
+    legend(t2, "FiO2", COL_ACCENT,   SCALE_W2 + 8);
+    legend(t2, "%",    COL_TEXT_TER, SCALE_W2 + 52);
+    lb_fio2Limit = legend(t2, "", COL_ALARM, SCALE_W2 + 96);
+
+    /* ----- grafico 4: energia acumulada ----- */
+    buildBig(&energy, t3, 0, 25, false, COL_ACCENT_2, COL_ACCENT_2);
+    sc_energy = makeScale(t3, 0, 25, false, NULL);
+    energyTop = 25;
+    lb_energyLeg = legend(t3, "", COL_ACCENT_2, SCALE_W2 + 8);
+
+    /* O numero em texto, alinhado a direita do cabecalho do tile: a curva mostra
+     * o ritmo, mas quem prescreve dieta le o total. */
+    lb_energyNow = lv_label_create(t3);
+    lv_obj_set_style_text_font(lb_energyNow, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_energyNow, COL_TEXT, 0);
+    lv_obj_align(lb_energyNow, LV_ALIGN_TOP_RIGHT, -SCALE_W2 - 8, 2);
 
     /* ----- pontinhos ----- */
     for(uint32_t i = 0; i < CAL_CHART_COUNT; i++) {
@@ -277,6 +351,20 @@ void calChartsInit(void)
 void calChartsTranslateWidgets(void)
 {
     lv_label_set_text(lb_back, TXT(STR_BACK));
+
+    /* Nomes de parametro (VO2, VCO2, RQ, FiO2) nao entram na tabela: sao iguais
+     * em qualquer idioma. So o que e prosa traduz. */
+    static char tRQ[48], tEnergy[48];
+    lv_snprintf(tRQ, sizeof(tRQ), "RQ / %s", TXT(STR_INFO_ENERGY));
+    lv_snprintf(tEnergy, sizeof(tEnergy), "%s", TXT(STR_ENERGY_ACC));
+
+    tileTitle[CAL_CHART_GASES]  = "VO2 / VCO2";
+    tileTitle[CAL_CHART_METAB]  = tRQ;
+    tileTitle[CAL_CHART_FIO2]   = "FiO2";
+    tileTitle[CAL_CHART_ENERGY] = tEnergy;
+
+    lv_label_set_text_fmt(lb_fio2Limit, "60%% - %s", TXT(STR_FIO2_LIMIT));
+    lv_label_set_text(lb_energyLeg, "kcal");
     refreshDots();   /* o titulo depende de qual grafico esta visivel */
 }
 
@@ -296,5 +384,9 @@ void loadCalChartsScreen(calChartTile_t tile)
     guiShowPage(wd_calChartsPage);
 }
 
-void loadCalChartsGases(void) { loadCalChartsScreen(CAL_CHART_GASES); }
-void loadCalChartsMetab(void) { loadCalChartsScreen(CAL_CHART_METAB); }
+lv_obj_t * calChartsTitle(void) { return lb_title; }
+
+void loadCalChartsGases(void)  { loadCalChartsScreen(CAL_CHART_GASES);  }
+void loadCalChartsMetab(void)  { loadCalChartsScreen(CAL_CHART_METAB);  }
+void loadCalChartsFiO2(void)   { loadCalChartsScreen(CAL_CHART_FIO2);   }
+void loadCalChartsEnergy(void) { loadCalChartsScreen(CAL_CHART_ENERGY); }

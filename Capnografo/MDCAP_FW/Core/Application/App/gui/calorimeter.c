@@ -49,6 +49,17 @@
 #define CAL_TASK_MS   500
 
 #define TREND_POINTS  60
+
+/* Passo inicial da serie de energia acumulada.
+ *
+ * As outras series sao roladas a cada tick de 500 ms, entao 60 pontos cobrem
+ * 30 s — janela curta, mas elas mostram valor instantaneo e o que importa e a
+ * forma recente. Acumulado e outra coisa: a curva so faz sentido se cobrir o
+ * exame INTEIRO, senao o comeco sai da tela e o operador ve uma reta subindo
+ * sem saber de onde. Por isso esta serie decima: quando enche, joga fora um
+ * ponto sim outro nao e dobra o passo. Sessenta pontos passam a cobrir sempre
+ * o exame todo, com resolucao caindo pela metade a cada dobra. */
+#define ENERGY_STEP_MS0 10000u
 #define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
 /* 70 e nao 76. Os seis pixels vao para os graficos, que sao flex-grow e
  * crescem sozinhos. Nao sai de graca: o rotulo do arco ficava em y=60 com
@@ -160,6 +171,19 @@ static float varHistVCO2[VAR_WINDOW];
 /* uint16_t e nao uint8_t: 600 nao cabe em 255, e o contador daria a volta
  * silenciosamente no meio da janela. */
 static uint16_t varIdx;
+
+/* Series proprias, fora dos lv_chart da tela pequena.
+ *
+ * VO2/VCO2/RQ/EE moram no array do proprio grafico, porque ha um grafico
+ * pequeno para cada um. FiO2 e energia nao tem grafico pequeno — so existem nas
+ * telas ampliadas — entao os dados moram aqui e a tela de graficos copia, que e
+ * a mesma regra de sempre: uma fonte so. */
+static int32_t  trendFiO2[TREND_POINTS];
+static int32_t  trendEnergy[TREND_POINTS];
+static float    energyKcal;
+static uint32_t energyCount;
+static uint32_t energyStepMs = ENERGY_STEP_MS0;
+static uint32_t energySinceMs;
 static uint16_t varCount;
 static float lastCvVO2, lastCvVCO2;
 static bool  signalOk = true;
@@ -634,6 +658,12 @@ static void chartLegend(lv_obj_t * chart, const char * txt, lv_color_t c, lv_coo
 
 void calorimeterInit(void)
 {
+    /* POINT_NONE e nao zero: com zero as duas series desenhariam uma reta no
+     * fundo do grafico antes de existir qualquer medida, e reta no fundo se le
+     * como "medi e deu zero", que e diferente de "ainda nao medi". */
+    for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
+    calorimeterResetEnergy();
+
     wd_calorimeterPage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_calorimeterPage, 800, CAL_H);
     lv_obj_set_pos(wd_calorimeterPage, 0, CAL_Y0);
@@ -1240,6 +1270,53 @@ static void calorimeterTask(lv_timer_t * timer)
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
 
+    /* ----- FiO2: rola como as demais ----- */
+    for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
+    trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
+
+    /* ----- energia acumulada ----- */
+    {
+        static examState_t prevState = EXAM_IDLE;
+        examState_t st = examFlowState();
+
+        /* Gravacao nova zera o acumulado. O numero e "energia DESTE exame":
+         * carregar o total do exame anterior seria pior que nao ter o numero. */
+        if(st == EXAM_RECORDING && prevState != EXAM_RECORDING)
+            calorimeterResetEnergy();
+        prevState = st;
+
+        if(st == EXAM_RECORDING) {
+            /* REE vem em kcal/dia; 86400 s no dia. */
+            energyKcal += mdcap.sensorData.REE * (CAL_TASK_MS / 1000.0f) / 86400.0f;
+
+            energySinceMs += CAL_TASK_MS;
+            if(energySinceMs >= energyStepMs) {
+                energySinceMs -= energyStepMs;
+
+                if(energyCount >= TREND_POINTS) {
+                    /* Decima: fica com um ponto sim outro nao e dobra o passo.
+                     * A curva continua cobrindo o exame inteiro. */
+                    for(uint32_t i = 0; i < TREND_POINTS / 2; i++)
+                        trendEnergy[i] = trendEnergy[i * 2];
+                    for(uint32_t i = TREND_POINTS / 2; i < TREND_POINTS; i++)
+                        trendEnergy[i] = LV_CHART_POINT_NONE;
+                    energyCount   = TREND_POINTS / 2;
+                    energyStepMs *= 2u;
+                }
+                /* Trava dura, alem da decimacao acima.
+                 *
+                 * A decimacao ja garante que energyCount cabe, mas quando ela
+                 * foi desligada de proposito para testar, isto aqui virou
+                 * escrita fora do array: no PC passou disfarcado de dado
+                 * estranho, no MCU seria corrupcao de memoria em cima de outra
+                 * variavel. Limite de indice nao pode depender de outra parte
+                 * do codigo estar certa. */
+                if(energyCount < TREND_POINTS)
+                    trendEnergy[energyCount++] = (int32_t)energyKcal;
+            }
+        }
+    }
+
     lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
     lv_chart_set_next_value(chartTop, srVCO2, (int32_t)mdcap.sensorData.VCO2);
     lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
@@ -1321,9 +1398,23 @@ uint32_t calorimeterTrendPoints(void)
     return TREND_POINTS;
 }
 
+void calorimeterResetEnergy(void)
+{
+    energyKcal    = 0.0f;
+    energyCount   = 0;
+    energyStepMs  = ENERGY_STEP_MS0;
+    energySinceMs = 0;
+    for(uint32_t i = 0; i < TREND_POINTS; i++) trendEnergy[i] = LV_CHART_POINT_NONE;
+}
+
+float    calorimeterEnergyKcal(void)  { return energyKcal; }
+uint32_t calorimeterEnergyCount(void) { return energyCount; }
+
 const int32_t * calorimeterTrendData(calTrendId_t id)
 {
     switch(id) {
+    case CAL_TREND_FIO2:   return trendFiO2;
+    case CAL_TREND_ENERGY: return trendEnergy;
     case CAL_TREND_VO2:  return lv_chart_get_y_array(chartTop,    srVO2);
     case CAL_TREND_VCO2: return lv_chart_get_y_array(chartTop,    srVCO2);
     case CAL_TREND_RQ:   return lv_chart_get_y_array(chartBottom, srRQ);

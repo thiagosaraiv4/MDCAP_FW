@@ -6,8 +6,38 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 138/138, `MDCAP_SHOTS` 17/17,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 155/155, `MDCAP_SHOTS` 19/19,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
+
+**Dois gráficos novos, 10/08/2026: FiO2 e energia acumulada.** São o 3º e o 4º
+tiles das telas ampliadas — chega-se neles arrastando. Total de quatro.
+
+**FiO2 com a linha dos 60%.** A linha é uma **segunda série presa em 60**, não
+um desenho por cima: assim ela é escalada, recortada e redesenhada pelo próprio
+gráfico, e continua no lugar se o eixo mudar. Os 60% não são limite de alarme —
+é a fronteira acima da qual a calorimetria indireta perde confiabilidade,
+porque Haldane amplifica o erro com fração de O2 alta.
+
+**Energia acumulada (kcal do exame).** Só corre com `EXAM_RECORDING`; fora
+disso seria tempo de tela, não energia de exame. Zera quando uma gravação nova
+começa. `REE * (500/1000) / 86400` por tick, com REE em kcal/dia.
+
+A série **decima**: as outras rolam (`set_next_value`), mas acumulado só faz
+sentido cobrindo o exame **inteiro** — rolando, o começo sai da tela e sobra uma
+reta subindo sem origem. Quando os 60 pontos enchem, joga fora um ponto sim
+outro não e dobra o passo (10 s → 20 s → 40 s...). Cobre sempre o exame todo,
+com resolução caindo pela metade a cada dobra.
+
+O eixo Y sobe em degraus (25, 50, 100, 250...) e **nunca desce**: eixo que se
+reajusta a cada ponto faz a curva parecer parada, porque o desenho se reescala
+junto com o dado.
+
+**A legenda "10 min" do gráfico de gases estava errada e virou "30 s".** São 60
+pontos empilhados uma vez por tick de 500 ms — trinta segundos, não dez
+minutos. O rótulo errava o eixo do tempo por vinte vezes. **Se a janela útil for
+mesmo 10 min — e para calorimetria indireta faz sentido, o critério de estado
+estacionário são 5 min — o que muda é a cadência de empilhamento, não o
+rótulo.** Não mudei: alteraria a velocidade de todos os gráficos existentes.
 
 **Botão "Voltar" no cadastro de paciente, 10/08/2026.** A tela não tinha
 saída: entrando pelo "Novo exame", só se saía continuando. Fica à esquerda do
@@ -235,7 +265,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **138/138**, código 0 |
+| `MDCAP_NAVTEST` | **155/155**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
@@ -298,7 +328,7 @@ Medido depois:
 | **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.919 KB / 3.008** |
 | **Sobra** | 449 KB | **1.089 KB** |
 
-**212 KB de flash e 640 KB de SRAM.** Verificado: captura 17/17, navtest 101/101,
+**212 KB de flash e 640 KB de SRAM.** Verificado: captura 19/19, navtest 101/101,
 `check-arm` sem erros, e os ícones A8 continuam desenhando.
 
 ### O pool tem tamanho medido, não escolhido

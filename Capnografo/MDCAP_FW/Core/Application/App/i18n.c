@@ -336,6 +336,15 @@ static const strLang_t str[STR_COUNT] = {
     /* Usado em "1-32 de 76". Palavra solta, mas so ela varia entre idiomas: os
      * numeros sao montados com lv_snprintf. */
     [STR_OF] = {"de", "of", "de"},
+    [STR_ENERGY_ACC] = {"Energia acumulada", "Cumulative energy",
+                        "Energia acumulada"},
+    /* Nao e limite de alarme: e a fronteira acima da qual a calorimetria
+     * indireta perde confiabilidade, porque a transformacao de Haldane
+     * amplifica o erro quando a fracao de O2 e alta. */
+    [STR_FIO2_LIMIT] = {"limite de confiabilidade", "reliability limit",
+                        "limite de fiabilidad"},
+    [STR_ACCUMULATED] = {"acumulado no exame", "accumulated in the exam",
+                         "acumulado en el examen"},
 };
 
 const char * TXT(strId_t id)

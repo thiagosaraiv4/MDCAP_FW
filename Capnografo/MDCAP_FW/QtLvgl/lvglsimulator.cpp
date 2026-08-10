@@ -30,6 +30,7 @@
 #include <i18n.h>
 #include <examFlow.h>
 #include <examStore.h>
+#include <gui/calCharts.h>
 #include <alarms.h>
 #include <audio.h>
 #include <sensors.h>
@@ -121,6 +122,17 @@ static void loadDeleteConfirmDemo(void)
     }
 }
 
+/* Energia acumulada so existe durante gravacao. Sem exame correndo a captura
+ * fotografaria um grafico vazio, que e justamente o que nao se quer revisar. */
+static void loadCalChartsEnergyDemo(void)
+{
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    calorimeterResetEnergy();
+    for(int i = 0; i < 240; i++) calorimeterTaskForTest();
+    loadCalChartsEnergy();
+}
+
 static void loadAlarmDemo(void)
 {
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
@@ -155,6 +167,8 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"15-cadastro-incompleto",     loadPatientIncompleteDemo},
     {"16-abertura",                loadSplashDemo},
     {"17-apagar-confirmacao",      loadDeleteConfirmDemo},
+    {"18-grafico-fio2",            loadCalChartsFiO2},
+    {"19-grafico-energia",         loadCalChartsEnergyDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -895,6 +909,88 @@ static void runNavTest()
     navCheck("ha exame em gravacao", emCurso != 0);
     navCheck("apagar o exame em gravacao e recusado", !examStoreDelete(emCurso));
     examFlowAbort();
+
+    /* --- FiO2 e energia acumulada --- */
+    examFlowAbort();
+    examStoreSimFailWrites(false);
+    examFlowEnterMonitoring();
+
+    /* FiO2 e serie de valor instantaneo: rola como as outras. */
+    for(int i = 0; i < 5; i++) calorimeterTaskForTest();
+    {
+        const int32_t * f = calorimeterTrendData(CAL_TREND_FIO2);
+        navCheck("serie de FiO2 existe", f != NULL);
+        navCheck("FiO2 entra no ultimo ponto da serie",
+                 f && f[calorimeterTrendPoints() - 1] ==
+                      (int32_t)(mdcap.sensorData.FiO2 + 0.5f));
+    }
+
+    /* Energia so corre com exame gravando: fora disso o numero seria tempo de
+     * tela, nao energia de exame. */
+    calorimeterResetEnergy();
+    navCheck("energia comeca em zero", calorimeterEnergyKcal() == 0.0f);
+    for(int i = 0; i < 20; i++) calorimeterTaskForTest();
+    navCheck("energia nao corre fora da gravacao",
+             calorimeterEnergyKcal() == 0.0f);
+
+    examFlowStartRecording();
+    for(int i = 0; i < 120; i++) calorimeterTaskForTest();   /* 60 s */
+    float e60 = calorimeterEnergyKcal();
+    navCheck("energia acumula durante a gravacao", e60 > 0.0f);
+
+    /* 60 s de REE r kcal/dia valem r*60/86400 kcal. Confere a ordem de grandeza
+     * em vez do valor exato: o gerador do simulador oscila. */
+    {
+        float esperado = mdcap.sensorData.REE * 60.0f / 86400.0f;
+        navCheck("energia bate com REE x tempo",
+                 e60 > esperado * 0.5f && e60 < esperado * 2.0f);
+    }
+
+    for(int i = 0; i < 120; i++) calorimeterTaskForTest();
+    navCheck("energia so cresce", calorimeterEnergyKcal() > e60);
+
+    /* Decimacao: passados 60 pontos a 10 s, a serie tem de continuar cobrindo
+     * o exame inteiro em vez de perder o comeco. */
+    for(int i = 0; i < 1400; i++) calorimeterTaskForTest();  /* ~700 s */
+    {
+        uint32_t n = calorimeterEnergyCount();
+        const int32_t * g = calorimeterTrendData(CAL_TREND_ENERGY);
+        navCheck("serie de energia nao estoura o buffer",
+                 n <= calorimeterTrendPoints());
+        navCheck("serie de energia decimou em vez de perder o comeco", n >= 30);
+        /* Acumulado e monotonico: se a decimacao embaralhasse a ordem, isto
+         * pegaria. */
+        bool sobe = true;
+        for(uint32_t i = 1; i < n; i++)
+            if(g[i] < g[i - 1]) sobe = false;
+        navCheck("serie de energia sobe do comeco ao fim", sobe);
+        navCheck("o que falta da serie fica vazio, nao zero",
+                 n == calorimeterTrendPoints() ||
+                 g[n] == LV_CHART_POINT_NONE);
+    }
+
+    /* Gravacao nova zera: carregar o total do exame anterior seria pior que
+     * nao ter o numero. */
+    examFlowFinish();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    calorimeterTaskForTest();
+    navCheck("gravacao nova zera a energia acumulada",
+             calorimeterEnergyKcal() < e60);
+    examFlowAbort();
+
+    /* Os quatro graficos, e o titulo tem de acompanhar o tile. */
+    navCheck("ha quatro graficos ampliados", CAL_CHART_COUNT == 4);
+    loadCalChartsFiO2();
+    navCheck("abrir por FiO2 mostra a tela de graficos", visiblePageIs("graficos"));
+    navCheck("titulo acompanha o tile de FiO2",
+             QString(lv_label_get_text(calChartsTitle())) == QString("FiO2"));
+    loadCalChartsEnergy();
+    navCheck("titulo acompanha o tile de energia",
+             QString(lv_label_get_text(calChartsTitle())) == QString(TXT(STR_ENERGY_ACC)));
+    loadCalChartsGases();
+    navCheck("titulo volta para o tile de gases",
+             QString(lv_label_get_text(calChartsTitle())) == QString("VO2 / VCO2"));
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

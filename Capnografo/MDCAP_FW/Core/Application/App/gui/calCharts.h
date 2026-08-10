@@ -18,6 +18,8 @@ extern lv_obj_t * wd_calChartsPage;
 typedef enum {
     CAL_CHART_GASES,   /**< VO2 e VCO2 */
     CAL_CHART_METAB,   /**< RQ e EE    */
+    CAL_CHART_FIO2,    /**< FiO2 com a linha dos 60% */
+    CAL_CHART_ENERGY,  /**< kcal acumulados no exame */
     CAL_CHART_COUNT
 } calChartTile_t;
 
@@ -31,6 +33,11 @@ void loadCalChartsScreen(calChartTile_t tile);
  * navegacao sabem chamar. */
 void loadCalChartsGases(void);
 void loadCalChartsMetab(void);
+void loadCalChartsFiO2(void);
+void loadCalChartsEnergy(void);
+
+/** Rotulo do titulo, para o teste conferir que ele segue o tile. */
+lv_obj_t * calChartsTitle(void);
 
 #ifdef __cplusplus
 }

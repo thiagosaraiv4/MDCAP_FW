@@ -854,6 +854,26 @@ static void runNavTest()
      * A razao de existir: com mais exames guardados que MAX_ROWS, os mais
      * antigos eram invisiveis e, desde que ha botao de apagar, memoria que nao
      * havia como liberar. */
+    /* CRIA os exames de que precisa, em vez de supor que existem.
+     *
+     * A primeira versao so conferia `count > 32` e falhava quando o
+     * armazenamento tinha menos — e o proprio teste apaga exames mais adiante,
+     * entao ele degradava o ambiente para a execucao seguinte. Pior: o NUMERO
+     * de verificacoes mudava conforme a maquina, o que torna "206 ok" um
+     * numero sem significado. Teste que depende de estado que nao criou nao e
+     * teste, e sorteio.
+     *
+     * Sao 35 e nao 33 de proposito: com 33 a segunda pagina tem UM exame, e o
+     * caso que apaga dali esvazia a pagina — a tela entao volta corretamente
+     * para a primeira, e o caso "apagar nao joga de volta na primeira pagina"
+     * falha por cenario estreito, nao por defeito. Com 35 sobram tres. */
+    for(int guard = 0; examStoreCount() < 35 && guard < 80; guard++) {
+        examFlowEnterMonitoring();
+        if(!examFlowStartRecording()) break;
+        examFlowTick(20000);
+        examFlowFinish();
+    }
+
     loadExamListScreen();
     uint32_t tudo = examStoreCount();
     navCheck("ha exames suficientes para paginar", tudo > 32);

@@ -788,10 +788,18 @@ defeito do programa** — são as ferramentas do MSYS que faltam. Chame o `.exe`
 direto e passe caminhos no formato do Windows (`C:/dev/...`), que ele não
 entende `/tmp`.
 
-**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.1.zip`, de 10/08/2026.**
-Verificado da cópia extraída, com o Qt fora do PATH: navtest 101/101, três
-capturas 16/16, nenhum `lv_assert.txt`. A 1.0.0 (09/08 14:39) continua em
-`C:\dev\` e é anterior às correções de hoje.
+**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
+38 MB descompactado. Verificado da cópia extraída, com o Qt fora do PATH:
+navtest **206/206**, três capturas 20/20, nenhum `lv_assert.txt`.
+
+A 1.0.0 e a 1.0.1 continuam em `C:\dev\` e são anteriores ao trabalho de
+10/08.
+
+**Verifique com `MDCAP_EXAMS` apontando para um diretório vazio.** Foi assim
+que apareceu que o teste de paginação dependia de exames que não criava: ele
+falhava numa máquina sem histórico e — pior — o **número de verificações
+mudava conforme o ambiente**, o que torna "206 ok" um número sem significado.
+Agora o teste cria os 35 exames de que precisa e dá 206 nos dois casos.
 
 O `LEIA-ME.txt` que acompanha o ZIP explica a navegação, o percurso completo, o
 que olhar com atenção, e avisa sobre o SmartScreen. Recomenda **pedir capturas

@@ -167,6 +167,7 @@ static const char * visiblePage()
         {"ajustes",     wd_calSettingsPage},
         {"graficos",    wd_calChartsPage},
         {"paciente",    wd_patientSetupPage},
+        {"calibracao",  wd_calibrationPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
         {"gerais",      wd_general},
@@ -591,6 +592,24 @@ static void runNavTest()
     mdcap.settings.general.idiom = PORTUGUESE;
     i18nRetranslateAll();
 
+    /* --- voltar da calibracao para o cadastro ---
+     *
+     * O "Voltar" da calibracao carregava so a tela e deixava o estado em
+     * EXAM_CALIBRATING. O "Continuar" seguinte caia na guarda de
+     * examFlowSetupDone e desistia em silencio: o operador ficava preso no
+     * cadastro apertando um botao que nao fazia nada. */
+    examFlowEnterSetup();
+    patientSetFieldsForTest("teste", "07/02/2000", 80, 180, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("cadastro leva a calibracao", visiblePageIs("calibracao"));
+
+    lv_obj_send_event(calibrationBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("voltar devolve ao cadastro", visiblePageIs("paciente"));
+
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("continuar volta a funcionar depois de voltar",
+             visiblePageIs("calibracao"));
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 
@@ -835,8 +854,25 @@ void LvglSimulator::captureStep()
     if(!m_shotTimer.isValid()) m_shotTimer.start();
     if(m_shotTimer.elapsed() < 1500) return;
 
-    if(m_shot >= 0 && m_shot < S_TOUR_N)
+    if(m_shot >= 0 && m_shot < S_TOUR_N) {
         m_screenBuffer->save(QString("%1/%2.png").arg(m_shotDir, s_tour[m_shot].name), "PNG");
+
+        /* Telemetria do heap do LVGL, gravada tela a tela.
+         *
+         * A captura travava com a CPU a 100%% num nucleo, sem log e sem crash,
+         * em telas diferentes a cada vez. CPU pegada exclui despertar perdido:
+         * e laco infinito, e o unico do projeto e LV_ASSERT_HANDLER (while(1)),
+         * que dispara quando lv_malloc devolve NULL. A intermitencia bate com
+         * exaustao de pool. Este arquivo diz se e isso, em vez de supor. */
+        lv_mem_monitor_t mem;
+        lv_mem_monitor(&mem);
+        QFile f(m_shotDir + "/heap.csv");
+        if(f.open(QIODevice::Append | QIODevice::Text)) {
+            QTextStream(&f) << s_tour[m_shot].name << ';' << mem.used_pct << ';'
+                            << mem.frag_pct << ';' << (qulonglong)mem.free_size
+                            << ';' << (qulonglong)mem.max_used << Qt::endl;
+        }
+    }
 
     m_shot++;
     if(m_shot >= S_TOUR_N) {

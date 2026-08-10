@@ -48,6 +48,7 @@ uint8_t calibrationDebugStep(void);
  * outros: o rodape desta aplicacao ja teve quatro botoes desenhados sem
  * callback registrado. O setter escreve nos campos como o teclado escreveria. */
 lv_obj_t * patientContinueButton(void);
+lv_obj_t * calibrationBackButton(void);
 void patientSetFieldsForTest(const char * name, const char * dob,
                              uint16_t weightKg, uint16_t heightCm,
                              patientGender_t gender);

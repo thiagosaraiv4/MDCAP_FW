@@ -95,8 +95,20 @@
      *
      * Se voltar a faltar, o sintoma e caracteristico: LV_ASSERT_MALLOC dispara
      * e o handler e while(1) — trava sem crash e sem log. A captura pega,
-     * porque para antes do fim. */
-    #define LV_MEM_SIZE (256 * 1024U)              /*[bytes]*/
+     * porque para antes do fim.
+     *
+     * O numero abaixo NAO e chutado. Medido pela captura, que grava
+     * lv_mem_monitor() tela a tela em heap.csv: uso estavel de ~212 KB nas 16
+     * telas e pico de 219 KB, sem crescimento — nao ha vazamento.
+     *
+     * 256 KB ja foi tentado e esta errado, ainda que compile e quase sempre
+     * rode: 219 de 256 e 86% de ocupacao, e ai a fragmentacao medida saltou de
+     * 5% para 83%. Com 29 KB livres em pedacos pequenos, qualquer bloco
+     * contiguo um pouco maior falha. O sintoma era travar com um nucleo a 100%,
+     * em tela diferente a cada execucao, umas vezes sim outras nao.
+     *
+     * 384 KB deixa o uso em 57% e 165 KB de folga. */
+    #define LV_MEM_SIZE (384 * 1024U)              /*[bytes]*/
 
     /*Size of the memory expand for `lv_malloc()` in bytes*/
     #define LV_MEM_POOL_EXPAND_SIZE 0
@@ -309,8 +321,23 @@
 #define LV_USE_ASSERT_OBJ           0   /*Check the object's type and existence (e.g. not deleted). (Slow)*/
 
 /*Add a custom handler when assert happens e.g. to restart the MCU*/
-#define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
-#define LV_ASSERT_HANDLER while(1);   /*Halt by default*/
+/* No MCU, parar e o certo: o depurador mostra a pilha no ponto exato.
+ *
+ * No simulador while(1) e o pior comportamento possivel — a janela congela com
+ * um nucleo a 100%, sem crash, sem log e sem dizer onde. Foi assim que falta de
+ * heap se disfarcou de lentidao e custou uma investigacao inteira. Aqui o
+ * handler grava arquivo e linha em lv_assert.txt e aborta, para o proximo
+ * travamento se explicar sozinho. */
+#ifdef QT_SIM
+    #define LV_ASSERT_HANDLER_INCLUDE <stdio.h>
+    /* Numa linha fisica so, de proposito: a barra de continuacao ja se
+     * perdeu uma vez na edicao e o macro colou tudo junto, quebrando a
+     * string literal no meio. */
+    #define LV_ASSERT_HANDLER do { FILE * af = fopen("lv_assert.txt", "a"); if(af) { fprintf(af, "LV_ASSERT em %s:%d\n", __FILE__, __LINE__); fclose(af); } abort(); } while(0);
+#else
+    #define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
+    #define LV_ASSERT_HANDLER while(1);   /*Halt by default*/
+#endif
 
 /*-------------
  * Debug

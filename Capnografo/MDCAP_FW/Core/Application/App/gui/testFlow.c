@@ -85,6 +85,7 @@ static lv_obj_t * lb_fWeight;
 static lv_obj_t * lb_fHeight;
 static lv_obj_t * lb_fSex;
 static lv_obj_t * lb_continue;
+static lv_obj_t * bt_calBack;
 static lv_obj_t * bt_continue;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
@@ -485,7 +486,15 @@ static void calBackEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     if(calRunTimer) lv_timer_pause(calRunTimer);
-    loadPatientSetupScreen();
+
+    /* examFlowEnterSetup e nao loadPatientSetupScreen: voltar tem de devolver
+     * o ESTADO ao cadastro, e nao so a tela.
+     *
+     * Carregando so a tela, o estado ficava em EXAM_CALIBRATING; o "Continuar"
+     * chama examFlowSetupDone(), que comeca com if(state != EXAM_SETUP) return
+     * e desistia em silencio. O operador ficava preso no cadastro, apertando
+     * um botao que nao fazia nada. */
+    examFlowEnterSetup();
 }
 
 static void startEvent(lv_event_t * e)
@@ -603,7 +612,7 @@ void calibrationInit(void)
     lv_obj_set_style_text_color(note, COL_TEXT_TER, 0);
     lv_obj_set_pos(note, 24, 336);
 
-    lv_obj_t * bt_calBack = makeButton(wd_calibrationPage, "Voltar", false, 160,
+    bt_calBack = makeButton(wd_calibrationPage, "Voltar", false, 160,
                                        LV_ALIGN_BOTTOM_LEFT, 24, -24);
     lv_obj_add_event_cb(bt_calBack, calBackEvent, LV_EVENT_CLICKED, NULL);
 
@@ -628,6 +637,7 @@ void calibrationInit(void)
 }
 
 lv_obj_t * patientContinueButton(void) { return bt_continue; }
+lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
 
 void patientSetFieldsForTest(const char * name, const char * dob,
                              uint16_t weightKg, uint16_t heightCm,

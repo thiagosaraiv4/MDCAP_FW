@@ -6,8 +6,20 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 86/86, `MDCAP_SHOTS` 16/16,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 89/89, `MDCAP_SHOTS` 16/16,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
+
+**Duas correções de 09/08/2026, à tarde.** A primeira: o "Voltar" da calibração
+carregava a tela do cadastro mas deixava o estado em `EXAM_CALIBRATING`, então o
+"Continuar" caía na guarda `if(state != EXAM_SETUP) return;` e desistia calado —
+o operador ficava preso apertando um botão morto. Trocado por
+`examFlowEnterSetup()`, que devolve o estado junto com a tela. **É a mesma
+armadilha de sempre: guarda silenciosa mais função que mexe na tela sem mexer no
+estado.** Vale procurar por outras: `grep -n "if(state !=" App/*.c`.
+
+A segunda, achada por acidente ao verificar a primeira: o pool do LVGL estava
+pequeno e a interface travava de vez em quando. Ver "O pool tem tamanho medido"
+mais abaixo.
 
 **Do escopo contratado, resta apenas o que depende de terceiros:** FW02 (CIs da
 placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
@@ -146,7 +158,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **86/86**, código 0 |
+| `MDCAP_NAVTEST` | **89/89**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 
@@ -187,7 +199,7 @@ não é edição, é aposta.**
 | | Flash | SRAM estática |
 |---|---|---|
 | Aplicação + fontes | 181 KB | 35 KB |
-| LVGL (462 `.c`) | 352 KB | 1.024 KB (o pool) |
+| LVGL (462 `.c`) | 352 KB | 1.024 KB (o pool, antes de 09/08) |
 | ThorVG (67 `.cpp`) | 182 KB | — |
 
 Orçamento no U5G9: heap 1.024 + estáticos 35 + framebuffers 1.500 = **2.559 KB
@@ -195,7 +207,7 @@ de 3.008**, sobrando 449 KB.
 
 **Feito em 09/08/2026: o vetorial foi desligado.** `LV_USE_VECTOR_GRAPHIC`,
 `LV_USE_THORVG_INTERNAL` e `LV_USE_SVG` foram para 0 e o pool caiu de 1 MB para
-256 KB. Nada desenhava vetor desde que os ícones viraram A8; o heap grande
+384 KB. Nada desenhava vetor desde que os ícones viraram A8; o heap grande
 existia só pelo canvas ARGB8888 de tela inteira (1,46 MB) do
 `lv_draw_sw_vector()`.
 
@@ -205,12 +217,44 @@ Medido depois:
 |---|---|---|
 | LVGL flash | 352 KB | 322 KB |
 | ThorVG flash | 182 KB | **0** |
-| Pool na SRAM | 1.024 KB | 256 KB |
-| **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.791 KB / 3.008** |
-| **Sobra** | 449 KB | **1.217 KB** |
+| Pool na SRAM | 1.024 KB | 384 KB |
+| **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.919 KB / 3.008** |
+| **Sobra** | 449 KB | **1.089 KB** |
 
-**212 KB de flash e 768 KB de SRAM.** Verificado: captura 16/16, navtest 86/86,
+**212 KB de flash e 640 KB de SRAM.** Verificado: captura 16/16, navtest 89/89,
 `check-arm` sem erros, e os ícones A8 continuam desenhando.
+
+### O pool tem tamanho medido, não escolhido
+
+**Os 256 KB da primeira tentativa estavam errados** e quase passaram, porque
+compilavam e quase sempre rodavam. O sintoma era a captura parar numa tela
+diferente a cada execução — às vezes na 1, às vezes na 10, às vezes nenhuma —
+com um núcleo a 100%.
+
+**CPU a 100% é o que separa os dois travamentos possíveis**, e vale guardar:
+despertar perdido de temporizador deixa a CPU em zero; laço infinito a queima. O
+único laço infinito do projeto é o `LV_ASSERT_HANDLER`, e ele dispara quando
+`lv_malloc` devolve NULL.
+
+A captura passou a gravar `lv_mem_monitor()` tela a tela em `heap.csv`, e o
+número apareceu:
+
+| Pool | Uso | Fragmentação | Livre |
+|---|---|---|---|
+| 256 KB | 88% | **83%** | 29 KB |
+| 384 KB | 57–62% | 15% | 137–159 KB |
+| 768 KB | 27% | 5% | 553 KB |
+
+Uso estável de ~212 KB nas 16 telas e pico de 219 KB, sem crescimento — não há
+vazamento. O problema dos 256 KB não era o total e sim a fragmentação que o
+aperto provoca: com 29 KB livres em pedaços pequenos, qualquer bloco contíguo um
+pouco maior falha. Com 384 KB: **8 de 8 capturas completas**.
+
+**No simulador o handler de assert agora fala.** `while(1)` continua certo no
+MCU, onde o depurador mostra a pilha; no simulador só produzia uma janela
+congelada. Sob `QT_SIM` ele grava `lv_assert.txt` com arquivo e linha e aborta.
+Verificado forçando o pool a 64 KB: em vez de travar, saiu em segundos com
+`lv_obj_pos.c:301`.
 
 **ThorVG não é o NeoChrom, e confundir os dois custa memória à toa.** ThorVG é
 rasterizador de **software** empacotado no LVGL. O NeoChrom é a GPU, e no LVGL
@@ -347,9 +391,9 @@ um DAC, e `powerManager` fica atrás de FW02, que espera os CIs da placa nova.
 
 | | |
 |---|---|
-| Heap do LVGL (`LV_MEM_SIZE`) | 1.024 KB |
+| Heap do LVGL (`LV_MEM_SIZE`) | 384 KB (era 1.024 até 09/08/2026) |
 | Dois framebuffers 800×480 RGB565 | 1.500 KB |
-| **Sobra** | **~484 KB** para pilha, estáticos da aplicação e internos do LVGL |
+| **Sobra** | **~1.124 KB** para pilha, estáticos da aplicação e internos do LVGL |
 
 Cabe, mas sem folga confortável. Se apertar, a saída natural é pôr os
 framebuffers na HyperRAM externa da DK2 via OctoSPI — o `LV_MEM_ADR` aceita
@@ -393,9 +437,10 @@ Estado em 09/08/2026: **sem erros de sintaxe**. Restam dois avisos de variável
 não usada (`rtc.c`, `BQ27441.cpp`), anteriores a este trabalho.
 
 > ⚠️ **O build completo do H7 não linka**, e isso é conhecido e aceito.
-> `LV_MEM_SIZE` é 1 MB, dimensionado para o U5; com `LV_MEM_ADR = 0` o pool é
+> `LV_MEM_SIZE` era 1 MB quando isto foi medido; com `LV_MEM_ADR = 0` o pool é
 > um array estático em `.bss`, e no H743 o `.bss` cai em RAM_D1, que tem 512 KB.
-> Medido: o objeto de `lv_mem_core_builtin.c` tem 1.048.576 bytes de `.bss`,
+> Medido na época: o objeto de `lv_mem_core_builtin.c` tinha 1.048.576 bytes de
+> `.bss`,
 > o dobro da região.
 >
 > Não vale corrigir dimensionando pelo H7 — ele deixou de ser alvo de gravação.
@@ -702,7 +747,8 @@ que o médico vai abrir.
 O SRAM4 (16 KB) é do domínio SmartRun, fora dessa faixa.
 
 **Orçamento:** dois framebuffers 800×480 RGB565 = 1.500 KB. Sobram ~1.500 KB
-para heap do LVGL, pilha e aplicação. `LV_MEM_SIZE` está em 1 MB.
+para heap do LVGL, pilha e aplicação. `LV_MEM_SIZE` está em 384 KB, medido pelo
+pico real de 219 KB (ver a análise de memória mais acima).
 
 Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer**
 — foi dimensionado sob a pressão de memória do H7, restrição que não existe mais.

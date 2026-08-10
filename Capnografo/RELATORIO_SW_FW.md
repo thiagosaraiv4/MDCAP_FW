@@ -194,7 +194,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**86 verificações**: destinos de navegação, pilha de retorno, máquina de
+**89 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -210,7 +210,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 16/16, código 0 |
-| Teste de navegação e lógica | 86/86, código 0 |
+| Teste de navegação e lógica | 89/89, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -282,14 +282,21 @@ STM32U5G9 ainda não existe: faltam o `.ioc`, a HAL do U5, o linker, o startup e
 a inicialização do display. **O código de aplicação está pronto para a
 migração** (ver 2.3), mas ela não foi feita.
 
-O `LV_MEM_SIZE` de 1 MB está dimensionado para o U5 e **não cabe no H743**,
-cujo `.bss` reside numa região de 512 KB. O build completo do H7 portanto não
-liga. Isso é aceito: o H7 deixou de ser alvo de gravação, e dimensionar a
-memória por ele seria deixar o alvo descontinuado governar o ativo.
+O `LV_MEM_SIZE` está dimensionado para o U5. Enquanto era 1 MB, o build
+completo do H7 comprovadamente não ligava: com `LV_MEM_ADR = 0` o pool é um
+array estático em `.bss`, e no H743 o `.bss` cai numa região de 512 KB. Em
+09/08/2026 o pool caiu para 384 KB, valor medido pelo pico real de uso; **se o
+H7 volta a ligar com esse tamanho não foi verificado**, e não será, porque o H7
+deixou de ser alvo de gravação. A verificação de compilação para ARM
+(`check-arm.sh`) é por arquivo e não passa pela ligação.
 
-**6.5 Orçamento de memória do U5G9 é apertado.** Com 3.008 KB de SRAM
-contígua, 1.024 KB de *heap* do LVGL e 1.500 KB de dois *framebuffers*
-RGB565 deixam cerca de 484 KB para pilha, estáticos e internos da biblioteca.
+**6.5 Orçamento de memória do U5G9.** Com 3.008 KB de SRAM contígua, 384 KB de
+*heap* do LVGL e 1.500 KB de dois *framebuffers* RGB565 deixam cerca de
+1.124 KB para pilha, estáticos e internos da biblioteca. O *heap* foi
+dimensionado por medida — `lv_mem_monitor()` gravado tela a tela pela captura
+aponta uso estável de ~212 KB e pico de 219 KB, sem crescimento ao longo da
+sessão. O aperto anterior (256 KB) foi retirado: a 88% de ocupação a
+fragmentação medida ia a 83% e a interface travava de forma intermitente.
 Cabe, sem folga confortável. Se apertar na integração, a saída indicada é mover
 os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 
@@ -384,7 +391,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 86 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 89 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -401,7 +408,7 @@ FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores e desenho das telas — 86 verificações
+supervisão do enlace de sensores e desenho das telas — 89 verificações
 automáticas e 16 capturas, todas passando.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

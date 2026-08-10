@@ -218,6 +218,37 @@ static void navCheck(const char * what, bool ok)
     navLog << QString("%1 %2").arg(ok ? "  ok " : "FALHA", what);
 }
 
+/**
+ * Quem receberia um toque no CENTRO deste widget.
+ *
+ * Existe porque lv_obj_send_event() entrega o evento direto ao widget e
+ * ignora quem esta por cima: um botao completamente coberto por outro
+ * continua "funcionando" para o teste enquanto o dedo nunca o alcanca. Foi
+ * exatamente o que aconteceu quando o botao de calibracao foi posto na
+ * posicao do de data e hora.
+ *
+ * Percorre os irmaos do fim para o comeco porque o LVGL desenha na ordem de
+ * criacao: o ultimo criado fica por cima e e quem recebe.
+ */
+static lv_obj_t * whoGetsTouchAt(lv_obj_t * widget)
+{
+    lv_area_t a;
+    lv_obj_get_coords(widget, &a);
+    lv_point_t p = { (int32_t)((a.x1 + a.x2) / 2), (int32_t)((a.y1 + a.y2) / 2) };
+
+    lv_obj_t * parent = lv_obj_get_parent(widget);
+    if(!parent) return widget;
+
+    uint32_t n = lv_obj_get_child_count(parent);
+    for(uint32_t i = n; i > 0; i--) {
+        lv_obj_t * c = lv_obj_get_child(parent, (int32_t)(i - 1));
+        if(!lv_obj_has_flag(c, LV_OBJ_FLAG_CLICKABLE)) continue;
+        if(lv_obj_has_flag(c, LV_OBJ_FLAG_HIDDEN))     continue;
+        if(lv_obj_hit_test(c, &p)) return c;
+    }
+    return NULL;
+}
+
 static bool visiblePageIs(const char * name)
 {
     return strcmp(visiblePage(), name) == 0;
@@ -1070,6 +1101,34 @@ static void runNavTest()
     loadCalChartsGases();
     navCheck("titulo volta para o tile de gases",
              QString(lv_label_get_text(calChartsTitle())) == QString("VO2 / VCO2"));
+
+    /* --- os tres destinos da tela de ajustes ---
+     *
+     * Existe porque um botao novo foi posto na posicao exata de outro e o
+     * cobriu: a tela de data, hora e idioma ficou inalcancavel e nada acusou.
+     * Captura nao pega, porque o tour abre cada tela por atalho e nao pelo
+     * caminho de toque. */
+    loadCalSettingsScreen();
+
+    /* Primeiro o dedo, depois o destino. Enviar o evento ao widget prova que o
+     * callback esta ligado; so o teste geometrico prova que da para toca-lo. */
+    navCheck("botao de data e hora recebe o proprio toque",
+             whoGetsTouchAt(calSettingsDateButton()) == calSettingsDateButton());
+    navCheck("botao de calibracao recebe o proprio toque",
+             whoGetsTouchAt(calSettingsCalibButton()) == calSettingsCalibButton());
+    navCheck("botao de servico recebe o proprio toque",
+             whoGetsTouchAt(calSettingsSvcButton()) == calSettingsSvcButton());
+
+    lv_obj_send_event(calSettingsDateButton(), LV_EVENT_CLICKED, NULL);
+    navExpect("ajustes -> data, hora e idioma", "gerais");
+
+    loadCalSettingsScreen();
+    lv_obj_send_event(calSettingsCalibButton(), LV_EVENT_CLICKED, NULL);
+    navExpect("ajustes -> calibracao", "calibracao-fatores");
+
+    loadCalSettingsScreen();
+    lv_obj_send_event(calSettingsSvcButton(), LV_EVENT_CLICKED, NULL);
+    navExpect("ajustes -> servico", "servico");
 
     /* --- fatores de calibracao dos analisadores --- */
     calFactorsRestoreDefaults();

@@ -31,6 +31,9 @@ static lv_obj_t * lb_btDate;
 static lv_obj_t * lb_btAlarms;
 static lv_obj_t * lb_btSvc;
 static lv_obj_t * lb_btCal;
+static lv_obj_t * bt_dt;
+static lv_obj_t * bt_cal;
+static lv_obj_t * bt_svc;
 static lv_obj_t * lb_back;
 static lv_obj_t * lb_bright;
 static lv_obj_t * lb_volume;
@@ -201,10 +204,23 @@ void calSettingsInit(void)
     lv_obj_set_style_text_color(lb_warn, COL_TEXT_TER, 0);
     lv_obj_set_pos(lb_warn, 420, 210);
 
-    lb_secDate = sectionLabel(wd_calSettingsPage, "", 420, 250);
-    lv_obj_t * bt_dt = lv_button_create(wd_calSettingsPage);
+/* Tres botoes empilhados a partir daqui, com passo de 50 px (44 de altura
+ * mais 6 de folga): data/hora/idioma, calibracao e servico.
+ *
+ * As posicoes estao juntas de proposito. Quando a calibracao foi acrescentada
+ * ela recebeu 274, que era EXATAMENTE a posicao do botao de data e hora — e o
+ * botao novo, criado depois, ficou por cima engolindo o toque. A tela de data,
+ * hora e idioma ficou inalcancavel sem que nada acusasse: compila, aparece na
+ * captura (o tour a abre por atalho) e o teste de navegacao nao tinha caso
+ * nenhum para os botoes desta tela. Agora tem. */
+#define SET_BTN_X    420
+#define SET_BTN_Y0   268
+#define SET_BTN_STEP 50
+
+    lb_secDate = sectionLabel(wd_calSettingsPage, "", SET_BTN_X, SET_BTN_Y0 - 24);
+    bt_dt = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_dt, 300, TOUCH_MIN);
-    lv_obj_set_pos(bt_dt, 420, 274);
+    lv_obj_set_pos(bt_dt, SET_BTN_X, SET_BTN_Y0);
     lv_obj_set_style_radius(bt_dt, 6, 0);
     lv_obj_set_style_bg_color(bt_dt, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_dt, COL_BORDER, 0);
@@ -233,9 +249,9 @@ void calSettingsInit(void)
     /* Servico entra pelos ajustes e nao pela tela inicial: quem procura
      * diagnostico de enlace e o tecnico chamado, nao quem vai medir um
      * paciente. A tela inicial fica com os tres destinos do uso normal. */
-    lv_obj_t * bt_svc = lv_button_create(wd_calSettingsPage);
+    bt_svc = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_svc, 300, TOUCH_MIN);
-    lv_obj_set_pos(bt_svc, 420, 330);
+    lv_obj_set_pos(bt_svc, SET_BTN_X, SET_BTN_Y0 + 2 * SET_BTN_STEP);
     lv_obj_set_style_radius(bt_svc, 6, 0);
     lv_obj_set_style_bg_color(bt_svc, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_svc, COL_BORDER, 0);
@@ -249,9 +265,9 @@ void calSettingsInit(void)
     /* Calibracao entra aqui pela mesma razao de Servico: quem revisa fator de
      * calibracao e o tecnico. Fica acima do Servico, porque calibracao e
      * rotina periodica e diagnostico e excecao. */
-    lv_obj_t * bt_cal = lv_button_create(wd_calSettingsPage);
+    bt_cal = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_cal, 300, TOUCH_MIN);
-    lv_obj_set_pos(bt_cal, 420, 274);
+    lv_obj_set_pos(bt_cal, SET_BTN_X, SET_BTN_Y0 + SET_BTN_STEP);
     lv_obj_set_style_radius(bt_cal, 6, 0);
     lv_obj_set_style_bg_color(bt_cal, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_cal, COL_BORDER, 0);
@@ -276,6 +292,10 @@ void calSettingsInit(void)
 
     calSettingsTranslateWidgets();
 }
+
+lv_obj_t * calSettingsDateButton(void)  { return bt_dt; }
+lv_obj_t * calSettingsCalibButton(void) { return bt_cal; }
+lv_obj_t * calSettingsSvcButton(void)   { return bt_svc; }
 
 void calSettingsTranslateWidgets(void)
 {

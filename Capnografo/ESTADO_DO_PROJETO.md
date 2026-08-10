@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **185/185**, código 0 |
+| `MDCAP_NAVTEST` | **191/191**, código 0 |
 | `MDCAP_SHOTS` | **20/20** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
@@ -67,6 +67,32 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Botão coberto por botão: a tela de data/hora ficou inalcançável
+
+O botão de Calibração foi posto em `(420, 274)`, que era **exatamente** a
+posição do de "Data, hora e idioma". Criado depois, ficou por cima e engoliu o
+toque. **A tela sumiu do aparelho sem que nada acusasse:** compila, aparece na
+captura (o tour a abre por atalho, não pelo caminho de toque), e o teste de
+navegação não tinha caso nenhum para os botões dos Ajustes.
+
+Achado pelo operador, como os defeitos de integração de sempre.
+
+Os três botões agora saem de `SET_BTN_Y0` com passo de 50 px, com as posições
+juntas no mesmo lugar do arquivo.
+
+**O teste que faltava tem uma lição maior que o defeito.** A primeira versão
+disparava o evento nos três botões e conferia o destino — e **passou com o
+defeito reposto**. `lv_obj_send_event()` entrega o evento direto ao widget e
+ignora quem está por cima: um botão totalmente coberto continua "funcionando"
+para o teste enquanto o dedo nunca o alcança.
+
+Entrou `whoGetsTouchAt()`: pega o centro do widget, percorre os irmãos do fim
+para o começo (o LVGL desenha na ordem de criação, então o último criado recebe)
+e devolve quem de fato pegaria o toque. Com o defeito reposto, falha.
+
+**É o primeiro instrumento do projeto que testa geometria de toque**, e cobre
+uma classe inteira que até agora só o operador encontrava.
 
 ### Tela de fatores de calibração (entra pelos Ajustes)
 
@@ -374,7 +400,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 185/185, captura 20/20, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 191/191, captura 20/20, `check-arm` limpo.
 
 ### Idiomas
 

@@ -254,7 +254,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**185 verificações**: destinos de navegação, pilha de retorno, máquina de
+**191 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -270,7 +270,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 20/20, código 0 |
-| Teste de navegação e lógica | 185/185, código 0 |
+| Teste de navegação e lógica | 191/191, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -352,13 +352,18 @@ conhecimento de causa.
 consequência prática é que o desempenho gráfico, o consumo, a integridade da
 SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.
 
-**6.2 A coordenada de toque não é exercitada automaticamente.** O teste de
+**6.2 A coordenada de toque é exercitada apenas em parte.** O teste de
 navegação dispara eventos nos botões reais (`lv_obj_send_event`) em boa parte
 dos casos, o que cobre o registro do callback e a decisão de para onde ir — foi
 assim que os defeitos do caminho de gravar e apagar exame foram encontrados.
-Mas **nenhum instrumento injeta coordenada de toque**: o alvo do dedo estar no
-lugar certo, a ordem de foco e o teclado sobrepondo botão continuam sendo
-verificados por uso, não por automação.
+Desde 10/08/2026 há também verificação **geométrica**: para os destinos da tela
+de configurações, o teste calcula quem receberia um toque no centro de cada
+botão e exige que seja o próprio botão. Isso pega botão coberto por outro — um
+defeito que ocorreu, deixou uma tela inalcançável, e passou por compilação e
+por captura sem sinal.
+
+Continuam **fora** da automação: ordem de foco, teclado sobrepondo botão, e
+alvo pequeno demais para dedo com luva.
 
 **6.3 Ausência de memória não volátil.** Configurações, contadores de uso e
 histórico de calibração não sobrevivem ao desligamento. Depende de definição de
@@ -509,7 +514,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 185 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 191 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -527,7 +532,7 @@ cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **185 verificações automáticas e 20 capturas**, todas passando.
+das telas — **191 verificações automáticas e 20 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

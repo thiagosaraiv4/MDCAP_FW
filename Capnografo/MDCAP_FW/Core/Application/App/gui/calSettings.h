@@ -20,6 +20,12 @@ extern lv_obj_t * wd_calSettingsPage;
 
 void calSettingsInit(void);
 void loadCalSettingsScreen(void);
+
+/* Para o teste de navegacao. Os tres destinos desta tela precisam de caso
+ * proprio: botao coberto por outro nao aparece em compilacao nem em captura. */
+lv_obj_t * calSettingsDateButton(void);
+lv_obj_t * calSettingsCalibButton(void);
+lv_obj_t * calSettingsSvcButton(void);
 void calSettingsTranslateWidgets(void);
 
 #ifdef __cplusplus

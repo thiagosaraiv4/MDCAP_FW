@@ -422,7 +422,23 @@ void initTTfont(void);
  */
 void appInit();
 
-void updateDateTime();
+/**
+ * Grava data e hora no RTC.
+ *
+ * Era `void updateDateTime()` com corpo vazio: a tela de ajustes montava um
+ * struct tm, escrevia em mdcap.time — que ninguem le — e chamava esta funcao,
+ * que nao fazia nada. Ajustar o relogio pela interface nao tinha efeito
+ * NENHUM, e a barra de status continuava mostrando a hora do RTC.
+ *
+ * @param t hora desejada, em convencao struct tm (tm_mon 0-11, tm_year desde
+ *          1900). O driver converte para o formato do RTC.
+ * @return false se o RTC recusou.
+ */
+bool updateDateTime(const struct tm * t);
+
+/** Le a hora corrente do RTC. Existe para as telas em C, que nao alcancam o
+ *  objeto Rtc do app.cpp. */
+void appGetDateTime(struct tm * out);
 
 void displayInit();
 

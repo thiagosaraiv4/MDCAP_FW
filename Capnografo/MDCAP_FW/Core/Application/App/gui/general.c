@@ -55,6 +55,10 @@ const char * cstr_day = "01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
                         "\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31";
 const char * cstr_hour= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
                         "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
+/* O primeiro ano da lista. Estava repetido como literal no calculo do
+ * tm_year, entao acrescentar um ano a lista exigia lembrar de mexer nos
+ * dois lugares. */
+#define ROLLER_YEAR0 2024
 const char * cstr_year= "2024\n2025\n2026\n2027\n2028\n2029\n2030\n2031"
                         "\n2032\n2033\n2034\n2035\n2036\n2037\n2038\n2039\n2040";
 const char * cstr_min= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
@@ -410,19 +414,34 @@ void event_handler(lv_event_t *e)
     {
         // One of the rollers for time or date was changed
 
-        // Update mdcap.time based on the current values of the rollers
-        struct tm new_time;
-        new_time.tm_hour = lv_roller_get_selected(rl_hour);
-        new_time.tm_min = lv_roller_get_selected(rl_min);
-        new_time.tm_sec = lv_roller_get_selected(rl_sec);
-        new_time.tm_mday = lv_roller_get_selected(rl_day) + 1; // tm_mday is 1-based
-        new_time.tm_mon = lv_roller_get_selected(rl_month) + 1;
-        new_time.tm_year = lv_roller_get_selected(rl_year) + 2024;
+        /* Struct ZERADA. Antes era `struct tm new_time;` sem inicializar, e
+         * mktime le tm_isdst: lixo de pilha ali desloca a hora em ate uma
+         * hora, de forma intermitente. */
+        struct tm new_time = {0};
 
-        // Convert struct tm to time_t
+        new_time.tm_hour = (int)lv_roller_get_selected(rl_hour);
+        new_time.tm_min  = (int)lv_roller_get_selected(rl_min);
+        new_time.tm_sec  = (int)lv_roller_get_selected(rl_sec);
+        new_time.tm_mday = (int)lv_roller_get_selected(rl_day) + 1;
+
+        /* Duas conversoes que estavam erradas e nunca puderam ser notadas,
+         * porque updateDateTime() era vazia:
+         *
+         *   tm_mon  e 0-based (0 = janeiro) e o roller tambem — somar 1 fazia
+         *           janeiro virar fevereiro.
+         *   tm_year conta a partir de 1900. O codigo somava 2024, entao 2024
+         *           virava o ano 3924.
+         *
+         * O driver do RTC ja faz as conversoes dele (tm_mon+1, tm_year-100),
+         * e espera um struct tm correto — fazer a conversao duas vezes e o que
+         * produzia o erro. */
+        new_time.tm_mon  = (int)lv_roller_get_selected(rl_month);
+        new_time.tm_year = (int)lv_roller_get_selected(rl_year) + (ROLLER_YEAR0 - 1900);
+
+        new_time.tm_isdst = -1;   /* deixa a biblioteca decidir */
+
         mdcap.time = mktime(&new_time);
-        // triggering an update or validation function
-        updateDateTime();
+        updateDateTime(&new_time);
     }
 }
 
@@ -432,8 +451,41 @@ void event_handler(lv_event_t *e)
  * This function sets the input device group to the general settings screen, focuses on the language dropdown,
  * and makes the general settings container visible.
  */
+/**
+ * Poe os seletores na hora que o RTC marca.
+ *
+ * Sem isto a tela abria sempre em 00:00:00 de 01/janeiro/2024 enquanto a barra
+ * de status mostrava a hora certa — e, como mexer em UM seletor grava os SEIS,
+ * corrigir so o minuto arrastava o relogio inteiro para 2024.
+ */
+static void syncRollersToClock(void)
+{
+    struct tm now;
+    appGetDateTime(&now);
+
+    lv_roller_set_selected(rl_hour, (uint32_t)now.tm_hour, LV_ANIM_OFF);
+    lv_roller_set_selected(rl_min,  (uint32_t)now.tm_min,  LV_ANIM_OFF);
+    lv_roller_set_selected(rl_sec,  (uint32_t)now.tm_sec,  LV_ANIM_OFF);
+    lv_roller_set_selected(rl_day,  (uint32_t)(now.tm_mday - 1), LV_ANIM_OFF);
+    lv_roller_set_selected(rl_month, (uint32_t)now.tm_mon, LV_ANIM_OFF);
+
+    /* Ano fora da lista fica no extremo mais proximo em vez de estourar o
+     * indice: o roller tem oito anos e o aparelho pode sobreviver a eles. */
+    int idx = now.tm_year + 1900 - ROLLER_YEAR0;
+    uint32_t nYears = lv_roller_get_option_count(rl_year);
+    if(idx < 0) idx = 0;
+    if((uint32_t)idx >= nYears) idx = (int)nYears - 1;
+    lv_roller_set_selected(rl_year, (uint32_t)idx, LV_ANIM_OFF);
+}
+
+lv_obj_t * generalRollerHour(void)  { return rl_hour; }
+lv_obj_t * generalRollerMonth(void) { return rl_month; }
+lv_obj_t * generalRollerYear(void)  { return rl_year; }
+
 void loadGeneralScreen()
 {
+    syncRollersToClock();
+
     /**< Set the input device group to the general settings screen. */
     lv_indev_set_group(indev_keypad, generalPageGroup);
     /**< Focus on the language dropdown. */

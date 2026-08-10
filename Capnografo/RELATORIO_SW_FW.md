@@ -254,7 +254,7 @@ encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**191 verificações**: destinos de navegação, pilha de retorno, máquina de
+**199 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores e valores de fábrica. Sai com 0 se todas passarem.
 
@@ -270,7 +270,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 20/20, código 0 |
-| Teste de navegação e lógica | 191/191, código 0 |
+| Teste de navegação e lógica | 199/199, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -316,6 +316,11 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 21 | Série copiada sem o índice de início do anel | Gráficos ampliados desenhavam a curva **rotacionada** desde que foram criados |
 | 22 | Faixa de alarme fora da tabela de tradução | Mensagem em português com a interface em inglês ou espanhol |
 | 23 | Legenda de tempo divergente da cadência real | Eixo do tempo indicava 10 min sobre 30 s de dados |
+| 24 | Botão novo posto sobre outro | Tela de data, hora e idioma **inalcançável** pela interface |
+| 25 | Rotina de gravação do relógio vazia | **Ajustar data e hora não tinha efeito**; exames seriam datados pelo relógio não ajustado |
+| 26 | Seletores de data/hora nunca posicionados no relógio | Abriam em 01/01/2024; corrigir o minuto arrastava o ano |
+| 27 | Conversões de mês e ano duplicadas com as do driver | Janeiro viraria fevereiro; 2024 viraria o ano 3924 |
+| 28 | `struct tm` sem inicializar antes de `mktime` | `tm_isdst` com lixo de pilha desloca a hora em uma hora, de forma intermitente |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
@@ -514,7 +519,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 191 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 199 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -532,7 +537,7 @@ cadastro do paciente à exportação do exame em CSV.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **191 verificações automáticas e 20 capturas**, todas passando.
+das telas — **199 verificações automáticas e 20 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

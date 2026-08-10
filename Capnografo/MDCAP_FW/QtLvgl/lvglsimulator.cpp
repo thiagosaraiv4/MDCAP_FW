@@ -26,6 +26,7 @@
 #include <gui/calService.h>
 #include <gui/calAlarms.h>
 #include <gui/calCalib.h>
+#include <gui/general.h>
 #include <calibration.h>
 #include <gui/splash.h>
 #include <alarms.h>
@@ -1101,6 +1102,56 @@ static void runNavTest()
     loadCalChartsGases();
     navCheck("titulo volta para o tile de gases",
              QString(lv_label_get_text(calChartsTitle())) == QString("VO2 / VCO2"));
+
+    /* --- ajustar o relogio muda o relogio ---
+     *
+     * Ate aqui nao mudava: updateDateTime() era um corpo vazio com // TODO, a
+     * tela escrevia em mdcap.time que ninguem le, e os seletores nunca eram
+     * postos na hora corrente. Tres defeitos que se somavam em silencio. */
+    loadGeneralScreen();
+    {
+        struct tm now;
+        appGetDateTime(&now);
+
+        /* 1. Os seletores abrem na hora do RTC, e nao em 00:00 de 2024. */
+        navCheck("seletor de hora abre na hora corrente",
+                 (int)lv_roller_get_selected(generalRollerHour()) == now.tm_hour);
+        navCheck("seletor de mes abre no mes corrente",
+                 (int)lv_roller_get_selected(generalRollerMonth()) == now.tm_mon);
+        navCheck("seletor de ano abre no ano corrente",
+                 (int)lv_roller_get_selected(generalRollerYear()) + 2024
+                     == now.tm_year + 1900);
+
+        /* 2. Mexer numa roda grava, e grava o que a roda diz. */
+        int alvo = (now.tm_hour + 3) % 24;
+        lv_roller_set_selected(generalRollerHour(), (uint32_t)alvo, LV_ANIM_OFF);
+        lv_obj_send_event(generalRollerHour(), LV_EVENT_VALUE_CHANGED, NULL);
+
+        struct tm depois;
+        appGetDateTime(&depois);
+        navCheck("ajustar a hora chega ao relogio", depois.tm_hour == alvo);
+
+        /* 3. E nao arrasta o resto junto: o mes tem de continuar o mesmo.
+         *    Era aqui que o tm_mon+1 aparecia — janeiro virava fevereiro. */
+        navCheck("ajustar a hora nao muda o mes", depois.tm_mon == now.tm_mon);
+        navCheck("ajustar a hora nao muda o ano", depois.tm_year == now.tm_year);
+        navCheck("ajustar a hora nao muda o dia", depois.tm_mday == now.tm_mday);
+
+        /* 4. Mudar o mes muda so o mes, e para o mes CERTO. */
+        int mesAlvo = (now.tm_mon + 1) % 12;
+        loadGeneralScreen();
+        lv_roller_set_selected(generalRollerMonth(), (uint32_t)mesAlvo, LV_ANIM_OFF);
+        lv_obj_send_event(generalRollerMonth(), LV_EVENT_VALUE_CHANGED, NULL);
+        appGetDateTime(&depois);
+        navCheck("ajustar o mes chega ao relogio no mes certo",
+                 depois.tm_mon == mesAlvo);
+
+        /* Devolve o relogio ao host: o teste nao pode deixar o simulador com a
+         * hora torta para as capturas seguintes. */
+        struct tm volta = now;
+        volta.tm_isdst = -1;
+        updateDateTime(&volta);
+    }
 
     /* --- os tres destinos da tela de ajustes ---
      *

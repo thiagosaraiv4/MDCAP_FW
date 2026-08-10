@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **191/191**, código 0 |
+| `MDCAP_NAVTEST` | **199/199**, código 0 |
 | `MDCAP_SHOTS` | **20/20** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
@@ -67,6 +67,38 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Ajustar o relógio passou a ajustar o relógio
+
+Quatro defeitos somados na tela de ajustes gerais, achados depois que o acesso
+a ela voltou. **Nenhum aparecia isolado** — cada um escondia o seguinte.
+
+**1. `updateDateTime()` era um corpo vazio com `// TODO`.** A tela montava um
+`struct tm`, escrevia em `mdcap.time` — que ninguém lê — e chamava essa função.
+**Ajustar data e hora não tinha efeito nenhum**, e a barra de status seguia
+mostrando o RTC. Agora chama `rtc.set_time()`. O stub de RTC do simulador já
+tinha `set_time()` com offset sobre o relógio do host, então funciona nos dois
+lados sem nada novo.
+
+**2. Os seletores nunca eram postos na hora corrente.** A tela abria em
+00:00:00 de 01/janeiro/2024 com a barra mostrando a hora certa. `loadGeneral`
+agora sincroniza com `appGetDateTime()`, e ano fora da lista fica no extremo
+mais próximo em vez de estourar o índice.
+
+**3. Mexer em um seletor grava os seis.** Isolado seria aceitável; somado ao 2,
+corrigir só o minuto arrastava o relógio para 2024. Sincronizar ao abrir é o
+que torna esse comportamento correto.
+
+**4. Duas conversões erradas e uma struct não inicializada.** `tm_mon` é
+0-based e o roller também — somar 1 fazia janeiro virar fevereiro. `tm_year`
+conta desde 1900, e o código somava 2024, produzindo o ano 3924. **O driver do
+RTC já faz as conversões dele** (`tm_mon+1`, `tm_year-100`); fazer duas vezes
+era a causa. E `struct tm new_time;` sem inicializar deixava `tm_isdst` com
+lixo de pilha, o que desloca a hora em até uma hora de forma intermitente.
+
+Oito casos novos cobrem o ciclo inteiro: abrir com a hora certa, ajustar, e
+conferir que **chegou ao relógio sem arrastar o resto**. Os quatro defeitos
+foram vistos falhar, um por vez.
 
 ### Botão coberto por botão: a tela de data/hora ficou inalcançável
 
@@ -400,7 +432,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 191/191, captura 20/20, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 199/199, captura 20/20, `check-arm` limpo.
 
 ### Idiomas
 
@@ -1055,6 +1087,8 @@ não deu para confirmar está marcado.
 - **`general.c` tem tabela de tradução própria** (`TR()` com `langGeneral[]`),
   separada de `i18n.c`. Duas tabelas para o mesmo fim é dívida; a segunda existe
   desde o capnógrafo.
+  **O relógio dela foi corrigido em 10/08/2026** (ver o registro do dia); o que
+  resta nesta tela é a tabela de tradução separada.
 - **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
   então a combinação implausível não é barrada. Um CSV de teste saiu assim por
   erro de digitação, sem aviso. Vale um aviso não-bloqueante por IMC fora de

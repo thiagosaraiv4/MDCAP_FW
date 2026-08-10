@@ -283,9 +283,20 @@ void PowerDown()
     // TODO
 }
 
-void updateDateTime()
+bool updateDateTime(const struct tm * t)
 {
-    // TODO
+    if(!t) return false;
+
+    /* Copia porque set_time recebe referencia const mas o stub do simulador
+     * chama mktime, que normaliza a struct — passar o original deixaria a tela
+     * e o relogio discordando sobre o que foi gravado. */
+    struct tm copy = *t;
+    return rtc.set_time(copy);
+}
+
+void appGetDateTime(struct tm * out)
+{
+    if(out) *out = rtc.get_time();
 }
 
 extern "C"

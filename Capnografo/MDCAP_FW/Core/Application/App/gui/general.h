@@ -25,6 +25,12 @@ extern lv_obj_t * wd_general;
 void screenGeneralInit();
 void loadGeneralScreen();
 
+/* Para o teste de navegacao: ajustar o relogio pela tela precisa MUDAR o
+ * relogio, e isso nao tinha como ser conferido de fora. */
+lv_obj_t * generalRollerHour(void);
+lv_obj_t * generalRollerMonth(void);
+lv_obj_t * generalRollerYear(void);
+
 void generaltranslateWidgets();
 
 

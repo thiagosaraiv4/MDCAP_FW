@@ -142,7 +142,23 @@ static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t i
 
     uint32_t n = calorimeterTrendPoints();
     int32_t * out = lv_chart_get_y_array(chart, dst);
-    for(uint32_t i = 0; i < n; i++) out[i] = src[i];
+
+    /* Desenrola o anel na copia.
+     *
+     * Em LV_CHART_UPDATE_MODE_SHIFT o LVGL NAO desloca o array: escreve em
+     * start_point e avanca, e o desenho le (start_point + i) % n. Copiar o
+     * array cru para um grafico cujo start_point e zero desenhava a serie
+     * ROTACIONADA — o trecho mais antigo aparecia onde devia estar o mais
+     * recente, com um degrau no meio da curva onde as pontas se encontram.
+     *
+     * Passou despercebido porque o gerador do simulador e suave: curva
+     * rotacionada de dado suave ainda parece uma curva plausivel. So apareceu
+     * quando um teste foi ler "o ultimo ponto" e nao o encontrou no fim.
+     *
+     * Saindo daqui em ordem cronologica, o destino desenha certo com
+     * start_point zero, que e o que ele tem. */
+    uint32_t start = calorimeterTrendStart(id);
+    for(uint32_t i = 0; i < n; i++) out[i] = src[(start + i) % n];
 }
 
 static void mirrorTick(lv_timer_t * t)
@@ -274,14 +290,13 @@ void calChartsInit(void)
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
     legend(t0, "VCO2",   COL_ACCENT_2, SCALE_W2 + 56);
     legend(t0, "mL/min", COL_TEXT_TER, SCALE_W2 + 108);
-    /* "30 s" e nao "10 min", que era o que estava escrito.
+    /* 10 min de verdade: TREND_POINTS pontos a TREND_STEP_MS cada.
      *
-     * Sao TREND_POINTS (60) pontos empilhados uma vez por tick de
-     * calorimeterTask (500 ms): 30 segundos de historia. O rotulo antigo errava
-     * o eixo do tempo por vinte vezes. Se a janela util for mesmo 10 min — e
-     * para calorimetria indireta faz sentido, o criterio de estado estacionario
-     * sao 5 min — o que muda e a CADENCIA de empilhamento, nao o rotulo. */
-    legend(t0, "30 s", COL_TEXT_TER, SCALE_W2 + 200);
+     * Durante um tempo este rotulo dizia "10 min" enquanto a cadencia era de um
+     * ponto por tick de 500 ms — 30 s, vinte vezes menos. Foi a cadencia que
+     * mudou para casar com o rotulo, e nao o contrario: 30 s nao comportam os
+     * 5 min do criterio de estado estacionario. */
+    legend(t0, "10 min", COL_TEXT_TER, SCALE_W2 + 200);
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
@@ -314,6 +329,7 @@ void calChartsInit(void)
     lv_chart_set_all_value(fio2.chart, fio2.s2, 60);
     legend(t2, "FiO2", COL_ACCENT,   SCALE_W2 + 8);
     legend(t2, "%",    COL_TEXT_TER, SCALE_W2 + 52);
+    legend(t2, "10 min", COL_TEXT_TER, SCALE_W2 + 320);
     lb_fio2Limit = legend(t2, "", COL_ALARM, SCALE_W2 + 96);
 
     /* ----- grafico 4: energia acumulada ----- */
@@ -385,6 +401,11 @@ void loadCalChartsScreen(calChartTile_t tile)
 }
 
 lv_obj_t * calChartsTitle(void) { return lb_title; }
+
+const int32_t * calChartsGasesArray(void)
+{
+    return lv_chart_get_y_array(gases.chart, gases.s1);
+}
 
 void loadCalChartsGases(void)  { loadCalChartsScreen(CAL_CHART_GASES);  }
 void loadCalChartsMetab(void)  { loadCalChartsScreen(CAL_CHART_METAB);  }

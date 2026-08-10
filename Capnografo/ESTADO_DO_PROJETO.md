@@ -6,7 +6,7 @@
 
 ## Leia isto primeiro
 
-**Estado em 09/08/2026:** `MDCAP_NAVTEST` 155/155, `MDCAP_SHOTS` 19/19,
+**Estado em 09/08/2026:** `MDCAP_NAVTEST` 162/162, `MDCAP_SHOTS` 19/19,
 `./check-arm.sh` sem erros. Tudo commitado e no `main`.
 
 **Dois gráficos novos, 10/08/2026: FiO2 e energia acumulada.** São o 3º e o 4º
@@ -32,12 +32,38 @@ O eixo Y sobe em degraus (25, 50, 100, 250...) e **nunca desce**: eixo que se
 reajusta a cada ponto faz a curva parecer parada, porque o desenho se reescala
 junto com o dado.
 
-**A legenda "10 min" do gráfico de gases estava errada e virou "30 s".** São 60
-pontos empilhados uma vez por tick de 500 ms — trinta segundos, não dez
-minutos. O rótulo errava o eixo do tempo por vinte vezes. **Se a janela útil for
-mesmo 10 min — e para calorimetria indireta faz sentido, o critério de estado
-estacionário são 5 min — o que muda é a cadência de empilhamento, não o
-rótulo.** Não mudei: alteraria a velocidade de todos os gráficos existentes.
+**Cadência das tendências: 10 minutos.** Era um ponto por tick de 500 ms — 30 s
+de janela — com a legenda dizendo "10 min", errando o eixo do tempo por vinte
+vezes. Foi a **cadência** que mudou para casar com o rótulo, não o contrário:
+30 s não comportam os 5 min do critério de estado estacionário.
+
+`TREND_STEP_MS` é **10 s, o mesmo `SAMPLE_INTERVAL_MS`** com que `examFlowTick`
+grava no arquivo. Assim a curva na tela e as linhas do CSV falam do mesmo
+instante. Empilha o **instantâneo**, não a média dos 20 ticks: média na tela com
+instantâneo no arquivo faria os dois discordarem. Se um dia se quiser média, tem
+de mudar nos **dois** lugares junto.
+
+Todas as séries avançam no mesmo passo — uma noutra cadência poria pontos de
+instantes diferentes na mesma coluna, e comparar VO2 com RQ na vertical
+deixaria de valer.
+
+### O anel do `lv_chart`, e o defeito que ele escondia
+
+**Em `LV_CHART_UPDATE_MODE_SHIFT` o LVGL não desloca nada.** A série é um
+**anel**: escreve em `start_point`, avança, e o desenho lê
+`(start_point + i) % n`.
+
+`copySeries()` copiava o array cru para um gráfico cujo `start_point` é zero —
+então **as telas ampliadas vinham desenhando a série rotacionada** desde que
+foram feitas. Dado certo, ordem errada, com um degrau no meio da curva onde as
+pontas se encontram.
+
+Nunca apareceu numa captura porque o gerador do simulador é suave: curva
+rotacionada de dado suave ainda parece curva plausível. **Só apareceu quando um
+teste foi ler "o último ponto" e não o encontrou no fim do array.**
+
+Corrigido: `calorimeterTrendStart()` expõe o índice do mais antigo e a cópia sai
+em ordem cronológica.
 
 **Botão "Voltar" no cadastro de paciente, 10/08/2026.** A tela não tinha
 saída: entrando pelo "Novo exame", só se saía continuando. Fica à esquerda do
@@ -265,7 +291,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **155/155**, código 0 |
+| `MDCAP_NAVTEST` | **162/162**, código 0 |
 | `MDCAP_SHOTS` | **16/16**, código 0 |
 | `./check-arm.sh` | sem erros, 2 avisos anteriores |
 

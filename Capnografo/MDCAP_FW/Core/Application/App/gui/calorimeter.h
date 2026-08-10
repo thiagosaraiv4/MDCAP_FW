@@ -69,6 +69,17 @@ typedef enum {
 uint32_t        calorimeterTrendPoints(void);
 const int32_t * calorimeterTrendData(calTrendId_t id);
 
+/**
+ * Indice do ponto MAIS ANTIGO dentro do array devolvido acima.
+ *
+ * As series presas a um lv_chart em LV_CHART_UPDATE_MODE_SHIFT sao ANEL: o
+ * LVGL nao desloca nada, escreve em start_point e avanca. Quem le o array cru
+ * sem isto ve a serie rotacionada — dado certo, ordem errada.
+ *
+ * As series proprias (FiO2, energia) sao lineares e devolvem 0.
+ */
+uint32_t calorimeterTrendStart(calTrendId_t id);
+
 /** kcal acumulados no exame corrente. Zera quando uma gravacao comeca. */
 void  calorimeterResetEnergy(void);
 float calorimeterEnergyKcal(void);

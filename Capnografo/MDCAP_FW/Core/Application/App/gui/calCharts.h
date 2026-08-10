@@ -39,6 +39,10 @@ void loadCalChartsEnergy(void);
 /** Rotulo do titulo, para o teste conferir que ele segue o tile. */
 lv_obj_t * calChartsTitle(void);
 
+/** Array desenhado pelo grafico ampliado de gases (serie VO2), para o teste
+ *  conferir que o espelhamento nao roda a serie. */
+const int32_t * calChartsGasesArray(void);
+
 #ifdef __cplusplus
 }
 #endif

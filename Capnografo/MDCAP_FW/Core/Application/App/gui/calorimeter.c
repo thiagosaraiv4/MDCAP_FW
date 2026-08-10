@@ -50,6 +50,24 @@
 
 #define TREND_POINTS  60
 
+/* Um ponto a cada 10 s: com TREND_POINTS pontos, a janela e de 10 minutos.
+ *
+ * Era um ponto por tick de 500 ms, ou seja 30 s de historia — e a legenda dizia
+ * "10 min", errando o eixo do tempo por vinte vezes. Trinta segundos nao servem
+ * para calorimetria indireta: o criterio de estado estacionario sao 5 minutos,
+ * entao a janela precisa comportar pelo menos isso para o operador ver a
+ * medida assentando.
+ *
+ * O valor 10 s nao e arbitrario — e o mesmo SAMPLE_INTERVAL_MS com que
+ * examFlowTick grava no arquivo. Assim a curva na tela e as linhas do CSV
+ * falam do mesmo instante, e nao ha duas historias do mesmo exame.
+ *
+ * Empilha o valor instantaneo daquele instante, e nao a media dos 20 ticks.
+ * Media na tela com instantaneo no arquivo faria a tela e o CSV discordarem,
+ * que e exatamente o que este projeto ja pagou caro para evitar. Se um dia se
+ * quiser media, tem de mudar nos DOIS lugares junto. */
+#define TREND_STEP_MS 10000u
+
 /* Passo inicial da serie de energia acumulada.
  *
  * As outras series sao roladas a cada tick de 500 ms, entao 60 pontos cobrem
@@ -171,6 +189,7 @@ static float varHistVCO2[VAR_WINDOW];
 /* uint16_t e nao uint8_t: 600 nao cabe em 255, e o contador daria a volta
  * silenciosamente no meio da janela. */
 static uint16_t varIdx;
+static uint32_t trendSinceMs;
 
 /* Series proprias, fora dos lv_chart da tela pequena.
  *
@@ -1270,10 +1289,6 @@ static void calorimeterTask(lv_timer_t * timer)
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
 
-    /* ----- FiO2: rola como as demais ----- */
-    for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
-    trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
-
     /* ----- energia acumulada ----- */
     {
         static examState_t prevState = EXAM_IDLE;
@@ -1317,10 +1332,21 @@ static void calorimeterTask(lv_timer_t * timer)
         }
     }
 
-    lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
-    lv_chart_set_next_value(chartTop, srVCO2, (int32_t)mdcap.sensorData.VCO2);
-    lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
-    lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE));
+    /* Todas as series de tendencia avancam JUNTAS, no mesmo passo: uma que
+     * andasse noutra cadencia poria pontos de instantes diferentes na mesma
+     * coluna, e comparar VO2 com RQ na vertical deixaria de valer. */
+    trendSinceMs += CAL_TASK_MS;
+    if(trendSinceMs >= TREND_STEP_MS) {
+        trendSinceMs -= TREND_STEP_MS;
+
+        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
+        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)mdcap.sensorData.VCO2);
+        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
+        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE));
+
+        for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
+        trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
+    }
 
     examFlowTick(CAL_TASK_MS);
 
@@ -1390,6 +1416,12 @@ void calorimeterSeedTrend(void)
         lv_chart_set_next_value(chartTop, srVCO2, (int32_t)(mdcap.sensorData.VCO2 * ramp));
         lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
         lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE * ramp));
+
+        /* FiO2 junto: sem isto a tela ampliada de FiO2 abriria em branco na
+         * captura, porque a 10 s por ponto uma corrida inteira de captura mal
+         * empilha dois. */
+        for(uint32_t j = 1; j < TREND_POINTS; j++) trendFiO2[j - 1] = trendFiO2[j];
+        trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
     }
 }
 
@@ -1409,6 +1441,17 @@ void calorimeterResetEnergy(void)
 
 float    calorimeterEnergyKcal(void)  { return energyKcal; }
 uint32_t calorimeterEnergyCount(void) { return energyCount; }
+
+uint32_t calorimeterTrendStart(calTrendId_t id)
+{
+    switch(id) {
+    case CAL_TREND_VO2:  return lv_chart_get_x_start_point(chartTop,    srVO2);
+    case CAL_TREND_VCO2: return lv_chart_get_x_start_point(chartTop,    srVCO2);
+    case CAL_TREND_RQ:   return lv_chart_get_x_start_point(chartBottom, srRQ);
+    case CAL_TREND_REE:  return lv_chart_get_x_start_point(chartBottom, srREE);
+    default:             return 0;   /* series proprias sao lineares */
+    }
+}
 
 const int32_t * calorimeterTrendData(calTrendId_t id)
 {

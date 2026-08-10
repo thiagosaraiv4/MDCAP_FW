@@ -915,14 +915,53 @@ static void runNavTest()
     examStoreSimFailWrites(false);
     examFlowEnterMonitoring();
 
-    /* FiO2 e serie de valor instantaneo: rola como as outras. */
-    for(int i = 0; i < 5; i++) calorimeterTaskForTest();
+    /* --- cadencia das series de tendencia ---
+     *
+     * 60 pontos a 10 s = 10 min de janela, que e o que a legenda diz e o
+     * minimo para caber os 5 min do criterio de estado estacionario. Antes era
+     * um ponto por tick de 500 ms: 30 s, e a legenda mentia. */
     {
+        const int32_t * v = calorimeterTrendData(CAL_TREND_VO2);
         const int32_t * f = calorimeterTrendData(CAL_TREND_FIO2);
-        navCheck("serie de FiO2 existe", f != NULL);
-        navCheck("FiO2 entra no ultimo ponto da serie",
-                 f && f[calorimeterTrendPoints() - 1] ==
-                      (int32_t)(mdcap.sensorData.FiO2 + 0.5f));
+        uint32_t n = calorimeterTrendPoints();
+        navCheck("series de VO2 e FiO2 existem", v != NULL && f != NULL);
+
+        /* O mais recente NAO fica no fim do array: a serie do lv_chart e anel.
+         * Foi tentando ler v[n-1] que o anel apareceu — e com ele o defeito de
+         * espelhamento que rodava a curva das telas ampliadas. */
+        #define VO2_NOW  (v[(calorimeterTrendStart(CAL_TREND_VO2) + n - 1) % n])
+        #define FIO2_NOW (f[n - 1])   /* serie propria, linear */
+
+        /* Marca o dado com valores distinguiveis antes de medir.
+         *
+         * A primeira versao deste caso perguntava "o ultimo ponto mudou?" — e
+         * no navtest o VO2 e constante, entao empilhar de novo escreve o MESMO
+         * numero e a serie parece parada mesmo andando. O teste acusou defeito
+         * inexistente duas vezes seguidas por isso. Com valores diferentes a
+         * cada fase, andar e observavel. */
+        mdcap.sensorData.VO2  = 111.0f;
+        mdcap.sensorData.FiO2 = 33.0f;
+
+        int ticks = 0;
+        while(VO2_NOW != 111 && ticks < 25) { calorimeterTaskForTest(); ticks++; }
+        navCheck("tendencia anda dentro de 10 s (20 ticks)",
+                 VO2_NOW == 111 && ticks <= 20);
+
+        /* Da borda, 19 ticks (9,5 s) nao podem empilhar o valor novo. */
+        mdcap.sensorData.VO2  = 222.0f;
+        mdcap.sensorData.FiO2 = 44.0f;
+        for(int i = 0; i < 19; i++) calorimeterTaskForTest();
+        navCheck("tendencia nao anda antes de 10 s", VO2_NOW == 111);
+        navCheck("FiO2 nao anda antes de 10 s",      FIO2_NOW == 33);
+
+        /* O vigesimo fecha os 10 s e empilha as duas JUNTAS: pontos de
+         * instantes diferentes na mesma coluna invalidariam comparar um
+         * grafico com o outro na vertical. */
+        calorimeterTaskForTest();
+        navCheck("tendencia anda ao completar 10 s", VO2_NOW == 222);
+        navCheck("FiO2 anda no mesmo passo",         FIO2_NOW == 44);
+        #undef VO2_NOW
+        #undef FIO2_NOW
     }
 
     /* Energia so corre com exame gravando: fora disso o numero seria tempo de
@@ -978,6 +1017,42 @@ static void runNavTest()
     navCheck("gravacao nova zera a energia acumulada",
              calorimeterEnergyKcal() < e60);
     examFlowAbort();
+
+    /* --- o espelho nao pode rodar a serie ---
+     *
+     * Confere que o ultimo ponto do grafico ampliado e o mesmo ultimo ponto da
+     * fonte. Com a copia crua do anel, batiam so quando start_point era zero. */
+    {
+        uint32_t n = calorimeterTrendPoints();
+
+        /* Forca o anel a estar ROTACIONADO antes de comparar.
+         *
+         * Com start_point em zero a copia crua e a copia desenrolada dao o
+         * mesmo resultado, e o teste passa sem testar nada — foi o que
+         * aconteceu na primeira versao deste caso, que deu verde com o defeito
+         * reposto de proposito. Um teste que so vale para um valor de fase nao
+         * e teste. */
+        int giros = 0;
+        while(calorimeterTrendStart(CAL_TREND_VO2) == 0 && giros < 40) {
+            for(int i = 0; i < 20; i++) calorimeterTaskForTest();
+            giros++;
+        }
+        uint32_t st = calorimeterTrendStart(CAL_TREND_VO2);
+        navCheck("anel rotacionado para o teste valer", st != 0);
+
+        /* Valor marcado no fim, para o ultimo ponto ser reconhecivel. */
+        mdcap.sensorData.VO2 = 177.0f;
+        for(int i = 0; i < 20; i++) calorimeterTaskForTest();
+        st = calorimeterTrendStart(CAL_TREND_VO2);
+
+        loadCalChartsGases();
+        const int32_t * src = calorimeterTrendData(CAL_TREND_VO2);
+        const int32_t * dst = calChartsGasesArray();
+        navCheck("espelho termina no ponto mais recente da fonte",
+                 dst && dst[n - 1] == 177 && src[(st + n - 1) % n] == 177);
+        navCheck("espelho comeca no ponto mais antigo da fonte",
+                 dst && dst[0] == src[st % n]);
+    }
 
     /* Os quatro graficos, e o titulo tem de acompanhar o tile. */
     navCheck("ha quatro graficos ampliados", CAL_CHART_COUNT == 4);

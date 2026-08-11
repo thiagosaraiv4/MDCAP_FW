@@ -28,6 +28,7 @@
 #include <gui/calCalib.h>
 #include <gui/general.h>
 #include <calibration.h>
+#include <predicted.h>
 #include <gui/splash.h>
 #include <alarms.h>
 #include <i18n.h>
@@ -262,6 +263,26 @@ static void navExpect(const char * what, const char * want)
     if(!ok) navFails++;
     navLog << QString("%1 %2 -> esperado %3, obtido %4")
                   .arg(ok ? "  ok " : "FALHA", what, want, got);
+}
+
+/**
+ * Escreve direto em mdcap.patient.
+ *
+ * patientSetFieldsForTest() escreve nos WIDGETS, e o modelo so e atualizado
+ * quando o "Continuar" chama commitPatientForm(). A primeira versao dos casos
+ * de predito usou aquele helper e ficou lendo o paciente da rodada anterior —
+ * tres verificacoes passaram sem testar nada, e as tres que falharam foi que
+ * denunciaram o resto. O que predicted.c le e o modelo, entao e no modelo que
+ * o teste tem de escrever.
+ */
+static void setPatientModel(const char * dob, uint16_t w, uint16_t h,
+                            patientGender_t g)
+{
+    lv_snprintf(mdcap.patient.dateOfBirth, sizeof(mdcap.patient.dateOfBirth),
+                "%s", dob);
+    mdcap.patient.weightKg = w;
+    mdcap.patient.heightCm = h;
+    mdcap.patient.gender   = g;
 }
 
 static void runNavTest()
@@ -1215,6 +1236,85 @@ static void runNavTest()
         struct tm volta = now;
         volta.tm_isdst = -1;
         updateDateTime(&volta);
+    }
+
+    /* --- equacoes de predito ---
+     *
+     * Ate aqui Harris-Benedict estava fixa no codigo: uma decisao clinica
+     * escondida no firmware. Sao seis, e a escolha muda a referencia contra a
+     * qual o REE medido e julgado. */
+    {
+        predictedSelect(PRED_HARRIS_BENEDICT);
+        setPatientModel("07/02/1990", 80, 180, MALE);
+
+        navCheck("padrao e Harris-Benedict",
+                 predictedSelected() == PRED_HARRIS_BENEDICT);
+        navCheck("nao falta campo para Harris-Benedict com cadastro completo",
+                 predictedMissingFields() == 0);
+
+        float hb = predictedREE();
+        navCheck("Harris-Benedict devolve valor plausivel",
+                 hb > 1200.0f && hb < 2600.0f);
+
+        /* ESPEN e 25 kcal/kg: com 80 kg, 2000 exatos. Vale como prova de que a
+         * selecao chega ao calculo, e nao so ao dropdown. */
+        predictedSelect(PRED_ESPEN);
+        float espen = predictedREE();
+        navCheck("trocar a equacao muda o predito", espen != hb);
+        navCheck("ESPEN e 25 kcal/kg", espen > 1999.0f && espen < 2001.0f);
+
+        /* Cada equacao pede dados diferentes, e isso e visivel: sem altura nem
+         * data de nascimento, Harris-Benedict nao tem predito e ESPEN tem. */
+        setPatientModel("", 80, 0, MALE);
+        predictedSelect(PRED_HARRIS_BENEDICT);
+        navCheck("sem altura e idade, Harris-Benedict nao tem predito",
+                 predictedREE() == 0.0f);
+        navCheck("e a tela sabe o que falta",
+                 (predictedMissingFields() & PRED_NEED_HEIGHT) != 0 &&
+                 (predictedMissingFields() & PRED_NEED_AGE) != 0);
+
+        predictedSelect(PRED_ESPEN);
+        navCheck("ESPEN da predito so com o peso", predictedREE() > 1999.0f);
+        navCheck("e nao acusa campo faltando", predictedMissingFields() == 0);
+
+        /* Sexo nao informado barra as que dependem dele. */
+        setPatientModel("07/02/1990", 80, 180, UNKNOW);
+        predictedSelect(PRED_MIFFLIN);
+        navCheck("sexo nao informado barra Mifflin", predictedREE() == 0.0f);
+        predictedSelect(PRED_ESPEN);
+        navCheck("mas nao barra ESPEN, que nao usa sexo", predictedREE() > 0.0f);
+
+        /* As seis existem e nenhuma devolve absurdo com cadastro completo. */
+        setPatientModel("07/02/1990", 80, 180, MALE);
+        bool todasPlausiveis = true;
+        for(uint32_t i = 0; i < PRED_COUNT; i++) {
+            predictedSelect((predictedEq_t)i);
+            float v = predictedREE();
+            if(v < 1000.0f || v > 3500.0f) todasPlausiveis = false;
+        }
+        navCheck("as seis equacoes dao valor plausivel para adulto de 80 kg",
+                 todasPlausiveis);
+
+        /* O dropdown dos ajustes chega ao modulo. */
+        predictedSelect(PRED_HARRIS_BENEDICT);
+        loadCalSettingsScreen();
+        lv_dropdown_set_selected(calSettingsPredDropdown(), (uint32_t)PRED_OWEN);
+        lv_obj_send_event(calSettingsPredDropdown(), LV_EVENT_VALUE_CHANGED, NULL);
+        navCheck("o dropdown dos ajustes troca a equacao",
+                 predictedSelected() == PRED_OWEN);
+
+        /* E a selecao sobrevive a troca de idioma, como o mes do relogio. */
+        {
+            systemLang_t antes = IDIOM;
+            IDIOM = ENGLISH;
+            i18nRetranslateAll();
+            navCheck("trocar de idioma nao zera a equacao escolhida",
+                     lv_dropdown_get_selected(calSettingsPredDropdown())
+                         == (uint32_t)PRED_OWEN);
+            IDIOM = antes;
+            i18nRetranslateAll();
+        }
+        predictedSelect(PRED_HARRIS_BENEDICT);
     }
 
     /* --- os tres destinos da tela de ajustes ---

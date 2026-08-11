@@ -120,7 +120,7 @@ typedef enum {
     /* ----- cadastro e calibracao pre-exame ----- */
     /* STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST ja existiam mais acima —
      * estavam na tabela e NINGUEM os usava, como a faixa de alarme. */
-    STR_CAL_SENSORS_NOTE,
+    STR_CAL_SENSORS_NOTE, STR_PRED_EQ, STR_PRED_HINT,
 
     /* ----- ajustes gerais (eram tabela propria em general.c) ----- */
     STR_GEN_TITLE, STR_GEN_LANG_OPTS, STR_GEN_LANG, STR_GEN_HOURFMT_OPTS,

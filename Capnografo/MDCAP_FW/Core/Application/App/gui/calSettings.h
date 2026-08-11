@@ -26,6 +26,7 @@ void loadCalSettingsScreen(void);
 lv_obj_t * calSettingsDateButton(void);
 lv_obj_t * calSettingsCalibButton(void);
 lv_obj_t * calSettingsSvcButton(void);
+lv_obj_t * calSettingsPredDropdown(void);
 void calSettingsTranslateWidgets(void);
 
 #ifdef __cplusplus

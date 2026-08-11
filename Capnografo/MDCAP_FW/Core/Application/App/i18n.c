@@ -420,6 +420,16 @@ static const strLang_t str[STR_COUNT] = {
      * STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST nao entram aqui: ja
      * existiam mais acima nesta tabela e ninguem os usava, exatamente como
      * as mensagens de alarme. O que faltava era a tela chama-los. */
+    [STR_PRED_EQ] = {"Equacao de predito", "Predicted equation",
+                     "Ecuacion de predicho"},
+    /* Diz que a escolha muda o alvo, nao so o numero exibido. */
+    /* Uma linha: a coluna esquerda desta tela nao tem altura para duas. O que
+     * ficou de fora — equacoes diferentes exigem dados diferentes do paciente —
+     * o proprio aparelho ja diz, ao mostrar "predito indisponivel" quando falta
+     * campo. */
+    [STR_PRED_HINT] = {"Muda a referencia do '% do predito'.",
+                       "Changes the reference for '% of predicted'.",
+                       "Cambia la referencia del '% de lo predicho'."},
     [STR_CAL_SENSORS_NOTE] = {"O teste so pode comecar com os tres sensores aprovados.",
                               "The test can only start with all three sensors passed.",
                               "La prueba solo puede empezar con los tres sensores aprobados."},

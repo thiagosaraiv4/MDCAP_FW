@@ -14,6 +14,7 @@
 #include "calAlarms.h"
 #include "i18n.h"
 #include "calCalib.h"
+#include "predicted.h"
 
 lv_obj_t * wd_calSettingsPage;
 
@@ -31,6 +32,9 @@ static lv_obj_t * lb_btDate;
 static lv_obj_t * lb_btAlarms;
 static lv_obj_t * lb_btSvc;
 static lv_obj_t * lb_btCal;
+static lv_obj_t * lb_secPred;
+static lv_obj_t * dd_pred;
+static lv_obj_t * lb_predHint;
 static lv_obj_t * bt_dt;
 static lv_obj_t * bt_cal;
 static lv_obj_t * bt_svc;
@@ -122,6 +126,11 @@ static void alarmsEvent(lv_event_t * e)
     loadCalAlarmsScreen();
 }
 
+static void predEvent(lv_event_t * e)
+{
+    predictedSelect((predictedEq_t)lv_dropdown_get_selected(lv_event_get_target(e)));
+}
+
 static void calibEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -177,13 +186,26 @@ void calSettingsInit(void)
     
     lv_obj_set_style_text_font(lb_hint, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_hint, COL_TEXT_TER, 0);
-    lv_obj_set_width(lb_hint, 320);
+    lv_obj_set_width(lb_hint, 370);
     lv_label_set_long_mode(lb_hint, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(lb_hint, 24, 138);
 
-    lb_secAvg = sectionLabel(wd_calSettingsPage, "", 24, 190);
-    dd_average = makeDropdown(wd_calSettingsPage, "1 min\n5 min\n10 min", 24, 214);
+    lb_secAvg = sectionLabel(wd_calSettingsPage, "", 24, 184);
+    dd_average = makeDropdown(wd_calSettingsPage, "1 min\n5 min\n10 min", 24, 208);
     lv_obj_add_event_cb(dd_average, averageEvent, LV_EVENT_VALUE_CHANGED, NULL);
+
+    /* A equacao de predito e ajuste de EXAME e nao de aparelho, entao fica na
+     * coluna esquerda com o intervalo de amostragem e o de media. */
+    lb_secPred = sectionLabel(wd_calSettingsPage, "", 24, 262);
+    dd_pred = makeDropdown(wd_calSettingsPage, predictedOptions(), 24, 286);
+    lv_obj_add_event_cb(dd_pred, predEvent, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lb_predHint = lv_label_create(wd_calSettingsPage);
+    lv_obj_set_style_text_font(lb_predHint, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_predHint, COL_TEXT_TER, 0);
+    lv_obj_set_width(lb_predHint, 370);
+    lv_label_set_long_mode(lb_predHint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(lb_predHint, 24, 336);
 
     /* ----- coluna direita: o que muda o aparelho ----- */
     lb_bright = sectionLabel(wd_calSettingsPage, "Brilho", 420, 62);
@@ -202,7 +224,7 @@ void calSettingsInit(void)
     
     lv_obj_set_style_text_font(lb_warn, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_warn, COL_TEXT_TER, 0);
-    lv_obj_set_pos(lb_warn, 420, 210);
+    lv_obj_set_pos(lb_warn, 420, 206);
 
 /* Tres botoes empilhados a partir daqui, com passo de 50 px (44 de altura
  * mais 6 de folga): data/hora/idioma, calibracao e servico.
@@ -214,10 +236,12 @@ void calSettingsInit(void)
  * captura (o tour a abre por atalho) e o teste de navegacao nao tinha caso
  * nenhum para os botoes desta tela. Agora tem. */
 #define SET_BTN_X    420
-#define SET_BTN_Y0   268
+#define SET_BTN_Y0   240
 #define SET_BTN_STEP 50
 
-    lb_secDate = sectionLabel(wd_calSettingsPage, "", SET_BTN_X, SET_BTN_Y0 - 24);
+    /* Sem rotulo de secao: os quatro botoes se descrevem sozinhos, e um
+     * rotulo que nomeia so o primeiro deles e pior que nenhum. */
+    lb_secDate = NULL;
     bt_dt = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_dt, 300, TOUCH_MIN);
     lv_obj_set_pos(bt_dt, SET_BTN_X, SET_BTN_Y0);
@@ -235,7 +259,13 @@ void calSettingsInit(void)
      * por paciente, nao manutencao do aparelho. */
     lv_obj_t * bt_alm = lv_button_create(wd_calSettingsPage);
     lv_obj_set_size(bt_alm, 300, TOUCH_MIN);
-    lv_obj_set_pos(bt_alm, 24, 280);
+    /* Passou para a coluna DIREITA, como quarto destino.
+     *
+     * Ficava a esquerda em y=280, e a equacao de predito com a dica dela
+     * passaram a ocupar 256..366 ali. Empurrado para baixo, encostava no
+     * "Voltar"; a esquerda nao cabe mais. A direita ja e a coluna dos destinos
+     * — data/hora, calibracao e servico — e limites de alarme e um deles. */
+    lv_obj_set_pos(bt_alm, SET_BTN_X, SET_BTN_Y0 + 3 * SET_BTN_STEP);
     lv_obj_set_style_radius(bt_alm, 6, 0);
     lv_obj_set_style_bg_color(bt_alm, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_alm, COL_BORDER, 0);
@@ -296,16 +326,26 @@ void calSettingsInit(void)
 lv_obj_t * calSettingsDateButton(void)  { return bt_dt; }
 lv_obj_t * calSettingsCalibButton(void) { return bt_cal; }
 lv_obj_t * calSettingsSvcButton(void)   { return bt_svc; }
+lv_obj_t * calSettingsPredDropdown(void) { return dd_pred; }
 
 void calSettingsTranslateWidgets(void)
 {
     lv_label_set_text(lb_btCal, TXT(STR_CAL_BTN));
+    lv_label_set_text(lb_secPred,  TXT(STR_PRED_EQ));
+    lv_label_set_text(lb_predHint, TXT(STR_PRED_HINT));
+
+    /* Nomes de autor nao traduzem, mas a selecao tem de sobreviver: reescrever
+     * as opcoes zera o dropdown. */
+    {
+        uint32_t sel = lv_dropdown_get_selected(dd_pred);
+        lv_dropdown_set_options(dd_pred, predictedOptions());
+        lv_dropdown_set_selected(dd_pred, sel);
+    }
     lv_label_set_text(lb_title,     TXT(STR_SETTINGS_TITLE));
     lv_label_set_text(lb_secSample, TXT(STR_SAMPLE_INTERVAL));
     lv_label_set_text(lb_hint,      TXT(STR_SAMPLE_HINT));
     lv_label_set_text(lb_secAvg,    TXT(STR_AVG_INTERVAL));
     lv_label_set_text(lb_warn,      TXT(STR_ALARM_CANNOT_MUTE));
-    lv_label_set_text(lb_secDate,   TXT(STR_DATETIME_LANG));
     lv_label_set_text(lb_btDate,    TXT(STR_OPEN_GENERAL));
     lv_label_set_text(lb_btAlarms,  TXT(STR_ALARM_LIMITS));
     lv_label_set_text(lb_btSvc,     TXT(STR_SERVICE_DIAG));

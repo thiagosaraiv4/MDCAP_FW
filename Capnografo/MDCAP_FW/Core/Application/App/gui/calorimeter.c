@@ -27,6 +27,7 @@
 #include "calHome.h"
 #include "calCharts.h"
 #include "i18n.h"
+#include "predicted.h"
 #include "lucide.h"
 #include "examFlow.h"
 #include "examList.h"
@@ -218,31 +219,6 @@ static bool valuesPlausible(void);
  * Idade em anos a partir de mdcap.patient.dateOfBirth ("dd/mm/aaaa").
  * Zero quando a data nao foi preenchida ou nao e plausivel.
  */
-static uint16_t patientAgeYears(void)
-{
-    const char * s = mdcap.patient.dateOfBirth;
-    if(!s || lv_strlen(s) < 10) return 0;
-
-    int d = (s[0] - '0') * 10 + (s[1] - '0');
-    int m = (s[3] - '0') * 10 + (s[4] - '0');
-    int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
-    if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return 0;
-
-    time_t now = time(NULL);
-    struct tm tmv;
-#ifdef _WIN32
-    localtime_s(&tmv, &now);
-#else
-    localtime_r(&now, &tmv);
-#endif
-    int age = (tmv.tm_year + 1900) - y;
-    /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
-     * faz anos em dezembro apareceria um ano mais velho durante onze meses. */
-    if((tmv.tm_mon + 1) < m || ((tmv.tm_mon + 1) == m && tmv.tm_mday < d)) age--;
-
-    if(age < 0 || age > 130) return 0;
-    return (uint16_t)age;
-}
 
 /**
  * Gasto energetico predito por Harris-Benedict revisada (Roza e Shizgal, 1984).
@@ -253,19 +229,8 @@ static uint16_t patientAgeYears(void)
  * confiavel no paciente critico que existe a calorimetria indireta. A tela de
  * informacoes diz isso ao lado do numero.
  */
-static float predictedREE(void)
-{
-    uint16_t age = patientAgeYears();
-    float w = (float)mdcap.patient.weightKg;
-    float h = (float)mdcap.patient.heightCm;
-
-    if(age == 0 || w == 0.0f || h == 0.0f) return 0.0f;
-    if(mdcap.patient.gender == FEMALE)
-        return 447.593f + 9.247f * w + 3.098f * h - 4.330f * (float)age;
-    if(mdcap.patient.gender == MALE)
-        return 88.362f + 13.397f * w + 4.799f * h - 5.677f * (float)age;
-    return 0.0f;   /* sexo nao informado: a equacao difere demais entre os dois */
-}
+/* patientAgeYears() e predictedREE() foram para App/predicted.c: agora sao
+ * seis equacoes selecionaveis, e a escolha e clinica e nao da tela. */
 
 /* ---------------------------------------------------------------------------
  * Construcao

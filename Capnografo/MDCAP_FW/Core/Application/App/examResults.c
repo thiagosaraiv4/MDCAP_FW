@@ -1,0 +1,191 @@
+/**
+ * @file examResults.c
+ * @brief Media de intervalo e melhores N minutos (ver examResults.h).
+ */
+
+#include "app.h"
+#include "examResults.h"
+
+#include <math.h>
+
+static uint32_t      curId;
+static uint32_t      nSamples;
+static uint32_t      intervalSec;
+static uint32_t      winStart;
+static uint32_t      winEnd;
+static examAverage_t avg;
+static bool          avgValid;
+
+/* ---------------------------------------------------------------------------
+ * Leitura
+ * ------------------------------------------------------------------------- */
+
+static bool sampleAt(uint32_t i, examSample_t * s)
+{
+    return examStoreReadSample(curId, i, s);
+}
+
+bool examResultsLoad(uint32_t id)
+{
+    examHeader_t h;
+    if(!examStoreReadHeader(id, &h) || h.sampleCount == 0) {
+        curId = 0;
+        nSamples = 0;
+        avgValid = false;
+        return false;
+    }
+
+    curId       = id;
+    nSamples    = h.sampleCount;
+    /* Intervalo vem do cabecalho e nao de uma constante: exames gravados com
+     * outro ajuste de amostragem continuam legiveis, e a janela de 5 min tem de
+     * valer 5 min neles tambem. */
+    intervalSec = h.sampleIntervalMs / 1000u;
+    if(intervalSec == 0) intervalSec = 10u;
+
+    winStart = 0;
+    winEnd   = nSamples - 1;
+    avgValid = false;
+    return true;
+}
+
+uint32_t examResultsId(void)          { return curId; }
+uint32_t examResultsSampleCount(void) { return nSamples; }
+uint32_t examResultsWindowStart(void) { return winStart; }
+uint32_t examResultsWindowEnd(void)   { return winEnd; }
+uint32_t examResultsIntervalSec(void) { return intervalSec; }
+
+bool examResultsSampleREE(uint32_t i, float * out)
+{
+    examSample_t s;
+    if(!out || !sampleAt(i, &s)) return false;
+    *out = s.REE;
+    return true;
+}
+
+/* ---------------------------------------------------------------------------
+ * Media
+ * ------------------------------------------------------------------------- */
+
+/** Media e CV de um intervalo, numa passada so pelo arquivo. */
+static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
+{
+    examSample_t s;
+    double sVO2 = 0, sVCO2 = 0, sREE = 0;
+    double qVO2 = 0, qVCO2 = 0;
+    uint32_t n = 0, susp = 0;
+
+    for(uint32_t i = a; i <= b && i < nSamples; i++) {
+        if(!sampleAt(i, &s)) continue;
+
+        sVO2  += s.VO2;   qVO2  += (double)s.VO2  * s.VO2;
+        sVCO2 += s.VCO2;  qVCO2 += (double)s.VCO2 * s.VCO2;
+        sREE  += s.REE;
+        if(s.flags & EXAM_FLAG_SUSPECT) susp++;
+        n++;
+    }
+
+    out->samples = n;
+    out->suspect = susp;
+    if(n == 0) {
+        out->VO2 = out->VCO2 = out->RQ = out->REE = 0.0f;
+        out->cvVO2 = out->cvVCO2 = 0.0f;
+        return;
+    }
+
+    double mVO2  = sVO2  / n;
+    double mVCO2 = sVCO2 / n;
+
+    out->VO2  = (float)mVO2;
+    out->VCO2 = (float)mVCO2;
+    out->REE  = (float)(sREE / n);
+    out->RQ   = (mVO2 > 0.0) ? (float)(mVCO2 / mVO2) : 0.0f;
+
+    /* CV em porcento. Com uma amostra so nao ha dispersao a medir: devolve 0 em
+     * vez de dividir por zero e produzir NaN, que a tela imprimiria como "nan"
+     * e o CSV gravaria como texto. */
+    if(n < 2) {
+        out->cvVO2 = out->cvVCO2 = 0.0f;
+        return;
+    }
+
+    double vVO2  = (qVO2  - n * mVO2  * mVO2)  / (n - 1);
+    double vVCO2 = (qVCO2 - n * mVCO2 * mVCO2) / (n - 1);
+    if(vVO2  < 0.0) vVO2  = 0.0;   /* erro de arredondamento perto de zero */
+    if(vVCO2 < 0.0) vVCO2 = 0.0;
+
+    out->cvVO2  = (mVO2  > 0.0) ? (float)(100.0 * sqrt(vVO2)  / mVO2)  : 0.0f;
+    out->cvVCO2 = (mVCO2 > 0.0) ? (float)(100.0 * sqrt(vVCO2) / mVCO2) : 0.0f;
+}
+
+void examResultsSetWindow(uint32_t start, uint32_t end)
+{
+    if(nSamples == 0) return;
+
+    if(start >= nSamples) start = nSamples - 1;
+    if(end   >= nSamples) end   = nSamples - 1;
+    /* Limites invertidos viram um ponto so, em vez de intervalo vazio: a tela
+     * chama isto de botoes de mais e menos, e nao pode chegar a um estado sem
+     * media nenhuma. */
+    if(start > end) start = end;
+
+    winStart = start;
+    winEnd   = end;
+    avgValid = false;
+}
+
+const examAverage_t * examResultsAverage(void)
+{
+    if(!avgValid) {
+        computeRange(winStart, winEnd, &avg);
+        avgValid = true;
+    }
+    return &avg;
+}
+
+/* ---------------------------------------------------------------------------
+ * Melhores N minutos
+ * ------------------------------------------------------------------------- */
+
+bool examResultsBestWindow(uint32_t minutes)
+{
+    if(nSamples == 0 || intervalSec == 0) return false;
+
+    uint32_t need = (minutes * 60u) / intervalSec;
+    if(need == 0) need = 1;
+    /* Exame mais curto que a janela pedida: nao ha "melhores 5 minutos" nele.
+     * Devolver um trecho menor chamando-o de 5 minutos seria mentir no laudo. */
+    if(need > nSamples) return false;
+
+    uint32_t bestA = 0;
+    double   bestScore = -1.0;
+
+    /* Varredura simples, sem janela deslizante incremental.
+     *
+     * Um exame de uma hora a 10 s tem 360 amostras; com janela de 30, sao 331
+     * posicoes vezes 30 leituras = ~10 mil leituras de 44 bytes. No PC e
+     * instantaneo e no MCU sao alguns milissegundos de flash — nao vale a
+     * complexidade de somas incrementais, que precisariam de cuidado extra com
+     * precisao ao subtrair termos quadraticos. */
+    for(uint32_t a = 0; a + need <= nSamples; a++) {
+        examAverage_t t;
+        computeRange(a, a + need - 1, &t);
+        if(t.samples == 0) continue;
+
+        /* Menor soma dos dois CVs vence. Amostra marcada como suspeita pesa
+         * contra: sinal comprometido nao entra num laudo so porque estava
+         * estavelmente errado. */
+        double score = (double)t.cvVO2 + (double)t.cvVCO2
+                     + 10.0 * (double)t.suspect;
+
+        if(bestScore < 0.0 || score < bestScore) {
+            bestScore = score;
+            bestA     = a;
+        }
+    }
+
+    if(bestScore < 0.0) return false;
+
+    examResultsSetWindow(bestA, bestA + need - 1);
+    return true;
+}

@@ -11,6 +11,7 @@
 #include "calorimeter.h"
 #include "calHome.h"
 #include "i18n.h"
+#include "calResults.h"
 
 #include <time.h>
 
@@ -55,6 +56,8 @@ static lv_obj_t * lb_status;
 static lv_obj_t * bt_export;
 static lv_obj_t * lb_export;
 static lv_obj_t * bt_delete;
+static lv_obj_t * bt_open;
+static lv_obj_t * lb_open;
 static lv_obj_t * lb_delete;
 
 /* Confirmacao de apagar. Painel, e nao dois toques no mesmo botao: apagar exame
@@ -93,6 +96,11 @@ static void refreshSelection(void)
     else   lv_obj_add_state(bt_export, LV_STATE_DISABLED);
     lv_obj_set_style_bg_color(bt_export, on ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_text_color(lb_export, on ? COL_BG_APP : COL_TEXT_TER, 0);
+
+    if(on) lv_obj_remove_state(bt_open, LV_STATE_DISABLED);
+    else   lv_obj_add_state(bt_open, LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(lb_open, on ? COL_TEXT : COL_TEXT_TER, 0);
+    lv_obj_set_style_border_color(bt_open, on ? COL_BORDER : COL_BG_PANEL, 0);
 
     /* Apagar segue a mesma regra, mas nunca ganha a cor de acao principal: o
      * botao mais chamativo da tela nao pode ser o destrutivo. */
@@ -179,6 +187,13 @@ static void backEvent(lv_event_t * e)
     LV_UNUSED(e);
     if(guiCanGoBack()) guiBack();
     else               loadCalHomeScreen();
+}
+
+static void openEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(selected < 0) return;
+    loadCalResultsScreenFor(rows[selected].id);
 }
 
 static void exportEvent(lv_event_t * e)
@@ -440,8 +455,21 @@ void examListInit(void)
     lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Quatro botoes no rodape: Voltar (24..184), Abrir, Apagar e Exportar.
+     * Cabem porque o passo e 190 e a largura util e 752. */
+    bt_open = lv_button_create(wd_examListPage);
+    lv_obj_set_size(bt_open, 170, TOUCH_MIN);
+    lv_obj_align(bt_open, LV_ALIGN_BOTTOM_LEFT, 200, -24);
+    lv_obj_set_style_radius(bt_open, 6, 0);
+    lv_obj_set_style_bg_color(bt_open, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(bt_open, 1, 0);
+    lb_open = lv_label_create(bt_open);
+    lv_obj_set_style_text_font(lb_open, &lv_font_tt_20, 0);
+    lv_obj_center(lb_open);
+    lv_obj_add_event_cb(bt_open, openEvent, LV_EVENT_CLICKED, NULL);
+
     bt_export = lv_button_create(wd_examListPage);
-    lv_obj_set_size(bt_export, 240, TOUCH_MIN);
+    lv_obj_set_size(bt_export, 190, TOUCH_MIN);
     lv_obj_align(bt_export, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lv_obj_set_style_radius(bt_export, 6, 0);
     lb_export = lv_label_create(bt_export);
@@ -452,8 +480,8 @@ void examListInit(void)
     /* Entre "Voltar" (24..184) e "Exportar" (536..776), encostado no exportar
      * com 16 px de folga. So contorno, sem preenchimento. */
     bt_delete = lv_button_create(wd_examListPage);
-    lv_obj_set_size(bt_delete, 200, TOUCH_MIN);
-    lv_obj_align(bt_delete, LV_ALIGN_BOTTOM_RIGHT, -280, -24);
+    lv_obj_set_size(bt_delete, 170, TOUCH_MIN);
+    lv_obj_align(bt_delete, LV_ALIGN_BOTTOM_RIGHT, -230, -24);
     lv_obj_set_style_radius(bt_delete, 6, 0);
     lv_obj_set_style_bg_color(bt_delete, COL_BG_PANEL, 0);
     lv_obj_set_style_border_width(bt_delete, 1, 0);
@@ -474,6 +502,7 @@ void examListTranslateWidgets(void)
     lv_label_set_text(lb_back,   TXT(STR_BACK));
     lv_label_set_text(lb_export, TXT(STR_EXPORT_CSV));
     lv_label_set_text(lb_delete, TXT(STR_DELETE));
+    lv_label_set_text(lb_open,   TXT(STR_OPEN));
 
     lv_label_set_text(lb_confirmAsk,  TXT(STR_DELETE_ASK));
     lv_label_set_text(lb_confirmWarn, TXT(STR_DELETE_WARN));

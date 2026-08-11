@@ -13,6 +13,7 @@
 #include "gui/calService.h"
 #include "gui/calCalib.h"
 #include "gui/calLicenses.h"
+#include "gui/calResults.h"
 #include "gui/general.h"
 #include "gui/calCharts.h"
 #include "gui/examList.h"
@@ -421,6 +422,23 @@ static const strLang_t str[STR_COUNT] = {
      * STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST nao entram aqui: ja
      * existiam mais acima nesta tabela e ninguem os usava, exatamente como
      * as mensagens de alarme. O que faltava era a tela chama-los. */
+    [STR_RESULT_TITLE] = {"Resultado do exame", "Exam result",
+                          "Resultado del examen"},
+    [STR_BEST_5MIN] = {"Melhores 5 minutos", "Best 5 minutes",
+                       "Mejores 5 minutos"},
+    [STR_WINDOW_START] = {"Inicio", "Start", "Inicio"},
+    [STR_WINDOW_END]   = {"Fim", "End", "Fin"},
+    [STR_SAMPLES]      = {"amostras", "samples", "muestras"},
+    /* Amostra suspeita e a que foi gravada com o sinal comprometido. Media que
+     * inclui uma delas nao vira laudo sem alguem olhar. */
+    [STR_SUSPECT_SAMPLES] = {"suspeitas", "suspect", "sospechosas"},
+    [STR_STEADY_YES] = {"estavel", "steady", "estable"},
+    [STR_STEADY_NO]  = {"instavel", "unsteady", "inestable"},
+    [STR_EXAM_TOO_SHORT] = {"Exame curto demais para 5 minutos",
+                            "Exam too short for 5 minutes",
+                            "Examen demasiado corto para 5 minutos"},
+    [STR_GO_TO_EXAMS] = {"Ir para exames", "Go to exams", "Ir a examenes"},
+    [STR_OPEN] = {"Abrir", "Open", "Abrir"},
     [STR_LICENSES] = {"Licencas de codigo aberto", "Open source licenses",
                       "Licencias de codigo abierto"},
     [STR_PRED_EQ] = {"Equacao de predito", "Predicted equation",
@@ -486,6 +504,7 @@ void i18nRetranslateAll(void)
     calServiceTranslateWidgets();
     calCalibTranslateWidgets();
     calLicensesTranslateWidgets();
+    calResultsTranslateWidgets();
     calChartsTranslateWidgets();
     examListTranslateWidgets();
     testFlowTranslateWidgets();

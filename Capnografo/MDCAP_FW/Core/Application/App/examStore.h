@@ -195,6 +195,22 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip);
  * Com virgula nos dois papeis, o Excel brasileiro quebraria as colunas — e o
  * destinatario deste arquivo e o medico, num Excel em portugues.
  */
+/* ----- releitura de um exame gravado -----
+ *
+ * Existiam so para a exportacao CSV, por dentro. A tela de resultado precisa
+ * das mesmas amostras para achar os melhores 5 minutos e para calcular a media
+ * de um intervalo escolhido — e ler o arquivo de novo, em vez de guardar o
+ * exame inteiro em RAM, mantem o custo em uma amostra de cada vez. */
+
+/** Cabecalho do exame: paciente, inicio, contagem de amostras. */
+bool examStoreReadHeader(uint32_t id, examHeader_t * out);
+
+/** Quantas amostras o exame tem. 0 se nao der para ler. */
+uint32_t examStoreSampleCount(uint32_t id);
+
+/** Amostra de indice `i` (0 = primeira). */
+bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out);
+
 bool examStoreExportCsv(uint32_t id, const char * destPath);
 
 bool examStoreDelete(uint32_t id);

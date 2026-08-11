@@ -78,6 +78,7 @@ SOURCES += \
     ../Core/Application/App/alarms.c \
     ../Core/Application/App/calibration.c \
     ../Core/Application/App/predicted.c \
+    ../Core/Application/App/examResults.c \
     ../Core/Application/App/audio.c \
     ../Core/Application/App/sensors.c \
     ../Core/Application/App/i18n.c \

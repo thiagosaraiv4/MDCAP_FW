@@ -1,0 +1,88 @@
+/**
+ * @file examResults.h
+ * @brief Media de um intervalo do exame, e a busca dos melhores 5 minutos.
+ *
+ * O REE que vai para a prescricao NAO e o valor do instante em que o operador
+ * apertou "Finalizar". Calorimetria indireta mede um paciente que se mexe,
+ * tosse, e e aspirado; o numero util e a MEDIA de um trecho estavel.
+ *
+ * O equipamento de referencia (COSMED Q-NRG) resolve isso na tela de resultado:
+ * o operador ajusta inicio e fim do intervalo de media, ou pede "Best 5
+ * minutes" e o aparelho acha o trecho mais estavel sozinho.
+ *
+ * Ate aqui o M1 ia da monitoracao direto para a lista de exames, e o REE
+ * exibido era o instantaneo do fim. Um paciente que tossiu no ultimo minuto
+ * levava a tosse para o laudo.
+ *
+ * CRITERIO DE ESTABILIDADE
+ * ------------------------
+ * O mesmo ja usado na tela de monitoracao: coeficiente de variacao de VO2 e
+ * VCO2. A janela mais estavel e a que minimiza a SOMA dos dois CVs. Nao e o
+ * unico criterio publicado — ha quem use so VCO2, ou inclua o RQ — mas e o que
+ * o resto do aparelho ja aplica, e ter dois criterios de estabilidade no mesmo
+ * equipamento seria pior que ter um discutivel.
+ */
+
+#ifndef APPLICATION_APP_EXAMRESULTS_H_
+#define APPLICATION_APP_EXAMRESULTS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "examStore.h"
+
+/** Media de um intervalo. Zeros quando o intervalo esta vazio. */
+typedef struct {
+    float    VO2;      /**< mL/min */
+    float    VCO2;     /**< mL/min */
+    float    RQ;
+    float    REE;      /**< kcal/dia */
+    float    cvVO2;    /**< coeficiente de variacao, % */
+    float    cvVCO2;   /**< %       */
+    uint32_t samples;  /**< quantas amostras entraram */
+    uint32_t suspect;  /**< quantas tinham o sinalizador de sinal comprometido */
+} examAverage_t;
+
+/** Carrega um exame para analise. @return false se nao der para ler. */
+bool examResultsLoad(uint32_t id);
+
+/** Id carregado, 0 se nenhum. */
+uint32_t examResultsId(void);
+
+uint32_t examResultsSampleCount(void);
+
+/** Intervalo de amostras da janela corrente, inclusivo. */
+uint32_t examResultsWindowStart(void);
+uint32_t examResultsWindowEnd(void);
+
+/** Ajusta a janela. Corrige limites invertidos e fora de faixa em vez de
+ *  recusar: a tela chama isto de botao de mais e menos, e recusar calado seria
+ *  botao morto. */
+void examResultsSetWindow(uint32_t start, uint32_t end);
+
+/** Media da janela corrente. */
+const examAverage_t * examResultsAverage(void);
+
+/**
+ * Acha o trecho mais estavel de `minutes` minutos e o seleciona.
+ *
+ * @return false quando o exame e mais curto que a janela pedida — e a tela diz
+ *         isso, em vez de devolver um trecho menor fingindo que atendeu.
+ */
+bool examResultsBestWindow(uint32_t minutes);
+
+/** Intervalo entre amostras do exame carregado, em segundos. */
+uint32_t examResultsIntervalSec(void);
+
+/** REE de uma amostra, para a tela desenhar a curva sem reabrir o arquivo. */
+bool examResultsSampleREE(uint32_t i, float * out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* APPLICATION_APP_EXAMRESULTS_H_ */

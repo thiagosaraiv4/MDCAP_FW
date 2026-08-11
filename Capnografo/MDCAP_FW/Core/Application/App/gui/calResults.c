@@ -1,0 +1,434 @@
+/**
+ * @file calResults.c
+ * @brief Resultado do exame: escolha do intervalo de media.
+ *
+ * Entra depois de "Salvar / Finalizar teste", antes da lista de exames. Era
+ * dali que se ia direto para a listagem, e o REE que o operador levava era o
+ * instantaneo do ultimo segundo do exame — um paciente que tossiu no fim
+ * levava a tosse para o laudo.
+ *
+ * A curva mostra o exame inteiro; a serie destacada mostra o trecho escolhido.
+ * Sao duas series sobre o mesmo grafico, e nao um sombreado: destaque por
+ * segunda serie e escalado e recortado pelo proprio grafico, e continua no
+ * lugar se o eixo mudar.
+ */
+
+#include "app.h"
+#include "calResults.h"
+
+#include "mdiTheme.h"
+#include "guiNav.h"
+#include "examResults.h"
+#include "examList.h"
+#include "examFlow.h"
+#include "predicted.h"
+#include "i18n.h"
+
+lv_obj_t * wd_calResultsPage;
+
+#define PLOT_POINTS 60
+#define PLOT_H      150
+
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_back;
+static lv_obj_t * lb_best;
+static lv_obj_t * bt_best;
+static lv_obj_t * lb_window;
+static lv_obj_t * lb_quality;
+static lv_obj_t * lb_export;
+
+static lv_obj_t * chart;
+static lv_chart_series_t * srAll;
+static lv_chart_series_t * srWin;
+
+static lv_obj_t * bt_sMinus, * bt_sPlus, * bt_eMinus, * bt_ePlus;
+static lv_obj_t * lb_sCap,  * lb_eCap;
+
+/* Celulas de valor: REE, RQ, VO2, VCO2. */
+#define CELL_N 4
+static lv_obj_t * cellCap[CELL_N];
+static lv_obj_t * cellVal[CELL_N];
+static lv_obj_t * lb_reeSub;
+
+/* ---------------------------------------------------------------------------
+ * Formatacao
+ * ------------------------------------------------------------------------- */
+
+static void fmt1(char * buf, size_t n, float v, uint8_t dec)
+{
+    if(dec == 0) {
+        lv_snprintf(buf, n, "%d", (int)(v + 0.5f));
+        return;
+    }
+    int32_t mult = 1;
+    for(uint8_t i = 0; i < dec; i++) mult *= 10;
+    int32_t scaled = (int32_t)(v * (float)mult + 0.5f);
+    lv_snprintf(buf, n, "%d,%0*d", (int)(scaled / mult), (int)dec,
+                (int)(scaled % mult));
+}
+
+/** mm:ss a partir do indice da amostra. */
+static void fmtTime(char * buf, size_t n, uint32_t idx)
+{
+    uint32_t sec = idx * examResultsIntervalSec();
+    lv_snprintf(buf, n, "%02u:%02u", (unsigned)(sec / 60), (unsigned)(sec % 60));
+}
+
+/* ---------------------------------------------------------------------------
+ * Atualizacao
+ * ------------------------------------------------------------------------- */
+
+static void refreshChart(void)
+{
+    uint32_t n = examResultsSampleCount();
+    if(n == 0) return;
+
+    /* O grafico se ajusta ao exame quando ele tem menos amostras que pontos.
+     *
+     * Com 60 pontos fixos e um exame de 40 amostras, o ultimo terco ficava
+     * vazio — a captura mostrou a curva parando no meio do quadro, como se o
+     * exame tivesse sido interrompido. */
+    uint32_t pts = (n < PLOT_POINTS) ? n : PLOT_POINTS;
+    if((uint32_t)lv_chart_get_point_count(chart) != pts) {
+        lv_chart_set_point_count(chart, pts);
+        /* Os ponteiros dos arrays mudam com a contagem: reler depois disto. */
+    }
+
+    uint32_t a = examResultsWindowStart();
+    uint32_t b = examResultsWindowEnd();
+
+    int32_t * all = lv_chart_get_y_array(chart, srAll);
+    int32_t * win = lv_chart_get_y_array(chart, srWin);
+
+    int32_t lo = INT32_MAX, hi = 0;
+
+    for(uint32_t p = 0; p < pts; p++) {
+        /* Reamostra o exame inteiro nos pontos do grafico: exame de uma hora
+         * tem 360 amostras e a tela nao tem 360 pixels uteis. */
+        uint32_t i = (n <= pts) ? p
+                   : (pts > 1 ? (p * (n - 1)) / (pts - 1) : 0);
+
+        float ree;
+        if(i >= n || !examResultsSampleREE(i, &ree)) {
+            all[p] = LV_CHART_POINT_NONE;
+            win[p] = LV_CHART_POINT_NONE;
+            continue;
+        }
+
+        all[p] = (int32_t)ree;
+        /* A serie destacada so tem ponto dentro da janela; fora dela e
+         * POINT_NONE, e o grafico simplesmente nao desenha. */
+        win[p] = (i >= a && i <= b) ? (int32_t)ree : LV_CHART_POINT_NONE;
+
+        if(all[p] < lo) lo = all[p];
+        if(all[p] > hi) hi = all[p];
+    }
+
+    /* Eixo com 10% de folga dos dois lados: curva encostada na moldura nao
+     * deixa ver se ela ainda estava subindo. */
+    if(lo == INT32_MAX) { lo = 0; hi = 100; }
+    int32_t pad = (hi - lo) / 10;
+    if(pad < 50) pad = 50;
+    lv_chart_set_range(chart, LV_CHART_AXIS_PRIMARY_Y, lo - pad, hi + pad);
+    lv_chart_refresh(chart);
+}
+
+static void refreshValues(void)
+{
+    const examAverage_t * m = examResultsAverage();
+    char buf[64], t1[16], t2[16];
+
+    fmtTime(t1, sizeof(t1), examResultsWindowStart());
+    fmtTime(t2, sizeof(t2), examResultsWindowEnd());
+    lv_snprintf(buf, sizeof(buf), "%s - %s   (%u %s)", t1, t2,
+                (unsigned)m->samples, TXT(STR_SAMPLES));
+    lv_label_set_text(lb_window, buf);
+
+    fmt1(buf, sizeof(buf), m->REE,  0); lv_label_set_text(cellVal[0], buf);
+    fmt1(buf, sizeof(buf), m->RQ,   2); lv_label_set_text(cellVal[1], buf);
+    fmt1(buf, sizeof(buf), m->VO2,  0); lv_label_set_text(cellVal[2], buf);
+    fmt1(buf, sizeof(buf), m->VCO2, 0); lv_label_set_text(cellVal[3], buf);
+
+    /* Qualidade do trecho: os dois CVs e quantas amostras vieram marcadas como
+     * suspeitas. E o que decide se este intervalo pode virar laudo. */
+    char cv1[16], cv2[16];
+    fmt1(cv1, sizeof(cv1), m->cvVO2,  1);
+    fmt1(cv2, sizeof(cv2), m->cvVCO2, 1);
+    if(m->suspect > 0) {
+        lv_snprintf(buf, sizeof(buf), "CV %s%% / %s%%   %u %s",
+                    cv1, cv2, (unsigned)m->suspect, TXT(STR_SUSPECT_SAMPLES));
+        lv_obj_set_style_text_color(lb_quality, COL_ALARM, 0);
+    }
+    else {
+        bool estavel = (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);
+        lv_snprintf(buf, sizeof(buf), "CV %s%% / %s%%   %s", cv1, cv2,
+                    TXT(estavel ? STR_STEADY_YES : STR_STEADY_NO));
+        lv_obj_set_style_text_color(lb_quality, estavel ? COL_OK : COL_WARN, 0);
+    }
+    lv_label_set_text(lb_quality, buf);
+
+    /* Percentual do predito com a equacao escolhida nos ajustes. */
+    float pred = predictedREE();
+    if(pred > 0.0f) {
+        lv_snprintf(buf, sizeof(buf), "%d%% %s",
+                    (int)((m->REE / pred) * 100.0f + 0.5f), TXT(STR_PRED_PCT));
+        lv_label_set_text(lb_reeSub, buf);
+    }
+    else {
+        lv_label_set_text(lb_reeSub, TXT(STR_PRED_NA));
+    }
+}
+
+static void refreshAll(void)
+{
+    refreshChart();
+    refreshValues();
+}
+
+/* ---------------------------------------------------------------------------
+ * Eventos
+ * ------------------------------------------------------------------------- */
+
+/* user_data: 1 inicio-, 2 inicio+, 3 fim-, 4 fim+. Um callback so, pela mesma
+ * razao dos botoes de referencia da calibracao: quatro funcoes quase iguais sao
+ * quatro lugares para esquecer o mesmo limite. */
+static void windowEvent(lv_event_t * e)
+{
+    int code = (int)(intptr_t)lv_event_get_user_data(e);
+    uint32_t a = examResultsWindowStart();
+    uint32_t b = examResultsWindowEnd();
+
+    switch(code) {
+    case 1: if(a > 0) a--; break;
+    case 2: a++;            break;
+    case 3: if(b > 0) b--; break;
+    case 4: b++;            break;
+    default: break;
+    }
+    examResultsSetWindow(a, b);
+    refreshAll();
+}
+
+static void bestEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    /* Cinco minutos: o mesmo criterio de estado estacionario do resto do
+     * aparelho. Exame mais curto que isso nao tem "melhores 5 minutos", e o
+     * rotulo diz — em vez de devolver um trecho menor com o nome errado. */
+    if(!examResultsBestWindow(5)) {
+        lv_label_set_text(lb_quality, TXT(STR_EXAM_TOO_SHORT));
+        lv_obj_set_style_text_color(lb_quality, COL_WARN, 0);
+        return;
+    }
+    refreshAll();
+}
+
+static void exportEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    /* A exportacao vive na lista de exames, que e onde ela ja estava testada.
+     * Duplica-la aqui seria dois caminhos para o mesmo arquivo. */
+    loadExamListScreen();
+}
+
+static void backEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(guiCanGoBack()) guiBack();
+    else               loadExamListScreen();
+}
+
+/* ---------------------------------------------------------------------------
+ * Init
+ * ------------------------------------------------------------------------- */
+
+static lv_obj_t * smallButton(lv_coord_t x, lv_coord_t y, const char * txt, int code)
+{
+    lv_obj_t * b = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(b, TOUCH_MIN, TOUCH_MIN);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_bg_color(b, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(b, COL_BORDER, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+
+    lv_obj_t * l = lv_label_create(b);
+    lv_label_set_text(l, txt);
+    lv_obj_set_style_text_font(l, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(l, COL_TEXT, 0);
+    lv_obj_center(l);
+
+    lv_obj_add_event_cb(b, windowEvent, LV_EVENT_CLICKED, (void *)(intptr_t)code);
+    lv_obj_add_event_cb(b, windowEvent, LV_EVENT_LONG_PRESSED_REPEAT,
+                        (void *)(intptr_t)code);
+    return b;
+}
+
+void calResultsInit(void)
+{
+    wd_calResultsPage = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(wd_calResultsPage, 800, SCR_H);
+    lv_obj_set_pos(wd_calResultsPage, 0, SCR_Y0);
+    lv_obj_remove_flag(wd_calResultsPage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_calResultsPage, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_calResultsPage, 0, 0);
+    lv_obj_set_style_radius(wd_calResultsPage, 0, 0);
+    lv_obj_set_style_pad_all(wd_calResultsPage, 0, 0);
+    lv_obj_add_flag(wd_calResultsPage, LV_OBJ_FLAG_HIDDEN);
+
+    lb_title = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 10);
+
+    /* ----- grafico do exame inteiro ----- */
+    chart = lv_chart_create(wd_calResultsPage);
+    lv_obj_set_size(chart, 752, PLOT_H);
+    lv_obj_set_pos(chart, 24, 48);
+    lv_chart_set_type(chart, LV_CHART_TYPE_LINE);
+    lv_chart_set_point_count(chart, PLOT_POINTS);
+    lv_chart_set_update_mode(chart, LV_CHART_UPDATE_MODE_SHIFT);
+    lv_chart_set_div_line_count(chart, 5, 6);
+    lv_obj_set_style_bg_color(chart, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(chart, COL_BORDER, 0);
+    lv_obj_set_style_border_width(chart, 1, 0);
+    lv_obj_set_style_radius(chart, 6, 0);
+    lv_obj_set_style_line_color(chart, COL_BORDER, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(chart, 8, 0);
+    lv_obj_set_style_line_width(chart, 2, LV_PART_ITEMS);
+    lv_obj_set_style_size(chart, 0, 0, LV_PART_INDICATOR);
+
+    srAll = lv_chart_add_series(chart, COL_TEXT_TER, LV_CHART_AXIS_PRIMARY_Y);
+    srWin = lv_chart_add_series(chart, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
+
+    /* ----- faixa do intervalo ----- */
+    lb_sCap = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_sCap, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_sCap, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_sCap, 24, 208);
+
+    bt_sMinus = smallButton(24,  228, "-", 1);
+    bt_sPlus  = smallButton(76,  228, "+", 2);
+
+    lb_eCap = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_eCap, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_eCap, COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_eCap, 140, 208);
+
+    bt_eMinus = smallButton(140, 228, "-", 3);
+    bt_ePlus  = smallButton(192, 228, "+", 4);
+
+    bt_best = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(bt_best, 250, TOUCH_MIN);
+    lv_obj_set_pos(bt_best, 260, 228);
+    lv_obj_set_style_radius(bt_best, 6, 0);
+    lv_obj_set_style_bg_color(bt_best, COL_ACCENT, 0);
+    lb_best = lv_label_create(bt_best);
+    lv_obj_set_style_text_font(lb_best, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_best, COL_BG_APP, 0);
+    lv_obj_center(lb_best);
+    lv_obj_add_event_cb(bt_best, bestEvent, LV_EVENT_CLICKED, NULL);
+
+    lb_window = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_window, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_window, COL_TEXT, 0);
+    lv_obj_set_pos(lb_window, 528, 214);
+
+    lb_quality = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_quality, &lv_font_tt_16, 0);
+    lv_obj_set_pos(lb_quality, 528, 244);
+
+    /* ----- celulas de valor ----- */
+    static const lv_coord_t cx[CELL_N] = { 24, 214, 404, 594 };
+    for(uint32_t i = 0; i < CELL_N; i++) {
+        cellCap[i] = lv_label_create(wd_calResultsPage);
+        lv_obj_set_style_text_font(cellCap[i], &lv_font_tt_16, 0);
+        lv_obj_set_style_text_color(cellCap[i], COL_TEXT_TER, 0);
+        lv_obj_set_pos(cellCap[i], cx[i], 290);
+
+        cellVal[i] = lv_label_create(wd_calResultsPage);
+        lv_obj_set_style_text_font(cellVal[i], &lv_font_tt_44, 0);
+        lv_obj_set_style_text_color(cellVal[i], COL_TEXT, 0);
+        lv_obj_set_pos(cellVal[i], cx[i], 310);
+    }
+
+    lb_reeSub = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_reeSub, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_reeSub, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_reeSub, 24, 362);
+
+    /* ----- rodape ----- */
+    lv_obj_t * bt_back = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(bt_back, 160, TOUCH_MIN);
+    lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -12);
+    lv_obj_set_style_radius(bt_back, 6, 0);
+    lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_back, 1, 0);
+    lb_back = lv_label_create(bt_back);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
+    lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
+
+    lv_obj_t * bt_exp = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(bt_exp, 250, TOUCH_MIN);
+    lv_obj_align(bt_exp, LV_ALIGN_BOTTOM_RIGHT, -24, -12);
+    lv_obj_set_style_radius(bt_exp, 6, 0);
+    lv_obj_set_style_bg_color(bt_exp, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_exp, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_exp, 1, 0);
+    lb_export = lv_label_create(bt_exp);
+    lv_obj_set_style_text_font(lb_export, &lv_font_tt_20, 0);
+    lv_obj_center(lb_export);
+    lv_obj_add_event_cb(bt_exp, exportEvent, LV_EVENT_CLICKED, NULL);
+
+    calResultsTranslateWidgets();
+}
+
+void calResultsTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title,  TXT(STR_RESULT_TITLE));
+    lv_label_set_text(lb_back,   TXT(STR_BACK));
+    lv_label_set_text(lb_best,   TXT(STR_BEST_5MIN));
+    lv_label_set_text(lb_export, TXT(STR_GO_TO_EXAMS));
+    lv_label_set_text(lb_sCap,   TXT(STR_WINDOW_START));
+    lv_label_set_text(lb_eCap,   TXT(STR_WINDOW_END));
+
+    lv_label_set_text(cellCap[0], TXT(STR_INFO_ENERGY));
+    lv_label_set_text(cellCap[1], "RQ");
+    lv_label_set_text(cellCap[2], "VO2");
+    lv_label_set_text(cellCap[3], "VCO2");
+
+    if(examResultsId() != 0) refreshValues();
+}
+
+void loadCalResultsScreenFor(uint32_t id)
+{
+    if(examResultsLoad(id)) {
+        /* Abre ja nos melhores 5 minutos. E o que o operador quer em quase todo
+         * exame, e deixar a janela no exame inteiro faria a media incluir o
+         * periodo em que o paciente ainda se acomodava. Exame curto demais fica
+         * com o intervalo inteiro, que e o unico que existe. */
+        if(!examResultsBestWindow(5))
+            examResultsSetWindow(0, examResultsSampleCount() - 1);
+        refreshAll();
+    }
+
+    guiEnter(loadCalResultsScreen);
+    guiShowPage(wd_calResultsPage);
+}
+
+void loadCalResultsScreen(void)
+{
+    uint32_t id = examResultsId();
+    if(id == 0) id = examFlowLastExamId();
+    loadCalResultsScreenFor(id);
+}
+
+lv_obj_t * calResultsBestButton(void)  { return bt_best; }
+lv_obj_t * calResultsStartMinus(void)  { return bt_sMinus; }
+lv_obj_t * calResultsStartPlus(void)   { return bt_sPlus; }
+lv_obj_t * calResultsEndMinus(void)    { return bt_eMinus; }
+lv_obj_t * calResultsEndPlus(void)     { return bt_ePlus; }
+lv_obj_t * calResultsReeLabel(void)    { return cellVal[0]; }
+lv_obj_t * calResultsWindowLabel(void) { return lb_window; }

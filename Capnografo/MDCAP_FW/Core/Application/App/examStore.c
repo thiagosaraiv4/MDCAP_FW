@@ -139,6 +139,29 @@ static bool readHeader(uint32_t id, examHeader_t * h)
     return true;
 }
 
+bool examStoreReadHeader(uint32_t id, examHeader_t * out)
+{
+    return (be && out) ? readHeader(id, out) : false;
+}
+
+uint32_t examStoreSampleCount(uint32_t id)
+{
+    examHeader_t h;
+    return examStoreReadHeader(id, &h) ? h.sampleCount : 0;
+}
+
+bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out)
+{
+    if(!be || !out) return false;
+
+    /* Confere contra o cabecalho antes de ler: indice alem do fim leria lixo do
+     * arquivo e devolveria true, o que e pior que devolver false. */
+    if(i >= examStoreSampleCount(id)) return false;
+
+    uint32_t off = (uint32_t)sizeof(examHeader_t) + i * (uint32_t)sizeof(examSample_t);
+    return be->read(id, off, out, sizeof(*out));
+}
+
 uint32_t examStoreCount(void)
 {
     return (be && be->count) ? be->count() : 0;

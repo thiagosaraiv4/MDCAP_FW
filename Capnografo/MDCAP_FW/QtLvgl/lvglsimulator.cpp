@@ -27,6 +27,8 @@
 #include <gui/calAlarms.h>
 #include <gui/calCalib.h>
 #include <gui/calLicenses.h>
+#include <gui/calResults.h>
+#include <examResults.h>
 #include <gui/general.h>
 #include <calibration.h>
 #include <predicted.h>
@@ -129,6 +131,19 @@ static void loadDeleteConfirmDemo(void)
 
 /* Energia acumulada so existe durante gravacao. Sem exame correndo a captura
  * fotografaria um grafico vazio, que e justamente o que nao se quer revisar. */
+/* A tela de resultado precisa de um exame gravado com amostras. Sem isto a
+ * captura fotografaria um grafico vazio. */
+static void loadCalResultsDemo(void)
+{
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    if(examFlowStartRecording()) {
+        for(int i = 0; i < 40; i++) examFlowTick(10000);
+        examFlowFinish();
+    }
+    loadCalResultsScreenFor(examFlowLastExamId());
+}
+
 static void loadCalChartsEnergyDemo(void)
 {
     examFlowEnterMonitoring();
@@ -176,6 +191,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"19-grafico-energia",         loadCalChartsEnergyDemo},
     {"20-calibracao-fatores",      loadCalCalibScreen},
     {"21-licencas",                loadCalLicensesScreen},
+    {"22-resultado",               loadCalResultsDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -206,6 +222,7 @@ static const char * visiblePage()
         {"paciente",    wd_patientSetupPage},
         {"calibracao-fatores", wd_calCalibPage},
         {"licencas",     wd_calLicensesPage},
+        {"resultado",    wd_calResultsPage},
         {"calibracao",  wd_calibrationPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
@@ -312,15 +329,30 @@ static void runNavTest()
     loadExamListScreen();              navExpect("monitoracao > exames", "exames");
     guiBack();                         navExpect("exames > voltar", "calorimetro");
 
-    /* Exame finalizado: a listagem tem de devolver a tela inicial, nao os
-     * graficos do exame que acabou de encerrar. */
+    /* Exame finalizado: passa pelo RESULTADO antes da listagem.
+     *
+     * Este caso esperava "exames" e passou a falhar quando o resultado entrou
+     * no caminho. A expectativa e que estava velha, nao o codigo: ir da
+     * monitoracao direto para a listagem era justamente o defeito — o operador
+     * levava o REE do ultimo segundo em vez da media de um trecho estavel.
+     *
+     * De la, a listagem tem de devolver a tela inicial e nao os graficos do
+     * exame que acabou de encerrar. */
     examFlowEnterMonitoring();
     examFlowStartRecording();
     /* Dispara o botao de verdade: cobre o destino e, de quebra, o callback
      * estar registrado. */
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
-                                       navExpect("finalizado > exames", "exames");
-    guiBack();                         navExpect("finalizado > exames > voltar", "inicial");
+                                       navExpect("finalizado > resultado", "resultado");
+    loadExamListScreen();              navExpect("resultado > exames", "exames");
+    /* Voltar da listagem devolve ao RESULTADO, e dai a inicial.
+     *
+     * Antes a listagem voltava direto para a inicial, porque o passo anterior
+     * era a monitoracao de um exame ja encerrado — beco sem saida. Com o
+     * resultado no meio isso deixou de valer: voltar para ele e util, porque e
+     * onde se reajusta o intervalo de media. E ele tem saida. */
+    guiBack();                         navExpect("exames > voltar > resultado", "resultado");
+    guiBack();                         navExpect("resultado > voltar > inicial", "inicial");
 
     /* Graficos ampliados: abrem no tile pedido e o "Voltar" devolve a
      * monitoracao, nao a tela inicial. */
@@ -1239,6 +1271,101 @@ static void runNavTest()
         struct tm volta = now;
         volta.tm_isdst = -1;
         updateDateTime(&volta);
+    }
+
+    /* --- resultado do exame: janela de media e melhores 5 minutos ---
+     *
+     * O REE que vai para a prescricao nao e o do instante em que se apertou
+     * "Finalizar": e a media de um trecho estavel. Ate aqui o aparelho ia da
+     * monitoracao direto para a listagem e levava o instantaneo do fim. */
+    {
+        examFlowAbort();
+        examStoreSimFailWrites(false);
+        examFlowEnterMonitoring();
+        navCheck("gravacao comeca para o teste de resultado",
+                 examFlowStartRecording());
+
+        /* 40 amostras a 10 s = 6:40 de exame. */
+        for(int i = 0; i < 40; i++) examFlowTick(10000);
+        uint32_t id = examFlowFinish();
+        navCheck("exame do teste foi salvo", id != 0);
+
+        navCheck("resultado carrega o exame", examResultsLoad(id));
+        navCheck("com as amostras gravadas", examResultsSampleCount() == 40);
+        navCheck("e com o intervalo do cabecalho",
+                 examResultsIntervalSec() == 10);
+
+        /* Melhores 5 minutos = 30 amostras a 10 s. */
+        navCheck("acha os melhores 5 minutos", examResultsBestWindow(5));
+        navCheck("a janela tem 30 amostras",
+                 examResultsWindowEnd() - examResultsWindowStart() + 1 == 30);
+
+        /* Media de sinal constante e o proprio valor, e o CV e zero. Prova que
+         * a conta esta certa antes de confiar na busca. */
+        {
+            const examAverage_t * m = examResultsAverage();
+            navCheck("a media usa as 30 amostras da janela", m->samples == 30);
+            navCheck("CV de sinal constante e zero",
+                     m->cvVO2 < 0.01f && m->cvVCO2 < 0.01f);
+            navCheck("a media do REE e plausivel", m->REE > 500.0f);
+            navCheck("RQ vem da razao das medias e nao da media das razoes",
+                     m->VO2 > 0.0f &&
+                     m->RQ > (m->VCO2 / m->VO2) - 0.001f &&
+                     m->RQ < (m->VCO2 / m->VO2) + 0.001f);
+        }
+
+        /* Mexer na janela muda a media. */
+        examResultsSetWindow(0, 9);
+        navCheck("janela menor usa menos amostras",
+                 examResultsAverage()->samples == 10);
+
+        /* Limites: nao passa do fim, nao inverte, nao fica vazia. */
+        examResultsSetWindow(0, 9999);
+        navCheck("fim alem do exame para na ultima amostra",
+                 examResultsWindowEnd() == 39);
+        examResultsSetWindow(30, 5);
+        navCheck("limites invertidos nao produzem janela vazia",
+                 examResultsAverage()->samples >= 1);
+        navCheck("e o inicio nao passa do fim",
+                 examResultsWindowStart() <= examResultsWindowEnd());
+
+        /* Exame curto demais nao tem "melhores 5 minutos" — e diz isso, em vez
+         * de devolver um trecho menor com o nome errado. */
+        examResultsSetWindow(0, 39);
+        navCheck("nao ha melhores 60 minutos num exame de 6:40",
+                 !examResultsBestWindow(60));
+        navCheck("e a janela nao foi mexida pela tentativa",
+                 examResultsWindowEnd() == 39);
+
+        /* A tela: os botoes mexem na janela e o numero muda. */
+        loadCalResultsScreenFor(id);
+        navCheck("finalizar leva ao resultado", visiblePageIs("resultado"));
+        {
+            uint32_t antes = examResultsWindowStart();
+            lv_obj_send_event(calResultsStartPlus(), LV_EVENT_CLICKED, NULL);
+            navCheck("o botao move o inicio da janela",
+                     examResultsWindowStart() == antes + 1);
+            lv_obj_send_event(calResultsStartMinus(), LV_EVENT_CLICKED, NULL);
+            navCheck("e volta", examResultsWindowStart() == antes);
+
+            QString ree1 = QString(lv_label_get_text(calResultsReeLabel()));
+            lv_obj_send_event(calResultsBestButton(), LV_EVENT_CLICKED, NULL);
+            navCheck("o botao de melhores 5 minutos seleciona 30 amostras",
+                     examResultsWindowEnd() - examResultsWindowStart() + 1 == 30);
+            navCheck("e o rotulo da janela acompanha",
+                     QString(lv_label_get_text(calResultsWindowLabel()))
+                         .contains("30"));
+            LV_UNUSED(ree1);
+        }
+
+        /* O caminho real: finalizar um exame cai no resultado. */
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        if(examFlowStartRecording()) {
+            for(int i = 0; i < 40; i++) examFlowTick(10000);
+            lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+        }
+        navExpect("finalizar exame -> resultado", "resultado");
     }
 
     /* --- avisos de licenca ---

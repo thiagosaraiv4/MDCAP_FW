@@ -28,6 +28,7 @@
 #include "calCharts.h"
 #include "i18n.h"
 #include "predicted.h"
+#include "calResults.h"
 #include "lucide.h"
 #include "examFlow.h"
 #include "examList.h"
@@ -473,15 +474,19 @@ static void recordEvent(lv_event_t * e)
             headerMsg(STR_SAVE_FAIL, COL_ALARM, FAIL_MSG_MS);
             return;
         }
-        /* Ao finalizar, leva direto a listagem: e o unico lugar de onde o
-         * exame recem-salvo pode ser exportado.
+        /* Ao finalizar, leva ao RESULTADO e nao direto a listagem.
+         *
+         * Ia direto para a lista, e o REE que o operador levava era o
+         * instantaneo do ultimo segundo do exame. A tela de resultado abre nos
+         * melhores 5 minutos e deixa ajustar o intervalo — que e o numero que
+         * vira prescricao.
          *
          * A pilha e refeita com a tela inicial na base, e nao empilhada sobre
          * esta tela. Voltar da listagem para os graficos de um exame ja
          * encerrado e beco sem saida: os botoes de la sao "Abortar" e
          * "Finalizar", e nenhum dos dois se aplica mais. */
         guiEnterRoot(loadCalHomeScreen);
-        loadExamListScreen();
+        loadCalResultsScreenFor(examFlowLastExamId());
         return;
     }
     /* Idem: falhar aqui deixava um botao morto. Aperta "Iniciar gravacao", a

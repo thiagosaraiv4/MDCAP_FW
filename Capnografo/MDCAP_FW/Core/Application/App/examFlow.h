@@ -79,6 +79,9 @@ void examFlowTick(uint32_t dtMs);
 /** Segundos decorridos do exame, para o cabecalho da tela. */
 uint32_t examFlowElapsedSec(void);
 
+/** Id do ultimo exame gravado com sucesso, 0 se nenhum nesta sessao. */
+uint32_t examFlowLastExamId(void);
+
 /** Marcadores efetivamente gravados neste exame.
  *  Conta no instante em que a flag entra na amostra, e nao no toque: entre um
  *  e outro passa ate um intervalo inteiro, e contar o toque diria que ha

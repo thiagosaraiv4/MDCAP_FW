@@ -37,6 +37,11 @@ examState_t examFlowState(void)
     return state;
 }
 
+uint32_t examFlowLastExamId(void)
+{
+    return lastExamId;
+}
+
 uint32_t examFlowElapsedSec(void)
 {
     return elapsedMs / 1000u;

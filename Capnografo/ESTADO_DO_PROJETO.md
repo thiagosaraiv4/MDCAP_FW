@@ -17,6 +17,11 @@
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
 
+> ⚠️ **O H743 saiu de cena em 11/08/2026.** Não há mais placa para gravar. Não
+> gaste tempo fazendo o firmware do H7 linkar, medindo FPS nele ou
+> implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
+> o STM32U5G9.
+>
 > 🔴 **O que esses números NÃO cobrem.** As 286 verificações e as 23 capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
@@ -1441,10 +1446,150 @@ Exige hardware ou o link do H7 funcionando:
 6. Watchdog e `Error_Handler` que reinicia.
 7. Distribuir memória entre RAM_D1/D2/DTCM — resolve o link.
 
-**Os defeitos 1 a 6 migram junto para o U5 se não forem corrigidos antes**: o
-acoplamento ao H743 está concentrado em `Core/Src/*` e em seis linhas do
-`flush_cb`, mas os erros de concorrência e de configuração são independentes do
-chip.
+**Os defeitos 1 a 6 migram junto para o U5 se não forem corrigidos antes**: são
+erros de concorrência e de configuração, independentes do chip.
+
+> ⚠️ **Correção de 11/08/2026.** Esta seção afirmava que "o acoplamento ao H743
+> está concentrado em `Core/Src/*` e em seis linhas do `flush_cb`". **Isso é
+> falso** — a varredura da camada de aplicação encontrou três arquivos de
+> aplicação chamando HAL direto. Ver "6-ter. Preparação para o U5G9".
+
+---
+
+## 6-ter. Preparação para o U5G9 (11/08/2026)
+
+O H743 saiu de cena: não há mais placa para gravar. **Nada de fazer o H7 linkar,
+medir FPS nele ou implementar MPU/cache nele.** O objetivo passou a ser chegar
+ao U5 com a aplicação intacta e o hardware isolado.
+
+### O vazamento de plataforma que a análise anterior não viu
+
+Três arquivos **de aplicação** chamam HAL diretamente:
+
+| Arquivo | Camada | O que chama |
+|---|---|---|
+| **`App/gui/power.c`** | **GUI** | `HAL_PWR_EnterSTANDBYMode`, `HAL_SDRAM_MspDeInit`, `HAL_LTDC_MspDeInit`, `HAL_PWREx_EnableWakeUpPin`, `HAL_SuspendTick`, MspDeInit de UART/TIM/I2C |
+| `App/app.cpp` | Aplicação | `HAL_GPIO_WritePin`, `HAL_TIM_PWM_Start/Stop`, `__HAL_TIM_MOE_ENABLE`; instancia `Rtc(&hrtc)`, `SensorSpo2(&huart4)`, `SensorEtCO2(&huart7)` |
+| `App/powerManager.cpp` | Aplicação | `HAL_Delay`, `HAL_GPIO_WritePin`, `hi2c4` |
+
+**`gui/power.c` é o pior caso do repositório:** um arquivo de TELA desliga o
+SoC, desconfigura LTDC e SDRAM e arma o pino de wakeup. **É a única tela que não
+vai para o U5.** Enquanto ele estiver assim, dizer "as telas são portáveis" é
+falso.
+
+Achado junto: `app.cpp` ainda instancia `SensorSpo2` e `SensorEtCO2` presos a
+`huart4`/`huart7` — **sensores do capnógrafo**, que o calorímetro não usa.
+Dependências mortas arrastando periféricos do H7.
+
+### O costado de troca de plataforma já existe
+
+`Core/Application/Drivers/Drivers.hpp` usa `__has_include`, e
+`QtLvgl/Drivers/Rtc/Rtc.hpp` sombreia o driver real pela ordem do include-path.
+**É esse o mecanismo em que o backend do U5 entra, e ele já está provado pelo
+simulador.** Não precisa inventar arquitetura nova.
+
+Também já existem vtables para sensores (`sensorBackend_t`), armazenamento
+(`examBackend_t`) e áudio (`audioBackend_t`). **Faltam para display, energia e
+toque.**
+
+### Classificação
+
+| Grupo | Portabilidade | Ação |
+|---|---|---|
+| `examFlow`, `examStore`, `examResults`, `sensors`, `alarms`, `audio`, `calibration`, `predicted`, `patientArchive`, `i18n`, 22 telas, fontes, `QtLvgl/` | **A — direto** | preservar |
+| `lv_conf.h`, `Devices/FT5xx6`, `Devices/BQ*`, `commons.hpp`, `Drivers.hpp` | **B — pequenas alterações** | adaptar |
+| `Core/Src/*`, `.ld`, `.ioc`, startup, `flush_cb` + indev (~40 linhas de `main.c`), `Devices/EtCO2`, `Devices/Spo2` | **C — substituir** | regerar / remover |
+| **`gui/power.c`**, trecho de backlight de `app.cpp`, `powerManager.cpp` | **D — abstrair ANTES** | criar backend |
+
+### O que corrigir agora (independe do H743)
+
+1. **LVGL fora de ISR** — `EXTI → flag volatile → laço → LVGL`. A correção é a
+   mesma em qualquer MCU. **Antes da migração**, senão o defeito é depurado no
+   meio do bring-up, quando tudo é suspeito.
+2. **`volatile`** nos dados compartilhados com ISR.
+3. **`sensors.c` → `gui/calorimeter.h`**: depende de UMA função,
+   `calorimeterSignalOk()`. Meia hora, e tira a aquisição de dentro do LVGL.
+4. **`gui/power.c`**: extrair para um backend de energia.
+5. **Remover `EtCO2` e `Spo2`**, mortos desde o capnógrafo.
+
+**Não vale inverter `examFlow.c` → GUI agora.** Ele chama `loadXScreen()`, que é
+navegação e não hardware; a máquina de estados legitimamente decide para onde
+ir. O ganho é estético e o risco é mexer no arquivo que mais defeitos teve.
+
+### Dívida do H743: o que reaparece no U5
+
+Sete dos nove itens **não são problemas do H7 — são decisões de arquitetura
+ainda não tomadas**, e voltam iguais:
+
+| Item | Volta no U5? |
+|---|---|
+| MPU | **sim** — CPU e NeoChrom compartilham o framebuffer |
+| Cache | **sim** — o M33 tem cache; coerência com GPU2D é o mesmo problema |
+| Dimensionar `LV_MEM_SIZE` vs RAM | **sim** — a conta é outra, o método é o mesmo |
+| LTDC com reload em VBLANK | **sim** — o U5G9 também tem LTDC |
+| Release `-O2` | **sim** — criar no primeiro commit do U5 |
+| Watchdog e `Error_Handler` | **sim** — equipamento médico |
+| SDRAM externa, DMA2D | não — SRAM interna e NeoChrom |
+
+### Abstração mínima de display (proposta, NÃO implementada)
+
+```c
+typedef struct {
+    void   (*init)(void);
+    void * (*framebuffer)(uint8_t index);
+    uint8_t(*buffer_count)(void);
+    void   (*present)(void * fb);      /* troca em VBLANK */
+    bool   (*present_done)(void);
+} displayBackend_t;
+```
+
+**Sem `wait_vblank()` bloqueante:** no U5 o `flush_ready` deve vir da
+interrupção. Espera ocupada no laço desperdiça exatamente o que o acelerador
+economiza.
+
+### Memória gráfica no U5G9
+
+1.536 KB de framebuffers + ~300 KB de pool + ~40 KB de estáticos ≈ **1,9 MB de
+3,0 MB**. Cabe, com folga para um terceiro buffer se o tearing exigir.
+
+**A confirmar no datasheet antes de decidir:** se o NeoChrom tem restrição de
+banco de SRAM, e se o GFXMMU é obrigatório para layout linear.
+
+### NeoChrom / NemaGFX — o que muda
+
+Liga-se por `lv_conf.h` (`LV_USE_NEMA_GFX` + `LV_NEMA_HAL_STM32`), **sem mexer
+em código de tela**. Acelera preenchimento, blit, blend, escala e rotação — o
+conjunto do DMA2D mais transformações. Continuam na CPU: layout, medida de
+texto, áreas sujas e a rasterização de glifos.
+
+**O ponto novo, que não tem equivalente hoje:** esperar o fim da fila do GPU
+antes de apresentar o buffer.
+
+Manter **RGB565** e o modo `DIRECT` com dois buffers: muda o driver, não o
+modelo.
+
+### Contrato entre aplicação e plataforma
+
+1. Aplicação e GUI nunca chamam HAL. *(violada: `app.cpp`, `gui/power.c`, `powerManager.cpp`)*
+2. Aplicação nunca conhece endereço físico. *(respeitada)*
+3. Aplicação nunca conhece LTDC/DMA2D/NeoChrom. *(violada: `gui/power.c`)*
+4. **ISR não chama LVGL.** *(violada)*
+5. Todo periférico entra por backend com vtable. *(falta display, energia, toque)*
+
+### Ordem do bring-up, quando o U5 chegar
+
+`.ioc` novo → clock → GPIO → **watchdog e Release `-O2` desde o primeiro
+commit** → SRAM → LTDC (fundo sólido) → framebuffer (gradiente pela CPU) →
+backlight → **primeiro pixel** → LVGL → primeiro widget → touch → NeoChrom →
+aplicação → só então performance.
+
+**Sem pular etapa.** Otimizar antes de o pipeline básico funcionar é depurar
+duas coisas ao mesmo tempo.
+
+Falhas prováveis por etapa: LTDC = timing do painel; primeiro pixel = ordem de
+bytes RGB565; LVGL = pool mal dimensionado (`LV_ASSERT` mudo — **levar o handler
+que grava arquivo e linha, que o simulador já tem**); touch = eixos invertidos;
+NeoChrom = coerência de cache.
 
 ---
 

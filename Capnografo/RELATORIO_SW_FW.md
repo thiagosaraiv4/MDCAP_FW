@@ -101,7 +101,7 @@ recompilam para Cortex-M33 sem edição.
 | SW02 Cadastro de paciente | ✅ | `gui/testFlow.c` |
 | SW03 Calibração de sensores | ✅ tela | `gui/testFlow.c` |
 | SW04 Monitoramento | ✅ | `gui/calorimeter.c`, `gui/calCharts.c` |
-| SW05 Configurações | ✅ | `gui/calSettings.c`, `gui/general.c` |
+| SW05 Configurações | ✅ | `gui/calSettings.c`, `gui/general.c`, `gui/calCalib.c` |
 | SW06 Telas de serviço | ✅ | `gui/examList.c`, `gui/calService.c` |
 
 **SW01.** O simulador passou de ferramenta de desenho a banco de ensaio.
@@ -147,6 +147,35 @@ pontos, mantém um ponto sim outro não e dobra o passo.
 linhas do CSV se referem ao mesmo instante. Empilha o valor instantâneo, não a
 média do intervalo, pela mesma razão: média na tela com instantâneo no arquivo
 faria a tela e o exame discordarem.
+
+**SW05.** Intervalo de amostragem, intervalo de média, brilho e volume, e três
+destinos: data/hora/idioma, fatores de calibração e serviço. **O volume de
+alarme não desce a zero**: silenciar alarme por configuração contraria a
+IEC 60601-1-8, e silenciar temporariamente é função do botão de alarme, com
+retorno automático.
+
+**Fatores de calibração dos analisadores.** Doze fatores com valor, faixa
+aceitável e situação, mais os valores de referência do cilindro de gás,
+ajustáveis na própria tela. **A tabela de fatores, as faixas e as referências
+seguem o manual do COSMED Q-NRG (edição 4.2, "Calibration Results and
+References values")** — é o equipamento de referência do projeto, e faixa
+arbitrada não teria com que ser comparada em campo.
+
+Três decisões dessa tela:
+
+- **Não há botão "Calibrar".** Calibrar exige gás de referência e circuito
+  pneumático; o procedimento entra com o driver do MAG4.
+- **O padrão de fábrica nasce dentro da faixa**, e quem distingue "nunca
+  calibrado" de "calibrado e reprovado" é a data, não os valores. Restaurar
+  padrões apaga a data junto, porque restaurar não calibra.
+- **Pneumotacógrafo, soprador e turbina ficaram de fora**: são calibrações de
+  fluxo, e o hardware de fluxo do equipamento ainda não está definido.
+
+**Data, hora e idioma.** A gravação do relógio passou a existir — até
+10/08/2026 a rotina era um corpo vazio e o ajuste não tinha efeito algum (ver
+defeitos 25 a 28). Como o exame é datado pelo relógio, um equipamento cujo
+relógio não se ajusta grava exames com data errada, que depois seguem para o
+prontuário.
 
 **SW06.** Lista de exames com exportação, **exclusão e paginação**, e tela de
 serviço com diagnóstico do enlace em tempo real, identificação, teste do
@@ -253,10 +282,23 @@ Percorre as 20 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
+Grava também `heap.csv` com o uso de memória do LVGL tela a tela. Foi esse
+arquivo que mostrou que o *pool* configurado estava a 88 % de ocupação com 83 %
+de fragmentação, causa de um travamento intermitente que a suíte, executada uma
+única vez, não distinguia de ausência de falha.
+
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
 **206 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
-sensores e valores de fábrica. Sai com 0 se todas passarem.
+sensores, caminhos de falha do armazenamento, cadência das séries de tendência,
+ajuste do relógio, cobertura de idioma e valores de fábrica. Sai com 0 se todas
+passarem.
+
+Inclui **verificação geométrica de toque**: para os destinos da tela de
+configurações, calcula quem receberia um toque no centro de cada botão e exige
+que seja o próprio botão. Existe porque disparar o evento no widget não prova
+que ele é alcançável — um botão coberto por outro continua respondendo ao
+evento enquanto o dedo nunca o atinge, e isso ocorreu.
 
 **Checagem de compilação ARM** — `./check-arm.sh`
 Compila `Core/Application` e `Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
@@ -265,7 +307,7 @@ como aviso o que o compilador ARM trata como erro. Também barra nomes de
 arquivo duplicados, que colidiriam num mesmo objeto e removeriam um fonte do
 binário em silêncio.
 
-### 4.2 Resultado em 09/08/2026
+### 4.2 Resultado em 10/08/2026
 
 | Instrumento | Resultado |
 |---|---|
@@ -280,10 +322,25 @@ operador, com o CSV conferido em editor.
 ### 4.3 Método adotado para casos de teste
 
 **Todo caso novo é verificado desfazendo a correção que ele cobre**, e só é
-aceito se falhar com código 1. O critério não é formalidade: um caso de teste
-escrito durante esta fase passava com e sem a correção, porque acionava o
-temporizador de calibração sem deixar o tempo correr. Sem a verificação
-negativa, ele teria entrado como cobertura inexistente.
+aceito se falhar com código 1. O critério não é formalidade — durante esta fase,
+**sete casos passaram sem exercitar o que pretendiam** e foram refeitos. As
+formas em que isso ocorreu, todas reais:
+
+| Como o caso passava sem testar | Correção |
+|---|---|
+| Acionava o temporizador sem deixar o tempo correr | Avançar o tempo de fato |
+| Comparava valores num sinal constante | Marcar o dado com valores distinguíveis |
+| Media a partir de uma fase arbitrária de um acumulador | Alinhar a fase e verificar que alinhou |
+| A premissa (índice de anel em zero) valia por acaso | Forçar a premissa e verificar que forçou |
+| Disparava o evento direto no widget | Verificar geometricamente quem receberia o toque |
+| Dependia de exames que não criava | Criar o estado de que precisa |
+| O binário era antigo porque a compilação falhara | Conferir o código de saída antes de ler o resultado |
+
+O penúltimo tem uma consequência que vale registrar: enquanto o caso dependia
+do ambiente, **o número total de verificações mudava conforme a máquina** — 191
+numa, 206 noutra. Um total que varia com o ambiente não é uma medida de
+cobertura. Hoje o resultado é 206 tanto com o armazenamento vazio quanto com o
+armazenamento em uso.
 
 ---
 
@@ -383,18 +440,25 @@ migração** (ver 2.3), mas ela não foi feita.
 O `LV_MEM_SIZE` está dimensionado para o U5. Enquanto era 1 MB, o build
 completo do H7 comprovadamente não ligava: com `LV_MEM_ADR = 0` o pool é um
 array estático em `.bss`, e no H743 o `.bss` cai numa região de 512 KB. Em
-09/08/2026 o pool caiu para 384 KB, valor medido pelo pico real de uso; **se o
+09/08/2026 o pool caiu para 384 KB e em 10/08 subiu para 512 KB, sempre por
+medida do pico real de uso; **se o
 H7 volta a ligar com esse tamanho não foi verificado**, e não será, porque o H7
 deixou de ser alvo de gravação. A verificação de compilação para ARM
 (`check-arm.sh`) é por arquivo e não passa pela ligação.
 
-**6.5 Orçamento de memória do U5G9.** Com 3.008 KB de SRAM contígua, 384 KB de
-*heap* do LVGL e 1.500 KB de dois *framebuffers* RGB565 deixam cerca de
-1.124 KB para pilha, estáticos e internos da biblioteca. O *heap* foi
-dimensionado por medida — `lv_mem_monitor()` gravado tela a tela pela captura
-aponta uso estável de ~212 KB e pico de 219 KB, sem crescimento ao longo da
-sessão. O aperto anterior (256 KB) foi retirado: a 88% de ocupação a
-fragmentação medida ia a 83% e a interface travava de forma intermitente.
+**6.5 Orçamento de memória do U5G9.** Com 3.008 KB de SRAM contígua, 512 KB de
+*heap* do LVGL e 1.500 KB de dois *framebuffers* RGB565 deixam cerca de 996 KB
+para pilha, estáticos e internos da biblioteca.
+
+O *heap* é dimensionado por medida, não por estimativa: a captura grava
+`lv_mem_monitor()` tela a tela, e o pico atual é de 265 KB nas vinte telas. Já
+foi ajustado duas vezes por esse critério. Em 256 KB a ocupação chegava a 88 %
+com 83 % de fragmentação e a interface travava de forma intermitente; em 384 KB,
+as quatro telas acrescentadas em 10/08 levaram a ocupação a 76 %, ainda próxima
+demais daquela faixa.
+
+**Cada tela nova consome orçamento de *heap*.** A conferência do `heap.csv`
+passou a fazer parte do procedimento de acrescentar tela.
 Cabe, sem folga confortável. Se apertar na integração, a saída indicada é mover
 os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 
@@ -524,10 +588,14 @@ SOUP (ver 2.2).
 
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
-MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 13 PNGs, código 0
+MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 20 PNGs + heap.csv, código 0
 MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 206 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
+
+Para reproduzir a partir de um estado limpo, aponte `MDCAP_EXAMS` para um
+diretório vazio — é o modo de verificar que a suíte não depende de histórico
+acumulado na máquina.
 
 O estado corrente, as decisões de projeto e as armadilhas conhecidas do
 ambiente estão em `ESTADO_DO_PROJETO.md`, mantido no mesmo repositório.
@@ -547,8 +615,11 @@ das telas — **206 verificações automáticas e 20 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas
-acompanha: durante esta fase, cinco casos deram resultado favorável sem
-exercitar o que pretendiam, e foram refeitos.
+acompanha: durante esta fase, **sete casos deram resultado favorável sem
+exercitar o que pretendiam** e foram refeitos — os modos de falha estão
+tabelados em 4.2. Dois deles não eram do caso em si, mas do procedimento: ler o
+resultado de um binário que não chegou a ser recompilado, e um teste cuja
+premissa dependia do ambiente da máquina.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em
@@ -557,3 +628,5 @@ pendrive e integração com o MAG4 só podem ser medidos sobre a placa.
 ---
 
 *Documento gerado a partir do repositório `MDCAP_FW` em 10/08/2026.*
+
+*Pacote do simulador para revisão: `MetabolixM1_simulador_v1.0.2.zip`, autocontido, verificado a partir de extração limpa com o Qt fora do `PATH`.*

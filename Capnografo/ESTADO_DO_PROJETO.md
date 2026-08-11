@@ -68,6 +68,26 @@ Pendências reais e verificadas na seção 7.
 
 ## Registro de 10/08/2026
 
+Do mais recente para o mais antigo. Onze frentes, e várias se encadeiam — o
+botão coberto foi causado pela tela de calibração, e a tela de calibração só
+foi possível depois que apagar exame e paginação fecharam o ciclo do
+armazenamento.
+
+| Frente | O que era |
+|---|---|
+| Tradução fechada | oito rótulos literais e uma segunda tabela |
+| Relógio | ajustar data e hora não tinha efeito nenhum |
+| Botão coberto | tela de data/hora inalcançável |
+| Fatores de calibração | tela nova, com a tabela do Q-NRG |
+| Falha de armazenamento | quatro retornos de erro descartados |
+| Apagar exame | `examStoreDelete()` nunca era chamado |
+| Paginação | os 44 exames mais antigos eram inalcançáveis |
+| Voltar no cadastro | a tela não tinha saída |
+| Gráficos de FiO2 e energia | dois parâmetros sem curva |
+| Cadência das tendências | legenda dizia 10 min sobre 30 s |
+| Anel do `lv_chart` | telas ampliadas desenhavam a série rotacionada |
+
+
 ### Tradução fechada: os oito rótulos e a tabela do general
 
 **Os oito rótulos de `testFlow.c`** ("Modo de teste", "Ventilador",
@@ -521,8 +541,13 @@ Medido depois:
 | **Orçamento no U5G9** | 2.559 KB / 3.008 | **1.919 KB / 3.008** |
 | **Sobra** | 449 KB | **1.089 KB** |
 
-**212 KB de flash e 640 KB de SRAM.** Verificado: captura 19/19, navtest 101/101,
-`check-arm` sem erros, e os ícones A8 continuam desenhando.
+**212 KB de flash e 640 KB de SRAM**, medido na ocasião. Verificado: captura,
+navtest e `check-arm`, e os ícones A8 continuam desenhando.
+
+> ⚠️ **Os números desta tabela são de 09/08 e o pool mudou duas vezes depois.**
+> Valor corrente: **512 KB** — ver "O pool tem tamanho medido", logo abaixo. A
+> tabela fica como está porque o que ela mede é o efeito de desligar o vetorial,
+> e esse efeito não mudou.
 
 ### O pool tem tamanho medido, não escolhido
 
@@ -549,6 +574,15 @@ Uso estável de ~212 KB nas 16 telas e pico de 219 KB, sem crescimento — não 
 vazamento. O problema dos 256 KB não era o total e sim a fragmentação que o
 aperto provoca: com 29 KB livres em pedaços pequenos, qualquer bloco contíguo um
 pouco maior falha. Com 384 KB: **8 de 8 capturas completas**.
+
+**Segunda medida, 10/08/2026: o pool foi para 512 KB.** Quatro telas novas
+(confirmação de apagar, os dois gráficos e os fatores de calibração) levaram o
+pico de 224 KB para **265 KB** e o uso a **76%** — perto demais dos 88% que
+travaram a interface. Com 512 KB o uso cai para 52% e a fragmentação para 3%,
+com 4 de 4 capturas completas.
+
+**Daqui sai uma regra:** *tela nova mexe no orçamento de heap*. Conferir o
+`heap.csv` da captura faz parte de acrescentar tela, não é passo extra.
 
 **No simulador o handler de assert agora fala.** `while(1)` continua certo no
 MCU, onde o depurador mostra a pilha; no simulador só produzia uma janela
@@ -691,9 +725,13 @@ um DAC, e `powerManager` fica atrás de FW02, que espera os CIs da placa nova.
 
 | | |
 |---|---|
-| Heap do LVGL (`LV_MEM_SIZE`) | 384 KB (era 1.024 até 09/08/2026) |
+| Heap do LVGL (`LV_MEM_SIZE`) | **512 KB** (1.024 até 09/08; 384 entre 09 e 10/08) |
 | Dois framebuffers 800×480 RGB565 | 1.500 KB |
-| **Sobra** | **~1.124 KB** para pilha, estáticos da aplicação e internos do LVGL |
+| **Sobra** | **~996 KB** para pilha, estáticos da aplicação e internos do LVGL |
+
+O pico medido de uso do *pool* é 265 KB nas vinte telas, então os 512 KB têm
+folga de quase o dobro. O número não é escolhido: sai do `heap.csv` que a
+captura grava.
 
 Cabe, mas sem folga confortável. Se apertar, a saída natural é pôr os
 framebuffers na HyperRAM externa da DK2 via OctoSPI — o `LV_MEM_ADR` aceita
@@ -862,7 +900,7 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 |---|---|---|
 | SW01 simulador LVGL + Qt | ✅ | — |
 | SW02 telas de cadastro de paciente | ✅ | — |
-| SW03 telas de calibração de sensores | ✅ tela | ligar no sensor real (depende de FW06) |
+| SW03 telas de calibração de sensores | ✅ duas telas | ligar no sensor real (depende de FW06) |
 | SW04 telas de monitoramento | ✅ | — |
 | SW05 telas de configurações | ✅ | — |
 | SW06 telas de serviço | ✅ | — |
@@ -873,6 +911,12 @@ Itens conforme a proposta (`Orçamento Calorímetro Hospitalar (IHM).pdf`).
 | FW05 exportação CSV via USB | ✅ | validar em pendrive real (FatFS) |
 | FW06 comunicação com sensores | 🟡 camada pronta | falta só o parser RS-232 (depende do protocolo do MAG4) |
 | FW07 aplicação principal | ✅ | — |
+
+**SW03 são duas telas e vale não confundi-las.** A do `testFlow.c` é a
+verificação dos três sensores antes de cada exame; a do `calCalib.c` guarda os
+fatores da calibração periódica com gás de referência, que valem por semanas.
+No código, `calibration*` é a primeira e `calFactors*` é a segunda — os nomes
+já colidiram uma vez no link.
 
 ### O que dá para entregar sem depender de ninguém
 
@@ -1068,8 +1112,9 @@ que o médico vai abrir.
 O SRAM4 (16 KB) é do domínio SmartRun, fora dessa faixa.
 
 **Orçamento:** dois framebuffers 800×480 RGB565 = 1.500 KB. Sobram ~1.500 KB
-para heap do LVGL, pilha e aplicação. `LV_MEM_SIZE` está em 384 KB, medido pelo
-pico real de 219 KB (ver a análise de memória mais acima).
+para heap do LVGL, pilha e aplicação. `LV_MEM_SIZE` está em **512 KB**, medido
+pelo pico real de **265 KB** nas vinte telas (ver a análise de memória mais
+acima).
 
 Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer**
 — foi dimensionado sob a pressão de memória do H7, restrição que não existe mais.

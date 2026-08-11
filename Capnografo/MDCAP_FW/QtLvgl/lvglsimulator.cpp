@@ -29,6 +29,8 @@
 #include <gui/calLicenses.h>
 #include <gui/calResults.h>
 #include <examResults.h>
+#include <gui/calPatients.h>
+#include <patientArchive.h>
 #include <gui/general.h>
 #include <calibration.h>
 #include <predicted.h>
@@ -192,6 +194,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"20-calibracao-fatores",      loadCalCalibScreen},
     {"21-licencas",                loadCalLicensesScreen},
     {"22-resultado",               loadCalResultsDemo},
+    {"23-buscar-paciente",         loadCalPatientsScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -223,6 +226,7 @@ static const char * visiblePage()
         {"calibracao-fatores", wd_calCalibPage},
         {"licencas",     wd_calLicensesPage},
         {"resultado",    wd_calResultsPage},
+        {"pacientes",    wd_calPatientsPage},
         {"calibracao",  wd_calibrationPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
@@ -1271,6 +1275,68 @@ static void runNavTest()
         struct tm volta = now;
         volta.tm_isdst = -1;
         updateDateTime(&volta);
+    }
+
+    /* --- arquivo de pacientes ---
+     *
+     * O paciente era so um nome dentro do exame: dois exames do mesmo paciente
+     * nao se conheciam, e redigitar nome e nascimento a cada exame e como um
+     * paciente vira dois. A lista e DERIVADA dos cabecalhos dos exames, entao
+     * paciente sem exame nao existe — limitacao conhecida e anotada. */
+    {
+        examFlowAbort();
+        examStoreSimFailWrites(false);
+
+        /* Dois exames do mesmo paciente e um de outro. */
+        for(int k = 0; k < 3; k++) {
+            setPatientModel("07/02/1990", 80, 180, MALE);
+            lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name),
+                        "%s", (k < 2) ? "Paciente Um" : "Paciente Dois");
+            examFlowEnterMonitoring();
+            if(!examFlowStartRecording()) break;
+            examFlowTick(20000);
+            examFlowFinish();
+        }
+
+        uint32_t n = patientArchiveScan(NULL);
+        navCheck("o arquivo encontra pacientes", n >= 2);
+
+        /* Dois exames do mesmo nome viram UM paciente com dois exames, e nao
+         * dois pacientes. E o ponto do agrupamento. */
+        bool achouUm = false;
+        for(uint32_t i = 0; i < n; i++) {
+            const patientEntry_t * e = patientArchiveAt(i);
+            if(QString(e->name) == QString("Paciente Um")) {
+                achouUm = true;
+                navCheck("exames do mesmo paciente sao agrupados", e->exams >= 2);
+            }
+        }
+        navCheck("o paciente com dois exames esta na lista", achouUm);
+
+        /* Filtro por nome, sem diferenciar maiuscula. */
+        uint32_t nf = patientArchiveScan("paciente dois");
+        navCheck("o filtro acha sem diferenciar maiuscula", nf >= 1);
+        navCheck("e exclui os demais", nf < n);
+        navCheck("filtro sem correspondencia devolve vazio",
+                 patientArchiveScan("zzzzz") == 0);
+
+        /* Escolher preenche o modelo — menos peso e altura, de proposito. */
+        patientArchiveScan("Paciente Um");
+        mdcap.patient.weightKg = 123;
+        navCheck("selecionar um paciente do arquivo", patientArchiveSelect(0));
+        navCheck("o nome vem do arquivo",
+                 QString(mdcap.patient.name) == QString("Paciente Um"));
+        navCheck("o peso NAO vem do arquivo", mdcap.patient.weightKg == 123);
+        navCheck("indice invalido nao carrega paciente",
+                 !patientArchiveSelect(999));
+
+        /* A tela: escolher uma linha leva ao cadastro com o nome preenchido. */
+        loadCalPatientsScreen();
+        navCheck("cadastro leva a busca de paciente", visiblePageIs("pacientes"));
+        lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "");
+        lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
+        navExpect("escolher paciente -> cadastro", "paciente");
+        navCheck("e o nome foi preenchido", mdcap.patient.name[0] != ' ');
     }
 
     /* --- resultado do exame: janela de media e melhores 5 minutos ---

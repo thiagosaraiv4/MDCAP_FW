@@ -14,6 +14,7 @@
 #include "gui/calCalib.h"
 #include "gui/calLicenses.h"
 #include "gui/calResults.h"
+#include "gui/calPatients.h"
 #include "gui/general.h"
 #include "gui/calCharts.h"
 #include "gui/examList.h"
@@ -422,6 +423,17 @@ static const strLang_t str[STR_COUNT] = {
      * STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST nao entram aqui: ja
      * existiam mais acima nesta tabela e ninguem os usava, exatamente como
      * as mensagens de alarme. O que faltava era a tela chama-los. */
+    [STR_SEARCH_PATIENT] = {"Buscar paciente", "Search patient",
+                            "Buscar paciente"},
+    [STR_FILTER_BY_NAME] = {"Filtrar por nome", "Filter by name",
+                            "Filtrar por nombre"},
+    [STR_NO_PATIENTS] = {"Nenhum paciente no arquivo",
+                         "No patients in the archive",
+                         "Ningun paciente en el archivo"},
+    [STR_NO_PATIENT_MATCH] = {"Nenhum paciente com esse nome",
+                              "No patient with that name",
+                              "Ningun paciente con ese nombre"},
+    [STR_EXAMS_SHORT] = {"exames", "exams", "examenes"},
     [STR_RESULT_TITLE] = {"Resultado do exame", "Exam result",
                           "Resultado del examen"},
     [STR_BEST_5MIN] = {"Melhores 5 minutos", "Best 5 minutes",
@@ -505,6 +517,7 @@ void i18nRetranslateAll(void)
     calCalibTranslateWidgets();
     calLicensesTranslateWidgets();
     calResultsTranslateWidgets();
+    calPatientsTranslateWidgets();
     calChartsTranslateWidgets();
     examListTranslateWidgets();
     testFlowTranslateWidgets();

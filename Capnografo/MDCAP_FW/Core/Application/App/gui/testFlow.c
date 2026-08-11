@@ -12,6 +12,7 @@
 #include "calorimeter.h"
 #include "examFlow.h"
 #include "calHome.h"
+#include "calPatients.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -96,6 +97,7 @@ static lv_obj_t * lb_patientBack;
 static lv_obj_t * lb_modeTitle;
 static lv_obj_t * lb_modeHint;
 static lv_obj_t * lb_calNote;
+static lv_obj_t * bt_search;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
 
@@ -284,6 +286,12 @@ static bool flagMissing(void)
     return true;
 }
 
+static void searchEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalPatientsScreen();
+}
+
 static void patientBackEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -338,7 +346,9 @@ void patientSetupInit(void)
     /* Coluna direita: a esquerda vai ate o campo Sexo em y=340, e o aviso
      * caia por cima dele. Aqui sobra o vao entre a explicacao dos modos e o
      * botao Continuar, e o aviso fica ao lado do botao que ele qualifica. */
-    lv_obj_set_pos(lb_missing, 420, 268);
+    /* 258 e nao 268: o botao de buscar paciente ocupa 200..244 nesta
+     * coluna. */
+    lv_obj_set_pos(lb_missing, 420, 258);
 
     lb_fSex = lv_label_create(wd_patientSetupPage);
     lv_obj_set_style_text_font(lb_fSex, &lv_font_tt_20, 0);
@@ -395,6 +405,13 @@ void patientSetupInit(void)
      * Fica a esquerda do "Continuar", com 32 px de folga — perto o bastante
      * para o par se ler junto, longe o bastante para nao trocar um pelo
      * outro no toque. */
+    /* "Buscar paciente" fica na coluna direita, acima do aviso de cadastro
+     * incompleto: e alternativa a DIGITAR os campos da esquerda, e um botao
+     * de alternativa perto do rodape se confunde com o de avancar. */
+    bt_search = makeButton(wd_patientSetupPage, "", false,
+                           250, LV_ALIGN_TOP_LEFT, 420, 200);
+    lv_obj_add_event_cb(bt_search, searchEvent, LV_EVENT_CLICKED, NULL);
+
     bt_patientBack = makeButton(wd_patientSetupPage, "", false,
                                 160, LV_ALIGN_BOTTOM_RIGHT, -256, -24);
     lb_patientBack = lv_obj_get_child(bt_patientBack, 0);
@@ -437,6 +454,7 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lv_obj_get_child(bt_continue, 0),  TXT(STR_CONTINUE));
     lv_label_set_text(lv_obj_get_child(bt_calBack, 0),   TXT(STR_BACK));
     lv_label_set_text(lv_obj_get_child(bt_start, 0),     TXT(STR_START_TEST));
+    lv_label_set_text(lv_obj_get_child(bt_search, 0),    TXT(STR_SEARCH_PATIENT));
 
     /* O dropdown de sexo se reescreve por inteiro: as tres opcoes sao uma
      * string so, separada por \n. */

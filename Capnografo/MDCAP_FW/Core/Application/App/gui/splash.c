@@ -23,6 +23,7 @@
 #include "calCalib.h"
 #include "calLicenses.h"
 #include "calResults.h"
+#include "calPatients.h"
 #include "../calibration.h"
 #include "splash.h"
 #include "general.h"
@@ -48,6 +49,7 @@ enum
     CAL_CALIB_INIT,
     CAL_LICENSES_INIT,
     CAL_RESULTS_INIT,
+    CAL_PATIENTS_INIT,
     CAL_ALARMS_INIT
 };
 
@@ -335,6 +337,7 @@ void SplashTask(lv_timer_t * timer)
                                 calCalibInit();     break;
     case CAL_LICENSES_INIT:     calLicensesInit();  break;
     case CAL_RESULTS_INIT:      calResultsInit();   break;
+    case CAL_PATIENTS_INIT:     calPatientsInit();  break;
     case CAL_ALARMS_INIT:       calAlarmsInit();    break;
     default: break;
     }

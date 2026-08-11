@@ -26,6 +26,7 @@
 #include <gui/calService.h>
 #include <gui/calAlarms.h>
 #include <gui/calCalib.h>
+#include <gui/calLicenses.h>
 #include <gui/general.h>
 #include <calibration.h>
 #include <predicted.h>
@@ -174,6 +175,7 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"18-grafico-fio2",            loadCalChartsFiO2},
     {"19-grafico-energia",         loadCalChartsEnergyDemo},
     {"20-calibracao-fatores",      loadCalCalibScreen},
+    {"21-licencas",                loadCalLicensesScreen},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -203,6 +205,7 @@ static const char * visiblePage()
         {"graficos",    wd_calChartsPage},
         {"paciente",    wd_patientSetupPage},
         {"calibracao-fatores", wd_calCalibPage},
+        {"licencas",     wd_calLicensesPage},
         {"calibracao",  wd_calibrationPage},
         {"servico",     wd_calServicePage},
         {"limites",     wd_calAlarmsPage},
@@ -1236,6 +1239,34 @@ static void runNavTest()
         struct tm volta = now;
         volta.tm_isdst = -1;
         updateDateTime(&volta);
+    }
+
+    /* --- avisos de licenca ---
+     *
+     * Nao e enfeite: MIT e BSD-3-Clause exigem que o aviso de copyright e o
+     * texto da permissao acompanhem o software distribuido, e um firmware num
+     * equipamento e uma copia. Sem esta tela ou o equivalente impresso, a
+     * distribuicao esta em desacordo com as licencas. */
+    loadCalServiceScreen();
+    lv_obj_send_event(lv_obj_get_parent(calServiceLicensesLabel()),
+                      LV_EVENT_CLICKED, NULL);
+    navExpect("servico -> licencas", "licencas");
+    navCheck("botao de licencas recebe o proprio toque",
+             whoGetsTouchAt(lv_obj_get_parent(calServiceLicensesLabel()))
+                 == lv_obj_get_parent(calServiceLicensesLabel()));
+    {
+        QString txt = QString(lv_label_get_text(calLicensesText()));
+        navCheck("o aviso do LVGL esta presente", txt.contains("LVGL Kft"));
+        navCheck("o aviso do stb_truetype esta presente", txt.contains("Sean Barrett"));
+        navCheck("o aviso da ST esta presente", txt.contains("STMicroelectronics"));
+        /* O texto da permissao, e nao so o nome da licenca: e o que a licenca
+         * manda reproduzir. */
+        navCheck("o texto da permissao MIT esta presente",
+                 txt.contains("Permission is hereby granted"));
+        navCheck("o texto do BSD-3-Clause esta presente",
+                 txt.contains("Redistribution and use in source and binary forms"));
+        navCheck("a isencao de garantia esta presente",
+                 txt.contains("WITHOUT WARRANTY OF ANY KIND"));
     }
 
     /* --- equacoes de predito ---

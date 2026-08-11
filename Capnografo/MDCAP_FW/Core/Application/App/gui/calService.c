@@ -28,6 +28,7 @@
 #include "audio.h"
 #include "testFlow.h"
 #include "i18n.h"
+#include "calLicenses.h"
 
 #include <time.h>
 
@@ -67,6 +68,7 @@ static lv_obj_t * lb_rCal;
 static lv_obj_t * lb_btTest;
 static lv_obj_t * lb_btZero;
 static lv_obj_t * lb_btBack;
+static lv_obj_t * lb_btLic;
 static lv_obj_t * lb_btReset;
 static lv_obj_t * lb_cText;
 static lv_obj_t * lb_btCancel;
@@ -214,6 +216,12 @@ static void askResetEvent(lv_event_t * e)
     lv_obj_move_foreground(wd_confirm);
 }
 
+static void licensesEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    loadCalLicensesScreen();
+}
+
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -322,6 +330,12 @@ void calServiceInit(void)
 
     /* ----- rodape ----- */
     lb_btBack = lv_obj_get_child(button(wd_calServicePage, "", 24, SCR_H - 68, 160, COL_BORDER, COL_TEXT, backEvent), 0);
+    /* Entre o "Voltar" (24..184) e a restauracao de fabrica (412..776).
+     * Fica na tela de servico e nao nos ajustes porque quem procura aviso de
+     * licenca e quem monta o dossie do produto, nao quem mede paciente. */
+    lb_btLic = lv_obj_get_child(button(wd_calServicePage, "", 200,
+           SCR_H - 68, 196, COL_BORDER, COL_TEXT, licensesEvent), 0);
+
     lb_btReset = lv_obj_get_child(button(wd_calServicePage, "", COL_R,
            SCR_H - 68, 364, COL_ALARM, COL_ALARM, askResetEvent), 0);
 
@@ -372,12 +386,15 @@ void calServiceTranslateWidgets(void)
     lv_label_set_text(lb_btTest,    TXT(STR_TEST_ALARM));
     lv_label_set_text(lb_btZero,    TXT(STR_RESET_COUNTERS));
     lv_label_set_text(lb_btBack,    TXT(STR_BACK));
+    lv_label_set_text(lb_btLic,     TXT(STR_LICENSES));
     lv_label_set_text(lb_btReset,   TXT(STR_FACTORY_RESET));
     lv_label_set_text(lb_btCancel,  TXT(STR_CANCEL));
     lv_label_set_text(lb_btRestore, TXT(STR_RESTORE));
     lv_label_set_text(lb_cText,     TXT(STR_FACTORY_CONFIRM));
     lv_label_set_text(lb_testState, TXT(STR_ALARM_AUDIBLE_Q));
 }
+
+lv_obj_t * calServiceLicensesLabel(void) { return lb_btLic; }
 
 void loadCalServiceScreen(void)
 {

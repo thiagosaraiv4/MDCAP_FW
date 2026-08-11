@@ -12,6 +12,7 @@
 #include "gui/calAlarms.h"
 #include "gui/calService.h"
 #include "gui/calCalib.h"
+#include "gui/calLicenses.h"
 #include "gui/general.h"
 #include "gui/calCharts.h"
 #include "gui/examList.h"
@@ -420,6 +421,8 @@ static const strLang_t str[STR_COUNT] = {
      * STR_TEST_MODE, STR_MODE_HINT e STR_START_TEST nao entram aqui: ja
      * existiam mais acima nesta tabela e ninguem os usava, exatamente como
      * as mensagens de alarme. O que faltava era a tela chama-los. */
+    [STR_LICENSES] = {"Licencas de codigo aberto", "Open source licenses",
+                      "Licencias de codigo abierto"},
     [STR_PRED_EQ] = {"Equacao de predito", "Predicted equation",
                      "Ecuacion de predicho"},
     /* Diz que a escolha muda o alvo, nao so o numero exibido. */
@@ -482,6 +485,7 @@ void i18nRetranslateAll(void)
     calAlarmsTranslateWidgets();
     calServiceTranslateWidgets();
     calCalibTranslateWidgets();
+    calLicensesTranslateWidgets();
     calChartsTranslateWidgets();
     examListTranslateWidgets();
     testFlowTranslateWidgets();

@@ -1,0 +1,203 @@
+/**
+ * @file calLicenses.c
+ * @brief Avisos de licenca do software de terceiros (ver calLicenses.h).
+ */
+
+#include "app.h"
+#include "calLicenses.h"
+
+#include "mdiTheme.h"
+#include "guiNav.h"
+#include "calService.h"
+#include "i18n.h"
+
+lv_obj_t * wd_calLicensesPage;
+
+static lv_obj_t * lb_title;
+static lv_obj_t * lb_back;
+static lv_obj_t * lb_body;
+
+/* O texto NAO passa pela tabela de traducao, e e deliberado.
+ *
+ * O aviso de licenca so vale na forma em que foi concedido: traduzir "THE
+ * SOFTWARE IS PROVIDED AS IS, WITHOUT WARRANTY OF ANY KIND" muda um texto
+ * juridico que a licenca manda reproduzir. Fica em ingles, como esta na fonte.
+ * O que traduz e a moldura da tela — titulo e botao.
+ *
+ * As versoes acompanham o dossie de SOUP do relatorio; mudar biblioteca sem
+ * mexer aqui deixa o aparelho declarando a versao errada. */
+static const char * const licencas =
+    "Este equipamento contem software de terceiros, distribuido sob as\n"
+    "licencas abaixo. / This device contains third-party software\n"
+    "distributed under the following licenses.\n"
+    "\n"
+    "===========================================================\n"
+    "LVGL 9.5.0 - Light and Versatile Graphics Library\n"
+    "https://lvgl.io\n"
+    "MIT License. Copyright (c) 2025 LVGL Kft\n"
+    "===========================================================\n"
+    "\n"
+    "Permission is hereby granted, free of charge, to any person obtaining\n"
+    "a copy of this software and associated documentation files (the\n"
+    "\"Software\"), to deal in the Software without restriction, including\n"
+    "without limitation the rights to use, copy, modify, merge, publish,\n"
+    "distribute, sublicense, and/or sell copies of the Software, and to\n"
+    "permit persons to whom the Software is furnished to do so, subject to\n"
+    "the following conditions:\n"
+    "\n"
+    "The above copyright notice and this permission notice shall be\n"
+    "included in all copies or substantial portions of the Software.\n"
+    "\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n"
+    "EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n"
+    "MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n"
+    "NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\n"
+    "LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n"
+    "OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n"
+    "WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    "\n"
+    "\n"
+    "===========================================================\n"
+    "stb_truetype - font rasterizer\n"
+    "https://github.com/nothings/stb\n"
+    "Sean Barrett. Dominio publico (Unlicense) ou MIT, a escolha de quem usa.\n"
+    "===========================================================\n"
+    "\n"
+    "ALTERNATIVE A - MIT License\n"
+    "Copyright (c) 2017 Sean Barrett\n"
+    "\n"
+    "Permission is hereby granted, free of charge, to any person obtaining\n"
+    "a copy of this software and associated documentation files (the\n"
+    "\"Software\"), to deal in the Software without restriction, including\n"
+    "without limitation the rights to use, copy, modify, merge, publish,\n"
+    "distribute, sublicense, and/or sell copies of the Software, and to\n"
+    "permit persons to whom the Software is furnished to do so, subject to\n"
+    "the following conditions:\n"
+    "\n"
+    "The above copyright notice and this permission notice shall be\n"
+    "included in all copies or substantial portions of the Software.\n"
+    "\n"
+    "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n"
+    "EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n"
+    "MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n"
+    "NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE\n"
+    "LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION\n"
+    "OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION\n"
+    "WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n"
+    "\n"
+    "ALTERNATIVE B - Public Domain (Unlicense)\n"
+    "This is free and unencumbered software released into the public domain.\n"
+    "Anyone is free to copy, modify, publish, use, compile, sell, or\n"
+    "distribute this software, either in source code form or as a compiled\n"
+    "binary, for any purpose, commercial or non-commercial, and by any\n"
+    "means.\n"
+    "\n"
+    "\n"
+    "===========================================================\n"
+    "STM32Cube HAL / CMSIS\n"
+    "STMicroelectronics\n"
+    "BSD-3-Clause. Copyright (c) 2017 STMicroelectronics.\n"
+    "===========================================================\n"
+    "\n"
+    "Redistribution and use in source and binary forms, with or without\n"
+    "modification, are permitted provided that the following conditions are\n"
+    "met:\n"
+    "\n"
+    "1. Redistributions of source code must retain the above copyright\n"
+    "   notice, this list of conditions and the following disclaimer.\n"
+    "2. Redistributions in binary form must reproduce the above copyright\n"
+    "   notice, this list of conditions and the following disclaimer in the\n"
+    "   documentation and/or other materials provided with the\n"
+    "   distribution.\n"
+    "3. Neither the name of the copyright holder nor the names of its\n"
+    "   contributors may be used to endorse or promote products derived\n"
+    "   from this software without specific prior written permission.\n"
+    "\n"
+    "THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n"
+    "\"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n"
+    "LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n"
+    "A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n"
+    "HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n"
+    "SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n"
+    "LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n"
+    "DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n"
+    "THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n"
+    "(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n"
+    "OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n";
+
+static void backEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(guiCanGoBack()) guiBack();
+    else               loadCalServiceScreen();
+}
+
+void calLicensesInit(void)
+{
+    wd_calLicensesPage = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(wd_calLicensesPage, 800, SCR_H);
+    lv_obj_set_pos(wd_calLicensesPage, 0, SCR_Y0);
+    lv_obj_remove_flag(wd_calLicensesPage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_calLicensesPage, COL_BG_APP, 0);
+    lv_obj_set_style_border_width(wd_calLicensesPage, 0, 0);
+    lv_obj_set_style_radius(wd_calLicensesPage, 0, 0);
+    lv_obj_set_style_pad_all(wd_calLicensesPage, 0, 0);
+    lv_obj_add_flag(wd_calLicensesPage, LV_OBJ_FLAG_HIDDEN);
+
+    lb_title = lv_label_create(wd_calLicensesPage);
+    lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
+    lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 12);
+
+    /* Container rolavel com o texto dentro: sao ~120 linhas e a tela tem altura
+     * para 20. Rolagem por pixel e nao por linha — texto juridico nao tem
+     * unidade natural de salto. */
+    lv_obj_t * box = lv_obj_create(wd_calLicensesPage);
+    lv_obj_set_size(box, 752, SCR_H - 120);
+    lv_obj_set_pos(box, 24, 56);
+    lv_obj_set_style_bg_color(box, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(box, COL_BORDER, 0);
+    lv_obj_set_style_border_width(box, 1, 0);
+    lv_obj_set_style_radius(box, 6, 0);
+    lv_obj_set_style_pad_all(box, 12, 0);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_set_style_bg_color(box, COL_ACCENT, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(box, LV_OPA_60, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
+
+    lb_body = lv_label_create(box);
+    lv_obj_set_width(lb_body, 716);
+    lv_label_set_long_mode(lb_body, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_body, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_body, COL_TEXT_SEC, 0);
+    lv_label_set_text_static(lb_body, licencas);
+
+    lv_obj_t * bt_back = lv_button_create(wd_calLicensesPage);
+    lv_obj_set_size(bt_back, 160, TOUCH_MIN);
+    lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -12);
+    lv_obj_set_style_radius(bt_back, 6, 0);
+    lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_back, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_back, 1, 0);
+    lb_back = lv_label_create(bt_back);
+    lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
+    lv_obj_center(lb_back);
+    lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
+
+    calLicensesTranslateWidgets();
+}
+
+void calLicensesTranslateWidgets(void)
+{
+    lv_label_set_text(lb_title, TXT(STR_LICENSES));
+    lv_label_set_text(lb_back,  TXT(STR_BACK));
+    /* O corpo nao: ver o comentario da tabela. */
+}
+
+void loadCalLicensesScreen(void)
+{
+    guiEnter(loadCalLicensesScreen);
+    guiShowPage(wd_calLicensesPage);
+}
+
+lv_obj_t * calLicensesText(void) { return lb_body; }

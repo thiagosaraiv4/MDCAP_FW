@@ -18,6 +18,9 @@ void calServiceInit(void);
 void calServiceTranslateWidgets(void);
 void loadCalServiceScreen(void);
 
+/** Rotulo do botao de licencas, para o teste. */
+lv_obj_t * calServiceLicensesLabel(void);
+
 #ifdef __cplusplus
 }
 #endif

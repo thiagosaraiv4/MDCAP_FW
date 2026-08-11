@@ -10,8 +10,8 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **206/206**, código 0 |
-| `MDCAP_SHOTS` | **20/20** telas |
+| `MDCAP_NAVTEST` | **266/266**, código 0 |
+| `MDCAP_SHOTS` | **23/23** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
 
@@ -67,6 +67,46 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Quatro telas do Q-nRG que faltavam (feitas em 10/08, à noite)
+
+Comparação do manual do COSMED Q-nRG com as nossas telas. **Nada disto estava
+no orçamento contratado** — SW01–SW06 e FW01–FW07 continuam fechados; isto é
+escopo novo, e vale registrar como tal na hora de conversar sobre valor.
+
+**1. Resultado do exame, com "melhores 5 minutos".** O de maior valor clínico.
+O REE que vai para a prescrição não é o do instante em que se apertou
+"Finalizar": o aparelho ia da monitoração direto para a listagem, e um paciente
+que tossiu no último minuto levava a tosse para o laudo. `examResults.c` acha o
+trecho mais estável de N minutos pelo **mesmo critério do resto do aparelho** —
+menor soma dos CVs de VO2 e VCO2 — e amostra marcada como suspeita pesa contra.
+A tela abre já nos melhores 5 min e deixa mover início e fim. **Exame curto
+demais não recebe um trecho menor com o nome errado**; a tela diz que é curto.
+
+**2. Equação de predito selecionável.** Harris-Benedict estava fixa dentro do
+`calorimeter.c` — uma decisão clínica escondida no firmware. Agora são seis, a
+lista do Q-nRG. **Os coeficientes precisam de conferência clínica**: o manual
+cita as referências mas não publica os números, e os que estão em
+`predicted.c` vieram das equações publicadas sem revisão por profissional da
+área. Mesma natureza dos limiares de alarme.
+
+**3. Licenças de código aberto.** Não é cortesia: MIT e BSD-3-Clause **exigem**
+que o aviso acompanhe o software distribuído, e um firmware num equipamento é
+uma cópia. Sem isto a distribuição estava em desacordo com as licenças do LVGL,
+do stb_truetype e da HAL da ST. O texto não traduz — o aviso só vale na forma
+em que foi concedido.
+
+**4. Arquivo de pacientes.** Derivado dos cabeçalhos dos exames, agrupando por
+nome **e** nascimento. Não exigiu migrar formato nem manter dois arquivos em
+sincronia. **Preço conhecido: paciente sem exame não existe** — não dá para
+pré-cadastrar hoje e medir amanhã. Peso e altura não vêm do arquivo, de
+propósito: mudam entre internações e são o que o operador tem de conferir.
+
+**Duas expectativas antigas do teste mudaram e foram atualizadas, não
+contornadas.** "Finalizar" levava a `exames` e agora leva a `resultado` — a
+expectativa é que estava velha, porque ir direto para a listagem era justamente
+o defeito. E voltar da listagem passa pelo resultado antes da inicial, porque
+ele, ao contrário da monitoração de um exame encerrado, tem saída.
 
 Do mais recente para o mais antigo. Onze frentes, e várias se encadeiam — o
 botão coberto foi causado pela tela de calibração, e a tela de calibração só
@@ -436,8 +476,8 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **20 telas**, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 20 e morre por timeout** — é um teste
+Percorre as **23 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da 23 e morre por timeout** — é um teste
 binário rápido.
 
 Desde 10/08/2026 grava também `heap.csv` no mesmo diretório, com
@@ -480,7 +520,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 206/206, captura 20/20, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 266/266, captura 23/23, `check-arm` limpo.
 
 ### Idiomas
 
@@ -894,7 +934,7 @@ entende `/tmp`.
 
 **Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
 38 MB descompactado. Verificado da cópia extraída, com o Qt fora do PATH:
-navtest **206/206**, três capturas 20/20, nenhum `lv_assert.txt`.
+navtest **266/266**, três capturas 23/23, nenhum `lv_assert.txt`.
 
 A 1.0.0 e a 1.0.1 continuam em `C:\dev\` e são anteriores ao trabalho de
 10/08.
@@ -1267,6 +1307,28 @@ não deu para confirmar está marcado.
 - **Nada valida integridade de quadro.** `sensorReading_t` tem `seq` e `fault`,
   mas quadro corrompido é aceito se o backend devolver `true`. O CRC tem de ser
   conferido no backend, antes de devolver.
+
+### Do Q-nRG, o que continua faltando
+
+Levantado do manual em 10/08/2026. **Nada disto é do escopo contratado.**
+
+- **Settings/Advanced** — a regra clínica configurável: descarte de valores não
+  fisiológicos com min/max de VT, VO2, RF e RQ, correção **BTPS**, início e fim
+  automáticos da média, limites de diluição do canopy, e a unidade dos
+  substratos (%, kcal/dia, g/dia — fixamos em %).
+- **Settings/Maintenance** — data e lote do cartucho pneumático, data e série
+  do sensor de O2. Rastreabilidade de consumível.
+- **QC** — painel único de aptidão: bateria, memória, calibrações, manutenção.
+- **Utility** — importar base e apagar tudo (temos exportar e apagar um).
+- **Control Panel** — diagnóstico avançado com comando de válvulas e bombas e
+  sinais crus. Depende de hardware que não existe.
+- **Remove Artifacts** na tela de resultado — descartar pontos fora da faixa
+  fisiológica. O nosso resultado marca as amostras suspeitas mas não as remove.
+- **Exportar PDF** — temos CSV.
+- **Pré-cadastro de paciente** — ver a limitação do arquivo derivado.
+
+Fora do nosso escopo por decisão: OMNIA no PC, Bluetooth, IntelliBridge,
+impressão em papel e o terceiro modo de teste.
 
 ### Otimização de tamanho (registrado, não feito)
 

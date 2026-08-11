@@ -98,11 +98,11 @@ recompilam para Cortex-M33 sem edição.
 | Item | Estado | Arquivos |
 |---|---|---|
 | SW01 Simulador LVGL + Qt | ✅ | `QtLvgl/` |
-| SW02 Cadastro de paciente | ✅ | `gui/testFlow.c` |
+| SW02 Cadastro de paciente | ✅ | `gui/testFlow.c`, `gui/calPatients.c`, `patientArchive.c` |
 | SW03 Calibração de sensores | ✅ tela | `gui/testFlow.c` |
-| SW04 Monitoramento | ✅ | `gui/calorimeter.c`, `gui/calCharts.c` |
-| SW05 Configurações | ✅ | `gui/calSettings.c`, `gui/general.c`, `gui/calCalib.c` |
-| SW06 Telas de serviço | ✅ | `gui/examList.c`, `gui/calService.c` |
+| SW04 Monitoramento | ✅ | `gui/calorimeter.c`, `gui/calCharts.c`, `gui/calResults.c`, `examResults.c` |
+| SW05 Configurações | ✅ | `gui/calSettings.c`, `gui/general.c`, `gui/calCalib.c`, `predicted.c` |
+| SW06 Telas de serviço | ✅ | `gui/examList.c`, `gui/calService.c`, `gui/calLicenses.c` |
 
 **SW01.** O simulador passou de ferramenta de desenho a banco de ensaio.
 Executa as telas em PC a 60 fps e hospeda dois dos três instrumentos de
@@ -113,6 +113,18 @@ verificação descritos na seção 4.
 se perde — predito de gasto energético e dose por quilo. **Avisa sem
 bloquear**, porque peso desconhecido é comum à beira do leito e a medida de VO2
 e VCO2 não depende dele.
+
+**Arquivo de pacientes.** O cadastro tem "Buscar paciente": a lista é derivada
+dos cabeçalhos dos exames gravados, agrupando por nome **e** data de nascimento
+— só o nome juntaria duas pacientes homônimas no mesmo prontuário. Escolher
+preenche identificação, nascimento e sexo; **peso e altura não são trazidos**,
+porque mudam entre internações e são justamente o que precisa ser conferido a
+cada exame.
+
+A opção deliberada foi derivar em vez de armazenar: um cadastro de pacientes em
+arquivo próprio exigiria migrar o formato do exame e manter dois arquivos em
+sincronia. **A consequência é que paciente sem exame não existe** — não há
+pré-cadastro.
 
 **SW03.** A tela e a máquina de estados estão completas; a progressão dos
 sensores é cenografia temporizada enquanto não há MAG4. Quando houver, quem
@@ -154,6 +166,32 @@ alarme não desce a zero**: silenciar alarme por configuração contraria a
 IEC 60601-1-8, e silenciar temporariamente é função do botão de alarme, com
 retorno automático.
 
+**Equação de predito selecionável.** Seis equações — Harris-Benedict (revisão
+de Roza & Shizgal), ESPEN, Mifflin-St Jeor, Owen, Schofield e FAO/WHO/UNU —
+seguindo a lista do equipamento de referência. Até 10/08/2026 Harris-Benedict
+estava fixa no código, o que é uma decisão clínica embutida no firmware: a
+equação apropriada muda com a população, e em terapia intensiva a regra ESPEN
+de 25 kcal/kg/dia é de uso corrente.
+
+Cada equação exige um conjunto diferente de dados do paciente, e o equipamento
+informa quais faltam em vez de apenas omitir o valor.
+
+**Os coeficientes carecem de conferência clínica.** O manual do equipamento de
+referência cita as publicações mas não reproduz os coeficientes; os adotados
+vieram das equações publicadas de cada autor e **não foram conferidos contra os
+artigos originais por profissional da área**. São da mesma natureza dos
+limiares de alarme: o mecanismo está pronto, os números aguardam confirmação.
+Um coeficiente incorreto aqui não produz falha visível — produz um alvo
+nutricional errado.
+
+**Avisos de licença.** O equipamento apresenta, na tela de serviço, os avisos de
+copyright e o texto integral das permissões do software de terceiros embarcado:
+LVGL (MIT), stb_truetype (domínio público ou MIT) e STM32Cube HAL/CMSIS
+(BSD-3-Clause). **As licenças MIT e BSD-3-Clause exigem que esses avisos
+acompanhem o software distribuído**, e firmware gravado num equipamento
+constitui distribuição. O texto não é traduzido: o aviso vale na forma em que
+foi concedido.
+
 **Fatores de calibração dos analisadores.** Doze fatores com valor, faixa
 aceitável e situação, mais os valores de referência do cilindro de gás,
 ajustáveis na própria tela. **A tabela de fatores, as faixas e as referências
@@ -176,6 +214,23 @@ Três decisões dessa tela:
 defeitos 25 a 28). Como o exame é datado pelo relógio, um equipamento cujo
 relógio não se ajusta grava exames com data errada, que depois seguem para o
 prontuário.
+
+**Resultado do exame.** Ao finalizar, o equipamento apresenta o resultado antes
+da listagem. Até 10/08/2026 ia direto para a lista, e o gasto energético
+apresentado era o valor instantâneo do último segundo de medida — um episódio de
+tosse no fim do exame entrava no número que orienta a prescrição.
+
+A tela mostra a curva do exame inteiro com o intervalo de média destacado, e
+abre já no trecho mais estável de cinco minutos. O operador pode mover início e
+fim. O critério de estabilidade é o mesmo aplicado na monitoração — menor soma
+dos coeficientes de variação de VO2 e VCO2 — e amostras marcadas como suspeitas
+pesam contra a escolha automática. **Exame mais curto que a janela pedida não
+recebe um trecho menor sob o nome de "cinco minutos"**: a tela informa que o
+exame é curto.
+
+São exibidos, para o intervalo escolhido: gasto energético, RQ, VO2, VCO2, os
+dois coeficientes de variação, a contagem de amostras suspeitas e o percentual
+do predito.
 
 **SW06.** Lista de exames com exportação, **exclusão e paginação**, e tela de
 serviço com diagnóstico do enlace em tempo real, identificação, teste do
@@ -278,7 +333,7 @@ amostra.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 20 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 23 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
@@ -288,7 +343,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**206 verificações**: destinos de navegação, pilha de retorno, máquina de
+**266 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores, caminhos de falha do armazenamento, cadência das séries de tendência,
 ajuste do relógio, cobertura de idioma e valores de fábrica. Sai com 0 se todas
@@ -311,8 +366,8 @@ binário em silêncio.
 
 | Instrumento | Resultado |
 |---|---|
-| Captura de telas | 20/20, código 0 |
-| Teste de navegação e lógica | 206/206, código 0 |
+| Captura de telas | 23/23, código 0 |
+| Teste de navegação e lógica | 266/266, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -379,6 +434,9 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 27 | Conversões de mês e ano duplicadas com as do driver | Janeiro viraria fevereiro; 2024 viraria o ano 3924 |
 | 28 | `struct tm` sem inicializar antes de `mktime` | `tm_isdst` com lixo de pilha desloca a hora em uma hora, de forma intermitente |
 | 29 | Reescrever opções de `roller`/`dropdown` zera a seleção | Trocar de idioma devolvia o mês para Janeiro e os dropdowns para a primeira opção |
+| 30 | Resultado do exame era o valor instantâneo do fim | Episódio de tosse no último minuto entrava no número que orienta a prescrição |
+| 31 | Equação de predito fixa no código | Decisão clínica embutida no firmware, sem meio de alterá-la |
+| 32 | Avisos de licença ausentes | Distribuição do equipamento em desacordo com MIT e BSD-3-Clause |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
@@ -597,7 +655,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 20 PNGs + heap.csv, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 206 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 266 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -617,9 +675,16 @@ com a camada de aplicação pronta aguardando definição de hardware (FW02 e
 FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
+**Quatro funções foram acrescentadas além do escopo contratado**, a partir da
+comparação com o equipamento de referência: escolha do intervalo de média com
+busca automática do trecho mais estável, seleção da equação de predito, avisos
+de licença do software de terceiros e arquivo de pacientes. A primeira altera o
+número que orienta a prescrição; a terceira é obrigação das licenças MIT e
+BSD-3-Clause, não melhoria opcional.
+
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **206 verificações automáticas e 20 capturas**, todas passando.
+das telas — **266 verificações automáticas e 23 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

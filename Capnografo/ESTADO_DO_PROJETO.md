@@ -584,6 +584,72 @@ com 4 de 4 capturas completas.
 **Daqui sai uma regra:** *tela nova mexe no orçamento de heap*. Conferir o
 `heap.csv` da captura faz parte de acrescentar tela, não é passo extra.
 
+### Tamanho do código: medido em 10/08/2026, para otimização futura
+
+`./size-arm.sh` compila cada arquivo para cortex-m7 com as flags de seção do
+CubeIDE e passa o `arm-none-eabi-size`. **Não é o binário final** — sem ligar, o
+que o `--gc-sections` removeria ainda está contado. Serve para comparar
+arquivos e acompanhar o que cresce.
+
+| | Flash | SRAM estática |
+|---|---|---|
+| Aplicação (20 telas + lógica) | 123 KB | 10 KB |
+| Fontes | 68 KB | 27 KB |
+| LVGL (medido em 09/08) | ~322 KB | — |
+| **Total** | **~513 KB de 4 MB (12,5 %)** | 37 KB |
+
+**Nada disso é apertado hoje.** Flash a 12,5 %; SRAM com ~960 KB livres. Esta
+seção existe para quando houver pressão, não para agir agora — otimizar sem
+necessidade é risco novo em código que já funciona.
+
+**Cada tela custa 2 a 5 KB de flash.** A de calibração, a mais recente, custou
+3.539 B. As vinte somam ~60 KB. Cresce, mas nesse ritmo caberiam mais cem.
+
+**Micro-otimização de código não move nada aqui.** O peso está em *dados*:
+fontes (68 KB), tabela de strings dos três idiomas (16 KB) e o LVGL. Trocar
+tipos ou fazer *casting* muda seleção de instrução, não o tamanho de um array
+de glifos.
+
+#### Candidatos, em ordem de valor por risco
+
+**1. Três recursos declarados e nunca usados — 63 KB de flash.**
+
+| | Tamanho | Situação |
+|---|---|---|
+| `App/gui/Resouces/Logo.c` | 37,0 KB | só um `LV_IMAGE_DECLARE` no splash, que usa texto |
+| `App/gui/Resouces/battery.c` | 16,0 KB | `battery_img`: zero referências |
+| `Fonts/Monitor_val.c` | 10,4 KB | declarada em `app.h`, nenhuma tela usa |
+
+Com `-fdata-sections` + `--gc-sections` o linker **provavelmente já os
+descarta**, porque nada referencia os símbolos. Não dá para provar sem ligar, e
+o link do H7 não fecha. Tirar do build torna certo o que hoje é provável.
+
+> ⚠️ **`Fonts/gl_system_font.c` (48,8 KB) parece morto pelo mesmo critério e
+> NÃO É.** Nenhuma referência ao nome do arquivo, mas `tt_font.c` faz
+> `stbtt_InitFont(&default_font, System_Font, 0)`: é a fonte TrueType de onde
+> todos os `lv_font_tt_*` são rasterizados. **Julgar recurso pelo nome do
+> arquivo apagaria as fontes do aparelho.** Confira o símbolo, não o arquivo.
+
+**2. 27,6 KB de SRAM em buffers do rasterizador**, o item mais caro de RAM no
+nosso código:
+
+```
+MemEdge            10.240 B     Mempoint            4.096 B
+MemVertex           7.168 B     scanline_data       2.048 B
+Memwinding_lengths  2.048 B     Memhheap_chunk      2.048 B
+```
+
+São scratch do stb_truetype, alocados **permanentemente** para trabalho que só
+acontece ao rasterizar glifo. Mexer neles é mexer em SOUP: só com pressão real
+de SRAM.
+
+**3. 4,8 KB** em `varHistVO2` + `varHistVCO2` (`calorimeter.c`) — a janela de
+5 min do estado estacionário, 600 `float` cada. Como `int16_t` em décimos
+cairia para 2,4 KB.
+
+**Quando voltar a isto:** quando o projeto do U5 existir e o link fechar. Aí os
+números deixam de ser estimativa por arquivo e passam a ser o binário.
+
 **No simulador o handler de assert agora fala.** `while(1)` continua certo no
 MCU, onde o depurador mostra a pilha; no simulador só produzia uma janela
 congelada. Sob `QT_SIM` ele grava `lv_assert.txt` com arquivo e linha e aborta.
@@ -1201,6 +1267,16 @@ não deu para confirmar está marcado.
 - **Nada valida integridade de quadro.** `sensorReading_t` tem `seq` e `fault`,
   mas quadro corrompido é aceito se o backend devolver `true`. O CRC tem de ser
   conferido no backend, antes de devolver.
+
+### Otimização de tamanho (registrado, não feito)
+
+- **63 KB de flash em recursos declarados e não usados** (`Logo.c`,
+  `battery.c`, `Monitor_val.c`) e **27,6 KB de SRAM** em buffers estáticos do
+  rasterizador de fontes. Medido em 10/08/2026 com `./size-arm.sh`; ver
+  "Tamanho do código" na seção de memória, **inclusive o aviso sobre
+  `gl_system_font.c`, que parece morto e não é.**
+- **Não há pressão hoje**: flash a 12,5 % e ~960 KB de SRAM livres. Registrado
+  para quando o projeto do U5 existir e o link fechar.
 
 ### Verificação
 

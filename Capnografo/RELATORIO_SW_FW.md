@@ -459,6 +459,14 @@ demais daquela faixa.
 
 **Cada tela nova consome orçamento de *heap*.** A conferência do `heap.csv`
 passou a fazer parte do procedimento de acrescentar tela.
+
+Quanto ao código, a medição por arquivo (`size-arm.sh`, cortex-m7, `-Os`) dá
+123 KB de *flash* para a aplicação, 68 KB para as fontes e cerca de 322 KB para
+a biblioteca gráfica — **cerca de 513 KB dos 4 MB disponíveis, 12,5 %**. Cada
+tela custa de 2 a 5 KB. Não há pressão de *flash*, e três recursos declarados e
+não utilizados (63 KB) permanecem no código-fonte por decisão deliberada de não
+alterar o que funciona sem necessidade; estão registrados para otimização
+futura.
 Cabe, sem folga confortável. Se apertar na integração, a saída indicada é mover
 os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
 

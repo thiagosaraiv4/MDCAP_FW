@@ -17,6 +17,16 @@
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
 
+> 🔴 **O que esses números NÃO cobrem.** As 286 verificações e as 23 capturas
+> rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
+> interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
+> linka hoje**, então não existe binário de MCU há semanas.
+>
+> Uma revisão de código do lado do firmware, feita em 11/08/2026, encontrou
+> **três defeitos que o simulador é incapaz de ver**, um deles de corrupção de
+> memória. Ver "Revisão de firmware" na seção 7 antes de qualquer trabalho no
+> alvo.
+
 **Do escopo contratado resta só o que depende de terceiros:** FW02 (CIs da
 placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
 estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
@@ -1311,6 +1321,133 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
 
 ---
 
+## 6-bis. Revisão de firmware (11/08/2026) — LEIA ANTES DE IR PARA O HARDWARE
+
+Revisão de leitura do caminho crítico `main → HAL → LVGL → flush → LTDC`.
+**Nada aqui foi executado**: o H7 não linka e o simulador não tem nenhuma
+dessas peças. São achados de código com arquivo e linha.
+
+### 🔴 Corrupção de memória: LVGL chamado de dentro de interrupção
+
+`Core/Src/main.c:346` e `:358`, dentro de `HAL_GPIO_EXTI_Callback()`:
+
+```c
+case BT_SILENT_Pin: silent(); break;   /* -> App/app.cpp:265 */
+...
+powerOff();                            /* -> App/gui/power.c:47 */
+```
+
+`silent()` chama `lv_label_set_text()` — que aloca no pool TLSF.
+`powerOff()` chama `lv_obj_add_flag`, `lv_obj_remove_flag`, `lv_timer_reset` e
+`lv_timer_resume` — que mexem na **lista de timers que `lv_timer_handler()`
+está percorrendo** no laço principal.
+
+**LVGL não é reentrante.** Apertar silenciar ou energia enquanto o laço
+desenha corrompe o alocador ou a lista. O sintoma no MCU é travar sem crash,
+porque `LV_ASSERT_HANDLER` é `while(1)` lá.
+
+**O simulador não pode ver isto: ele não tem ISR.**
+
+Correção: a ISR marca uma flag `volatile`; o laço principal age.
+
+### 🔴 `keypad` compartilhado com ISR sem `volatile`
+
+`Core/Src/main.c:69` — `uint8_t keypad = 0;` é escrito na EXTI e lido em
+`keypad_read()`. Sem `volatile`, com otimização o compilador pode manter o
+valor em registrador. **O projeto compila em `-O0`, o que esconde o defeito** —
+ele aparece quando alguém ligar `-O2`.
+
+### 🟠 Não existe `MPU_Config()` no projeto
+
+Confirmado por varredura: nenhum `HAL_MPU_ConfigRegion` em `Core/`.
+
+Sem MPU, `0xC0000000` (os framebuffers) cai na região que o ARMv7-M mapeia por
+padrão como **Device memory**: sem cache, sem write-combining, e **acesso não
+alinhado gera UsageFault**.
+
+**Isto é provavelmente o gargalo real da IHM**, e não o que o
+`PERFORMANCE_REPORT_IHM.md` supõe. Também é o que bloqueia as duas saídas: sem
+MPU, ligar cache corrompe e não ligar é lento.
+
+### 🟠 Caches desligadas num Cortex-M7
+
+`Core/Src/main.c:96-99`. O comentário atribui as falhas pretas ao underrun da
+FIFO do LTDC. **Explicação alternativa mais provável:** ligar cache sem MPU
+deixa o framebuffer cacheável e o LTDC lê dados velhos. O experimento certo é
+MPU primeiro, cache depois.
+
+### 🟠 `MX_LTDC_Init()` antes de `MX_FMC_Init()`
+
+`Core/Src/main.c:124` vs `:128`. O LTDC é configurado com
+`FBStartAdress = 0xC0000000` (`Core/Src/ltdc.c:71`) e habilitado **antes** de a
+SDRAM existir. Varre memória sem controlador por alguns ms.
+
+### 🟠 Troca de framebuffer com reload imediato
+
+`Core/Src/main.c:281-282`:
+
+```c
+HAL_LTDC_SetAddress(&hltdc, (uint32_t)px_map, 0);
+__HAL_LTDC_RELOAD_CONFIG(&hltdc);   /* SRCR |= IMR — IMEDIATO */
+lv_display_flush_ready(disp);       /* libera o LVGL na hora */
+```
+
+`IMR` troca o endereço **no meio da varredura** → tearing. O correto é
+`__HAL_LTDC_VERTICAL_BLANKING_RELOAD_CONFIG` e chamar `flush_ready` na IRQ de
+fim de reload. Como está, o LVGL pode desenhar num buffer que o LTDC ainda lê.
+
+### 🟠 Sem watchdog, e `Error_Handler` trava com IRQ desabilitada
+
+`Core/Src/main.c:384-392`. Não há IWDG/WWDG no `.ioc`. Num equipamento médico,
+qualquer erro de HAL deixa o aparelho morto sem recuperação. `assert_failed()`
+(`:403`) está vazio.
+
+### 🟠 Memória: 480 KB de RAM interna ociosa enquanto o link falha
+
+`STM32H743ZITX_FLASH.ld:44-52`: RAM_D1 512 K, **DTCM 128 K, RAM_D2 288 K e
+RAM_D3 64 K sem uso**. Tudo (pool do LVGL, `.bss`, pilha) está em RAM_D1, e por
+isso `LV_MEM_SIZE` de 512 KB não cabe. `_Min_Stack_Size` é **1 KB**.
+
+### 🟡 Menores, com evidência
+
+| Onde | Problema |
+|---|---|
+| `FT5xx6.c:47` | `dev_touch_init()` (com `HAL_Delay(10)`) chamado de dentro do callback do LVGL |
+| `FT5xx6.c:38` | `HAL_TIMEOUT` não tratado; só `HAL_ERROR` |
+| `main.c:348-372` | Botão de energia compara `HAL_GetTick()` com prazo somado — inverte no rollover de 49,7 dias |
+| `main.c:190` | `idle_ms` limitado a 5 mantém o laço a ≥200 Hz |
+| `App/sensors.c:9` | Camada de aquisição inclui `gui/calorimeter.h` — inversão de camada |
+| `App/examFlow.c:9-10` | Máquina de estados inclui dois cabeçalhos de GUI |
+
+### O que NÃO foi possível confirmar
+
+Exige hardware ou o link do H7 funcionando:
+
+- se o caminho DMA2D do LVGL é de fato exercitado (`LV_USE_DRAW_DMA2D=1`, mas
+  nenhum código próprio chama `HAL_DMA2D_*`);
+- se há acesso não alinhado ao framebuffer (viraria UsageFault em Device
+  memory);
+- se a sincronia dos dois buffers em `LV_DISPLAY_RENDER_MODE_DIRECT` está
+  correta (sintoma seria fantasma ao trocar de tela);
+- o nível de otimização real do build do CubeIDE.
+
+### Ordem sugerida, antes de tocar no U5
+
+1. Tirar LVGL das ISRs — único achado de corrupção.
+2. `volatile` em `keypad`.
+3. `MX_FMC_Init()` antes de `MX_LTDC_Init()`.
+4. Escrever `MPU_Config()` — destrava desempenho **e** a possibilidade de cache.
+5. Reload em VBLANK + `flush_ready` na IRQ.
+6. Watchdog e `Error_Handler` que reinicia.
+7. Distribuir memória entre RAM_D1/D2/DTCM — resolve o link.
+
+**Os defeitos 1 a 6 migram junto para o U5 se não forem corrigidos antes**: o
+acoplamento ao H743 está concentrado em `Core/Src/*` e em seis linhas do
+`flush_cb`, mas os erros de concorrência e de configuração são independentes do
+chip.
+
+---
+
 ## 7. Pendências técnicas conhecidas
 
 Conferidas uma a uma em 10/08/2026. O que estava resolvido saiu da lista; o que
@@ -1381,6 +1518,18 @@ Levantado do manual em 10/08/2026. **Nada disto é do escopo contratado.**
 
 Fora do nosso escopo por decisão: OMNIA no PC, Bluetooth, IntelliBridge,
 impressão em papel e o terceiro modo de teste.
+
+### Documentação desatualizada (achado em 11/08/2026)
+
+- **`PERFORMANCE_REPORT_IHM.md` fala em LVGL 9.2.2**; o projeto está em 9.5.0.
+- Ele planeja "Fase 9: I-Cache e D-Cache com região de MPU" — **não foi
+  feita**, e o comentário em `main.c:96` sugere que a tentativa foi abandonada
+  **sem** o MPU, que era o pré-requisito.
+- Ele reporta FPS medido no H7, e este `.md` diz que o H7 não linka. **Os dois
+  não podem estar simultaneamente atuais**: o relatório é anterior ao pool de
+  512 KB.
+- `main.c:96-99` registra como contexto uma conjectura ("as caches podem ter
+  sido desligadas de propósito").
 
 ### Otimização de tamanho (registrado, não feito)
 

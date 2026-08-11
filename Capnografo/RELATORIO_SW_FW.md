@@ -480,6 +480,18 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
+**6.0 A verificação automática não alcança a camada de firmware.** As 286
+verificações e as 23 capturas são executadas no simulador, que não possui
+controlador de display, acelerador gráfico, memória externa, cache, unidade de
+proteção de memória nem interrupções. A checagem de compilação para ARM usa
+`-fsyntax-only` e não liga o binário.
+
+Uma revisão de código do caminho `main → HAL → LVGL → display`, realizada em
+11/08/2026, identificou defeitos **que nenhum desses instrumentos é capaz de
+observar** — entre eles chamadas à biblioteca gráfica a partir de contexto de
+interrupção, que podem corromper memória. Estão registrados com arquivo e linha
+no documento de estado do projeto, com ordem de correção sugerida.
+
 **6.1 Nenhum teste em hardware.** Não há placa nem kit de desenvolvimento. A
 consequência prática é que o desempenho gráfico, o consumo, a integridade da
 SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.

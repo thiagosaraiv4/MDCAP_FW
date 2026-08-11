@@ -346,9 +346,8 @@ void patientSetupInit(void)
     /* Coluna direita: a esquerda vai ate o campo Sexo em y=340, e o aviso
      * caia por cima dele. Aqui sobra o vao entre a explicacao dos modos e o
      * botao Continuar, e o aviso fica ao lado do botao que ele qualifica. */
-    /* 258 e nao 268: o botao de buscar paciente ocupa 200..244 nesta
-     * coluna. */
-    lv_obj_set_pos(lb_missing, 420, 258);
+    /* Depois do botao de buscar paciente, que ocupa 248..292. */
+    lv_obj_set_pos(lb_missing, 420, 300);
 
     lb_fSex = lv_label_create(wd_patientSetupPage);
     lv_obj_set_style_text_font(lb_fSex, &lv_font_tt_20, 0);
@@ -388,7 +387,11 @@ void patientSetupInit(void)
 
     lv_obj_t * hint = lv_label_create(wd_patientSetupPage);
     lb_modeHint = hint;
-    lv_obj_set_style_text_font(hint, &lv_font_tt_20, 0);
+    /* Fonte 16 como as outras dicas do aparelho. Com 20 esta explicacao
+     * ocupa quatro linhas de ~26 px e vai de 164 a 268, e nao sobra altura
+     * nesta coluna para o botao de buscar paciente antes do aviso de
+     * cadastro incompleto. */
+    lv_obj_set_style_text_font(hint, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(hint, COL_TEXT_TER, 0);
     /* Sem largura fixa o label cresce ate sair da tela e a segunda linha fica
      * cortada na borda. 350px e o que sobra ate a margem direita. */
@@ -405,11 +408,15 @@ void patientSetupInit(void)
      * Fica a esquerda do "Continuar", com 32 px de folga — perto o bastante
      * para o par se ler junto, longe o bastante para nao trocar um pelo
      * outro no toque. */
-    /* "Buscar paciente" fica na coluna direita, acima do aviso de cadastro
-     * incompleto: e alternativa a DIGITAR os campos da esquerda, e um botao
-     * de alternativa perto do rodape se confunde com o de avancar. */
+    /* "Buscar paciente" fica na coluna direita, ABAIXO da explicacao dos modos
+     * e acima do aviso de cadastro incompleto.
+     *
+     * Estava em y=200 e caia POR CIMA da explicacao — o texto continuava
+     * legivel nas bordas e o botao parecia flutuar no meio da frase. A
+     * explicacao ocupa 164..240 com fonte 16; daqui saem 248..292 para o botao
+     * e 300 em diante para o aviso. */
     bt_search = makeButton(wd_patientSetupPage, "", false,
-                           250, LV_ALIGN_TOP_LEFT, 420, 200);
+                           250, LV_ALIGN_TOP_LEFT, 420, 248);
     lv_obj_add_event_cb(bt_search, searchEvent, LV_EVENT_CLICKED, NULL);
 
     bt_patientBack = makeButton(wd_patientSetupPage, "", false,
@@ -706,6 +713,9 @@ lv_obj_t * patientContinueButton(void) { return bt_continue; }
 lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
 lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
 lv_obj_t * patientModeTitle(void)      { return lb_modeTitle; }
+lv_obj_t * patientSearchButton(void)   { return bt_search; }
+lv_obj_t * patientModeHint(void)       { return lb_modeHint; }
+lv_obj_t * patientMissingLabel(void)   { return lb_missing; }
 lv_obj_t * calibrationStartButton(void){ return bt_start; }
 
 void patientSetFieldsForTest(const char * name, const char * dob,

@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **266/266**, código 0 |
+| `MDCAP_NAVTEST` | **270/270**, código 0 |
 | `MDCAP_SHOTS` | **23/23** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
@@ -67,6 +67,32 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### Botão por cima de texto: o que o teste de toque NÃO pega
+
+O "Buscar paciente" foi posto em `y=200` e caiu **por cima da explicação dos
+modos**. Achado por você, na captura.
+
+**O teste geométrico de toque não pega isso, e a razão vale guardar.**
+`whoGetsTouchAt()` responde *quem recebe o toque* — e rótulo não é clicável,
+então o botão continua recebendo o próprio toque e o teste passa. O que quebra
+ali não é o toque: é a leitura. O texto some debaixo do botão.
+
+Entrou `overlaps()`, que compara os retângulos de dois widgets. **Sobreposição
+nem sempre é defeito** — teclado e painel de confirmação cobrem o que está
+atrás de propósito — então é ferramenta para afirmar pares específicos que não
+podem se cruzar, e não varredura automática. Com o botão de volta em `y=200`,
+falha.
+
+São agora três instrumentos com alcances diferentes, e nenhum substitui o outro:
+
+| | Pega | Não pega |
+|---|---|---|
+| `lv_obj_send_event` | callback ligado, destino certo | botão inalcançável |
+| `whoGetsTouchAt` | botão coberto por outro **botão** | botão sobre texto |
+| `overlaps` | sobreposição declarada como proibida | tudo que não foi declarado |
+
+E acima dos três continua a captura, que foi quem pegou este.
 
 ### Quatro telas do Q-nRG que faltavam (feitas em 10/08, à noite)
 
@@ -520,7 +546,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 266/266, captura 23/23, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 270/270, captura 23/23, `check-arm` limpo.
 
 ### Idiomas
 
@@ -934,7 +960,7 @@ entende `/tmp`.
 
 **Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
 38 MB descompactado. Verificado da cópia extraída, com o Qt fora do PATH:
-navtest **266/266**, três capturas 23/23, nenhum `lv_assert.txt`.
+navtest **270/270**, três capturas 23/23, nenhum `lv_assert.txt`.
 
 A 1.0.0 e a 1.0.1 continuam em `C:\dev\` e são anteriores ao trabalho de
 10/08.

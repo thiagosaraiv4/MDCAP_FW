@@ -343,7 +343,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**266 verificações**: destinos de navegação, pilha de retorno, máquina de
+**270 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores, caminhos de falha do armazenamento, cadência das séries de tendência,
 ajuste do relógio, cobertura de idioma e valores de fábrica. Sai com 0 se todas
@@ -367,7 +367,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 23/23, código 0 |
-| Teste de navegação e lógica | 266/266, código 0 |
+| Teste de navegação e lógica | 270/270, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -437,6 +437,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 30 | Resultado do exame era o valor instantâneo do fim | Episódio de tosse no último minuto entrava no número que orienta a prescrição |
 | 31 | Equação de predito fixa no código | Decisão clínica embutida no firmware, sem meio de alterá-la |
 | 32 | Avisos de licença ausentes | Distribuição do equipamento em desacordo com MIT e BSD-3-Clause |
+| 33 | Botão sobreposto a texto explicativo | Instrução de uso ilegível, com o toque funcionando normalmente |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
@@ -655,7 +656,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 20 PNGs + heap.csv, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 266 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 270 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -684,7 +685,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **266 verificações automáticas e 23 capturas**, todas passando.
+das telas — **270 verificações automáticas e 23 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

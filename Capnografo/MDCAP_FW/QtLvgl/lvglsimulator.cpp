@@ -275,6 +275,27 @@ static lv_obj_t * whoGetsTouchAt(lv_obj_t * widget)
     return NULL;
 }
 
+/**
+ * Os retangulos de dois widgets se cruzam?
+ *
+ * whoGetsTouchAt() nao serve para isto e vale entender por que: ele responde
+ * "quem recebe o toque", e rotulo nao e clicavel — um botao POR CIMA de um
+ * texto continua recebendo o proprio toque, entao aquele teste passa. O que
+ * quebra ali nao e o toque, e a leitura: o texto some debaixo do botao.
+ *
+ * Sobreposicao NEM SEMPRE e defeito — teclado e painel de confirmacao cobrem o
+ * que esta atras de proposito. Por isso isto e uma ferramenta para afirmar
+ * pares especificos que nao podem se cruzar, e nao uma varredura automatica.
+ */
+static bool overlaps(lv_obj_t * a, lv_obj_t * b)
+{
+    if(!a || !b) return false;
+    lv_area_t ra, rb;
+    lv_obj_get_coords(a, &ra);
+    lv_obj_get_coords(b, &rb);
+    return !(ra.x2 < rb.x1 || rb.x2 < ra.x1 || ra.y2 < rb.y1 || rb.y2 < ra.y1);
+}
+
 static bool visiblePageIs(const char * name)
 {
     return strcmp(visiblePage(), name) == 0;
@@ -1329,6 +1350,25 @@ static void runNavTest()
         navCheck("o peso NAO vem do arquivo", mdcap.patient.weightKg == 123);
         navCheck("indice invalido nao carrega paciente",
                  !patientArchiveSelect(999));
+
+        /* O botao do cadastro tem de ser ALCANCAVEL, e nao so estar ligado.
+         *
+         * Ele foi posto em cima da explicacao dos modos na primeira versao: o
+         * evento chegava, entao qualquer teste que so disparasse o callback
+         * passaria. O que pega isso e a geometria. */
+        examFlowEnterSetup();
+        navCheck("botao de buscar paciente recebe o proprio toque",
+                 whoGetsTouchAt(patientSearchButton()) == patientSearchButton());
+
+        /* E nao pode estar POR CIMA do texto que explica os modos. A primeira
+         * versao estava, e o toque funcionava — quem denunciou foi a captura,
+         * porque a explicacao aparecia cortada ao meio pelo botao. */
+        navCheck("botao de buscar paciente nao cobre a explicacao dos modos",
+                 !overlaps(patientSearchButton(), patientModeHint()));
+        navCheck("nem o aviso de cadastro incompleto",
+                 !overlaps(patientSearchButton(), patientMissingLabel()));
+        lv_obj_send_event(patientSearchButton(), LV_EVENT_CLICKED, NULL);
+        navExpect("cadastro -> buscar paciente", "pacientes");
 
         /* A tela: escolher uma linha leva ao cadastro com o nome preenchido. */
         loadCalPatientsScreen();

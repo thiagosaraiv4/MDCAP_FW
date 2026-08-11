@@ -51,6 +51,9 @@ lv_obj_t * patientContinueButton(void);
 lv_obj_t * calibrationBackButton(void);
 lv_obj_t * patientBackButton(void);
 lv_obj_t * patientModeTitle(void);
+lv_obj_t * patientSearchButton(void);
+lv_obj_t * patientModeHint(void);
+lv_obj_t * patientMissingLabel(void);
 lv_obj_t * calibrationStartButton(void);
 void patientSetFieldsForTest(const char * name, const char * dob,
                              uint16_t weightKg, uint16_t heightCm,

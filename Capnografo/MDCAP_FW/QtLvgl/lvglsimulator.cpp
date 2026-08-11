@@ -1464,6 +1464,100 @@ static void runNavTest()
             LV_UNUSED(ree1);
         }
 
+        /* --- o numero escolhido tem de SAIR do aparelho ---
+         *
+         * A tela calculava a media dos melhores 5 minutos e o CSV exportava so
+         * as amostras cruas: quem abrisse a planilha teria de refazer a media
+         * na mao, sem saber qual trecho foi escolhido. O numero que vira
+         * prescricao nao saia do equipamento. */
+        {
+            examResultsLoad(id);
+            examResultsBestWindow(5);
+            const examAverage_t * m = examResultsAverage();
+            int reeEsperado = (int)(m->REE + 0.5f);
+
+            QString csv = "C:/dev/nav_export.csv";
+            QFile::remove(csv);
+            navCheck("exportar com resumo funciona",
+                     examResultsExportCsv(id, csv.toLocal8Bit().constData()));
+
+            QFile f(csv);
+            navCheck("o arquivo foi criado", f.open(QIODevice::ReadOnly));
+            QString txt = QString::fromLocal8Bit(f.readAll());
+            f.close();
+
+            navCheck("o CSV traz o intervalo de media",
+                     txt.contains("Intervalo de media"));
+            navCheck("o CSV traz o REE medio", txt.contains("REE medio"));
+            navCheck("o CSV traz os dois CV",
+                     txt.contains("CV VO2") && txt.contains("CV VCO2"));
+            navCheck("o CSV traz a contagem de suspeitas",
+                     txt.contains("Amostras suspeitas na media"));
+            /* O valor, e nao so o rotulo: rotulo presente com numero errado e
+             * pior que rotulo ausente. */
+            navCheck("e o REE do arquivo e o da tela",
+                     txt.contains(QString("REE medio (kcal/dia);%1").arg(reeEsperado)));
+            navCheck("as amostras cruas continuam la",
+                     txt.contains("Tempo (s);REE (kcal/dia)"));
+
+            /* Janela diferente tem de produzir arquivo diferente. */
+            examResultsSetWindow(0, 4);
+            int reeCurto = (int)(examResultsAverage()->REE + 0.5f);
+            QFile::remove(csv);
+            examResultsExportCsv(id, csv.toLocal8Bit().constData());
+            QFile g(csv);
+            g.open(QIODevice::ReadOnly);
+            QString txt2 = QString::fromLocal8Bit(g.readAll());
+            g.close();
+            navCheck("mudar a janela muda o que sai no CSV",
+                     txt2.contains(QString("Amostras na media;5")));
+            LV_UNUSED(reeCurto);
+
+            /* --- exportar OUTRO exame nao pode levar a janela deste ---
+             *
+             * Com a janela de 5 amostras ainda escolhida aqui, exportar um
+             * exame diferente tem de produzir a janela DELE. Carimbar a do
+             * exame aberto seria um numero errado com cara de escolhido, e
+             * ninguem que abrisse a planilha teria como perceber. */
+            examFlowAbort();
+            examFlowEnterMonitoring();
+            uint32_t outroId = 0;
+            if(examFlowStartRecording()) {
+                for(int i = 0; i < 60; i++) examFlowTick(10000);
+                outroId = examFlowFinish();
+            }
+            navCheck("segundo exame para o teste de exportacao", outroId != 0);
+
+            /* Volta a janela curta no PRIMEIRO exame. */
+            examResultsLoad(id);
+            examResultsSetWindow(0, 4);
+            navCheck("a janela curta esta escolhida no primeiro exame",
+                     examResultsAverage()->samples == 5);
+
+            QFile::remove(csv);
+            navCheck("exportar o outro exame funciona",
+                     examResultsExportCsv(outroId, csv.toLocal8Bit().constData()));
+            QFile h2(csv);
+            h2.open(QIODevice::ReadOnly);
+            QString txt3 = QString::fromLocal8Bit(h2.readAll());
+            h2.close();
+
+            navCheck("o outro exame sai com a janela DELE, nao com a do aberto",
+                     !txt3.contains("Amostras na media;5"));
+            navCheck("e a janela dele e a dos melhores 5 minutos",
+                     txt3.contains("Amostras na media;30"));
+
+            /* E o exame que estava aberto na tela continua aberto, com a mesma
+             * janela: exportar da lista nao pode trocar por baixo o que a tela
+             * de resultado esta mostrando. */
+            navCheck("exportar outro exame nao troca o exame aberto",
+                     examResultsId() == id);
+            navCheck("nem a janela escolhida nele",
+                     examResultsAverage()->samples == 5);
+
+            QFile::remove(csv);
+        }
+
         /* O caminho real: finalizar um exame cai no resultado. */
         examFlowAbort();
         examFlowEnterMonitoring();

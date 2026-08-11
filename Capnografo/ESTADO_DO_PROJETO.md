@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **270/270**, código 0 |
+| `MDCAP_NAVTEST` | **286/286**, código 0 |
 | `MDCAP_SHOTS` | **23/23** telas |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
@@ -67,6 +67,32 @@ Pendências reais e verificadas na seção 7.
 ---
 
 ## Registro de 10/08/2026
+
+### O número escolhido não saía do aparelho
+
+Buraco aberto pela própria tela de resultado, no mesmo dia. Ela calcula a média
+dos melhores 5 minutos — **o número que vira prescrição** — e o CSV exportava
+só as amostras cruas. Quem abrisse a planilha teria de refazer a média na mão,
+sem saber qual trecho o operador escolheu.
+
+O CSV ganhou um bloco entre os dados do paciente e a tabela: intervalo, número
+de amostras, REE/RQ/VO2/VCO2 médios, **os dois coeficientes de variação** e a
+contagem de amostras suspeitas. Média sem dispersão não diz se o trecho era
+estável.
+
+**Qual janela vai no arquivo, e por que a distinção não é detalhe:** se o exame
+exportado é o que está aberto na tela, vai a janela **escolhida** pelo operador;
+se é outro, o módulo carrega aquele exame e usa os melhores 5 minutos dele.
+Carimbar num exame a janela de outro seria um número errado com cara de
+escolhido, e ninguém que abrisse a planilha teria como perceber. Exportar
+também **não troca** o exame aberto na tela.
+
+O teste lê o arquivo gerado e confere o valor, não só o rótulo — rótulo presente
+com número errado é pior que rótulo ausente.
+
+A exportação de demonstração do arranque passou a usar o mesmo caminho: com
+`NULL` ela saía sem o resumo, e quem inspecionasse aquele CSV veria um export
+que não é o de verdade.
 
 ### Botão por cima de texto: o que o teste de toque NÃO pega
 
@@ -546,7 +572,7 @@ tiraria altura útil para repetir o que dois pontinhos já dizem.
 ### Estado da verificação
 
 Ver a tabela em "Leia isto primeiro" — é a mesma, mantida num lugar só para não
-divergir. Em 10/08/2026: navtest 270/270, captura 23/23, `check-arm` limpo.
+divergir. Em 10/08/2026: navtest 286/286, captura 23/23, `check-arm` limpo.
 
 ### Idiomas
 
@@ -960,7 +986,7 @@ entende `/tmp`.
 
 **Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
 38 MB descompactado. Verificado da cópia extraída, com o Qt fora do PATH:
-navtest **270/270**, três capturas 23/23, nenhum `lv_assert.txt`.
+navtest **286/286**, três capturas 23/23, nenhum `lv_assert.txt`.
 
 A 1.0.0 e a 1.0.1 continuam em `C:\dev\` e são anteriores ao trabalho de
 10/08.

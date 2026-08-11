@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <time.h>
 #include <examStore.h>
+#include <examResults.h>
 #include <sensors.h>
 
 extern void examStoreInstallSimBackend();
@@ -108,7 +109,11 @@ void simulateExamRecording(const char * csvPath)
 
     examInfo_t info[8];
     uint32_t n = examStoreList(info, 8, 0);
-    if(n > 0) examStoreExportCsv(info[0].id, csvPath);
+    /* Pelo examResults: assim a exportacao de demonstracao exercita o caminho
+     * COMPLETO, com o bloco do intervalo de media, e o arquivo que sai daqui e
+     * igual ao que o operador leva. Com NULL saia sem o resumo, e quem
+     * inspecionasse este CSV veria um export que nao e o de verdade. */
+    if(n > 0) examResultsExportCsv(info[0].id, csvPath);
 }
 
 void simulateSensorsStart()

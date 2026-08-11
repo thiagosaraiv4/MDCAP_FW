@@ -78,6 +78,19 @@ bool examResultsBestWindow(uint32_t minutes);
 /** Intervalo entre amostras do exame carregado, em segundos. */
 uint32_t examResultsIntervalSec(void);
 
+/**
+ * Exporta o exame `id` em CSV, com o bloco do intervalo de media.
+ *
+ * Qual janela vai no arquivo:
+ *  - se `id` e o exame carregado, a janela ESCOLHIDA pelo operador;
+ *  - se nao, carrega o exame e usa os melhores 5 minutos.
+ *
+ * A distincao nao e detalhe. Exportar da lista de exames um exame diferente do
+ * que esta aberto na tela de resultado nao pode carimbar nele a janela do
+ * outro — seria um numero errado com cara de escolhido.
+ */
+bool examResultsExportCsv(uint32_t id, const char * destPath);
+
 /** REE de uma amostra, para a tela desenhar a curva sem reabrir o arquivo. */
 bool examResultsSampleREE(uint32_t i, float * out);
 

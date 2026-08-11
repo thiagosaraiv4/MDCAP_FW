@@ -308,8 +308,17 @@ contagem de amostras; falhando essa escrita, o arquivo ficaria com contagem zero
 e ilegível, então o encerramento **não** é dado por concluído e a tela permite
 repetir quando a causa passar.
 
-**FW05.** CSV em pt-BR: separador `;`, vírgula decimal, CRLF e oito linhas de
-metadados antes da tabela. Verificado ponta a ponta e conferido em editor.
+**FW05.** CSV em pt-BR: separador `;`, vírgula decimal, CRLF e metadados antes
+da tabela. Verificado ponta a ponta e conferido em editor.
+
+Além dos dados do paciente, o arquivo traz o **intervalo de média escolhido** e
+o resultado dele: REE, RQ, VO2 e VCO2 médios, os dois coeficientes de variação e
+a contagem de amostras suspeitas no intervalo. Sem esse bloco, o valor que
+orienta a prescrição ficaria apenas na tela — quem recebesse o arquivo teria de
+recalcular a média sem saber qual trecho foi selecionado.
+
+Exportar um exame que não está aberto na tela de resultado usa o intervalo
+**daquele** exame, e não o que estiver selecionado na tela.
 
 **FW06.** A camada de entrada está fechada por trás de um backend com três
 funções (`init`, `poll`, `deinit`); o driver do MAG4 implementa essas três e
@@ -343,7 +352,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**270 verificações**: destinos de navegação, pilha de retorno, máquina de
+**286 verificações**: destinos de navegação, pilha de retorno, máquina de
 estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
 sensores, caminhos de falha do armazenamento, cadência das séries de tendência,
 ajuste do relógio, cobertura de idioma e valores de fábrica. Sai com 0 se todas
@@ -367,7 +376,7 @@ binário em silêncio.
 | Instrumento | Resultado |
 |---|---|
 | Captura de telas | 23/23, código 0 |
-| Teste de navegação e lógica | 270/270, código 0 |
+| Teste de navegação e lógica | 286/286, código 0 |
 | Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -438,6 +447,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 31 | Equação de predito fixa no código | Decisão clínica embutida no firmware, sem meio de alterá-la |
 | 32 | Avisos de licença ausentes | Distribuição do equipamento em desacordo com MIT e BSD-3-Clause |
 | 33 | Botão sobreposto a texto explicativo | Instrução de uso ilegível, com o toque funcionando normalmente |
+| 34 | Resultado do intervalo escolhido não era exportado | O valor que orienta a prescrição não saía do equipamento |
 
 **Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
@@ -656,7 +666,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
 MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 20 PNGs + heap.csv, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 270 verificações, código 0
+MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 286 verificações, código 0
 ./check-arm.sh                                # sintaxe para o alvo ARM
 ```
 
@@ -685,7 +695,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **270 verificações automáticas e 23 capturas**, todas passando.
+das telas — **286 verificações automáticas e 23 capturas**, todas passando.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

@@ -12,6 +12,7 @@
 #include "calHome.h"
 #include "i18n.h"
 #include "calResults.h"
+#include "examResults.h"
 
 #include <time.h>
 
@@ -206,7 +207,9 @@ static void exportEvent(lv_event_t * e)
     char path[64];
     lv_snprintf(path, sizeof(path), "/exame-%06u.csv", (unsigned)rows[selected].id);
 
-    if(examStoreExportCsv(rows[selected].id, path)) {
+    /* Pelo examResults e nao pelo examStore: e ele que sabe qual janela de
+     * media entra no arquivo, e que a janela tem de ser a DESTE exame. */
+    if(examResultsExportCsv(rows[selected].id, path)) {
         /* Mostra so o nome do arquivo: o caminho completo do simulador nao
          * cabe na linha e nao diz nada ao operador. */
         lv_label_set_text_fmt(lb_status, "%s: %s", TXT(STR_EXPORTED), path + 1);

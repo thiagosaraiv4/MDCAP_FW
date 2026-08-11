@@ -238,7 +238,8 @@ static bool emit(const char * s)
     return be->exportWrite(s, (uint32_t)strlen(s));
 }
 
-bool examStoreExportCsv(uint32_t id, const char * destPath)
+bool examStoreExportCsv(uint32_t id, const char * destPath,
+                        const examCsvSummary_t * sum)
 {
     if(!be || !be->exportOpen) return false;
 
@@ -270,6 +271,42 @@ bool examStoreExportCsv(uint32_t id, const char * destPath)
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);
     snprintf(line, sizeof(line), "Intervalo (s);%u\r\n",
              (unsigned)(h.sampleIntervalMs / 1000u));                          emit(line);
+
+    /* Bloco do intervalo de media, quando ha um escolhido.
+     *
+     * Vem ANTES da tabela e depois dos dados do paciente, porque e o que o
+     * medico procura primeiro: o resto do arquivo e a evidencia de onde este
+     * numero saiu. Os dois coeficientes de variacao entram junto — media sem
+     * dispersao nao diz se o trecho era estavel. */
+    if(sum) {
+        char v[8][24];
+        emit("\r\n");
+        snprintf(line, sizeof(line), "Intervalo de media;%02u:%02u - %02u:%02u\r\n",
+                 (unsigned)(sum->startSec / 60), (unsigned)(sum->startSec % 60),
+                 (unsigned)(sum->endSec / 60),   (unsigned)(sum->endSec % 60));  emit(line);
+        snprintf(line, sizeof(line), "Amostras na media;%u\r\n",
+                 (unsigned)sum->samples);                                        emit(line);
+
+        fmtBR(v[0], sizeof(v[0]), sum->REE,  0);
+        fmtBR(v[1], sizeof(v[1]), sum->RQ,   2);
+        fmtBR(v[2], sizeof(v[2]), sum->VO2,  0);
+        fmtBR(v[3], sizeof(v[3]), sum->VCO2, 0);
+        fmtBR(v[4], sizeof(v[4]), sum->cvVO2,  1);
+        fmtBR(v[5], sizeof(v[5]), sum->cvVCO2, 1);
+
+        snprintf(line, sizeof(line), "REE medio (kcal/dia);%s\r\n", v[0]);     emit(line);
+        snprintf(line, sizeof(line), "RQ medio;%s\r\n",             v[1]);     emit(line);
+        snprintf(line, sizeof(line), "VO2 medio (mL/min);%s\r\n",   v[2]);     emit(line);
+        snprintf(line, sizeof(line), "VCO2 medio (mL/min);%s\r\n",  v[3]);     emit(line);
+        snprintf(line, sizeof(line), "CV VO2 (%%);%s\r\n",          v[4]);     emit(line);
+        snprintf(line, sizeof(line), "CV VCO2 (%%);%s\r\n",         v[5]);     emit(line);
+        /* Amostra suspeita e a gravada com o sinal comprometido. Uma que seja
+         * no intervalo ja muda a leitura do resultado, entao o numero vai para
+         * o arquivo mesmo quando e zero. */
+        snprintf(line, sizeof(line), "Amostras suspeitas na media;%u\r\n",
+                 (unsigned)sum->suspect);                                        emit(line);
+    }
+
     emit("\r\n");
 
     /* Ponto e virgula como separador: com virgula decimal, virgula separadora

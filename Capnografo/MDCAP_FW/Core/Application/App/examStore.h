@@ -211,7 +211,32 @@ uint32_t examStoreSampleCount(uint32_t id);
 /** Amostra de indice `i` (0 = primeira). */
 bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out);
 
-bool examStoreExportCsv(uint32_t id, const char * destPath);
+/**
+ * Resumo do intervalo de media, para o cabecalho do CSV.
+ *
+ * A tela de resultado escolhe um trecho do exame e calcula a media dele — e e
+ * ESSE numero que vira prescricao. Sem isto no arquivo, o CSV saia com as
+ * amostras cruas e nada mais: quem abrisse a planilha teria de refazer a media
+ * na mao, sem saber qual trecho o operador escolheu.
+ */
+typedef struct {
+    uint32_t startSec;   /**< inicio da janela, segundos desde o inicio do exame */
+    uint32_t endSec;
+    uint32_t samples;
+    uint32_t suspect;    /**< quantas amostras da janela vieram marcadas */
+    float    REE;        /**< kcal/dia */
+    float    RQ;
+    float    VO2;        /**< mL/min */
+    float    VCO2;
+    float    cvVO2;      /**< % */
+    float    cvVCO2;
+} examCsvSummary_t;
+
+/** @param s resumo do intervalo escolhido, ou NULL para exportar so as
+ *           amostras. NULL nao e erro: exportar sem resumo continua valendo
+ *           para quem quer o dado cru. */
+bool examStoreExportCsv(uint32_t id, const char * destPath,
+                        const examCsvSummary_t * s);
 
 bool examStoreDelete(uint32_t id);
 

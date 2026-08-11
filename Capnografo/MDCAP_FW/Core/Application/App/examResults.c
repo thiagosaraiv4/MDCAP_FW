@@ -147,6 +147,44 @@ const examAverage_t * examResultsAverage(void)
  * Melhores N minutos
  * ------------------------------------------------------------------------- */
 
+bool examResultsExportCsv(uint32_t id, const char * destPath)
+{
+    /* Guarda o que estava carregado para devolver no fim: exportar da lista nao
+     * pode trocar por baixo o exame que a tela de resultado esta mostrando. */
+    uint32_t antesId    = curId;
+    uint32_t antesStart = winStart;
+    uint32_t antesEnd   = winEnd;
+
+    bool proprio = (curId == id && nSamples > 0);
+    if(!proprio) {
+        if(!examResultsLoad(id)) return false;
+        /* Exame que nao esta aberto na tela sai com os melhores 5 minutos, que
+         * e o mesmo padrao com que a tela o abriria. Curto demais para isso,
+         * sai com o intervalo inteiro. */
+        if(!examResultsBestWindow(5)) examResultsSetWindow(0, nSamples - 1);
+    }
+
+    const examAverage_t * m = examResultsAverage();
+    examCsvSummary_t sum;
+    sum.startSec = winStart * intervalSec;
+    sum.endSec   = winEnd   * intervalSec;
+    sum.samples  = m->samples;
+    sum.suspect  = m->suspect;
+    sum.REE      = m->REE;
+    sum.RQ       = m->RQ;
+    sum.VO2      = m->VO2;
+    sum.VCO2     = m->VCO2;
+    sum.cvVO2    = m->cvVO2;
+    sum.cvVCO2   = m->cvVCO2;
+
+    bool ok = examStoreExportCsv(id, destPath, &sum);
+
+    if(!proprio && antesId != 0 && examResultsLoad(antesId))
+        examResultsSetWindow(antesStart, antesEnd);
+
+    return ok;
+}
+
 bool examResultsBestWindow(uint32_t minutes)
 {
     if(nSamples == 0 || intervalSec == 0) return false;

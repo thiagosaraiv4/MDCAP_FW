@@ -550,7 +550,12 @@ void loadPatientSetupScreen(void)
 
 #define SENSOR_COUNT 3
 
-static const char * sensorName[SENSOR_COUNT] = { "Oxigenio (O2)", "Gas carbonico (CO2)", "Fluxo" };
+/* Identificadores, e nao as strings: o nome do sensor tem de acompanhar a
+ * troca de idioma. Guardar o id em vez do texto tambem deixa um lugar so para
+ * o nome — a tabela do i18n — em vez de dois que podem divergir. */
+static const strId_t sensorNameId[SENSOR_COUNT] = {
+    STR_SENSOR_O2, STR_SENSOR_CO2, STR_SENSOR_FLOW
+};
 
 static struct
 {
@@ -641,6 +646,11 @@ static void refreshCalibration(void)
 
         lv_label_set_text(sensorRow[i].lb_state, txt);
         lv_obj_set_style_text_color(sensorRow[i].lb_state, c, 0);
+
+        /* O nome tambem, e nao so o estado: ele e escrito na criacao da linha,
+         * entao sem isto ficaria no idioma em que a tela nasceu. Cabe aqui
+         * porque testFlowTranslateWidgets() termina chamando esta funcao. */
+        lv_label_set_text(sensorRow[i].lb_name, TXT(sensorNameId[i]));
     }
 
     bool ready = (pass == SENSOR_COUNT);
@@ -713,7 +723,7 @@ void calibrationInit(void)
         lv_obj_set_style_pad_all(row, 0, 0);
 
         lv_obj_t * n = lv_label_create(row);
-        lv_label_set_text(n, sensorName[i]);
+        lv_label_set_text(n, TXT(sensorNameId[i]));
         lv_obj_set_style_text_font(n, &lv_font_tt_20, 0);
         lv_obj_set_style_text_color(n, COL_TEXT, 0);
         lv_obj_align(n, LV_ALIGN_LEFT_MID, 16, 0);

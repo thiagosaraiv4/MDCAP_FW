@@ -331,6 +331,7 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
 
 static lv_obj_t * wd_info;
 static lv_obj_t * lb_infoBody;
+static lv_obj_t * lb_infoClose;
 
 static void infoCloseEvent(lv_event_t * e)
 {
@@ -431,10 +432,10 @@ static void buildInfoPanel(void)
     lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt, 1, 0);
-    lv_obj_t * l = lv_label_create(bt);
-    lv_label_set_text(l, "Fechar");
-    lv_obj_set_style_text_font(l, &lv_font_tt_20, 0);
-    lv_obj_center(l);
+    lb_infoClose = lv_label_create(bt);
+    lv_label_set_text(lb_infoClose, TXT(STR_CLOSE));
+    lv_obj_set_style_text_font(lb_infoClose, &lv_font_tt_20, 0);
+    lv_obj_center(lb_infoClose);
     lv_obj_add_event_cb(bt, infoCloseEvent, LV_EVENT_CLICKED, NULL);
 }
 
@@ -881,7 +882,7 @@ void calorimeterInit(void)
         lv_obj_set_style_text_color(cell[id].lb_sub, COL_TEXT_TER, 0);
         lv_obj_align(cell[id].lb_sub, LV_ALIGN_BOTTOM_LEFT, 10, -6);
     }
-    lv_label_set_text(cell[CELL_RQ].lb_sub, "normal 0,70-1,00");
+    lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
 
     /* A REE e o parametro que orienta a prescricao (ERU-P01). Ganha borda de
      * acento para se destacar sem precisar de cor no numero — assim o valor
@@ -927,7 +928,7 @@ void calorimeterInit(void)
     lv_obj_set_style_radius(bt_avgToggle, 6, 0);
     ic_avgToggle = footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
     lb_avgToggle = lv_label_create(bt_avgToggle);
-    lv_label_set_text(lb_avgToggle, "Abortar");
+    lv_label_set_text(lb_avgToggle, TXT(STR_ABORT));
     lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
     lv_obj_add_event_cb(bt_avgToggle, abortEvent, LV_EVENT_CLICKED, NULL);
@@ -1014,8 +1015,6 @@ void calorimeterSetMode(testMode_t mode)
 
 void calorimeterTranslateWidgets(void)
 {
-    /* TODO: estas strings ainda nao passaram pela tabela de traducao (TR).
-     * Sao poucas e todas ficam aqui; entram junto com a revisao de idiomas. */
     /* O centro do cabecalho comunica ESTADO, nao modo. O modo ja aparece pelo
      * conjunto de parametros na tela (VT/VE/RF so existem com ventilador),
      * enquanto o estado nao aparece em lugar nenhum — e e ele que diz se os
@@ -1067,6 +1066,13 @@ void calorimeterTranslateWidgets(void)
     lv_label_set_text(lb_info,       TXT(STR_INFO));
     lv_label_set_text(lb_marker,     TXT(STR_MARKER));
     lv_label_set_text(lb_substTitle, TXT(STR_SUBSTRATES));
+
+    /* Estes dois sao escritos na criacao dos widgets e nao por nenhuma tarefa
+     * periodica, entao sem reaplicar aqui ficariam no idioma em que a tela
+     * nasceu. A dica do RQ traz a vantagem extra de acertar o separador
+     * decimal: "normal 0,70-1,00" em portugues, "normal 0.70-1.00" em ingles. */
+    lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
+    lv_label_set_text(lb_infoClose,         TXT(STR_CLOSE));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1253,8 +1259,9 @@ static void calorimeterTask(lv_timer_t * timer)
          * inventado: predito errado orienta prescricao errada. */
         float pred = predictedREE();
         if(pred > 0.0f)
-            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% do predito",
-                                  (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
+            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% %s",
+                                  (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f),
+                                  TXT(STR_PRED_PCT));
         else
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }

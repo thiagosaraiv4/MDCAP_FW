@@ -199,11 +199,31 @@ apaga exatamente um; `✓` fecha o teclado.
   operador mudar o intervalo nos Ajustes a duração listada sai errada.
   Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
   dois backends. Achado ao corrigir o "0 min".
-* **"Sem paciente" na barra de status** não traduz. É o que sobra em português
-  na tela de calibração com o aparelho em inglês — todo o resto dela
-  (título, sensores, estados, nota e botões) foi ligado ao `i18n` em
-  14/08/2026. A barra de status é outro módulo; vale varrer o `statusBar` atrás
-  de mais literais antes de dar a tradução por fechada.
+* **O corpo do painel de Info da monitoração está inteiro em português.**
+  ~11 fragmentos compostos por `lv_snprintf` em `infoRefresh()`
+  (`calorimeter.c:353` a `:395`): "PACIENTE", "GASTO ENERGETICO", "Medido
+  %d kcal/d", "Predito indisponivel: falta idade...", "EXAME", "Decorrido",
+  "Marcadores gravados", "QUALIDADE DA MEDIDA", "Variacao", "Fora do estado
+  estacionario", "Sinal dentro da faixa plausivel". É o maior bloco de texto
+  não traduzido que resta, e o mais trabalhoso: exige entradas novas com
+  marcadores de formato nos três idiomas, com o risco de descasar `%d`/`%s`
+  entre eles.
+* **`legend(t1, "kcal/dia", ...)` em `calCharts.c:320`** — a legenda do gráfico
+  metabólico. Um literal só.
+
+> ⚠️ **Como esses dois escaparam da varredura de 14/08.** A busca procurava
+> `lv_label_set_text*` com literal no segundo argumento. Texto montado por
+> `snprintf` num buffer e só depois aplicado, ou passado por um helper como
+> `legend()`, não casa com esse padrão. **Ao varrer tradução de novo, procurar
+> pelas palavras em português dentro de literais**, e não pela chamada que as
+> exibe.
+
+**Decisão em aberto, não é defeito:** os cabeçalhos do CSV em `examStore.c`
+("Paciente", "Nascimento", "Intervalo (s)", "REE medio (kcal/dia)"...) estão em
+português fixo. Traduzi-los faria o formato do arquivo mudar com o idioma do
+aparelho, o que quebra qualquer planilha ou script a jusante. Manter o schema
+fixo provavelmente é o certo — mas é escolha de produto, e vale registrar que
+foi escolha e não esquecimento.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos

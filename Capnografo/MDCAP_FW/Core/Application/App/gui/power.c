@@ -10,6 +10,7 @@
  */
 
 #include "app.h"
+#include "i18n.h"
 
 
 /**
@@ -38,7 +39,9 @@ void PowerInit()
 	lv_obj_set_style_bg_opa(wd_powerPage, LV_OPA_100, 0);
 	lv_obj_add_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);
 
-	lv_label_set_text(lv_label_create(wd_powerPage), "Desligando...");
+	/* Sem ponteiro guardado de proposito: esta tela aparece uma vez, no
+	 * caminho de desligar, e nao sobrevive a uma troca de idioma. */
+	lv_label_set_text(lv_label_create(wd_powerPage), TXT(STR_SHUTTING_DOWN));
 
 	powerTimer = lv_timer_create(PowerTask, 2000, NULL);
 	lv_timer_pause(powerTimer);

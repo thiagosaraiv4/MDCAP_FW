@@ -198,6 +198,13 @@ static const strLang_t str[STR_COUNT] = {
     [STR_MIN_SHORT] = {"min", "min", "min"},
     [STR_SEC_SHORT] = {"s", "s", "s"},
 
+    /* ----- barra de status e desligamento ----- */
+    [STR_NO_PATIENT] = {"Sem paciente", "No patient", "Sin paciente"},
+    /* Sufixo do nome na barra de status: "Joao  -  gravando". Fica separado do
+     * nome porque o nome nao traduz e este pedaco sim. */
+    [STR_RECORDING] = {"gravando", "recording", "grabando"},
+    [STR_SHUTTING_DOWN] = {"Desligando...", "Shutting down...", "Apagando..."},
+
     /* ----- configuracoes ----- */
     [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},
     [STR_SAMPLE_INTERVAL] = {"Intervalo entre amostras", "Sample interval",

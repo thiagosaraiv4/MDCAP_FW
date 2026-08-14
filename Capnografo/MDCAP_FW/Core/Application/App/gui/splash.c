@@ -11,6 +11,7 @@
 
 #include "splash.h"
 #include "app.h"
+#include "i18n.h"
 #include "calorimeter.h"
 #include "testFlow.h"
 #include "examFlow.h"
@@ -210,7 +211,7 @@ static void buildSplashVisual(void)
     lv_obj_align(mdcapLogo, LV_ALIGN_CENTER, 0, -30);
 
     lv_obj_t * sub = lv_label_create(wd_splashPage);
-    lv_label_set_text(sub, "Calorimetro indireto de beira de leito");
+    lv_label_set_text(sub, TXT(STR_SUBTITLE));
     lv_obj_set_style_text_font(sub, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(sub, COL_TEXT_TER, 0);
     lv_obj_align(sub, LV_ALIGN_CENTER, 0, 20);

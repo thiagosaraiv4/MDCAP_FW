@@ -10,6 +10,7 @@
  */
 
 #include "app.h"
+#include "i18n.h"
 #include "civilTime.h"
 #include "gui/splash.h"
 #include "gui/mdiTheme.h"
@@ -122,9 +123,10 @@ void appTask(lv_timer_t * timer)
      * exatamente ai que o operador precisa lembrar que ha exame correndo. */
     {
         const char * who = mdcap.patient.name[0] ? mdcap.patient.name
-                                                 : "Sem paciente";
+                                                 : TXT(STR_NO_PATIENT);
         if(examFlowState() == EXAM_RECORDING) {
-            lv_label_set_text_fmt(lb_patient_data, "%s  -  gravando", who);
+            lv_label_set_text_fmt(lb_patient_data, "%s  -  %s", who,
+                                  TXT(STR_RECORDING));
             lv_obj_set_style_text_color(lb_patient_data, COL_ACCENT, 0);
         }
         else {
@@ -208,7 +210,7 @@ void appInit()
     lv_obj_set_style_text_font(lb_patient_data, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
     lv_obj_align(lb_patient_data, LV_ALIGN_LEFT_MID, 12, 0);
-    lv_label_set_text(lb_patient_data, "Sem paciente");
+    lv_label_set_text(lb_patient_data, TXT(STR_NO_PATIENT));
 
     ic_dateTime = lv_label_create(StatusBar);
     lv_obj_align(ic_dateTime, LV_ALIGN_CENTER, 10, 0);

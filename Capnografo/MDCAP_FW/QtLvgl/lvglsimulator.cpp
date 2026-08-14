@@ -2131,6 +2131,32 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     main_app();
 
+    /* Idioma pela linha de comando: MDCAP_LANG=en|es|pt.
+     *
+     * Existe para capturar as 23 telas em cada idioma sem navegar ate os
+     * ajustes a cada vez. Rotulo cortado por traducao mais longa nao aparece em
+     * compilacao nem no navtest — so olhando —, e ate 14/08/2026 se descobria
+     * um de cada vez, por acaso, enquanto se conferia outra coisa.
+     *
+     * DEPOIS de main_app() e sem chamar i18nRetranslateAll(). Os dois lados
+     * importam:
+     *
+     *   - depois, porque main_app() carrega as configuracoes e sobrescreve o
+     *     idioma; posto antes, a captura saia toda em portugues sem reclamar;
+     *   - sem retraduzir, porque as telas so nascem depois, uma por tick dentro
+     *     do SplashTask. Chamar i18nRetranslateAll() aqui pega ponteiro nulo e
+     *     o processo morre calado (exit 3) — mesma armadilha que o comentario
+     *     do tick ja registrava para o teste de navegacao.
+     *
+     * Como as telas se montam adiante, basta o idioma estar posto agora.
+     * Nao muda nada sem a variavel definida. */
+    {
+        const QByteArray lang = qgetenv("MDCAP_LANG").toLower();
+        if(lang == "en")      IDIOM = ENGLISH;
+        else if(lang == "es") IDIOM = SPANISH;
+        else if(lang == "pt") IDIOM = PORTUGUESE;
+    }
+
     /* Backend de armazenamento SEMPRE, nao so no modo de demonstracao. Ficava
      * dentro de simulateExamRecording(), que so roda com MDCAP_EXAM_CSV
      * definida — sem ela o examStore ficava sem backend, examStoreBegin()

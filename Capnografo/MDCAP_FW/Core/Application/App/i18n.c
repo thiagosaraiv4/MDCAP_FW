@@ -275,8 +275,10 @@ static const strLang_t str[STR_COUNT] = {
     [STR_PLAYING]    = {"Tocando...", "Playing...", "Sonando..."},
     [STR_HEARD_THREE] = {"Ouviu os tres bipes?", "Did you hear three beeps?",
                          "Escucho los tres pitidos?"},
+    /* "Reiniciar contadores" e nao "Poner contadores a cero": o botao tem 192
+     * px e a forma longa saia cortada, virando "ner contadores a ce". */
     [STR_RESET_COUNTERS] = {"Zerar contadores", "Reset counters",
-                            "Poner contadores a cero"},
+                            "Reiniciar contadores"},
     [STR_FACTORY_RESET] = {"Restaurar padrao de fabrica", "Restore factory defaults",
                            "Restaurar valores de fabrica"},
     [STR_FACTORY_CONFIRM] = {"Restaurar padrao de fabrica?\n\n"
@@ -479,6 +481,13 @@ static const strLang_t str[STR_COUNT] = {
      * original. Antes ela era bilingue a mao, portugues e ingles na mesma
      * string separados por barra, o que atendia dois idiomas e ignorava o
      * espanhol. */
+    /* Rotulo do BOTAO que abre as licencas, separado do titulo da tela.
+     * Eram a mesma string, e ela tem de servir a dois espacos muito
+     * diferentes: um titulo largo e um botao de 196 px entre outros dois. Em
+     * espanhol "Licencias de codigo abierto" nao cabia no botao e saia
+     * cortada. Titulo continua completo; botao fica curto, e a tela de destino
+     * diz o resto. */
+    [STR_LIC_BTN] = {"Licencas", "Licenses", "Licencias"},
     [STR_LIC_INTRO] = {"Este equipamento contem software de terceiros, "
                        "distribuido sob as licencas abaixo.",
                        "This device contains third-party software distributed "

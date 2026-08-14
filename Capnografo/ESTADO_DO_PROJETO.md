@@ -225,17 +225,10 @@ apaga exatamente um; `✓` fecha o teclado.
 > pede a confirmação regulatória. A linha de introdução, que é texto nosso e
 > não das licenças, virou rótulo próprio e traduz nos três idiomas.
 
-* **Dois botões da tela de serviço cortam o rótulo em espanhol.**
-  `lb_btZero` (largura 188) mostra "…ner contadores a ce" no lugar de "Poner
-  contadores a cero", e `lb_btLic` (largura 200) mostra "…cencias de codigo
-  abiert". Em `calService.c:329` e `:336`. Achado ao conferir as licenças em
-  espanhol — em português os dois cabem.
->
-> ⚠️ **Isto é a mesma armadilha do `STR_INCOMPLETE`, agora em largura.**
-> Layout dimensionado no português quebra no idioma mais longo. **Ao conferir
-> tradução, olhar espanhol e inglês, não só um deles** — aqui o inglês
-> ("Open source licenses", "Reset counters") cabe e o espanhol não. Vale varrer
-> os demais botões de largura fixa antes de dar a tradução por fechada.
+> ✅ **Botões cortados: corrigidos em 14/08/2026, e as 23 telas conferidas nos
+> três idiomas.** Só a tela de serviço tinha o problema. Ajustes, lista de
+> exames, confirmação de apagar, limites de alarme, fatores de calibração e
+> busca de paciente passaram em espanhol sem cortar nada.
 
 > ⚠️ **Quatro lições de método, que custaram retrabalho no mesmo dia.**
 >
@@ -767,6 +760,23 @@ binário rápido.
 Desde 10/08/2026 grava também `heap.csv` no mesmo diretório, com
 `lv_mem_monitor()` tela a tela. Foi esse arquivo que mostrou que o pool de
 256 KB estava a 88% com 83% de fragmentação.
+
+**Capturar noutro idioma** (desde 14/08/2026):
+
+```bash
+MDCAP_LANG=es MDCAP_SHOTS=C:/dev/shots-es ./QtLvgl.exe
+```
+
+`pt`, `en` ou `es`; sem a variável, nada muda. É o jeito de achar rótulo
+cortado por tradução mais longa — defeito que **não aparece em compilação nem
+no navtest**, só olhando. Até existir, cada um foi descoberto por acaso,
+enquanto se conferia outra coisa. Rodar nos três e comparar leva um minuto.
+
+> Detalhe de implementação que custou duas tentativas: o idioma tem de ser
+> posto **depois** de `main_app()` — que carrega as configurações e sobrescreve
+> — e **sem** chamar `i18nRetranslateAll()`, porque as telas só nascem adiante,
+> uma por tick no `SplashTask`. Retraduzir ali pega ponteiro nulo e o processo
+> morre calado, com código 3.
 
 Uma tela fora do tour não é revisada. A de ajustes gerais ficou de fora e
 continuou com o estilo do capnógrafo enquanto todas as outras mudaram —

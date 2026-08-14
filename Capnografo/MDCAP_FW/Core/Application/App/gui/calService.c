@@ -325,8 +325,12 @@ void calServiceInit(void)
     lv_obj_set_style_text_color(lb_testState, COL_TEXT_TER, 0);
     lv_obj_align(lb_testState, LV_ALIGN_TOP_LEFT, 0, 34);
 
-    lb_btTest = lv_obj_get_child(button(pMaint, "", 0, 56, 180, COL_BORDER, COL_TEXT, testEvent), 0);
-    lb_btZero = lv_obj_get_child(button(pMaint, "", 188, 56, 152, COL_BORDER, COL_TEXT, resetStatsEvent), 0);
+    /* 140/192 e nao 180/152: o painel tem 340 uteis (PANEL_W menos o padding),
+     * e os dois botoes ja o preenchiam por inteiro — nao havia como alargar sem
+     * tirar do vizinho. "Probar alarma" cabe folgado em 140, e o rotulo mais
+     * longo dos dois passou a ser o da direita em qualquer idioma. */
+    lb_btTest = lv_obj_get_child(button(pMaint, "", 0, 56, 140, COL_BORDER, COL_TEXT, testEvent), 0);
+    lb_btZero = lv_obj_get_child(button(pMaint, "", 148, 56, 192, COL_BORDER, COL_TEXT, resetStatsEvent), 0);
 
     /* ----- rodape ----- */
     lb_btBack = lv_obj_get_child(button(wd_calServicePage, "", 24, SCR_H - 68, 160, COL_BORDER, COL_TEXT, backEvent), 0);
@@ -386,7 +390,7 @@ void calServiceTranslateWidgets(void)
     lv_label_set_text(lb_btTest,    TXT(STR_TEST_ALARM));
     lv_label_set_text(lb_btZero,    TXT(STR_RESET_COUNTERS));
     lv_label_set_text(lb_btBack,    TXT(STR_BACK));
-    lv_label_set_text(lb_btLic,     TXT(STR_LICENSES));
+    lv_label_set_text(lb_btLic,     TXT(STR_LIC_BTN));
     lv_label_set_text(lb_btReset,   TXT(STR_FACTORY_RESET));
     lv_label_set_text(lb_btCancel,  TXT(STR_CANCEL));
     lv_label_set_text(lb_btRestore, TXT(STR_RESTORE));

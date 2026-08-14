@@ -17,6 +17,7 @@
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 | **Persistência dos ajustes** | **passou** — ajustados, processo fechado, reabertos e conferidos; bloco corrompido à mão foi recusado |
+| **Persistência da calibração** | **passou** — referências do cilindro e registro pré-exame sobreviveram; bloco corrompido virou aviso na tela de Serviço |
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
 
@@ -217,15 +218,16 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
-* 🔴 **A calibração não persiste ao reinício — e é o pior caso.**
-  `splash.c` chama `calFactorsInit()` a cada boot e ele só restaura padrões.
-  Voltam a fábrica os 12 fatores de calibração e o registro de que houve
-  calibração — a tela de Serviço passa a dizer "nunca calibrado". Os limites de
-  alarme também voltam. **Investigação completa na seção 6-sexies.**
-  Os **ajustes de conforto persistem desde 14/08/2026** (`settingsStore.c`,
-  verificado fechando e reabrindo o simulador); as outras duas frentes seguem
-  em aberto, e a de calibração depende de responder antes se ela é regravável
-  pelo operador ou só por serviço — pergunta 2 da seção 6-sexies.
+* 🟡 **Os limites de alarme continuam sem persistir** — é a última das três
+  frentes de configuração ainda aberta, e depende da planilha de ERU, que nunca
+  chegou. **Ajustes de conforto** (`settingsStore.c`) e **calibração**
+  (`calStore.c`) persistem desde 14/08/2026, os dois verificados fechando e
+  reabrindo o simulador. Ver seção 6-sexies.
+* **A calibração persiste, mas ninguém a escreve ainda.** O `calStore.c` guarda
+  os 12 fatores, a data e as referências do cilindro; hoje só as referências
+  mudam pela interface. Quem preenche os fatores e chama `calFactorsMarkDone()`
+  é o driver do MAG4, que depende do protocolo (FW06). Até lá o aparelho grava,
+  restaura e diz "nunca calibrado" — corretamente.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
@@ -348,6 +350,79 @@ O que se aprendeu de método aqui cabe em uma linha: **compilar não prova
 persistência**. A verificação que valeu foi mudar dois ajustes, **fechar o
 processo**, reabrir e ver os dois de volta — e depois corromper um byte do
 arquivo à mão para ver o bloco ser recusado e a tela voltar de fábrica.
+
+### A calibração também parou de morrer no reboot
+
+Fechada logo depois dos ajustes de conforto, e **não é o mesmo store com outro
+nome**. Três diferenças de comportamento, todas do mesmo ponto: brilho errado o
+operador vê na hora, fator de calibração errado ele não vê nunca.
+
+**1. Fator fora da faixa é dado válido, não corrupção.** O `settingsStore`
+recusa o bloco quando um campo sai das opções da interface. Aqui isso seria o
+contrário de seguro: uma calibração **reprovada** é exatamente um conjunto de
+fatores fora da faixa, e descartar isso na leitura apagaria o defeito que o
+aparelho acabou de registrar. A validação só recusa o que não pode ser medida
+nenhuma — NaN, infinito, magnitude absurda. A faixa fica com quem exibe.
+
+**2. Recusar não pode ser silencioso.** Perder brilho custa um ajuste. Voltar
+aos fatores de fábrica sem avisar faria o aparelho medir com valores que
+ninguém conferiu. `calStoreLoad()` devolve o motivo, e "aparelho novo" e
+"aparelho que tinha calibração e perdeu" — que caem no **mesmo estado** — viram
+textos diferentes na tela de Serviço: "sem registro" contra "perdido -
+recalibre", em âmbar.
+
+**3. Grava no evento, não ao sair da tela.** O conforto grava na saída porque o
+slider de brilho dispara a cada passo do arraste. Aqui cada evento é o registro
+de um fato — calibrou, restaurou padrões, rodou a verificação pré-exame — e
+gravar no instante é o que faz o registro sobreviver a uma queda de energia
+logo depois da calibração. Restaurar padrões grava **antes** de redesenhar,
+pelo mesmo motivo.
+
+#### Um defeito achado de raspão, que a gravação teria multiplicado
+
+`refreshCalibration()` carimbava a data do desfecho **a cada chamada**, e ela
+também roda na troca de idioma e ao redesenhar a tela. O registro passava a
+dizer "calibrado agora" sobre um resultado de meia hora antes. Já estava
+errado; com persistência, cada redesenho viraria uma escrita em flash. Agora é
+uma vez por corrida, com a trava zerada ao entrar na tela.
+
+#### O que ficou de fora, e por quê
+
+**A restauração de fábrica da tela de Serviço não apaga a calibração.** O aviso
+dela fala em ajustes e limiares de alarme; quem confirma ali não está pedindo
+para descalibrar o aparelho, e apagar junto destruiria, sem dizer, a única
+coisa que só um técnico com cilindro de gás refaz. Quem quiser descalibrar tem
+o botão próprio, na tela de fatores.
+
+**Quem pode calibrar continua em aberto** — operador ou só serviço. A resposta
+muda a **tela**, não este arquivo: o meio de gravação é o mesmo nos dois casos.
+
+**Ninguém escreve os fatores ainda.** Quem os preenche e chama
+`calFactorsMarkDone()` é o driver do MAG4, que depende do protocolo (FW06). Por
+isso `lastEpoch` sai zero no arquivo gravado hoje, e a tela diz "nunca
+calibrado" — que é verdade. `ALARM_TECH_CALIB_EXPIRED` existe em `alarms.h` e
+continua sem ninguém para levantá-lo.
+
+#### Verificado por uso
+
+Referências do cilindro alteradas para 16,03% e 4,98%, tela fechada, **processo
+encerrado**, reaberto: os dois valores voltaram, e o arquivo de 80 B decodifica
+campo a campo (`MDCC`, versão 1, tamanho 80, `factorCount` 12). A calibração
+pré-exame foi rodada e gravou no instante em que terminou — a tela de Serviço
+mostrou "14/08 18:08 OK" antes e depois do reinício.
+
+Depois **um byte corrompido à mão**, sem recalcular o CRC: bloco recusado, tela
+de fatores de volta a 16,00 / 5,00 e a de Serviço em "perdido - recalibre".
+
+navtest 323/323 código 0; 23/23 telas em pt, en e es; nenhum `calibration.bin`
+criado pelos modos automáticos.
+
+> **A string nova nasceu cortada e só apareceu olhando.** "registro perdido -
+> recalibre" encostava no rótulo em espanhol, onde "Ultima calibracion" é um
+> caractere mais longa que em português. Como ela só aparece com bloco
+> recusado, **nenhum modo automático a renderiza** — foi preciso trocar o
+> idioma pela interface, corromper o arquivo e reabrir. Encurtada para "perdido
+> - recalibre", que o rótulo ao lado já contextualiza.
 
 ### O Smart App Control não bloqueou
 
@@ -763,13 +838,17 @@ Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
 
 O nome da tela aparece no console do Qt Creator a cada troca.
 
-> ⚠️ **Desde 14/08/2026 o simulador guarda os ajustes entre execuções.** Idioma,
-> brilho, volume, intervalo e formato de data ficam em
-> `%LOCALAPPDATA%/QtLvgl/mdcap-exames/settings.bin` (ou em `MDCAP_EXAMS`).
+> ⚠️ **Desde 14/08/2026 o simulador guarda estado entre execuções.** São dois
+> arquivos, em `%LOCALAPPDATA%/QtLvgl/mdcap-exames/` (ou em `MDCAP_EXAMS`):
+> `settings.bin` (24 B — idioma, brilho, volume, intervalo, formato de data) e
+> `calibration.bin` (80 B — fatores, data, referências do cilindro e o registro
+> pré-exame).
 > Se o simulador abrir num idioma que você não escolheu, foi a sessão anterior:
-> **apague esse arquivo** e ele volta de fábrica. Os modos automáticos
-> (`MDCAP_NAVTEST`, `MDCAP_SHOTS`, `MDCAP_LANG`) não leem nem escrevem esse
-> arquivo — de propósito, para continuarem reproduzíveis.
+> **apague o arquivo correspondente** e ele volta de fábrica. Os modos
+> automáticos (`MDCAP_NAVTEST`, `MDCAP_SHOTS`, `MDCAP_LANG`) não leem nem
+> escrevem nenhum dos dois — de propósito, para continuarem reproduzíveis, e no
+> caso da calibração também porque o navtest passa pela tela de calibração e
+> gravaria uma a cada rodada.
 
 | | | | |
 |---|---|---|---|
@@ -2430,8 +2509,9 @@ estacionário, alarmes, e o **formato do arquivo**.
    equivalente em parte alguma: idioma, brilho, volume, intervalo e formato de
    data voltam ao padrão a cada reinício. É lacuna maior que este item e
    provavelmente merece frente própria.
-   → **Virou frente própria e foi feita em 14/08/2026** para estes cinco
-   ajustes; ver seção 6-sexies. Calibração e alarmes continuam abertos.
+   → **Virou frente própria e foi feita em 14/08/2026**, primeiro para estes
+   cinco ajustes e depois para a calibração; ver seção 6-sexies. Só os limites
+   de alarme continuam abertos.
 
 ### Recomendação: **A** — deveria funcionar, a implementação é que está incompleta
 
@@ -2555,7 +2635,7 @@ três faixas do dropdown, portanto, foram vistas na tela.
 
 ---
 
-## 6-sexies. Nada persiste ao reinício — configuração e calibração (14/08/2026)
+## 6-sexies. Persistência: configuração e calibração (14/08/2026)
 
 > **Investigação, não implementação.** Nenhum código foi alterado por ela. O
 > escopo é maior do que "o intervalo volta a 10 s", e a parte mais grave não é
@@ -2587,6 +2667,13 @@ perceber, porque a tela continua mostrando valores plausíveis.
 tela de Serviço volta a dizer **"nunca calibrado"** depois de qualquer
 reinício, independentemente do histórico. Esse campo é evidência de aptidão de
 uso, não enfeite.
+
+> ✅ **1 e 2 resolvidos em 14/08/2026 pelo `calStore.c`** — os fatores, a data,
+> as referências do cilindro e o registro pré-exame passaram a sobreviver ao
+> reinício, e um bloco recusado vira aviso na tela em vez de silêncio. O que
+> continua verdadeiro acima: **quem escreve os fatores é o driver do MAG4**,
+> que não existe, então hoje o que muda pela interface são só as referências do
+> cilindro.
 
 **3. 🟠 Limites de alarme.** `mdcap.settings.Alarms[11]` está dentro do
 `resetSettings()`. Limiar ajustado pelo serviço clínico se perde no boot. Hoje
@@ -2636,19 +2723,23 @@ riscos diferentes:
 
 ### Duas perguntas que não são de engenharia
 
-Antes de escrever qualquer linha:
+1. 🔴 **AINDA ABERTA — a calibração é regravável pelo operador ou só por
+   serviço autorizado?** Muda onde o dado mora e se precisa de proteção contra
+   escrita. **Não bloqueou a implementação**: a resposta muda a tela e o meio
+   físico, não o formato nem o `calStore.c`. Continua precisando de resposta
+   antes do hardware.
+2. ✅ **RESPONDIDA em 14/08/2026, e diferente para cada camada.** Conforto:
+   fábrica em silêncio — o que se perde é brilho e idioma. Calibração: fábrica
+   **e aviso na tela** ("perdido - recalibre"), porque voltar ao nominal sem
+   avisar é indistinguível de estar calibrado. Foi esta pergunta que separou os
+   dois stores; a resposta está no código dos dois.
 
-1. **A calibração é regravável pelo operador ou só por serviço autorizado?**
-   Muda onde o dado mora e se precisa de proteção contra escrita.
-2. **O que o aparelho deve fazer ao encontrar configuração corrompida no
-   boot?** Assumir fábrica em silêncio é o que ele faz hoje **por acidente** —
-   e provavelmente não é o que se quer por projeto. Num equipamento de medida,
-   voltar ao nominal sem avisar é indistinguível de estar calibrado.
+### O QUE FOI IMPLEMENTADO — 14/08/2026: conforto primeiro, calibração depois
 
-### O QUE FOI IMPLEMENTADO — 14/08/2026: só a camada de conforto
+Das três frentes, **duas**. Os limites de alarme continuam sem persistir e
+continuam travados no que está escrito acima.
 
-Das três frentes, **a terceira**. Calibração e limites de alarme continuam sem
-persistir, e continuam travadas no que está escrito acima.
+#### Primeira: a camada de conforto
 
 | Arquivo | Papel |
 |---|---|
@@ -2698,10 +2789,38 @@ recusado e a tela voltou a 10 s e 70% — os padrões de fábrica.
 
 navtest 323/323 código 0; 23/23 telas em pt, en e es.
 
-> **O que isto não resolve:** o item 2 das perguntas de produto continua aberto
-> para as **outras duas** frentes. Aqui, para conforto, a resposta adotada foi
-> "bloco inválido → fábrica, em silêncio" — defensável quando o que se perde é
-> brilho e idioma, e **não** transportável para calibração.
+> **O que isto não resolve:** aqui, para conforto, a resposta adotada ao item 2
+> foi "bloco inválido → fábrica, **em silêncio**" — defensável quando o que se
+> perde é brilho e idioma, e **não** transportável para calibração. Foi
+> justamente esse ponto que separou os dois stores.
+
+#### Segunda: a calibração
+
+| Arquivo | Papel |
+|---|---|
+| `App/calStore.h/.c` | Bloco versionado de 80 B: 12 fatores, data, referências do cilindro e o registro pré-exame |
+| `QtLvgl/calStore_sim.cpp` | Backend de arquivo — `calibration.bin`, **separado** do `settings.bin` |
+| `splash.c` | `calStoreLoad()` entre `calFactorsInit()` e `calCalibInit()` |
+| `calCalib.c` | Grava ao sair (referências) e **na hora** ao restaurar padrões |
+| `testFlow.c` | Grava no instante em que a verificação pré-exame termina |
+
+**Não é o `settingsStore` com outro nome.** As três diferenças — fator fora da
+faixa é dado válido e não corrupção; recusar não pode ser silencioso; grava no
+evento e não ao sair — estão no cabeçalho do `calStore.h` e no registro do dia,
+com o porquê de cada uma.
+
+Um guarda que os outros formatos não têm: **`factorCount` vai gravado**.
+`CAL_F_COUNT` cresce quando o hardware de fluxo entrar, e um bloco de 12
+fatores lido por um firmware de 15 teria CRC válido e significado trocado.
+
+> **A resposta ao item 2, para calibração, ficou registrada no código:** bloco
+> inválido → fábrica **e aviso na tela**, "perdido - recalibre". O estado de
+> fábrica já é a defesa — `calFactorsRestoreDefaults()` zera a data junto, e a
+> tela passa a dizer "nunca calibrado", que é verdade.
+>
+> **O item 1 continua aberto** — quem pode calibrar. Ele muda a **tela**, não
+> este arquivo: o meio de gravação é o mesmo nos dois casos, e foi por isso que
+> não bloqueou a implementação.
 
 ### Efeito colateral que já saiu do projeto
 
@@ -2834,8 +2953,9 @@ impressão em papel e o terceiro modo de teste.
 ```
 Core/Application/App/
   civilTime.c/h      aritmética de calendário; base do appNowEpoch()
-  crc32.c/h          CRC-32 compartilhado pelos dois formatos gravados
+  crc32.c/h          CRC-32 compartilhado pelos tres formatos gravados
   settingsStore.c/h  bloco de 24 B dos ajustes de conforto (14/08/2026)
+  calStore.c/h       bloco de 80 B da calibracao (14/08/2026)
   examStore.c/h      formato binário do exame + geração de CSV
   examFlow.c/h       máquina de estados (IDLE→SETUP→...→FINISHED)
   gui/
@@ -2849,14 +2969,19 @@ Core/Application/App/
 QtLvgl/
   examStore_sim.cpp     backend de armazenamento no disco do PC
   settingsStore_sim.cpp backend dos ajustes: settings.bin ao lado dos exames
+  calStore_sim.cpp      backend da calibracao: calibration.bin, arquivo separado
   sim_stubs.cpp         substitui powerManager e gera dados de demonstração
 ```
 
-Trocar `examBackend_t` e `settingsBackend_t` é tudo que separa o simulador do
-equipamento. Ambos seguem a mesma forma — dois ponteiros de função, instalados
-pelo `main` — e, **sem backend instalado, os dois simplesmente não fazem nada**
-em vez de falhar. É por isso que o firmware do MCU compila e roda hoje sem ter
-armazenamento nenhum.
+Trocar `examBackend_t`, `settingsBackend_t` e `calBackend_t` é tudo que separa
+o simulador do equipamento. Os três seguem a mesma forma — dois ponteiros de
+função, instalados pelo `main` — e, **sem backend instalado, simplesmente não
+fazem nada** em vez de falhar. É por isso que o firmware do MCU compila e roda
+hoje sem ter armazenamento nenhum.
+
+Três blocos e três arquivos, e não um só: cada um tem dono e consequência
+diferentes, e a regra de recusa é "recusa tudo em vez de aplicar metade". Num
+arquivo único, um brilho inválido derrubaria a calibração junto.
 
 ---
 

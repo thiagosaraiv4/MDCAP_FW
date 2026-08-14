@@ -271,6 +271,15 @@ static const strLang_t str[STR_COUNT] = {
     [STR_UPTIME]    = {"Tempo ligado", "Uptime", "Tiempo encendido"},
     [STR_LAST_CALIB] = {"Ultima calibracao", "Last calibration", "Ultima calibracion"},
     [STR_NO_RECORD] = {"sem registro", "no record", "sin registro"},
+    /* Distingue "aparelho novo" de "aparelho que tinha calibracao e perdeu".
+     * Os dois caem no mesmo estado — de fabrica, sem data — e so este texto
+     * separa um do outro para quem esta na frente da tela de servico. */
+    /* Curto porque divide a linha com o rotulo "ultima calibracao", que ja diz
+     * do que se trata — a versao com "registro" na frente encostava no rotulo
+     * em espanhol, onde "Ultima calibracion" e um caractere mais longa. */
+    [STR_CAL_RECORD_LOST] = {"perdido - recalibre",
+                             "lost - recalibrate",
+                             "perdido - recalibre"},
     [STR_MAINT]     = {"Manutencao", "Maintenance", "Mantenimiento"},
     [STR_ALARM_AUDIBLE_Q] = {"Confirme que o alarme e audivel.",
                              "Confirm the alarm is audible.",

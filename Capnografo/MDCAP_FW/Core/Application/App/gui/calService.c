@@ -28,6 +28,7 @@
 #include "sensors.h"
 #include "audio.h"
 #include "testFlow.h"
+#include "calStore.h"
 #include "i18n.h"
 #include "calLicenses.h"
 
@@ -207,6 +208,12 @@ static void confirmResetEvent(lv_event_t * e)
     /* Persiste os padroes na hora: sem isto, restaurar fabrica e reiniciar
      * traria de volta o que o operador acabou de mandar apagar. */
     settingsStoreSaveIfChanged();
+
+    /* NAO apaga a calibracao, e isto e deliberado. O aviso desta tela fala em
+     * ajustes e limiares de alarme; quem confirma aqui nao esta pedindo para
+     * descalibrar o aparelho, e apagar a calibracao junto seria destruir, sem
+     * dizer, a unica coisa que so um tecnico com cilindro de gas refaz. Quem
+     * quiser descalibrar tem o botao proprio, na tela de fatores. */
     lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -261,7 +268,15 @@ static void refresh(lv_timer_t * t)
                           (unsigned)(up_s / 3600), (unsigned)((up_s / 60) % 60));
 
     uint32_t cal = calibrationLastEpoch();
-    if(cal == 0) {
+    if(cal == 0 && calStoreLastResult() == CAL_STORE_REJECTED) {
+        /* Sem data porque o bloco gravado foi recusado, e nao porque o
+         * aparelho e novo. Os dois casos sao indistinguiveis pelo estado — os
+         * dois estao de fabrica — e sao conversas opostas: um pede a primeira
+         * calibracao, o outro avisa que uma calibracao existente se perdeu. */
+        lv_label_set_text(lb_calib, TXT(STR_CAL_RECORD_LOST));
+        lv_obj_set_style_text_color(lb_calib, COL_WARN, 0);
+    }
+    else if(cal == 0) {
         lv_label_set_text(lb_calib, TXT(STR_NO_RECORD));
         lv_obj_set_style_text_color(lb_calib, COL_TEXT_TER, 0);
     }
@@ -316,7 +331,12 @@ void calServiceInit(void)
     lv_obj_t * v;
     v = row(pId, 34, &lb_rFw);
     lv_label_set_text(v, MDCAP_FW_VERSION);
-    v = row(pId, 66, NULL);
+    /* Rotulo local e nao estatico como os vizinhos: "LVGL" e nome de produto,
+     * nao traduz, entao nao precisa sobreviver a troca de idioma — mesma
+     * convencao dos fatores tecnicos ("O2 Gain") em calibration.c. */
+    lv_obj_t * lbLvgl;
+    v = row(pId, 66, &lbLvgl);
+    lv_label_set_text(lbLvgl, "LVGL");
     lv_label_set_text_fmt(v, "%d.%d.%d", LVGL_VERSION_MAJOR,
                           LVGL_VERSION_MINOR, LVGL_VERSION_PATCH);
     lb_uptime = row(pId, 98, &lb_rUp);

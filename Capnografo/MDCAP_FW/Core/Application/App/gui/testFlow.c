@@ -13,6 +13,7 @@
 #include "examFlow.h"
 #include "calHome.h"
 #include "calPatients.h"
+#include "calStore.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -593,11 +594,18 @@ static lv_timer_t * calRunTimer;
 static uint8_t calStep;
 
 /* Quando a ultima calibracao terminou e se passou. Guardado aqui, onde o
- * resultado e conhecido, e lido pela tela de servico. Zero = nunca calibrou
- * desde que ligou — sem memoria nao volatil nao ha como distinguir de "nunca
- * calibrou", e dizer "nunca" seria mais errado que dizer "nao ha registro". */
+ * resultado e conhecido, e lido pela tela de servico. Zero = nunca calibrou.
+ *
+ * Desde 14/08/2026 o calStore.c restaura estes dois no arranque, entao zero
+ * voltou a significar "nunca calibrou" de verdade, e nao "nao lembro desde que
+ * liguei". A tela de Servico continua dizendo "sem registro" porque, num
+ * aparelho novo, e isso mesmo — e o caso do bloco corrompido, que tambem cai
+ * em zero, ela distingue por calStoreLastResult(). */
 static uint32_t calLastEpoch;
 static bool     calLastPassed;
+
+/** Desfecho desta corrida ja carimbado? Zerado a cada entrada na tela. */
+static bool     calOutcomeRecorded;
 
 static lv_obj_t * lb_overall;
 static lv_obj_t * lb_start;
@@ -698,10 +706,19 @@ static void refreshCalibration(void)
      * numero que parece valido e nao e. */
     /* Registra o desfecho no instante em que ele fica conhecido, e nao quando
      * o operador aperta "Iniciar teste": calibracao que passou e depois foi
-     * abandonada continua tendo acontecido. */
-    if(ready || fail) {
+     * abandonada continua tendo acontecido.
+     *
+     * UMA VEZ POR CORRIDA, e nao a cada refresh. Esta funcao tambem roda na
+     * troca de idioma e ao redesenhar a tela, e sem a trava o carimbo de hora
+     * avancava sem que calibracao nenhuma tivesse acontecido — o registro
+     * passaria a dizer "calibrado agora" sobre um resultado de meia hora atras.
+     * Passou a importar mais desde que o desfecho e gravado em disco: sem isto
+     * cada redesenho viraria uma escrita. */
+    if((ready || fail) && !calOutcomeRecorded) {
+        calOutcomeRecorded = true;
         calLastEpoch  = (uint32_t)time(NULL);
         calLastPassed = ready;
+        calStoreSaveIfChanged();
     }
 
     if(ready) {
@@ -817,6 +834,16 @@ void patientSetFieldsForTest(const char * name, const char * dob,
 uint32_t calibrationLastEpoch(void)  { return calLastEpoch; }
 bool     calibrationLastPassed(void) { return calLastPassed; }
 
+void calibrationSetLastRecord(uint32_t epoch, bool passed)
+{
+    calLastEpoch  = epoch;
+    calLastPassed = passed;
+
+    /* NAO mexe em calOutcomeRecorded: ele e da corrida em andamento, e nao ha
+     * corrida em andamento no arranque. Restaurar o registro do disco nao pode
+     * impedir que a proxima calibracao carimbe o desfecho dela. */
+}
+
 uint8_t calibrationDebugStep(void)
 {
     return calStep;
@@ -828,6 +855,7 @@ void loadCalibrationScreen(void)
      * deixaria passar um teste com sensor que ja nao esta conectado. */
     for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
     calStep = 0;
+    calOutcomeRecorded = false;
     lv_timer_reset(calRunTimer);
     lv_timer_resume(calRunTimer);
 

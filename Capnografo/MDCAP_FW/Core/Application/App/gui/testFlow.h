@@ -62,6 +62,10 @@ void patientSetFieldsForTest(const char * name, const char * dob,
 uint32_t calibrationLastEpoch(void);
 bool     calibrationLastPassed(void);
 
+/** Restaura o registro lido do disco. So o calStore.c chama isto, no arranque;
+ *  durante o uso quem carimba e a propria corrida de calibracao. */
+void calibrationSetLastRecord(uint32_t epoch, bool passed);
+
 /** Atualiza o estado de um sensor e reavalia a liberacao do botao. */
 void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st);
 

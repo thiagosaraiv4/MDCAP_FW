@@ -12,6 +12,7 @@
 #include "splash.h"
 #include "app.h"
 #include "settingsStore.h"
+#include "calStore.h"
 #include "i18n.h"
 #include "calorimeter.h"
 #include "testFlow.h"
@@ -341,7 +342,11 @@ void SplashTask(lv_timer_t * timer)
     case CAL_SERVICE_INIT:      calServiceInit();   break;
     /* Os fatores antes da tela: calCalibInit() ja desenha os valores, e
      * desenhar antes de calFactorsInit() mostraria zeros. */
+    /* calStoreLoad() DEPOIS de calFactorsInit(), que poe os padroes, e antes
+     * de calCalibInit(), que desenha: entre os dois e o unico ponto em que
+     * carregar do disco nao precisa redesenhar nada. */
     case CAL_CALIB_INIT:        calFactorsInit();
+                                calStoreLoad();
                                 calCalibInit();     break;
     case CAL_LICENSES_INIT:     calLicensesInit();  break;
     case CAL_RESULTS_INIT:      calResultsInit();   break;

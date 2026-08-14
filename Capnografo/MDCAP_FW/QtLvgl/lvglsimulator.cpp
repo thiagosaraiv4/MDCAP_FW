@@ -57,6 +57,7 @@ extern void simulateSensorsStart();
 extern void simulateExamRecording(const char * csvPath);
 extern void examStoreInstallSimBackend();
 extern void settingsStoreInstallSimBackend();
+extern void calStoreInstallSimBackend();
 extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 
@@ -2141,18 +2142,24 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     lv_indev_set_type(indev_keypad, LV_INDEV_TYPE_ENCODER);
     lv_indev_set_read_cb(indev_keypad, keypad_read);
 
-    /* Persistencia dos ajustes de conforto — ANTES de main_app(), porque o
-     * SplashInit chama settingsStoreLoad() ali dentro.
+    /* Persistencia — ANTES de main_app(), porque o SplashInit chama
+     * settingsStoreLoad() e calStoreLoad() ali dentro.
      *
      * NAO instalada nos modos automaticos: navtest e captura precisam partir
      * sempre do mesmo estado, e carregar o que o desenvolvedor deixou na
      * sessao anterior tornaria os dois irreproduziveis. MDCAP_LANG tambem
      * desliga, senao o idioma gravado disputaria com o pedido na linha de
-     * comando. */
+     * comando.
+     *
+     * A calibracao sai junto pelo mesmo motivo, e por mais um: o navtest passa
+     * pela tela de calibracao, que carimba o desfecho ao terminar. Com backend
+     * instalado, cada rodada do navtest gravaria uma calibracao no disco do
+     * desenvolvedor. */
     if(qgetenv("MDCAP_NAVTEST").isEmpty() &&
        qgetenv("MDCAP_SHOTS").isEmpty() &&
        qgetenv("MDCAP_LANG").isEmpty()) {
         settingsStoreInstallSimBackend();
+        calStoreInstallSimBackend();
     }
 
     main_app();

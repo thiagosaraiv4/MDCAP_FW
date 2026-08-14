@@ -30,10 +30,16 @@
  * projeto tem como preencher. Quem os escrever e o driver, por
  * calFactorsSet(); esta camada so guarda, confere faixa e diz PASS/FAIL.
  *
- * SEM MEMORIA NAO VOLATIL: os valores voltam ao padrao a cada arranque. E por
- * isso que a tela mostra "nunca calibrado" enquanto ninguem chamar
- * calFactorsMarkDone() — dizer "calibrado" sobre valores de fabrica seria a
- * pior mentira que uma tela de servico pode contar.
+ * A MEMORIA NAO VOLATIL ENTROU EM 14/08/2026, e mora no calStore.c — este
+ * arquivo continua sem saber que ela existe. O que mudou: os valores param de
+ * voltar ao padrao a cada arranque QUANDO ha backend instalado. Sem backend —
+ * o MCU hoje — o comportamento e exatamente o de antes.
+ *
+ * O que NAO mudou, e continua sendo a regra desta camada: a tela mostra "nunca
+ * calibrado" enquanto ninguem chamar calFactorsMarkDone(). Dizer "calibrado"
+ * sobre valores de fabrica seria a pior mentira que uma tela de servico pode
+ * contar, e um bloco recusado na leitura cai justamente aqui — de fabrica, sem
+ * data, dizendo a verdade.
  */
 
 #ifndef APPLICATION_APP_CALIBRATION_H_
@@ -107,12 +113,21 @@ uint32_t calFactorsOutOfRangeCount(void);
 uint32_t calFactorsLastEpoch(void);
 
 /** Marca calibracao concluida agora. Chamada pelo driver ao terminar o
- *  procedimento, nao pela tela. */
+ *  procedimento, nao pela tela.
+ *
+ *  CONTRATO: quem chama isto deve chamar calStoreSaveIfChanged() em seguida.
+ *  Esta camada nao grava sozinha de proposito — o calStore depende dela, e a
+ *  dependencia inversa fecharia um ciclo. Sem a gravacao, a calibracao vale
+ *  ate o proximo reinicio e some sem aviso. */
 void calFactorsMarkDone(uint32_t epoch);
 
 /** Volta tudo ao padrao de fabrica e APAGA a data — restaurar padroes nao
  *  calibra nada, e deixar a data anterior faria a tela dizer que o aparelho
- *  foi calibrado com valores que ninguem mediu. */
+ *  foi calibrado com valores que ninguem mediu.
+ *
+ *  Mesmo contrato do markDone, e aqui ele e mais urgente: sem gravar, o
+ *  aparelho volta do reinicio com a calibracao que o operador acabou de
+ *  descartar. */
 void calFactorsRestoreDefaults(void);
 
 /* ----- referencias do cilindro de gas -----

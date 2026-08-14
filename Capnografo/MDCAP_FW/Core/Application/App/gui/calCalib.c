@@ -19,6 +19,7 @@
 #include "guiNav.h"
 #include "calSettings.h"
 #include "calibration.h"
+#include "calStore.h"
 #include "i18n.h"
 
 #include <time.h>
@@ -200,6 +201,12 @@ static void refreshHeader(void)
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+
+    /* As referencias do cilindro sao digitadas aqui e sao a unica coisa desta
+     * tela que o operador altera hoje. Gravar na saida, como os ajustes de
+     * conforto, e nao a cada toque nas setas. */
+    calStoreSaveIfChanged();
+
     if(guiCanGoBack()) guiBack();
     else               loadCalSettingsScreen();
 }
@@ -224,6 +231,13 @@ static void defaultsEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     calFactorsRestoreDefaults();
+
+    /* Grava JA, e nao ao sair da tela. Restaurar padroes apaga a calibracao;
+     * se faltar energia antes da saida, o aparelho volta com a calibracao
+     * antiga em disco e a tela dizendo que ela vale — que e o unico desfecho
+     * pior que perder a calibracao. */
+    calStoreSaveIfChanged();
+
     refreshRows();
     refreshHeader();
 }

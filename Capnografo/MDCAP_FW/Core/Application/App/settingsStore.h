@@ -10,8 +10,9 @@
  * separados por decisao de 14/08/2026 porque tem donos, meios e travas
  * diferentes (ver 6-sexies no ESTADO_DO_PROJETO.md):
  *
- *   - calibracao precisa de meio que sobreviva a troca da bateria de celula,
- *     e depende de decidir se e regravavel pelo operador ou so por servico;
+ *   - calibracao ganhou store proprio no mesmo dia, o calStore.h, e nao e um
+ *     settingsStore com outro nome: recusa, validacao e momento de gravar sao
+ *     diferentes, pelas razoes que aquele arquivo explica;
  *   - limites de alarme dependem da planilha de ERU, que nunca chegou;
  *   - conforto nao trava em nada, e e o que este arquivo resolve.
  *

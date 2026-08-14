@@ -12,13 +12,19 @@
 
 #include <time.h>
 
-/** Intervalo entre amostras gravadas. Os calorimetros de referencia usam 30 s;
- *  10 s da mais resolucao na tendencia sem inchar o arquivo (8 KB por hora). */
-#define SAMPLE_INTERVAL_MS 10000
+/** Intervalo usado quando o ajuste esta zerado ou fora de faixa.
+ *
+ *  Nao e mais O intervalo: desde 14/08/2026 quem manda e
+ *  mdcap.settings.general.sampleIntervalS (10/30/60 s). Isto e so o piso de
+ *  seguranca — gravar a cada 0 ms travaria o laco, e um exame sem intervalo
+ *  declarado seria ilegivel. */
+#define SAMPLE_INTERVAL_FALLBACK_MS 10000u
 
 static examState_t state = EXAM_IDLE;
 static uint32_t    elapsedMs;
 static uint32_t    sinceSampleMs;
+/** Intervalo DESTE exame, congelado no inicio. Ver examFlowSampleIntervalMs. */
+static uint32_t    intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
 static bool        markerPending;
 static uint16_t    markerCount;
 static uint32_t    lastExamId;
@@ -45,6 +51,21 @@ uint32_t examFlowLastExamId(void)
 uint32_t examFlowElapsedSec(void)
 {
     return elapsedMs / 1000u;
+}
+
+uint32_t examFlowSampleIntervalMs(void)
+{
+    /* Gravando, vale o intervalo CONGELADO: e o que esta escrito no cabecalho,
+     * e a tendencia da tela tem de andar no mesmo passo — senao a curva e as
+     * linhas do CSV passam a falar de instantes diferentes, que e a divergencia
+     * que este projeto ja pagou caro para eliminar.
+     *
+     * Fora da gravacao vale o ajuste corrente, para o operador ver na tendencia
+     * a resolucao que acabou de escolher, antes de comecar. */
+    if(state == EXAM_RECORDING) return intervalMs;
+
+    uint32_t s = (uint32_t)mdcap.settings.general.sampleIntervalS * 1000u;
+    return s ? s : SAMPLE_INTERVAL_FALLBACK_MS;
 }
 
 void examFlowStartSetup(void)
@@ -104,7 +125,18 @@ bool examFlowStartRecording(void)
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
 
-    if(!examStoreBegin((uint32_t)time(NULL), SAMPLE_INTERVAL_MS)) {
+    /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
+     *
+     * O cabecalho declara um intervalo e o arquivo e indexado por
+     * multiplicacao; se o ajuste valesse em tempo real, mudar o dropdown no
+     * meio de um exame faria as amostras seguintes nascerem noutra cadencia
+     * que a declarada, e o exame passaria a mentir sobre si mesmo. Por isto
+     * mexer no dropdown durante a gravacao nao altera o exame em andamento —
+     * vale para o proximo. */
+    intervalMs = (uint32_t)mdcap.settings.general.sampleIntervalS * 1000u;
+    if(intervalMs == 0u) intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
+
+    if(!examStoreBegin((uint32_t)time(NULL), intervalMs)) {
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
         return false;
     }
@@ -114,7 +146,7 @@ bool examFlowStartRecording(void)
 
     state = EXAM_RECORDING;
     elapsedMs = 0;
-    sinceSampleMs = SAMPLE_INTERVAL_MS;  /* grava a primeira amostra de imediato */
+    sinceSampleMs = intervalMs;  /* grava a primeira amostra de imediato */
     return true;
 }
 
@@ -167,8 +199,8 @@ void examFlowTick(uint32_t dtMs)
     elapsedMs     += dtMs;
     sinceSampleMs += dtMs;
 
-    if(sinceSampleMs < SAMPLE_INTERVAL_MS) return;
-    sinceSampleMs -= SAMPLE_INTERVAL_MS;
+    if(sinceSampleMs < intervalMs) return;
+    sinceSampleMs -= intervalMs;
 
     examSample_t s;
     s.t_s      = elapsedMs / 1000u;

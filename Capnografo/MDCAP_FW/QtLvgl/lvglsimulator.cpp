@@ -1299,23 +1299,31 @@ static void runNavTest()
         mdcap.sensorData.VO2  = 111.0f;
         mdcap.sensorData.FiO2 = 33.0f;
 
-        int ticks = 0;
-        while(VO2_NOW != 111 && ticks < 25) { calorimeterTaskForTest(); ticks++; }
-        navCheck("tendencia anda dentro de 10 s (20 ticks)",
-                 VO2_NOW == 111 && ticks <= 20);
+        /* Os numeros vem do intervalo CORRENTE, e nao de 10 s escritos aqui.
+         * Antes eram 20 e 19 fixos: com o intervalo configuravel desde
+         * 14/08/2026, um teste assim segue verde no padrao e deixa de
+         * significar qualquer coisa se o padrao mudar. O 500 e o CAL_TASK_MS,
+         * periodo de calorimeterTaskForTest(). */
+        const int passoTicks = (int)(examFlowSampleIntervalMs() / 500u);
 
-        /* Da borda, 19 ticks (9,5 s) nao podem empilhar o valor novo. */
+        int ticks = 0;
+        while(VO2_NOW != 111 && ticks < passoTicks + 5) { calorimeterTaskForTest(); ticks++; }
+        navCheck(qPrintable(QString("tendencia anda dentro de um passo (%1 ticks)")
+                            .arg(passoTicks)),
+                 VO2_NOW == 111 && ticks <= passoTicks);
+
+        /* Da borda, um tick a menos que o passo nao pode empilhar o novo. */
         mdcap.sensorData.VO2  = 222.0f;
         mdcap.sensorData.FiO2 = 44.0f;
-        for(int i = 0; i < 19; i++) calorimeterTaskForTest();
-        navCheck("tendencia nao anda antes de 10 s", VO2_NOW == 111);
-        navCheck("FiO2 nao anda antes de 10 s",      FIO2_NOW == 33);
+        for(int i = 0; i < passoTicks - 1; i++) calorimeterTaskForTest();
+        navCheck("tendencia nao anda antes de fechar o passo", VO2_NOW == 111);
+        navCheck("FiO2 nao anda antes de fechar o passo",      FIO2_NOW == 33);
 
         /* O vigesimo fecha os 10 s e empilha as duas JUNTAS: pontos de
          * instantes diferentes na mesma coluna invalidariam comparar um
          * grafico com o outro na vertical. */
         calorimeterTaskForTest();
-        navCheck("tendencia anda ao completar 10 s", VO2_NOW == 222);
+        navCheck("tendencia anda ao completar o passo", VO2_NOW == 222);
         navCheck("FiO2 anda no mesmo passo",         FIO2_NOW == 44);
         #undef VO2_NOW
         #undef FIO2_NOW
@@ -1621,10 +1629,12 @@ static void runNavTest()
         navCheck("e com o intervalo do cabecalho",
                  examResultsIntervalSec() == 10);
 
-        /* Melhores 5 minutos = 30 amostras a 10 s. */
+        /* Melhores 5 minutos = 300 s divididos pelo intervalo DO EXAME, e nao
+         * 30 amostras escritas a mao: a 30 s seriam 10. */
+        const uint32_t naJanela = 300u / examResultsIntervalSec();
         navCheck("acha os melhores 5 minutos", examResultsBestWindow(5));
-        navCheck("a janela tem 30 amostras",
-                 examResultsWindowEnd() - examResultsWindowStart() + 1 == 30);
+        navCheck(qPrintable(QString("a janela tem %1 amostras").arg(naJanela)),
+                 examResultsWindowEnd() - examResultsWindowStart() + 1 == naJanela);
 
         /* Media de sinal constante e o proprio valor, e o CV e zero. Prova que
          * a conta esta certa antes de confiar na busca. */

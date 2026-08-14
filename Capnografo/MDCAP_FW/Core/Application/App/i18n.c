@@ -222,12 +222,16 @@ static const strLang_t str[STR_COUNT] = {
     [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},
     [STR_SAMPLE_INTERVAL] = {"Intervalo entre amostras", "Sample interval",
                              "Intervalo entre muestras"},
+    /* 16 KB e nao 8: uma hora a 10 s sao 360 amostras de 44 B mais o
+     * cabecalho de 104 = 15.944 B. O numero antigo era o de MEIA hora, e numa
+     * legenda que existe para a escolha ser informada isso e o defeito
+     * inteiro. Conferido contra arquivo em disco. */
     [STR_SAMPLE_HINT] = {"Define a resolucao da tendencia e o tamanho do exame.\n"
-                         "A 10 s, uma hora ocupa cerca de 8 KB.",
+                         "A 10 s, uma hora ocupa cerca de 16 KB.",
                          "Sets trend resolution and exam size.\n"
-                         "At 10 s, one hour takes about 8 KB.",
+                         "At 10 s, one hour takes about 16 KB.",
                          "Define la resolucion de la tendencia y el tamano del examen.\n"
-                         "A 10 s, una hora ocupa unos 8 KB."},
+                         "A 10 s, una hora ocupa unos 16 KB."},
     [STR_AVG_INTERVAL] = {"Intervalo de media", "Averaging interval",
                           "Intervalo de promedio"},
     [STR_BRIGHTNESS] = {"Brilho", "Brightness", "Brillo"},

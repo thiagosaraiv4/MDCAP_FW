@@ -79,6 +79,17 @@ void examFlowTick(uint32_t dtMs);
 /** Segundos decorridos do exame, para o cabecalho da tela. */
 uint32_t examFlowElapsedSec(void);
 
+/**
+ * Intervalo de gravacao em milissegundos.
+ *
+ * Gravando, devolve o intervalo CONGELADO no inicio do exame — o mesmo que
+ * esta no cabecalho. Fora da gravacao, devolve o ajuste corrente.
+ *
+ * Existe para a tendencia da tela andar no mesmo passo do arquivo. Quem
+ * desenhar cadencia por conta propria recria a divergencia entre tela e CSV.
+ */
+uint32_t examFlowSampleIntervalMs(void);
+
 /** Id do ultimo exame gravado com sucesso, 0 se nenhum nesta sessao. */
 uint32_t examFlowLastExamId(void);
 

@@ -198,18 +198,13 @@ apaga exatamente um; `✓` fecha o teclado.
 
 **Registrados e não corrigidos:**
 
-* 🟠 **Intervalo entre amostras: decidido, não implementado.** Hoje o
-  dropdown grava 10/30/60 s, o `examFlow.c` grava com 10 s fixo, e o painel de
-  Info exibe o ajuste — então escolher 30 s faz o painel dizer uma coisa e o
-  arquivo outra. **Decisão provisória de produto de 14/08/2026:** é
-  configuração válida do exame, congelada no início; mudar o dropdown durante
-  um exame não altera o exame em andamento. Ver seção 4 e, para a análise
-  completa, a **seção 6-quinquies** — cadeia de dependências, as cinco
-  dependências reais de 10 s, impacto ponto a ponto, compatibilidade e matriz
-  de 18 testes. **Não mexer sem ler aquela seção:** a tendência da tela tem de
-  acompanhar, ou tela e CSV passam a discordar.
-  - **Já feito, e é pré-requisito:** a duração da lista sai do
-    `sampleIntervalMs` do cabeçalho (`43b7f74`), e não mais de 10 s suposto.
+* ✅ **Intervalo entre amostras: implementado em 14/08/2026.** O dropdown
+  10/30/60 s vale de ponta a ponta — gravação, cabeçalho, tendência da tela,
+  janela do gráfico e painel de Info. O intervalo é **congelado no início do
+  exame**: mexer no dropdown durante a gravação vale para o próximo, não para o
+  que está correndo. Verificado por uso a 30 s; ver "O QUE FOI IMPLEMENTADO" na
+  seção 6-quinquies. **O exame completo só foi percorrido a dedo a 30 s**; a
+  60 s foi verificada a janela do gráfico, não um exame inteiro.
 * 🔴 **`averageIntervalMin` (1/5/10 min) é uma segunda configuração
   morta**, na mesma tela: gravada pelo dropdown e lida por ninguém — a janela
   está fixa em `examResultsBestWindow(5)` nos três pontos de chamada.
@@ -2254,10 +2249,11 @@ em campo.
 > foi alterado por ela. A conclusão é que o dropdown **deveria funcionar**, e o
 > custo é bem menor do que parecia.
 >
-> ✅ **As decisões de produto foram tomadas em 14/08/2026** — ver "DECISÃO
-> PROVISÓRIA DE PRODUTO", mais abaixo. O intervalo é configuração válida e fica
-> congelado no início do exame; persistência e `averageIntervalMin` saíram do
-> escopo e viraram pendências próprias. **A implementação ainda não começou.**
+> ✅ **Decidido E IMPLEMENTADO em 14/08/2026.** O intervalo é configuração
+> válida do exame, congelado no início; a tendência da tela segue o mesmo passo
+> e a janela do gráfico passou a ser calculada. Persistência e
+> `averageIntervalMin` saíram do escopo e são pendências próprias — ver "DECISÃO
+> PROVISÓRIA DE PRODUTO" e "O QUE FOI IMPLEMENTADO", abaixo.
 
 ### O que acontece hoje
 
@@ -2437,6 +2433,44 @@ não tinha como decidir.
 > `DEFAULT_SAMPLE_INTERVAL_S`), e se 30 s deveria passar a ser, dado que o
 > commit que criou o dropdown registra que "os calorímetros de referência usam
 > 30 s". É escolha clínica, não de engenharia.
+
+### O QUE FOI IMPLEMENTADO — 14/08/2026
+
+Os cinco pontos de 10 s que a análise listou, mais a legenda de espaço.
+
+| Onde | O que mudou |
+|---|---|
+| `examFlow.c` | `SAMPLE_INTERVAL_MS` virou `SAMPLE_INTERVAL_FALLBACK_MS` (só piso de segurança). O intervalo é lido do ajuste e **congelado** em `examFlowStartRecording`, e usado no cabeçalho, na primeira amostra e no laço |
+| `examFlow.h/.c` | `examFlowSampleIntervalMs()` — gravando devolve o congelado, fora da gravação devolve o ajuste corrente |
+| `calorimeter.c` | A tendência anda pelo passo do exame, não por constante. Se o passo muda, a janela é **limpa** antes de andar — sem isso a curva misturaria pontos de 10 s com pontos de 30 s no mesmo eixo |
+| `calorimeter.c` | Legenda da janela calculada (`TREND_POINTS × passo`), em vez do literal "10 min" |
+| `calCharts.c` | Mesma legenda calculada na tela de gráficos ampliados |
+| `calorimeter.c` | Painel de Info passa a mostrar o intervalo **do exame**, não o do ajuste |
+| `i18n.c` | Legenda de espaço corrigida: 16 KB por hora a 10 s, não 8 |
+| `lvglsimulator.cpp` | As quatro asserções do navtest passaram a **derivar** do intervalo em vez de fixar 20 ticks e 30 amostras |
+
+**Não foi tocado**, como a análise previa: CSV, `examResults`, `calResults`,
+`examList`, estado estacionário, alarmes e o formato do arquivo.
+
+### Verificado por uso, a 30 s
+
+Não só compilação. Com o ajuste em 30 s, no simulador:
+
+* a janela do gráfico passou sozinha para **"30 min"** (60 pontos × 30 s);
+* o painel de Info mostrou **"Intervalo 30 s"**;
+* a tela de resultado mostrou **"00:00 - 01:30 (4 amostras)"** — a 10 s, quatro
+  amostras dariam 00:00-00:30;
+* a lista mostrou **"2 min"** (4 × 30 s), e não "40 s";
+* o CSV exportado traz `Intervalo (s);30` e a coluna Tempo em **0, 30, 60, 90**.
+
+navtest 323/323 código 0; 23/23 telas nos três idiomas, código 0 em cada.
+
+**A 60 s**, conferi a janela do gráfico: **"60 min"** (60 pontos × 60 s). As
+três faixas do dropdown, portanto, foram vistas na tela.
+
+> **O que isto ainda não prova:** o exame completo — gravar, finalizar,
+> exportar — só foi percorrido a dedo **a 30 s**. A 60 s verifiquei o rótulo da
+> janela, não um exame inteiro. E nada disto é hardware.
 
 ### Matriz de testes proposta
 

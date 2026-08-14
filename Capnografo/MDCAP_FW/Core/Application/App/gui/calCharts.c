@@ -18,6 +18,7 @@
  */
 
 #include "app.h"
+#include "examFlow.h"
 #include "calCharts.h"
 
 #include "mdiTheme.h"
@@ -46,6 +47,7 @@ static bigChart_t energy;  /* kcal acumulados */
 static lv_obj_t * sc_energy;     /* escala da energia: o topo muda com o exame */
 static lv_obj_t * lb_energyNow;  /* o total em texto, que e o numero que se usa */
 static lv_obj_t * lb_fio2Limit;
+static lv_obj_t * lb_window;   /**< Janela do grafico de gases, em minutos. */
 static lv_obj_t * lb_energyLeg;
 static lv_obj_t * lb_kcalDayLeg;
 static int32_t    energyTop;     /* topo corrente do eixo, para nao redesenhar a toa */
@@ -296,8 +298,13 @@ void calChartsInit(void)
      * Durante um tempo este rotulo dizia "10 min" enquanto a cadencia era de um
      * ponto por tick de 500 ms — 30 s, vinte vezes menos. Foi a cadencia que
      * mudou para casar com o rotulo, e nao o contrario: 30 s nao comportam os
-     * 5 min do criterio de estado estacionario. */
-    legend(t0, "10 min", COL_TEXT_TER, SCALE_W2 + 200);
+     * 5 min do criterio de estado estacionario.
+     *
+     * 14/08/2026: com o intervalo configuravel, a janela deixou de ser sempre
+     * 10 min — sao TREND_POINTS vezes o passo do exame. O rotulo passou a ser
+     * calculado, aqui e na tela de monitoracao, pela mesma razao de sempre:
+     * rotulo fixo sobre cadencia variavel volta a errar o eixo do tempo. */
+    lb_window = legend(t0, "", COL_TEXT_TER, SCALE_W2 + 200);
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
@@ -379,6 +386,12 @@ void calChartsTranslateWidgets(void)
     tileTitle[CAL_CHART_METAB]  = tRQ;
     tileTitle[CAL_CHART_FIO2]   = "FiO2";
     tileTitle[CAL_CHART_ENERGY] = tEnergy;
+
+    /* Mesma janela da tela de monitoracao: pontos vezes o passo do exame. */
+    lv_label_set_text_fmt(lb_window, "%u %s",
+                          (unsigned)((calorimeterTrendPoints() *
+                                      examFlowSampleIntervalMs()) / 60000u),
+                          TXT(STR_MIN_SHORT));
 
     lv_label_set_text_fmt(lb_fio2Limit, "60%% - %s", TXT(STR_FIO2_LIMIT));
     lv_label_set_text(lb_energyLeg, "kcal");   /* unidade, igual em todo idioma */

@@ -67,8 +67,15 @@
  * Empilha o valor instantaneo daquele instante, e nao a media dos 20 ticks.
  * Media na tela com instantaneo no arquivo faria a tela e o CSV discordarem,
  * que e exatamente o que este projeto ja pagou caro para evitar. Se um dia se
- * quiser media, tem de mudar nos DOIS lugares junto. */
-#define TREND_STEP_MS 10000u
+ * quiser media, tem de mudar nos DOIS lugares junto.
+ *
+ * ATUALIZADO EM 14/08/2026: o passo deixou de ser constante e passa a seguir
+ * examFlowSampleIntervalMs(), justamente para continuar valendo o de cima com
+ * o intervalo configuravel. O valor abaixo e so o ponto de partida, antes do
+ * primeiro tick reavaliar. A JANELA, portanto, tambem varia: TREND_POINTS
+ * pontos vezes o passo — 10 min a 10 s, 30 min a 30 s —, e por isso o rotulo
+ * dela e calculado e nao escrito. */
+#define TREND_STEP_DEFAULT_MS 10000u
 
 /* Passo inicial da serie de energia acumulada.
  *
@@ -192,6 +199,10 @@ static float varHistVCO2[VAR_WINDOW];
  * silenciosamente no meio da janela. */
 static uint16_t varIdx;
 static uint32_t trendSinceMs;
+/** Passo com que a tendencia esta andando agora. Espelha o intervalo do exame;
+ *  ver o bloco em calorimeterTask que o reavalia. */
+static uint32_t trendStepMs = TREND_STEP_DEFAULT_MS;
+static lv_obj_t * lb_trendWindow;   /**< Rotulo "N min" da janela do grafico. */
 
 /* Series proprias, fora dos lv_chart da tela pequena.
  *
@@ -210,6 +221,8 @@ static float lastCvVO2, lastCvVCO2;
 static bool  signalOk = true;
 
 static void calorimeterTask(lv_timer_t * timer);
+static void calorimeterResetTrends(void);
+static void refreshTrendLegend(void);
 static bool valuesPlausible(void);
 
 /* ---------------------------------------------------------------------------
@@ -391,7 +404,10 @@ static void infoRefresh(void)
                      TXT(STR_INFO_ELAPSED),
                      (unsigned)(el / 60), (unsigned)(el % 60),
                      TXT(STR_INFO_INTERVAL),
-                     (unsigned)mdcap.settings.general.sampleIntervalS,
+                     /* Do EXAME, e nao do ajuste. Enquanto grava, o ajuste pode
+                      * ja ter sido mudado para o proximo exame — mostrar ele
+                      * aqui faria o painel descrever um exame que nao e este. */
+                     (unsigned)(examFlowSampleIntervalMs() / 1000u),
                      TXT(STR_INFO_MARKERS),
                      (unsigned)examFlowMarkerCount());
 
@@ -750,7 +766,10 @@ void calorimeterInit(void)
     chartLegend(chartTop, "mL/min",   COL_TEXT_TER, 104);
     /* A janela aparece so no grafico de cima: os dois compartilham a mesma, e
      * repetir embaixo colidia com a escala da direita. */
-    chartLegend(chartTop, "10 min",   COL_TEXT_TER, 208);
+    /* Sem texto aqui: refreshTrendLegend() escreve a janela real, que depende
+     * do passo. Escrever "10 min" nesta linha foi o defeito que o comentario do
+     * TREND_STEP ja registrava — rotulo fixo sobre cadencia variavel. */
+    lb_trendWindow = chartLegend(chartTop, "", COL_TEXT_TER, 208);
 
     /* RQ (adimensional, 0..1,6) e REE (kcal/d, 0..4000) nao cabem num eixo so.
      * Forcar as duas na mesma escala — que era o que este grafico fazia —
@@ -1087,6 +1106,9 @@ void calorimeterTranslateWidgets(void)
     lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
     lv_label_set_text(lb_infoClose,         TXT(STR_CLOSE));
     lv_label_set_text(lb_kcalDayLeg,        TXT(STR_KCAL_DAY));
+
+    /* A janela leva "min" traduzido, entao ela tambem se refaz aqui. */
+    refreshTrendLegend();
 }
 
 /* ---------------------------------------------------------------------------
@@ -1220,6 +1242,30 @@ static void updateSubstrates(float rq)
     lv_label_set_text(segLabel[2], TXT(STR_PROT_NA));
 }
 
+/** Zera as quatro series de tendencia e a de FiO2, sem tocar na de energia.
+ *
+ *  Chamada quando o passo muda: os pontos ja desenhados sao de outra cadencia
+ *  e nao podem dividir eixo com os novos. A de energia fica de fora porque ela
+ *  acumula desde o inicio do exame e tem passo proprio, que ja se adapta. */
+static void calorimeterResetTrends(void)
+{
+    lv_chart_set_all_value(chartTop,    srVO2,  LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartTop,    srVCO2, LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartBottom, srRQ,   LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartBottom, srREE,  LV_CHART_POINT_NONE);
+    for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
+}
+
+/** Escreve a janela real do grafico: TREND_POINTS pontos vezes o passo. */
+static void refreshTrendLegend(void)
+{
+    if(!lb_trendWindow) return;
+
+    uint32_t minutes = (TREND_POINTS * trendStepMs) / 60000u;
+    lv_label_set_text_fmt(lb_trendWindow, "%u %s",
+                          (unsigned)minutes, TXT(STR_MIN_SHORT));
+}
+
 static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
@@ -1326,9 +1372,23 @@ static void calorimeterTask(lv_timer_t * timer)
     /* Todas as series de tendencia avancam JUNTAS, no mesmo passo: uma que
      * andasse noutra cadencia poria pontos de instantes diferentes na mesma
      * coluna, e comparar VO2 com RQ na vertical deixaria de valer. */
+    /* O passo vem do exame, nao de uma constante (decisao de 14/08/2026).
+     *
+     * Se ele mudou desde o ultimo avanco — o operador trocou o ajuste fora de
+     * uma gravacao —, a janela e limpa antes de andar. Sem isto a mesma curva
+     * guardaria pontos de 10 s ao lado de pontos de 30 s, com o eixo do tempo
+     * dizendo que sao equidistantes. */
+    uint32_t stepMs = examFlowSampleIntervalMs();
+    if(stepMs != trendStepMs) {
+        trendStepMs  = stepMs;
+        trendSinceMs = 0;
+        calorimeterResetTrends();
+        refreshTrendLegend();
+    }
+
     trendSinceMs += CAL_TASK_MS;
-    if(trendSinceMs >= TREND_STEP_MS) {
-        trendSinceMs -= TREND_STEP_MS;
+    if(trendSinceMs >= trendStepMs) {
+        trendSinceMs -= trendStepMs;
 
         lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
         lv_chart_set_next_value(chartTop, srVCO2, (int32_t)mdcap.sensorData.VCO2);

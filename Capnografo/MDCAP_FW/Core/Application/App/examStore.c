@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "examStore.h"
+#include "crc32.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -18,24 +19,6 @@ static bool         recording;
 void examStoreSetBackend(const examBackend_t * backend)
 {
     be = backend;
-}
-
-/* CRC-32 (polinomio IEEE refletido), calculado bit a bit.
- *
- * Sem tabela de propósito: 1 KB de flash para checar um cabecalho de ~100
- * bytes algumas vezes por exame nao se paga. Se um dia o CRC passar a cobrir
- * o arquivo inteiro, ai vale a tabela. */
-static uint32_t crc32(const void * data, uint32_t len)
-{
-    const uint8_t * p = (const uint8_t *)data;
-    uint32_t crc = 0xFFFFFFFFu;
-
-    for(uint32_t i = 0; i < len; i++) {
-        crc ^= p[i];
-        for(int b = 0; b < 8; b++)
-            crc = (crc >> 1) ^ (0xEDB88320u & (uint32_t)(-(int32_t)(crc & 1)));
-    }
-    return ~crc;
 }
 
 static uint32_t headerCrc(const examHeader_t * h)

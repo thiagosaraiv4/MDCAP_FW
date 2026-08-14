@@ -10,6 +10,7 @@
  */
 
 #include "app.h"
+#include "settingsStore.h"
 #include "guiNav.h"
 #include "i18n.h"
 #include "mdiTheme.h"
@@ -333,6 +334,7 @@ void event_handler(lv_event_t *e)
 
     if (obj == bt_back)
     {
+        settingsStoreSaveIfChanged();   /* idioma e formatos, ao sair */
         lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
         if(guiCanGoBack()) guiBack();
         else               loadCalSettingsScreen();

@@ -11,6 +11,7 @@
 
 #include "splash.h"
 #include "app.h"
+#include "settingsStore.h"
 #include "i18n.h"
 #include "calorimeter.h"
 #include "testFlow.h"
@@ -275,6 +276,12 @@ void SplashInit()
     lv_timer_create(SplashTask, 20, NULL);
 
     resetSettings();
+
+    /* Logo apos os padroes, e antes de qualquer tela existir: o que estiver
+     * gravado sobrescreve a fabrica, e o idioma precisa ja estar posto quando
+     * as telas se montarem — cada uma nasce com o texto do idioma corrente.
+     * Sem backend instalado (o caso do MCU hoje) isto nao faz nada. */
+    settingsStoreLoad();
 }
 
 void SplashPreviewForTest(int32_t pos)

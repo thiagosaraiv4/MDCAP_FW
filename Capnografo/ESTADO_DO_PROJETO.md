@@ -16,6 +16,7 @@
 | `./check-arm.sh` | sem erros (2 avisos antigos) — última execução em 10/08 |
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
+| **Persistência dos ajustes** | **passou** — ajustados, processo fechado, reabertos e conferidos; bloco corrompido à mão foi recusado |
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
 
@@ -216,15 +217,15 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
-* 🔴 **Nada persiste ao reinício — e a calibração é o pior caso.** Não há
-  driver de armazenamento no projeto; `splash.c` chama `resetSettings()` e
-  `calFactorsInit()` a cada boot, e o segundo só restaura padrões. Voltam a
-  fábrica: os 12 fatores de calibração, o registro de que houve calibração
-  (a tela de Serviço passa a dizer "nunca calibrado"), os limites de alarme, e
-  os ajustes de conforto — nessa ordem de gravidade. **Investigação completa na
-  seção 6-sexies**, com o orçamento de bytes, a recomendação de arquitetura
-  (`settingsBackend_t` espelhando o `examBackend_t`) e duas perguntas de
-  produto a responder antes de implementar.
+* 🔴 **A calibração não persiste ao reinício — e é o pior caso.**
+  `splash.c` chama `calFactorsInit()` a cada boot e ele só restaura padrões.
+  Voltam a fábrica os 12 fatores de calibração e o registro de que houve
+  calibração — a tela de Serviço passa a dizer "nunca calibrado". Os limites de
+  alarme também voltam. **Investigação completa na seção 6-sexies.**
+  Os **ajustes de conforto persistem desde 14/08/2026** (`settingsStore.c`,
+  verificado fechando e reabrindo o simulador); as outras duas frentes seguem
+  em aberto, e a de calibração depende de responder antes se ela é regravável
+  pelo operador ou só por serviço — pergunta 2 da seção 6-sexies.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
@@ -318,6 +319,35 @@ escolhido indexa `dateFormat[]` em `app.cpp` (`%d-%m-%Y`, `%Y-%m-%d`,
 `%Y-%d-%m`, nessa ordem). Trocar a ordem em qualquer idioma faz o relógio exibir
 a data errada, e acrescentar opção exige mexer nos dois lugares. Por isso a
 reaplicação guarda e restaura o índice ao trocar de idioma.
+
+### Os ajustes deixaram de morrer no reboot
+
+Duas frentes fechadas no mesmo dia, na ordem em que uma puxou a outra.
+
+**Primeiro o intervalo de amostra**, que tinha ajuste na tela e não chegava ao
+gravador: 10, 30 ou 60 s eram escolhidos e o `examFlow.c` gravava a 10 s de
+qualquer jeito. Corrigido, e o intervalo é **congelado no início da gravação** —
+mudar o ajuste no meio de um exame não muda o exame em andamento. O gráfico
+passou a andar no passo do exame e a legenda da janela virou conta
+(`TREND_POINTS × passo`) em vez de "10 min" escrito à mão. Detalhe na seção
+6-quinquies.
+
+**Aí ficou evidente o problema maior**: o ajuste corrigido morria no reboot
+junto com todo o resto. `settingsStore.c` resolveu isso para os cinco ajustes de
+conforto — idioma, brilho, volume, intervalo e formato de data. Detalhe na
+seção 6-sexies.
+
+> **A investigação achou coisa pior que o alvo dela.** Fatores de calibração e o
+> registro de que houve calibração também voltam de fábrica a cada boot, e isso
+> é mais grave: brilho errado o operador vê, fator de calibração perdido ele não
+> vê. Ficou **fora deste escopo por decisão**, e não por esquecimento — depende
+> de responder antes se a calibração é regravável pelo operador ou só por
+> serviço. Está no topo da seção 7 e na pergunta 2 da 6-sexies.
+
+O que se aprendeu de método aqui cabe em uma linha: **compilar não prova
+persistência**. A verificação que valeu foi mudar dois ajustes, **fechar o
+processo**, reabrir e ver os dois de volta — e depois corromper um byte do
+arquivo à mão para ver o bloco ser recusado e a tela voltar de fábrica.
 
 ### O Smart App Control não bloqueou
 
@@ -732,6 +762,14 @@ Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
   são 7 telas, mas continua sendo o caminho que sempre funciona.
 
 O nome da tela aparece no console do Qt Creator a cada troca.
+
+> ⚠️ **Desde 14/08/2026 o simulador guarda os ajustes entre execuções.** Idioma,
+> brilho, volume, intervalo e formato de data ficam em
+> `%LOCALAPPDATA%/QtLvgl/mdcap-exames/settings.bin` (ou em `MDCAP_EXAMS`).
+> Se o simulador abrir num idioma que você não escolheu, foi a sessão anterior:
+> **apague esse arquivo** e ele volta de fábrica. Os modos automáticos
+> (`MDCAP_NAVTEST`, `MDCAP_SHOTS`, `MDCAP_LANG`) não leem nem escrevem esse
+> arquivo — de propósito, para continuarem reproduzíveis.
 
 | | | | |
 |---|---|---|---|
@@ -1581,7 +1619,8 @@ e mantido até o fim — mudar o ajuste durante um exame não altera o exame em
 andamento.
 
 Ficaram **fora deste escopo**, como pendências próprias: a persistência das
-configurações após reboot e a investigação do `averageIntervalMin`. A legenda
+configurações após reboot (**feita depois, em 14/08** — seção 6-sexies) e a
+investigação do `averageIntervalMin` (**segue aberta**). A legenda
 de armazenamento, que hoje erra o espaço por 2×, deve ser corrigida.
 
 O detalhamento — cadeia de dependências, impacto ponto a ponto, compatibilidade
@@ -2356,7 +2395,7 @@ São cinco no código e quatro no teste. Nada mais.
 | 4 | Quatro asserções do navtest | ALTO | Suíte verde mascarando regressão |
 | 5 | Legenda de espaço (**já errada hoje**, ver abaixo) | MÉDIO | Escolha informada por número 2× menor que o real |
 | 6 | Painel de Info ler o exame, não o ajuste | MÉDIO | Continua discordando entre a escolha e o próximo exame |
-| 7 | Persistência do ajuste | MÉDIO | Ajuste morre no reboot |
+| 7 | Persistência do ajuste | MÉDIO | ~~Ajuste morre no reboot~~ — **resolvido em 14/08**, frente própria |
 | 8 | `ENERGY_STEP_MS0` inicial | BAIXO | Decima sozinho; só a resolução inicial muda |
 | 9 | Documentação (seções 2, 4, 7) | BAIXO | — |
 
@@ -2391,6 +2430,8 @@ estacionário, alarmes, e o **formato do arquivo**.
    equivalente em parte alguma: idioma, brilho, volume, intervalo e formato de
    data voltam ao padrão a cada reinício. É lacuna maior que este item e
    provavelmente merece frente própria.
+   → **Virou frente própria e foi feita em 14/08/2026** para estes cinco
+   ajustes; ver seção 6-sexies. Calibração e alarmes continuam abertos.
 
 ### Recomendação: **A** — deveria funcionar, a implementação é que está incompleta
 
@@ -2509,7 +2550,7 @@ três faixas do dropdown, portanto, foram vistas na tela.
 | 14 | Resultado / melhores 5 min | `need = 300 / intervalo` amostras |
 | 15 | Abortar e reiniciar | `sinceSampleMs` reinicializado |
 | 16 | Falha de gravação | `ALARM_TECH_STORAGE_FAIL`, estado não avança |
-| 17 | Reboot após ajustar | **falha hoje** — não há persistência |
+| 17 | Reboot após ajustar | ~~falha hoje~~ → **passa desde 14/08** — verificado fechando e reabrindo |
 | 18 | Legenda de espaço | número bate com o arquivo |
 
 ---
@@ -2603,6 +2644,64 @@ Antes de escrever qualquer linha:
    boot?** Assumir fábrica em silêncio é o que ele faz hoje **por acidente** —
    e provavelmente não é o que se quer por projeto. Num equipamento de medida,
    voltar ao nominal sem avisar é indistinguível de estar calibrado.
+
+### O QUE FOI IMPLEMENTADO — 14/08/2026: só a camada de conforto
+
+Das três frentes, **a terceira**. Calibração e limites de alarme continuam sem
+persistir, e continuam travadas no que está escrito acima.
+
+| Arquivo | Papel |
+|---|---|
+| `App/settingsStore.h/.c` | O store. Bloco versionado de 24 B com magia, tamanho e CRC |
+| `App/crc32.h/.c` | O CRC saiu de `static` dentro do `examStore.c` — duas implementações do mesmo cálculo divergem no dia em que alguém corrige uma |
+| `QtLvgl/settingsStore_sim.cpp` | Backend de arquivo, ao lado dos exames |
+| `splash.c` | `settingsStoreLoad()` logo após `resetSettings()` |
+| `calSettings.c`, `general.c` | `settingsStoreSaveIfChanged()` **ao sair** da tela |
+| `calService.c` | Grava depois do reset de fábrica |
+
+**Sem backend instalado — o caso do MCU hoje — nada disso faz nada.** O
+`settingsStoreLoad()` devolve false e o firmware fica como estava.
+
+#### Três decisões de implementação que não são óbvias
+
+**Grava ao SAIR, não a cada alteração.** O slider de brilho dispara a cada
+passo do arraste; gravar por evento castigaria a flash do MCU à toa.
+
+**Campos explícitos, não `memcpy` da struct.** Gravar struct crua é a forma
+clássica de corromper em silêncio: basta o compilador mudar o padding, ou
+alguém inserir um campo no meio, e o bloco de uma versão vira lixo bem formado
+na seguinte. O formato é explícito e travado por static assert, como o
+cabeçalho do exame.
+
+**CRC válido não basta — cada campo é validado contra as opções da interface.**
+Um bloco gravado por outra versão passa no CRC e traz, por exemplo, intervalo
+de 20 s, que não existe no dropdown. E o **volume tem mínimo de 10**: aceitar
+zero do disco reintroduziria pela porta dos fundos o silenciamento por
+configuração que a IEC 60601-1-8 proíbe e que a tela impede pela frente. Bloco
+recusado → tudo fica de fábrica.
+
+#### Persistência é desligada nos modos automáticos
+
+`MDCAP_NAVTEST`, `MDCAP_SHOTS` e `MDCAP_LANG` não instalam o backend: navtest e
+captura precisam partir sempre do mesmo estado, e carregar o que ficou da
+sessão anterior os tornaria irreproduzíveis. Verificado — depois de rodar os
+três modos, o `settings.bin` sequer é criado.
+
+#### Verificado por uso, não só compilado
+
+Ciclo completo no simulador: mudei intervalo para 30 s e brilho para 28%, saí
+da tela, **fechei o processo**, reabri — e os dois voltaram. O arquivo tem 24 B
+e decodifica certo (magia `MDCS`, versão 1, `0x1c` = 28, `0x1e` = 30).
+
+Depois **corrompi um byte à mão**, sem recalcular o CRC, e reabri: o bloco foi
+recusado e a tela voltou a 10 s e 70% — os padrões de fábrica.
+
+navtest 323/323 código 0; 23/23 telas em pt, en e es.
+
+> **O que isto não resolve:** o item 2 das perguntas de produto continua aberto
+> para as **outras duas** frentes. Aqui, para conforto, a resposta adotada foi
+> "bloco inválido → fábrica, em silêncio" — defensável quando o que se perde é
+> brilho e idioma, e **não** transportável para calibração.
 
 ### Efeito colateral que já saiu do projeto
 
@@ -2735,6 +2834,8 @@ impressão em papel e o terceiro modo de teste.
 ```
 Core/Application/App/
   civilTime.c/h      aritmética de calendário; base do appNowEpoch()
+  crc32.c/h          CRC-32 compartilhado pelos dois formatos gravados
+  settingsStore.c/h  bloco de 24 B dos ajustes de conforto (14/08/2026)
   examStore.c/h      formato binário do exame + geração de CSV
   examFlow.c/h       máquina de estados (IDLE→SETUP→...→FINISHED)
   gui/
@@ -2746,11 +2847,16 @@ Core/Application/App/
     examList.c/h     exames salvos e exportação
 
 QtLvgl/
-  examStore_sim.cpp  backend de armazenamento no disco do PC
-  sim_stubs.cpp      substitui powerManager e gera dados de demonstração
+  examStore_sim.cpp     backend de armazenamento no disco do PC
+  settingsStore_sim.cpp backend dos ajustes: settings.bin ao lado dos exames
+  sim_stubs.cpp         substitui powerManager e gera dados de demonstração
 ```
 
-Trocar o `examBackend_t` é tudo que separa o simulador do equipamento.
+Trocar `examBackend_t` e `settingsBackend_t` é tudo que separa o simulador do
+equipamento. Ambos seguem a mesma forma — dois ponteiros de função, instalados
+pelo `main` — e, **sem backend instalado, os dois simplesmente não fazem nada**
+em vez de falhar. É por isso que o firmware do MCU compila e roda hoje sem ter
+armazenamento nenhum.
 
 ---
 

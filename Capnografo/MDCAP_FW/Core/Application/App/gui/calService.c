@@ -19,6 +19,7 @@
  */
 
 #include "app.h"
+#include "settingsStore.h"
 #include "calService.h"
 
 #include "mdiTheme.h"
@@ -203,6 +204,9 @@ static void confirmResetEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     resetSettings();
+    /* Persiste os padroes na hora: sem isto, restaurar fabrica e reiniciar
+     * traria de volta o que o operador acabou de mandar apagar. */
+    settingsStoreSaveIfChanged();
     lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 }
 

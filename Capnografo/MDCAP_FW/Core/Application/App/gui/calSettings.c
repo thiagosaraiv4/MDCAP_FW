@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include "settingsStore.h"
 #include "calSettings.h"
 #include "mdiTheme.h"
 #include "guiNav.h"
@@ -146,6 +147,9 @@ static void serviceEvent(lv_event_t * e)
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    /* Ao SAIR, e nao a cada alteracao: o slider de brilho dispara a cada passo
+     * do arraste, e gravar por evento castigaria a flash do MCU a toa. */
+    settingsStoreSaveIfChanged();
     if(guiCanGoBack()) guiBack();
     else               loadCalHomeScreen();
 }

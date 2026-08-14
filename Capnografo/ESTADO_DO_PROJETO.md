@@ -219,12 +219,10 @@ apaga exatamente um; `✓` fecha o teclado.
 > texto montado em buffer nem passado por helper — **procure pelas palavras em
 > português dentro de literais**, sem limite de linhas.
 
-**Decisão em aberto, não é defeito:** os cabeçalhos do CSV em `examStore.c`
-("Paciente", "Nascimento", "Intervalo (s)", "REE medio (kcal/dia)"...) estão em
-português fixo. Traduzi-los faria o formato do arquivo mudar com o idioma do
-aparelho, o que quebra qualquer planilha ou script a jusante. Manter o schema
-fixo provavelmente é o certo — mas é escolha de produto, e vale registrar que
-foi escolha e não esquecimento.
+**Decidido em 14/08/2026:** os cabeçalhos do CSV ficam em português fixo. Ver
+"Binário para guardar, CSV para exportar" na seção 4 — e o comentário no
+`examStore.c`, que existe para impedir que alguém "conserte" isso achando que
+foi esquecimento.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
@@ -1429,6 +1427,16 @@ ficam reservados a fora-de-faixa e falha.
 
 CSV em pt-BR: separador `;` e vírgula decimal, porque é num Excel em português
 que o médico vai abrir.
+
+**Os rótulos do CSV ficam em português fixo, e não seguem o idioma do
+aparelho** (decidido em 14/08/2026, quando a varredura de tradução os
+encontrou). O CSV não é tela: é formato de arquivo. Se os cabeçalhos mudassem
+com o idioma, a mesma planilha ou script que lê `Paciente` pararia de funcionar
+quando alguém trocasse o idioma no menu, e dois exames do mesmo serviço sairiam
+com esquemas diferentes — sem nada no arquivo explicando por quê.
+
+O comentário em `examStore.c`, sobre o bloco de metadados, diz o mesmo e aponta
+para cá. **Não é esquecimento de tradução; é escolha.**
 
 ---
 

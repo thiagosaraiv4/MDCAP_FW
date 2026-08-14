@@ -251,7 +251,18 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     char f[8][24];
 
     /* Cabecalho do exame como linhas de metadado antes da tabela. O medico abre
-     * um arquivo so e ve de quem e o exame, sem depender do nome do arquivo. */
+     * um arquivo so e ve de quem e o exame, sem depender do nome do arquivo.
+     *
+     * OS ROTULOS DO CSV FICAM EM PORTUGUES FIXO, DE PROPOSITO. Nao passam pelo
+     * i18n e nao devem passar: o CSV nao e tela, e formato de arquivo. Se ele
+     * mudasse com o idioma do aparelho, a mesma planilha ou script que le
+     * "Paciente" pararia de funcionar ao trocar o idioma, e dois exames do
+     * mesmo servico sairiam com esquemas diferentes.
+     *
+     * Isto foi decidido em 14/08/2026, depois de a varredura de traducao
+     * encontrar estes rotulos. Nao e esquecimento: se voce veio ate aqui para
+     * "corrigir", leia "Binario para guardar, CSV para exportar" na secao 4 do
+     * ESTADO_DO_PROJETO.md antes. */
     snprintf(line, sizeof(line), "Paciente;%s\r\n", h.patientName);            emit(line);
     snprintf(line, sizeof(line), "Nascimento;%s\r\n", h.patientDob);           emit(line);
     snprintf(line, sizeof(line), "Sexo;%s\r\n",

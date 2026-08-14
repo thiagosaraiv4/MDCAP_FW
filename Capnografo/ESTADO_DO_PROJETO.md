@@ -216,12 +216,15 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
-* 🔴 **Nenhuma configuração persiste.** Não há `settingsSave` nem NVM:
-  idioma, brilho, volume, intervalo e formato de data voltam ao padrão a cada
-  reinício. **Fora do escopo do intervalo por decisão de 14/08/2026, e
-  pendência própria.** Consequência a aceitar enquanto não existir: o intervalo
-  escolhido vale para a sessão e volta ao padrão no próximo boot. É a maior das
-  quatro — alcança toda a tela de ajustes, não só a calorimetria.
+* 🔴 **Nada persiste ao reinício — e a calibração é o pior caso.** Não há
+  driver de armazenamento no projeto; `splash.c` chama `resetSettings()` e
+  `calFactorsInit()` a cada boot, e o segundo só restaura padrões. Voltam a
+  fábrica: os 12 fatores de calibração, o registro de que houve calibração
+  (a tela de Serviço passa a dizer "nunca calibrado"), os limites de alarme, e
+  os ajustes de conforto — nessa ordem de gravidade. **Investigação completa na
+  seção 6-sexies**, com o orçamento de bytes, a recomendação de arquitetura
+  (`settingsBackend_t` espelhando o `examBackend_t`) e duas perguntas de
+  produto a responder antes de implementar.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
@@ -1624,10 +1627,27 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
    entre dois MCUs seria UART→USB→UART. E o driver host de FTDI não existe na
    biblioteca da ST, seria trabalho de risco. Também libera o único controlador
    USB OTG para o pendrive.
-3. **Memória externa: escolha por robustez, não capacidade.** Um exame de 60 min
-   ocupa 8 KB; 2 Mbit guardam mais de 200 exames. SD/eMMC permite reusar o mesmo
-   FatFS do pendrive.
-4. **Isolamento galvânico** na linha serial entre os módulos (IEC 60601-1).
+3. **Memória externa: escolha por robustez, não capacidade.** SD/eMMC permite
+   reusar o mesmo FatFS do pendrive.
+   > ⚠️ **NÚMEROS CORRIGIDOS EM 14/08/2026 — a versão anterior desta pergunta
+   > estava errada e pode já ter sido enviada.** Dizia "um exame de 60 min ocupa
+   > 8 KB; 2 Mbit guardam mais de 200 exames". O correto: **15,6 KiB** por hora a
+   > 10 s (360 amostras de 44 B + 104 de cabeçalho), e **2 Mbit são 256 KiB, que
+   > comportam 16 exames de uma hora**, não 200. Os 200 só fecham com 2 MB*yte*
+   > (132 exames) — provável troca de bit por byte, somada ao erro de 2× no
+   > tamanho do exame.
+   >
+   > **E a conta mudou de novo em 14/08:** com o intervalo de amostragem agora
+   > configurável, uma hora ocupa 15,6 KiB a 10 s, **5,3 KiB a 30 s e 2,7 KiB a
+   > 60 s**. O requisito depende do intervalo que a clínica adotar — ver a
+   > pergunta 6 desta seção. Dimensionar pelo pior caso (10 s) é o seguro.
+4. **Persistência de configuração e calibração — onde mora?** Hoje nada
+   sobrevive ao reinício (ver seção 6-sexies). Os fatores de calibração
+   precisam de meio durável que resista à troca da bateria de célula; os
+   ajustes de conforto cabem nos registradores de backup do RTC, que já existem
+   porque o RTC tem VBAT. **Há FRAM/EEPROM previsto na placa, ou a calibração
+   vai para a mesma memória dos exames?**
+5. **Isolamento galvânico** na linha serial entre os módulos (IEC 60601-1).
 
 ### Para a equipe clínica
 
@@ -2491,6 +2511,106 @@ três faixas do dropdown, portanto, foram vistas na tela.
 | 16 | Falha de gravação | `ALARM_TECH_STORAGE_FAIL`, estado não avança |
 | 17 | Reboot após ajustar | **falha hoje** — não há persistência |
 | 18 | Legenda de espaço | número bate com o arquivo |
+
+---
+
+## 6-sexies. Nada persiste ao reinício — configuração e calibração (14/08/2026)
+
+> **Investigação, não implementação.** Nenhum código foi alterado por ela. O
+> escopo é maior do que "o intervalo volta a 10 s", e a parte mais grave não é
+> configuração: é **calibração**.
+
+### O caminho de boot, em duas linhas
+
+| Onde | Chama | Efeito |
+|---|---|---|
+| `splash.c:277` | `resetSettings()` | idioma, formatos, brilho, volume, intervalo, média **e limites de alarme** → fábrica |
+| `splash.c:337` | `calFactorsInit()` → `calFactorsRestoreDefaults()` | os **12 fatores de calibração** → fábrica, e `lastEpoch = 0` |
+
+`calFactorsInit()` não tenta carregar nada: o corpo inteiro dela é uma chamada
+a `calFactorsRestoreDefaults()`. Não é que a carga falhe — ela não existe.
+
+**Não há driver de armazenamento no projeto.** Os únicos em
+`Core/Application/Drivers` são `Rtc` e `Uart`. O `examBackend_t` existe e é bem
+desenhado, mas serve a exames e só tem backend de simulador.
+
+### Três camadas, em ordem de gravidade
+
+**1. 🔴 Fatores de calibração.** O2 trimmer, O2 gain, linhas de base de
+espontâneo e ventilador, pressões ambiente e do analisador, e as referências do
+cilindro voltam ao nominal a cada boot. Num calorímetro isso não é
+inconveniência: **invalida a medida seguinte**, e o operador não tem como
+perceber, porque a tela continua mostrando valores plausíveis.
+
+**2. 🔴 O registro de que houve calibração.** `lastEpoch` zera junto, então a
+tela de Serviço volta a dizer **"nunca calibrado"** depois de qualquer
+reinício, independentemente do histórico. Esse campo é evidência de aptidão de
+uso, não enfeite.
+
+**3. 🟠 Limites de alarme.** `mdcap.settings.Alarms[11]` está dentro do
+`resetSettings()`. Limiar ajustado pelo serviço clínico se perde no boot. Hoje
+o efeito é atenuado porque os limiares definitivos dependem da planilha de ERU
+que nunca chegou — **quando ela chegar, o problema fica ativo**.
+
+O intervalo de amostragem, que motivou esta investigação, é o **menos** grave
+dos quatro itens.
+
+### Orçamento de persistência
+
+| Bloco | Bytes |
+|---|---|
+| `Alarms[11]` (2 bool + 2 int16 cada) | 66 |
+| `general` (idioma, formatos, brilho, volume, intervalo, média) | 10 |
+| `sensorSpO2` + `sensorCO2` — legado das telas removidas | 16 |
+| Fatores de calibração (12 floats + epoch + refO2 + refCO2) | 60 |
+| **Total** | **152** |
+
+Os **registradores de backup do RTC** dão 128 B (32 × 32 bits) e já existem,
+porque o RTC guarda hora com VBAT. **Não cabe tudo**, mas cabem `general` +
+alarmes (76 B) com folga.
+
+> **E a calibração não deveria ir para lá de qualquer forma.** Registrador de
+> backup morre com a bateria de célula, e dado de calibração precisa sobreviver
+> à troca dela. Calibração pede flash ou FRAM; configuração de conforto aceita
+> backup.
+
+O bloco legado `sensorSpO2`/`sensorCO2` (16 B) é de telas já removidas e
+provavelmente deve sair do modelo antes de qualquer um persistir isso.
+
+### Recomendação de arquitetura
+
+Espelhar o padrão que já deu certo neste projeto: um **`settingsBackend_t` como
+o `examBackend_t`** — backend de arquivo no simulador agora, flash/FRAM no MCU
+depois, sem a camada de cima saber a diferença. Foi assim que FW04/FW05 puderam
+ser desenvolvidos e validados por inteiro antes de existir placa.
+
+E tratar como **três frentes separadas, não uma**, porque têm donos, meios e
+riscos diferentes:
+
+| Frente | Dono | Meio | Trava |
+|---|---|---|---|
+| Calibração | regulatório / serviço | flash ou FRAM | precisa resistir à troca de bateria |
+| Limites de alarme | clínico | flash ou backup | depende da planilha de ERU |
+| Conforto (idioma, brilho, intervalo) | produto | backup do RTC serve | nenhuma |
+
+### Duas perguntas que não são de engenharia
+
+Antes de escrever qualquer linha:
+
+1. **A calibração é regravável pelo operador ou só por serviço autorizado?**
+   Muda onde o dado mora e se precisa de proteção contra escrita.
+2. **O que o aparelho deve fazer ao encontrar configuração corrompida no
+   boot?** Assumir fábrica em silêncio é o que ele faz hoje **por acidente** —
+   e provavelmente não é o que se quer por projeto. Num equipamento de medida,
+   voltar ao nominal sem avisar é indistinguível de estar calibrado.
+
+### Efeito colateral que já saiu do projeto
+
+O "8 KB por hora" que estava errado na legenda da interface **também estava na
+pergunta 3 da seção 6, enviada ao Ricardo para dimensionar a memória externa**.
+Corrigido lá, com o aviso de que a versão errada pode já ter sido enviada. Ver
+aquela pergunta: são 15,6 KiB por hora a 10 s, e 2 Mbit comportam 16 exames de
+uma hora, não 200.
 
 ---
 

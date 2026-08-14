@@ -638,11 +638,11 @@ static void refreshCalibration(void)
     else                  lv_obj_remove_flag(lb_calNote, LV_OBJ_FLAG_HIDDEN);
 
     if(fail > 0) {
-        lv_label_set_text(lb_overall, "Calibracao reprovada — verifique as conexoes");
+        lv_label_set_text(lb_overall, TXT(STR_CAL_FAILED));
         lv_obj_set_style_text_color(lb_overall, COL_ALARM, 0);
     }
     else if(ready) {
-        lv_label_set_text(lb_overall, "Calibracao aprovada");
+        lv_label_set_text(lb_overall, TXT(STR_CAL_PASSED));
         lv_obj_set_style_text_color(lb_overall, COL_OK, 0);
     }
     else {

@@ -199,9 +199,15 @@ apaga exatamente um; `✓` fecha o teclado.
   operador mudar o intervalo nos Ajustes a duração listada sai errada.
   Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
   dois backends. Achado ao corrigir o "0 min".
-* **Duas strings da calibração não passam pelo `i18n`**: "Calibracao aprovada"
-  e "Calibracao reprovada — verifique as conexoes" estão literais no
-  `refreshCalibration()`. Ficam em português mesmo com o aparelho em inglês.
+* **Títulos de tela e nomes de sensor ficam em português no aparelho em
+  inglês.** Achado ao conferir a correção das duas linhas de status da
+  calibração (essas foram corrigidas): trocando o idioma para inglês, a tela
+  de calibração mostra "Calibration passed", "Back" e "Start test"
+  traduzidos, mas mantém o título "Calibracao e conexao" e os três sensores
+  "Oxigenio (O2)" / "Gas carbonico (CO2)" / "Fluxo" — literais em
+  `testFlow.c:537` e `:686`. O mesmo vale para o título "Paciente e modo de
+  teste". Os títulos são piores que os rótulos: `makeTitle()` grava o texto na
+  criação da tela, então nem seriam reavaliados numa troca de idioma.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos

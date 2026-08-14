@@ -910,7 +910,7 @@ static void runNavTest()
     patientSetFieldsForTest("teste", "11111", 0, 0, UNKNOW);
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
     navCheck("data invalida nao vai para o modelo",
-             mdcap.patient.dateOfBirth[0] == ' ');
+             mdcap.patient.dateOfBirth[0] == '\0');
     navCheck("pendencia segura o primeiro toque", visiblePageIs("paciente"));
 
     /* Segundo toque segue: avisar nao e bloquear — peso desconhecido e comum
@@ -1607,7 +1607,7 @@ static void runNavTest()
         lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "");
         lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
         navExpect("escolher paciente -> cadastro", "paciente");
-        navCheck("e o nome foi preenchido", mdcap.patient.name[0] != ' ');
+        navCheck("e o nome foi preenchido", mdcap.patient.name[0] != '\0');
     }
 
     /* --- resultado do exame: janela de media e melhores 5 minutos ---

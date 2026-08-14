@@ -197,6 +197,39 @@ apaga exatamente um; `✓` fecha o teclado.
   existe para explicar por que o botão está travado, então agora só aparece
   enquanto o desfecho é desconhecido: some ao aprovar **e** ao reprovar — no
   caso reprovado a linha de status já diz o que fazer, de forma acionável.
+* **"Text" na tela de Serviço.** A linha da versão do LVGL passava `NULL` como
+  ponteiro do rótulo em `calService.c`, então a legenda nunca era escrita e
+  ficava com o texto padrão do LVGL: o painel de Identificação exibia
+  literalmente "Text  9.5.0". Agora diz "LVGL". **Não entrou no `i18n`** — nome
+  de produto não traduz, mesma convenção dos fatores técnicos ("O2 Gain", ver
+  `calibration.h`), e por isso o rótulo é local e não estático: não precisa
+  sobreviver à troca de idioma, ao contrário dos vizinhos `lb_rFw`/`lb_rUp`/
+  `lb_rCal`. Conferido na captura em pt e es.
+* 🔴 **Dois bytes NUL crus dentro de `lvglsimulator.cpp`** — e o estrago era de
+  ferramenta, não de execução. Nas linhas 913 e 1610 o literal era `'<NUL>'`
+  (byte 0x00 entre aspas) onde se queria `'\0'`. O GCC aceita, então **compilava
+  e o navtest passava** — os dois casos afetados (`data invalida nao vai para o
+  modelo` e `e o nome foi preenchido`) sempre estiveram verdes. O preço estava
+  na busca: `grep` e `ripgrep` classificam como **binário** todo arquivo com
+  NUL, e na varredura de diretório o `ripgrep` o pula **em silêncio**. Ou seja:
+  procurar `MDCAP_NAVTEST` ou `qgetenv` no maior fonte do simulador devolvia
+  "nenhum resultado" — resposta vazia com cara de resposta. Corrigido para
+  `'\0'`; os 253 fontes do projeto foram varridos e **nenhum outro tem NUL**.
+
+  > ⚠️ **Como detectar, porque o jeito óbvio mente.** Em bash, `$'\x00'` vira
+  > string **vazia** — `grep -q $'\x00' arquivo` casa com tudo e "acha" NUL em
+  > todo lugar. E `grep -qP '\x00'` (GNU grep 3.0) não acha nem quando existe.
+  > As duas coisas me levaram à conclusão errada nesta sessão. O que vale é ler
+  > os bytes: `[System.IO.File]::ReadAllBytes($p)` no PowerShell, ou
+  > `file arquivo.c` — que agora diz `C source, Unicode text, UTF-8 text`.
+
+  > ⚠️ **O commit vai parecer que reescreveu o arquivo inteiro, e está certo.**
+  > Com `core.autocrlf=true`, o git também tratava o blob como binário e o
+  > guardava com CRLF sem normalizar. Virando texto, ele passa a normalizar
+  > CRLF→LF e o `git diff` acusa **2389 linhas** em vez de 2. É custo único da
+  > transição binário→texto; a árvore de trabalho continua CRLF e o compilador
+  > não vê diferença. Daqui em diante o arquivo passa a diferenciar linha a
+  > linha, que é o ponto.
 
 **Registrados e não corrigidos:**
 

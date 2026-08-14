@@ -544,15 +544,16 @@ static void fillPage(void)
 #else
         localtime_r(&t, &tmv);
 #endif
-        /* Duracao vem da contagem de amostras vezes o intervalo; nao precisa
-         * abrir o exame para saber.
+        /* Duracao vem da contagem de amostras vezes o intervalo DO EXAME, que
+         * o examInfo_t carrega desde 14/08/2026. Antes era 10 s fixo aqui, e
+         * mudar o intervalo nos Ajustes fazia a lista mentir sobre tudo que ja
+         * estava gravado.
          *
-         * O intervalo esta fixo em 10 s porque examInfo_t nao o carrega — o
-         * resumo da listagem tem sampleCount e mais nada. Se o operador mudar
-         * o intervalo nos Ajustes, esta duracao sai errada. Corrigir exige
-         * levar sampleIntervalMs para o examInfo_t e preenche-lo nos dois
-         * backends; registrado na secao 7. */
-        uint32_t seconds = rows[i].sampleCount * 10u;
+         * A conta e em 64 bits so no meio: multiplicar antes de dividir mantem
+         * intervalo abaixo de um segundo, se algum dia existir, e o produto de
+         * um exame longo por um intervalo grande passa de 32 bits. */
+        uint32_t seconds = (uint32_t)(((uint64_t)rows[i].sampleCount *
+                                       rows[i].sampleIntervalMs) / 1000u);
 
         /* Abaixo de um minuto mostra segundos. Truncar para minuto fazia um
          * exame de 40 s aparecer como "0 min", que le como se nada tivesse

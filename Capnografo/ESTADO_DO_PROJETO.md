@@ -198,11 +198,31 @@ apaga exatamente um; `✓` fecha o teclado.
 
 **Registrados e não corrigidos:**
 
-* **O intervalo de amostra está fixo em 10 s no cálculo da duração da lista**
-  (`examList.c`). O `examInfo_t` carrega `sampleCount` e mais nada, então se o
-  operador mudar o intervalo nos Ajustes a duração listada sai errada.
-  Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
-  dois backends. Achado ao corrigir o "0 min".
+* 🔴 **O ajuste "Intervalo entre amostras" não faz nada, e o painel de Info
+  mostra o valor dele.** Descoberto em 14/08/2026 ao corrigir a duração da
+  lista. O dropdown grava 10/30/60 s em
+  `mdcap.settings.general.sampleIntervalS`, mas `examFlow.c` grava com
+  `SAMPLE_INTERVAL_MS` fixo em 10000 — no cabeçalho do exame, na primeira
+  amostra e no laço de amostragem. O único ponto que **lê** o ajuste é o painel
+  de Info (`calorimeter.c:394`), que o exibe. Ou seja: escolher 30 s faz o
+  painel dizer "Intervalo 30 s" enquanto o aparelho grava a cada 10.
+  - **Pior que ajuste morto: é mostrador mentindo.** Enquanto não for
+    resolvido, o menos ruim seria o painel ler o intervalo do exame em
+    andamento, e não o do ajuste.
+  - **Fazer o ajuste valer não é uma linha.** `TREND_STEP_MS` é
+    deliberadamente igual ao intervalo de gravação — ver o comentário em
+    `calorimeter.c:63`, que diz por quê: assim a curva na tela e as linhas do
+    CSV falam do mesmo instante. Tornar o intervalo configurável obriga a
+    cadência da tendência a acompanhar, e com ela a janela do gráfico: a
+    60 pontos, 30 s dão 30 min de janela, e a legenda "10 min" passa a mentir
+    também. **Mudar num lugar só recria a divergência entre tela e arquivo que
+    este projeto já pagou caro para eliminar.**
+  - **Já corrigido, e é pré-requisito:** a lista não supõe mais 10 s. O
+    `examInfo_t` carrega o `sampleIntervalMs` do cabeçalho (validado por CRC,
+    então vale para o que já está gravado, sem mudança de formato) e a duração
+    sai do intervalo daquele exame. Hoje isso não muda nada na tela, porque
+    todo cabeçalho diz 10000 — passa a valer no instante em que o ajuste ficar
+    vivo.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos

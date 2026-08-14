@@ -184,10 +184,11 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
         examHeader_t h;
         if(!readHeader(ids[i], &h)) continue;   /* corrompido ou incompativel: pula */
 
-        out[k].id          = ids[i];
-        out[k].startEpoch  = h.startEpoch;
-        out[k].sampleCount = h.sampleCount;
-        out[k].testMode    = h.testMode;
+        out[k].id               = ids[i];
+        out[k].startEpoch       = h.startEpoch;
+        out[k].sampleCount      = h.sampleCount;
+        out[k].sampleIntervalMs = h.sampleIntervalMs;
+        out[k].testMode         = h.testMode;
         memcpy(out[k].patientName, h.patientName, EXAM_NAME_LEN);
         k++;
     }

@@ -121,6 +121,14 @@ typedef struct
     uint32_t id;
     uint32_t startEpoch;
     uint32_t sampleCount;
+    /** Intervalo com que ESTE exame foi gravado, nao o ajuste corrente.
+     *
+     *  Sem ele a tela de exames so tinha a contagem de amostras e supunha 10 s
+     *  para calcular a duracao — entao mudar o intervalo nos Ajustes fazia a
+     *  lista mentir sobre exames antigos, que continuavam com o intervalo
+     *  deles. Vem do cabecalho, que e validado por CRC, entao vale tambem para
+     *  o que ja esta gravado em disco: nao houve mudanca de formato. */
+    uint32_t sampleIntervalMs;
     uint8_t  testMode;
     char     patientName[EXAM_NAME_LEN];
 } examInfo_t;

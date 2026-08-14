@@ -1,21 +1,29 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/08/2026**
+> Última atualização: **14/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ## Leia isto primeiro
 
-### Estado verificado em 10/08/2026
+### Estado verificado em 14/08/2026
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **286/286**, código 0 |
-| `MDCAP_SHOTS` | **23/23** telas |
+| `MDCAP_NAVTEST` | **286/286**, código 0 (10/08) |
+| `MDCAP_SHOTS` | **23/23** telas, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos) |
 | `lv_assert.txt` | não apareceu |
+| **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
+
+> 🟢 **O percurso principal deixou de ser não testado por uso.** Em 14/08/2026
+> o fluxo inteiro — cadastro, calibração, monitoração, gravação, marcador,
+> finalização, lista e CSV — foi percorrido com mouse e teclado virtual de
+> verdade, e o CSV exportado confere campo a campo com o que foi digitado. Isto
+> vale **só para esse caminho**, no simulador. As demais telas continuam
+> verificadas apenas por captura e injeção de evento.
 
 > ⚠️ **O H743 saiu de cena em 11/08/2026.** Não há mais placa para gravar. Não
 > gaste tempo fazendo o firmware do H7 linkar, medindo FPS nele ou
@@ -31,6 +39,11 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > **três defeitos que o simulador é incapaz de ver**, um deles de corrupção de
 > memória. Ver "Revisão de firmware" na seção 7 antes de qualquer trabalho no
 > alvo.
+>
+> 🔴 **`time(NULL)` devolve −1 no firmware — CONFIRMADO.** Não há
+> `_gettimeofday` e o link usa `nosys.specs`. Todo exame gravado no alvo nasce
+> datado de **07/02/2106**, e o relógio da tela continua certo porque lê o RTC
+> por outro caminho. **O simulador não vê isto.** Ver "6-quater".
 
 **Do escopo contratado resta só o que depende de terceiros:** FW02 (CIs da
 placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
@@ -78,6 +91,109 @@ disso:
 Registro do dia em "Registro de 10/08/2026", logo abaixo. Memória e pool em
 "O pool tem tamanho medido". Integração com o MAG4 em "Camada de sensores".
 Pendências reais e verificadas na seção 7.
+
+---
+
+## Registro de 14/08/2026
+
+### O percurso completo, percorrido a dedo
+
+O fluxo dos oito passos da seção 2 foi executado no simulador com toque e
+teclado virtual reais — não por `lv_obj_send_event`, não por captura. Passou
+inteiro, sem travar, sem crash: cadastro → modo → calibração → monitoração →
+gravação → marcador → finalizar → resultado → lista → CSV.
+
+A prova não é a tela, é o arquivo. O CSV exportado ao fim traz campo a campo o
+que foi digitado no teclado virtual, o bloco de média bate com a tela de
+resultado, e o marcador aterrissou na amostra certa:
+
+```
+Paciente;joao        Nascimento;01/01/1980      Sexo;Masculino
+Peso (kg);80         Altura (cm);170            Modo;Ventilador
+Intervalo de media;00:00 - 00:40   REE medio;1748   CV VO2;4,7
+20;1702;0,86;242;207;40,3;34,7;4,3;489;8,0;18;nao;sim   <- o marcador
+```
+
+**Duas pendências da seção 7 morreram aqui**, e por motivos diferentes:
+
+* a lista de exames **já** está paginada ("1-32 de 43") — o teto de 6 sem
+  rolagem tinha sido resolvido e a pendência ficou para trás;
+* o **"% do predito" calcula** (102%). A pendência do Harris-Benedict era
+  condicional, não um defeito: falta idade só quando a data de nascimento não
+  é preenchida. Preenchida, sai o número. **Cuidado ao ler isto:** vale no
+  simulador. No alvo, `patientAgeYears()` quebra por outro motivo — o
+  `localtime(−1)` do item 5 em "6-quater" —, e é isso que o `civilTime.c`
+  está resolvendo. São dois problemas distintos com o mesmo sintoma na tela.
+
+### Como injetar toque no simulador (importa para quem for automatizar)
+
+O toque precisa **durar mais que um tick do LVGL (~16 ms)**. O
+`touchpad_read_cb` amostra o estado do botão em vez de enfileirar evento,
+então um clique instantâneo cai entre duas leituras e desaparece — a tela nem
+pisca. Dedo humano nunca esbarra nisso; automação esbarra sempre.
+
+E o oposto também morde: press longo demais entra na repetição do
+`lv_buttonmatrix` e digita o caractere duas vezes. **~120 ms é o alvo** — foi
+com essa duração que o percurso inteiro correu sem uma tecla repetida.
+
+### Overlay de FPS: saiu da tela do aparelho
+
+O `LV_USE_PERF_MONITOR` desenha dentro dos 800×480, e a tela não tem canto
+livre: inferior esquerdo cobre o **Abortar**, inferior direito o **Salvar**,
+superior esquerdo o **nome do paciente**. Cada canto já tinha sido tentado;
+escolher posição era escolher qual elemento esconder — e escondia justamente
+durante o teste por uso, que é quando a interface precisa ser vista inteira.
+
+Agora `LV_USE_PERF_MONITOR 0` e a medida foi para a **barra de título da janela
+do Qt** (`LvglSimulator::updateTitleStats`):
+
+```
+Metabolix M1  —  18 fps | CPU 1% | render 0.0 ms (max 11.0 ms)
+```
+
+Sem custo de pixel, visível o tempo todo, e a janela deixou de se chamar
+"MainWindow".
+
+> ⚠️ **Esse fps é quadro ENTREGUE**, contado em `update_frame()` (uma vez por
+> flush), e não período de atualização como o overlay do LVGL. Com a tela
+> parada ele cai para ~15 porque não há o que redesenhar. **Isso é esperado,
+> não é queda de desempenho.** Quem responde por desempenho ali é o tempo de
+> render, sobretudo o máximo.
+
+No MCU, quando for preciso medir, religar em `lv_conf.h` e escolher o canto que
+atrapalhar menos a tela sob análise.
+
+### Teclado da data: dígitos e barra, nada mais
+
+A data de nascimento abria no teclado alfabético, e digitar `01/01/1980` exigia
+começar por um toque no `1#` para achar os números — atrito puro num campo que
+só aceita dígito e barra, ainda mais com luva.
+
+Agora tem mapa próprio (`LV_KEYBOARD_MODE_USER_1`, em `testFlow.c`). A
+disposição das três colunas de dígitos **copia a do teclado numérico** de
+Peso/Altura de propósito, para o operador não reaprender posição ao pular de
+campo. O que muda é a quarta coluna: sem `+/-` e sem `.` (não existem em data),
+com a barra, e sem a tecla de voltar às letras, que só serviria para errar.
+
+Verificado por uso: data inteira digitada, dez toques e dez caracteres; `⌫`
+apaga exatamente um; `✓` fecha o teclado.
+
+### Achados menores, registrados e não corrigidos
+
+* **Exame de 40 s aparece como "0 min"** na lista. Trunca em vez de arredondar,
+  e um exame curto lê como se nada tivesse sido gravado.
+* **Instrução vencida na calibração**: "O teste só pode começar com os três
+  sensores aprovados" continua na tela depois de "Calibração aprovada". Mesma
+  família da copy contraditória dos alarmes.
+* **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
+  (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
+  `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
+  ficaram inacessíveis pela interface. Só afeta o simulador.
+
+### O Smart App Control não bloqueou
+
+O `.exe` recém-compilado rodou normalmente em 14/08. A armadilha registrada em
+09/08 não se repetiu nesta sessão.
 
 ---
 
@@ -515,8 +631,14 @@ dá para fazer o fluxo completo:
 4. **Iniciar teste** → monitoramento
 5. **Iniciar gravação** → o estado muda para "Coletando dados"
 6. **Marcador de evento** marca a próxima amostra
-7. **Salvar / Finalizar teste** → cai na lista de exames
+7. **Salvar / Finalizar teste** → tela de **Resultado do exame** (escolha do
+   intervalo, "Melhores 5 minutos", CV) → **Ir para exames**
 8. Selecionar o exame → **Exportar CSV**
+
+> ✅ **Repercorrido em 14/08/2026**, com toque e teclado virtual reais, e o CSV
+> conferido campo a campo contra o que foi digitado. Ver "Registro de
+> 14/08/2026" — inclusive a duração de toque que a automação precisa respeitar
+> (~120 ms) para o clique não sumir entre dois ticks do LVGL.
 
 > ✅ **Percorrido de ponta a ponta em 08/08/2026** — cadastro, calibração,
 > gravação, marcador, finalização, listagem e CSV aberto no editor com
@@ -1593,6 +1715,332 @@ NeoChrom = coerência de cache.
 
 ---
 
+## 6-quater. `time(NULL)` devolve −1 no firmware — **CONFIRMADO** (11/08/2026)
+
+Auditoria adversarial dedicada. **Nada foi executado no alvo** — o veredito é
+por construção, com todos os elos verificáveis no repositório ou na
+documentação do toolchain.
+
+### A cadeia
+
+| Elo | Onde se verifica | Tipo |
+|---|---|---|
+| O link usa `--specs=nano.specs` **e `--specs=nosys.specs`** | `MDCAP_FW/Debug/makefile` | **fato no repo** |
+| `nosys.specs` traz `-lnosys`, cujo `_gettimeofday` faz `errno = ENOSYS; return -1` | biblioteca do toolchain | documentação |
+| `Core/Src/syscalls.c` implementa 15 syscalls e **não implementa `_gettimeofday`** | leitura do arquivo | **fato no repo** |
+| `_gettimeofday` não existe em nenhum lugar de `Core/` nem `Drivers/` | grep repo-wide: **zero ocorrências** | **fato no repo** |
+| `time()` da newlib devolve `(time_t)-1` quando `_gettimeofday` falha | `libc/time/time.c` | inferência de alta confiança |
+
+**Quatro tentativas de refutação, todas falharam:** não há `__wrap_time`; a
+especificação é `nosys` e não `rdimon` (que teria semihosting); `nano.specs` só
+troca o tamanho da libc e não os syscalls; e não existe implementação
+alternativa em nenhum objeto do projeto.
+
+> **Veredito: CONFIRMADO.** No firmware ARM, `time(NULL)` devolve `(time_t)-1`.
+> Não foi provado por execução — o H7 não linka e o usuário determinou que não
+> se tente fazê-lo linkar. Foi provado pela ausência do único símbolo que
+> poderia fazer a função funcionar.
+
+### O que **não** está quebrado — a distinção que importa
+
+`time()` e `rtc.get_time()` são **fontes diferentes**. Só a primeira está
+quebrada. Isso explica por que ninguém percebeu:
+
+| Caminho | Usa `time()`? | Situação |
+|---|---|---|
+| Relógio da barra de status (`app.cpp:114`) | **não** — `strftime` sobre `rtc.get_time()` | ✅ hora certa na tela |
+| Ajustar data/hora (`general.c:401`) | **não** — `mktime` só usa os campos da struct | ✅ funciona |
+| `localtime_r` em `examList.c:543`, `calPatients.c:55`, `calCalib.c:166`, `calService.c:268` | **não** — convertem um epoch já gravado | ✅ corretos *se* o epoch for correto |
+
+**Consequência perversa: o relógio da tela mostra a hora certa enquanto o exame
+é gravado com data errada.** Não há sintoma que aponte para o defeito.
+
+### Os cinco pontos efetivamente afetados
+
+| # | Local | Efeito com `time_t == −1` |
+|---|---|---|
+| 1 | `examFlow.c:107` — `examStoreBegin((uint32_t)time(NULL), …)` | **`startEpoch` = `0xFFFFFFFF`** |
+| 2 | `testFlow.c:623` — `calLastEpoch = (uint32_t)time(NULL)` | "última calibração" com a mesma data falsa |
+| 3 | `calService.c:286` — `bootEpoch = (uint32_t)time(NULL)` | `0xFFFFFFFF` |
+| 4 | `calService.c:255` — uptime `(uint32_t)(time(NULL) − (time_t)bootEpoch)` | **0 sempre** — parece "acabou de ligar", não parece defeito |
+| 5 | `predicted.c:67` — `patientAgeYears()` | `localtime(−1)` → 1969 → idade negativa → a guarda `if(age < 0 …) return 0` pega → **"predito indisponível"** em Harris-Benedict, Mifflin, Schofield e WHO. ESPEN e Owen continuam (não usam idade) |
+
+Só o item 5 falha de forma **visível e honesta**, e por acidente: a guarda
+escrita contra data de nascimento inválida protege também contra isto.
+
+### O risco específico: `0xFFFFFFFF` não parece defeito, parece 2106
+
+`(uint32_t)(−1)` = **4 294 967 295** → epoch de **07/02/2106**.
+
+Este é o ponto mais grave do achado. O cast para `uint32_t` transforma um valor
+de erro reconhecível (`−1`) numa **data plausível**. A lista de exames não
+mostra "inválido" nem "1970": mostra **07/02/2106**, um carimbo com dia, mês e
+ano bem formados, que atravessa o CRC do cabeçalho e vai para o CSV exportado.
+
+Num equipamento médico, **um exame é um registro**. Data errada em registro de
+paciente não é defeito cosmético.
+
+### Por que o simulador mascara o problema
+
+`QtLvgl/Drivers/Rtc/Rtc.hpp` é um stub que usa o relógio do PC. No simulador o
+`time(NULL)` do host funciona normalmente, então **as 286 verificações passam e
+as 23 capturas saem com datas corretas**. O instrumento não pode ver este
+defeito — ele existe apenas do lado do link do ARM.
+
+Mais um caso do padrão já registrado em "O que esses números NÃO cobrem".
+
+### Decisão: **não** implementar `_gettimeofday`
+
+A correção mais barata seria escrever `_gettimeofday()` em `syscalls.c` lendo o
+RTC — `time()` voltaria a funcionar sem tocar em nenhum dos cinco pontos.
+**Descartada**, por dois motivos:
+
+1. Mantém a aplicação dependendo da libc para uma informação que o aparelho tem
+   em hardware.
+2. Esconde a dependência num arquivo **gerado pelo CubeMX, que é regravado a
+   cada regeneração do `.ioc`** — exatamente o que vai acontecer na migração
+   para o U5. Trocaria um defeito silencioso por outro, com prazo marcado.
+
+### Direção adotada: centralizar o epoch na camada de aplicação
+
+`app.cpp` já é o dono do objeto `Rtc` e já expõe `appGetDateTime(struct tm *)`.
+A intenção é acrescentar ali **uma única função** que devolva o epoch, e
+substituir os cinco `time(NULL)` por ela — sem espalhar dependência de RTC pela
+aplicação e sem criar abstração nova.
+
+A escolha entre obter esse epoch via `mktime()` ou por conversão explícita está
+analisada logo abaixo.
+
+**Estado: analisado, não implementado.** Nenhum código alterado.
+
+### Prioridade
+
+Sobe para **fazer agora, no simulador**, junto com "LVGL fora de ISR". Motivo:
+se o U5 chegar com este defeito, os primeiros exames de bring-up nascem datados
+de 2106, ninguém percebe porque o relógio da tela está certo, e a suspeita vai
+recair sobre o RTC novo — que estará funcionando.
+
+Isso **remove** do plano a etapa "implementar `_gettimeofday`".
+
+**Ordem decidida pelo Thiago em 11/08/2026, agora no simulador:**
+1. **time/epoch** ← este achado
+2. LVGL fora de ISR
+3. `volatile` nas variáveis compartilhadas com ISR
+4. `sensors` → GUI (inversão de camada)
+5. abstração de energia/backlight
+6. seguir com telas e testes
+
+Nada mais no H743. MPU/cache/NeoChrom **não** se resolvem agora — o que vale
+fazer é separar as dependências arquiteturais que contaminariam o U5.
+
+Este achado é especialmente bom porque é **defeito real, corrigível e validável
+100% no simulador**, sem H7 e sem U5.
+
+### `appNowEpoch()`: `mktime()` (A) × conversão explícita (B)
+
+**A** — `struct tm t = rtc.get_time(); return (uint32_t)mktime(&t);`
+**B** — converter os campos do RTC direto para epoch, sem libc.
+
+Formato devolvido por `rtc.get_time()` (`Drivers/Rtc/Rtc.hpp:45`), campo a
+campo: `tm_sec/min/hour` direto do BIN; `tm_mday = Date`; `tm_mon = Month−1`;
+`tm_year = Year+100` (⇒ **2000–2099**); `tm_wday` convertido 7→0; **`tm_yday`
+não preenchido**; **`tm_isdst` fixo em 0**. `mktime` ignora `tm_wday` e
+`tm_yday` na entrada e os recalcula ⇒ **A é mecanicamente válida, não falta
+campo nenhum.**
+
+| Critério | A (`mktime`) | B (explícita) |
+|---|---|---|
+| Timezone | interpreta a struct como **hora local** | não tem conceito de fuso |
+| `TZ` | chama `tzset()` → `getenv("TZ")`. `environ` existe (`syscalls.c:39`), então **linka**; sem `TZ` a newlib assume UTC0 | não toca |
+| Simulador | host tem fuso ⇒ epoch **UTC verdadeiro**, igual ao `time(NULL)` de hoje. **As 286 verificações passam sem alteração** | trata campos locais como UTC ⇒ epoch deslocado; o `localtime_r` da volta desloca de novo ⇒ **exame das 14:00 exibido 11:00** |
+| Firmware | `TZ` ausente ⇒ mesma conta de B | idêntico |
+| Bissexto | correto | correto se usar *days-from-civil*; regra do século nunca é exercitada (RTC só chega a 2099) |
+| Virada de ano | correto | correto (o algoritmo inicia o ano em março de propósito) |
+| Hora local | o aparelho **não tem conceito de fuso**: sem NTP, sem campo de seleção, o RTC guarda o que o operador digitou. O epoch "UTC verdadeiro" do simulador é acidente do host | modela o aparelho como ele é |
+| Consistência com os `localtime_r` | ✅ **consistente como está, nas duas plataformas, sem tocar nos 6 pontos de leitura** | ❌ exige converter também os 6 `localtime_*` |
+| `uint32_t` | `mktime` devolve `time_t`. **Se `time_t` for 32 bits, qualquer data após 19/01/2038 → `mktime` = −1 → `0xFFFFFFFF` → 07/02/2106.** O mesmo defeito, com estopim | calcula direto em inteiro; sem `time_t` no caminho |
+| 2038 / 2106 | risco real de 2038 **dentro** de A | sem 2038; `uint32_t` satura em 2106 e o RTC para em 2099 |
+
+**O que decide.** A largura de `time_t` neste toolchain **não é verificável sem
+linkar** — e a migração para o U5 troca o toolchain. Ou seja: a correção A fica
+apoiada exatamente no tipo de detalhe silencioso que produziu o defeito
+original. B não tem essa dependência.
+
+**Custo honesto de B:** não é uma função, são **duas** (ida e volta) e **11
+pontos de chamada** (5 de escrita + 6 de leitura), contra 1 função e 5 pontos em
+A. B só é correta se feita nos dois sentidos.
+
+**B não economiza flash:** `general.c:401` continua usando `mktime` para
+normalizar `tm_wday` antes de `set_time()` gravar o registrador WeekDay — e ali
+`mktime` está sendo usada para o que ela serve. `tzset` fica no binário de
+qualquer jeito.
+
+> **RECOMENDADA: B.** Ela é a única que satisfaz os critérios 2, 3 e 5
+> (independência de `TZ`, portabilidade e testabilidade) e a única imune ao
+> retorno do defeito por `time_t` de 32 bits. A convenção passa a ser explícita
+> e documentável: **"epoch = segundos desde 1970-01-01 00:00:00 na referência do
+> próprio RTC"**, idêntica em H7, U5 e simulador, e testável como função pura
+> contra tabela de valores conhecidos — sem depender do fuso da máquina que roda
+> o teste.
+>
+> **A é defensável** se a prioridade for a menor mudança possível hoje, aceitando
+> revisitar na migração. Não é errada; é frágil por motivo invisível.
+
+### ⚠️ Achado secundário, vale para A **e** para B
+
+`Rtc::get_time()` **descarta o retorno** de `HAL_RTC_GetTime` e
+`HAL_RTC_GetDate`. Com o domínio de backup perdido (bateria de célula gasta), a
+struct fica zerada ⇒ `tm_year = 0` ⇒ **ano 1900**. Em A isso vira `mktime` = −1
+→ `0xFFFFFFFF` → **07/02/2106 de novo**; em B vira número negativo convertido
+para `uint32_t` → data igualmente absurda.
+
+⇒ **`appNowEpoch()` tem de validar `tm_year >= 100` e devolver 0 em falha**,
+para o chamador poder distinguir "sem hora válida". Sem essa guarda, a correção
+reproduz o defeito que veio eliminar, por outra porta.
+
+*(A ordem de leitura `GetTime` → `GetDate` está correta: o STM32 trava os
+registradores-sombra na leitura de TR e destrava na de DR, então não há rasgo na
+virada de meia-noite.)*
+
+### Passo 2 feito em 11/08/2026: `civilTime.c` + `appNowEpoch()`
+
+Só a matemática e a fonte de tempo. **Os 10 call sites, o
+`EXAM_FORMAT_VERSION` e os 55 arquivos continuam intocados** — o contrato
+persistido muda depois, junto com os call sites.
+
+Novos: `App/civilTime.c/.h` (aritmética pura — sem RTC, sem fuso, sem `time()`,
+sem `mktime`, sem `TZ`). Em `app.cpp`: `appNowEpoch()`, `appUtcOffsetMin()`,
+`appSetUtcOffsetMin()`.
+
+**Convenção de sinal:** hora local = UTC + offset, então UTC−3 é **−180**.
+`utcOffsetMin` nasce fixo em −180 num único `#define` em `app.cpp`
+(**temporário** — vira ajuste de tela depois, e o formato do exame não muda
+quando isso acontecer, que foi o motivo de separar os dois).
+
+`appNowEpoch()` devolve **0** quando o RTC não tem hora válida. Zero é "sem
+hora", não uma data — é o que impede o `0xFFFFFFFF`/2106 de voltar.
+
+**Resultado: 323 ok, 0 falhas** (eram 286; +37 casos). `check-arm.sh` sem erros.
+
+#### As 9 mutações, todas vistas derrubando o teste
+
+| Mutação | Casos derrubados |
+|---|---|
+| tirar o deslocamento do ano para março | 8 |
+| tirar a regra do século (`− yoe/100`) | 4 |
+| tirar a regra dos 4 anos (`+ yoe/4`) | 11 |
+| deslocar a época em um dia (`719468`→`719469`) | 11 |
+| fevereiro sempre com 28 dias | 3 |
+| afrouxar o teto da faixa (2099→2100) | 1 |
+| não validar dia mínimo | 2 |
+| inverter o sinal do fuso | 4 |
+| voltar ao `0xFFFFFFFF` quando o RTC falha | 1 |
+
+**Duas sobreviveram na primeira rodada** — "não validar dia mínimo" e "voltar ao
+`0xFFFFFFFF`". Eram buracos reais:
+
+- faltavam os casos de **dia 0 e dia negativo**;
+- **o RTC do simulador não tem como falhar**, então a guarda mais importante da
+  mudança não era alcançável. Foi preciso dar ao stub
+  `QtLvgl/Drivers/Rtc/Rtc.hpp` uma chave `Rtc::failing()` que devolve a struct
+  zerada, que é exatamente o que o driver real produz quando
+  `HAL_RTC_GetTime/GetDate` falham e o retorno é descartado. **O driver real não
+  tem esse método.**
+
+*(E o próprio script de mutação mentiu na primeira rodada: `grep -c` sai com
+código 1 quando conta zero, e o `|| echo "?"` transformou "passou" em "?". Mesma
+família do `grep | head` de 10/08. **Ver o teste falhar não basta se o arredor
+que reporta a falha não for verificado também.**)*
+
+### Mapa dos pontos de epoch — unidade, convenção e persistência
+
+Levantado antes de escrever qualquer código, para não trocar a convenção global
+sem saber o que já está gravado.
+
+**Correção de contagem: são 10 pontos, não 11** — 5 chamadas a `time(NULL)` e
+**5 blocos** `localtime_*` (cada um com par `_WIN32`/POSIX, que eu havia contado
+duas vezes).
+
+#### Escrita
+
+| # | Local | O que o valor é | Persistido? | Risco |
+|---|---|---|---|---|
+| 1 | `examFlow.c:107` → `examHeader_t.startEpoch` | **carimbo de calendário**, em arquivo, **coberto pelo CRC** | ✅ **sim, em disco** | ⚠️ **único ponto com risco de compatibilidade** |
+| 2 | `testFlow.c:623` → `calLastEpoch` | carimbo de calendário | ❌ `static uint32_t` em RAM (`testFlow.c:532`); morre no reset | nenhum |
+| 3 | `calService.c:286` → `bootEpoch` | **marco de duração**, não calendário | ❌ RAM | nenhum |
+| 4 | `calService.c:255` | **diferença** `agora − bootEpoch`; só vira "%uh %02um" | ❌ nunca armazenado | nenhum |
+| 5 | `predicted.c:67` | **não é epoch.** Só extrai `tm_year/tm_mon/tm_mday` de hoje para comparar com `dateOfBirth`, que é **string `"DD/MM/AAAA"`** | ❌ | nenhum |
+
+#### Leitura / formatação
+
+| # | Local | Fonte do epoch | Persistido? |
+|---|---|---|---|
+| 6 | `examList.c:543` | `rows[i].startEpoch` — do arquivo | ✅ **sim** |
+| 7 | `calPatients.c:55` | `e->lastEpoch` — **derivado em tempo de execução** de `h.startEpoch` (`patientArchive.c:73,86`) | herda de #1; sem armazenamento próprio |
+| 8 | `calCalib.c:166` | `calFactorsLastEpoch()` — `static uint32_t` (`calibration.c:68`) | ❌ RAM |
+| 9 | `calService.c:268` | `calibrationLastEpoch()` — RAM do `testFlow` | ❌ RAM |
+| 10 | `predicted.c:70` | o `−1` do próprio `time()` | ❌ |
+
+#### Três consequências
+
+**a) `predicted.c` sai da conta.** Ele não consome epoch: precisa dos campos
+`ano/mês/dia` de hoje. Deve usar **`appGetDateTime(&tmv)` direto**, não
+`appNowEpoch()`. Isso elimina os pontos 5 e 10 — livres de fuso por construção.
+
+**b) `calService` é duração, não calendário.** Os pontos 3 e 4 formam um par
+`bootEpoch`/diferença que só vira "1h 20m". Qualquer fonte monotônica serve; não
+carregam convenção nenhuma.
+
+**c) Só 2 dos 10 tocam dado persistido:** a escrita #1 e a leitura #6. Os outros
+oito vivem em RAM e morrem no reset. **O trabalho real é menor do que "11 call
+sites" sugeria.**
+
+### ⚠️ Incompatibilidade com os exames já gravados — **medida, não suposta**
+
+Existem **55 arquivos `exame-*.bin` em disco** (13 em
+`%LOCALAPPDATA%/MetabolixM1/mdcap-exames`, 42 em `.../QtLvgl/...`), gravados
+pelo simulador.
+
+Lendo o `startEpoch` de amostras e comparando com o `mtime` do arquivo:
+
+```
+exame-000504.bin  startEpoch = 1786470924
+  lido como UTC   : 2026-08-11 17:55:24
+  lido como LOCAL : 2026-08-11 14:55:24
+  mtime do arquivo: 2026-08-11 14:55:24  (local)
+  delta epoch - mtime = -1 s
+```
+
+⇒ **A convenção atual dos arquivos é epoch UTC verdadeiro.** O `localtime_r` da
+exibição desconta as 3 h e mostra a hora certa. Tudo coerente hoje.
+
+**Sob B, com escrita e leitura convertidas, esses 55 arquivos passam a exibir
++3 h** (17:55 em vez de 14:55).
+
+**Nuance que decide a ordem dos passos:**
+
+| Plataforma | Só a escrita convertida (passo 4), leituras intactas |
+|---|---|
+| **Firmware** | ✅ **já fica correto** — `TZ` ausente ⇒ `localtime_r` == UTC ⇒ casa com B |
+| **Simulador** | ❌ exames **novos** saem 3 h adiantados — o simulador deixa de espelhar o alvo |
+
+Ou seja: o passo 5 ("só depois corrigir as leituras") é necessário **por causa
+do simulador**, não do firmware.
+
+**O mecanismo de migração já existe:** `EXAM_FORMAT_VERSION` = 1
+(`examStore.h:51`), gravado no cabeçalho e conferido em `examStore.c:137`.
+
+**O CSV exportado é imune:** não escreve data de parede, só deslocamentos em
+segundos desde o início do exame.
+
+**Encaminhamento sugerido:** subir `EXAM_FORMAT_VERSION` para **2** como marca
+da nova convenção e **apagar os 55 arquivos**, que são dados de teste que nós
+mesmos geramos — não há paciente, nem placa, nem exame clínico. Escrever código
+de compatibilidade para v1 seria manter para sempre um ramo que nunca vai rodar
+em campo.
+
+---
+
 ## 7. Pendências técnicas conhecidas
 
 Conferidas uma a uma em 10/08/2026. O que estava resolvido saiu da lista; o que
@@ -1688,10 +2136,17 @@ impressão em papel e o terceiro modo de teste.
 
 ### Verificação
 
-- **Nenhuma tela foi testada por uso real.** Tudo foi verificado por
+- **O percurso principal foi testado por uso em 14/08/2026** — toque e teclado
+  virtual reais, do cadastro ao CSV, com o arquivo exportado conferido campo a
+  campo. Ver "Registro de 14/08/2026".
+- **As demais telas continuam sem teste por uso.** Gráficos, ajustes, serviço,
+  limites de alarme, busca de paciente e apagar exame seguem verificados só por
   compilação, captura e injeção de evento (`lv_obj_send_event`). Isso cobre a
   decisão de para onde ir, **não** cobre alvo de toque, ordem de foco, teclado
   sobrepondo botão, nem dedo com luva.
+- **Nada disso é hardware.** O teste por uso rodou no simulador, com mouse. Não
+  diz nada sobre touchscreen resistivo, luva, ou o tempo de resposta do painel
+  real.
 
 ---
 
@@ -1699,6 +2154,7 @@ impressão em papel e o terceiro modo de teste.
 
 ```
 Core/Application/App/
+  civilTime.c/h      aritmética de calendário; base do appNowEpoch()
   examStore.c/h      formato binário do exame + geração de CSV
   examFlow.c/h       máquina de estados (IDLE→SETUP→...→FINISHED)
   gui/

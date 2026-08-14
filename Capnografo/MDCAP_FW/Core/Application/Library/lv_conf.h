@@ -882,17 +882,16 @@
      *
      * Historico das posicoes, porque cada canto ja foi tentado: inferior
      * esquerdo cobre o botao Abortar, inferior direito cobre Salvar, e o
-     * superior esquerdo — usado ate agora — passou a cobrir o nome do paciente
-     * quando a barra de status deixou de ficar vazia do lado esquerdo.
+     * superior esquerdo passou a cobrir o nome do paciente quando a barra de
+     * status deixou de ficar vazia do lado esquerdo.
      *
-     * Com o overlay fora da entrega, o canto inferior esquerdo volta a servir:
-     * durante o desenvolvimento, cobrir o Abortar incomoda menos que esconder
-     * de quem e a medida. */
-    #if defined(QT_NO_DEBUG) || defined(NDEBUG)
-        #define LV_USE_PERF_MONITOR 0
-    #else
-        #define LV_USE_PERF_MONITOR 1
-    #endif
+     * Ou seja: a tela de 800x480 nao tem canto livre, e escolher posicao era
+     * escolher qual elemento esconder. O overlay saiu do canvas por isso. No
+     * simulador a medida foi para a barra de titulo da janela do Qt (ver
+     * LvglSimulator::tick), que nao disputa pixel com a interface e fica
+     * visivel o tempo todo; no MCU, quando for preciso medir, religar aqui e
+     * escolher o canto que atrapalhar menos a tela sob analise. */
+    #define LV_USE_PERF_MONITOR 0
     #if LV_USE_PERF_MONITOR
         #define LV_USE_PERF_MONITOR_POS LV_ALIGN_BOTTOM_LEFT
 

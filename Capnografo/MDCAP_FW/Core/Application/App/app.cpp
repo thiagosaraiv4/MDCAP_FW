@@ -10,6 +10,7 @@
  */
 
 #include "app.h"
+#include "civilTime.h"
 #include "gui/splash.h"
 #include "gui/mdiTheme.h"
 #include "alarms.h"
@@ -297,6 +298,56 @@ bool updateDateTime(const struct tm * t)
 void appGetDateTime(struct tm * out)
 {
     if(out) *out = rtc.get_time();
+}
+
+/* ---------------------------------------------------------------------------
+ * Fonte de tempo da aplicacao
+ *
+ * O RTC guarda hora LOCAL — e o que o operador digita na tela de ajustes. O
+ * epoch gravado no exame e UTC. Sem guardar o deslocamento entre os dois nao ha
+ * informacao suficiente para reconstruir um do outro, entao ele mora aqui.
+ *
+ * CONFIGURACAO TEMPORARIA. -180 (UTC-3) esta fixo porque ainda nao existe tela
+ * de fuso; e um valor de partida, nao regra do produto. Quando a tela existir,
+ * appSetUtcOffsetMin() passa a ser chamada por ela e o formato do exame NAO
+ * muda — foi para isso que o offset ficou separado do arquivo.
+ * ------------------------------------------------------------------------- */
+
+#define APP_UTC_OFFSET_MIN_DEFAULT  (-180)   /* UTC-3 */
+
+/** Convencao de sinal: hora local = UTC + offset. UTC-3 => -180. */
+static int16_t utcOffsetMin = APP_UTC_OFFSET_MIN_DEFAULT;
+
+int16_t appUtcOffsetMin(void)
+{
+    return utcOffsetMin;
+}
+
+bool appSetUtcOffsetMin(int16_t minutes)
+{
+    /* Faixa dos fusos que existem: UTC-12 a UTC+14. */
+    if(minutes < -720 || minutes > 840) return false;
+    utcOffsetMin = minutes;
+    return true;
+}
+
+uint32_t appNowEpoch(void)
+{
+    struct tm t = rtc.get_time();
+
+    uint32_t local;
+    /* Dominio de backup perdido deixa a struct zerada (ano 1900) e civilToEpoch
+     * recusa. Devolver 0 e dizer "sem hora valida"; devolver um numero aqui
+     * seria o mesmo 0xFFFFFFFF de antes, por outra porta. */
+    if(!civilToEpoch(&t, &local)) return 0;
+
+    /* Em 64 bits para que a checagem de faixa aconteça ANTES de qualquer
+     * truncamento — em uint32_t o estouro ja teria acontecido quando fosse
+     * testado. */
+    int64_t utc = (int64_t)local - (int64_t)utcOffsetMin * 60;
+    if(utc < 0 || utc > (int64_t)UINT32_MAX) return 0;
+
+    return (uint32_t)utc;
 }
 
 extern "C"

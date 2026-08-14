@@ -49,8 +49,14 @@ public:
 private:
     void tick();
 
+    /** Escreve fps/CPU/render na barra de titulo, uma vez por segundo. */
+    void updateTitleStats();
+
     /** Percorre as telas salvando PNGs; ativo so com MDCAP_SHOTS definido. */
     void captureStep();
+
+    QElapsedTimer m_titleTimer;
+    uint32_t m_framesSinceTitle = 0;
 
     QString m_shotDir;
     bool m_navTest = false;

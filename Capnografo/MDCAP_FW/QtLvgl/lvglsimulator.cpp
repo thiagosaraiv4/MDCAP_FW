@@ -2,6 +2,8 @@
 #include <mainwindow.h>
 
 #include <app.h>
+#include <civilTime.h>
+#include <Rtc/Rtc.hpp>
 #include <perf_measure.h>
 
 /* ---------------------------------------------------------------------------
@@ -328,6 +330,224 @@ static void setPatientModel(const char * dob, uint16_t w, uint16_t h,
     mdcap.patient.weightKg = w;
     mdcap.patient.heightCm = h;
     mdcap.patient.gender   = g;
+}
+
+/* ---------------------------------------------------------------------------
+ * civilTime.c: a aritmetica que substitui time()/mktime()
+ *
+ * Estes casos existem para nao trocar o defeito do time(NULL) por um erro nosso
+ * no days-from-civil. Cada bloco foi visto FALHAR com a mutacao correspondente
+ * antes de entrar (as mutacoes estao listadas no ESTADO_DO_PROJETO.md).
+ * ------------------------------------------------------------------------- */
+
+static struct tm mkTm(int y, int mo, int d, int h, int mi, int s)
+{
+    struct tm t = {};
+    t.tm_year = y - 1900;
+    t.tm_mon  = mo - 1;
+    t.tm_mday = d;
+    t.tm_hour = h;
+    t.tm_min  = mi;
+    t.tm_sec  = s;
+    t.tm_isdst = 0;
+    return t;
+}
+
+/** Epoch UTC pela libc do HOST — oraculo independente da nossa implementacao. */
+static int64_t hostUtcEpoch(struct tm t)
+{
+#ifdef _WIN32
+    return (int64_t)_mkgmtime(&t);
+#else
+    return (int64_t)timegm(&t);
+#endif
+}
+
+static void civilExpect(const char * what, int y, int mo, int d,
+                        int h, int mi, int s, uint32_t want)
+{
+    struct tm t = mkTm(y, mo, d, h, mi, s);
+    uint32_t got = 0;
+    bool ok = civilToEpoch(&t, &got) && got == want;
+    if(!ok) navFails++;
+    navLog << QString("%1 %2 -> esperado %3, obtido %4")
+                  .arg(ok ? "  ok " : "FALHA", what)
+                  .arg(want).arg(got);
+}
+
+static void civilReject(const char * what, int y, int mo, int d,
+                        int h, int mi, int s)
+{
+    struct tm t = mkTm(y, mo, d, h, mi, s);
+    uint32_t got = 0xDEADBEEF;
+    bool ok = !civilToEpoch(&t, &got) && got == 0xDEADBEEF;
+    if(!ok) navFails++;
+    /* Alem de recusar, nao pode escrever em out: quem ignorar o retorno tem de
+     * ficar com o valor que ja tinha, e nao com lixo pela metade. */
+    navLog << QString("%1 recusa %2").arg(ok ? "  ok " : "FALHA", what);
+}
+
+static void runCivilTimeTests()
+{
+    /* --- 1. tabela explicita, conferida contra timegm() --- */
+    civilExpect("epoch 1970-01-01 00:00:00", 1970,1,1,0,0,0,            0u);
+    civilExpect("epoch 2000-01-01 (bissexto de seculo)", 2000,1,1,0,0,0, 946684800u);
+    civilExpect("epoch 2024-02-29 12:00:00", 2024,2,29,12,0,0,          1709208000u);
+    civilExpect("epoch 2024-12-31 23:59:59", 2024,12,31,23,59,59,       1735689599u);
+    civilExpect("epoch 2025-01-01 00:00:00", 2025,1,1,0,0,0,            1735689600u);
+    civilExpect("epoch 2038-01-19 03:14:07", 2038,1,19,3,14,7,          2147483647u);
+    civilExpect("epoch 2038-01-19 03:14:08 (alem do time_t de 32 bits)",
+                2038,1,19,3,14,8,                                       2147483648u);
+    civilExpect("epoch 2099-12-31 23:59:59 (teto do RTC)", 2099,12,31,23,59,59,
+                                                            4102444799u);
+
+    /* --- 2. datas que nao existem, e faixa --- */
+    civilReject("ano 1900 (RTC sem dominio de backup)", 1900,1,1,0,0,0);
+    civilReject("29/02 em ano nao bissexto",            2023,2,29,0,0,0);
+    civilReject("31 de abril",                          2026,4,31,0,0,0);
+    civilReject("dia 0",                                2026,8,0,0,0,0);
+    civilReject("dia negativo",                         2026,8,-1,0,0,0);
+    civilReject("mes 0",                                2026,0,1,0,0,0);
+    civilReject("mes 13",                               2026,13,1,0,0,0);
+    civilReject("hora 24",                              2026,8,11,24,0,0);
+    civilReject("minuto 60",                            2026,8,11,23,60,0);
+    civilReject("segundo 60",                           2026,8,11,23,59,60);
+    civilReject("ano 2100 (acima do teto do RTC)",      2100,1,1,0,0,0);
+
+    /* A forma exata que o driver devolve quando HAL_RTC_GetTime/GetDate falham:
+     * struct zerada. E o caso que faz appNowEpoch() devolver 0 em vez de um
+     * carimbo plausivel. Ver a limitacao registrada no ESTADO_DO_PROJETO.md:
+     * o RTC do simulador nao tem como falhar, entao o que se verifica aqui e a
+     * recusa da conversao, nao o caminho inteiro. */
+    {
+        struct tm zerada = {};
+        uint32_t e = 0xDEADBEEF;
+        navCheck("struct zerada do driver e recusada",
+                 !civilToEpoch(&zerada, &e) && e == 0xDEADBEEF);
+    }
+
+    /* --- 3. varredura exaustiva: 1970-01-01 a 2099-12-31 ---
+     *
+     * Vale mais que a tabela: compara TODOS os 47482 dias com a libc do host,
+     * que e uma implementacao independente, e fecha o ciclo epoch->campos->epoch.
+     * Uma tabela de oito datas passa com varios erros de bissexto; esta nao. */
+    uint32_t dias = 0, erroIda = 0, erroVolta = 0;
+    QString primeiroErro;
+    for(int y = 1970; y <= 2099; y++) {
+        for(int mo = 1; mo <= 12; mo++) {
+            int dim = 31;
+            if(mo == 4 || mo == 6 || mo == 9 || mo == 11) dim = 30;
+            else if(mo == 2) dim = civilIsLeapYear(y) ? 29 : 28;
+
+            for(int d = 1; d <= dim; d++) {
+                struct tm t = mkTm(y, mo, d, 13, 45, 30);
+                uint32_t got = 0;
+                if(!civilToEpoch(&t, &got)) {
+                    erroIda++;
+                    continue;
+                }
+                if((int64_t)got != hostUtcEpoch(t)) {
+                    if(primeiroErro.isEmpty())
+                        primeiroErro = QString("%1-%2-%3 obtido %4, host %5")
+                            .arg(y).arg(mo).arg(d).arg(got).arg(hostUtcEpoch(t));
+                    erroIda++;
+                }
+
+                struct tm back = {};
+                civilFromEpoch(got, &back);
+                if(back.tm_year + 1900 != y || back.tm_mon + 1 != mo ||
+                   back.tm_mday != d || back.tm_hour != 13 ||
+                   back.tm_min != 45 || back.tm_sec != 30)
+                    erroVolta++;
+
+                dias++;
+            }
+        }
+    }
+    navCheck(qPrintable(QString("varredura cobriu 47482 dias (cobriu %1)").arg(dias)),
+             dias == 47482);
+    navCheck(qPrintable(QString("varredura bate com a libc do host (%1 erros%2)")
+                        .arg(erroIda)
+                        .arg(primeiroErro.isEmpty() ? "" : ", 1o: " + primeiroErro)),
+             erroIda == 0);
+    navCheck(qPrintable(QString("ida e volta preserva os campos (%1 erros)").arg(erroVolta)),
+             erroVolta == 0);
+
+    /* --- 4. o deslocamento de fuso --- */
+    int16_t salvo = appUtcOffsetMin();
+
+    navCheck("fuso nasce em -180 (UTC-3)", salvo == -180);
+    navCheck("aceita UTC-12", appSetUtcOffsetMin(-720));
+    navCheck("aceita UTC+14", appSetUtcOffsetMin(840));
+    navCheck("recusa abaixo de UTC-12", !appSetUtcOffsetMin(-721));
+    navCheck("recusa acima de UTC+14", !appSetUtcOffsetMin(841));
+    navCheck("recusar nao altera o valor anterior", appUtcOffsetMin() == 840);
+
+    /* --- 5. appNowEpoch(): RTC local -> epoch UTC ---
+     *
+     * A checagem que importa: o valor tem de ser o MESMO epoch UTC que a libc do
+     * host produz, porque e essa a semantica dos exames ja gravados. Provar isso
+     * e provar que a troca de time(NULL) por appNowEpoch() nao muda o dado.
+     *
+     * O fuso do host e medido em tempo de execucao em vez de assumir UTC-3: um
+     * teste que so passa na maquina do Thiago nao verifica nada em outra. */
+    time_t ref = 1786470924;   /* instante fixo, so para medir o deslocamento */
+    struct tm asUtc = {}, asLocal = {};
+#ifdef _WIN32
+    gmtime_s(&asUtc, &ref);  localtime_s(&asLocal, &ref);
+#else
+    gmtime_r(&ref, &asUtc);  localtime_r(&ref, &asLocal);
+#endif
+    int hostOffMin = (int)((hostUtcEpoch(asLocal) - hostUtcEpoch(asUtc)) / 60);
+
+    navCheck("fuso do host aceito pela faixa", appSetUtcOffsetMin((int16_t)hostOffMin));
+
+    uint32_t nosso = appNowEpoch();
+    int64_t  deles = (int64_t)time(NULL);
+    int64_t  dif   = (int64_t)nosso - deles;
+    if(dif < 0) dif = -dif;
+    /* 2 s de tolerancia: appNowEpoch() e time() leem o relogio em instantes
+     * diferentes, e o segundo pode virar entre um e outro. */
+    navCheck(qPrintable(QString("appNowEpoch da o mesmo UTC que a libc (dif %1 s)").arg(dif)),
+             dif <= 2);
+
+    /* Coerencia interna: appNowEpoch tem de ser exatamente appGetDateTime
+     * convertido e deslocado — nao uma segunda fonte de tempo. */
+    struct tm agora = {};
+    appGetDateTime(&agora);
+    uint32_t local = 0;
+    bool conv = civilToEpoch(&agora, &local);
+    int64_t esperado = (int64_t)local - (int64_t)appUtcOffsetMin() * 60;
+    int64_t dif2 = (int64_t)appNowEpoch() - esperado;
+    if(dif2 < 0) dif2 = -dif2;
+    navCheck("appGetDateTime converte para appNowEpoch", conv && dif2 <= 2);
+
+    /* Fuso positivo desloca para o outro lado: com UTC+14 o epoch UTC e MENOR
+     * que o local, e com UTC-12 e maior. Sem isto, um erro de sinal passaria
+     * despercebido enquanto o offset fosse negativo. */
+    appSetUtcOffsetMin(840);
+    uint32_t comMais14 = appNowEpoch();
+    appSetUtcOffsetMin(-720);
+    uint32_t comMenos12 = appNowEpoch();
+    navCheck("sinal do fuso: UTC+14 da epoch menor que UTC-12",
+             comMais14 < comMenos12);
+    navCheck("diferenca entre os dois extremos e de 26 h",
+             (comMenos12 - comMais14) >= 93598u && (comMenos12 - comMais14) <= 93602u);
+
+    appSetUtcOffsetMin(salvo);
+    navCheck("fuso restaurado ao final", appUtcOffsetMin() == salvo);
+
+    /* --- 6. RTC sem hora valida ---
+     *
+     * A verificacao mais importante do conjunto: e o unico caminho que poderia
+     * trazer de volta o 0xFFFFFFFF/07-02-2106. Precisou de uma chave de falha no
+     * stub do RTC do simulador, porque o relogio do PC nunca falha e a mutacao
+     * "return 0xFFFFFFFF" passava por todos os outros casos. */
+    Rtc::failing() = true;
+    navCheck("RTC sem hora valida -> appNowEpoch devolve 0", appNowEpoch() == 0u);
+    Rtc::failing() = false;
+    navCheck("RTC de volta -> appNowEpoch volta a datar",
+             appNowEpoch() > 946684800u);
 }
 
 static void runNavTest()
@@ -1776,6 +1996,8 @@ static void runNavTest()
 
     calFactorsRestoreDefaults();
 
+    runCivilTimeTests();
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 
@@ -1988,6 +2210,46 @@ void LvglSimulator::tick()
         g_perf.max_render_us = g_perf.render_us;
     }
     g_perf.frame_count++;
+
+    updateTitleStats();
+}
+
+/**
+ * Desempenho na barra de titulo da janela, e nao sobre a tela do aparelho.
+ *
+ * O overlay do LVGL (LV_USE_PERF_MONITOR) desenha dentro dos 800x480, e ali
+ * nao ha canto livre: inferior esquerdo cobre o Abortar, inferior direito o
+ * Salvar, superior esquerdo o nome do paciente. Escolher canto era escolher
+ * qual elemento esconder — e escondia justamente durante o teste por uso, que
+ * e quando a interface precisa ser vista inteira.
+ *
+ * Aqui a medida fica fora do canvas, visivel o tempo todo e sem custo de
+ * pixel.
+ *
+ * ATENCAO ao ler o FPS: os quadros sao contados em update_frame(), que roda
+ * uma vez por flush. E quadro ENTREGUE, nao periodo de atualizacao como no
+ * overlay do LVGL. Com a tela parada o numero cai — nao ha o que redesenhar —
+ * e isso e o esperado, nao queda de desempenho. Quem responde por desempenho
+ * e o tempo de render, sobretudo o maximo.
+ */
+void LvglSimulator::updateTitleStats()
+{
+    if(!m_titleTimer.isValid()) m_titleTimer.start();
+
+    const qint64 elapsed = m_titleTimer.elapsed();
+    if(elapsed < 1000) return;
+
+    const double fps = m_framesSinceTitle * 1000.0 / (double)elapsed;
+
+    window()->setWindowTitle(
+        QString("Metabolix M1  —  %1 fps | CPU %2% | render %3 ms (max %4 ms)")
+            .arg(fps, 0, 'f', 0)
+            .arg(100u - lv_timer_get_idle())
+            .arg(g_perf.render_us / 1000.0, 0, 'f', 1)
+            .arg(g_perf.max_render_us / 1000.0, 0, 'f', 1));
+
+    m_framesSinceTitle = 0;
+    m_titleTimer.restart();
 }
 
 int LvglSimulator::tourCount()
@@ -2056,6 +2318,8 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
 
     memcpy(m_screenBuffer->bits(), px_map, (size_t)m_hor * (size_t)m_ver * 2u);
     setPixmap(QPixmap::fromImage(*m_screenBuffer));
+
+    m_framesSinceTitle++;   /* um por quadro entregue; ver updateTitleStats() */
 }
 
 void LvglSimulator::setLeft_button_down(bool click, int32_t x, int32_t y)

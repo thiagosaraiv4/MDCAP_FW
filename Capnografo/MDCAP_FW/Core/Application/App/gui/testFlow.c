@@ -106,12 +106,37 @@ static lv_obj_t * bt_modeSpont;
 
 static lv_obj_t * kb;
 
+/* Teclado da data de nascimento: digitos e a barra, e nada mais.
+ *
+ * Antes a data caia no teclado alfabetico e digitar "01/01/1980" exigia
+ * comecar por um toque no "1#" para achar os numeros — atrito puro num campo
+ * que so aceita digito e barra, ainda mais com luva.
+ *
+ * O desenho copia o do teclado numerico de propositio: mesmas tres colunas de
+ * digitos na mesma ordem, para o operador nao reaprender a posicao ao pular de
+ * Peso para Data. O que muda e a quarta coluna, que aqui nao tem "+/-" nem "."
+ * (nao existem em data) e ganha a barra; e nao tem a tecla de voltar para as
+ * letras, que so serviria para errar. */
+static const char * const dateKbMap[] = {
+    "1", "2", "3", LV_SYMBOL_BACKSPACE, "\n",
+    "4", "5", "6", LV_SYMBOL_OK, "\n",
+    "7", "8", "9", "/", "\n",
+    LV_SYMBOL_LEFT, "0", LV_SYMBOL_RIGHT, ""
+};
+
+static const lv_buttonmatrix_ctrl_t dateKbCtrl[] = {
+    1, 1, 1, 2,
+    1, 1, 1, LV_KEYBOARD_CTRL_BUTTON_FLAGS | 2,
+    1, 1, 1, 2,
+    1, 1, 1
+};
+
 /**
  * Teclado virtual. Sem ele os campos nao sao preenchiveis num aparelho de
  * toque — o operador ve as caixas e nao consegue escrever nada.
  *
- * Fica escondido e sobe ao focar um campo, cobrindo a metade de baixo. Peso e
- * altura abrem o teclado numerico: oferecer letras onde so cabem digitos
+ * Fica escondido e sobe ao focar um campo, cobrindo a metade de baixo. Cada
+ * campo abre o teclado que lhe cabe: oferecer letras onde so cabem digitos
  * convida ao erro e gasta toque.
  */
 static void kbEvent(lv_event_t * e)
@@ -120,10 +145,13 @@ static void kbEvent(lv_event_t * e)
     lv_obj_t * ta = lv_event_get_target(e);
 
     if(code == LV_EVENT_FOCUSED) {
+        lv_keyboard_mode_t mode;
+        if(ta == ta_weight || ta == ta_height) mode = LV_KEYBOARD_MODE_NUMBER;
+        else if(ta == ta_dob)                  mode = LV_KEYBOARD_MODE_USER_1;
+        else                                   mode = LV_KEYBOARD_MODE_TEXT_LOWER;
+
         lv_keyboard_set_textarea(kb, ta);
-        lv_keyboard_set_mode(kb, (ta == ta_weight || ta == ta_height)
-                                     ? LV_KEYBOARD_MODE_NUMBER
-                                     : LV_KEYBOARD_MODE_TEXT_LOWER);
+        lv_keyboard_set_mode(kb, mode);
         lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(kb);
     }
@@ -434,6 +462,7 @@ void patientSetupInit(void)
     lv_obj_set_style_text_color(kb, COL_TEXT, LV_PART_ITEMS);
     lv_obj_set_style_border_color(kb, COL_BORDER, LV_PART_ITEMS);
     lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, dateKbMap, dateKbCtrl);
     lv_keyboard_set_textarea(kb, NULL);
     lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
 

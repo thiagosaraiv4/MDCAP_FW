@@ -437,8 +437,37 @@ void appInit();
 bool updateDateTime(const struct tm * t);
 
 /** Le a hora corrente do RTC. Existe para as telas em C, que nao alcancam o
- *  objeto Rtc do app.cpp. */
+ *  objeto Rtc do app.cpp. Devolve hora LOCAL, que e o que o RTC guarda. */
 void appGetDateTime(struct tm * out);
+
+/**
+ * Hora corrente em segundos desde 1970-01-01 00:00:00 **UTC**.
+ *
+ * Substitui time(NULL), que no firmware devolve -1: o link usa
+ * --specs=nosys.specs e ninguem implementa _gettimeofday. Ver "6-quater" no
+ * ESTADO_DO_PROJETO.md.
+ *
+ * Caminho: RTC (hora local) -> civilToEpoch() (aritmetica pura) -> desconto do
+ * fuso -> epoch UTC. Nenhuma etapa usa time(), mktime() ou a variavel TZ.
+ *
+ * @return 0 se o RTC nao tem hora valida (dominio de backup perdido). Zero e
+ *         "sem hora", e nao uma data: o chamador precisa decidir o que fazer,
+ *         em vez de gravar um carimbo plausivel e errado.
+ */
+uint32_t appNowEpoch(void);
+
+/**
+ * Deslocamento do fuso, em minutos. Convencao: hora local = UTC + offset,
+ * entao UTC-3 e -180.
+ *
+ * TEMPORARIO: nasce fixo em -180 porque ainda nao existe tela de fuso. Esta
+ * separado do formato do exame de proposito — quando a tela existir, os exames
+ * ja gravados continuam validos.
+ */
+int16_t appUtcOffsetMin(void);
+
+/** @return false se estiver fora de [-720, +840], a faixa dos fusos reais. */
+bool appSetUtcOffsetMin(int16_t minutes);
 
 void displayInit();
 

@@ -28,8 +28,24 @@ public:
         return true;
     }
 
+    /**
+     * Somente simulacao: reproduz o RTC sem dominio de backup.
+     *
+     * Quando o supercapacitor/bateria de celula descarrega, HAL_RTC_GetTime e
+     * HAL_RTC_GetDate falham, o driver real ignora o retorno delas e a struct
+     * sai ZERADA — ano 1900. E o caminho que faz appNowEpoch() devolver 0 em
+     * vez de um carimbo plausivel, e sem esta chave nao havia como exercita-lo:
+     * o relogio do PC nunca falha. A mutacao que trocava esse 0 por 0xFFFFFFFF
+     * passava por todos os testes sem isto.
+     *
+     * O driver real nao tem este metodo, de proposito.
+     */
+    static bool & failing() { static bool f = false; return f; }
+
     struct tm get_time()
     {
+        if (failing()) { struct tm zerada = {}; return zerada; }
+
         time_t now = time(NULL) + offset_;
         struct tm out = {};
 #ifdef _WIN32

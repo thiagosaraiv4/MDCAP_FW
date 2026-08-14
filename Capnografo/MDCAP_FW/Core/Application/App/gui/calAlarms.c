@@ -25,6 +25,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "calSettings.h"
+#include "alarmStore.h"
 #include "alarms.h"
 #include "i18n.h"
 
@@ -228,8 +229,40 @@ static void suggestEvent(lv_event_t * e)
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+
+    /* Grava na saida, e nao a cada toque: os botoes de passo disparam por
+     * toque, e levar o VO2 de 100 a 500 sao quarenta eventos. */
+    alarmStoreSaveIfChanged();
+
+    /* Reconfigurou e gravou: o aviso de limites perdidos nao tem mais sobre o
+     * que falar. Desligado aqui, e nao dentro do store, porque quem sabe que o
+     * operador TERMINOU e a tela — o store so sabe que houve escrita.
+     *
+     * Incondicional de proposito. Sair sem mudar nada tambem e uma decisao:
+     * quem abriu a tela depois do aviso e saiu conferiu os limites, e manter o
+     * alarme depois disso o transformaria em ruido permanente. */
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+
     if(guiCanGoBack()) guiBack();
     else               loadCalSettingsScreen();
+}
+
+/* ---------------------------------------------------------------------------
+ * Tabela das ajustaveis, para quem esta fora da tela (ver calAlarms.h)
+ * ------------------------------------------------------------------------- */
+
+uint32_t calAlarmsEditableCount(void)
+{
+    return ROW_N;
+}
+
+bool calAlarmsEditableAt(uint32_t i, sensor_t * var, int16_t * lo, int16_t * hi)
+{
+    if(i >= ROW_N) return false;
+    if(var) *var = rowDef[i].var;
+    if(lo)  *lo  = rowDef[i].lo;
+    if(hi)  *hi  = rowDef[i].hi;
+    return true;
 }
 
 /* ---------------------------------------------------------------------------

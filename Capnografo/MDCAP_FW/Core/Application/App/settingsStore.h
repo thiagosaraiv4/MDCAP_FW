@@ -13,7 +13,9 @@
  *   - calibracao ganhou store proprio no mesmo dia, o calStore.h, e nao e um
  *     settingsStore com outro nome: recusa, validacao e momento de gravar sao
  *     diferentes, pelas razoes que aquele arquivo explica;
- *   - limites de alarme dependem da planilha de ERU, que nunca chegou;
+ *   - limites de alarme ganharam store proprio no mesmo dia, o alarmStore.h.
+ *     A planilha de ERU, que nunca chegou, traz os NUMEROS validados — nao o
+ *     mecanismo de guardar o que o servico clinico ajustou;
  *   - conforto nao trava em nada, e e o que este arquivo resolve.
  *
  * A forma copia a do examBackend_t, que ja provou funcionar: a camada de cima

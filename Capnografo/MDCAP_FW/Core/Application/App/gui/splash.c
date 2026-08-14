@@ -13,6 +13,8 @@
 #include "app.h"
 #include "settingsStore.h"
 #include "calStore.h"
+#include "alarmStore.h"
+#include "alarms.h"
 #include "i18n.h"
 #include "calorimeter.h"
 #include "testFlow.h"
@@ -283,6 +285,20 @@ void SplashInit()
      * as telas se montarem — cada uma nasce com o texto do idioma corrente.
      * Sem backend instalado (o caso do MCU hoje) isto nao faz nada. */
     settingsStoreLoad();
+
+    /* Limites de alarme. Vem depois do resetSettings() pela mesma razao, e
+     * antes das telas porque a de limites desenha os valores na criacao.
+     *
+     * Seguro chamar alarmsSetCondition() aqui: alarmsInit() roda em main_app()
+     * ANTES de SplashInit(), entao levantar a condicao agora nao e apagado
+     * pela inicializacao do modulo. Se a ordem mudar, este aviso some sem
+     * ninguem notar — o alarme simplesmente nao aparece. */
+    if(alarmStoreLoad() == ALARM_STORE_REJECTED) {
+        /* So no bloco RECUSADO, nunca no ausente. Aparelho novo com limites de
+         * fabrica e o estado normal de fabrica, e alarme que nasce ligado
+         * ensina a ignorar alarme. */
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    }
 }
 
 void SplashPreviewForTest(int32_t pos)

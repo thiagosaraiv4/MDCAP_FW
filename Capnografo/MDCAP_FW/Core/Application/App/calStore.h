@@ -10,8 +10,10 @@
  *   - o registro da ultima verificacao pre-exame (data e PASS/FAIL), que e a
  *     linha "ultima calibracao" da tela de Servico.
  *
- * NAO cobre os limites de alarme, que continuam sem persistir e dependem da
- * planilha de ERU. Ajustes de conforto tem store proprio (settingsStore.h).
+ * NAO cobre os limites de alarme nem os ajustes de conforto: cada um tem store
+ * proprio, alarmStore.h e settingsStore.h. Tres arquivos e nao um so porque a
+ * regra de recusa e "recusa tudo em vez de aplicar metade" — num bloco unico,
+ * um brilho invalido deixaria o aparelho descalibrado e sem limites.
  *
  * ---------------------------------------------------------------------------
  * POR QUE ESTE NAO E UM settingsStore COM OUTRO NOME

@@ -89,6 +89,7 @@ SOURCES += \
     ../Core/Application/App/crc32.c \
     ../Core/Application/App/settingsStore.c \
     ../Core/Application/App/calStore.c \
+    ../Core/Application/App/alarmStore.c \
     ../Core/Application/Commons/perf_measure.c
 
 # powerManager.cpp fica de fora de proposito: fala com os CIs BQ24295/BQ27441
@@ -101,6 +102,7 @@ SOURCES += \
     examStore_sim.cpp \
     settingsStore_sim.cpp \
     calStore_sim.cpp \
+    alarmStore_sim.cpp \
     Drivers/DRV_BASE/drv_base.cpp \
     Drivers/DRV_PIT/drv_pit.cpp \
     Drivers/DRV_UART/drv_uart.cpp \
@@ -116,6 +118,7 @@ HEADERS += \
     ../Core/Application/App/crc32.h \
     ../Core/Application/App/settingsStore.h \
     ../Core/Application/App/calStore.h \
+    ../Core/Application/App/alarmStore.h \
     ../Core/Application/App/gui/general.h \
     ../Core/Application/App/gui/calHome.h \
     ../Core/Application/App/gui/calCharts.h \

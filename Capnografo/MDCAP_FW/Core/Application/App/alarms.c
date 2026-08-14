@@ -61,6 +61,18 @@ static const struct {
      * perdida. A atribuicao definitiva pertence a analise de risco, nao a
      * este arquivo; mudar e uma linha. */
     [ALARM_TECH_STORAGE_FAIL]  = { ALARM_PRIO_MEDIUM, STR_AL_STORAGE_FAIL },
+    /* BAIXA, e a razao e a mesma que faz esta condicao existir.
+     *
+     * O equipamento continua medindo e continua alarmando — so que pelos
+     * limites de fabrica, e nao pelos que alguem ajustou para este paciente.
+     * Nao ha nada a fazer em segundos, ha o que conferir antes do proximo
+     * exame: e a definicao de "ciente" da norma, a mesma da calibracao
+     * vencida.
+     *
+     * O que ela NAO pode ser e ausente. Limite que voltou ao padrao so
+     * apareceria no dia em que o alarme deixasse de tocar, e ai a informacao
+     * chega tarde. */
+    [ALARM_TECH_LIMITS_LOST]   = { ALARM_PRIO_LOW,    STR_AL_LIMITS_LOST },
 };
 
 /* Valores de partida. Mesmas variaveis do physRule, pela mesma razao: oferecer

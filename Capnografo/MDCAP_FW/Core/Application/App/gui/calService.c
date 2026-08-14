@@ -29,6 +29,7 @@
 #include "audio.h"
 #include "testFlow.h"
 #include "calStore.h"
+#include "alarmStore.h"
 #include "i18n.h"
 #include "calLicenses.h"
 
@@ -208,6 +209,12 @@ static void confirmResetEvent(lv_event_t * e)
     /* Persiste os padroes na hora: sem isto, restaurar fabrica e reiniciar
      * traria de volta o que o operador acabou de mandar apagar. */
     settingsStoreSaveIfChanged();
+
+    /* Os limites de alarme SAO apagados — resetSettings() ja os devolveu a
+     * fabrica, e sem gravar isso o reinicio traria de volta os que o operador
+     * acabou de mandar apagar. Ao contrario da calibracao, aqui o aviso da
+     * tela fala exatamente nisto. */
+    alarmStoreSaveIfChanged();
 
     /* NAO apaga a calibracao, e isto e deliberado. O aviso desta tela fala em
      * ajustes e limiares de alarme; quem confirma aqui nao esta pedindo para

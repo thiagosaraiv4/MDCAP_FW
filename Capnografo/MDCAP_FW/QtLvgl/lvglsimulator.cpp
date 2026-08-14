@@ -58,6 +58,7 @@ extern void simulateExamRecording(const char * csvPath);
 extern void examStoreInstallSimBackend();
 extern void settingsStoreInstallSimBackend();
 extern void calStoreInstallSimBackend();
+extern void alarmStoreInstallSimBackend();
 extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 
@@ -2160,6 +2161,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
        qgetenv("MDCAP_LANG").isEmpty()) {
         settingsStoreInstallSimBackend();
         calStoreInstallSimBackend();
+        alarmStoreInstallSimBackend();
     }
 
     main_app();

@@ -353,6 +353,12 @@ static const strLang_t str[STR_COUNT] = {
     [STR_AL_STORAGE_FAIL] = {"Falha ao gravar - dados do exame estao sendo perdidos",
                              "Write failure - exam data is being lost",
                              "Fallo de grabacion - se estan perdiendo datos del examen"},
+    /* Diz que o aparelho VOLTOU aos limites de fabrica, e nao apenas que algo
+     * se perdeu: sem isso o operador nao tem como saber que o equipamento
+     * continua alarmando, so que por outros numeros. */
+    [STR_AL_LIMITS_LOST] = {"Limites de alarme perdidos - valores de fabrica em uso",
+                            "Alarm limits lost - factory values in use",
+                            "Limites de alarma perdidos - valores de fabrica en uso"},
     [STR_REC_FAIL] = {"Nao foi possivel iniciar a gravacao",
                       "Could not start recording",
                       "No se pudo iniciar la grabacion"},

@@ -18,6 +18,7 @@
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 | **Persistência dos ajustes** | **passou** — ajustados, processo fechado, reabertos e conferidos; bloco corrompido à mão foi recusado |
 | **Persistência da calibração** | **passou** — referências do cilindro e registro pré-exame sobreviveram; bloco corrompido virou aviso na tela de Serviço |
+| **Persistência dos limites de alarme** | **passou** — limites e interruptores sobreviveram; bloco corrompido levantou `ALARM_TECH_LIMITS_LOST` |
 
 Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe placa.
 
@@ -251,11 +252,13 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
-* 🟡 **Os limites de alarme continuam sem persistir** — é a última das três
-  frentes de configuração ainda aberta, e depende da planilha de ERU, que nunca
-  chegou. **Ajustes de conforto** (`settingsStore.c`) e **calibração**
-  (`calStore.c`) persistem desde 14/08/2026, os dois verificados fechando e
-  reabrindo o simulador. Ver seção 6-sexies.
+* 🟢 **As três frentes de configuração persistem desde 14/08/2026** — conforto
+  (`settingsStore.c`), calibração (`calStore.c`) e limites de alarme
+  (`alarmStore.c`), as três verificadas fechando e reabrindo o simulador, e as
+  três com o bloco corrompido à mão para ver a recusa. Ver seção 6-sexies.
+  **A planilha de ERU não bloqueava isto**: o que falta dela são os números
+  validados clinicamente, que entram como valor de partida em `alarms.c` — o
+  mecanismo de guardar o que o serviço clínico ajustou não depende deles.
 * **A calibração persiste, mas ninguém a escreve ainda.** O `calStore.c` guarda
   os 12 fatores, a data e as referências do cilindro; hoje só as referências
   mudam pela interface. Quem preenche os fatores e chama `calFactorsMarkDone()`
@@ -456,6 +459,79 @@ criado pelos modos automáticos.
 > recusado, **nenhum modo automático a renderiza** — foi preciso trocar o
 > idioma pela interface, corromper o arquivo e reabrir. Encurtada para "perdido
 > - recalibre", que o rótulo ao lado já contextualiza.
+
+### E os limites de alarme fecharam as três frentes
+
+A última, e a que tinha a trava mais frágil: estava registrada como dependente
+da planilha de ERU. **Não era.** O que falta da planilha são os números
+validados clinicamente, que entram como valor de partida em `alarms.c`; guardar
+o que o serviço clínico ajustou não depende deles. Quando a planilha chegar,
+muda a tabela de sugestões e o `alarmStore.c` continua igual.
+
+**Escopo:** as seis variáveis que a tela edita — FiO2, VO2, VCO2, REE, RQ e FR
+— com os dois limiares e os dois interruptores de cada. As outras cinco
+entradas de `Alarms[]` são sobra do capnógrafo, ninguém as edita e o motor não
+vigia nenhuma delas; persistir valor que não muda seria gravar o padrão de
+fábrica todo boot.
+
+#### A diferença que define este store: a recusa alarma
+
+Perder brilho custa um ajuste. Perder a calibração o técnico vê na tela de
+Serviço. **Limite que voltou ao padrão de fábrica só apareceria no dia em que o
+alarme deixasse de tocar** — e aí a informação chega tarde. Por isso o bloco
+recusado levanta `ALARM_TECH_LIMITS_LOST`, prioridade **baixa**: o equipamento
+continua medindo e continua alarmando, só que pelos números errados. Nada a
+fazer em segundos, há o que conferir antes do próximo exame. É a mesma classe
+da calibração vencida.
+
+**Bloco ausente não alarma.** Aparelho novo com limites de fábrica é o estado
+normal de fábrica, e alarme que nasce ligado ensina a ignorar alarme — a regra
+que este projeto já aplica na tela de fatores. Só o bloco **recusado** alarma.
+
+O aviso se desliga ao sair da tela de limites, incondicionalmente: quem abriu a
+tela depois do aviso e saiu conferiu os limites, e manter o alarme depois disso
+o transformaria em ruído permanente. Quem desliga é a tela e não o store —
+o store só sabe que houve escrita, a tela sabe que o operador terminou.
+
+#### Duas decisões de formato
+
+**`var` vai gravado em cada entrada**, não implícito pela posição. `sensor_t` é
+um enum que já mudou uma vez e vai mudar de novo quando as sobras do capnógrafo
+saírem; posição implícita faria os limites de VO2 reaparecerem como limites de
+outra coisa, com CRC válido.
+
+**A faixa conferida na leitura é a mesma tabela que a tela oferece**, exposta
+por `calAlarmsEditableAt()`. Duas listas de faixa divergem no dia em que alguém
+corrige uma, e a divergência só apareceria como limite que a tela não consegue
+exibir.
+
+#### Verificado por uso
+
+FiO2 ligado nos dois limiares, mínimo 22 e máximo 55, tela fechada, **processo
+encerrado**, reaberto: voltaram os dois valores e os dois interruptores. O
+arquivo de 64 B decodifica campo a campo — `MDCA`, `count` 6, `var` 8 = FiO2,
+`flags` 0x03.
+
+Um byte corrompido à mão: limites de volta a 18/60 desligados **e o alarme na
+barra**, em português e em espanhol. Sair da tela de limites desligou o aviso e
+regravou o arquivo.
+
+navtest 323/323 código 0; 23/23 telas em pt, en e es; nenhum `alarms.bin`
+criado pelos modos automáticos.
+
+> 🔴 **Achado de raspão, e continua aberto:** com o alarme ativo, a tela
+> inicial mostra **"Equipamento pronto" com visto verde** logo abaixo da faixa
+> de alarme. O cartão de estado do `calHome.c` lê só `examFlowState()` e nunca
+> consulta o sistema de alarmes — vale para **todas** as condições técnicas,
+> não só esta. É anterior a este trabalho; ficou visível agora porque
+> `ALARM_TECH_LIMITS_LOST` é a primeira condição que já pode estar ativa quando
+> a tela inicial aparece pela primeira vez.
+>
+> **Não foi corrigido de propósito**: tem decisão de produto dentro. Alarme de
+> prioridade baixa não impede exame, e dizer "não pronto" por causa dele pode
+> ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
+> provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
+> refletir alarme exige temporizador ou evento.
 
 ### O Smart App Control não bloqueou
 
@@ -875,7 +951,8 @@ O nome da tela aparece no console do Qt Creator a cada troca.
 > arquivos, em `%LOCALAPPDATA%/QtLvgl/mdcap-exames/` (ou em `MDCAP_EXAMS`):
 > `settings.bin` (24 B — idioma, brilho, volume, intervalo, formato de data) e
 > `calibration.bin` (80 B — fatores, data, referências do cilindro e o registro
-> pré-exame).
+> pré-exame) e `alarms.bin` (64 B — limites e interruptores das seis variáveis
+> ajustáveis).
 > Se o simulador abrir num idioma que você não escolheu, foi a sessão anterior:
 > **apague o arquivo correspondente** e ele volta de fábrica. Os modos
 > automáticos (`MDCAP_NAVTEST`, `MDCAP_SHOTS`, `MDCAP_LANG`) não leem nem
@@ -2709,8 +2786,13 @@ uso, não enfeite.
 > cilindro.
 
 **3. 🟠 Limites de alarme.** `mdcap.settings.Alarms[11]` está dentro do
-`resetSettings()`. Limiar ajustado pelo serviço clínico se perde no boot. Hoje
-o efeito é atenuado porque os limiares definitivos dependem da planilha de ERU
+`resetSettings()`. Limiar ajustado pelo serviço clínico se perde no boot.
+
+> ✅ **Resolvido em 14/08/2026 pelo `alarmStore.c`**, e a dependência anotada
+> logo abaixo era falsa: a planilha traz os NÚMEROS, não o mecanismo de
+> guardá-los.
+
+Hoje o efeito é atenuado porque os limiares definitivos dependem da planilha de ERU
 que nunca chegou — **quando ela chegar, o problema fica ativo**.
 
 O intervalo de amostragem, que motivou esta investigação, é o **menos** grave
@@ -2769,8 +2851,7 @@ riscos diferentes:
 
 ### O QUE FOI IMPLEMENTADO — 14/08/2026: conforto primeiro, calibração depois
 
-Das três frentes, **duas**. Os limites de alarme continuam sem persistir e
-continuam travados no que está escrito acima.
+**As três.** Nenhuma ficou para trás.
 
 #### Primeira: a camada de conforto
 
@@ -2989,6 +3070,7 @@ Core/Application/App/
   crc32.c/h          CRC-32 compartilhado pelos tres formatos gravados
   settingsStore.c/h  bloco de 24 B dos ajustes de conforto (14/08/2026)
   calStore.c/h       bloco de 80 B da calibracao (14/08/2026)
+  alarmStore.c/h     bloco de 64 B dos limites de alarme (14/08/2026)
   examStore.c/h      formato binário do exame + geração de CSV
   examFlow.c/h       máquina de estados (IDLE→SETUP→...→FINISHED)
   gui/
@@ -3003,18 +3085,26 @@ QtLvgl/
   examStore_sim.cpp     backend de armazenamento no disco do PC
   settingsStore_sim.cpp backend dos ajustes: settings.bin ao lado dos exames
   calStore_sim.cpp      backend da calibracao: calibration.bin, arquivo separado
+  alarmStore_sim.cpp    backend dos limites: alarms.bin, tambem separado
   sim_stubs.cpp         substitui powerManager e gera dados de demonstração
 ```
 
-Trocar `examBackend_t`, `settingsBackend_t` e `calBackend_t` é tudo que separa
-o simulador do equipamento. Os três seguem a mesma forma — dois ponteiros de
-função, instalados pelo `main` — e, **sem backend instalado, simplesmente não
-fazem nada** em vez de falhar. É por isso que o firmware do MCU compila e roda
-hoje sem ter armazenamento nenhum.
+Trocar `examBackend_t`, `settingsBackend_t`, `calBackend_t` e `alarmBackend_t`
+é tudo que separa o simulador do equipamento. Os quatro seguem a mesma forma —
+dois ponteiros de função, instalados pelo `main` — e, **sem backend instalado,
+simplesmente não fazem nada** em vez de falhar. É por isso que o firmware do
+MCU compila e roda hoje sem ter armazenamento nenhum.
 
-Três blocos e três arquivos, e não um só: cada um tem dono e consequência
-diferentes, e a regra de recusa é "recusa tudo em vez de aplicar metade". Num
-arquivo único, um brilho inválido derrubaria a calibração junto.
+Três blocos de configuração em três arquivos, e não um só: cada um tem dono e
+consequência diferentes, e a regra de recusa é "recusa tudo em vez de aplicar
+metade". Num arquivo único, um brilho inválido derrubaria a calibração e os
+limites de alarme junto.
+
+| | Conforto | Calibração | Limites de alarme |
+|---|---|---|---|
+| Quando grava | ao sair da tela | no evento | ao sair da tela |
+| Bloco recusado | fábrica, em silêncio | fábrica + aviso na tela de Serviço | fábrica + **alarme técnico** |
+| Quem precisa saber | ninguém | o técnico | quem está no leito |
 
 ---
 

@@ -52,6 +52,7 @@ typedef enum {
     ALARM_TECH_SIGNAL_BAD,    /**< Valores implausiveis; medida nao confiavel. */
     ALARM_TECH_CALIB_EXPIRED, /**< Calibracao vencida para iniciar exame. */
     ALARM_TECH_STORAGE_FAIL,  /**< Nao consegue gravar o exame na memoria. */
+    ALARM_TECH_LIMITS_LOST,   /**< Limites de alarme gravados foram recusados. */
     ALARM_TECH_COUNT
 } alarmTech_t;
 

@@ -176,6 +176,20 @@ static void kbEvent(lv_event_t * e)
     }
 }
 
+/**
+ * Monta as opcoes do seletor de sexo no idioma corrente.
+ *
+ * Existe para o texto ficar num lugar so: a criacao da tela e a troca de
+ * idioma precisam da mesma lista, e antes a criacao usava um literal em
+ * portugues enquanto a troca de idioma montava pela tabela. As duas
+ * concordavam por acaso, ate alguem editar uma so.
+ */
+static void sexOptions(char * buf, uint32_t n)
+{
+    lv_snprintf(buf, n, "%s\n%s\n%s",
+                TXT(STR_SEX_UNKNOWN), TXT(STR_SEX_MALE), TXT(STR_SEX_FEMALE));
+}
+
 /* Devolve o campo e, por outLabel, o rotulo acima dele. O rotulo precisa ser
  * guardado para mudar de idioma; sem isso os campos ficavam em portugues fixo
  * enquanto o resto da tela traduzia. */
@@ -318,13 +332,13 @@ static bool flagMissing(void)
         return false;
     }
 
+    /* Sem reaplicacao na troca de idioma, de proposito: esta funcao roda a cada
+     * tentativa de Continuar, entao o aviso ja nasce no idioma corrente. E
+     * loadPatientSetupScreen() limpa o rotulo ao entrar na tela. */
     if(!dobOk)
-        lv_label_set_text(lb_missing,
-            "Data de nascimento invalida - use dd/mm/aaaa. Sera gravada em branco.");
+        lv_label_set_text(lb_missing, TXT(STR_DOB_INVALID));
     else
-        lv_label_set_text(lb_missing,
-            "Sem peso, altura, idade ou sexo nao ha predito de gasto energetico\n"
-            "nem dose por quilo. A medida em si nao e afetada.");
+        lv_label_set_text(lb_missing, TXT(STR_INCOMPLETE));
     return true;
 }
 
@@ -398,7 +412,11 @@ void patientSetupInit(void)
 
     lv_obj_t * dd = lv_dropdown_create(wd_patientSetupPage);
     dd_gender = dd;
-    lv_dropdown_set_options(dd, "Nao informado\nMasculino\nFeminino");
+    {
+        char sexOpts[96];
+        sexOptions(sexOpts, sizeof(sexOpts));
+        lv_dropdown_set_options(dd, sexOpts);
+    }
     lv_dropdown_set_symbol(dd, ICON_DOWN_OPEN);
     lv_obj_set_pos(dd, 24, 340);
     lv_obj_set_size(dd, 340, TOUCH_MIN);
@@ -512,8 +530,7 @@ void testFlowTranslateWidgets(void)
      * string so, separada por \n. */
     {
         char opts[96];
-        lv_snprintf(opts, sizeof(opts), "%s\n%s\n%s",
-                    TXT(STR_SEX_UNKNOWN), TXT(STR_SEX_MALE), TXT(STR_SEX_FEMALE));
+        sexOptions(opts, sizeof(opts));
         uint32_t sel = lv_dropdown_get_selected(dd_gender);
         lv_dropdown_set_options(dd_gender, opts);
         lv_dropdown_set_selected(dd_gender, sel);

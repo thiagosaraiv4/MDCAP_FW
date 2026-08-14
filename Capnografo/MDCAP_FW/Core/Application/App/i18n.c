@@ -83,13 +83,22 @@ static const strLang_t str[STR_COUNT] = {
     [STR_DOB_INVALID] = {"Data de nascimento invalida - use dd/mm/aaaa. Sera gravada em branco.",
                          "Invalid date of birth - use dd/mm/yyyy. It will be saved blank.",
                          "Fecha de nacimiento invalida - use dd/mm/aaaa. Se guardara en blanco."},
-    [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo nao ha predito de gasto energetico\n"
-                        "nem dose por quilo. A medida em si nao e afetada.",
-                        "Without weight, height, age or sex there is no predicted energy\n"
-                        "expenditure and no dose per kilogram. The measurement itself is\n"
-                        "unaffected.",
-                        "Sin peso, altura, edad o sexo no hay gasto energetico predicho\n"
-                        "ni dosis por kilogramo. La medicion en si no se ve afectada."},
+    /* SEM quebra de linha manual, e as tres versoes de tamanho parecido.
+     *
+     * O rotulo tem largura fixa e LV_LABEL_LONG_WRAP, entao quem quebra e o
+     * LVGL. Quebra manual aqui foi medida no portugues e sobra no ingles: a
+     * versao antiga tinha tres linhas fixas, virava quatro depois do wrap, e a
+     * ultima ("unaffected.") saia cortada atras dos botoes — o aviso ficava
+     * pela metade justamente no idioma que ninguem revisa.
+     *
+     * Cabem tres linhas no vao entre "Buscar paciente" e os botoes. Ao mexer
+     * nestes textos, conferir na tela em INGLES, que e o mais longo. */
+    [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo nao ha predito de gasto "
+                        "energetico nem dose por quilo. A medida em si nao e afetada.",
+                        "Without weight, height, age or sex there is no predicted "
+                        "expenditure or dose per kg. The measurement is unaffected.",
+                        "Sin peso, altura, edad o sexo no hay gasto predicho ni "
+                        "dosis por kg. La medicion en si no se ve afectada."},
 
     /* ----- calibracao ----- */
     [STR_CALIB_TITLE] = {"Calibracao e conexao", "Calibration and connection",

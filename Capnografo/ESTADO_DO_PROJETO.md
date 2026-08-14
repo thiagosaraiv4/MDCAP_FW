@@ -203,17 +203,29 @@ apaga exatamente um; `✓` fecha o teclado.
 > (`infoRefresh()`) e as duas legendas "kcal/dia" saíram do português fixo.
 > Restou só a decisão do CSV, abaixo.
 
-> ✅ **Ajustes e serviço varridos em 14/08/2026.** `calService.c` não tinha um
-> único literal de texto — a tela de serviço já estava inteira traduzida. Em
-> `calSettings.c` os dois literais eram só texto de criação, sobrescrito por
-> `TXT()` antes de a tela aparecer; foram limpos assim mesmo, por serem isca
-> para quem editar a linha. O defeito de verdade estava no `general.c`, no
-> dropdown de formato de data — corrigido.
+> ✅ **VARREDURA DE TRADUÇÃO CONCLUÍDA em 14/08/2026** — os 18 arquivos de
+> `App/gui/`, mais `app.cpp` e `predicted.c`. Fora da biblioteca LVGL não
+> sobrou tela sem olhar.
 >
-> **Ainda não varridos:** limites de alarme, licenças, busca de paciente,
-> resultado e apagar exame.
+> **Oito arquivos não tinham nenhum literal de texto:** `calCalib`,
+> `calPatients`, `calService`, `general`, `guiNav`, `lucide`, `power`,
+> `screenTemplate`.
+>
+> **O que aparece nos demais e NÃO é defeito** — não confundir numa próxima
+> varredura: símbolos de parâmetro (VO2, VCO2, REE, FiO2, FeO2, FeCO2),
+> unidades (kcal/d, kcal, mL/min, L/min, irpm, min), o nome do produto
+> ("Metabolix M1"), o padrão de nome de arquivo `/exame-%06u.csv`, e os nomes
+> das equações em `predicted.c` (Harris-Benedict, Mifflin-St Jeor, Owen,
+> Schofield, WHO/FAO/UNU). Nome de equação publicada é eponímia: não traduz.
+>
+> **Decisão sua, ainda em aberto — `calLicenses.c`.** Dos 64 literais, 62 são
+> texto de licença BSD/MIT/Unlicense, que **não devem** ser traduzidos: licença
+> vale na forma original. Sobram duas linhas nossas — a introdução
+> (`calLicenses.c:30`, hoje bilíngue à mão, português e inglês na mesma string,
+> sem espanhol) e a glosa do stb_truetype (`:63`). Mesma natureza da decisão do
+> CSV: escolher e registrar, não corrigir no reflexo.
 
-> ⚠️ **Três lições de método, que custaram retrabalho no mesmo dia.**
+> ⚠️ **Quatro lições de método, que custaram retrabalho no mesmo dia.**
 >
 > **1. Cheque a tabela antes de escrever tradução.** As 18 strings do painel de
 > Info **já existiam** em `i18n.c`, na seção "painel de informacoes", completas
@@ -236,6 +248,15 @@ apaga exatamente um; `✓` fecha o teclado.
 > são longos), e não importa qual função exibe o texto. Nos três arquivos de
 > ajustes/serviço a saída teve 33 linhas, 30 delas nomes de `#include`: dá para
 > ler inteira.
+
+> **4. Quebra de linha manual na tradução é armadilha de layout.** O
+> `STR_INCOMPLETE` tinha `\n` fixo, medido no português (2 linhas). O inglês da
+> mesma entrada tinha 3 linhas fixas, virava 4 depois do wrap do rótulo, e a
+> última saía **cortada atrás dos botões** — o aviso aparecia pela metade
+> justamente no idioma que ninguém revisa. O rótulo tem largura fixa e
+> `LV_LABEL_LONG_WRAP`: quem quebra é o LVGL. **Traduções de texto corrido não
+> levam `\n`, e as três versões devem ter tamanho parecido.** Ao mexer nelas,
+> conferir na tela em inglês, que costuma ser o mais longo.
 
 **Ao mexer no dropdown de formato de data:** a ordem das três opções em
 `STR_GEN_DATEFMT_OPTS` é contrato, não gosto. O índice escolhido indexa

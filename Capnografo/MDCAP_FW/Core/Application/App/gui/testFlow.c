@@ -37,10 +37,22 @@ static lv_obj_t * makePage(void)
     return p;
 }
 
-static lv_obj_t * makeTitle(lv_obj_t * parent, const char * txt)
+/**
+ * Titulo de tela.
+ *
+ * Recebe o IDENTIFICADOR do texto, nao a string. Passar literal aqui foi
+ * exatamente o que deixou "Calibracao e conexao" e "Paciente e modo de teste"
+ * em portugues com o aparelho em ingles: o texto era gravado na criacao da
+ * tela e nunca mais reavaliado. Com strId_t no lugar de const char *, o
+ * compilador recusa o literal e o defeito nao volta.
+ *
+ * Quem chama guarda o ponteiro devolvido e reaplica em
+ * testFlowTranslateWidgets(), como o resto dos rotulos desta tela.
+ */
+static lv_obj_t * makeTitle(lv_obj_t * parent, strId_t id)
 {
     lv_obj_t * l = lv_label_create(parent);
-    lv_label_set_text(l, txt);
+    lv_label_set_text(l, TXT(id));
     lv_obj_set_style_text_font(l, &lv_font_tt_28, 0);
     lv_obj_set_style_text_color(l, COL_TEXT, 0);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, 24, 16);
@@ -97,6 +109,8 @@ static lv_obj_t * lb_patientBack;
 static lv_obj_t * lb_modeTitle;
 static lv_obj_t * lb_modeHint;
 static lv_obj_t * lb_calNote;
+static lv_obj_t * lb_patientTitle;
+static lv_obj_t * lb_calTitle;
 static lv_obj_t * bt_search;
 static lv_obj_t * lb_missing;
 static bool       missingShown;
@@ -358,7 +372,7 @@ static void continueEvent(lv_event_t * e)
 void patientSetupInit(void)
 {
     wd_patientSetupPage = makePage();
-    makeTitle(wd_patientSetupPage, "Paciente e modo de teste");
+    lb_patientTitle = makeTitle(wd_patientSetupPage, STR_PATIENT_TITLE);
 
     ta_name   = makeField(wd_patientSetupPage,  24,  64, 340, &lb_fName);
     ta_dob    = makeField(wd_patientSetupPage,  24, 148, 340, &lb_fDob);
@@ -482,6 +496,8 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lb_modeTitle,   TXT(STR_TEST_MODE));
     lv_label_set_text(lb_modeHint,    TXT(STR_MODE_HINT));
     lv_label_set_text(lb_calNote,     TXT(STR_CAL_SENSORS_NOTE));
+    lv_label_set_text(lb_patientTitle, TXT(STR_PATIENT_TITLE));
+    lv_label_set_text(lb_calTitle,     TXT(STR_CALIB_TITLE));
 
     /* makeButton cria o rotulo como filho 0. Guardar seis ponteiros repetiria
      * o que lv_obj_get_child ja da, e cada ponteiro a mais e um a esquecer. */
@@ -683,7 +699,7 @@ void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st)
 void calibrationInit(void)
 {
     wd_calibrationPage = makePage();
-    makeTitle(wd_calibrationPage, "Calibracao e conexao");
+    lb_calTitle = makeTitle(wd_calibrationPage, STR_CALIB_TITLE);
 
     for(uint8_t i = 0; i < SENSOR_COUNT; i++) {
         lv_obj_t * row = lv_obj_create(wd_calibrationPage);

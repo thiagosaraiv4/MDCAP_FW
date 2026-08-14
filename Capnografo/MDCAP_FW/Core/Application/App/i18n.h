@@ -83,6 +83,10 @@ typedef enum {
     /* ----- barra de status e desligamento ----- */
     STR_NO_PATIENT, STR_RECORDING, STR_SHUTTING_DOWN,
 
+    /* Legenda do grafico metabolico. O painel de Info nao entra aqui: todas as
+     * strings dele ja existem na secao "painel de informacoes", acima. */
+    STR_KCAL_DAY,
+
     /* ----- configuracoes ----- */
     STR_SETTINGS_TITLE, STR_SAMPLE_INTERVAL, STR_SAMPLE_HINT,
     STR_AVG_INTERVAL, STR_BRIGHTNESS, STR_VOLUME, STR_ALARM_CANNOT_MUTE,

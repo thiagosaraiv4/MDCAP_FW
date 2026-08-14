@@ -47,6 +47,7 @@ static lv_obj_t * sc_energy;     /* escala da energia: o topo muda com o exame *
 static lv_obj_t * lb_energyNow;  /* o total em texto, que e o numero que se usa */
 static lv_obj_t * lb_fio2Limit;
 static lv_obj_t * lb_energyLeg;
+static lv_obj_t * lb_kcalDayLeg;
 static int32_t    energyTop;     /* topo corrente do eixo, para nao redesenhar a toa */
 
 static lv_obj_t * tileview;
@@ -317,7 +318,7 @@ void calChartsInit(void)
     legend(t1, "RQ",       COL_ACCENT,   SCALE_W2 + 8);
     legend(t1, "/",        COL_TEXT_TER, SCALE_W2 + 36);
     legend(t1, "EE",       COL_ACCENT_2, SCALE_W2 + 48);
-    legend(t1, "kcal/dia", COL_TEXT_TER, SCALE_W2 + 78);
+    lb_kcalDayLeg = legend(t1, TXT(STR_KCAL_DAY), COL_TEXT_TER, SCALE_W2 + 78);
 
     /* ----- grafico 3: FiO2 com a linha dos 60% -----
      *
@@ -380,7 +381,8 @@ void calChartsTranslateWidgets(void)
     tileTitle[CAL_CHART_ENERGY] = tEnergy;
 
     lv_label_set_text_fmt(lb_fio2Limit, "60%% - %s", TXT(STR_FIO2_LIMIT));
-    lv_label_set_text(lb_energyLeg, "kcal");
+    lv_label_set_text(lb_energyLeg, "kcal");   /* unidade, igual em todo idioma */
+    lv_label_set_text(lb_kcalDayLeg, TXT(STR_KCAL_DAY));   /* "dia" traduz */
     refreshDots();   /* o titulo depende de qual grafico esta visivel */
 }
 

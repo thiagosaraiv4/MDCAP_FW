@@ -332,6 +332,7 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
 static lv_obj_t * wd_info;
 static lv_obj_t * lb_infoBody;
 static lv_obj_t * lb_infoClose;
+static lv_obj_t * lb_kcalDayLeg;
 
 static void infoCloseEvent(lv_event_t * e)
 {
@@ -342,7 +343,11 @@ static void infoCloseEvent(lv_event_t * e)
 /** Monta o texto do painel no momento da abertura. */
 static void infoRefresh(void)
 {
-    char buf[640];
+    /* 800 e nao 640: as traducoes en/es sao mais longas que o portugues, e o
+     * nome do paciente sozinho pode levar 50. No pior caso o texto dava ~540,
+     * e o que o lv_snprintf cortaria em silencio seria a ULTIMA linha — a que
+     * diz se o sinal esta plausivel. Truncar ali e pior que gastar 160 bytes. */
+    char buf[800];
     char tmp[48];
 
     uint16_t age = patientAgeYears();
@@ -350,49 +355,54 @@ static void infoRefresh(void)
     uint32_t el  = examFlowElapsedSec();
 
     int n = 0;
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "PACIENTE\n%s\n",
-                     mdcap.patient.name[0] ? mdcap.patient.name : "nao identificado");
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n%s\n", TXT(STR_INFO_PATIENT),
+                     mdcap.patient.name[0] ? mdcap.patient.name
+                                           : TXT(STR_INFO_NOT_ID));
 
-    if(age) lv_snprintf(tmp, sizeof(tmp), "%u anos", (unsigned)age);
-    else    lv_snprintf(tmp, sizeof(tmp), "idade nao informada");
+    if(age) lv_snprintf(tmp, sizeof(tmp), "%u %s", (unsigned)age, TXT(STR_INFO_AGE));
+    else    lv_snprintf(tmp, sizeof(tmp), "%s", TXT(STR_INFO_NO_AGE));
     n += lv_snprintf(buf + n, sizeof(buf) - n, "%s   %s   %u kg   %u cm\n\n",
-                     mdcap.patient.gender == FEMALE ? "Feminino" :
-                     mdcap.patient.gender == MALE   ? "Masculino" : "sexo nao informado",
+                     TXT(mdcap.patient.gender == FEMALE ? STR_SEX_FEMALE :
+                         mdcap.patient.gender == MALE   ? STR_SEX_MALE
+                                                        : STR_SEX_UNKNOWN),
                      tmp,
                      (unsigned)mdcap.patient.weightKg, (unsigned)mdcap.patient.heightCm);
 
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "GASTO ENERGETICO\n");
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n", TXT(STR_INFO_ENERGY));
     if(pred > 0.0f) {
         n += lv_snprintf(buf + n, sizeof(buf) - n,
-                         "Medido %d kcal/d   Predito %d kcal/d   (%d%%)\n",
-                         (int)(mdcap.sensorData.REE + 0.5f), (int)(pred + 0.5f),
+                         "%s %d kcal/d   %s %d kcal/d   (%d%%)\n",
+                         TXT(STR_INFO_MEASURED), (int)(mdcap.sensorData.REE + 0.5f),
+                         TXT(STR_INFO_PREDICTED), (int)(pred + 0.5f),
                          (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
-        n += lv_snprintf(buf + n, sizeof(buf) - n,
-                         "Predito por Harris-Benedict e referencia, nao meta:\n"
-                         "e por ele ser pouco confiavel no paciente critico\n"
-                         "que se mede.\n\n");
+        n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n\n",
+                         TXT(STR_INFO_PRED_NOTE));
     }
     else {
-        n += lv_snprintf(buf + n, sizeof(buf) - n,
-                         "Medido %d kcal/d\nPredito indisponivel: falta idade,\n"
-                         "peso, altura ou sexo no cadastro.\n\n",
-                         (int)(mdcap.sensorData.REE + 0.5f));
+        n += lv_snprintf(buf + n, sizeof(buf) - n, "%s %d kcal/d\n%s\n\n",
+                         TXT(STR_INFO_MEASURED),
+                         (int)(mdcap.sensorData.REE + 0.5f),
+                         TXT(STR_INFO_PRED_MISSING));
     }
 
     n += lv_snprintf(buf + n, sizeof(buf) - n,
-                     "EXAME\nDecorrido %02u:%02u   Intervalo %u s\n"
-                     "Marcadores gravados: %u\n\n",
+                     "%s\n%s %02u:%02u   %s %u s\n%s: %u\n\n",
+                     TXT(STR_INFO_EXAM),
+                     TXT(STR_INFO_ELAPSED),
                      (unsigned)(el / 60), (unsigned)(el % 60),
+                     TXT(STR_INFO_INTERVAL),
                      (unsigned)mdcap.settings.general.sampleIntervalS,
+                     TXT(STR_INFO_MARKERS),
                      (unsigned)examFlowMarkerCount());
 
     n += lv_snprintf(buf + n, sizeof(buf) - n,
-                     "QUALIDADE DA MEDIDA\nVariacao VO2 %d%%   VCO2 %d%%\n%s\n%s",
+                     "%s\n%s VO2 %d%%   VCO2 %d%%\n%s\n%s",
+                     TXT(STR_INFO_QUALITY),
+                     TXT(STR_INFO_VARIATION),
                      (int)(lastCvVO2 + 0.5f), (int)(lastCvVCO2 + 0.5f),
-                     calorimeterIsSteady() ? "Estado estacionario atingido"
-                                           : "Fora do estado estacionario",
-                     signalOk ? "Sinal dentro da faixa plausivel"
-                              : "Sinal comprometido");
+                     TXT(calorimeterIsSteady() ? STR_INFO_STEADY
+                                               : STR_INFO_NOT_STEADY),
+                     TXT(signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
 
     lv_label_set_text(lb_infoBody, buf);
 }
@@ -637,13 +647,16 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
 
 /** Legenda do grafico: marcador da cor da serie + nome. Fica sobre o canto do
  *  proprio grafico, para nao gastar altura. */
-static void chartLegend(lv_obj_t * chart, const char * txt, lv_color_t c, lv_coord_t xOfs)
+/* Devolve o rotulo: a maioria das legendas e simbolo (VO2, RQ, mL/min) e nao
+ * precisa de ponteiro, mas "kcal/dia" tem prosa dentro e traduz. */
+static lv_obj_t * chartLegend(lv_obj_t * chart, const char * txt, lv_color_t c, lv_coord_t xOfs)
 {
     lv_obj_t * l = lv_label_create(chart);
     lv_label_set_text(l, txt);
     lv_obj_set_style_text_font(l, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(l, c, 0);
     lv_obj_align(l, LV_ALIGN_TOP_LEFT, xOfs, -2);
+    return l;
 }
 
 void calorimeterInit(void)
@@ -760,7 +773,7 @@ void calorimeterInit(void)
     chartLegend(chartBottom, "RQ",       COL_ACCENT,   4);
     chartLegend(chartBottom, "/",        COL_TEXT_TER, 32);
     chartLegend(chartBottom, "EE",       COL_ACCENT_2, 44);
-    chartLegend(chartBottom, "kcal/dia", COL_TEXT_TER, 74);
+    lb_kcalDayLeg = chartLegend(chartBottom, TXT(STR_KCAL_DAY), COL_TEXT_TER, 74);
 
     /* O lv_scale rotula em inteiros e a RQ e lida com uma casa decimal, entao
      * a serie anda em centesimos e os rotulos sao texto fixo.
@@ -1073,6 +1086,7 @@ void calorimeterTranslateWidgets(void)
      * decimal: "normal 0,70-1,00" em portugues, "normal 0.70-1.00" em ingles. */
     lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
     lv_label_set_text(lb_infoClose,         TXT(STR_CLOSE));
+    lv_label_set_text(lb_kcalDayLeg,        TXT(STR_KCAL_DAY));
 }
 
 /* ---------------------------------------------------------------------------

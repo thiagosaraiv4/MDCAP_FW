@@ -205,6 +205,10 @@ static const strLang_t str[STR_COUNT] = {
     [STR_RECORDING] = {"gravando", "recording", "grabando"},
     [STR_SHUTTING_DOWN] = {"Desligando...", "Shutting down...", "Apagando..."},
 
+    /* Legenda do grafico metabolico. "kcal/d" nas celulas continua literal:
+     * ali e simbolo de unidade, igual em qualquer idioma. */
+    [STR_KCAL_DAY] = {"kcal/dia", "kcal/day", "kcal/dia"},
+
     /* ----- configuracoes ----- */
     [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},
     [STR_SAMPLE_INTERVAL] = {"Intervalo entre amostras", "Sample interval",

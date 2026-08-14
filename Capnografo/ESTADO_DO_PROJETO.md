@@ -199,24 +199,25 @@ apaga exatamente um; `✓` fecha o teclado.
   operador mudar o intervalo nos Ajustes a duração listada sai errada.
   Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
   dois backends. Achado ao corrigir o "0 min".
-* **O corpo do painel de Info da monitoração está inteiro em português.**
-  ~11 fragmentos compostos por `lv_snprintf` em `infoRefresh()`
-  (`calorimeter.c:353` a `:395`): "PACIENTE", "GASTO ENERGETICO", "Medido
-  %d kcal/d", "Predito indisponivel: falta idade...", "EXAME", "Decorrido",
-  "Marcadores gravados", "QUALIDADE DA MEDIDA", "Variacao", "Fora do estado
-  estacionario", "Sinal dentro da faixa plausivel". É o maior bloco de texto
-  não traduzido que resta, e o mais trabalhoso: exige entradas novas com
-  marcadores de formato nos três idiomas, com o risco de descasar `%d`/`%s`
-  entre eles.
-* **`legend(t1, "kcal/dia", ...)` em `calCharts.c:320`** — a legenda do gráfico
-  metabólico. Um literal só.
+> ✅ **Painel de Info e legendas: traduzidos em 14/08/2026.** O corpo do painel
+> (`infoRefresh()`) e as duas legendas "kcal/dia" saíram do português fixo.
+> Restou só a decisão do CSV, abaixo.
 
-> ⚠️ **Como esses dois escaparam da varredura de 14/08.** A busca procurava
-> `lv_label_set_text*` com literal no segundo argumento. Texto montado por
-> `snprintf` num buffer e só depois aplicado, ou passado por um helper como
-> `legend()`, não casa com esse padrão. **Ao varrer tradução de novo, procurar
-> pelas palavras em português dentro de literais**, e não pela chamada que as
-> exibe.
+> ⚠️ **Duas lições de método, que custaram retrabalho no mesmo dia.**
+>
+> **1. Cheque a tabela antes de escrever tradução.** As 18 strings do painel de
+> Info **já existiam** em `i18n.c`, na seção "painel de informacoes", completas
+> nos três idiomas — e melhor escritas que as que eu ia criar. Escrevi um bloco
+> inteiro duplicado antes de perceber, e o compilador só reclamaria do
+> enumerador repetido. Foi o quinto caso seguido de string pronta e não ligada
+> neste projeto: **presuma que já existe**.
+>
+> **2. Não use `| head` numa varredura.** O segundo `"kcal/dia"`
+> (`calorimeter.c:772`, a legenda da monitoração) ficou de fora do relatório
+> porque o `grep` foi truncado em 10 linhas e o resultado foi tratado como
+> completo. A varredura por `lv_label_set_text*` com literal também não pega
+> texto montado em buffer nem passado por helper — **procure pelas palavras em
+> português dentro de literais**, sem limite de linhas.
 
 **Decisão em aberto, não é defeito:** os cabeçalhos do CSV em `examStore.c`
 ("Paciente", "Nascimento", "Intervalo (s)", "REE medio (kcal/dia)"...) estão em

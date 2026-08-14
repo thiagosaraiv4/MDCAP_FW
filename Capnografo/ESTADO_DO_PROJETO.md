@@ -198,31 +198,35 @@ apaga exatamente um; `✓` fecha o teclado.
 
 **Registrados e não corrigidos:**
 
-* 🔴 **O ajuste "Intervalo entre amostras" não faz nada, e o painel de Info
-  mostra o valor dele.** Descoberto em 14/08/2026 ao corrigir a duração da
-  lista. O dropdown grava 10/30/60 s em
-  `mdcap.settings.general.sampleIntervalS`, mas `examFlow.c` grava com
-  `SAMPLE_INTERVAL_MS` fixo em 10000 — no cabeçalho do exame, na primeira
-  amostra e no laço de amostragem. O único ponto que **lê** o ajuste é o painel
-  de Info (`calorimeter.c:394`), que o exibe. Ou seja: escolher 30 s faz o
-  painel dizer "Intervalo 30 s" enquanto o aparelho grava a cada 10.
-  - **Pior que ajuste morto: é mostrador mentindo.** Enquanto não for
-    resolvido, o menos ruim seria o painel ler o intervalo do exame em
-    andamento, e não o do ajuste.
-  - **Fazer o ajuste valer não é uma linha.** `TREND_STEP_MS` é
-    deliberadamente igual ao intervalo de gravação — ver o comentário em
-    `calorimeter.c:63`, que diz por quê: assim a curva na tela e as linhas do
-    CSV falam do mesmo instante. Tornar o intervalo configurável obriga a
-    cadência da tendência a acompanhar, e com ela a janela do gráfico: a
-    60 pontos, 30 s dão 30 min de janela, e a legenda "10 min" passa a mentir
-    também. **Mudar num lugar só recria a divergência entre tela e arquivo que
-    este projeto já pagou caro para eliminar.**
-  - **Já corrigido, e é pré-requisito:** a lista não supõe mais 10 s. O
-    `examInfo_t` carrega o `sampleIntervalMs` do cabeçalho (validado por CRC,
-    então vale para o que já está gravado, sem mudança de formato) e a duração
-    sai do intervalo daquele exame. Hoje isso não muda nada na tela, porque
-    todo cabeçalho diz 10000 — passa a valer no instante em que o ajuste ficar
-    vivo.
+* 🟠 **Intervalo entre amostras: decidido, não implementado.** Hoje o
+  dropdown grava 10/30/60 s, o `examFlow.c` grava com 10 s fixo, e o painel de
+  Info exibe o ajuste — então escolher 30 s faz o painel dizer uma coisa e o
+  arquivo outra. **Decisão provisória de produto de 14/08/2026:** é
+  configuração válida do exame, congelada no início; mudar o dropdown durante
+  um exame não altera o exame em andamento. Ver seção 4 e, para a análise
+  completa, a **seção 6-quinquies** — cadeia de dependências, as cinco
+  dependências reais de 10 s, impacto ponto a ponto, compatibilidade e matriz
+  de 18 testes. **Não mexer sem ler aquela seção:** a tendência da tela tem de
+  acompanhar, ou tela e CSV passam a discordar.
+  - **Já feito, e é pré-requisito:** a duração da lista sai do
+    `sampleIntervalMs` do cabeçalho (`43b7f74`), e não mais de 10 s suposto.
+* 🔴 **`averageIntervalMin` (1/5/10 min) é uma segunda configuração
+  morta**, na mesma tela: gravada pelo dropdown e lida por ninguém — a janela
+  está fixa em `examResultsBestWindow(5)` nos três pontos de chamada.
+  **Pendência separada por decisão de 14/08/2026**, e deliberadamente: não deve
+  ser consertada de carona na implementação do intervalo, porque são
+  consumidores diferentes e misturá-las esconde qual mudança causou o quê.
+* 🔴 **A legenda do ajuste de intervalo está errada por 2×**: diz que
+  uma hora a 10 s ocupa 8 KB, e são 15,6 KB — 8 KB é meia hora. Conferido
+  contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
+  pequena e independente do resto, mas não deve ficar para trás, porque é a
+  informação em que o operador se apoia para escolher.
+* 🔴 **Nenhuma configuração persiste.** Não há `settingsSave` nem NVM:
+  idioma, brilho, volume, intervalo e formato de data voltam ao padrão a cada
+  reinício. **Fora do escopo do intervalo por decisão de 14/08/2026, e
+  pendência própria.** Consequência a aceitar enquanto não existir: o intervalo
+  escolhido vale para a sessão e volta ao padrão no próximo boot. É a maior das
+  quatro — alcança toda a tela de ajustes, não só a calorimetria.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
@@ -1571,6 +1575,21 @@ copyright não é nem uma coisa nem outra.
 não tem espanhol. Diferente do corpo das licenças, essa frase é texto do
 produto e poderia entrar no `i18n`. Ficou como está por ora.
 
+### Intervalo entre amostras é configuração do exame, congelada no início
+
+**Decisão provisória de produto, 14/08/2026.** O dropdown 10/30/60 s deve
+funcionar de ponta a ponta, e o intervalo é lido uma vez no início da gravação
+e mantido até o fim — mudar o ajuste durante um exame não altera o exame em
+andamento.
+
+Ficaram **fora deste escopo**, como pendências próprias: a persistência das
+configurações após reboot e a investigação do `averageIntervalMin`. A legenda
+de armazenamento, que hoje erra o espaço por 2×, deve ser corrigida.
+
+O detalhamento — cadeia de dependências, impacto ponto a ponto, compatibilidade
+e matriz de testes — está na **seção 6-quinquies**, e a decisão está transcrita
+lá na íntegra. **A implementação ainda não começou.**
+
 ---
 
 ## 5. Memória do U5G9 (verificado no datasheet)
@@ -2226,6 +2245,218 @@ da nova convenção e **apagar os 55 arquivos**, que são dados de teste que nó
 mesmos geramos — não há paciente, nem placa, nem exame clínico. Escrever código
 de compatibilidade para v1 seria manter para sempre um ramo que nunca vai rodar
 em campo.
+
+---
+
+## 6-quinquies. Intervalo entre amostras: o ajuste não chega ao gravador (14/08/2026)
+
+> **Análise feita antes de qualquer implementação, a pedido.** Nenhum código
+> foi alterado por ela. A conclusão é que o dropdown **deveria funcionar**, e o
+> custo é bem menor do que parecia.
+>
+> ✅ **As decisões de produto foram tomadas em 14/08/2026** — ver "DECISÃO
+> PROVISÓRIA DE PRODUTO", mais abaixo. O intervalo é configuração válida e fica
+> congelado no início do exame; persistência e `averageIntervalMin` saíram do
+> escopo e viraram pendências próprias. **A implementação ainda não começou.**
+
+### O que acontece hoje
+
+O operador escolhe 10, 30 ou 60 s em Ajustes. O valor vai para
+`mdcap.settings.general.sampleIntervalS` e **para em nenhum lugar**:
+`examFlow.c` grava com `SAMPLE_INTERVAL_MS` fixo em 10000 nos três pontos que
+importam — o cabeçalho do exame, a primeira amostra e o laço de amostragem.
+
+O único ponto do sistema que **lê** o ajuste é o painel de Info, que o
+**exibe**. Escolher 30 s faz o painel dizer "Intervalo 30 s" enquanto o
+aparelho grava a cada 10.
+
+> Não é ajuste morto — é **mostrador discordando do arquivo**. Num equipamento
+> de medida, os dois estados são diferentes: o primeiro frustra, o segundo
+> induz a erro de leitura do exame.
+
+### A boa notícia: o lado da leitura já está pronto
+
+Este é o achado que muda a estimativa. **Tudo que lê exame já é agnóstico ao
+intervalo**, e por decisão explícita, não por acaso:
+
+| Consumidor | Como resolve o tempo |
+|---|---|
+| CSV, linhas | `s.t_s` — **timestamp real gravado em cada amostra** |
+| CSV, metadado | `h.sampleIntervalMs / 1000` |
+| `examResults` (média, CV) | `intervalSec = h.sampleIntervalMs / 1000`, com fallback 10 |
+| "Melhores N minutos" | `need = minutes * 60 / intervalSec` |
+| Rótulo de tempo do resultado | `idx * examResultsIntervalSec()` |
+| Gráfico do resultado | reamostra por índice, sem supor cadência |
+| Duração na lista | `sampleCount × sampleIntervalMs` (desde `43b7f74`) |
+
+O comentário em `examResults.c:40` diz a intenção com todas as letras: *"Intervalo
+vem do cabeçalho e não de uma constante: exames gravados com outro ajuste de
+amostragem continuam legíveis."* Ou seja: **alguém já projetou para o intervalo
+variar.** Só a gravação e a tendência da tela ficaram para trás.
+
+### As quatro cadências, que não são a mesma coisa
+
+Confundi-las é o erro fácil aqui.
+
+| Cadência | Valor | Governada por | Muda com o ajuste? |
+|---|---|---|---|
+| **Aquisição** física | assíncrona, por quadro serial do MAG4 | `sensorsTick()` | não |
+| **Processamento** | 500 ms | `CAL_TASK_MS` | não |
+| **Persistência** | 10 s | `SAMPLE_INTERVAL_MS` | **deveria** |
+| **Visualização** | 500 ms valores · 10 s tendência · adaptativo energia | `CAL_TASK_MS`, `TREND_STEP_MS`, `ENERGY_STEP_MS0` | tendência sim |
+
+**O estado estacionário NÃO é afetado.** `VAR_WINDOW` são 600 amostras a 500 ms
+= 5 minutos, na cadência de *processamento*. Alarmes, CV, médias exibidas e
+cálculos fisiológicos rodam ali e não sabem do intervalo de gravação.
+
+> **Nota de arquitetura, para registro:** `examFlowTick()` é chamado de dentro
+> do `calorimeterTask` (`calorimeter.c:1342`). A **persistência é dirigida pelo
+> timer da GUI**. É deliberado — a gravação precisa continuar com a tela
+> escondida — mas amarra o destino do arquivo ao de um timer de interface.
+
+### Todas as dependências de 10 s
+
+São cinco no código e quatro no teste. Nada mais.
+
+| Local | Classe |
+|---|---|
+| `examFlow.c:107` — cabeçalho | persistência |
+| `examFlow.c:117` — primeira amostra | persistência |
+| `examFlow.c:170-171` — laço | persistência |
+| `calorimeter.c:71` — `TREND_STEP_MS` | visualização |
+| Legenda "10 min" — `calorimeter.c:749`, `calCharts.c:299` | visualização |
+| navtest: "tendência anda dentro de 10 s (20 ticks)" | teste |
+| navtest: "tendência não anda antes de 10 s" | teste |
+| navtest: "FiO2 não anda antes de 10 s" | teste |
+| navtest: "a janela tem 30 amostras" (5 min ÷ 10 s) | teste |
+
+### Impacto de tornar configurável
+
+| # | Ponto | Sev. | Risco de mexer só nele |
+|---|---|---|---|
+| 1 | `examFlow` lê o ajuste e **congela** no início do exame | CRÍTICO | Tendência continua a 10 s → tela e CSV discordam |
+| 2 | `TREND_STEP_MS` segue o intervalo do exame | CRÍTICO | A tela muda e o arquivo não |
+| 3 | Legenda da janela calculada (`TREND_POINTS × passo`) | ALTO | A 30 s a janela vira 30 min e "10 min" mente por 3× |
+| 4 | Quatro asserções do navtest | ALTO | Suíte verde mascarando regressão |
+| 5 | Legenda de espaço (**já errada hoje**, ver abaixo) | MÉDIO | Escolha informada por número 2× menor que o real |
+| 6 | Painel de Info ler o exame, não o ajuste | MÉDIO | Continua discordando entre a escolha e o próximo exame |
+| 7 | Persistência do ajuste | MÉDIO | Ajuste morre no reboot |
+| 8 | `ENERGY_STEP_MS0` inicial | BAIXO | Decima sozinho; só a resolução inicial muda |
+| 9 | Documentação (seções 2, 4, 7) | BAIXO | — |
+
+**Não precisam mudar:** CSV, `examResults`, `calResults`, `examList`, estado
+estacionário, alarmes, e o **formato do arquivo**.
+
+### Compatibilidade — confirmada
+
+* `EXAM_FORMAT_VERSION 1`; cabeçalho 104 B e amostra 44 B, ambos travados por
+  `EXAM_STATIC_ASSERT`.
+* **`sampleIntervalMs` já existe no cabeçalho desde a v1.** Gravar 30 ou 60 s
+  **não exige mudança de formato**.
+* CRC cobre o cabeçalho; `readHeader` rejeita corrompido e recusa versão futura.
+* Exames antigos têm `sampleIntervalMs = 10000` e são lidos igual antes e
+  depois de `43b7f74` — a correção trocou uma suposição por uma leitura que
+  devolve o mesmo valor.
+* `t_s` é `uint32` (136 anos) e **não há teto de amostras** no código.
+
+### Três achados colaterais, todos verificados
+
+1. 🔴 **`averageIntervalMin` (1/5/10 min) é uma segunda configuração morta.**
+   Gravada pelo dropdown, lida por ninguém: a janela está fixa em
+   `examResultsBestWindow(5)` nos três pontos de chamada
+   (`examResults.c:164`, `calResults.c:218` e `:412`). Mesma forma do defeito
+   do intervalo, na mesma tela.
+2. 🔴 **A legenda do ajuste está errada por 2×.** Diz "A 10 s, uma hora ocupa
+   cerca de 8 KB"; o real é **15,6 KB**. Conferido contra arquivo em disco:
+   180 amostras = 8024 B = 104 + 44×180, e 180 amostras a 10 s são **meia**
+   hora. Numa legenda cuja razão de existir, segundo o commit que a criou, é
+   "para a escolha ser informada".
+3. 🔴 **Nenhuma configuração persiste.** Não há `settingsSave`, NVM ou
+   equivalente em parte alguma: idioma, brilho, volume, intervalo e formato de
+   data voltam ao padrão a cada reinício. É lacuna maior que este item e
+   provavelmente merece frente própria.
+
+### Recomendação: **A** — deveria funcionar, a implementação é que está incompleta
+
+A evidência é documental. O commit `07bee5b`, que criou o dropdown, o coloca
+sob o título **"O QUE MUDA O EXAME"**, separado de "O QUE MUDA O APARELHO"
+(brilho e volume), e justifica clinicamente: *"Os calorímetros de referência
+usam 30 s; 10 s dá mais resolução e ainda cabe folgado."*
+
+O parágrafo final do mesmo commit descreve a falha que o autor evitava:
+
+> *"A tela reflete o estado atual ao abrir, em vez de assumir o primeiro item
+> de cada lista: abrir mostrando '10 s' quando a configuração é 30 faria o
+> operador acreditar numa coisa e o exame fazer outra."*
+
+É exatamente o que o aparelho faz hoje, por outro caminho: cuidou-se para que o
+dropdown refletisse o ajuste, e o ajuste nunca chegou ao gravador.
+
+**A cronologia fecha.** `examFlow.c` com a constante é de 07/08; a tela de
+ajustes é de 08/08. A constante veio primeiro e ninguém religou no dia
+seguinte — e `sampleIntervalS` **nunca apareceu em `examFlow.c` em nenhum
+commit da história do repositório**.
+
+Interpretação B (dropdown obsoleto) está descartada: elemento obsoleto não teria
+legenda explicando consequência em espaço, justificativa clínica no commit, nem
+teste de fábrica ("reset repõe o intervalo de amostragem").
+
+### DECISÃO PROVISÓRIA DE PRODUTO — 14/08/2026
+
+Tomada pelo Thiago após esta análise. **Provisória**: vale para orientar a
+implementação, e pode ser revista se a qualidade ou a clínica apontarem outra
+coisa. Registrada aqui porque é o que responde às perguntas que a engenharia
+não tinha como decidir.
+
+1. **`sampleIntervalS` é configuração válida do exame.** O dropdown 10/30/60 s
+   deve funcionar de ponta a ponta. Confirma a interpretação **A** — a
+   implementação é que está incompleta, não a interface que é obsoleta.
+2. **O intervalo é congelado no início de cada exame.** `examFlow` lê o ajuste
+   uma vez, ao começar a gravar, e usa esse valor até o fim. É o que mantém
+   coerentes o cabeçalho, a indexação do arquivo por multiplicação e a
+   cadência da tendência.
+3. **Alterar o dropdown durante um exame não altera o exame em andamento.**
+   Consequência direta do item 2, e é o comportamento a testar explicitamente
+   (caso 12 da matriz): mudar o ajuste no meio da gravação não pode mexer no
+   arquivo nem na cadência corrente.
+4. **Persistência da configuração após reboot fica FORA deste escopo.** Vira
+   pendência separada — ver seção 7. Consequência a aceitar de olhos abertos:
+   enquanto não existir, o intervalo escolhido vale para a sessão e volta ao
+   padrão no próximo boot.
+5. **`averageIntervalMin` fica fora deste escopo.** É outra configuração morta,
+   com a mesma forma e na mesma tela, e será investigada separadamente. **Não
+   aproveitar a implementação do intervalo para "consertar de carona"** — são
+   dois consumidores diferentes, e misturá-los esconde qual mudança causou o
+   quê.
+6. **A legenda de armazenamento está incorreta e deve ser corrigida.** Diz 8 KB
+   por hora a 10 s; são 15,6 KB. Correção pequena e independente do resto — pode
+   ir antes, junto ou depois, mas não deve ficar para trás, porque é a
+   informação em que o operador se apoia para escolher.
+
+> **O que isto NÃO decide:** se 10 s continua sendo o padrão de fábrica (hoje é
+> `DEFAULT_SAMPLE_INTERVAL_S`), e se 30 s deveria passar a ser, dado que o
+> commit que criou o dropdown registra que "os calorímetros de referência usam
+> 30 s". É escolha clínica, não de engenharia.
+
+### Matriz de testes proposta
+
+| # | Caso | Verifica |
+|---|---|---|
+| 1-3 | Exame a 10 / 30 / 60 s | cabeçalho, cadência real, `t_s` |
+| 4 | Exame gravado antes de `43b7f74` | duração idêntica |
+| 5-6 | Antigos de 6 min e 10 min | sem regressão na lista |
+| 7 | Mínimo (1 amostra) | duração "10 s", sem divisão por zero |
+| 8 | Mais curto que a janela de média | `BestWindow` recusa em vez de mentir |
+| 9 | Longo (≥1 h a 10 s) | produto em 64 bits, tamanho do arquivo |
+| 10 | CSV a 30 s | `t_s` = 0,30,60… e metadado "Intervalo (s);30" |
+| 11 | Gráfico a 30 s | tendência anda a 30 s; janela e legenda coerentes |
+| 12 | Trocar o ajuste **durante** a gravação | intervalo congelado, cabeçalho intacto |
+| 13 | Painel de Info | mostra o do exame, não o do ajuste |
+| 14 | Resultado / melhores 5 min | `need = 300 / intervalo` amostras |
+| 15 | Abortar e reiniciar | `sinceSampleMs` reinicializado |
+| 16 | Falha de gravação | `ALARM_TECH_STORAGE_FAIL`, estado não avança |
+| 17 | Reboot após ajustar | **falha hoje** — não há persistência |
+| 18 | Legenda de espaço | número bate com o arquivo |
 
 ---
 

@@ -494,6 +494,16 @@ static const strLang_t str[STR_COUNT] = {
                               "12 horas\n24 horas"},
     [STR_GEN_HOURFMT] = {"Formato de hora:", "Time format:", "Formato de hora:"},
     [STR_GEN_DATEFMT] = {"Formato de data:", "Date format:", "Formato de fecha:"},
+    /* A ORDEM DAS TRES OPCOES E CONTRATO, nao gosto: o indice escolhido indexa
+     * dateFormat[] em app.cpp (%d-%m-%Y, %Y-%m-%d, %Y-%d-%m, nesta ordem).
+     * Trocar a ordem aqui, em qualquer idioma, faz o aparelho exibir a data no
+     * formato errado. Acrescentar opcao exige mexer nos dois lugares.
+     *
+     * Muda so o mnemonico do ano: "aaaa" em portugues e espanhol (ano/ano),
+     * "yyyy" em ingles (year). */
+    [STR_GEN_DATEFMT_OPTS] = {"dd/mm/aaaa\naaaa/mm/dd\naaaa/dd/mm",
+                              "dd/mm/yyyy\nyyyy/mm/dd\nyyyy/dd/mm",
+                              "dd/mm/aaaa\naaaa/mm/dd\naaaa/dd/mm"},
     [STR_GEN_HOUR]    = {"Hora", "Hour", "Hora"},
     [STR_GEN_MIN]     = {"Minuto", "Minute", "Minuto"},
     [STR_GEN_SEC]     = {"Segundo", "Second", "Segundo"},

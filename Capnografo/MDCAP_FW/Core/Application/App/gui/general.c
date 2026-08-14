@@ -195,11 +195,7 @@ void screenGeneralInit()
 
     cb_dateFormat = lv_dropdown_create(wd_general);
     lv_dropdown_set_symbol(cb_dateFormat, ICON_DOWN_OPEN);
-    lv_dropdown_set_options(cb_dateFormat,
-                            "dd/mm/aaaa\n"
-                            "aaaa/mm/dd\n"
-                            "aaaa/dd/mm"
-                            );
+    lv_dropdown_set_options(cb_dateFormat, TXT(STR_GEN_DATEFMT_OPTS));
     lv_obj_set_pos(cb_dateFormat,  32, 170);
     lv_obj_set_size(cb_dateFormat, 232, 46); // Position and size the date format dropdown
     lv_obj_add_event_cb(cb_dateFormat, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
@@ -475,6 +471,15 @@ void generalTranslateWidgets(void)
         lv_dropdown_set_selected(cb_HourFormat, hfSel);
     }
     lv_label_set_text(lb_HourFormat, TXT(STR_GEN_HOURFMT)); // Update hour format label text
+    {
+        /* Mesmo cuidado dos outros dois: trocar as opcoes zera a selecao, e
+         * aqui ela nao e cosmetica — o indice escolhido diz ao app.cpp qual
+         * formato de data usar. Perde-la trocaria o formato do relogio por
+         * conta propria. */
+        uint32_t dfSel = lv_dropdown_get_selected(cb_dateFormat);
+        lv_dropdown_set_options(cb_dateFormat, TXT(STR_GEN_DATEFMT_OPTS));
+        lv_dropdown_set_selected(cb_dateFormat, dfSel);
+    }
     lv_label_set_text(lb_dateFormat, TXT(STR_GEN_DATEFMT)); // Update date format label text
     lv_label_set_text(lb_hour, TXT(STR_GEN_HOUR)); // Update hour label text
     lv_label_set_text(lb_min, TXT(STR_GEN_MIN)); // Update minute label text

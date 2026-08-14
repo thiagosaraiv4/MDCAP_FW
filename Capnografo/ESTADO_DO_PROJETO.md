@@ -203,7 +203,17 @@ apaga exatamente um; `✓` fecha o teclado.
 > (`infoRefresh()`) e as duas legendas "kcal/dia" saíram do português fixo.
 > Restou só a decisão do CSV, abaixo.
 
-> ⚠️ **Duas lições de método, que custaram retrabalho no mesmo dia.**
+> ✅ **Ajustes e serviço varridos em 14/08/2026.** `calService.c` não tinha um
+> único literal de texto — a tela de serviço já estava inteira traduzida. Em
+> `calSettings.c` os dois literais eram só texto de criação, sobrescrito por
+> `TXT()` antes de a tela aparecer; foram limpos assim mesmo, por serem isca
+> para quem editar a linha. O defeito de verdade estava no `general.c`, no
+> dropdown de formato de data — corrigido.
+>
+> **Ainda não varridos:** limites de alarme, licenças, busca de paciente,
+> resultado e apagar exame.
+
+> ⚠️ **Três lições de método, que custaram retrabalho no mesmo dia.**
 >
 > **1. Cheque a tabela antes de escrever tradução.** As 18 strings do painel de
 > Info **já existiam** em `i18n.c`, na seção "painel de informacoes", completas
@@ -218,6 +228,20 @@ apaga exatamente um; `✓` fecha o teclado.
 > completo. A varredura por `lv_label_set_text*` com literal também não pega
 > texto montado em buffer nem passado por helper — **procure pelas palavras em
 > português dentro de literais**, sem limite de linhas.
+>
+> **3. Extraia os literais, não faça grep neles.** O jeito que funcionou está
+> em `litsweep.py` (scratchpad, ou refaça em 40 linhas): varre o fonte
+> ignorando comentários e lista os literais de string. Resolve as duas falhas
+> acima de uma vez — comentário em português não entra (e neste projeto eles
+> são longos), e não importa qual função exibe o texto. Nos três arquivos de
+> ajustes/serviço a saída teve 33 linhas, 30 delas nomes de `#include`: dá para
+> ler inteira.
+
+**Ao mexer no dropdown de formato de data:** a ordem das três opções em
+`STR_GEN_DATEFMT_OPTS` é contrato, não gosto. O índice escolhido indexa
+`dateFormat[]` em `app.cpp` (`%d-%m-%Y`, `%Y-%m-%d`, `%Y-%d-%m`, nessa ordem).
+Trocar a ordem em qualquer idioma faz o relógio exibir a data errada, e
+acrescentar opção exige mexer nos dois lugares.
 
 **Decidido em 14/08/2026:** os cabeçalhos do CSV ficam em português fixo. Ver
 "Binário para guardar, CSV para exportar" na seção 4 — e o comentário no

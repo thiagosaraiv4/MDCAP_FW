@@ -208,11 +208,15 @@ void calSettingsInit(void)
     lv_obj_set_pos(lb_predHint, 24, 336);
 
     /* ----- coluna direita: o que muda o aparelho ----- */
-    lb_bright = sectionLabel(wd_calSettingsPage, "Brilho", 420, 62);
+    /* Estes dois nascem ja no idioma corrente. O texto e sobrescrito com o
+     * valor ("Brilho  70%") antes da tela aparecer, entao o literal nunca
+     * chegava ao operador — mas ficava ali como isca para quem editasse a
+     * linha achando que era o texto de verdade. */
+    lb_bright = sectionLabel(wd_calSettingsPage, TXT(STR_BRIGHTNESS), 420, 62);
     sl_bright = makeSlider(wd_calSettingsPage, 420, 86);
     lv_obj_add_event_cb(sl_bright, brightEvent, LV_EVENT_VALUE_CHANGED, NULL);
 
-    lb_volume = sectionLabel(wd_calSettingsPage, "Volume do alarme", 420, 148);
+    lb_volume = sectionLabel(wd_calSettingsPage, TXT(STR_VOLUME), 420, 148);
     sl_volume = makeSlider(wd_calSettingsPage, 420, 172);
     lv_obj_add_event_cb(sl_volume, volumeEvent, LV_EVENT_VALUE_CHANGED, NULL);
 

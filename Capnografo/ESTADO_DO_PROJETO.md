@@ -218,12 +218,12 @@ apaga exatamente um; `✓` fecha o teclado.
 > das equações em `predicted.c` (Harris-Benedict, Mifflin-St Jeor, Owen,
 > Schofield, WHO/FAO/UNU). Nome de equação publicada é eponímia: não traduz.
 >
-> **Decisão sua, ainda em aberto — `calLicenses.c`.** Dos 64 literais, 62 são
-> texto de licença BSD/MIT/Unlicense, que **não devem** ser traduzidos: licença
-> vale na forma original. Sobram duas linhas nossas — a introdução
-> (`calLicenses.c:30`, hoje bilíngue à mão, português e inglês na mesma string,
-> sem espanhol) e a glosa do stb_truetype (`:63`). Mesma natureza da decisão do
-> CSV: escolher e registrar, não corrigir no reflexo.
+> **Decidido em 14/08/2026 — `calLicenses.c` fica na forma original.** Dos 64
+> literais, 62 são texto de licença BSD/MIT/Unlicense e não são traduzidos: as
+> próprias licenças exigem *reproduzir* o aviso. Ver "Licenças de terceiros
+> ficam na forma original" na seção 4, e o item 10 da lista da qualidade, que
+> pede a confirmação regulatória. Sobra a linha de introdução (`:30`), que é
+> texto nosso e está bilíngue à mão sem espanhol.
 
 > ⚠️ **Quatro lições de método, que custaram retrabalho no mesmo dia.**
 >
@@ -1483,6 +1483,33 @@ com esquemas diferentes — sem nada no arquivo explicando por quê.
 O comentário em `examStore.c`, sobre o bloco de metadados, diz o mesmo e aponta
 para cá. **Não é esquecimento de tradução; é escolha.**
 
+### Licenças de terceiros ficam na forma original
+
+Decidido em 14/08/2026. O texto BSD/MIT/Unlicense em `calLicenses.c` **não é
+traduzido**, e a decisão não vem de norma de equipamento: vem da licença.
+
+O BSD-3 exige *reproduzir* o aviso, a lista de condições e o disclaimer; o MIT
+exige que o aviso *seja incluído* em todas as cópias. O verbo é reproduzir — um
+texto traduzido já não é aquele aviso. E os blocos de isenção estão em caixa
+alta de propósito: a conspicuidade faz parte do que foi concedido.
+
+Do lado normativo, nada empurra na direção contrária. A **IEC 62304** trata
+software de terceiros como SOUP e cobra identificação — nome, versão,
+fabricante — no dossiê, que é o que o cabeçalho do arquivo já amarra; não trata
+do idioma do aviso na tela. Exigência de idioma, nas normas de uso e rotulagem,
+recai sobre instrução de operação e informação de segurança, e aviso de
+copyright não é nem uma coisa nem outra.
+
+> ⚠️ **Isto é leitura de engenharia, não parecer regulatório.** Está na lista
+> da qualidade (seção 6) para confirmação de quem responde por ela. Se vier
+> exigência em contrário, o caminho é **acrescentar** tradução de cortesia ao
+> lado do original — nunca substituir.
+
+**Sobra um item pequeno, e é nosso, não das licenças:** a linha de introdução
+(`calLicenses.c:30`) é bilíngue à mão — português e inglês na mesma string — e
+não tem espanhol. Diferente do corpo das licenças, essa frase é texto do
+produto e poderia entrar no `i18n`. Ficou como está por ora.
+
 ---
 
 ## 5. Memória do U5G9 (verificado no datasheet)
@@ -1538,6 +1565,13 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
 
 8. **Norma de alarmes** (IEC 60601-1-8?) — prioridades e sinalização.
 9. **LVGL como SOUP** sob IEC 62304 — justificativa e versão congelada.
+10. **Idioma dos avisos de licença de terceiros.** A engenharia decidiu manter
+    BSD/MIT/Unlicense na forma original, em inglês, porque as próprias licenças
+    exigem *reproduzir* o aviso e o disclaimer (ver seção 4). Confirmar que
+    nenhuma exigência de rotulagem aplicável obriga tradução do aviso — a
+    leitura da engenharia é que a exigência de idioma alcança instrução de
+    operação e informação de segurança, não aviso de copyright. **Se obrigar,
+    acrescentar tradução ao lado do original, nunca substituir.**
 
 ---
 

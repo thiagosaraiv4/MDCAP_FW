@@ -25,7 +25,33 @@ static lv_obj_t * lb_body;
  * O que traduz e a moldura da tela — titulo e botao.
  *
  * As versoes acompanham o dossie de SOUP do relatorio; mudar biblioteca sem
- * mexer aqui deixa o aparelho declarando a versao errada. */
+ * mexer aqui deixa o aparelho declarando a versao errada.
+ *
+ * ---------------------------------------------------------------------------
+ * O TEXTO DAS LICENCAS FICA NA FORMA ORIGINAL, EM INGLES. Decidido em
+ * 14/08/2026, quando a varredura de traducao chegou neste arquivo.
+ *
+ * Nao e traducao esquecida. E o contrario: traduzir e que seria o risco.
+ *
+ * Quem obriga aqui nao e norma de equipamento — e a propria licenca. O BSD-3
+ * exige "reproduce the above copyright notice, this list of conditions and the
+ * following disclaimer"; o MIT exige que o aviso "shall be included in all
+ * copies". O verbo e reproduzir: texto traduzido ja nao e aquele aviso. E os
+ * blocos de isencao vem em caixa alta de proposito, porque a conspicuidade faz
+ * parte do que foi concedido.
+ *
+ * As normas que o projeto segue nao pedem o contrario. A IEC 62304 trata
+ * software de terceiros como SOUP e cobra identificacao — nome, versao,
+ * fabricante — no dossie, que e o que o comentario acima amarra; nao diz nada
+ * sobre o idioma do aviso na tela. Exigencia de idioma, nas normas de uso e
+ * rotulagem, recai sobre instrucao de operacao e informacao de seguranca, e
+ * aviso de copyright nao e nem uma coisa nem outra.
+ *
+ * RESSALVA: isto e leitura de engenharia, nao parecer regulatorio. A
+ * confirmacao esta na lista da qualidade, secao 6 do ESTADO_DO_PROJETO.md. Se
+ * vier exigencia em contrario, o caminho e ACRESCENTAR traducao de cortesia ao
+ * lado do original — nunca substituir.
+ * ------------------------------------------------------------------------- */
 static const char * const licencas =
     "Este equipamento contem software de terceiros, distribuido sob as\n"
     "licencas abaixo. / This device contains third-party software\n"

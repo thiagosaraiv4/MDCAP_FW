@@ -10,9 +10,10 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **286/286**, código 0 (10/08) |
+| `MDCAP_NAVTEST` | **323/323**, código 0 |
 | `MDCAP_SHOTS` | **23/23** telas, código 0 |
-| `./check-arm.sh` | sem erros (2 avisos antigos) |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 23/23 em **pt, en e es**, código 0 |
+| `./check-arm.sh` | sem erros (2 avisos antigos) — última execução em 10/08 |
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 
@@ -30,10 +31,13 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 286 verificações e as 23 capturas
+> 🔴 **O que esses números NÃO cobrem.** As 323 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
+>
+> E o teste por uso de 14/08 foi com **mouse**, num PC. Não diz nada sobre
+> touchscreen resistivo, dedo com luva, nem tempo de resposta do painel real.
 >
 > Uma revisão de código do lado do firmware, feita em 11/08/2026, encontrou
 > **três defeitos que o simulador é incapaz de ver**, um deles de corrupção de
@@ -199,84 +203,99 @@ apaga exatamente um; `✓` fecha o teclado.
   operador mudar o intervalo nos Ajustes a duração listada sai errada.
   Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
   dois backends. Achado ao corrigir o "0 min".
-> ✅ **Painel de Info e legendas: traduzidos em 14/08/2026.** O corpo do painel
-> (`infoRefresh()`) e as duas legendas "kcal/dia" saíram do português fixo.
-> Restou só a decisão do CSV, abaixo.
-
-> ✅ **VARREDURA DE TRADUÇÃO CONCLUÍDA em 14/08/2026** — os 18 arquivos de
-> `App/gui/`, mais `app.cpp` e `predicted.c`. Fora da biblioteca LVGL não
-> sobrou tela sem olhar.
->
-> **Oito arquivos não tinham nenhum literal de texto:** `calCalib`,
-> `calPatients`, `calService`, `general`, `guiNav`, `lucide`, `power`,
-> `screenTemplate`.
->
-> **O que aparece nos demais e NÃO é defeito** — não confundir numa próxima
-> varredura: símbolos de parâmetro (VO2, VCO2, REE, FiO2, FeO2, FeCO2),
-> unidades (kcal/d, kcal, mL/min, L/min, irpm, min), o nome do produto
-> ("Metabolix M1"), o padrão de nome de arquivo `/exame-%06u.csv`, e os nomes
-> das equações em `predicted.c` (Harris-Benedict, Mifflin-St Jeor, Owen,
-> Schofield, WHO/FAO/UNU). Nome de equação publicada é eponímia: não traduz.
->
-> **Decidido em 14/08/2026 — `calLicenses.c` fica na forma original.** Dos 64
-> literais, 62 são texto de licença BSD/MIT/Unlicense e não são traduzidos: as
-> próprias licenças exigem *reproduzir* o aviso. Ver "Licenças de terceiros
-> ficam na forma original" na seção 4, e o item 10 da lista da qualidade, que
-> pede a confirmação regulatória. A linha de introdução, que é texto nosso e
-> não das licenças, virou rótulo próprio e traduz nos três idiomas.
-
-> ✅ **Botões cortados: corrigidos em 14/08/2026, e as 23 telas conferidas nos
-> três idiomas.** Só a tela de serviço tinha o problema. Ajustes, lista de
-> exames, confirmação de apagar, limites de alarme, fatores de calibração e
-> busca de paciente passaram em espanhol sem cortar nada.
-
-> ⚠️ **Quatro lições de método, que custaram retrabalho no mesmo dia.**
->
-> **1. Cheque a tabela antes de escrever tradução.** As 18 strings do painel de
-> Info **já existiam** em `i18n.c`, na seção "painel de informacoes", completas
-> nos três idiomas — e melhor escritas que as que eu ia criar. Escrevi um bloco
-> inteiro duplicado antes de perceber, e o compilador só reclamaria do
-> enumerador repetido. Foi o quinto caso seguido de string pronta e não ligada
-> neste projeto: **presuma que já existe**.
->
-> **2. Não use `| head` numa varredura.** O segundo `"kcal/dia"`
-> (`calorimeter.c:772`, a legenda da monitoração) ficou de fora do relatório
-> porque o `grep` foi truncado em 10 linhas e o resultado foi tratado como
-> completo. A varredura por `lv_label_set_text*` com literal também não pega
-> texto montado em buffer nem passado por helper — **procure pelas palavras em
-> português dentro de literais**, sem limite de linhas.
->
-> **3. Extraia os literais, não faça grep neles.** O jeito que funcionou está
-> em `litsweep.py` (scratchpad, ou refaça em 40 linhas): varre o fonte
-> ignorando comentários e lista os literais de string. Resolve as duas falhas
-> acima de uma vez — comentário em português não entra (e neste projeto eles
-> são longos), e não importa qual função exibe o texto. Nos três arquivos de
-> ajustes/serviço a saída teve 33 linhas, 30 delas nomes de `#include`: dá para
-> ler inteira.
-
-> **4. Quebra de linha manual na tradução é armadilha de layout.** O
-> `STR_INCOMPLETE` tinha `\n` fixo, medido no português (2 linhas). O inglês da
-> mesma entrada tinha 3 linhas fixas, virava 4 depois do wrap do rótulo, e a
-> última saía **cortada atrás dos botões** — o aviso aparecia pela metade
-> justamente no idioma que ninguém revisa. O rótulo tem largura fixa e
-> `LV_LABEL_LONG_WRAP`: quem quebra é o LVGL. **Traduções de texto corrido não
-> levam `\n`, e as três versões devem ter tamanho parecido.** Ao mexer nelas,
-> conferir na tela em inglês, que costuma ser o mais longo.
-
-**Ao mexer no dropdown de formato de data:** a ordem das três opções em
-`STR_GEN_DATEFMT_OPTS` é contrato, não gosto. O índice escolhido indexa
-`dateFormat[]` em `app.cpp` (`%d-%m-%Y`, `%Y-%m-%d`, `%Y-%d-%m`, nessa ordem).
-Trocar a ordem em qualquer idioma faz o relógio exibir a data errada, e
-acrescentar opção exige mexer nos dois lugares.
-
-**Decidido em 14/08/2026:** os cabeçalhos do CSV ficam em português fixo. Ver
-"Binário para guardar, CSV para exportar" na seção 4 — e o comentário no
-`examStore.c`, que existe para impedir que alguém "conserte" isso achando que
-foi esquecimento.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
   ficaram inacessíveis pela interface. Só afeta o simulador.
+
+### Tradução: a varredura foi concluída
+
+Os 18 arquivos de `App/gui/`, mais `app.cpp` e `predicted.c`. Fora da biblioteca
+LVGL não sobrou tela sem olhar. **Oito arquivos não tinham literal de texto
+nenhum:** `calCalib`, `calPatients`, `calService`, `general`, `guiNav`,
+`lucide`, `power`, `screenTemplate`.
+
+O que entrou no `i18n` nesta sessão: os títulos e sensores da calibração, as
+duas linhas de status dela, a barra de status, o painel de Info inteiro, as
+legendas "kcal/dia", o formato de data, os avisos de cadastro incompleto, o
+desligamento, o subtítulo do splash e a introdução da tela de licenças.
+
+> **O padrão que se repetiu sete vezes: a string já existia.** `STR_CAL_PASSED`,
+> `STR_CAL_FAILED`, `STR_PATIENT_TITLE`, `STR_CALIB_TITLE`, `STR_SENSOR_*`, o
+> bloco inteiro do painel de Info, `STR_DOB_INVALID` e `STR_INCOMPLETE` estavam
+> na tabela, traduzidos nos três idiomas, e o código usava literal ao lado.
+> **Antes de escrever tradução neste projeto, procure na tabela** — na maioria
+> das vezes o trabalho é ligar, não traduzir.
+
+**O que aparece e NÃO é defeito**, para a próxima varredura não reabrir o mesmo
+caminho: símbolos de parâmetro (VO2, VCO2, REE, FiO2, FeO2, FeCO2), unidades
+(kcal/d, kcal, mL/min, L/min, irpm, min), o nome do produto ("Metabolix M1"), o
+padrão de nome de arquivo `/exame-%06u.csv`, e os nomes das equações em
+`predicted.c` (Harris-Benedict, Mifflin-St Jeor, Owen, Schofield, WHO/FAO/UNU).
+Nome de equação publicada é eponímia: não traduz.
+
+**Duas decisões, registradas na seção 4 e no próprio código:** os cabeçalhos do
+CSV ficam em português fixo (o CSV é formato de arquivo, não tela), e o texto
+das licenças fica na forma original (as próprias licenças exigem *reproduzir* o
+aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
+`examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
+está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
+da lista da qualidade.
+
+### Botões cortados, e a ferramenta que faltava
+
+Rótulo cortado por tradução mais longa **não aparece em compilação nem no
+navtest** — só olhando. Até esta sessão, cada um foi descoberto por acaso,
+enquanto se conferia outra coisa.
+
+`MDCAP_LANG=pt|en|es` passou a escolher o idioma na linha de comando, então
+capturar as 23 telas em cada idioma virou um comando por idioma (ver seção 2).
+Com isso na mão: **só a tela de serviço tinha botão cortado**, e em espanhol.
+Ajustes, lista de exames, confirmação de apagar, limites de alarme, fatores de
+calibração e busca de paciente passaram limpos.
+
+Duas correções ali, e a segunda importa como princípio: o botão de licenças
+usava `STR_LICENSES`, **a mesma string do título da tela**. Uma string não serve
+a um título largo e a um botão de 196 px ao mesmo tempo, em todo idioma.
+Separar em `STR_LIC_BTN` (curto, no botão) e `STR_LICENSES` (completo, no
+título) é a correção; alargar o botão não era possível, porque o painel já
+estava cheio.
+
+### Quatro lições de método, que custaram retrabalho no mesmo dia
+
+**1. Cheque a tabela antes de escrever tradução.** As 18 strings do painel de
+Info já existiam, completas e melhor escritas que as que eu ia criar. Escrevi um
+bloco duplicado inteiro antes de perceber.
+
+**2. Não use `| head` numa varredura.** O segundo `"kcal/dia"`
+(`calorimeter.c:772`) ficou de fora do relatório porque o `grep` foi truncado em
+10 linhas e o resultado foi tratado como completo.
+
+**3. Extraia os literais, não faça grep neles.** O que funcionou está em
+`litsweep.py` (scratchpad, ou refaça em 40 linhas): varre o fonte ignorando
+comentários e lista os literais. Resolve as duas falhas acima de uma vez —
+comentário em português não entra, e não importa qual função exibe o texto.
+Texto montado em buffer ou passado por helper escapa de qualquer busca pela
+chamada.
+
+**4. Quebra de linha manual na tradução é armadilha de layout.** O
+`STR_INCOMPLETE` tinha `\n` fixo, medido no português. Em inglês virava quatro
+linhas depois do wrap e a última saía cortada atrás dos botões — o aviso pela
+metade, no idioma que ninguém revisa. O rótulo tem largura fixa e
+`LV_LABEL_LONG_WRAP`: quem quebra é o LVGL. **Traduções de texto corrido não
+levam `\n`, e as três versões devem ter tamanho parecido.**
+
+> E o corolário dos itens 2 e 4: **confira em espanhol E em inglês.** Qual é o
+> mais longo muda com a frase. No aviso de cadastro o inglês estourava; nos
+> botões da tela de serviço o inglês cabia e o espanhol não.
+
+### Contratos que não se veem no código
+
+**A ordem das opções em `STR_GEN_DATEFMT_OPTS`** é contrato, não gosto. O índice
+escolhido indexa `dateFormat[]` em `app.cpp` (`%d-%m-%Y`, `%Y-%m-%d`,
+`%Y-%d-%m`, nessa ordem). Trocar a ordem em qualquer idioma faz o relógio exibir
+a data errada, e acrescentar opção exige mexer nos dois lugares. Por isso a
+reaplicação guarda e restaura o índice ao trocar de idioma.
 
 ### O Smart App Control não bloqueou
 
@@ -2197,11 +2216,18 @@ não deu para confirmar está marcado.
 
 ### Interface
 
-- **A cobertura de idioma está fechada** desde 10/08/2026: uma tabela só
-  (`i18n.c`), todas as telas em `i18nRetranslateAll()`, e caso de teste que
-  troca o idioma e confere. **O que continua valendo é o aviso de sempre:**
-  inglês e espanhol foram escritos por quem escreveu o código, não por falante
-  nativo nem por profissional da área.
+- **A cobertura de idioma está fechada** — mas só desde **14/08/2026**, e não
+  desde 10/08 como esta linha afirmava. O mecanismo estava pronto naquela data
+  (tabela única em `i18n.c`, `i18nRetranslateAll()`, caso de teste que troca o
+  idioma), e foi isso que se confundiu com cobertura. **A varredura de 14/08
+  achou cerca de trinta strings fora da tabela**, várias com a entrada já
+  escrita e sem uso, incluindo o painel de Info inteiro e os dois avisos de
+  cadastro incompleto. Ver "Registro de 14/08/2026".
+  - **Lição que fica:** mecanismo pronto não é cobertura. A verificação que
+    vale é `MDCAP_LANG` + `MDCAP_SHOTS` nos três idiomas, olhando as telas.
+  - **O aviso de sempre continua valendo:** inglês e espanhol foram escritos
+    por quem escreveu o código, não por falante nativo nem por profissional da
+    área. E agora há mais texto traduzido para revisar do que antes.
 - **A validação de paciente é por campo isolado.** 180 kg passa e 80 cm passa,
   então a combinação implausível não é barrada. Um CSV de teste saiu assim por
   erro de digitação, sem aviso. Vale um aviso não-bloqueante por IMC fora de

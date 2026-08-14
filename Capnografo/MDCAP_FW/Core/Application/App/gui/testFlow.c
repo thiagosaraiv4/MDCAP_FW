@@ -629,6 +629,14 @@ static void refreshCalibration(void)
 
     bool ready = (pass == SENSOR_COUNT);
 
+    /* A nota explica por que "Iniciar teste" esta travado, entao so faz
+     * sentido enquanto o desfecho e desconhecido. Depois ela vence: ficava
+     * dizendo "o teste so pode comecar com os tres sensores aprovados" logo
+     * abaixo de "Calibracao aprovada", e no caso reprovado repetia, em tom de
+     * instrucao, o que a linha de status ja diz de forma acionavel. */
+    if(ready || fail > 0) lv_obj_add_flag(lb_calNote, LV_OBJ_FLAG_HIDDEN);
+    else                  lv_obj_remove_flag(lb_calNote, LV_OBJ_FLAG_HIDDEN);
+
     if(fail > 0) {
         lv_label_set_text(lb_overall, "Calibracao reprovada — verifique as conexoes");
         lv_obj_set_style_text_color(lb_overall, COL_ALARM, 0);

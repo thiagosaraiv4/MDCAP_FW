@@ -196,6 +196,7 @@ static const strLang_t str[STR_COUNT] = {
                          "Fallo al exportar - verifique la memoria USB"},
     [STR_UNIDENTIFIED] = {"sem identificacao", "unidentified", "sin identificacion"},
     [STR_MIN_SHORT] = {"min", "min", "min"},
+    [STR_SEC_SHORT] = {"s", "s", "s"},
 
     /* ----- configuracoes ----- */
     [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},

@@ -178,13 +178,30 @@ com a barra, e sem a tecla de voltar às letras, que só serviria para errar.
 Verificado por uso: data inteira digitada, dez toques e dez caracteres; `⌫`
 apaga exatamente um; `✓` fecha o teclado.
 
-### Achados menores, registrados e não corrigidos
+### Achados menores
 
-* **Exame de 40 s aparece como "0 min"** na lista. Trunca em vez de arredondar,
-  e um exame curto lê como se nada tivesse sido gravado.
-* **Instrução vencida na calibração**: "O teste só pode começar com os três
-  sensores aprovados" continua na tela depois de "Calibração aprovada". Mesma
-  família da copy contraditória dos alarmes.
+**Corrigidos no mesmo dia:**
+
+* **"0 min" para exame curto.** A duração truncava para minuto, então 40 s
+  viravam "0 min" — que lê como se nada tivesse sido gravado, logo depois de o
+  operador gravar. Agora abaixo de um minuto mostra segundos ("10 s"). Entrou
+  `STR_SEC_SHORT` no `i18n`, nos três idiomas.
+* **Instrução vencida na calibração.** "O teste só pode começar com os três
+  sensores aprovados" ficava na tela embaixo de "Calibração aprovada". A nota
+  existe para explicar por que o botão está travado, então agora só aparece
+  enquanto o desfecho é desconhecido: some ao aprovar **e** ao reprovar — no
+  caso reprovado a linha de status já diz o que fazer, de forma acionável.
+
+**Registrados e não corrigidos:**
+
+* **O intervalo de amostra está fixo em 10 s no cálculo da duração da lista**
+  (`examList.c`). O `examInfo_t` carrega `sampleCount` e mais nada, então se o
+  operador mudar o intervalo nos Ajustes a duração listada sai errada.
+  Corrigir exige levar `sampleIntervalMs` para o `examInfo_t` e preenchê-lo nos
+  dois backends. Achado ao corrigir o "0 min".
+* **Duas strings da calibração não passam pelo `i18n`**: "Calibracao aprovada"
+  e "Calibracao reprovada — verifique as conexoes" estão literais no
+  `refreshCalibration()`. Ficam em português mesmo com o aparelho em inglês.
 * **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
   (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
   `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos

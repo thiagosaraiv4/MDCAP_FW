@@ -545,8 +545,20 @@ static void fillPage(void)
         localtime_r(&t, &tmv);
 #endif
         /* Duracao vem da contagem de amostras vezes o intervalo; nao precisa
-         * abrir o exame para saber. */
-        uint32_t minutes = (rows[i].sampleCount * 10u) / 60u;
+         * abrir o exame para saber.
+         *
+         * O intervalo esta fixo em 10 s porque examInfo_t nao o carrega — o
+         * resumo da listagem tem sampleCount e mais nada. Se o operador mudar
+         * o intervalo nos Ajustes, esta duracao sai errada. Corrigir exige
+         * levar sampleIntervalMs para o examInfo_t e preenche-lo nos dois
+         * backends; registrado na secao 7. */
+        uint32_t seconds = rows[i].sampleCount * 10u;
+
+        /* Abaixo de um minuto mostra segundos. Truncar para minuto fazia um
+         * exame de 40 s aparecer como "0 min", que le como se nada tivesse
+         * sido gravado — e o operador acabou de gravar. */
+        uint32_t     durValue = (seconds < 60u) ? seconds : seconds / 60u;
+        const char * durUnit  = TXT((seconds < 60u) ? STR_SEC_SHORT : STR_MIN_SHORT);
 
         lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %02d:%02d   %s   %s   %u %s",
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
@@ -554,7 +566,7 @@ static void fillPage(void)
                               rows[i].patientName[0] ? rows[i].patientName
                                                      : TXT(STR_UNIDENTIFIED),
                               TXT(rows[i].testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),
-                              (unsigned)minutes, TXT(STR_MIN_SHORT));
+                              (unsigned)durValue, durUnit);
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
 

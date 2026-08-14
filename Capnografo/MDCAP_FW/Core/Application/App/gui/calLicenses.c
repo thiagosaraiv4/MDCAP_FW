@@ -16,6 +16,7 @@ lv_obj_t * wd_calLicensesPage;
 static lv_obj_t * lb_title;
 static lv_obj_t * lb_back;
 static lv_obj_t * lb_body;
+static lv_obj_t * lb_intro;
 
 /* O texto NAO passa pela tabela de traducao, e e deliberado.
  *
@@ -52,11 +53,10 @@ static lv_obj_t * lb_body;
  * vier exigencia em contrario, o caminho e ACRESCENTAR traducao de cortesia ao
  * lado do original — nunca substituir.
  * ------------------------------------------------------------------------- */
+/* Comeca direto no primeiro separador: a frase de abertura saiu daqui e virou
+ * rotulo proprio (STR_LIC_INTRO), porque ela e nossa e traduz, enquanto tudo
+ * que vem abaixo fica na forma original. */
 static const char * const licencas =
-    "Este equipamento contem software de terceiros, distribuido sob as\n"
-    "licencas abaixo. / This device contains third-party software\n"
-    "distributed under the following licenses.\n"
-    "\n"
     "===========================================================\n"
     "LVGL 9.5.0 - Light and Versatile Graphics Library\n"
     "https://lvgl.io\n"
@@ -191,11 +191,25 @@ void calLicensesInit(void)
     lv_obj_set_style_bg_opa(box, LV_OPA_60, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
 
+    /* Empilha introducao e corpo. Sem layout os dois cairiam em (0,0), um por
+     * cima do outro; o flex tambem faz o vao entre eles nao depender de uma
+     * linha em branco dentro do texto das licencas. */
+    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(box, 12, 0);
+
+    lb_intro = lv_label_create(box);
+    lv_obj_set_width(lb_intro, 716);
+    lv_label_set_long_mode(lb_intro, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_intro, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_intro, COL_TEXT, 0);
+
     lb_body = lv_label_create(box);
     lv_obj_set_width(lb_body, 716);
     lv_label_set_long_mode(lb_body, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_font(lb_body, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_body, COL_TEXT_SEC, 0);
+    /* _static de proposito: o texto das licencas e longo e constante, entao
+     * nao vale copia-lo para a RAM. */
     lv_label_set_text_static(lb_body, licencas);
 
     lv_obj_t * bt_back = lv_button_create(wd_calLicensesPage);
@@ -217,7 +231,8 @@ void calLicensesTranslateWidgets(void)
 {
     lv_label_set_text(lb_title, TXT(STR_LICENSES));
     lv_label_set_text(lb_back,  TXT(STR_BACK));
-    /* O corpo nao: ver o comentario da tabela. */
+    lv_label_set_text(lb_intro, TXT(STR_LIC_INTRO));
+    /* O corpo nao: ver o comentario no topo do arquivo. */
 }
 
 void loadCalLicensesScreen(void)

@@ -474,6 +474,17 @@ static const strLang_t str[STR_COUNT] = {
     [STR_OPEN] = {"Abrir", "Open", "Abrir"},
     [STR_LICENSES] = {"Licencas de codigo aberto", "Open source licenses",
                       "Licencias de codigo abierto"},
+    /* A frase de abertura da tela de licencas. E texto NOSSO, nao das
+     * licencas: por isso traduz, enquanto o corpo abaixo dela fica na forma
+     * original. Antes ela era bilingue a mao, portugues e ingles na mesma
+     * string separados por barra, o que atendia dois idiomas e ignorava o
+     * espanhol. */
+    [STR_LIC_INTRO] = {"Este equipamento contem software de terceiros, "
+                       "distribuido sob as licencas abaixo.",
+                       "This device contains third-party software distributed "
+                       "under the following licenses.",
+                       "Este equipo contiene software de terceros, distribuido "
+                       "bajo las licencias siguientes."},
     [STR_PRED_EQ] = {"Equacao de predito", "Predicted equation",
                      "Ecuacion de predicho"},
     /* Diz que a escolha muda o alvo, nao so o numero exibido. */

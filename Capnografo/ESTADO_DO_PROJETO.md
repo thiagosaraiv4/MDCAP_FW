@@ -222,8 +222,20 @@ apaga exatamente um; `✓` fecha o teclado.
 > literais, 62 são texto de licença BSD/MIT/Unlicense e não são traduzidos: as
 > próprias licenças exigem *reproduzir* o aviso. Ver "Licenças de terceiros
 > ficam na forma original" na seção 4, e o item 10 da lista da qualidade, que
-> pede a confirmação regulatória. Sobra a linha de introdução (`:30`), que é
-> texto nosso e está bilíngue à mão sem espanhol.
+> pede a confirmação regulatória. A linha de introdução, que é texto nosso e
+> não das licenças, virou rótulo próprio e traduz nos três idiomas.
+
+* **Dois botões da tela de serviço cortam o rótulo em espanhol.**
+  `lb_btZero` (largura 188) mostra "…ner contadores a ce" no lugar de "Poner
+  contadores a cero", e `lb_btLic` (largura 200) mostra "…cencias de codigo
+  abiert". Em `calService.c:329` e `:336`. Achado ao conferir as licenças em
+  espanhol — em português os dois cabem.
+>
+> ⚠️ **Isto é a mesma armadilha do `STR_INCOMPLETE`, agora em largura.**
+> Layout dimensionado no português quebra no idioma mais longo. **Ao conferir
+> tradução, olhar espanhol e inglês, não só um deles** — aqui o inglês
+> ("Open source licenses", "Reset counters") cabe e o espanhol não. Vale varrer
+> os demais botões de largura fixa antes de dar a tradução por fechada.
 
 > ⚠️ **Quatro lições de método, que custaram retrabalho no mesmo dia.**
 >

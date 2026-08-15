@@ -537,13 +537,8 @@ static void fillPage(void)
     for(uint32_t i = 0; i < MAX_ROWS; i++) {
         if(i >= rowCount) { lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN); continue; }
 
-        time_t t = (time_t)rows[i].startEpoch;
         struct tm tmv;
-#ifdef _WIN32
-        localtime_s(&tmv, &t);
-#else
-        localtime_r(&t, &tmv);
-#endif
+        appLocalTimeFromEpoch(rows[i].startEpoch, &tmv);
         /* Duracao vem da contagem de amostras vezes o intervalo DO EXAME, que
          * o examInfo_t carrega desde 14/08/2026. Antes era 10 s fixo aqui, e
          * mudar o intervalo nos Ajustes fazia a lista mentir sobre tudo que ja

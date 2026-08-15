@@ -49,13 +49,8 @@ static void refreshList(void)
         const patientEntry_t * e = patientArchiveAt(i);
         char buf[96];
 
-        time_t t = (time_t)e->lastEpoch;
         struct tm tmv;
-#ifdef _WIN32
-        localtime_s(&tmv, &t);
-#else
-        localtime_r(&t, &tmv);
-#endif
+        appLocalTimeFromEpoch(e->lastEpoch, &tmv);
         /* Nome, nascimento, quantos exames e o mais recente. E o suficiente
          * para escolher entre dois homonimos sem abrir nenhum exame. */
         lv_snprintf(buf, sizeof(buf), "%s   %s   %u %s   %02d/%02d/%04d",

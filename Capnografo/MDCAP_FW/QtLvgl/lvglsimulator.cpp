@@ -515,6 +515,51 @@ static void runCivilTimeTests()
     navCheck(qPrintable(QString("appNowEpoch da o mesmo UTC que a libc (dif %1 s)").arg(dif)),
              dif <= 2);
 
+    /* --- appLocalTimeFromEpoch: o par de volta ---
+     *
+     * O caso que decide a compatibilidade dos exames JA GRAVADOS. Eles foram
+     * escritos com time(NULL), ou seja, epoch UTC verdadeiro, e a tela os
+     * exibia com localtime_r. Se a conversao nova nao der exatamente o mesmo
+     * resultado, os 55 arquivos em disco passam a exibir hora errada — e a
+     * decisao de 15/08 de NAO os apagar deixa de se sustentar.
+     *
+     * Comparado contra localtime_r do host, que e oraculo independente. */
+    struct tm nosso_tm = {};
+    navCheck("appLocalTimeFromEpoch aceita epoch valido",
+             appLocalTimeFromEpoch((uint32_t)ref, &nosso_tm));
+    navCheck("exame ja gravado exibe a MESMA hora de antes",
+             nosso_tm.tm_year == asLocal.tm_year &&
+             nosso_tm.tm_mon  == asLocal.tm_mon  &&
+             nosso_tm.tm_mday == asLocal.tm_mday &&
+             nosso_tm.tm_hour == asLocal.tm_hour &&
+             nosso_tm.tm_min  == asLocal.tm_min  &&
+             nosso_tm.tm_sec  == asLocal.tm_sec);
+
+    /* Ida e volta: o que appNowEpoch desconta, appLocalTimeFromEpoch soma. */
+    struct tm rtcAgora = {}, voltou = {};
+    appGetDateTime(&rtcAgora);
+    uint32_t agoraEpoch = appNowEpoch();
+    navCheck("ida e volta devolve a hora do RTC",
+             appLocalTimeFromEpoch(agoraEpoch, &voltou) &&
+             voltou.tm_hour == rtcAgora.tm_hour &&
+             voltou.tm_min  == rtcAgora.tm_min);
+
+    /* Zero e "sem hora valida", nao meia-noite de 1970. A tela precisa poder
+     * distinguir, como a de servico ja faz com "nunca calibrado". */
+    struct tm zerado = { .tm_sec = 42 };
+    navCheck("epoch 0 e recusado, nao vira 1970",
+             !appLocalTimeFromEpoch(0, &zerado));
+    navCheck("saida recusada fica zerada, sem lixo do chamador",
+             zerado.tm_sec == 0 && zerado.tm_year == 0);
+
+    /* RTC em falha: os dois casos de appNowEpoch ja existem mais abaixo. O que
+     * falta cobrir e a exibicao — com o RTC mudo, a conversao tem de recusar em
+     * vez de desenhar 1970 na tela. */
+    Rtc::failing() = true;
+    navCheck("RTC em falha -> conversao de exibicao recusa",
+             !appLocalTimeFromEpoch(appNowEpoch(), &voltou));
+    Rtc::failing() = false;
+
     /* Coerencia interna: appNowEpoch tem de ser exatamente appGetDateTime
      * convertido e deslocado — nao uma segunda fonte de tempo. */
     struct tm agora = {};

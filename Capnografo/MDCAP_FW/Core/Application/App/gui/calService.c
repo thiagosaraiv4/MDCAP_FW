@@ -270,7 +270,13 @@ static void refresh(lv_timer_t * t)
 
     lv_label_set_text_fmt(lb_silence, "%u ms", (unsigned)sensorsMsSinceFrame());
 
-    uint32_t up_s = (uint32_t)(time(NULL) - (time_t)bootEpoch);
+    /* Diferenca entre dois epochs, nao carimbo de calendario — nao carrega
+     * convencao nenhuma. A guarda existe porque appNowEpoch() devolve 0 quando
+     * o RTC nao tem hora valida, e 0 menos um bootEpoch qualquer, em unsigned,
+     * viraria um numero de quatro bilhoes exibido como "1193046h". */
+    uint32_t now_s = appNowEpoch();
+    uint32_t up_s  = (now_s && bootEpoch && now_s >= bootEpoch)
+                         ? (now_s - bootEpoch) : 0u;
     lv_label_set_text_fmt(lb_uptime, "%uh %02um",
                           (unsigned)(up_s / 3600), (unsigned)((up_s / 60) % 60));
 
@@ -288,13 +294,8 @@ static void refresh(lv_timer_t * t)
         lv_obj_set_style_text_color(lb_calib, COL_TEXT_TER, 0);
     }
     else {
-        time_t ct = (time_t)cal;
         struct tm tmv;
-#ifdef _WIN32
-        localtime_s(&tmv, &ct);
-#else
-        localtime_r(&ct, &tmv);
-#endif
+        appLocalTimeFromEpoch(cal, &tmv);
         lv_label_set_text_fmt(lb_calib, "%02d/%02d %02d:%02d  %s",
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_hour, tmv.tm_min,
                               calibrationLastPassed() ? TXT(STR_CAL_OK) : TXT(STR_CAL_FAIL));
@@ -309,7 +310,7 @@ static void refresh(lv_timer_t * t)
 
 void calServiceInit(void)
 {
-    bootEpoch = (uint32_t)time(NULL);
+    bootEpoch = appNowEpoch();
 
     wd_calServicePage = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_calServicePage, 800, SCR_H);

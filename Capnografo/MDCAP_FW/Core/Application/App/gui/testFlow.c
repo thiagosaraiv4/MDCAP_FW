@@ -716,7 +716,7 @@ static void refreshCalibration(void)
      * cada redesenho viraria uma escrita. */
     if((ready || fail) && !calOutcomeRecorded) {
         calOutcomeRecorded = true;
-        calLastEpoch  = (uint32_t)time(NULL);
+        calLastEpoch  = appNowEpoch();
         calLastPassed = ready;
         calStoreSaveIfChanged();
     }

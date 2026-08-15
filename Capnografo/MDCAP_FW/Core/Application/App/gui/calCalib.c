@@ -161,13 +161,8 @@ static void refreshHeader(void)
         lv_obj_set_style_text_color(lb_last, COL_WARN, 0);
     }
     else {
-        time_t t = (time_t)ep;
         struct tm tmv;
-#ifdef _WIN32
-        localtime_s(&tmv, &t);
-#else
-        localtime_r(&t, &tmv);
-#endif
+        appLocalTimeFromEpoch(ep, &tmv);
         lv_snprintf(buf, sizeof(buf), "%s: %02d/%02d/%04d %02d:%02d",
                     TXT(STR_CAL_LAST), tmv.tm_mday, tmv.tm_mon + 1,
                     tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min);

@@ -469,6 +469,23 @@ int16_t appUtcOffsetMin(void);
 /** @return false se estiver fora de [-720, +840], a faixa dos fusos reais. */
 bool appSetUtcOffsetMin(int16_t minutes);
 
+/**
+ * Epoch UTC -> hora LOCAL, para exibir.
+ *
+ * O par de appNowEpoch(): o que ele desconta, esta soma de volta. Substitui os
+ * blocos localtime_s/localtime_r espalhados pelas telas, e o motivo nao e
+ * estetico — `localtime_r` no firmware NAO converte fuso nenhum, porque nao ha
+ * TZ nem base de dados de fuso no nosys. O alvo exibiria UTC cru, tres horas
+ * antes do relogio que o operador acertou, enquanto o simulador exibiria certo
+ * pelo fuso do PC. Divergencia entre os dois e justamente o que faz o simulador
+ * deixar de servir para achar defeito.
+ *
+ * @param epoch 0 significa "sem hora valida" e a saida fica zerada — a tela
+ *              decide o que dizer, como ja faz para "nunca calibrado".
+ * @return false se epoch e 0 ou esta fora da faixa representavel.
+ */
+bool appLocalTimeFromEpoch(uint32_t epoch, struct tm * out);
+
 void displayInit();
 
 void initPowerManager();

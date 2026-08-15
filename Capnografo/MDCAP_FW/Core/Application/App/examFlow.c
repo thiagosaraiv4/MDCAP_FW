@@ -136,7 +136,7 @@ bool examFlowStartRecording(void)
     intervalMs = (uint32_t)mdcap.settings.general.sampleIntervalS * 1000u;
     if(intervalMs == 0u) intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
 
-    if(!examStoreBegin((uint32_t)time(NULL), intervalMs)) {
+    if(!examStoreBegin(appNowEpoch(), intervalMs)) {
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
         return false;
     }

@@ -64,13 +64,18 @@ uint16_t patientAgeYears(void)
     int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
     if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return 0;
 
-    time_t now = time(NULL);
+    /* Aqui nao ha epoch nenhum: a data de nascimento e string "DD/MM/AAAA" e o
+     * que falta e o DIA DE HOJE. Ler o RTC direto e mais curto e imune a fuso
+     * por construcao — converter para epoch e de volta so introduziria duas
+     * chances de errar o sinal do deslocamento. */
     struct tm tmv;
-#ifdef _WIN32
-    localtime_s(&tmv, &now);
-#else
-    localtime_r(&now, &tmv);
-#endif
+    appGetDateTime(&tmv);
+
+    /* RTC sem hora valida (dominio de backup perdido) devolve ano 1900. Idade
+     * calculada disso sairia por volta de -126 e o guarda-chuva la embaixo a
+     * rejeitaria, mas por acidente; recusar aqui diz o motivo. */
+    if(tmv.tm_year + 1900 < 1970) return 0;
+
     int age = (tmv.tm_year + 1900) - y;
     /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
      * faz anos em dezembro apareceria um ano mais velho durante onze meses. */

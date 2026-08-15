@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **326/326**, código 0 |
+| `MDCAP_NAVTEST` | **332/332**, código 0 |
 | `MDCAP_SHOTS` | **23/23** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 23/23 em **pt, en e es**, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos) — última execução em 10/08 |
@@ -104,36 +104,18 @@ aberto.
 
 | # | O quê | Onde parou | Próximo passo |
 |---|---|---|---|
-| 1 | 🔴 **Epoch do firmware** (seção 6-quater) | **Passo 2 feito** em 11/08: `civilTime.c` e `appNowEpoch()` escritos, 37 casos, 9 mutações mortas. **Passos 3, 4 e 5 não foram feitos.** | ver bloco abaixo |
+| 1 | ✅ **Epoch do firmware** (seção 6-quater) | **fechado em 15/08.** Passo 5 feito; passos 3 e 4 **cancelados** — ver o porquê abaixo | — |
 | 2 | **Cartão da tela inicial** (seção 7) | análise feita em 14/08, abordagem escolhida, **nada implementado** | ver bloco abaixo |
 | 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
 | 4 | **`averageIntervalMin`** | segundo ajuste que talvez não chegue a lugar nenhum | nunca investigado |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
 
-#### 1. Epoch — a correção existe e está DESLIGADA
+#### 1. Epoch — FECHADO em 15/08/2026, e dois passos foram cancelados
 
-Este é o mais grave da lista, porque parece resolvido e não está.
-
-`appNowEpoch()` está em `app.cpp:336`, testado e verde dentro dos 326 casos —
-e **não tem um único chamador**. A busca acha a definição, a declaração em
-`app.h:457` e uma menção num comentário. Mais nada.
-
-Continuam vivos **cinco `time(NULL)`**, entre eles `examFlow.c:139`, que grava
-`startEpoch` no cabeçalho do exame. Ou seja: no alvo, todo exame continua
-nascendo datado de **07/02/2106**, exatamente como a 6-quater documenta.
-
-| Passo | Estado em 15/08/2026 |
-|---|---|
-| 3 — `EXAM_FORMAT_VERSION` → 2 | `examStore.h:51` ainda diz `1` |
-| 4 — apagar os 55 arquivos de teste | 42 + 13 = **55**, onde estavam |
-| 5 — converter os call sites | 5 `time(NULL)` vivos, `appNowEpoch()` sem chamador |
-
-**Decisão pendente do dono do produto**, e ela trava o passo 4: apagar os 55
-arquivos gravados com a convenção antiga em vez de escrever compatibilidade v1.
-São dados que nós geramos — sem paciente, sem placa, sem exame clínico.
-
-**O passo 5 cresceu depois da análise.** Ver a correção logo abaixo.
+`time(NULL)` saiu do projeto: **não há mais nenhuma ocorrência**. Detalhe na
+6-quater; o resumo é que o passo 5 foi feito e os passos 3 e 4 se revelaram
+desnecessários.
 
 #### 2. Cartão da tela inicial — decidido, não escrito
 
@@ -2487,6 +2469,67 @@ reproduz o defeito que veio eliminar, por outra porta.
 *(A ordem de leitura `GetTime` → `GetDate` está correta: o STM32 trava os
 registradores-sombra na leitura de TR e destrava na de DR, então não há rasgo na
 virada de meia-noite.)*
+
+### Passo 5 feito em 15/08/2026 — e os passos 3 e 4 foram CANCELADOS
+
+`time(NULL)` **não existe mais no projeto**. Os cinco pontos foram convertidos,
+e com eles as cinco leituras de exibição.
+
+#### Por que 3 e 4 não eram necessários
+
+Os passos foram numerados **antes** da decisão do fuso explícito, quando o plano
+B era "epoch na referência do próprio RTC" — que deslocaria os arquivos
+gravados em 3 h e exigiria subir a versão do formato e descartar os antigos.
+
+**A opção 2 desfez isso.** Com `appNowEpoch() = civilToEpoch(RTC) − offset*60`,
+o valor gravado continua sendo **UTC verdadeiro** — o mesmo que `time(NULL)`
+produzia. A própria análise de 11/08 já dizia "preserva exatamente a semântica
+dos 55 arquivos atuais"; os passos é que não foram renumerados depois.
+
+Conferido de três formas antes de decidir não apagar nada:
+
+1. **Cabeçalho contra `mtime`**: `startEpoch` lido como UTC bate com o `mtime`
+   de cada arquivo, delta 0 s, nos mais novos e nos de 09/08.
+2. **Caso de navtest** comparando `appLocalTimeFromEpoch` contra o `localtime_r`
+   do host — oráculo independente — no mesmo instante fixo.
+3. **Pela tela**, que é o que vale: os 13 arquivos órfãos de 09-10/08, escritos
+   com `time(NULL)` antes de tudo isto, exibem **10/08/2026 20:48** na lista de
+   exames rodando o código novo. Exatamente o que o cabeçalho diz.
+
+> **Apagar teria sido destruir dado por um motivo que deixou de existir.** A
+> aprovação para descartar os 55 arquivos foi dada com base num resumo meu que
+> repetia os passos antigos sem reconferir a premissa.
+
+#### A conversão de exibição, que não estava no plano original
+
+Trocar só as escritas deixaria o **alvo** errado: `localtime_r` no firmware não
+converte fuso nenhum — não há `TZ` nem base de fusos no `nosys` — então a tela
+mostraria UTC cru, três horas antes do relógio que o operador acertou, enquanto
+o simulador mostraria certo pelo fuso do PC. Divergência entre os dois é
+justamente o que faz o simulador deixar de servir.
+
+`appLocalTimeFromEpoch()` é o par de volta do `appNowEpoch()`: o que um
+desconta, o outro soma. Substituiu os cinco blocos `localtime_s`/`localtime_r`.
+
+#### Os cinco pontos, e o que cada um virou
+
+| Local | Era | Virou | Por quê |
+|---|---|---|---|
+| `examFlow.c` cabeçalho do exame | `time(NULL)` | `appNowEpoch()` | carimbo de calendário, vai para o disco |
+| `testFlow.c` registro pré-exame | `time(NULL)` | `appNowEpoch()` | idem — **e desde 14/08 também vai para o disco**, pelo `calStore.c` |
+| `calService.c` `bootEpoch` | `time(NULL)` | `appNowEpoch()` | marco de duração |
+| `calService.c` tempo ligado | `time(NULL) - bootEpoch` | idem, com guarda | 0 menos `bootEpoch` em unsigned viraria "1193046h" |
+| `predicted.c` idade | `time(NULL)` + `localtime` | **`appGetDateTime()`** | não consome epoch: quer o dia de hoje. Ler o RTC direto é imune a fuso por construção |
+
+#### Seis casos novos, 326 → 332
+
+O que decide a compatibilidade é **"exame ja gravado exibe a MESMA hora de
+antes"**, comparado contra `localtime_r` do host. Verificado invertendo o sinal
+do deslocamento e recompilando: ele **e** o de ida e volta caem, os demais
+seguem verdes.
+
+Também entraram: epoch 0 recusado em vez de virar 1970, saída zerada sem lixo do
+chamador, e a recusa da exibição com o RTC em falha.
 
 ### Passo 2 feito em 11/08/2026: `civilTime.c` + `appNowEpoch()`
 

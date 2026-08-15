@@ -333,6 +333,23 @@ bool appSetUtcOffsetMin(int16_t minutes)
     return true;
 }
 
+bool appLocalTimeFromEpoch(uint32_t epoch, struct tm * out)
+{
+    if(!out) return false;
+
+    memset(out, 0, sizeof(*out));
+    if(epoch == 0u) return false;   /* "sem hora valida", nao meia-noite de 1970 */
+
+    /* Em 64 bits pelo mesmo motivo do appNowEpoch(): a checagem de faixa tem de
+     * acontecer antes de qualquer truncamento. Offset positivo perto do teto e
+     * offset negativo perto do zero sao os dois lados que estouram. */
+    int64_t local = (int64_t)epoch + (int64_t)utcOffsetMin * 60;
+    if(local < 0 || local > (int64_t)UINT32_MAX) return false;
+
+    civilFromEpoch((uint32_t)local, out);
+    return true;
+}
+
 uint32_t appNowEpoch(void)
 {
     struct tm t = rtc.get_time();

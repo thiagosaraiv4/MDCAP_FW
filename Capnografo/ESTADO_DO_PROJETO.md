@@ -93,9 +93,73 @@ disso:
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
 
+### TRABALHO COMEÇADO E NÃO TERMINADO
+
+A lista única do que está pela metade. **Cada sessão que parar no meio escreve
+aqui antes de sair**; é o que impede a próxima de ter de ler transcrito de
+sessão alheia para descobrir o que existe.
+
+Feito e fechado não entra aqui — entra no registro do dia. Isto é só o que está
+aberto.
+
+| # | O quê | Onde parou | Próximo passo |
+|---|---|---|---|
+| 1 | 🔴 **Epoch do firmware** (seção 6-quater) | **Passo 2 feito** em 11/08: `civilTime.c` e `appNowEpoch()` escritos, 37 casos, 9 mutações mortas. **Passos 3, 4 e 5 não foram feitos.** | ver bloco abaixo |
+| 2 | **Cartão da tela inicial** (seção 7) | análise feita em 14/08, abordagem escolhida, **nada implementado** | ver bloco abaixo |
+| 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
+| 4 | **`averageIntervalMin`** | segundo ajuste que talvez não chegue a lugar nenhum | nunca investigado |
+| 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
+| 6 | **Licenças** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
+
+#### 1. Epoch — a correção existe e está DESLIGADA
+
+Este é o mais grave da lista, porque parece resolvido e não está.
+
+`appNowEpoch()` está em `app.cpp:336`, testado e verde dentro dos 326 casos —
+e **não tem um único chamador**. A busca acha a definição, a declaração em
+`app.h:457` e uma menção num comentário. Mais nada.
+
+Continuam vivos **cinco `time(NULL)`**, entre eles `examFlow.c:139`, que grava
+`startEpoch` no cabeçalho do exame. Ou seja: no alvo, todo exame continua
+nascendo datado de **07/02/2106**, exatamente como a 6-quater documenta.
+
+| Passo | Estado em 15/08/2026 |
+|---|---|
+| 3 — `EXAM_FORMAT_VERSION` → 2 | `examStore.h:51` ainda diz `1` |
+| 4 — apagar os 55 arquivos de teste | 42 + 13 = **55**, onde estavam |
+| 5 — converter os call sites | 5 `time(NULL)` vivos, `appNowEpoch()` sem chamador |
+
+**Decisão pendente do dono do produto**, e ela trava o passo 4: apagar os 55
+arquivos gravados com a convenção antiga em vez de escrever compatibilidade v1.
+São dados que nós geramos — sem paciente, sem placa, sem exame clínico.
+
+**O passo 5 cresceu depois da análise.** Ver a correção logo abaixo.
+
+#### 2. Cartão da tela inicial — decidido, não escrito
+
+Com alarme técnico ativo, a tela inicial mostra **"Equipamento pronto" com
+visto verde** logo abaixo da faixa de alarme. O cartão do `calHome.c` lê só
+`examFlowState()`.
+
+Abordagem já escolhida — **graduada por prioridade**: sem alarme técnico, visto
+verde como hoje; técnico baixo/médio, âmbar com "confira o aviso"; técnico
+alto, vermelho e "não pronto". As faixas de exame vivo **não mudam**: são o
+único caminho de volta para um exame em andamento.
+
+O que falta escrever: **4 strings × 3 idiomas** (nenhuma existe), atualização
+por **temporizador de 500 ms** com retorno antecipado enquanto oculta — e não
+pausa na saída, porque o `calHome` tem quatro saídas —, e casos de navtest
+sobre o piso de **326**.
+
+> `alarmsHighestTech()` era pré-requisito e **deixou de ser**: a guarda de
+> 15/08 impede alarme fisiológico fora do exame, então no ramo que o cartão vai
+> alterar só sobra técnico. Ter o acessor separado virou escolha de projeto, não
+> bloqueio.
+
 ### Onde estão as coisas
 
-Registro do dia em "Registro de 10/08/2026", logo abaixo. Memória e pool em
+**O que está pela metade está na tabela logo acima**, não espalhado pelas
+seções. Registro do dia em "Registro de 10/08/2026", logo abaixo. Memória e pool em
 "O pool tem tamanho medido". Integração com o MAG4 em "Camada de sensores".
 Pendências reais e verificadas na seção 7.
 
@@ -2513,7 +2577,19 @@ duas vezes).
 `bootEpoch`/diferença que só vira "1h 20m". Qualquer fonte monotônica serve; não
 carregam convenção nenhuma.
 
-**c) Só 2 dos 10 tocam dado persistido:** a escrita #1 e a leitura #6. Os outros
+**c) Eram 2 dos 10; passaram a ser 3.**
+
+> ⚠️ **Corrigido em 15/08/2026.** Este parágrafo dizia "só 2 dos 10 tocam dado
+> persistido", e deixou de ser verdade por causa do `calStore.c`: ele grava
+> `checkEpoch`, que vem de `calibrationLastEpoch()`, preenchido com `time(NULL)`
+> em `testFlow.c:719`. O **ponto #2 do mapa**, classificado aqui como "static em
+> RAM, morre no reset", **passou a ir para o disco**.
+>
+> No alvo esse registro nasceria em 2106 e agora **sobreviveria ao reinício** —
+> o oposto do que a persistência deveria fazer por ele. O passo 5 tem duas
+> superfícies persistidas para converter, não uma.
+
+A escrita #1 e a leitura #6. Os outros
 oito vivem em RAM e morrem no reset. **O trabalho real é menor do que "11 call
 sites" sugeria.**
 

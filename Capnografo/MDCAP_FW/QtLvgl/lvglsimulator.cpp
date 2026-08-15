@@ -521,7 +521,7 @@ static void runCivilTimeTests()
      * escritos com time(NULL), ou seja, epoch UTC verdadeiro, e a tela os
      * exibia com localtime_r. Se a conversao nova nao der exatamente o mesmo
      * resultado, os 55 arquivos em disco passam a exibir hora errada — e a
-     * decisao de 15/08 de NAO os apagar deixa de se sustentar.
+     * decisao de 14/08 de NAO os apagar deixa de se sustentar.
      *
      * Comparado contra localtime_r do host, que e oraculo independente. */
     struct tm nosso_tm = {};
@@ -867,7 +867,7 @@ static void runNavTest()
 
     /* Limite habilitado e valor fora da faixa disparam de verdade — MEDINDO.
      *
-     * O examFlowEnterMonitoring() nao e enfeite: desde 15/08/2026 o alarme
+     * O examFlowEnterMonitoring() nao e enfeite: desde 14/08/2026 o alarme
      * fisiologico so e avaliado enquanto o aparelho mede alguem, e sem ele
      * este caso passaria a testar o silencio em vez do disparo. */
     examFlowEnterMonitoring();

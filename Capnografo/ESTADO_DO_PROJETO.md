@@ -99,19 +99,29 @@ A lista única do que está pela metade. **Cada sessão que parar no meio escrev
 aqui antes de sair**; é o que impede a próxima de ter de ler transcrito de
 sessão alheia para descobrir o que existe.
 
+> **E antes de "passar contexto" de uma sessão para outra, olhe o repositório.**
+> `git log`, `git status` e um grep neste arquivo respondem em um minuto o que
+> ler transcrito alheio não responde. Em 14/08/2026 duas sessões tentaram
+> transferir trabalho entre si e não havia nada a transferir: a segunda já tinha
+> lido este documento, absorvido o trabalho e ido adiante.
+>
+> **Datas aqui são LOCAIS (UTC-3).** Depois das 21h o relógio UTC já virou o dia,
+> e uma entrada datada pelo UTC não bate com o `git log` nem com o `mtime` dos
+> arquivos — aconteceu em 14/08 e foi corrigido.
+
 Feito e fechado não entra aqui — entra no registro do dia. Isto é só o que está
 aberto.
 
 | # | O quê | Onde parou | Próximo passo |
 |---|---|---|---|
-| 1 | ✅ **Epoch do firmware** (seção 6-quater) | **fechado em 15/08.** Passo 5 feito; passos 3 e 4 **cancelados** — ver o porquê abaixo | — |
+| 1 | ✅ **Epoch do firmware** (seção 6-quater) | **fechado em 14/08.** Passo 5 feito; passos 3 e 4 **cancelados** — ver o porquê abaixo | — |
 | 2 | **Cartão da tela inicial** (seção 7) | análise feita em 14/08, abordagem escolhida, **nada implementado** | ver bloco abaixo |
 | 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
 | 4 | **`averageIntervalMin`** | segundo ajuste que talvez não chegue a lugar nenhum | nunca investigado |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
 
-#### 1. Epoch — FECHADO em 15/08/2026, e dois passos foram cancelados
+#### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
 
 `time(NULL)` saiu do projeto: **não há mais nenhuma ocorrência**. Detalhe na
 6-quater; o resumo é que o passo 5 foi feito e os passos 3 e 4 se revelaram
@@ -134,7 +144,7 @@ pausa na saída, porque o `calHome` tem quatro saídas —, e casos de navtest
 sobre o piso de **326**.
 
 > `alarmsHighestTech()` era pré-requisito e **deixou de ser**: a guarda de
-> 15/08 impede alarme fisiológico fora do exame, então no ramo que o cartão vai
+> 14/08 impede alarme fisiológico fora do exame, então no ramo que o cartão vai
 > alterar só sobra técnico. Ter o acessor separado virou escolha de projeto, não
 > bloqueio.
 
@@ -298,7 +308,7 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
-* 🟢 **O alarme fisiológico só é avaliado com paciente**, desde 15/08/2026.
+* 🟢 **O alarme fisiológico só é avaliado com paciente**, desde 14/08/2026.
   Antes disso um limite habilitado disparava em repouso, e durante a calibração
   — que lê ar ambiente. Guarda em `measuringPatient()`, `alarms.c`. Alarme
   técnico continua valendo sempre.
@@ -2470,7 +2480,7 @@ reproduz o defeito que veio eliminar, por outra porta.
 registradores-sombra na leitura de TR e destrava na de DR, então não há rasgo na
 virada de meia-noite.)*
 
-### Passo 5 feito em 15/08/2026 — e os passos 3 e 4 foram CANCELADOS
+### Passo 5 feito em 14/08/2026 — e os passos 3 e 4 foram CANCELADOS
 
 `time(NULL)` **não existe mais no projeto**. Os cinco pontos foram convertidos,
 e com eles as cinco leituras de exibição.
@@ -2622,7 +2632,7 @@ carregam convenção nenhuma.
 
 **c) Eram 2 dos 10; passaram a ser 3.**
 
-> ⚠️ **Corrigido em 15/08/2026.** Este parágrafo dizia "só 2 dos 10 tocam dado
+> ⚠️ **Corrigido em 14/08/2026.** Este parágrafo dizia "só 2 dos 10 tocam dado
 > persistido", e deixou de ser verdade por causa do `calStore.c`: ele grava
 > `checkEpoch`, que vem de `calibrationLastEpoch()`, preenchido com `time(NULL)`
 > em `testFlow.c:719`. O **ponto #2 do mapa**, classificado aqui como "static em

@@ -820,7 +820,12 @@ static void runNavTest()
              mdcap.settings.Alarms[VO2].max == vo2maxFabrica);
     navCheck("carregar sugeridos habilita", mdcap.settings.Alarms[VO2].maxEnable);
 
-    /* Limite habilitado e valor fora da faixa disparam de verdade. */
+    /* Limite habilitado e valor fora da faixa disparam de verdade — MEDINDO.
+     *
+     * O examFlowEnterMonitoring() nao e enfeite: desde 15/08/2026 o alarme
+     * fisiologico so e avaliado enquanto o aparelho mede alguem, e sem ele
+     * este caso passaria a testar o silencio em vez do disparo. */
+    examFlowEnterMonitoring();
     mdcap.settings.Alarms[VO2].min = 900;
     mdcap.settings.Alarms[VO2].minEnable = true;
     mdcap.sensorData.VO2 = 250.0f;
@@ -831,7 +836,41 @@ static void runNavTest()
     alarmsTick(100);
     navCheck("valor dentro da faixa nao dispara", alarmsHighest() == ALARM_PRIO_NONE);
 
+    /* --- a guarda de estado, nos dois sentidos ---
+     *
+     * O caso que importa e o primeiro: limite ligado, valor fora dele, e o
+     * aparelho em repouso. Antes da guarda isto disparava alarme permanente num
+     * equipamento sem paciente, e era o desfecho que a persistencia dos limites
+     * tornou duradouro — o interruptor passou a sobreviver ao reinicio.
+     *
+     * Os dois sentidos, e nao so um: guarda que cala sempre passaria no
+     * primeiro caso e deixaria o aparelho mudo com paciente. */
+    mdcap.settings.Alarms[VO2].min = 900;
+    examFlowAbort();                 /* volta a EXAM_IDLE */
+    alarmsTick(100);
+    navCheck("fora do exame o limite fisiologico nao dispara",
+             alarmsHighest() == ALARM_PRIO_NONE);
+
+    examFlowEnterMonitoring();       /* EXAM_READY */
+    alarmsTick(100);
+    navCheck("voltando a medir, o mesmo limite volta a disparar",
+             alarmsHighest() != ALARM_PRIO_NONE);
+
+    /* Tecnico nao depende de exame: sensor mudo e sensor mudo em repouso. */
+    examFlowAbort();
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    alarmsTick(100);
+    navCheck("alarme tecnico dispara mesmo fora do exame",
+             alarmsHighest() == ALARM_PRIO_HIGH);
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    alarmsTick(100);
+
     resetSettings();
+
+    /* mdcap.sensorData.VO2 fica em 250 de proposito: o teste de estado
+     * estacionario, mais abaixo, enche a janela de variancia com o que estiver
+     * aqui, e o CV e desvio sobre MEDIA — zerar isto o fazia dividir por zero e
+     * nunca chegar a estavel. */
 
     /* --- painel de informacoes ---
      *

@@ -12,7 +12,10 @@
  * Duas familias de alarme, com origem diferente:
  *
  *  - FISIOLOGICO: o valor medido saiu da faixa configurada para o paciente.
- *    Avaliado aqui, comparando mdcap.sensorData com mdcap.settings.Alarms.
+ *    Avaliado aqui, comparando mdcap.sensorData com mdcap.settings.Alarms —
+ *    e SO enquanto o aparelho esta medindo alguem. Fora do exame os numeros
+ *    nao vieram de paciente nenhum, e julga-los produzia alarme permanente em
+ *    repouso; ver measuringPatient() em alarms.c.
  *  - TECNICO: o equipamento nao consegue medir — sensor sem comunicacao,
  *    calibracao vencida. Quem sabe disso e o driver, entao a condicao e
  *    empurrada de fora por alarmsSetCondition().

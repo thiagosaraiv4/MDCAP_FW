@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **323/323**, código 0 |
+| `MDCAP_NAVTEST` | **326/326**, código 0 |
 | `MDCAP_SHOTS` | **23/23** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 23/23 em **pt, en e es**, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos) — última execução em 10/08 |
@@ -252,6 +252,10 @@ apaga exatamente um; `✓` fecha o teclado.
   contra arquivo em disco. **A decisão de 14/08/2026 determina corrigir**; é
   pequena e independente do resto, mas não deve ficar para trás, porque é a
   informação em que o operador se apoia para escolher.
+* 🟢 **O alarme fisiológico só é avaliado com paciente**, desde 15/08/2026.
+  Antes disso um limite habilitado disparava em repouso, e durante a calibração
+  — que lê ar ambiente. Guarda em `measuringPatient()`, `alarms.c`. Alarme
+  técnico continua valendo sempre.
 * 🟢 **As três frentes de configuração persistem desde 14/08/2026** — conforto
   (`settingsStore.c`), calibração (`calStore.c`) e limites de alarme
   (`alarmStore.c`), as três verificadas fechando e reabrindo o simulador, e as
@@ -459,6 +463,74 @@ criado pelos modos automáticos.
 > recusado, **nenhum modo automático a renderiza** — foi preciso trocar o
 > idioma pela interface, corromper o arquivo e reabrir. Encurtada para "perdido
 > - recalibre", que o rótulo ao lado já contextualiza.
+
+### O alarme fisiológico parou de disparar sem paciente
+
+Achado por uma sessão paralela enquanto analisava outra coisa, e **conferido
+aqui no código antes de agir**: `evaluate()` avaliava as regras fisiológicas
+**sem nenhuma trava de estado de exame**. Comparava `mdcap.sensorData` contra os
+limites a cada tick, com ou sem exame.
+
+Em repouso, sem ninguém respirando no equipamento, um limite habilitado dispara
+para sempre. Já era defeito antes; **a persistência dos limites o tornou
+duradouro**, porque o interruptor passou a sobreviver ao reinício — o aparelho
+onde o serviço clínico ligou o mínimo de VO2 passaria a arrancar alarmando.
+
+A guarda é `measuringPatient()`: fisiológico só vale em **READY, RECORDING e
+FINISHED**. Fora deles não há paciente — e **CALIBRATING é o caso mais claro**,
+porque ali os analisadores leem ar ambiente ou gás de referência, e julgar isso
+contra limite de paciente é a definição de alarme falso. Técnicos continuam
+valendo sempre: sensor mudo é sensor mudo com ou sem exame.
+
+Não há risco de calar alarme com dado ao vivo na tela: `examFlowEnterMonitoring()`
+move o estado para READY ao abrir a tela de monitoração, então dado ao vivo e
+estado IDLE não coexistem.
+
+**Puxado e não empurrado.** Empurrar por um `alarmsSetPhysiologicalEnabled()` em
+cada transição seria mais coerente com o resto do arquivo — e bastaria esquecer
+uma das seis transições do `examFlow` para o aparelho ficar sem alarme
+fisiológico sem que nada acusasse. Perguntar não se esquece.
+
+#### O navtest pegou, e é assim que tinha de ser
+
+O caso "valor abaixo do minimo dispara" **falhou na primeira compilação**: ele
+ligava o limite e esperava o disparo sem pôr o aparelho em estado de medição.
+Corrigido com um `examFlowEnterMonitoring()`, ele volta a testar o disparo em
+vez de testar o silêncio.
+
+Três casos novos, 323 → **326**, e cobrem os **dois sentidos**:
+
+| Caso | Falha se |
+|---|---|
+| fora do exame o limite fisiológico não dispara | a guarda sumir |
+| voltando a medir, o mesmo limite volta a disparar | a guarda calar demais |
+| alarme técnico dispara mesmo fora do exame | alguém gatilhar os técnicos junto |
+
+Conferido desfazendo a guarda e recompilando: **só o primeiro falha**, os
+outros dois continuam verdes — que é exatamente o esperado, cada um guarda uma
+direção.
+
+> **Um caso adiante quebrou por minha causa, e a lição fica.** Eu tinha zerado
+> `mdcap.sensorData.VO2` "para limpar" ao fim do bloco. O teste de estado
+> estacionário, muito mais abaixo, enche a janela de variância com o que
+> estiver ali — e o CV é desvio sobre **média**. Com média zero nunca chega a
+> estável. Estado global no navtest é compartilhado entre blocos distantes;
+> limpar sem olhar quem depende é tão arriscado quanto não limpar.
+
+#### O simulador não vê este defeito
+
+Liguei o mínimo de VO2, fui à tela inicial e **nenhum alarme apareceu**: o
+`sim_stubs.cpp` sintetiza VO2 em torno de 250 mL/min o tempo todo, então o
+simulador nunca fica em repouso de verdade.
+
+Para provar por uso, foi preciso um limite que a **própria data simulada**
+viole: RQ mínimo em 0,95, contra o RQ simulado de 0,85. Aí os dois sentidos
+aparecem na tela — em repouso a barra mostra o relógio; entrando na monitoração,
+"RQ baixo - avalie jejum ou vazamento" em âmbar.
+
+Mais um item para a lista do que o simulador não vê, e um dos mais traiçoeiros:
+ele não mascara um erro de cálculo, mascara uma **condição de repouso** que no
+equipamento é o estado mais comum do dia.
 
 ### E os limites de alarme fecharam as três frentes
 

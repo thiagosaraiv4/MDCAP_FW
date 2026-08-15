@@ -6,6 +6,7 @@
 #include "app.h"
 #include "alarms.h"
 #include "audio.h"
+#include "examFlow.h"
 #include "i18n.h"
 
 /* ---------------------------------------------------------------------------
@@ -238,6 +239,41 @@ static float readVar(sensor_t v)
     }
 }
 
+/**
+ * O aparelho esta medindo um paciente agora?
+ *
+ * So nesses tres estados mdcap.sensorData representa alguem: em READY a tela
+ * de monitoracao mostra os valores ao vivo, em RECORDING eles estao sendo
+ * gravados, e em FINISHED o exame acabou de ser salvo com o paciente
+ * possivelmente ainda conectado.
+ *
+ * Os outros tres nao: em IDLE nao ha paciente, em SETUP se preenche o
+ * cadastro, e em CALIBRATING os analisadores estao lendo AR AMBIENTE ou gas de
+ * referencia — julgar isso contra limite de paciente e o caso mais claro de
+ * alarme falso que este aparelho pode produzir.
+ *
+ * Nao ha risco de calar alarme com a tela de monitoracao a frente:
+ * examFlowEnterMonitoring() move o estado para READY ao abrir a tela, entao
+ * dado ao vivo na tela e estado IDLE nao coexistem.
+ *
+ * PUXADO e nao empurrado, ao contrario das condicoes tecnicas. Empurrar por
+ * alarmsSetPhysiologicalEnabled() em cada transicao seria mais coerente com o
+ * resto deste arquivo, e bastaria esquecer UMA das seis transicoes do
+ * examFlow para o aparelho ficar sem alarme fisiologico sem que nada acuse.
+ * Perguntar nao se esquece.
+ */
+static bool measuringPatient(void)
+{
+    switch(examFlowState()) {
+    case EXAM_READY:
+    case EXAM_RECORDING:
+    case EXAM_FINISHED:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /** Percorre tecnicas e fisiologicas e guarda a mais grave. */
 static void evaluate(void)
 {
@@ -254,7 +290,13 @@ static void evaluate(void)
         }
     }
 
-    for(uint32_t i = 0; i < PHYS_RULE_N; i++) {
+    /* As tecnicas acima valem sempre — sensor mudo e sensor mudo com ou sem
+     * exame. As fisiologicas nao: comparar limite de paciente contra numero que
+     * nao veio de paciente nenhum produz alarme permanente em repouso, e alarme
+     * permanente e o que ensina a ignorar alarme. */
+    const uint32_t physN = measuringPatient() ? PHYS_RULE_N : 0u;
+
+    for(uint32_t i = 0; i < physN; i++) {
         const physRule_t * r = &physRule[i];
         float v = readVar(r->var);
 

@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 09/08/2026 |
+| **Data** | 14/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -335,6 +335,48 @@ amostra.
 
 ---
 
+### 3.3 Trabalho executado após a 1ª emissão (10/08 a 14/08/2026)
+
+Esta seção existe para que **nenhum serviço prestado se perca entre emissões**.
+Cada linha diz o que foi feito, contra que item da proposta, e onde conferir.
+
+Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levados de
+"a tela existe e o caso passa" a "o operador usa e o dado sobrevive".
+
+| Data | O que foi feito | Item | Como se confere |
+|---|---|---|---|
+| 10-11/08 | Migração LVGL 9.2.2 → **9.5.0**, com o *backend* NemaGFX/NeoChrom | SW01 | captura comparada pixel a pixel |
+| 11/08 | **`time(NULL)` devolve −1 no firmware** — diagnosticado e confirmado | FW04 | seção 6-quater do ESTADO |
+| 11/08 | `civilTime.c`: aritmética de calendário pura, sem `mktime`/`TZ` | FW04 | 47.482 dias contra oráculo do host |
+| 14/08 | **Cobertura de idioma fechada** — ~30 textos fora da tabela | SW02-SW06 | `MDCAP_LANG` × captura, 3 idiomas |
+| 14/08 | `MDCAP_LANG`: escolher o idioma pela linha de comando | — | ferramenta de verificação |
+| 14/08 | Percurso completo **por toque real**, CSV conferido campo a campo | FW07 | registro de 14/08 no ESTADO |
+| 14/08 | Intervalo de amostra passa a valer de ponta a ponta (10/30/60 s) | FW04 | congelado no início da gravação |
+| 14/08 | **Persistência dos ajustes de conforto** (`settingsStore.c`) | SW05 | fechar e reabrir; bloco corrompido recusado |
+| 14/08 | **Persistência da calibração** (`calStore.c`) | SW03 | idem, e aviso na tela de Serviço |
+| 14/08 | **Persistência dos limites de alarme** (`alarmStore.c`) | FW03 | idem, e alarme técnico na recusa |
+| 14/08 | Alarme fisiológico só é avaliado **com paciente** | FW03 | evita alarme permanente em repouso |
+| 14/08 | `time(NULL)` **removido do projeto**; epoch passa pelo RTC | FW04 | 5 escritas e 5 leituras convertidas |
+| 14/08 | Cartão da tela inicial deixa de afirmar aptidão não conferida | SW06 | graduado por prioridade de alarme |
+| 14/08 | Dois bytes NUL crus no simulador (busca falhava calada) | — | ferramenta |
+
+#### As três frentes de persistência, em uma frase cada
+
+Antes de 14/08 **nada sobrevivia ao reinício**. Hoje três blocos versionados com
+CRC sobrevivem, cada um com recusa própria — e a diferença entre eles não é
+estética:
+
+| | Conforto | Calibração | Limites de alarme |
+|---|---|---|---|
+| Bloco recusado | fábrica, em silêncio | fábrica + aviso na tela de Serviço | fábrica + **alarme técnico** |
+| Quem precisa saber | ninguém | o técnico | quem está no leito |
+
+#### O que continua **não** verificado
+
+Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz.
+
+---
+
 ## 4. Verificação
 
 ### 4.1 Instrumentos
@@ -342,7 +384,7 @@ amostra.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 23 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 25 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
@@ -352,10 +394,12 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**286 verificações**: destinos de navegação, pilha de retorno, máquina de
-estados do exame, motor de alarmes, sequência sonora, supervisão do enlace de
-sensores, caminhos de falha do armazenamento, cadência das séries de tendência,
-ajuste do relógio, cobertura de idioma e valores de fábrica. Sai com 0 se todas
+**341 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
+retorno, máquina de estados do exame, motor de alarmes, sequência sonora,
+supervisão do enlace de sensores, caminhos de falha do armazenamento, cadência
+das séries de tendência, ajuste do relógio, cobertura de idioma, valores de
+fábrica, aritmética de calendário, persistência de configuração, calibração e
+limites de alarme, e o estado do cartão da tela inicial. Sai com 0 se todas
 passarem.
 
 Inclui **verificação geométrica de toque**: para os destinos da tela de
@@ -371,17 +415,25 @@ como aviso o que o compilador ARM trata como erro. Também barra nomes de
 arquivo duplicados, que colidiriam num mesmo objeto e removeriam um fonte do
 binário em silêncio.
 
-### 4.2 Resultado em 10/08/2026
+### 4.2 Resultados
 
-| Instrumento | Resultado |
-|---|---|
-| Captura de telas | 23/23, código 0 |
-| Teste de navegação e lógica | 286/286, código 0 |
-| Checagem ARM | sem erros; 2 avisos anteriores a este trabalho |
+Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
+que só existe na versão corrente não permite ver o que cresceu nem quando.
+
+| Instrumento | 10/08/2026 | **14/08/2026** |
+|---|---|---|
+| Captura de telas | 23/23, código 0 | **25/25, código 0** |
+| Captura em pt, en e es | — | **25/25 em cada, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | **341/341, código 0** |
+| Checagem ARM | sem erros; 2 avisos anteriores | sem erros; os mesmos 2 avisos |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
 gravação → finalização → listagem → exportação — foi executado manualmente por
-operador, com o CSV conferido em editor.
+operador, com o CSV conferido em editor. Em **14/08** foi repercorrido com
+**toque e teclado virtual reais**, e o CSV conferido campo a campo contra o que
+foi digitado.
+
+> **O que mudou entre as duas colunas** está na seção 3.3, item a item.
 
 ### 4.3 Método adotado para casos de teste
 
@@ -582,7 +634,8 @@ bancada, precisam de revisão por alguém que domine o idioma **e** o domínio.
 |---|---|---|
 | FW02 energia | CIs de carga e chaveamento da placa nova | Módulo herdado, não adaptado |
 | FW06 parser RS-232 | **Protocolo do MAG4** | Camada pronta, sem tradutor de quadro |
-| Limiares de alarme | Planilha de ERU / equipe clínica | Mecanismo pronto, valores são sugestão |
+| Limiares de alarme | Planilha de ERU / equipe clínica | Mecanismo pronto **e agora persistente**; os valores é que são sugestão |
+| Quem pode calibrar | Definição de produto | Operador ou só serviço autorizado. Muda a tela, não o formato gravado |
 | Backend FatFS | Definição do meio de armazenamento | Exportação testada só em disco de PC |
 | Backend DAC | Circuito de áudio da placa | Sequência sonora testada por contadores |
 
@@ -706,8 +759,10 @@ número que orienta a prescrição; a terceira é obrigação das licenças MIT 
 BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
-supervisão do enlace de sensores, caminhos de falha do armazenamento e desenho
-das telas — **286 verificações automáticas e 23 capturas**, todas passando.
+supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
+de calendário, persistência de configuração e desenho das telas — **341
+verificações automáticas e 25 capturas em três idiomas**, todas passando. Eram
+286 e 23 na 1ª emissão; o que foi feito entre uma e outra está na seção 3.3.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas

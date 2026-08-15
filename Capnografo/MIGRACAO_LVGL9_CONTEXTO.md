@@ -1,11 +1,33 @@
-# MDCAP_FW — Contexto Completo: Migração LVGL 8.4.1 → 9.2.2
+# MDCAP_FW — Contexto Completo: Migração LVGL 8.4.1 → 9.2.2 → 9.5.0
 
 > Documento de transferência. Escrito para que outra pessoa (ou outra IA) retome o
-> trabalho sem precisar do histórico da conversa. Última atualização: 03/08/2026.
+> trabalho sem precisar do histórico da conversa.
+>
+> **Corpo escrito em 03/08/2026; cabeçalho e avisos revisados em 14/08/2026.**
 
 ---
 
-## 1. Estado atual
+## 0. LEIA ANTES: o que deste documento é HISTÓRICO
+
+Este arquivo é o registro da migração, e **o registro é para ser preservado, não
+reescrito**. Mas duas afirmações dele deixaram de valer, e quem abrir na seção 1
+acredita nelas:
+
+| O documento diz | Vale hoje |
+|---|---|
+| "funciona em LVGL **9.2.2**" | **9.5.0** desde 07/08/2026 — ver a seção "Continuação: 9.2.2 → 9.5.0", no fim |
+| "Hardware: **STM32H743ZI**" | **O H743 saiu do projeto em 11/08/2026.** O alvo é o STM32U5G9 e não há placa |
+| "Acentuação e ícones ❌ pendente" | **Resolvido.** A cobertura de idioma fechou em 14/08, nos três idiomas |
+
+**O estado corrente do projeto não está aqui — está no `ESTADO_DO_PROJETO.md`.**
+Este documento responde "como a migração foi feita e por quê", que continua
+sendo pergunta legítima e não é respondida em outro lugar.
+
+---
+
+## 1. Estado ao fim da migração 8.4.1 → 9.2.2 (03/08/2026)
+
+> Congelado como estava naquela data. Ver a seção 0 para o que mudou depois.
 
 **O firmware BOOTA e funciona em LVGL 9.2.2.** Splash completa as 9 inicializações, tela inicial
 carrega, telas de calorimetria desenham as ondas.
@@ -24,6 +46,7 @@ carrega, telas de calorimetria desenham as ondas.
 | Acentuação e ícones (`ç`, `ã`, sino, bateria) | ❌ **pendente** |
 
 Hardware: STM32H743ZI, 480 MHz, display 800×480 RGB565, SDRAM 8 MB.
+*(Alvo da época. Substituído pelo STM32U5G9 em 11/08/2026 — ver seção 0.)*
 
 ---
 

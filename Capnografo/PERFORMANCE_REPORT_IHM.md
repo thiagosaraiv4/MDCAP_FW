@@ -1,8 +1,33 @@
 # Performance Report – IHM (MDCAP_FW)
 
 > **Plano de Otimização e Registro de Métricas de Desempenho**  
-> *Projeto Capnógrafo / Calorimetria — STM32H743ZI + LVGL 9.2.2 (800x480 RGB565)*  
-> *Última atualização: 03/08/2026*
+> *Projeto Calorímetro Hospitalar (Metabolix M1) — 800x480 RGB565*  
+> *Corpo de 03/08/2026; cabeçalho e avisos revisados em 14/08/2026*
+
+---
+
+## 0. LEIA ANTES: a que hardware cada número se refere
+
+Este arquivo guarda medições, e **medição não se apaga por ficar velha** — se
+apaga o contexto que a torna interpretável. Duas coisas mudaram depois de a
+maior parte dele ser escrita:
+
+| O documento supõe | Vale hoje |
+|---|---|
+| Alvo **STM32H743ZI**, 480 MHz | **O H743 saiu do projeto em 11/08/2026.** O alvo é o STM32U5G9 |
+| **LVGL 9.2.2** | **9.5.0** desde 07/08/2026, com o *backend* NemaGFX/NeoChrom |
+
+Os números do H743 continuam válidos **como história**: foram medidos naquele
+hardware e explicam por que cada otimização foi feita. O que eles **não** são é
+previsão do U5G9 — que tem cerca de um quarto do CoreMark do H743 e compensa
+com GPU. A comparação está na "Atualização 07/08/2026", mais abaixo.
+
+> 🔴 **Nenhum número deste arquivo foi medido no alvo atual.** Não existe placa
+> do calorímetro nem kit do U5G9. As medições posteriores a 07/08 são do
+> **simulador Qt em x86**, e estão marcadas como tal.
+>
+> Estado corrente do projeto: `ESTADO_DO_PROJETO.md`. Estado dos entregáveis da
+> proposta: `RELATORIO_SW_FW.md`.
 
 ---
 

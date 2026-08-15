@@ -93,6 +93,27 @@ disso:
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
 
+### Os quatro documentos, e o que cada um responde
+
+Quatro `.md` no projeto. Abrir o errado e acreditar nele já aconteceu — três
+deles têm partes que são **história**, não estado corrente.
+
+| Arquivo | Responde | Quando muda |
+|---|---|---|
+| **`ESTADO_DO_PROJETO.md`** (este) | "em que pé está tudo, agora" | toda sessão que mexer no projeto |
+| `RELATORIO_SW_FW.md` | "o que foi entregue contra a proposta" | a cada emissão para o cliente |
+| `MIGRACAO_LVGL9_CONTEXTO.md` | "como a migração do LVGL foi feita e por quê" | congelado; só correções de rumo |
+| `PERFORMANCE_REPORT_IHM.md` | "que número foi medido, em que máquina" | quando houver medição nova |
+
+**Os dois últimos começam com uma seção 0** que lista o que neles envelheceu —
+o LVGL 9.2.2 virou 9.5.0, o H743 saiu do projeto. Medição e registro de
+migração **não se apagam por ficarem velhos**: perde-se o porquê das decisões.
+O que se faz é datar e dizer o que deixou de valer.
+
+**Serviço prestado entra na seção 3.3 do `RELATORIO_SW_FW.md`**, com data, item
+da proposta e como conferir. É o que impede trabalho feito de sumir entre uma
+emissão e outra.
+
 ### TRABALHO COMEÇADO E NÃO TERMINADO
 
 A lista única do que está pela metade. **Cada sessão que parar no meio escreve

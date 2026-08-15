@@ -699,16 +699,27 @@ ambíguo. O sufixo é montado à mão.
 Meia-noite e meio-dia são os dois casos que `h % 12` erra sem tratar o zero —
 viram **12 AM** e **12 PM**, e têm caso próprio.
 
-> **Reintroduzi o byte NUL cru.** Escrevendo `' '` por heredoc, a barra foi
+> **Reintroduzi o byte NUL cru.** Escrevendo `'\0'` por heredoc, a barra foi
 > comida e o `app.cpp` ficou com um NUL literal — o mesmo defeito que a outra
 > sessão consertou ontem. Quem pegou foi o `check-arm.sh`, que passou de 2 para
 > **3 arquivos com aviso**: "null character(s) preserved in literal". Sem
 > conferir aquele número eu teria commitado. Corrigido e varrido: nenhum fonte
 > tem NUL.
 >
-> A varredura foi por bytes em Python, e não por `grep`: `$' '` no bash vira
+> A varredura foi por bytes em Python, e não por `grep`: `$'\x00'` no bash vira
 > string **vazia** e casa com tudo — listou a árvore inteira como se todo
 > arquivo tivesse NUL.
+>
+> **E aconteceu de novo, neste arquivo.** Ao escrever o paragrafo acima, o mesmo
+> heredoc pos dois NULs literais dentro da frase que descreve o problema — e o
+> `grep` passou a tratar **este documento** como binario. O arquivo que toda
+> sessao le primeiro ficou invisivel para busca, calado, por uma frase sobre
+> bytes invisiveis.
+>
+> **A regra que fica:** ao escrever barra-zero, barra-x-zero-zero ou qualquer
+> barra invertida por heredoc, confira o resultado EM BYTES depois. Vale para
+> codigo e para documentacao — o `check-arm.sh` cobre o `.c`, e **nada cobre o
+> `.md`**.
 
 #### Verificado
 

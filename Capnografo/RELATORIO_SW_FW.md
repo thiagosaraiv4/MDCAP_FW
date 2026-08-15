@@ -503,6 +503,49 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 33 | Botão sobreposto a texto explicativo | Instrução de uso ilegível, com o toque funcionando normalmente |
 | 34 | Resultado do intervalo escolhido não era exportado | O valor que orienta a prescrição não saía do equipamento |
 
+**Acrescentados após a 1ª emissão (10/08 a 15/08/2026):**
+
+| # | Defeito | Consequência |
+|---|---|---|
+| 35 | `time(NULL)` devolve **−1** no firmware (sem `_gettimeofday`, link com `nosys`) | **Todo exame gravado no equipamento nasceria datado de 07/02/2106** |
+| 36 | Intervalo de amostra ajustável não chegava ao gravador | 10, 30 ou 60 s eram escolhidos e o exame gravava a 10 s |
+| 37 | Janela do gráfico escrita à mão como "10 min" | A 30 s a janela vira 30 min e a legenda erra por 3× |
+| 38 | Nenhuma configuração sobrevivia ao reinício | Idioma, brilho, volume e intervalo voltavam ao padrão a cada boot |
+| 39 | Calibração não sobrevivia ao reinício | 12 fatores, data e referências do cilindro voltavam de fábrica; a tela dizia "nunca calibrado" |
+| 40 | Limites de alarme não sobreviviam ao reinício | Limiar ajustado pelo serviço clínico se perdia, **sem aviso** |
+| 41 | Alarme fisiológico avaliado **sem paciente** | Limite habilitado disparava em repouso e durante a calibração, que lê ar ambiente |
+| 42 | Data do desfecho da calibração recarimbada a cada redesenho | O registro dizia "calibrado agora" sobre resultado de meia hora antes |
+| 43 | Cartão da tela inicial afirmava aptidão nunca conferida | "Equipamento pronto", com visto verde, logo abaixo de um alarme técnico ativo |
+| 44 | "Intervalo de média" (1/5/10 min) não chegava ao resultado | Operador escolhia 10 e o aparelho calculava 5 — **na média que vira prescrição** |
+| 45 | "Formato de hora" (12/24 h) não chegava a relógio nenhum | Quatro telas escreviam 24 h fixo, e a de ajustes abria discordando do modelo |
+| 46 | Rótulos com o número embutido no texto traduzido | "Melhores 5 minutos" e "10 min" mentiam quando o ajuste mudava |
+| 47 | ~30 textos fora da tabela de tradução | Painel de informações e avisos de cadastro em português com o aparelho em inglês |
+| 48 | Rótulos cortados em espanhol | Botão da tela de serviço ilegível no idioma que ninguém revisa |
+| 49 | Dois bytes **NUL crus** em literal de caractere no simulador | Compilava e passava; `grep` e `ripgrep` pulavam o arquivo **em silêncio** |
+| 50 | Captura "alarme ativo" não mostrava alarme algum | A foto existia, tinha o nome certo e mostrava tela tranquila — **parece cobertura** |
+
+**A família que domina os acrescentados: ajuste que a interface oferece e o
+sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de
+`settings.general`. Nenhum aparece em compilação, captura ou teste de
+navegação, porque a tela grava o valor corretamente; o que falta é alguém lê-lo.
+
+Foram encontrados por **varredura deliberada** depois que o 36 mostrou o padrão,
+como já tinha acontecido com a família 16-19. A varredura foi então concluída
+sobre os sete ajustes: os quatro restantes têm leitores reais, e **não há um
+quarto ajuste morto**.
+
+Os defeitos 38, 39 e 40 são uma segunda família — **estado que não sobrevive ao
+reinício** — e a ordem de gravidade entre eles não é óbvia: perder brilho custa
+um ajuste; perder calibração o técnico só descobre na tela de serviço; perder
+limite de alarme só aparece **no dia em que o alarme deixa de tocar**. Por isso
+cada um recusa bloco corrompido de um jeito diferente, e só o terceiro levanta
+alarme técnico.
+
+O **49 e o 50 não são de produto, são de instrumentação** — e entram por isso:
+um cegava a busca no maior fonte do simulador, o outro fazia uma captura passar
+por cobertura sem cobrir nada. Ferramenta de verificação que falha calada é o
+pior defeito da lista, porque some junto com a evidência de que existe.
+
 **Distribuição.** Os defeitos 1, 2, 3, 4, 10 e 14 são de **integração** — o
 componente funcionava isolado e falhava ligado ao resto. Nenhum é detectável por
 compilação. Foi essa constatação que motivou construir o teste de navegação, que
@@ -534,8 +577,8 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 286
-verificações e as 23 capturas são executadas no simulador, que não possui
+**6.0 A verificação automática não alcança a camada de firmware.** As 357
+verificações e as 25 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
 `-fsyntax-only` e não liga o binário.
@@ -563,14 +606,30 @@ por captura sem sinal.
 Continuam **fora** da automação: ordem de foco, teclado sobrepondo botão, e
 alvo pequeno demais para dedo com luva.
 
-**6.3 Ausência de memória não volátil.** Configurações, contadores de uso e
-histórico de calibração não sobrevivem ao desligamento. Depende de definição de
-hardware.
+**6.3 Persistência: o formato existe, o meio físico não.** Desde 14/08/2026 há
+três blocos versionados com CRC — ajustes de conforto (24 B), calibração (80 B)
+e limites de alarme (64 B) —, cada um atrás de um `backend` de duas funções, na
+mesma forma que o armazenamento de exames já usava.
 
-**6.4 O alvo de compilação continua sendo o STM32H743.** O projeto do
-STM32U5G9 ainda não existe: faltam o `.ioc`, a HAL do U5, o linker, o startup e
-a inicialização do display. **O código de aplicação está pronto para a
-migração** (ver 2.3), mas ela não foi feita.
+**Só o simulador instala backend.** No equipamento não há nenhum, e sem ele os
+três `Load()` devolvem "vazio" e o firmware fica exatamente como estava: tudo de
+fábrica a cada arranque. O que a definição de hardware ainda decide é **o meio**
+— e para a calibração ele tem requisito próprio: sobreviver à troca da bateria
+de célula.
+
+Os contadores de uso continuam sem persistir; não têm formato definido.
+
+> Ao contrário de 09/08, o que falta aqui **não é software**. Trocar o backend
+> é o único ponto de contato, e ele está isolado por construção.
+
+**6.4 Não existe projeto de compilação para o alvo atual.** O STM32H743 deixou
+de ser alvo em 11/08/2026 e o projeto do STM32U5G9 ainda não existe: faltam o
+`.ioc`, a HAL do U5, o linker, o startup e a inicialização do display. **O
+código de aplicação está pronto para a migração** (ver 2.3), mas ela não foi
+feita — e depende do kit, que não chegou.
+
+Na prática: **não há binário de microcontrolador desde 11/08**, e não haverá até
+existir hardware. É a limitação da qual todas as outras desta seção derivam.
 
 O `LV_MEM_SIZE` está dimensionado para o U5. Enquanto era 1 MB, o build
 completo do H7 comprovadamente não ligava: com `LV_MEM_ADR = 0` o pool é um
@@ -752,6 +811,14 @@ Dos treze itens de SW e FW da proposta, **onze estão concluídos** e dois estã
 com a camada de aplicação pronta aguardando definição de hardware (FW02 e
 FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
+
+**O que mudou entre a 1ª e esta emissão** não foi escopo: foram os mesmos onze
+itens levados de "a tela existe e o caso passa" a "o operador usa e o dado
+sobrevive". Dezesseis defeitos a mais (35-50), e a família que domina é uma só —
+**ajuste que a interface oferece e o sistema ignora**, três dos sete ajustes de
+configuração. Nenhum deles aparece em compilação, captura ou navegação; a tela
+grava o valor certo e ninguém o lê. A varredura foi concluída sobre os sete, e
+não há um quarto.
 
 **Quatro funções foram acrescentadas além do escopo contratado**, a partir da
 comparação com o equipamento de referência: escolha do intervalo de média com

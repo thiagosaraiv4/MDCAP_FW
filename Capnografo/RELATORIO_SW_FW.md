@@ -523,6 +523,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 48 | Rótulos cortados em espanhol | Botão da tela de serviço ilegível no idioma que ninguém revisa |
 | 49 | Dois bytes **NUL crus** em literal de caractere no simulador | Compilava e passava; `grep` e `ripgrep` pulavam o arquivo **em silêncio** |
 | 50 | Captura "alarme ativo" não mostrava alarme algum | A foto existia, tinha o nome certo e mostrava tela tranquila — **parece cobertura** |
+| 51 | Byte NUL em `.md`, e nada verificava documentação | O documento de estado, que toda sessão lê primeiro, ficou invisível para busca |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de
@@ -597,11 +598,16 @@ SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.
 navegação dispara eventos nos botões reais (`lv_obj_send_event`) em boa parte
 dos casos, o que cobre o registro do callback e a decisão de para onde ir — foi
 assim que os defeitos do caminho de gravar e apagar exame foram encontrados.
-Desde 10/08/2026 há também verificação **geométrica**: para os destinos da tela
-de configurações, o teste calcula quem receberia um toque no centro de cada
-botão e exige que seja o próprio botão. Isso pega botão coberto por outro — um
-defeito que ocorreu, deixou uma tela inalcançável, e passou por compilação e
-por captura sem sinal.
+Desde 10/08/2026 há também verificação **geométrica**: o teste calcula quem
+receberia um toque no centro de cada botão e exige que seja o próprio botão.
+Isso pega botão coberto por outro — um defeito que ocorreu, deixou uma tela
+inalcançável, e passou por compilação e por captura sem sinal.
+
+**Desde 15/08/2026 ela cobre as 25 telas**, e não mais três botões de uma. Todo
+clicável visível é cobrado. Não conta como falha perder o toque para um
+descendente (container com botão dentro), estar recortado por um ancestral
+(item de lista rolado para fora) nem estar sob um painel que cobre de propósito
+— nesse caso varre-se a camada de cima.
 
 Continuam **fora** da automação: ordem de foco, teclado sobrepondo botão, e
 alvo pequeno demais para dedo com luva.

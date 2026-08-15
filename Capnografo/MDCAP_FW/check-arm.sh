@@ -63,6 +63,44 @@ if [ -n "$dups" ]; then
     fails=$((fails + 1))
 fi
 
+# --- byte NUL em arquivo de texto ------------------------------------------
+#
+# Um NUL cru faz o grep e o ripgrep classificarem o arquivo como binario e
+# PULAREM em silencio numa varredura de diretorio. Buscar deixa de responder e
+# passa a mentir: "nenhum resultado" vira "nao procurei".
+#
+# Aconteceu tres vezes ate 15/08/2026, sempre pelo mesmo caminho: escrever a
+# sequencia de escape \0 por heredoc, o shell comer a barra e sobrar o byte.
+# Duas em .c, que o compilador ao menos acusa como aviso ("null character(s)
+# preserved in literal"), e UMA no ESTADO_DO_PROJETO.md, que nada verificava —
+# o documento que toda sessao le primeiro ficou invisivel para busca, calado.
+#
+# Por isso a guarda cobre .md tambem: nao ha compilador para markdown.
+#
+# A PRIMEIRA VERSAO DESTA GUARDA NASCEU INERTE, pelo mesmo motivo: escrita por
+# heredoc, ela mesma ficou com NUL cru no lugar do escape, virou "tr -d ''" e
+# nunca acusou nada. Por isso este bloco e mantido por arquivo, e por isso ele
+# se confere a si mesmo — o check-arm.sh esta na lista varrida.
+#
+# Detectar NUL e cheio de armadilha, e as duas formas obvias mentem: em bash
+# $'\x00' vira string VAZIA e casa com qualquer arquivo, e o -P do GNU grep
+# 3.0 nao acha nem quando o byte existe. Quem responde aqui e o perl, lendo os
+# bytes crus, sem interpretar nada e sem depender de locale.
+nulls=$(find . .. -maxdepth 4 \
+             \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \
+                -o -name "*.md" -o -name "*.sh" \) 2>/dev/null \
+        | grep -v "/Library/|/build/" \
+        | sort -u \
+        | while IFS= read -r f; do
+              perl -0777 -ne 'print "$ARGV\n" if /\0/' "$f" 2>/dev/null
+          done)
+
+if [ -n "$nulls" ]; then
+    echo "ERRO  byte NUL em arquivo de texto (grep/ripgrep pulam em silencio):"
+    echo "$nulls" | sed 's/^/      /'
+    fails=$((fails + 1))
+fi
+
 check() {
     local compiler="$1" std="$2" extra="$3" file="$4"
     local out

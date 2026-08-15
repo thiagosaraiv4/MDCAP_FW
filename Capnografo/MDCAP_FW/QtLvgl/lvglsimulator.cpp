@@ -267,6 +267,10 @@ static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 static int navFails = 0;
 static QStringList navLog;
 
+/** A pagina visivel, como objeto. Mesma lista do visiblePage(), montada uma vez
+ *  so para as duas nao poderem divergir. */
+static lv_obj_t * visiblePageObj();
+
 static const char * visiblePage()
 {
     struct { const char * name; lv_obj_t * page; } pages[] = {
@@ -289,6 +293,19 @@ static const char * visiblePage()
         if(pages[i].page && !lv_obj_has_flag(pages[i].page, LV_OBJ_FLAG_HIDDEN))
             return pages[i].name;
     return "(nenhuma)";
+}
+
+static lv_obj_t * visiblePageObj()
+{
+    lv_obj_t * const pages[] = {
+        wd_calHomePage, wd_calorimeterPage, wd_examListPage, wd_calSettingsPage,
+        wd_calChartsPage, wd_patientSetupPage, wd_calCalibPage, wd_calLicensesPage,
+        wd_calResultsPage, wd_calPatientsPage, wd_calibrationPage, wd_calServicePage,
+        wd_calAlarmsPage, wd_general,
+    };
+    for(size_t i = 0; i < sizeof(pages)/sizeof(pages[0]); i++)
+        if(pages[i] && !lv_obj_has_flag(pages[i], LV_OBJ_FLAG_HIDDEN)) return pages[i];
+    return NULL;
 }
 
 static void navCheck(const char * what, bool ok)
@@ -326,6 +343,102 @@ static lv_obj_t * whoGetsTouchAt(lv_obj_t * widget)
         if(lv_obj_hit_test(c, &p)) return c;
     }
     return NULL;
+}
+
+/**
+ * Quem recebe um toque neste PONTO, olhando a tela inteira.
+ *
+ * O whoGetsTouchAt() acima so compara irmaos, e isso bastava para os tres
+ * botoes da tela de ajustes. Para varrer todas as telas nao basta: o widget
+ * pode ser coberto por algo de OUTRO pai — um painel de confirmacao, o teclado,
+ * uma pagina que ficou visivel por engano.
+ *
+ * Desce do fim para o comeco em cada nivel, porque o LVGL desenha na ordem de
+ * criacao e o ultimo fica por cima. O primeiro clicavel visivel que contem o
+ * ponto e quem o dedo acerta.
+ */
+static lv_obj_t * hitScan(lv_obj_t * node, const lv_point_t * p)
+{
+    if(!node || lv_obj_has_flag(node, LV_OBJ_FLAG_HIDDEN)) return NULL;
+
+    uint32_t n = lv_obj_get_child_count(node);
+    for(uint32_t i = n; i > 0; i--) {
+        lv_obj_t * r = hitScan(lv_obj_get_child(node, (int32_t)(i - 1)), p);
+        if(r) return r;
+    }
+
+    if(lv_obj_has_flag(node, LV_OBJ_FLAG_CLICKABLE) && lv_obj_hit_test(node, p))
+        return node;
+
+    return NULL;
+}
+
+/**
+ * Varre uma tela inteira e cobra que todo clicavel receba o proprio toque.
+ *
+ * Generaliza o que existia para tres botoes de uma tela. A classe de defeito ja
+ * ocorreu DUAS vezes aqui: um botao posto sobre o de data e hora deixou aquela
+ * tela inalcancavel, e depois um botao cobriu um texto de instrucao. Nenhuma das
+ * duas aparece em compilacao, captura ou lv_obj_send_event() — o evento chega ao
+ * widget coberto sem passar pelo dedo.
+ *
+ * FORA da varredura, e cada exclusao tem motivo:
+ *
+ *  - widget de area vazia ou fora da tela: item de lista rolado para fora nao e
+ *    alcancavel por definicao, e cobra-lo daria falha onde nao ha defeito;
+ *  - o proprio container da pagina;
+ *  - widget que perde o toque para um DESCENDENTE seu. Container clicavel com
+ *    botao dentro e o caso normal: tocar o centro de uma lista acerta o item
+ *    que esta ali, e isso nao e defeito. So conta como inalcancavel perder para
+ *    alguem de FORA da propria subarvore.
+ *
+ * @return quantos clicaveis estao inalcancaveis.
+ */
+static int sweepTouch(lv_obj_t * node, lv_obj_t * page, const char * screen)
+{
+    if(!node || lv_obj_has_flag(node, LV_OBJ_FLAG_HIDDEN)) return 0;
+
+    int bad = 0;
+    uint32_t n = lv_obj_get_child_count(node);
+    for(uint32_t i = 0; i < n; i++)
+        bad += sweepTouch(lv_obj_get_child(node, (int32_t)i), page, screen);
+
+    if(node == page) return bad;
+    if(!lv_obj_has_flag(node, LV_OBJ_FLAG_CLICKABLE)) return bad;
+
+    lv_area_t a;
+    lv_obj_get_coords(node, &a);
+    if(a.x2 <= a.x1 || a.y2 <= a.y1) return bad;
+    if(a.x2 < 0 || a.y2 < 0 || a.x1 > 800 || a.y1 > 480) return bad;
+
+    lv_point_t p = { (int32_t)((a.x1 + a.x2) / 2), (int32_t)((a.y1 + a.y2) / 2) };
+
+    /* RECORTADO POR ANCESTRAL nao e inalcancavel: item de lista rolado para
+     * fora tem coordenada logica onde ele nao esta desenhado, e cobra-lo daria
+     * falha exatamente onde o operador rola a lista e o alcanca. Se o centro
+     * cai fora da caixa de algum ancestral, o widget nao esta ali. */
+    for(lv_obj_t * anc = lv_obj_get_parent(node); anc; anc = lv_obj_get_parent(anc)) {
+        lv_area_t c;
+        lv_obj_get_coords(anc, &c);
+        if(p.x < c.x1 || p.x > c.x2 || p.y < c.y1 || p.y > c.y2) return bad;
+        if(anc == page) break;
+    }
+    lv_obj_t * quem = hitScan(lv_screen_active(), &p);
+
+    /* Perder para um DESCENDENTE e o caso normal de container clicavel. */
+    for(lv_obj_t * q = quem; q; q = lv_obj_get_parent(q))
+        if(q == node) return bad;
+
+    bad++;
+    /* Classe do vencedor e o ponto, e nao ponteiro: quem for consertar precisa
+     * saber o que cobre o que, e endereco nao diz nada. */
+    lv_area_t w = {0, 0, 0, 0};
+    if(quem) lv_obj_get_coords(quem, &w);
+    navLog << QString("      inalcancavel em %1: clicavel %2x%3 em (%4,%5) perde "
+                      "para o que ocupa (%6,%7)-(%8,%9)")
+                  .arg(screen).arg(a.x2 - a.x1).arg(a.y2 - a.y1).arg(p.x).arg(p.y)
+                  .arg(w.x1).arg(w.y1).arg(w.x2).arg(w.y2);
+    return bad;
 }
 
 /**
@@ -2233,6 +2346,48 @@ static void runNavTest()
             i18nRetranslateAll();
         }
         predictedSelect(PRED_HARRIS_BENEDICT);
+    }
+
+    /* --- todo clicavel de todas as telas recebe o proprio toque ---
+     *
+     * Generaliza para as 25 telas o que existia para tres botoes de uma. Usa a
+     * mesma lista do tour de capturas, para nao existirem duas listas de telas
+     * que possam divergir.
+     *
+     * O ganho sobre lv_obj_send_event() e o mesmo dos tres casos originais, em
+     * escala: o evento chega ao widget coberto, o dedo nao. A superficie
+     * cresceu muito desde 10/08 — limites de alarme, fatores, resultado, busca
+     * de paciente, licencas e os dois estados novos do cartao entraram depois. */
+    {
+        int total = 0;
+        for(int i = 0; i < S_TOUR_N; i++) {
+            guiShowPage(NULL);
+            simSensorsSetMute(false);
+            s_tour[i].load();
+
+            lv_obj_t * page = visiblePageObj();
+            if(!page) continue;
+
+            /* CAMADA DE CIMA, e nao a pagina inteira. Painel de informacoes,
+             * confirmacao de apagar e teclado cobrem o que esta atras DE
+             * PROPOSITO — enquanto um deles esta aberto, o que ficou embaixo
+             * nao deve mesmo receber toque, e cobra-lo seria acusar o desenho
+             * correto. Varre-se quem esta na frente. */
+            lv_obj_t * alvo = page;
+            lv_point_t meio = { 400, 240 };
+            uint32_t nf = lv_obj_get_child_count(page);
+            for(uint32_t k = nf; k > 0; k--) {
+                lv_obj_t * f = lv_obj_get_child(page, (int32_t)(k - 1));
+                if(lv_obj_has_flag(f, LV_OBJ_FLAG_HIDDEN)) continue;
+                if(lv_obj_hit_test(f, &meio)) { alvo = f; break; }
+            }
+
+            total += sweepTouch(alvo, alvo, s_tour[i].name);
+        }
+        simSensorsSetMute(false);
+        navCheck(qPrintable(QString("todo clicavel das %1 telas recebe o proprio toque "
+                                    "(%2 inalcancavel)").arg(S_TOUR_N).arg(total)),
+                 total == 0);
     }
 
     /* --- os tres destinos da tela de ajustes ---

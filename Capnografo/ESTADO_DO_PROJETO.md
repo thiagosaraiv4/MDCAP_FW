@@ -10,10 +10,10 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **357/357**, código 0 |
+| `MDCAP_NAVTEST` | **358/358**, código 0 |
 | `MDCAP_SHOTS` | **25/25** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
-| `./check-arm.sh` | sem erros (2 avisos antigos) — reexecutado em 15/08 |
+| `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 | **Persistência dos ajustes** | **passou** — ajustados, processo fechado, reabertos e conferidos; bloco corrompido à mão foi recusado |
@@ -660,6 +660,63 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### 15/08: a verificação de toque passa a valer para as 25 telas
+
+A limitação 6.2 do relatório dizia que a verificação **geométrica** cobria três
+botões de uma tela. A ferramenta já era genérica; faltava aplicá-la.
+
+Agora todo clicável visível de cada tela é cobrado: **quem recebe um toque no
+centro dele tem de ser ele mesmo**. `lv_obj_send_event()` não substitui isso —
+o evento chega ao widget coberto, o dedo não. A classe já ocorreu duas vezes
+aqui: um botão sobre o de data e hora deixou aquela tela **inalcançável**, e
+depois um botão cobriu um texto de instrução.
+
+#### O que a varredura NÃO cobra, e por quê
+
+Passou de 79 acusações para **zero** em duas correções, e nenhuma foi
+"silenciar o teste":
+
+**Perder para um descendente é normal.** Container clicável com botão dentro:
+tocar o centro da lista acerta o item que está ali. Só conta perder para alguém
+**de fora da própria subárvore**.
+
+**Widget recortado por ancestral não está lá.** Item de lista rolado para fora
+tem coordenada lógica onde não é desenhado. Cobrá-lo daria falha justamente
+onde o operador rola a lista e o alcança.
+
+**E varre-se a camada de cima, não a página inteira.** Painel de informações,
+confirmação de apagar e teclado cobrem o que está atrás **de propósito** —
+enquanto um deles está aberto, o que ficou embaixo não deve mesmo receber
+toque. Cobrar isso seria acusar o desenho correto.
+
+#### Vista falhar
+
+Reproduzi o defeito histórico — botão de serviço posto sobre o de calibração —
+e a varredura acusou, **dizendo onde**: "07-configuracoes, clicável 299x43 em
+(569,351) perde para o que ocupa (420,330)-(719,373)".
+
+Hoje ela passa limpa. Isso não é "nada a corrigir": é regressão armada para as
+telas que vierem.
+
+### 15/08: a guarda de byte NUL, e a ironia de escrevê-la
+
+Nada verificava os `.md`. O `check-arm.sh` ganhou uma guarda que varre `.c`,
+`.cpp`, `.h`, `.hpp`, `.md` e `.sh` procurando byte NUL — o que faz `grep` e
+`ripgrep` pularem o arquivo **em silêncio**.
+
+> **A primeira versão da guarda nasceu inerte, pelo bug que ela detecta.**
+> Escrita por heredoc, a barra da sequência de escape foi comida e o próprio
+> script ficou com **quatro NULs crus**: o `tr -d` virou `tr -d ''` e nunca
+> acusou nada. O conserto foi parar de escrever aquele bloco pelo shell.
+>
+> Depois disso ainda houve uma **lógica invertida** — o `perl` listava os
+> arquivos SEM NUL — que só não passou porque eu plantei um byte de propósito
+> para ver a guarda morder. Ver o teste falhar não é formalidade: era a terceira
+> vez no mesmo dia que aquele mecanismo me enganava.
+
+O script agora **se confere a si mesmo** — está na lista varrida. Verificado
+plantando NUL num `.c` e num `.md`: acusa os dois, e some ao remover.
 
 ### 15/08: o terceiro ajuste morto, e a família fecha
 

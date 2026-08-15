@@ -100,8 +100,23 @@ void alarmsTick(uint32_t dtMs);
 /** Liga/desliga uma condicao tecnica. Chamada pelo driver, nao pela tela. */
 void alarmsSetCondition(alarmTech_t id, bool active);
 
-/** Prioridade da condicao mais grave em curso. */
+/** Prioridade da condicao mais grave em curso, das duas familias. */
 alarmPriority_t alarmsHighest(void);
+
+/**
+ * So as TECNICAS. Para quem precisa perguntar "o equipamento consegue medir?"
+ * em vez de "ha algo errado?".
+ *
+ * As duas perguntas tem respostas diferentes: VO2 abaixo do minimo diz que o
+ * PACIENTE saiu da faixa, e nao que o aparelho parou de servir. A tela inicial
+ * usa esta, porque o cartao dela responde a primeira.
+ *
+ * NAO e redundante com a guarda de measuringPatient(). Hoje ela ja impede
+ * fisiologico fora do exame, entao no ramo em repouso as duas devolveriam o
+ * mesmo — mas ai a corretude da tela dependeria de uma regra que mora em outro
+ * arquivo e que ninguem lembraria de conferir ao mexer nela.
+ */
+alarmPriority_t alarmsHighestTech(void);
 
 /** Texto da condicao mais grave, ou NULL se nao ha alarme.
  *  Literal e acionavel, como o design system pede. */

@@ -48,6 +48,29 @@ static const strLang_t str[STR_COUNT] = {
     [STR_READY_HINT] = {"Nenhum exame em andamento.",
                         "No exam in progress.",
                         "Ningun examen en curso."},
+
+    /* Os dois estados intermediarios do cartao da tela inicial.
+     *
+     * "Pronto, confira" e proposital: com alarme tecnico de prioridade baixa ou
+     * media o exame PODE comecar — dizer "nao pronto" seria mentira, e mentira
+     * que ensina a ignorar o cartao. O que se retira e o visto verde, que
+     * afirmava aptidao sem ter conferido nada.
+     *
+     * A dica aponta para a barra em vez de repetir a mensagem do alarme: a
+     * barra ja a exibe oito pixels acima, e dizer a mesma frase duas vezes em
+     * cores diferentes e pior que nao dizer, pela IEC 60601-1-8. */
+    [STR_READY_CHECK] = {"Pronto - confira o aviso",
+                         "Ready - check the alert",
+                         "Listo - revise el aviso"},
+    [STR_READY_CHECK_HINT] = {"Ha um aviso tecnico na barra superior.",
+                              "There is a technical alert in the top bar.",
+                              "Hay un aviso tecnico en la barra superior."},
+    [STR_NOT_READY] = {"Equipamento nao pronto",
+                       "Device not ready",
+                       "Equipo no listo"},
+    [STR_NOT_READY_HINT] = {"Resolva o alarme antes de iniciar um exame.",
+                            "Resolve the alarm before starting an exam.",
+                            "Resuelva la alarma antes de iniciar un examen."},
     [STR_EXAM_RUNNING] = {"Exame em andamento", "Exam in progress",
                           "Examen en curso"},
     [STR_EXAM_RUNNING_HINT] = {"Toque para voltar a monitoracao. A gravacao continua.",

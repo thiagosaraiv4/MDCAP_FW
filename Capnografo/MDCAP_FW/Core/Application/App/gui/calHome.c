@@ -21,6 +21,7 @@
 #include "examFlow.h"
 #include "examList.h"
 #include "calSettings.h"
+#include "alarms.h"
 #include "i18n.h"
 
 lv_obj_t * wd_calHomePage;
@@ -42,6 +43,12 @@ static lv_obj_t * wd_state;
 static lv_obj_t * ic_state;
 static lv_obj_t * lb_state;
 static lv_obj_t * lb_stateHint;
+
+/* Declaradas aqui porque calHomeInit() cria o temporizador e
+ * calHomeTranslateWidgets() redesenha a faixa, e as duas vem antes das
+ * definicoes. */
+static void refreshState(void);
+static void stateTask(lv_timer_t * t);
 
 #define CARD_W   232
 #define CARD_H   168
@@ -193,6 +200,8 @@ void calHomeInit(void)
     lv_obj_align(ver, LV_ALIGN_RIGHT_MID, -8, 0);
 
     calHomeTranslateWidgets();
+
+    lv_timer_create(stateTask, 500, NULL);
 }
 
 void calHomeTranslateWidgets(void)
@@ -204,12 +213,22 @@ void calHomeTranslateWidgets(void)
     lv_label_set_text(lb_examsHint,    TXT(STR_EXAMS_HINT));
     lv_label_set_text(lb_settings,     TXT(STR_SETTINGS_CARD));
     lv_label_set_text(lb_settingsHint, TXT(STR_SETTINGS_HINT));
+
+    /* A faixa de estado tambem: os tres textos dela sao escolhidos por estado,
+     * entao trocar de idioma sem redesenha-la a deixaria no idioma anterior.
+     * Custa uma chamada e fecha o mesmo buraco que ja apareceu em outras telas. */
+    refreshState();
 }
 
-void loadCalHomeScreen(void)
+/**
+ * Desenha a faixa de estado.
+ *
+ * Separado do loadCalHomeScreen porque agora tambem roda por temporizador: um
+ * alarme tecnico pode aparecer com a tela inicial ja na frente, e ate 14/08 o
+ * cartao so era lido na entrada.
+ */
+static void refreshState(void)
 {
-    /* O estado e lido a cada entrada e nao por timer: esta tela nao tem nada
-     * que mude sozinho enquanto ela esta na frente. */
     examState_t st = examFlowState();
     bool live = (st == EXAM_RECORDING || st == EXAM_READY || st == EXAM_FINISHED);
 
@@ -229,17 +248,70 @@ void loadCalHomeScreen(void)
         lv_label_set_text(lb_stateHint, TXT(STR_RESUME_HINT));
     }
     else {
-        lv_label_set_text(ic_state, ICON_OK_CIRCLED);
-        lv_obj_set_style_text_color(ic_state, COL_OK, 0);
-        lv_label_set_text(lb_state, TXT(STR_READY));
-        lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
-        lv_label_set_text(lb_stateHint, TXT(STR_READY_HINT));
+        /* SO AS TECNICAS. Fisiologico diz que o PACIENTE saiu da faixa, nao que
+         * o aparelho parou de servir — e neste ramo nao ha paciente. */
+        alarmPriority_t tech = alarmsHighestTech();
+
+        if(tech == ALARM_PRIO_HIGH) {
+            /* Sem comunicacao ou sensor em falha: nao ha o que medir, e dizer
+             * isso e correto. Vermelho reservado para este caso e o que o
+             * mantem significativo. */
+            lv_label_set_text(ic_state, ICON_CANCEL_CIRCLED);
+            lv_obj_set_style_text_color(ic_state, COL_ALARM, 0);
+            lv_label_set_text(lb_state, TXT(STR_NOT_READY));
+            lv_obj_set_style_text_color(lb_state, COL_ALARM, 0);
+            lv_label_set_text(lb_stateHint, TXT(STR_NOT_READY_HINT));
+        }
+        else if(tech != ALARM_PRIO_NONE) {
+            /* Baixa ou media: o exame PODE comecar. Retira-se o visto verde,
+             * que afirmava aptidao sem ter conferido nada, sem dizer "nao
+             * pronto" — que seria mentira para calibracao vencida ou limites
+             * perdidos, e mentira que ensina a ignorar o cartao. */
+            lv_label_set_text(ic_state, ICON_ATTENTION);
+            lv_obj_set_style_text_color(ic_state, COL_WARN, 0);
+            lv_label_set_text(lb_state, TXT(STR_READY_CHECK));
+            lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
+            lv_label_set_text(lb_stateHint, TXT(STR_READY_CHECK_HINT));
+        }
+        else {
+            lv_label_set_text(ic_state, ICON_OK_CIRCLED);
+            lv_obj_set_style_text_color(ic_state, COL_OK, 0);
+            lv_label_set_text(lb_state, TXT(STR_READY));
+            lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
+            lv_label_set_text(lb_stateHint, TXT(STR_READY_HINT));
+        }
     }
 
     /* Sem exame vivo a faixa continua desenhada igual, so deixa de reagir ao
      * toque: e um indicador de estado, e some-lo seria perder a informacao. */
     if(live) lv_obj_add_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
     else     lv_obj_remove_flag(wd_state, LV_OBJ_FLAG_CLICKABLE);
+}
+
+/**
+ * Sai cedo enquanto a tela esta escondida, em vez de ser pausado na saida.
+ *
+ * O padrao da casa e criar pausado e retomar no loader (calService.c faz
+ * assim), mas aquela tela tem UMA saida e esta tem quatro — tres cartoes e a
+ * faixa de retomar. Pausar em cada uma e a armadilha numero 1 do
+ * ESTADO_DO_PROJETO esperando a quinta saida que alguem acrescentar.
+ *
+ * 500 ms nao atrasa nada que importe: o motor de alarme reavalia a cada 100 ms
+ * e este cartao nao e o anunciador — quem anuncia e a barra de status.
+ */
+static void stateTask(lv_timer_t * t)
+{
+    LV_UNUSED(t);
+    if(lv_obj_has_flag(wd_calHomePage, LV_OBJ_FLAG_HIDDEN)) return;
+    refreshState();
+}
+
+lv_obj_t * calHomeStateLabel(void) { return lb_state; }
+lv_obj_t * calHomeStateIcon(void)  { return ic_state; }
+
+void loadCalHomeScreen(void)
+{
+    refreshState();
 
     /* Raiz: chegar aqui zera a pilha. Sem isso, ir e voltar varias vezes
      * acumularia caminho de volta para dentro da propria tela inicial. */

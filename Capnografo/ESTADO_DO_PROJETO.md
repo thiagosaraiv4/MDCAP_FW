@@ -115,7 +115,7 @@ aberto.
 | # | O quê | Onde parou | Próximo passo |
 |---|---|---|---|
 | 1 | ✅ **Epoch do firmware** (seção 6-quater) | **fechado em 14/08.** Passo 5 feito; passos 3 e 4 **cancelados** — ver o porquê abaixo | — |
-| 2 | **Cartão da tela inicial** (seção 7) | análise feita em 14/08, abordagem escolhida, **nada implementado** | ver bloco abaixo |
+| 2 | ✅ **Cartão da tela inicial** | **fechado em 14/08**, graduado por prioridade | — |
 | 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
 | 4 | **`averageIntervalMin`** | segundo ajuste que talvez não chegue a lugar nenhum | nunca investigado |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
@@ -126,27 +126,6 @@ aberto.
 `time(NULL)` saiu do projeto: **não há mais nenhuma ocorrência**. Detalhe na
 6-quater; o resumo é que o passo 5 foi feito e os passos 3 e 4 se revelaram
 desnecessários.
-
-#### 2. Cartão da tela inicial — decidido, não escrito
-
-Com alarme técnico ativo, a tela inicial mostra **"Equipamento pronto" com
-visto verde** logo abaixo da faixa de alarme. O cartão do `calHome.c` lê só
-`examFlowState()`.
-
-Abordagem já escolhida — **graduada por prioridade**: sem alarme técnico, visto
-verde como hoje; técnico baixo/médio, âmbar com "confira o aviso"; técnico
-alto, vermelho e "não pronto". As faixas de exame vivo **não mudam**: são o
-único caminho de volta para um exame em andamento.
-
-O que falta escrever: **4 strings × 3 idiomas** (nenhuma existe), atualização
-por **temporizador de 500 ms** com retorno antecipado enquanto oculta — e não
-pausa na saída, porque o `calHome` tem quatro saídas —, e casos de navtest
-sobre o piso de **326**.
-
-> `alarmsHighestTech()` era pré-requisito e **deixou de ser**: a guarda de
-> 14/08 impede alarme fisiológico fora do exame, então no ramo que o cartão vai
-> alterar só sobra técnico. Ter o acessor separado virou escolha de projeto, não
-> bloqueio.
 
 ### Onde estão as coisas
 
@@ -660,6 +639,77 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### O cartão da tela inicial parou de afirmar aptidão que ninguém conferiu
+
+O último item da lista que dava para fazer daqui. Com alarme técnico ativo, a
+tela inicial mostrava **"Equipamento pronto" com visto verde** logo abaixo da
+faixa de alarme — o cartão lia só `examFlowState()` e nunca consultava o
+sistema de alarmes.
+
+Separar as duas afirmações que ele fazia é o que resolve: "nenhum exame em
+andamento" é sobre **estado de exame** e sempre foi verdade; o visto verde é
+sobre **aptidão para medir** e nunca havia sido conferido.
+
+**Graduado por prioridade**, e não binário:
+
+| Alarme técnico | Cartão | Por quê |
+|---|---|---|
+| nenhum | visto verde, "Equipamento pronto" | inalterado |
+| **baixo ou médio** | âmbar, "Pronto - confira o aviso" | calibração vencida ou limites perdidos **não impedem** o exame; dizer "não pronto" seria mentira, e mentira que ensina a ignorar o cartão |
+| **alto** | vermelho, "Equipamento não pronto" | sem comunicação não há o que medir. Reservar o vermelho para este caso é o que o mantém significativo |
+
+As faixas de **exame vivo não mudaram**: são o único caminho de volta para um
+exame em andamento, e alarme não pode sobrescrever isso.
+
+O cartão passou a ser desenhado por **temporizador de 500 ms** com retorno
+antecipado enquanto a tela está oculta — e não pausa na saída, o padrão da casa,
+porque o `calHome` tem quatro saídas e a quinta que alguém acrescentar seria
+esquecida.
+
+#### `alarmsHighestTech()`, e a mutação que sobreviveu
+
+O cartão consulta só as condições técnicas. Fisiológico diz que o **paciente**
+saiu da faixa, não que o aparelho parou de servir.
+
+**Trocar `alarmsHighestTech()` por `alarmsHighest()` no cartão não quebra teste
+nenhum**, e isso está registrado em vez de escondido: a guarda de
+`measuringPatient()` já suprime fisiológico no ramo em repouso, então hoje as
+duas devolvem o mesmo ali. A substituição é literalmente não observável pela
+tela.
+
+O acessor fica assim mesmo, e o contrato dele foi fixado onde **é** observável
+— medindo, onde as duas divergem: `alarmsHighest()` vê o limite de VO2 violado
+e `alarmsHighestTech()` não. Essa mutação morre.
+
+O valor do acessor é impedir que a corretude da tela dependa de uma regra que
+mora noutro arquivo: se alguém mexer na guarda, o cartão continua certo.
+
+#### Uma foto que estava vazia há tempo
+
+Para fotografar o estado "não pronto" foi preciso descobrir por que ele não
+aparecia — e o mesmo motivo já estragava outra captura: **"11-alarme-ativo" não
+mostrava alarme nenhum.**
+
+`alarmsSetCondition(SENSOR_LINK, true)` posto por fora era desfeito pelo
+`sensors.c` no primeiro quadro que chegava, dentro dos 1500 ms que a captura
+espera assentar. A foto existia, tinha o nome certo e mostrava uma tela
+tranquila. **Pior que foto ausente: parece cobertura.**
+
+Corrigido calando o **backend** em vez de forçar a condição — `simSensorsSetMute()`
+—, mais um `sensorsTick(SENSOR_TIMEOUT_MS)` que cobre o silêncio de uma vez.
+O alarme passa a nascer pelo caminho de verdade, o mesmo que o aparelho
+percorre em 3 s sem quadro. O tour restaura o sensor antes de cada tela.
+
+Duas capturas novas, 23 → **25**: `24-inicial-com-aviso` e
+`25-inicial-nao-pronto`. Entram no tour pela regra que já estava escrita ali —
+texto que nenhuma captura mostra é texto que ninguém revisa.
+
+#### Nove casos novos, 332 → 341
+
+Os textos são lidos do rótulo de verdade, não de um enum interno: o que se quer
+provar é que a **tela** parou de mentir. Verificado com a correção desfeita —
+zerar a prioridade derruba três casos de uma vez.
 
 ### O Smart App Control não bloqueou
 

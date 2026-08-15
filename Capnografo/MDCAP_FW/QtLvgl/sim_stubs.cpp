@@ -29,6 +29,17 @@ void initPowerManager()
  * ruido. Nao e modelo fisiologico — e cenografia para avaliar a interface. */
 static uint32_t simSeq;
 
+/* Enlace mudo, para a captura conseguir fotografar um alarme tecnico.
+ *
+ * Calar o BACKEND, e nao levantar a condicao por fora com
+ * alarmsSetCondition(): assim o alarme aparece pelo caminho de verdade — o
+ * sensors.c conta o silencio e declara o enlace caido —, e a foto mostra o que
+ * o aparelho mostraria. Forcar a condicao daria uma imagem bonita e um teste
+ * que nao exercita nada. */
+static bool simMuted = false;
+
+void simSensorsSetMute(bool on) { simMuted = on; }
+
 static bool simPoll(sensorReading_t * out)
 {
     uint32_t k = ++simSeq;
@@ -53,7 +64,7 @@ static bool simPoll(sensorReading_t * out)
     out->FR    = (uint16_t)(16 + (k % 3));
     out->seq   = k;
     out->fault = false;
-    return true;
+    return !simMuted;
 }
 
 static void simSensorInit(void) { simSeq = 0; }

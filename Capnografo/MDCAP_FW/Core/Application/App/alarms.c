@@ -274,6 +274,18 @@ static bool measuringPatient(void)
     }
 }
 
+alarmPriority_t alarmsHighestTech(void)
+{
+    alarmPriority_t best = ALARM_PRIO_NONE;
+
+    /* Calculado na hora, e nao guardado junto do topPrio: sao dois estados para
+     * manter em sincronia e um so tem dono claro. O laco e de seis entradas. */
+    for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++)
+        if(techActive[i] && techRule[i].prio > best) best = techRule[i].prio;
+
+    return best;
+}
+
 /** Percorre tecnicas e fisiologicas e guarda a mais grave. */
 static void evaluate(void)
 {

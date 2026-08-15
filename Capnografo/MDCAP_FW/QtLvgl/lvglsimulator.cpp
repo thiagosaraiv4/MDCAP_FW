@@ -161,11 +161,56 @@ static void loadCalChartsEnergyDemo(void)
     loadCalChartsEnergy();
 }
 
+extern void simSensorsSetMute(bool on);
+
+/**
+ * Cala o enlace e envelhece a camada de sensores de uma vez.
+ *
+ * A captura esperava 1500 ms e o SENSOR_TIMEOUT_MS e 3000: com o backend
+ * mudo, o alarme so nasceria depois da foto. Um sensorsTick() do tamanho do
+ * timeout cobre o silencio inteiro numa chamada — mesmo caminho que o
+ * aparelho percorre em 3 s de silencio, sem esperar 3 s.
+ *
+ * ISTO CONSERTA UMA FOTO QUE ESTAVA VAZIA. A tela "11-alarme-ativo" nao
+ * mostrava alarme nenhum: o alarmsSetCondition() de fora era desfeito pelo
+ * sensors.c no primeiro quadro que chegava, dentro da espera da captura. Foto
+ * que existe e nao mostra o estado e pior que foto ausente — parece cobertura.
+ */
+static void muteSensorsForShot(void)
+{
+    simSensorsSetMute(true);
+    sensorsTick(SENSOR_TIMEOUT_MS);
+}
+
 static void loadAlarmDemo(void)
 {
-    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
-    alarmsTick(100);
+    muteSensorsForShot();
     examFlowEnterMonitoring();
+}
+
+/* Os dois estados novos da faixa da tela inicial.
+ *
+ * Entram no tour pela mesma razao da tela 11: eles so existem com condicao
+ * tecnica ativa, e texto que nenhuma captura mostra e texto que ninguem revisa.
+ * Foi assim que o botao cortado em espanhol da tela de servico passou meses sem
+ * ser visto.
+ *
+ * Limpam a condicao ao sair para nao contaminar a captura seguinte. */
+static void loadHomeWarnDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, true);   /* BAIXA */
+    alarmsTick(100);
+    examFlowAbort();
+    loadCalHomeScreen();
+}
+
+static void loadHomeNotReadyDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    muteSensorsForShot();                                 /* ALTA, pelo caminho real */
+    examFlowAbort();
+    loadCalHomeScreen();
 }
 
 static const struct { const char * name; void (*load)(void); } s_tour[] = {
@@ -201,6 +246,8 @@ static const struct { const char * name; void (*load)(void); } s_tour[] = {
     {"21-licencas",                loadCalLicensesScreen},
     {"22-resultado",               loadCalResultsDemo},
     {"23-buscar-paciente",         loadCalPatientsScreen},
+    {"24-inicial-com-aviso",       loadHomeWarnDemo},
+    {"25-inicial-nao-pronto",      loadHomeNotReadyDemo},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -604,6 +651,82 @@ static void runNavTest()
     qDebug().noquote() << "== teste de navegacao ==";
 
     loadCalHomeScreen();               navExpect("inicial", "inicial");
+
+    /* --- o cartao da tela inicial contra alarme tecnico ---
+     *
+     * Ate 14/08 o cartao afirmava "Equipamento pronto", com visto verde, sem
+     * nunca ter consultado o sistema de alarmes. Lia so examFlowState(). O
+     * defeito aparecia com qualquer condicao tecnica ativa, e ficou visivel
+     * quando ALARM_TECH_LIMITS_LOST passou a poder estar ligada ja no arranque.
+     *
+     * Os textos sao lidos do rotulo de verdade, e nao de um enum interno: o que
+     * se quer provar e que a TELA parou de afirmar aptidao que ninguem
+     * conferiu. */
+    examFlowAbort();                       /* em repouso, sem exame vivo */
+    loadCalHomeScreen();
+    navCheck("sem alarme, o cartao segue dizendo pronto",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_READY));
+
+    /* BAIXA: calibracao vencida nao impede exame. O cartao perde o visto verde
+     * e NAO diz "nao pronto" — dizer seria mentira, e mentira que ensina a
+     * ignorar o cartao. */
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, true);
+    alarmsTick(100);
+    loadCalHomeScreen();
+    navCheck("alarme baixo tira o visto verde",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_READY_CHECK));
+    navCheck("alarme baixo NAO diz 'nao pronto'",
+             QString(lv_label_get_text(calHomeStateLabel())) != TXT(STR_NOT_READY));
+
+    /* ALTA: sem comunicacao com os sensores nao ha o que medir. */
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    alarmsTick(100);
+    loadCalHomeScreen();
+    navCheck("alarme alto diz 'nao pronto'",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_NOT_READY));
+
+    /* Fisiologico NAO toca o cartao. Este e o caso que a analise pediu: um
+     * minimo de VO2 habilitado com o aparelho em repouso nao pode fazer a tela
+     * dizer "nao pronto" porque ninguem esta respirando nela. */
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    mdcap.settings.Alarms[VO2].min = 900;
+    mdcap.settings.Alarms[VO2].minEnable = true;
+    alarmsTick(100);
+    loadCalHomeScreen();
+    navCheck("limite fisiologico em repouso nao mexe no cartao",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_READY));
+    resetSettings();
+
+    /* O cartao acompanha alarme que aparece com a tela JA na frente: ate 14/08
+     * o estado so era lido na entrada, e um alarme surgido depois nao mudava
+     * nada ate alguem sair e voltar. */
+    loadCalHomeScreen();
+    alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, true);
+    alarmsTick(100);
+
+    /* Espera de verdade, e nao rajada de lv_timer_handler(): o tick do
+     * simulador vem de QElapsedTimer, entao lv_tick_inc() nao move nada e
+     * quarenta chamadas seguidas levam microssegundos. Mesmo motivo, e mesma
+     * armadilha, do teste da calibracao mais abaixo. */
+    {
+        QElapsedTimer w; w.start();
+        while(QString(lv_label_get_text(calHomeStateLabel())) != TXT(STR_NOT_READY)
+              && w.elapsed() < 3000) { lv_timer_handler(); QThread::msleep(20); }
+    }
+    navCheck("alarme surgido com a tela aberta atualiza o cartao",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_NOT_READY));
+
+    alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
+    alarmsTick(100);
+    {
+        QElapsedTimer w; w.start();
+        while(QString(lv_label_get_text(calHomeStateLabel())) != TXT(STR_READY)
+              && w.elapsed() < 3000) { lv_timer_handler(); QThread::msleep(20); }
+    }
+    navCheck("alarme resolvido devolve o visto verde",
+             QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_READY));
+
     loadExamListScreen();              navExpect("inicial > exames", "exames");
     guiBack();                         navExpect("exames > voltar", "inicial");
 
@@ -900,6 +1023,19 @@ static void runNavTest()
     alarmsTick(100);
     navCheck("voltando a medir, o mesmo limite volta a disparar",
              alarmsHighest() != ALARM_PRIO_NONE);
+
+    /* --- alarmsHighestTech() ignora o fisiologico ---
+     *
+     * Testado AQUI, medindo, e nao pela tela inicial: no cartao a substituicao
+     * por alarmsHighest() nao e observavel hoje, porque a guarda de
+     * measuringPatient() ja suprime fisiologico no ramo em repouso e as duas
+     * devolvem o mesmo. Medindo elas divergem, e e onde o contrato do acessor
+     * pode ser fixado.
+     *
+     * Ainda medindo, com o minimo de VO2 violado do bloco acima. */
+    navCheck("alarmsHighest ve o fisiologico", alarmsHighest() != ALARM_PRIO_NONE);
+    navCheck("alarmsHighestTech ignora o fisiologico",
+             alarmsHighestTech() == ALARM_PRIO_NONE);
 
     /* Tecnico nao depende de exame: sensor mudo e sensor mudo em repouso. */
     examFlowAbort();
@@ -2416,6 +2552,12 @@ void LvglSimulator::showTourScreen(int idx)
      * estava duplicado aqui no simulador, justamente porque o firmware nao
      * tinha navegacao central — agora tem. */
     guiShowPage(NULL);
+
+    /* Sensor de volta antes de cada tela: quem precisa dele mudo cala de novo
+     * no proprio loader. Sem isto, a primeira captura com alarme deixaria o
+     * enlace caido para todas as seguintes. */
+    simSensorsSetMute(false);
+
     s_tour[idx].load();
     lv_obj_invalidate(lv_screen_active());
 }

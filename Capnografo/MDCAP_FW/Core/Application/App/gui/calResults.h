@@ -33,6 +33,12 @@ lv_obj_t * calResultsEndPlus(void);
 lv_obj_t * calResultsReeLabel(void);
 lv_obj_t * calResultsWindowLabel(void);
 
+/** Rotulo do botao ("Melhores N min") e a linha de qualidade, que tambem traz
+ *  o aviso de exame curto demais. Expostos porque o NUMERO nos dois passou a
+ *  vir do ajuste, e ler o texto e o que prova que ele acompanha. */
+lv_obj_t * calResultsBestLabel(void);
+lv_obj_t * calResultsQualityLabel(void);
+
 #ifdef __cplusplus
 }
 #endif

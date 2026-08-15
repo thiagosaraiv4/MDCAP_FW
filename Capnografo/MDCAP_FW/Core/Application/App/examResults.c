@@ -161,7 +161,8 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
         /* Exame que nao esta aberto na tela sai com os melhores 5 minutos, que
          * e o mesmo padrao com que a tela o abriria. Curto demais para isso,
          * sai com o intervalo inteiro. */
-        if(!examResultsBestWindow(5)) examResultsSetWindow(0, nSamples - 1);
+        if(!examResultsBestWindow(examResultsWindowMinutes()))
+            examResultsSetWindow(0, nSamples - 1);
     }
 
     const examAverage_t * m = examResultsAverage();
@@ -183,6 +184,15 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
         examResultsSetWindow(antesStart, antesEnd);
 
     return ok;
+}
+
+uint32_t examResultsWindowMinutes(void)
+{
+    uint32_t m = mdcap.settings.general.averageIntervalMin;
+    /* As opcoes do dropdown. Valor fora delas so chega aqui por modelo nao
+     * inicializado; 5 e o padrao de fabrica e o que o aparelho fazia antes. */
+    if(m != 1u && m != 5u && m != 10u) m = 5u;
+    return m;
 }
 
 bool examResultsBestWindow(uint32_t minutes)

@@ -75,6 +75,22 @@ const examAverage_t * examResultsAverage(void);
  */
 bool examResultsBestWindow(uint32_t minutes);
 
+/**
+ * Janela de media escolhida nos Ajustes, em minutos.
+ *
+ * Fonte unica para as tres chamadas de examResultsBestWindow() e para os
+ * rotulos que exibem o numero. Antes de 14/08/2026 as tres passavam 5 fixo e
+ * o ajuste "Intervalo de media" (1, 5 ou 10 min) nao chegava a lugar nenhum.
+ *
+ * NAO e congelada por exame, ao contrario do intervalo de amostra. Aquele e
+ * propriedade da GRAVACAO — vai no cabecalho do arquivo e um exame antigo
+ * mantem o seu. Este e um recorte de VISUALIZACAO sobre um exame ja gravado:
+ * mudar o ajuste e reabrir deve recalcular, e nada precisa ser gravado.
+ *
+ * @return 1, 5 ou 10. Cai em 5 se o modelo trouxer valor fora das opcoes.
+ */
+uint32_t examResultsWindowMinutes(void);
+
 /** Intervalo entre amostras do exame carregado, em segundos. */
 uint32_t examResultsIntervalSec(void);
 

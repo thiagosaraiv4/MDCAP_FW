@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 14/08/2026 (1ª emissão 09/08/2026) |
+| **Data** | 15/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -359,6 +359,7 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | 14/08 | `time(NULL)` **removido do projeto**; epoch passa pelo RTC | FW04 | 5 escritas e 5 leituras convertidas |
 | 14/08 | Cartão da tela inicial deixa de afirmar aptidão não conferida | SW06 | graduado por prioridade de alarme |
 | 14/08 | Dois bytes NUL crus no simulador (busca falhava calada) | — | ferramenta |
+| **15/08** | **"Intervalo de média" (1/5/10 min) passa a valer** — era ignorado e a média é o número que vira prescrição | FW07 | rótulo e janela seguem o ajuste |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -394,7 +395,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**341 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
+**348 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
 retorno, máquina de estados do exame, motor de alarmes, sequência sonora,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, cadência
 das séries de tendência, ajuste do relógio, cobertura de idioma, valores de
@@ -420,11 +421,11 @@ binário em silêncio.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | **14/08/2026** |
+| Instrumento | 10/08/2026 | **14-15/08/2026** |
 |---|---|---|
 | Captura de telas | 23/23, código 0 | **25/25, código 0** |
 | Captura em pt, en e es | — | **25/25 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | **341/341, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | **348/348, código 0** |
 | Checagem ARM | sem erros; 2 avisos anteriores | sem erros; os mesmos 2 avisos |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -760,7 +761,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **341
+de calendário, persistência de configuração e desenho das telas — **348
 verificações automáticas e 25 capturas em três idiomas**, todas passando. Eram
 286 e 23 na 1ª emissão; o que foi feito entre uma e outra está na seção 3.3.
 

@@ -179,8 +179,23 @@ static void refreshValues(void)
     }
 }
 
+/** Rotulo do botao de melhor janela: "Melhores N min", N vindo dos Ajustes.
+ *
+ * Fica em funcao propria porque tem DOIS gatilhos: a troca de idioma, como
+ * qualquer rotulo, e a entrada na tela — o operador pode ter mudado o ajuste
+ * entre um exame e outro. Escrito so na retraducao, ele ficava dizendo 5
+ * depois de o ajuste virar 10, que e a mesma mentira que a legenda da
+ * tendencia contava antes de passar a ser calculada. */
+static void refreshBestLabel(void)
+{
+    lv_label_set_text_fmt(lb_best, "%s %u %s", TXT(STR_BEST_WINDOW),
+                          (unsigned)examResultsWindowMinutes(),
+                          TXT(STR_MIN_SHORT));
+}
+
 static void refreshAll(void)
 {
+    refreshBestLabel();
     refreshChart();
     refreshValues();
 }
@@ -212,11 +227,14 @@ static void windowEvent(lv_event_t * e)
 static void bestEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    /* Cinco minutos: o mesmo criterio de estado estacionario do resto do
-     * aparelho. Exame mais curto que isso nao tem "melhores 5 minutos", e o
-     * rotulo diz — em vez de devolver um trecho menor com o nome errado. */
-    if(!examResultsBestWindow(5)) {
-        lv_label_set_text(lb_quality, TXT(STR_EXAM_TOO_SHORT));
+    /* A janela vem dos Ajustes. Exame mais curto que ela nao tem "melhores N
+     * minutos", e o rotulo diz COM O NUMERO ESCOLHIDO — em vez de devolver um
+     * trecho menor com o nome errado, ou de acusar 5 quando o operador pediu
+     * 10. */
+    uint32_t win = examResultsWindowMinutes();
+    if(!examResultsBestWindow(win)) {
+        lv_label_set_text_fmt(lb_quality, "%s %u %s", TXT(STR_EXAM_TOO_SHORT),
+                              (unsigned)win, TXT(STR_MIN_SHORT));
         lv_obj_set_style_text_color(lb_quality, COL_WARN, 0);
         return;
     }
@@ -389,7 +407,7 @@ void calResultsTranslateWidgets(void)
 {
     lv_label_set_text(lb_title,  TXT(STR_RESULT_TITLE));
     lv_label_set_text(lb_back,   TXT(STR_BACK));
-    lv_label_set_text(lb_best,   TXT(STR_BEST_5MIN));
+    refreshBestLabel();
     lv_label_set_text(lb_export, TXT(STR_GO_TO_EXAMS));
     lv_label_set_text(lb_sCap,   TXT(STR_WINDOW_START));
     lv_label_set_text(lb_eCap,   TXT(STR_WINDOW_END));
@@ -405,11 +423,12 @@ void calResultsTranslateWidgets(void)
 void loadCalResultsScreenFor(uint32_t id)
 {
     if(examResultsLoad(id)) {
-        /* Abre ja nos melhores 5 minutos. E o que o operador quer em quase todo
-         * exame, e deixar a janela no exame inteiro faria a media incluir o
-         * periodo em que o paciente ainda se acomodava. Exame curto demais fica
-         * com o intervalo inteiro, que e o unico que existe. */
-        if(!examResultsBestWindow(5))
+        /* Abre ja nos melhores N minutos, N vindo dos Ajustes. E o que o
+         * operador quer em quase todo exame, e deixar a janela no exame inteiro
+         * faria a media incluir o periodo em que o paciente ainda se acomodava.
+         * Exame curto demais fica com o intervalo inteiro, que e o unico que
+         * existe. */
+        if(!examResultsBestWindow(examResultsWindowMinutes()))
             examResultsSetWindow(0, examResultsSampleCount() - 1);
         refreshAll();
     }
@@ -431,4 +450,7 @@ lv_obj_t * calResultsStartPlus(void)   { return bt_sPlus; }
 lv_obj_t * calResultsEndMinus(void)    { return bt_eMinus; }
 lv_obj_t * calResultsEndPlus(void)     { return bt_ePlus; }
 lv_obj_t * calResultsReeLabel(void)    { return cellVal[0]; }
+lv_obj_t * calResultsBestLabel(void)    { return lb_best; }
+lv_obj_t * calResultsQualityLabel(void) { return lb_quality; }
+
 lv_obj_t * calResultsWindowLabel(void) { return lb_window; }

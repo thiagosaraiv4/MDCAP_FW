@@ -10,10 +10,10 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **332/332**, código 0 |
-| `MDCAP_SHOTS` | **23/23** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 23/23 em **pt, en e es**, código 0 |
-| `./check-arm.sh` | sem erros (2 avisos antigos) — última execução em 10/08 |
+| `MDCAP_NAVTEST` | **348/348**, código 0 |
+| `MDCAP_SHOTS` | **25/25** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
+| `./check-arm.sh` | sem erros (2 avisos antigos) — reexecutado em 15/08 |
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
 | **Persistência dos ajustes** | **passou** — ajustados, processo fechado, reabertos e conferidos; bloco corrompido à mão foi recusado |
@@ -138,7 +138,7 @@ aberto.
 | 1 | ✅ **Epoch do firmware** (seção 6-quater) | **fechado em 14/08.** Passo 5 feito; passos 3 e 4 **cancelados** — ver o porquê abaixo | — |
 | 2 | ✅ **Cartão da tela inicial** | **fechado em 14/08**, graduado por prioridade | — |
 | 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
-| 4 | **`averageIntervalMin`** | segundo ajuste que talvez não chegue a lugar nenhum | nunca investigado |
+| 4 | ✅ **`averageIntervalMin`** | **fechado em 15/08** — era o mesmo defeito do intervalo de amostra | — |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
 
@@ -660,6 +660,73 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### 15/08: o segundo ajuste morto era o que vira prescrição
+
+O `averageIntervalMin` — dropdown de **1, 5 ou 10 min** em "Intervalo de média"
+— era gravado, era persistido desde 14/08, e **ninguém lia**. As três chamadas
+de `examResultsBestWindow()` passavam `5` fixo.
+
+Mesmo defeito do intervalo de amostra, num lugar pior: a média dos melhores N
+minutos é **o número que vira prescrição**. O operador escolhia 10 e o aparelho
+calculava 5, sem mentir em lugar nenhum — a tela dizia "Melhores 5 minutos" e o
+CSV registrava a faixa real. Só a escolha era ignorada, em silêncio.
+
+**O mecanismo já era genérico:** `examResultsBestWindow(uint32_t minutes)`
+sempre recebeu a janela por parâmetro. Faltava ligar o ajuste nele — três
+chamadas e uma fonte única, `examResultsWindowMinutes()`.
+
+#### A diferença para o intervalo de amostra, que decide o desenho
+
+| | Intervalo de amostra | Intervalo de média |
+|---|---|---|
+| O que é | propriedade da **gravação** | recorte de **visualização** |
+| Vai para o arquivo | sim, no cabeçalho | **não** |
+| Congela ao iniciar | sim | **não** — mudar e reabrir recalcula |
+
+Por isso aqui não houve versão de formato nem nada a congelar: é uma vista
+sobre dado já gravado.
+
+#### O número saiu das strings
+
+`STR_BEST_5MIN` = "Melhores 5 minutos" e `STR_EXAM_TOO_SHORT` = "Exame curto
+demais para 5 minutos" tinham o **5 embutido no texto, nos três idiomas** —
+exatamente o que a legenda da tendência fazia antes de virar conta.
+
+Agora o número é concatenado por quem desenha, com `STR_MIN_SHORT`. O
+especificador de formato fica no **código e não na tabela**: `%u` errado numa
+tradução seria falha em tempo de execução, e tradutor não quebra o que não vê.
+
+`STR_BEST_5MIN` virou `STR_BEST_WINDOW` de propósito — assim o compilador
+aponta qualquer lugar que tenha ficado com o 5 embutido.
+
+> **Um defeito meu, achado pelo próprio caso de teste:** escrevi o rótulo do
+> botão só na retradução, então ele continuava dizendo 5 depois de o ajuste
+> virar 10. O caso "o rótulo do botão diz 1" falhou na primeira rodada. Virou
+> `refreshBestLabel()`, com dois gatilhos — troca de idioma e entrada na tela.
+
+#### E um caso instável, que é pior que caso ausente
+
+"alarme surgido com a tela aberta atualiza o cartão" falhou uma vez, com a
+máquina compilando em paralelo: o teto de espera era 3 s para um temporizador
+de 500 ms. Subiu para 8 s. O laço sai assim que a condição vale, então a folga
+não custa tempo quando está tudo bem — e caso que falha por carga ensina a
+repetir a rodada em vez de olhar.
+
+#### Verificado
+
+Sete casos novos, 341 → **348**, cobrindo a cadeia inteira: o ajuste, a janela
+escolhida, o rótulo do botão, o aviso de exame curto com o número pedido, e
+valor fora das opções caindo no padrão. A mutação — voltar a ignorar o ajuste —
+derruba **cinco** de uma vez.
+
+Pela tela: ajuste em 1 min, exame de 6 min aberto pela lista, botão dizendo
+**"Melhores 1 min"** e janela de **6 amostras** (00:00–00:50). A 5 min, 30.
+
+> **Nota de método:** a tabela do topo estava em 332 porque uma atualização
+> minha falhou dentro de um bloco e eu não reconferi a saída. Número de
+> verificação que ninguém confere é a mesma armadilha do `grep -c` que mentiu
+> em 14/08. Conferido agora contra a execução real.
 
 ### O cartão da tela inicial parou de afirmar aptidão que ninguém conferiu
 

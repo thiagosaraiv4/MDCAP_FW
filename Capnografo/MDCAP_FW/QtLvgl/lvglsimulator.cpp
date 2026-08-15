@@ -708,11 +708,17 @@ static void runNavTest()
     /* Espera de verdade, e nao rajada de lv_timer_handler(): o tick do
      * simulador vem de QElapsedTimer, entao lv_tick_inc() nao move nada e
      * quarenta chamadas seguidas levam microssegundos. Mesmo motivo, e mesma
-     * armadilha, do teste da calibracao mais abaixo. */
+     * armadilha, do teste da calibracao mais abaixo.
+     *
+     * O teto e 8 s para um temporizador de 500 ms — folga de 16x de proposito.
+     * Com 3 s este caso falhou uma vez com a maquina compilando em paralelo, e
+     * caso instavel e pior que caso ausente: ensina a repetir a rodada em vez
+     * de olhar. O laco sai assim que a condicao vale, entao a folga nao custa
+     * tempo nenhum quando esta tudo bem. */
     {
         QElapsedTimer w; w.start();
         while(QString(lv_label_get_text(calHomeStateLabel())) != TXT(STR_NOT_READY)
-              && w.elapsed() < 3000) { lv_timer_handler(); QThread::msleep(20); }
+              && w.elapsed() < 8000) { lv_timer_handler(); QThread::msleep(20); }
     }
     navCheck("alarme surgido com a tela aberta atualiza o cartao",
              QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_NOT_READY));
@@ -722,7 +728,7 @@ static void runNavTest()
     {
         QElapsedTimer w; w.start();
         while(QString(lv_label_get_text(calHomeStateLabel())) != TXT(STR_READY)
-              && w.elapsed() < 3000) { lv_timer_handler(); QThread::msleep(20); }
+              && w.elapsed() < 8000) { lv_timer_handler(); QThread::msleep(20); }
     }
     navCheck("alarme resolvido devolve o visto verde",
              QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_READY));
@@ -1916,6 +1922,49 @@ static void runNavTest()
                      QString(lv_label_get_text(calResultsWindowLabel()))
                          .contains("30"));
             LV_UNUSED(ree1);
+        }
+
+        /* --- o ajuste "Intervalo de media" chega ao resultado ---
+         *
+         * Ate 14/08/2026 as tres chamadas passavam 5 fixo e o dropdown de 1, 5
+         * ou 10 min nao chegava a lugar nenhum. O numero afetado e a media que
+         * vira prescricao, entao a cadeia e conferida inteira: o ajuste, a
+         * janela escolhida, o rotulo do botao e o aviso de exame curto.
+         *
+         * Este exame tem 40 amostras a 10 s = 6:40. */
+        {
+            mdcap.settings.general.averageIntervalMin = 1;
+            navCheck("janela de media segue o ajuste (1 min)",
+                     examResultsWindowMinutes() == 1);
+            loadCalResultsScreenFor(id);
+            navCheck("a 1 min a janela tem 6 amostras",
+                     examResultsWindowEnd() - examResultsWindowStart() + 1 == 6);
+            navCheck("e o rotulo do botao diz 1",
+                     QString(lv_label_get_text(calResultsBestLabel())).contains("1"));
+
+            mdcap.settings.general.averageIntervalMin = 5;
+            loadCalResultsScreenFor(id);
+            navCheck("a 5 min a janela volta a 30 amostras",
+                     examResultsWindowEnd() - examResultsWindowStart() + 1 == 30);
+
+            /* 10 min > 6:40 de exame: nao ha "melhores 10 minutos" nele. O
+             * botao tem de avisar COM O NUMERO PEDIDO — acusar 5 quando o
+             * operador escolheu 10 seria trocar um erro por outro. */
+            mdcap.settings.general.averageIntervalMin = 10;
+            navCheck("exame curto demais para a janela pedida",
+                     !examResultsBestWindow(examResultsWindowMinutes()));
+            loadCalResultsScreenFor(id);
+            lv_obj_send_event(calResultsBestButton(), LV_EVENT_CLICKED, NULL);
+            navCheck("o aviso de exame curto traz o numero escolhido",
+                     QString(lv_label_get_text(calResultsQualityLabel())).contains("10"));
+
+            /* Valor fora das opcoes cai no padrao, e nao propaga lixo para a
+             * conta que vira prescricao. */
+            mdcap.settings.general.averageIntervalMin = 7;
+            navCheck("valor fora das opcoes cai em 5",
+                     examResultsWindowMinutes() == 5);
+
+            resetSettings();
         }
 
         /* --- o numero escolhido tem de SAIR do aparelho ---

@@ -501,8 +501,14 @@ static const strLang_t str[STR_COUNT] = {
     [STR_EXAMS_SHORT] = {"exames", "exams", "examenes"},
     [STR_RESULT_TITLE] = {"Resultado do exame", "Exam result",
                           "Resultado del examen"},
-    [STR_BEST_5MIN] = {"Melhores 5 minutos", "Best 5 minutes",
-                       "Mejores 5 minutos"},
+    /* Sem o numero: ele vem do ajuste "Intervalo de media" e e concatenado por
+     * quem desenha, com STR_MIN_SHORT. O especificador de formato fica no
+     * CODIGO e nao na tabela — tradutor nao tem como quebrar o que nao ve, e
+     * "%u" errado numa traducao seria falha em tempo de execucao.
+     *
+     * O nome mudou de STR_BEST_5MIN para STR_BEST_WINDOW de proposito: assim o
+     * compilador aponta qualquer lugar que tenha ficado com o 5 embutido. */
+    [STR_BEST_WINDOW] = {"Melhores", "Best", "Mejores"},
     [STR_WINDOW_START] = {"Inicio", "Start", "Inicio"},
     [STR_WINDOW_END]   = {"Fim", "End", "Fin"},
     [STR_SAMPLES]      = {"amostras", "samples", "muestras"},
@@ -511,9 +517,9 @@ static const strLang_t str[STR_COUNT] = {
     [STR_SUSPECT_SAMPLES] = {"suspeitas", "suspect", "sospechosas"},
     [STR_STEADY_YES] = {"estavel", "steady", "estable"},
     [STR_STEADY_NO]  = {"instavel", "unsteady", "inestable"},
-    [STR_EXAM_TOO_SHORT] = {"Exame curto demais para 5 minutos",
-                            "Exam too short for 5 minutes",
-                            "Examen demasiado corto para 5 minutos"},
+    [STR_EXAM_TOO_SHORT] = {"Exame curto demais para",
+                            "Exam too short for",
+                            "Examen demasiado corto para"},
     [STR_GO_TO_EXAMS] = {"Ir para exames", "Go to exams", "Ir a examenes"},
     [STR_OPEN] = {"Abrir", "Open", "Abrir"},
     [STR_LICENSES] = {"Licencas de codigo aberto", "Open source licenses",

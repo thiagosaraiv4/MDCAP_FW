@@ -296,8 +296,10 @@ static void refresh(lv_timer_t * t)
     else {
         struct tm tmv;
         appLocalTimeFromEpoch(cal, &tmv);
-        lv_label_set_text_fmt(lb_calib, "%02d/%02d %02d:%02d  %s",
-                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_hour, tmv.tm_min,
+        char hora[16];
+        appFormatClock(&tmv, hora, sizeof(hora), false);
+        lv_label_set_text_fmt(lb_calib, "%02d/%02d %s  %s",
+                              tmv.tm_mday, tmv.tm_mon + 1, hora,
                               calibrationLastPassed() ? TXT(STR_CAL_OK) : TXT(STR_CAL_FAIL));
         lv_obj_set_style_text_color(lb_calib,
                                     calibrationLastPassed() ? COL_OK : COL_ALARM, 0);

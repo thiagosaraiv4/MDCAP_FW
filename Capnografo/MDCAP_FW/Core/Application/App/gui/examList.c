@@ -556,9 +556,11 @@ static void fillPage(void)
         uint32_t     durValue = (seconds < 60u) ? seconds : seconds / 60u;
         const char * durUnit  = TXT((seconds < 60u) ? STR_SEC_SHORT : STR_MIN_SHORT);
 
-        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %02d:%02d   %s   %s   %u %s",
+        char hora[16];
+        appFormatClock(&tmv, hora, sizeof(hora), false);
+        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %s   %s   %s   %u %s",
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
-                              tmv.tm_hour, tmv.tm_min,
+                              hora,
                               rows[i].patientName[0] ? rows[i].patientName
                                                      : TXT(STR_UNIDENTIFIED),
                               TXT(rows[i].testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),

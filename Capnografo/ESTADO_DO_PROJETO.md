@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **348/348**, código 0 |
+| `MDCAP_NAVTEST` | **357/357**, código 0 |
 | `MDCAP_SHOTS` | **25/25** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos) — reexecutado em 15/08 |
@@ -660,6 +660,64 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### 15/08: o terceiro ajuste morto, e a família fecha
+
+`hourFormat` era o último. O dropdown "Formato de hora" oferecia **12 h / 24 h**,
+gravava, persistia desde 14/08 — e os quatro lugares que mostram hora de
+relógio escreviam `%H` fixo.
+
+**Varredura feita antes de consertar**, para não achar um por vez: dos sete
+ajustes de `settings.general`, `idiom`, `dateFormat`, `volume`, `backLigth`,
+`sampleIntervalS` e `averageIntervalMin` têm leitores reais. **Não há um
+quarto.**
+
+#### Dois defeitos, não um
+
+**O ajuste não chegava ao relógio.** Resolvido com `appFormatClock()`, fonte
+única dos quatro pontos — barra de status, lista de exames, tela de serviço e
+fatores de calibração. Deixar um deles em 24 h enquanto os outros mudassem
+seria pior que a falha original.
+
+**E a tela abria discordando do modelo.** `generalTranslateWidgets()` preservava
+a seleção *do widget*, nunca a do modelo. Com `HH_24` de padrão (índice 1), a
+tela de ajustes gerais dizia **"12 horas"** desde o arranque, com o aparelho em
+24 h. `syncDropdownsToModel()` corrige os três dropdowns, na abertura **e** na
+retradução: a retradução cobre a troca de idioma, a abertura cobre o modelo ter
+mudado por fora — carga da persistência, restauração de fábrica.
+
+> Este segundo defeito **nasceu inofensivo e ficou sério em 14/08**: enquanto
+> nada persistia, só o `hourFormat` discordava. Desde que os ajustes voltam do
+> disco, qualquer um dos três pode vir diferente de zero.
+
+#### `%p` não entra
+
+O `strftime` do newlib depende de locale para `%p`, e o firmware linka com
+`"C"`: a hora sairia **"5:19" sem AM nem PM**, que é pior que 24 h porque é
+ambíguo. O sufixo é montado à mão.
+
+Meia-noite e meio-dia são os dois casos que `h % 12` erra sem tratar o zero —
+viram **12 AM** e **12 PM**, e têm caso próprio.
+
+> **Reintroduzi o byte NUL cru.** Escrevendo `' '` por heredoc, a barra foi
+> comida e o `app.cpp` ficou com um NUL literal — o mesmo defeito que a outra
+> sessão consertou ontem. Quem pegou foi o `check-arm.sh`, que passou de 2 para
+> **3 arquivos com aviso**: "null character(s) preserved in literal". Sem
+> conferir aquele número eu teria commitado. Corrigido e varrido: nenhum fonte
+> tem NUL.
+>
+> A varredura foi por bytes em Python, e não por `grep`: `$' '` no bash vira
+> string **vazia** e casa com tudo — listou a árvore inteira como se todo
+> arquivo tivesse NUL.
+
+#### Verificado
+
+Nove casos novos, 348 → **357**: os dois formatos, meia-noite, meio-dia, 23 h,
+11 h, com e sem segundos, e o dropdown refletindo o modelo nos dois sentidos.
+A mutação — ignorar o ajuste — derruba **cinco**.
+
+Pela tela: 24 h abre dizendo "24 horas"; escolhendo 12 h, a barra passa de
+"18:18:58" para **"6:19:13 PM"** e a lista de exames para **"6:16 PM"**.
 
 ### 15/08: o segundo ajuste morto era o que vira prescrição
 

@@ -100,12 +100,15 @@ void appTask(lv_timer_t * timer)
     LV_UNUSED(timer);
     static struct tm localTime;
 
-    char timeStr[32] = {0};
+    char timeStr[48] = {0};
+    /* So a DATA aqui: a hora passou a sair do appFormatClock(), que conhece o
+     * ajuste de 12/24 h. Deixar %H:%M:%S nestes formatos era o que fazia a
+     * escolha do operador nao chegar ao relogio. */
     const char * dateFormat[] =
         {
-            "  %d-%m-%Y  %H:%M:%S",
-            "  %Y-%m-%d  %H:%M:%S",
-            "  %Y-%d-%m  %H:%M:%S",
+            "  %d-%m-%Y  ",
+            "  %Y-%m-%d  ",
+            "  %Y-%d-%m  ",
         };
 
     //mdcap.time++;
@@ -113,7 +116,9 @@ void appTask(lv_timer_t * timer)
     localTime = rtc.get_time();
 
     sprintf(timeStr, "%s ", ICON_CLOCK);
-    strftime(&timeStr[2], 28, dateFormat[mdcap.settings.general.dateFormat],&localTime);  //localtime(&mdcap.time));
+    size_t dlen = strftime(&timeStr[2], sizeof(timeStr) - 2,
+                           dateFormat[mdcap.settings.general.dateFormat], &localTime);
+    appFormatClock(&localTime, &timeStr[2 + dlen], sizeof(timeStr) - 2 - dlen, true);
     lv_label_set_text(ic_dateTime, timeStr);
 
     /* Quem esta sendo medido, e em que pe esta.
@@ -348,6 +353,29 @@ bool appLocalTimeFromEpoch(uint32_t epoch, struct tm * out)
 
     civilFromEpoch((uint32_t)local, out);
     return true;
+}
+
+void appFormatClock(const struct tm * t, char * out, uint32_t n, bool withSeconds)
+{
+    if(!out || n == 0) return;
+    if(!t) { out[0] = '\0'; return; }
+
+    int h = t->tm_hour;
+
+    if(mdcap.settings.general.hourFormat == HH_24) {
+        if(withSeconds) snprintf(out, n, "%02d:%02d:%02d", h, t->tm_min, t->tm_sec);
+        else            snprintf(out, n, "%02d:%02d", h, t->tm_min);
+        return;
+    }
+
+    /* 12 h. Meia-noite e "12 AM" e meio-dia e "12 PM" — o resto do zero a onze
+     * mapeia direto. Sem zero a esquerda na hora, que e a convencao do formato. */
+    const char * suffix = (h < 12) ? "AM" : "PM";
+    int h12 = h % 12;
+    if(h12 == 0) h12 = 12;
+
+    if(withSeconds) snprintf(out, n, "%d:%02d:%02d %s", h12, t->tm_min, t->tm_sec, suffix);
+    else            snprintf(out, n, "%d:%02d %s", h12, t->tm_min, suffix);
 }
 
 uint32_t appNowEpoch(void)

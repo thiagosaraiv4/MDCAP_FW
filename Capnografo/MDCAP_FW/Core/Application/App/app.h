@@ -486,6 +486,25 @@ bool appSetUtcOffsetMin(int16_t minutes);
  */
 bool appLocalTimeFromEpoch(uint32_t epoch, struct tm * out);
 
+/**
+ * Hora do dia no formato escolhido nos Ajustes: "17:19" ou "5:19 PM".
+ *
+ * Fonte unica dos quatro lugares que exibem hora de relogio — barra de status,
+ * lista de exames, tela de servico e fatores de calibracao. Antes de
+ * 15/08/2026 os quatro escreviam 24 h fixo e o ajuste "Formato de hora" nao
+ * chegava a lugar nenhum.
+ *
+ * NAO usa %p do strftime: no newlib ele depende de locale e sai vazio com o
+ * "C" que o firmware linka — a hora apareceria como "5:19" sem AM nem PM, que
+ * e pior que 24 h porque e ambiguo. O sufixo e montado aqui.
+ *
+ * NAO serve para duracao. "00:50" de janela de media e "1h 20m" de tempo
+ * ligado nao sao hora do dia e nunca levam AM/PM.
+ *
+ * @param withSeconds inclui os segundos. So a barra de status os mostra.
+ */
+void appFormatClock(const struct tm * t, char * out, uint32_t n, bool withSeconds);
+
 void displayInit();
 
 void initPowerManager();

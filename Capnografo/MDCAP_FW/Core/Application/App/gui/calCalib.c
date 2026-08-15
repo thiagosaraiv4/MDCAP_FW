@@ -163,9 +163,11 @@ static void refreshHeader(void)
     else {
         struct tm tmv;
         appLocalTimeFromEpoch(ep, &tmv);
-        lv_snprintf(buf, sizeof(buf), "%s: %02d/%02d/%04d %02d:%02d",
+        char hora[16];
+        appFormatClock(&tmv, hora, sizeof(hora), false);
+        lv_snprintf(buf, sizeof(buf), "%s: %02d/%02d/%04d %s",
                     TXT(STR_CAL_LAST), tmv.tm_mday, tmv.tm_mon + 1,
-                    tmv.tm_year + 1900, tmv.tm_hour, tmv.tm_min);
+                    tmv.tm_year + 1900, hora);
         lv_label_set_text(lb_last, buf);
         lv_obj_set_style_text_color(lb_last, COL_TEXT_SEC, 0);
     }

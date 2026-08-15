@@ -562,6 +562,63 @@ static void runCivilTimeTests()
     navCheck(qPrintable(QString("appNowEpoch da o mesmo UTC que a libc (dif %1 s)").arg(dif)),
              dif <= 2);
 
+    /* --- formato de hora: 12 h e 24 h ---
+     *
+     * Ate 15/08/2026 o dropdown "Formato de hora" gravava e ninguem lia: os
+     * quatro lugares que mostram hora de relogio escreviam %H fixo. E a tela
+     * de ajustes gerais abria dizendo "12 horas" com o modelo em HH_24, porque
+     * a selecao vinha do widget e nao do modelo.
+     *
+     * Meia-noite e meio-dia sao os dois casos que a conversao erra quando
+     * alguem escreve h % 12 sem tratar o zero. */
+    {
+        struct tm t = {};
+        char buf[24];
+
+        t.tm_hour = 13; t.tm_min = 5; t.tm_sec = 9;
+
+        mdcap.settings.general.hourFormat = HH_24;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("24 h escreve 13:05", QString(buf) == "13:05");
+        appFormatClock(&t, buf, sizeof(buf), true);
+        navCheck("24 h com segundos escreve 13:05:09", QString(buf) == "13:05:09");
+
+        mdcap.settings.general.hourFormat = HH_12;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("12 h escreve 1:05 PM", QString(buf) == "1:05 PM");
+
+        t.tm_hour = 0;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("meia-noite e 12:05 AM, nao 0:05", QString(buf) == "12:05 AM");
+
+        t.tm_hour = 12;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("meio-dia e 12:05 PM, nao 0:05 PM", QString(buf) == "12:05 PM");
+
+        t.tm_hour = 23;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("23 h vira 11:05 PM", QString(buf) == "11:05 PM");
+
+        t.tm_hour = 11;
+        appFormatClock(&t, buf, sizeof(buf), false);
+        navCheck("11 h continua 11:05 AM", QString(buf) == "11:05 AM");
+
+        /* A tela de ajustes gerais tem de refletir o MODELO, e nao abrir no
+         * indice zero. Foi assim que ela dizia "12 horas" com o aparelho em
+         * 24 h desde o arranque. */
+        mdcap.settings.general.hourFormat = HH_24;
+        loadGeneralScreen();
+        navCheck("o dropdown de hora reflete o modelo (24 h)",
+                 lv_dropdown_get_selected(generalHourFormatDropdown()) == HH_24);
+
+        mdcap.settings.general.hourFormat = HH_12;
+        loadGeneralScreen();
+        navCheck("e acompanha quando o modelo muda (12 h)",
+                 lv_dropdown_get_selected(generalHourFormatDropdown()) == HH_12);
+
+        resetSettings();
+    }
+
     /* --- appLocalTimeFromEpoch: o par de volta ---
      *
      * O caso que decide a compatibilidade dos exames JA GRAVADOS. Eles foram

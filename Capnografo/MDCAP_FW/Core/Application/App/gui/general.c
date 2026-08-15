@@ -437,11 +437,28 @@ static void syncRollersToClock(void)
 lv_obj_t * generalRollerHour(void)  { return rl_hour; }
 lv_obj_t * generalRollerMonth(void) { return rl_month; }
 lv_obj_t * generalRollerYear(void)  { return rl_year; }
+lv_obj_t * generalHourFormatDropdown(void) { return cb_HourFormat; }
+
 lv_obj_t * generalTitleLabel(void)  { return lb_title; }
+
+/** Poe os tres dropdowns no que o MODELO diz.
+ *
+ * Chamado ao abrir a tela E na retraducao. Nao basta um dos dois: a
+ * retraducao cobre a troca de idioma, e a abertura cobre o modelo ter mudado
+ * por fora — carga da persistencia no arranque, restauracao de fabrica na tela
+ * de servico. Foi por faltar isto que a tela abria em "12 horas" com o
+ * aparelho em 24 h. */
+static void syncDropdownsToModel(void)
+{
+    lv_dropdown_set_selected(cb_idiom,      (uint32_t)mdcap.settings.general.idiom);
+    lv_dropdown_set_selected(cb_HourFormat, (uint32_t)mdcap.settings.general.hourFormat);
+    lv_dropdown_set_selected(cb_dateFormat, (uint32_t)mdcap.settings.general.dateFormat);
+}
 
 void loadGeneralScreen()
 {
     syncRollersToClock();
+    syncDropdownsToModel();
 
     /**< Set the input device group to the general settings screen. */
     lv_indev_set_group(indev_keypad, generalPageGroup);
@@ -461,16 +478,22 @@ void loadGeneralScreen()
 void generalTranslateWidgets(void)
 {
     lv_label_set_text(lb_title, TXT(STR_GEN_TITLE)); // Update title label text
+    /* Do MODELO, e nao da selecao que o widget ja tinha.
+     *
+     * Preservar a selecao do widget resolvia so metade: ela sobrevive a troca
+     * das opcoes, mas nasce em ZERO. Com HH_24 de padrao (indice 1), a tela
+     * abria dizendo "12 horas" enquanto o modelo dizia 24 — e desde que os
+     * ajustes passaram a persistir, qualquer um dos tres pode voltar do disco
+     * diferente de zero. Ler o modelo faz os dois concordarem sempre. */
     {
-        uint32_t idSel = lv_dropdown_get_selected(cb_idiom);
         lv_dropdown_set_options(cb_idiom, TXT(STR_GEN_LANG_OPTS));
-        lv_dropdown_set_selected(cb_idiom, idSel);
+        lv_dropdown_set_selected(cb_idiom, (uint32_t)mdcap.settings.general.idiom);
     }
     lv_label_set_text(lb_idiom, TXT(STR_GEN_LANG)); // Update language label text
     {
-        uint32_t hfSel = lv_dropdown_get_selected(cb_HourFormat);
         lv_dropdown_set_options(cb_HourFormat, TXT(STR_GEN_HOURFMT_OPTS));
-        lv_dropdown_set_selected(cb_HourFormat, hfSel);
+        lv_dropdown_set_selected(cb_HourFormat,
+                                 (uint32_t)mdcap.settings.general.hourFormat);
     }
     lv_label_set_text(lb_HourFormat, TXT(STR_GEN_HOURFMT)); // Update hour format label text
     {
@@ -478,9 +501,9 @@ void generalTranslateWidgets(void)
          * aqui ela nao e cosmetica — o indice escolhido diz ao app.cpp qual
          * formato de data usar. Perde-la trocaria o formato do relogio por
          * conta propria. */
-        uint32_t dfSel = lv_dropdown_get_selected(cb_dateFormat);
         lv_dropdown_set_options(cb_dateFormat, TXT(STR_GEN_DATEFMT_OPTS));
-        lv_dropdown_set_selected(cb_dateFormat, dfSel);
+        lv_dropdown_set_selected(cb_dateFormat,
+                                 (uint32_t)mdcap.settings.general.dateFormat);
     }
     lv_label_set_text(lb_dateFormat, TXT(STR_GEN_DATEFMT)); // Update date format label text
     lv_label_set_text(lb_hour, TXT(STR_GEN_HOUR)); // Update hour label text

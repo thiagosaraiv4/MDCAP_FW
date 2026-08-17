@@ -86,6 +86,18 @@ static lv_obj_t * makeSlider(lv_obj_t * p, lv_coord_t x, lv_coord_t y)
     /* Knob generoso: 12px de trilho e fino para o dedo, mas o alvo de arraste e
      * o knob, nao o trilho. */
     lv_obj_set_style_pad_all(s, 12, LV_PART_KNOB);
+
+    /* E a FAIXA DE TOQUE cresce ate TOUCH_MIN, sem engordar o trilho.
+     *
+     * O comentario acima resolvia o arraste e deixava passar o toque direto: o
+     * LVGL deixa tocar em qualquer ponto do trilho para saltar o valor, e essa
+     * faixa media 26 px — 5 mm, contra os 8,4 mm que o TOUCH_MIN existe para
+     * garantir. Com luva, metade dos toques cai fora.
+     *
+     * ext_click_area e o mesmo recurso ja usado no sino da barra de status e
+     * nos interruptores dos limites de alarme: aumenta o alvo sem mudar um
+     * pixel do que se ve. */
+    lv_obj_set_ext_click_area(s, (TOUCH_MIN - 12) / 2);
     return s;
 }
 

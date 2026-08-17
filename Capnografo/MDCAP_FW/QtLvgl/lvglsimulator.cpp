@@ -41,6 +41,9 @@
 #include <i18n.h>
 #include <settingsStore.h>
 #include <examFlow.h>
+/* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
+ * e nao um numero repetido aqui. */
+#include <gui/mdiTheme.h>
 #include <examStore.h>
 #include <gui/calCharts.h>
 #include <alarms.h>
@@ -438,6 +441,72 @@ static int sweepTouch(lv_obj_t * node, lv_obj_t * page, const char * screen)
                       "para o que ocupa (%6,%7)-(%8,%9)")
                   .arg(screen).arg(a.x2 - a.x1).arg(a.y2 - a.y1).arg(p.x).arg(p.y)
                   .arg(w.x1).arg(w.y1).arg(w.x2).arg(w.y2);
+    return bad;
+}
+
+/**
+ * Varre uma tela e cobra que todo comando tenha alvo de TOUCH_MIN.
+ *
+ * TOUCH_MIN sao 44 px, que na tela de 7" dao 8,4 mm — a medida esta no
+ * mdiTheme.h com a razao: abaixo disso nao se acerta com luva. Hoje ela e
+ * aplicada a mao em 35 lugares, o que a torna convencao e nao regra; nada
+ * impede o 36o sair com 32 px, e isso nao aparece em compilacao, captura nem
+ * no teste de navegacao. O evento chega — o dedo com luva e que erra.
+ *
+ * Mede a AREA DE CLIQUE e nao as coordenadas: lv_obj_get_click_area() ja soma
+ * o ext_click_area, usado no sino da barra de status e nos interruptores dos
+ * limites de alarme. Medir so o retangulo do widget acusaria os dois sem haver
+ * defeito.
+ *
+ * O criterio e "E COMANDO?", e nao "e clicavel?". No LVGL 9 todo objeto criado
+ * com lv_obj_create() nasce clicavel, entao escala de eixo, linha de lista e
+ * painel de fundo entram na conta sem serem comandos — a primeira rodada
+ * acusou doze, e nove eram exatamente isso. Comando e quem tem CALLBACK
+ * registrado: se nada acontece ao tocar, o tamanho do alvo nao importa.
+ *
+ * FORA da cobranca, pelo mesmo motivo da varredura de cobertura: widget
+ * recortado por ancestral nao esta desenhado ali.
+ *
+ * @return quantos comandos tem alvo menor que o minimo.
+ */
+static int sweepTouchSize(lv_obj_t * node, lv_obj_t * page, const char * screen)
+{
+    if(!node || lv_obj_has_flag(node, LV_OBJ_FLAG_HIDDEN)) return 0;
+
+    int bad = 0;
+    uint32_t n = lv_obj_get_child_count(node);
+    for(uint32_t i = 0; i < n; i++)
+        bad += sweepTouchSize(lv_obj_get_child(node, (int32_t)i), page, screen);
+
+    if(node == page) return bad;
+    if(!lv_obj_has_flag(node, LV_OBJ_FLAG_CLICKABLE)) return bad;
+    if(lv_obj_get_event_count(node) == 0) return bad;   /* nao e comando */
+
+    lv_area_t r;
+    lv_obj_get_coords(node, &r);
+    if(r.x2 <= r.x1 || r.y2 <= r.y1) return bad;
+    if(r.x2 < 0 || r.y2 < 0 || r.x1 > 800 || r.y1 > 480) return bad;
+
+    lv_point_t centro = { (int32_t)((r.x1 + r.x2) / 2), (int32_t)((r.y1 + r.y2) / 2) };
+    for(lv_obj_t * anc = lv_obj_get_parent(node); anc; anc = lv_obj_get_parent(anc)) {
+        lv_area_t c;
+        lv_obj_get_coords(anc, &c);
+        if(centro.x < c.x1 || centro.x > c.x2 || centro.y < c.y1 || centro.y > c.y2)
+            return bad;
+        if(anc == page) break;
+    }
+
+    lv_area_t click;
+    lv_obj_get_click_area(node, &click);
+    int32_t w = click.x2 - click.x1 + 1;
+    int32_t h = click.y2 - click.y1 + 1;
+
+    if(w < TOUCH_MIN || h < TOUCH_MIN) {
+        bad++;
+        navLog << QString("      alvo pequeno em %1: %2x%3 px em (%4,%5), minimo %6")
+                      .arg(screen).arg(w).arg(h).arg(centro.x).arg(centro.y)
+                      .arg(TOUCH_MIN);
+    }
     return bad;
 }
 
@@ -2359,7 +2428,7 @@ static void runNavTest()
      * cresceu muito desde 10/08 — limites de alarme, fatores, resultado, busca
      * de paciente, licencas e os dois estados novos do cartao entraram depois. */
     {
-        int total = 0;
+        int total = 0, pequenos = 0;
         for(int i = 0; i < S_TOUR_N; i++) {
             guiShowPage(NULL);
             simSensorsSetMute(false);
@@ -2383,11 +2452,15 @@ static void runNavTest()
             }
 
             total += sweepTouch(alvo, alvo, s_tour[i].name);
+            pequenos += sweepTouchSize(alvo, alvo, s_tour[i].name);
         }
         simSensorsSetMute(false);
         navCheck(qPrintable(QString("todo clicavel das %1 telas recebe o proprio toque "
                                     "(%2 inalcancavel)").arg(S_TOUR_N).arg(total)),
                  total == 0);
+        navCheck(qPrintable(QString("todo comando tem alvo de %1 px (%2 menor)")
+                                .arg(TOUCH_MIN).arg(pequenos)),
+                 pequenos == 0);
     }
 
     /* --- os tres destinos da tela de ajustes ---

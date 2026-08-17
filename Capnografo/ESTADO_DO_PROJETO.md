@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **358/358**, código 0 |
+| `MDCAP_NAVTEST` | **359/359**, código 0 |
 | `MDCAP_SHOTS` | **25/25** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
@@ -660,6 +660,49 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### 17/08: alvo mínimo de toque, e um defeito real nos sliders
+
+Terceiro item da limitação 6.2. `TOUCH_MIN` são 44 px — 8,4 mm na tela de 7",
+com a razão escrita no `mdiTheme.h`: abaixo disso não se acerta com luva. Era
+**convenção aplicada à mão em 35 lugares**, e nada impedia o 36º sair menor.
+
+Agora é cobrado nas 25 telas, com a mesma caminhada da varredura de cobertura.
+Mede a **área de clique** e não as coordenadas: `lv_obj_get_click_area()` já
+soma o `ext_click_area`, usado no sino da barra e nos interruptores dos limites
+— medir o retângulo do widget acusaria os dois sem haver defeito.
+
+#### O critério certo não era "é clicável"
+
+A primeira rodada acusou **doze**, e nove não eram comandos: no LVGL 9 todo
+objeto de `lv_obj_create()` nasce clicável, então escala de eixo dos gráficos e
+linha da lista de fatores entravam na conta sem fazer nada ao serem tocadas.
+
+Trocado para **"tem callback registrado?"**. Se nada acontece ao tocar, o
+tamanho do alvo não importa. De doze para dois — e os dois eram o mesmo defeito.
+
+#### Os sliders de brilho e volume
+
+Faixa de toque de **26 px**, contra os 44 do mínimo. Cinco milímetros: com luva,
+metade dos toques cai fora.
+
+O autor já tinha pensado em metade do problema — o comentário no código diz
+"o alvo de arraste é o knob, não o trilho", e o knob tem 12 px de padding. Mas
+o LVGL **também deixa tocar em qualquer ponto do trilho** para saltar o valor, e
+essa faixa continuava com a altura do trilho.
+
+Corrigido com `ext_click_area`, o mesmo recurso que o projeto já usa nos outros
+dois lugares: o alvo cresce até 44 px e **não muda um pixel do que se vê** —
+conferido por captura, antes e depois.
+
+#### Vista falhar
+
+Desfazendo a correção, a varredura acusa os dois sliders com posição e medida:
+"07-configuracoes: 254x26 px em (539,139), minimo 44".
+
+Com isso a limitação 6.2 fica com **um item só**: teclado sobrepondo botão. Esse
+depende de decidir quais comandos precisam continuar alcançáveis com o teclado
+aberto, o que é julgamento de projeto e não varredura.
 
 ### 15/08: a verificação de toque passa a valer para as 25 telas
 

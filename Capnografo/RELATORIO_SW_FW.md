@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 15/08/2026 (1ª emissão 09/08/2026) |
+| **Data** | 17/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -396,7 +396,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**357 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
+**359 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
 retorno, máquina de estados do exame, motor de alarmes, sequência sonora,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, cadência
 das séries de tendência, ajuste do relógio, cobertura de idioma, valores de
@@ -426,7 +426,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 |---|---|---|
 | Captura de telas | 23/23, código 0 | **25/25, código 0** |
 | Captura em pt, en e es | — | **25/25 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | **357/357, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | **359/359, código 0** |
 | Checagem ARM | sem erros; 2 avisos anteriores | sem erros; os mesmos 2 avisos |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -524,6 +524,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 49 | Dois bytes **NUL crus** em literal de caractere no simulador | Compilava e passava; `grep` e `ripgrep` pulavam o arquivo **em silêncio** |
 | 50 | Captura "alarme ativo" não mostrava alarme algum | A foto existia, tinha o nome certo e mostrava tela tranquila — **parece cobertura** |
 | 51 | Byte NUL em `.md`, e nada verificava documentação | O documento de estado, que toda sessão lê primeiro, ficou invisível para busca |
+| 52 | Sliders de brilho e volume com faixa de toque de 26 px | 5 mm contra os 8,4 mm que o próprio projeto define como mínimo — com luva, metade dos toques cai fora |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de
@@ -578,7 +579,7 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 357
+**6.0 A verificação automática não alcança a camada de firmware.** As 359
 verificações e as 25 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
@@ -609,8 +610,13 @@ descendente (container com botão dentro), estar recortado por um ancestral
 (item de lista rolado para fora) nem estar sob um painel que cobre de propósito
 — nesse caso varre-se a camada de cima.
 
-Continuam **fora** da automação: ordem de foco, teclado sobrepondo botão, e
-alvo pequeno demais para dedo com luva.
+**E desde 17/08/2026 o alvo mínimo é cobrado**, e não mais só convencionado: os
+44 px do `TOUCH_MIN` valem para todo comando das 25 telas. Mede-se a área de
+clique, que inclui a extensão declarada por `ext_click_area`, e cobra-se apenas
+quem tem callback — no LVGL 9 todo objeto nasce clicável, e escala de eixo ou
+linha de lista não são comandos.
+
+Continua **fora** da automação: ordem de foco e teclado sobrepondo botão.
 
 **6.3 Persistência: o formato existe, o meio físico não.** Desde 14/08/2026 há
 três blocos versionados com CRC — ajustes de conforto (24 B), calibração (80 B)
@@ -835,7 +841,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **357
+de calendário, persistência de configuração e desenho das telas — **359
 verificações automáticas e 25 capturas em três idiomas**, todas passando. Eram
 286 e 23 na 1ª emissão; o que foi feito entre uma e outra está na seção 3.3.
 

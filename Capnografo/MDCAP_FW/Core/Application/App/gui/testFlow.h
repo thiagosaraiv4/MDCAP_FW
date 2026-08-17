@@ -48,6 +48,14 @@ uint8_t calibrationDebugStep(void);
  * outros: o rodape desta aplicacao ja teve quatro botoes desenhados sem
  * callback registrado. O setter escreve nos campos como o teclado escreveria. */
 lv_obj_t * patientContinueButton(void);
+
+/** Os campos do cadastro, para o teste ler O QUE A TELA MOSTRA.
+ *
+ *  Existem porque o caso da busca de paciente conferia mdcap.patient e passava
+ *  verde com a tela em branco: o modelo estava certo e o operador via vazio. */
+lv_obj_t * patientNameField(void);
+lv_obj_t * patientDobField(void);
+lv_obj_t * patientWeightField(void);
 lv_obj_t * calibrationBackButton(void);
 lv_obj_t * patientBackButton(void);
 lv_obj_t * patientModeTitle(void);

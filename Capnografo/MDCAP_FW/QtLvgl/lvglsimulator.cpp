@@ -2044,7 +2044,16 @@ static void runNavTest()
         navCheck("selecionar um paciente do arquivo", patientArchiveSelect(0));
         navCheck("o nome vem do arquivo",
                  QString(mdcap.patient.name) == QString("Paciente Um"));
-        navCheck("o peso NAO vem do arquivo", mdcap.patient.weightKg == 123);
+
+        /* ZERADO, e nao "preservado". Este caso conferia que o peso ficava em
+         * 123, o que codificava a versao anterior: select() nao tocava nele.
+         *
+         * Estava certo enquanto a tela de cadastro ignorava o modelo. Desde que
+         * ela passou a mostra-lo, preservar significaria exibir o peso do
+         * PACIENTE ANTERIOR no campo do recem-escolhido — pior que trazer o
+         * dele proprio de meses atras, que era o que se queria evitar. Zero
+         * significa "nao informado" e a tela mostra em branco. */
+        navCheck("peso e zerado para ser reconferido", mdcap.patient.weightKg == 0);
         navCheck("indice invalido nao carrega paciente",
                  !patientArchiveSelect(999));
 
@@ -2067,13 +2076,42 @@ static void runNavTest()
         lv_obj_send_event(patientSearchButton(), LV_EVENT_CLICKED, NULL);
         navExpect("cadastro -> buscar paciente", "pacientes");
 
-        /* A tela: escolher uma linha leva ao cadastro com o nome preenchido. */
+        /* A tela: escolher uma linha leva ao cadastro COM OS CAMPOS PREENCHIDOS.
+         *
+         * A versao anterior deste caso conferia mdcap.patient.name — o MODELO —
+         * e por isso passou verde enquanto a tela abria em branco. O modelo
+         * estava certo; faltava o sentido modelo -> campos. E como esta tela
+         * rele os widgets ao tocar "Continuar", os campos vazios apagavam do
+         * modelo o paciente recem-escolhido.
+         *
+         * Agora le o WIDGET. Mesma licao do botao coberto: o que importa e o
+         * que chega ao operador, nao o que a variavel diz. */
         loadCalPatientsScreen();
         navCheck("cadastro leva a busca de paciente", visiblePageIs("pacientes"));
         lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "");
+        lv_textarea_set_text(patientNameField(), "");
         lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
         navExpect("escolher paciente -> cadastro", "paciente");
-        navCheck("e o nome foi preenchido", mdcap.patient.name[0] != '\0');
+        navCheck("o nome aparece NO CAMPO, nao so no modelo",
+                 QString(lv_textarea_get_text(patientNameField())).length() > 0);
+        navCheck("a data de nascimento tambem",
+                 QString(lv_textarea_get_text(patientDobField())).length() > 0);
+
+        /* Peso e altura vem VAZIOS: mudam entre internacoes e sao o que o
+         * operador tem de conferir. Trazer o do paciente ANTERIOR seria pior
+         * que trazer o dele proprio de tres meses atras. */
+        navCheck("peso vem vazio para ser reconferido",
+                 QString(lv_textarea_get_text(patientWeightField())).isEmpty());
+
+        /* E "Continuar" NAO pode apagar o que a busca acabou de carregar. Era
+         * exatamente o que acontecia: campos vazios sobrescreviam o modelo no
+         * primeiro toque. */
+        {
+            QString noCampo = lv_textarea_get_text(patientNameField());
+            lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+            navCheck("Continuar preserva o paciente escolhido",
+                     QString(mdcap.patient.name) == noCampo && !noCampo.isEmpty());
+        }
     }
 
     /* --- resultado do exame: janela de media e melhores 5 minutos ---

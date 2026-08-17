@@ -109,6 +109,15 @@ bool patientArchiveSelect(uint32_t i)
     /* Peso e altura NAO vem do arquivo, de proposito: mudam entre internacoes e
      * sao justamente o que o operador tem de conferir a cada exame. Trazer os
      * do exame anterior faria alguem medir com o peso de tres meses atras sem
-     * perceber. */
+     * perceber.
+     *
+     * ZERADOS, e nao apenas nao-preenchidos: desde que a tela de cadastro passou
+     * a mostrar o modelo, deixar o valor anterior no lugar exibiria o peso do
+     * PACIENTE ANTERIOR no campo do recem-escolhido — que e pior que trazer o
+     * dele proprio de tres meses atras. Zero significa "nao informado" e a tela
+     * mostra o campo em branco. */
+    mdcap.patient.weightKg = 0;
+    mdcap.patient.heightCm = 0;
+
     return true;
 }

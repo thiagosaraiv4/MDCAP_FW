@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **359/359**, código 0 |
+| `MDCAP_NAVTEST` | **362/362**, código 0 |
 | `MDCAP_SHOTS` | **25/25** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
@@ -661,6 +661,60 @@ criado pelos modos automáticos.
 > ensinar a ignorar o cartão; alarme alto (sem comunicação com os sensores)
 > provavelmente sim. E o cartão hoje só é lido na entrada da tela — passar a
 > refletir alarme exige temporizador ou evento.
+
+### 17/08: paciente escolhido no arquivo não chegava ao cadastro
+
+**Achado pelo operador**, usando. A busca de paciente carregava o escolhido e a
+tela de cadastro abria **em branco** — e o primeiro toque em "Continuar"
+apagava do modelo o paciente recém-escolhido.
+
+#### Duas fontes da verdade, e nenhuma ponte entre elas
+
+| | Escreve | Lê |
+|---|---|---|
+| `patientArchiveSelect()` | o **modelo** (`mdcap.patient`) | — |
+| `loadPatientSetupScreen()` | — | nada |
+| `commitPatientForm()` (no "Continuar") | o **modelo** | os **widgets** |
+
+A tela trabalha com os widgets como fonte da verdade — o próprio autor
+escreveu isso, no comentário do `patientSetFieldsForTest`: *"escreve no dropdown
+e não em mdcap.patient: commitPatientForm relê o widget, então escrever no
+modelo seria sobrescrito no próximo toque"*.
+
+A busca escrevia no outro lado. Faltava o sentido **modelo → campos**, e ele
+não existia em lugar nenhum do código de produção: existia só dentro do
+`patientSetFieldsForTest`, para o teste digitar valores.
+
+Corrigido com `fillFormFromModel()`, chamado ao abrir a tela.
+
+#### Por que peso e altura foram ZERADOS junto
+
+`patientArchiveSelect()` não trazia peso e altura de propósito — mudam entre
+internações. Mas também não os limpava, e isso deixou de ser inofensivo no
+momento em que a tela passou a mostrar o modelo: o campo exibiria **o peso do
+paciente anterior** no cadastro do recém-escolhido. Pior que trazer o dele
+próprio de meses atrás, que era o que se queria evitar.
+
+Zero significa "não informado", e a tela mostra em branco.
+
+#### O teste passava verde com a tela em branco
+
+O caso existia e o comentário dele dizia *"escolher uma linha leva ao cadastro
+com o nome preenchido"*. A asserção conferia `mdcap.patient.name` — **o
+modelo**, que estava certo o tempo todo.
+
+É a mesma lição do botão coberto, por outro caminho: **o que importa é o que
+chega ao operador, não o que a variável diz.** Reescrito para ler o widget, e
+com um caso a mais para o sintoma que o operador viu — "Continuar preserva o
+paciente escolhido".
+
+Desfazendo a correção, **três casos caem**. Antes, zero.
+
+> **Um caso antigo mudou de resposta, e não é regressão.** "O peso NÃO vem do
+> arquivo" conferia que `select()` deixava o peso intacto — o que codificava o
+> comportamento anterior. Virou "peso é zerado para ser reconferido". A
+> intenção original está preservada; o que mudou foi o que ela exige na
+> prática, depois de a tela passar a exibir o modelo.
 
 ### 17/08: alvo mínimo de toque, e um defeito real nos sliders
 

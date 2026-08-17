@@ -540,8 +540,43 @@ void testFlowTranslateWidgets(void)
     refreshCalibration();
 }
 
+/**
+ * Modelo -> campos. O sentido que faltava.
+ *
+ * Esta tela trabalha com os WIDGETS como fonte da verdade: o commitPatientForm
+ * rele todos eles ao tocar "Continuar". Sem escrever o modelo nos campos ao
+ * abrir, quem escolhesse um paciente na busca via a tela em branco — e o
+ * primeiro toque em "Continuar" apagava do modelo o paciente recem-escolhido,
+ * porque os campos vazios sobrescrevem.
+ *
+ * Zero em peso ou altura vira campo VAZIO e nao "0": zero aqui significa "nao
+ * informado", e escrever o digito faria o operador achar que ja preencheu.
+ */
+static void fillFormFromModel(void)
+{
+    char buf[16];
+
+    lv_textarea_set_text(ta_name, mdcap.patient.name);
+    lv_textarea_set_text(ta_dob,  mdcap.patient.dateOfBirth);
+    lv_dropdown_set_selected(dd_gender, (uint32_t)mdcap.patient.gender);
+
+    if(mdcap.patient.weightKg > 0) {
+        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)mdcap.patient.weightKg);
+        lv_textarea_set_text(ta_weight, buf);
+    }
+    else lv_textarea_set_text(ta_weight, "");
+
+    if(mdcap.patient.heightCm > 0) {
+        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)mdcap.patient.heightCm);
+        lv_textarea_set_text(ta_height, buf);
+    }
+    else lv_textarea_set_text(ta_height, "");
+}
+
 void loadPatientSetupScreen(void)
 {
+    fillFormFromModel();
+
     /* O aviso e o "ja mostrei" recomecam a cada entrada: cadastro novo tem de
      * mostrar a pendencia de novo, senao o segundo paciente passaria direto
      * com o aviso que o primeiro ja tinha lido. */
@@ -810,6 +845,10 @@ lv_obj_t * patientContinueButton(void) { return bt_continue; }
 lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
 lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
 lv_obj_t * patientModeTitle(void)      { return lb_modeTitle; }
+lv_obj_t * patientNameField(void)   { return ta_name; }
+lv_obj_t * patientDobField(void)    { return ta_dob; }
+lv_obj_t * patientWeightField(void) { return ta_weight; }
+
 lv_obj_t * patientSearchButton(void)   { return bt_search; }
 lv_obj_t * patientModeHint(void)       { return lb_modeHint; }
 lv_obj_t * patientMissingLabel(void)   { return lb_missing; }

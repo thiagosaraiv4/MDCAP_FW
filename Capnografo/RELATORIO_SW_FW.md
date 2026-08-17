@@ -422,7 +422,7 @@ binário em silêncio.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | **14-15/08/2026** |
+| Instrumento | 10/08/2026 | **14-17/08/2026** |
 |---|---|---|
 | Captura de telas | 23/23, código 0 | **25/25, código 0** |
 | Captura em pt, en e es | — | **25/25 em cada, código 0** |

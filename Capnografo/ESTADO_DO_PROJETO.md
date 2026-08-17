@@ -56,7 +56,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
 estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
 
-### As três armadilhas que já pegaram mais de uma vez
+### As quatro armadilhas que já pegaram mais de uma vez
 
 **1. Guarda silenciosa + função que troca a tela sem trocar o estado.** Pegou
 quatro vezes. `examFlowSetupDone()` começa com `if(state != EXAM_SETUP) return;`
@@ -88,6 +88,28 @@ disso:
   velho rodando dá verde que não vale.
 - **`grep ... | head` devolve o código do `head`.** Um verificador escrito
   assim nunca dispara o ramo de "teste vazio".
+
+**4. Teste que olha o modelo em vez da tela.** Pegou três vezes, e é o mais
+sutil dos quatro: o caso **percorre o caminho certo**, navega certo, e ainda
+assim não verifica nada — porque a asserção lê a variável onde o defeito está no
+widget.
+
+Em 17/08/2026, o caso da busca de paciente disparava o evento na linha,
+confirmava que a navegação ia ao cadastro e afirmava `mdcap.patient.name[0]`.
+Verde. O comentário dele dizia "leva ao cadastro **com o nome preenchido**" — a
+intenção era a tela; a asserção era o modelo, que estava certo o tempo todo. A
+tela abria em branco e o "Continuar" apagava o paciente. Quem achou foi o
+operador.
+
+> É diferente da armadilha 3. Lá o teste não exercita o que promete; aqui ele
+> **exercita e olha para o lado errado da fronteira** — e isso é pior que caso
+> ausente, porque afirma cobertura.
+
+**Regra:** verificar do lado da fronteira em que o operador está. Defeito de
+"a tela não mostra" se verifica com `lv_label_get_text()` /
+`lv_textarea_get_text()`, nunca com a variável que os alimenta. Ao escrever caso
+novo, perguntar **qual mutação o derruba**; se a resposta for "nenhuma que o
+operador perceberia", a asserção está no lado errado.
 - Teste que compara valores num sinal **constante** não detecta movimento;
   marque o dado com valores distinguíveis.
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa

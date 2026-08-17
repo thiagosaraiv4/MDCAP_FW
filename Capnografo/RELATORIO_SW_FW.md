@@ -441,7 +441,7 @@ foi digitado.
 
 **Todo caso novo é verificado desfazendo a correção que ele cobre**, e só é
 aceito se falhar com código 1. O critério não é formalidade — durante esta fase,
-**sete casos passaram sem exercitar o que pretendiam** e foram refeitos. As
+**oito casos passaram sem exercitar o que pretendiam** e foram refeitos. As
 formas em que isso ocorreu, todas reais:
 
 | Como o caso passava sem testar | Correção |
@@ -453,6 +453,7 @@ formas em que isso ocorreu, todas reais:
 | Disparava o evento direto no widget | Verificar geometricamente quem receberia o toque |
 | Dependia de exames que não criava | Criar o estado de que precisa |
 | O binário era antigo porque a compilação falhara | Conferir o código de saída antes de ler o resultado |
+| **Lia o modelo onde o defeito estava na tela** | **Ler o widget: `lv_textarea_get_text()`, não a variável** |
 
 O penúltimo tem uma consequência que vale registrar: enquanto o caso dependia
 do ambiente, **o número total de verificações mudava conforme a máquina** — 191
@@ -848,7 +849,7 @@ verificações automáticas e 25 capturas em três idiomas**, todas passando. Er
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas
-acompanha: durante esta fase, **sete casos deram resultado favorável sem
+acompanha: durante esta fase, **oito casos deram resultado favorável sem
 exercitar o que pretendiam** e foram refeitos — os modos de falha estão
 tabelados em 4.2. Dois deles não eram do caso em si, mas do procedimento: ler o
 resultado de um binário que não chegou a ser recompilado, e um teste cuja

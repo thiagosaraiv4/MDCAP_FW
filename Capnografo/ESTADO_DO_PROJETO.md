@@ -347,10 +347,22 @@ apaga exatamente um; `✓` fecha o teclado.
   mudam pela interface. Quem preenche os fatores e chama `calFactorsMarkDone()`
   é o driver do MAG4, que depende do protocolo (FW06). Até lá o aparelho grava,
   restaura e diz "nunca calibrado" — corretamente.
-* **Duas pastas de exames órfãs**: `AppData/Local/MetabolixM1/mdcap-exames`
-  (parada em 10/08) e `AppData/Local/QtLvgl/mdcap-exames` (a atual). O
-  `QStandardPaths` seguiu o nome do app quando ele mudou e os exames antigos
-  ficaram inacessíveis pela interface. Só afeta o simulador.
+* ✅ **As duas pastas de exames órfãs, resolvidas em 17/08/2026.**
+  `QStandardPaths::AppLocalDataLocation` deriva a pasta do `applicationName`, e
+  ninguém o definia — o Qt caía no **nome do arquivo `.exe`**. O binário de
+  desenvolvimento é `QtLvgl.exe` e o pacote entregue é `MetabolixM1.exe`, então
+  os dois gravavam em lugares diferentes.
+  `main.cpp` agora fixa `setApplicationName("MetabolixM1")`, e a pasta é a mesma
+  em qualquer build. Verificado copiando o exe com outro nome: continua gravando
+  em `MetabolixM1`.
+  > **Custou mais que duas pastas.** O LEIA-ME entregue nas versões 1.0.2 e
+  > 1.0.3 apontava `%LOCALAPPDATA%\QtLvgl\...` para o CSV — uma pasta que na
+  > máquina de quem recebeu o zip **nunca chegou a existir**. Quem procurou o
+  > arquivo exportado não achou. Corrigido na 1.0.4, com o caminho verdadeiro e
+  > o aviso de onde estão os exames da 1.0.2.
+  > A pergunta veio do Thiago: "o CSV que a outra pessoa que tiver o zip vai
+  > para onde". Eu tinha escrito o caminho de memória, do binário de
+  > desenvolvimento.
 
 ### Tradução: a varredura foi concluída
 

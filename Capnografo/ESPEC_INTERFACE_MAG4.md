@@ -1,0 +1,276 @@
+# Interface MAG4 → IHM — o que o firmware precisa receber
+
+## Calorímetro Hospitalar (Metabolix M1)
+
+| | |
+|---|---|
+| **Documento** | Especificação de interface, para preenchimento |
+| **De** | Firmware / IHM |
+| **Para** | Responsável pelo módulo de sensores (MAG4 / Nordic) |
+| **Data** | 17/08/2026 |
+| **Referência** | `RELATORIO_SW_FW.md` §7.2 — pendência de maior impacto do projeto |
+
+---
+
+## Por que este documento existe
+
+O firmware da IHM está pronto para consumir dados de sensor **desde 09/08/2026**,
+atrás de uma interface trocável (FW06). Falta uma coisa só: **saber o que o MAG4
+entrega.**
+
+A pergunta está em aberto há semanas na forma "valores calculados ou dados
+brutos?", e ela decide muito mais que um parser:
+
+> **Se o MAG4 entregar sinal cru**, alguém precisa implementar detecção de ciclo
+> respiratório, integração de fluxo, correção de Haldane e equação de Weir.
+> **Isso não existe no código e não foi dimensionado nas horas de
+> "Desenvolvimento da aplicação".**
+>
+> A recomendação técnica é que esse processamento fique **no microcontrolador
+> que está junto dos sensores** — ele tem o sinal na taxa original, sem passar
+> por serial, e é onde a calibração dos analisadores já mora.
+
+Cada semana sem resposta é uma semana em que a integração pode estar sendo
+preparada sobre uma suposição errada.
+
+**Pedimos que este documento volte preenchido**, mesmo que parcialmente. Campo
+respondido "não sei ainda" é informação útil; campo em branco não.
+
+---
+
+## 1. A pergunta que decide o resto
+
+**1.1 O MAG4 entrega VO2 e VCO2 já calculados?**
+
+- [ ] **Sim** — valores prontos, em unidade fixa, uma amostra por quadro.
+- [ ] **Não** — entrega sinal cru (fluxo e frações instantâneas) e o cálculo é da IHM.
+- [ ] **Parcialmente** — descrever: ________________________________________
+
+**Se a resposta for "não" ou "parcialmente", as demais seções mudam de
+significado e precisamos conversar antes de qualquer implementação.** O restante
+deste documento assume "sim".
+
+---
+
+## 2. O quadro que a IHM já sabe consumir
+
+A aplicação tem um dono único da leitura (`sensors.c`), e a estrutura abaixo é
+**o que a tela e o arquivo de exame consomem**. Ela não precisa ser o formato do
+seu quadro serial: a conversão é feita no nosso lado, no *backend*. O que
+precisamos saber é **como converter**.
+
+| Campo | Unidade que a IHM usa | Faixa que consideramos plausível | O MAG4 entrega? | Em que unidade? |
+|---|---|---|---|---|
+| `VO2` | **mL/min** | 30 a 1200 | [ ] | ____________ |
+| `VCO2` | **mL/min** | — | [ ] | ____________ |
+| `FiO2` | **%** (0-100) | 15 a 100 | [ ] | ____________ |
+| `FeO2` | **%** (0-100) | — | [ ] | ____________ |
+| `FeCO2` | **%** (0-100) | — | [ ] | ____________ |
+| `VE` | **L/min** | — | [ ] | ____________ |
+| `VT` | **mL** (inteiro) | — | [ ] | ____________ |
+| `FR` | **irpm** (inteiro) | — | [ ] | ____________ |
+
+> ⚠️ **Unidade errada é o defeito mais caro desta lista**, porque não trava nada
+> e não parece defeito: VO2 em L/min em vez de mL/min faz o gasto energético sair
+> **mil vezes menor** e ainda assim plausível para quem não conferir. Por favor
+> preencha a coluna de unidade mesmo quando ela coincidir com a nossa.
+
+**2.1 O que a IHM NÃO espera receber, porque calcula:**
+
+- **RQ** = VCO2 / VO2
+- **REE** = `(3,941 × VO2 + 1,106 × VCO2) × 1,44` — Weir abreviada, sem o termo
+  de nitrogênio urinário (erro abaixo de 2%, e coleta de 24 h não acontece à
+  beira do leito).
+
+Se o MAG4 também calcular esses dois, diga — usaremos os seus e descartaremos o
+nosso cálculo, para não existirem duas respostas para o mesmo número.
+
+- [ ] O MAG4 também entrega RQ e/ou REE. Quais: ______________________________
+
+---
+
+## 3. Cadência
+
+**3.1 De quanto em quanto tempo o MAG4 publica um quadro?**
+
+Resposta: __________ ms
+
+O que já está implementado do nosso lado, para calibrar a expectativa:
+
+- A aplicação **processa** a cada 500 ms.
+- A aplicação **grava** no arquivo de exame a cada 10, 30 ou 60 s, à escolha do
+  operador — a gravação é independente da taxa de chegada.
+- **Não precisamos de taxa alta.** Um quadro por segundo já é folgado. Taxa
+  muito acima disso só aumenta tráfego e consumo sem melhorar a medida.
+
+**3.2 O quadro é enviado espontaneamente (*streaming*) ou sob requisição?**
+
+- [ ] Espontâneo, em intervalo fixo
+- [ ] Sob requisição da IHM (*polling*)
+- [ ] Outro: ______________________________
+
+> Preferimos **espontâneo**. Nosso laço já trata "não há quadro novo" como
+> condição normal, e polling acrescenta um caminho de falha (requisição perdida)
+> sem benefício.
+
+---
+
+## 4. Como saber que o enlace está bom
+
+Estes três campos já existem na nossa estrutura e alimentam a tela de serviço e
+o sistema de alarmes. **Se o quadro não os trouxer, perdemos supervisão de
+enlace** — e no lugar dela sobra só o silêncio total, que demora a ser notado.
+
+**4.1 Sequencial de quadro**
+
+- [ ] O quadro tem um contador sequencial que incrementa a cada envio
+- Tamanho do campo: ______ bits, e o que acontece ao estourar: ______________
+
+> Para que serve: distinguir três estados que parecem iguais na tela — enlace
+> saudável, enlace **vivo mas parado** (mesmo número repetido) e enlace mudo.
+> Sem sequencial, um MAG4 travado publicando o último valor é indistinguível de
+> um paciente estável.
+
+**4.2 Indicação de falha do próprio sensor**
+
+- [ ] O quadro tem um campo que diz "não confio no que medi"
+- Como é codificado: ______________________________
+
+> É diferente de valor implausível, e a IHM trata os dois de forma diferente:
+> falha declarada pelo sensor vira alarme técnico de **prioridade alta**
+> (medida impossível); valor fora de faixa fisiológica vira alarme de
+> **prioridade média** (medida duvidosa).
+
+**4.3 Integridade do quadro**
+
+- [ ] CRC / checksum. Qual polinômio ou algoritmo: ______________________
+- [ ] Delimitador de início e fim: ______________________
+- [ ] Comprimento fixo ou variável: ______________________
+
+**4.4 Tempo máximo de silêncio aceitável**
+
+A IHM declara o enlace caído após **3 s** sem quadro, e isso levanta alarme
+técnico de prioridade alta. O valor é nosso e pode ser mudado — mas precisa ser
+maior que o intervalo normal de publicação com folga confortável.
+
+- [ ] 3 s serve
+- [ ] Deveria ser: __________ , porque ______________________________
+
+---
+
+## 5. Calibração — de quem é?
+
+A IHM tem uma tela de fatores de calibração dos analisadores, com os 12 fatores
+do equipamento de referência (COSMED Q-NRG): trimmers, ganhos, linhas de base de
+O2 e CO2, pressões e ar ambiente lido na última calibração. Desde 14/08/2026 ela
+**guarda esses fatores em memória não volátil** e sobrevive ao reinício.
+
+O que não está decidido é quem os produz.
+
+**5.1 O procedimento de calibração com gás de referência roda onde?**
+
+- [ ] No MAG4 — a IHM apenas exibe os fatores resultantes
+- [ ] Na IHM — precisamos de comandos para conduzir o procedimento
+- [ ] Não definido
+
+**5.2 Se roda no MAG4, como a IHM recebe os fatores?**
+
+- [ ] No mesmo quadro periódico
+- [ ] Sob requisição
+- [ ] Outro: ______________________________
+
+**5.3 O MAG4 sabe quando foi calibrado pela última vez?**
+
+- [ ] Sim, e informa a data/hora
+- [ ] Não — nesse caso a IHM carimba a data em que recebeu os fatores
+
+> Isso importa porque a tela de serviço mostra "última calibração" e a norma
+> trata calibração vencida como condição de alarme. Hoje o campo existe e
+> **ninguém o preenche**, então o equipamento diz "nunca calibrado", que é
+> verdade e é o comportamento seguro.
+
+---
+
+## 6. Transporte
+
+Registrado aqui porque afeta o mesmo trabalho, e a recomendação já foi enviada
+antes sem retorno.
+
+**6.1 RS-232 direto entre o Nordic e o STM32U5, sem FTDI.**
+
+- [ ] Confirmado
+- [ ] Haverá FTDI no caminho
+
+> O FTDI existia para falar com PC. Entre dois microcontroladores, ele
+> transforma UART em USB e de volta em UART, sem ganho. Pior: **o driver *host*
+> de FTDI não existe na biblioteca da ST** — seria desenvolvimento de risco. E
+> ocupa o único controlador USB OTG, que precisamos livre para o pendrive de
+> exportação de exames.
+
+**6.2 Parâmetros da serial**
+
+Velocidade: __________ bps · Paridade: ______ · Bits de parada: ______
+
+**6.3 Isolamento galvânico** na linha serial entre os módulos, exigido pela
+IEC 60601-1 conforme a topologia de alimentação.
+
+- [ ] Previsto
+- [ ] A definir
+
+---
+
+## 7. O que acontece nos casos ruins
+
+Estes não são detalhes: são o que separa um equipamento que falha visivelmente
+de um que informa errado em silêncio.
+
+**7.1 Sensor desconectado do paciente (circuito aberto), com o MAG4 saudável.**
+O que o quadro traz? _______________________________________________
+
+**7.2 Durante o aquecimento dos analisadores** (o Q-NRG pede 20 min), o MAG4
+publica quadros? Eles vêm marcados de alguma forma?
+_______________________________________________
+
+**7.3 Se um analisador falhar e o outro não**, há como saber qual?
+_______________________________________________
+
+---
+
+## 8. Resumo do que precisamos para começar a integração
+
+Em ordem de bloqueio:
+
+| # | Item | Sem isso |
+|---|---|---|
+| 1 | Resposta da seção 1 (calculado ou cru) | Risco de escopo não dimensionado; pode invalidar o planejamento |
+| 2 | Layout do quadro e unidades (seção 2) | Não há parser possível |
+| 3 | Sequencial, falha e CRC (seção 4) | Há parser, mas sem supervisão de enlace |
+| 4 | Cadência (seção 3) | Ajuste fino; assumimos 1 Hz e corrigimos depois |
+| 5 | Calibração (seção 5) | A tela existe e fica sem dados; não bloqueia a medida |
+
+**Os itens 1 e 2 bloqueiam.** Os demais podem vir depois, em ordem.
+
+---
+
+## 9. O que já está pronto do nosso lado
+
+Para deixar claro que o pedido não é para começar do zero:
+
+- **A interface de entrada existe** e é trocável: um `init`, um `poll`, um
+  `deinit`. Hoje o simulador implementa os três e o equipamento inteiro roda
+  sobre ela — cadastro, calibração, monitoração, gravação, exportação.
+- **A supervisão de enlace existe**: contagem de quadros, contagem de perdas por
+  buraco no sequencial, tempo desde o último quadro, e alarme técnico ao
+  estourar o silêncio. Tudo visível na tela de serviço.
+- **A validação de plausibilidade existe**, independente do que o sensor diz de
+  si: VO2 de 30 a 1200 mL/min, RQ de 0,60 a 1,30, FiO2 de 15 a 100 %.
+- **O armazenamento e a exportação existem** e estão verificados de ponta a
+  ponta: 359 verificações automáticas e 25 telas capturadas em três idiomas.
+
+O que falta é o tradutor do quadro serial. **Com as seções 1 e 2 respondidas,
+ele é trabalho de dias, não de semanas.**
+
+---
+
+*Documento gerado a partir do estado real do firmware em 17/08/2026. As
+unidades, faixas e tempos citados foram lidos do código, não de memória.*

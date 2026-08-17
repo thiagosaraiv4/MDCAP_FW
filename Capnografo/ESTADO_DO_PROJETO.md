@@ -102,6 +102,7 @@ deles têm partes que são **história**, não estado corrente.
 |---|---|---|
 | **`ESTADO_DO_PROJETO.md`** (este) | "em que pé está tudo, agora" | toda sessão que mexer no projeto |
 | `RELATORIO_SW_FW.md` | "o que foi entregue contra a proposta" | a cada emissão para o cliente |
+| `ESPEC_INTERFACE_MAG4.md` | "o que o firmware precisa receber do sensor" | **para enviar e voltar preenchido** |
 | `MIGRACAO_LVGL9_CONTEXTO.md` | "como a migração do LVGL foi feita e por quê" | congelado; só correções de rumo |
 | `PERFORMANCE_REPORT_IHM.md` | "que número foi medido, em que máquina" | quando houver medição nova |
 
@@ -2286,6 +2287,12 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
    de Haldane e equação de Weir — **isso não existe no código e não cabe nas
    24 HH de "Desenvolvimento da aplicação"**. Argumento: deveria ficar no
    Nordic, que está junto dos sensores.
+   > ✍️ **Desde 17/08/2026 esta pergunta virou documento para preencher:
+   > `ESPEC_INTERFACE_MAG4.md`.** Estava formulada como uma linha e não voltava;
+   > virou nove seções com campos, incluindo unidade de cada grandeza, cadência,
+   > sequencial, indicação de falha e os casos ruins. Pergunta aberta espera;
+   > especificação com campos volta preenchida. **As seções 1 e 2 são as que
+   > bloqueiam** — o resto pode vir depois.
 2. **RS-232 direto entre Nordic e U5, sem FTDI.** O FTDI era para falar com PC;
    entre dois MCUs seria UART→USB→UART. E o driver host de FTDI não existe na
    biblioteca da ST, seria trabalho de risco. Também libera o único controlador

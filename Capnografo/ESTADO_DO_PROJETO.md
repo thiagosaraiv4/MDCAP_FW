@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **396/396**, código 0 |
-| `MDCAP_SHOTS` | **27/27** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 27/27 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **407/407**, código 0 |
+| `MDCAP_SHOTS` | **28/28** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 28/28 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -398,6 +398,67 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### Cadastro: barra automática na data, e a tela sobe para o teclado (18/08/2026)
+
+Reportado por uso, com foto: o operador digitou `07022000` e o campo mostrou
+isso mesmo; e Peso e Altura ficavam **atrás do teclado**.
+
+**A barra entra sozinha**, junto com o dígito que a sucede: `07` continua `07` e
+vira `07/0` quando o terceiro dígito entra. **Sem barra solta no fim**, de
+propósito — se `07` virasse `07/`, apagar entraria em círculo: o retrocesso tira
+a barra, a máscara devolve, e o campo nunca mais anda para trás. Pelo mesmo
+motivo, apagar de `07/02/2` chega a `07/02` num toque só, levando o separador
+junto: parar em `07/02/` obrigaria a apertar apagar duas vezes para passar de um
+caractere que o operador nunca digitou.
+
+O cursor é reposto **contando dígitos e não caracteres**, para quem corrigir o
+meio da data não ser jogado para o fim a cada tecla. A barra digitada à mão
+continua valendo e não duplica.
+
+**A tela sobe o quanto falta** quando o campo focado ficaria sob o teclado, e
+volta ao fechar. Campo que já aparece inteiro não mexe a tela — rolar sempre
+faria o nome, que está no alto e nunca foi coberto, saltar por nada.
+
+> **Por que rolar, e não trocar Peso/Altura de lugar com o Modo de teste.** Foi
+> a alternativa levantada junto com o pedido, e ela não fecha: **o teclado ocupa
+> os 800 px de largura**, então nenhum campo escapa dele mudando de coluna — só
+> mudando de altura. E não há altura que sirva para todos: a coluna esquerda tem
+> quatro linhas (Nome 64, Nascimento 148, Peso/Altura 232, Sexo 316) e o teclado
+> come de 208 para baixo. Mesmo levando Peso e Altura para o alto da coluna
+> direita, **a data continuaria encostando no teclado** — a caixa dela vai de
+> 172 a 216. Trocar as colunas ainda obrigaria a reconferir a largura de cada
+> rótulo nos três idiomas, incluindo a explicação dos modos, que tem três
+> linhas. A rolagem resolve os quatro campos e não mexe num layout já
+> verificado.
+
+Sem animação, e isso é decisão: o teclado aparece de uma vez, sem deslizar. Se a
+tela subisse em 200 ms, nesses 200 ms o campo continuaria atrás de um teclado
+que já está lá, e o operador veria o próprio campo fugindo do dedo.
+
+Detalhes de implementação que não são óbvios: o teclado é filho da página, então
+**rolaria junto com ela** e sairia da tela justamente quando está em uso —
+`LV_OBJ_FLAG_FLOATING` o desliga da rolagem. E a faixa de rolagem precisou de um
+espaçador ao pé da página, porque `pad_bottom` entra na área de conteúdo e
+"Voltar"/"Continuar" estão alinhados ao **fundo** dela: desceriam 232 px junto.
+
+#### O defeito que apareceu no caminho
+
+**O teclado ficava aberto ao sair da tela e voltar.** Mesma família do painel da
+nota, corrigido horas antes, e com a mesma consequência: enquanto ele estava lá,
+**"Continuar", "Buscar paciente" e o seletor de sexo ficavam sob ele** e não
+recebiam toque — a tela parecia travada. Quem achou foi a varredura de alvos de
+toque, que acusou **12 comandos inalcançáveis em duas telas** depois que um caso
+novo deixou o teclado aberto. `loadPatientSetupScreen()` passou a fechá-lo.
+
+> Vale a pena reparar em como isso apareceu: não foi um caso escrito para
+> procurar esse defeito. Foi um caso **mal terminado** — deixei o teclado aberto
+> ao sair — e a varredura geométrica transformou o descuido em achado. É o
+> argumento para ela existir.
+
+Verificado: **407/407** e código 0; **28/28** telas em pt, en e es, com a captura
+`28-cadastro-com-teclado` mostrando a tela levantada e a data já com as barras;
+`check-arm.sh` sem erros.
 
 ### Marcador de evento: barra no gráfico e nota no CSV (18/08/2026)
 

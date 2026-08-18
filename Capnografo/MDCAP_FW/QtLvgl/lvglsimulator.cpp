@@ -266,6 +266,24 @@ static void loadMarkerNoteDemo(void)
  * faria a varredura mirar um sub-container nas outras telas e perder cobertura
  * sem dizer nada. O que importa nesta tela — os controles do proprio painel
  * serem alcancaveis — tem caso proprio, logo abaixo da varredura. */
+/* Cadastro com o teclado aberto: a tela subiu para o campo escapar dele.
+ *
+ * A data ja vem com as barras que a mascara pos sozinha. Sem esta captura, o
+ * unico jeito de ver se a tela sobe o bastante seria abrindo o simulador a
+ * mao — e foi exatamente assim que o problema chegou aqui, por foto do uso. */
+static void loadSetupKeyboardDemo(void)
+{
+    examFlowAbort();
+    examFlowEnterSetup();
+
+    lv_obj_t * nasc = patientDobField();
+    lv_textarea_set_text(nasc, "");
+    const char * d = "07022000";
+    for(int i = 0; d[i]; i++) lv_textarea_add_char(nasc, (uint32_t)d[i]);
+
+    lv_obj_send_event(patientWeightField(), LV_EVENT_FOCUSED, NULL);
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -307,6 +325,7 @@ static const struct {
     {"25-inicial-nao-pronto",      loadHomeNotReadyDemo, false},
     {"26-marcador-no-grafico",     loadMarkerBarDemo, false},
     {"27-nota-do-marcador",        loadMarkerNoteDemo, true},
+    {"28-cadastro-com-teclado",    loadSetupKeyboardDemo, true},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1542,6 +1561,124 @@ static void runNavTest()
     }
     navCheck("janela cheia e dado estavel viram estado estacionario",
              calorimeterIsSteady());
+
+    /* --- barra automatica na data ---
+     *
+     * Digita digito a digito, pelo teclado, como o dedo faz. Escrever direto
+     * no textarea com set_text pularia justamente a mascara, que roda em
+     * VALUE_CHANGED — o caso passaria verde com a barra nunca aparecendo. */
+    examFlowEnterSetup();
+    {
+        lv_obj_t * ta = patientDobField();
+        lv_textarea_set_text(ta, "");
+        lv_obj_send_event(ta, LV_EVENT_FOCUSED, NULL);
+
+        const char * digitos = "07022000";
+        const char * esperado[] = {"0", "07", "07/0", "07/02",
+                                   "07/02/2", "07/02/20", "07/02/200",
+                                   "07/02/2000"};
+        bool passo = true;
+        for(int i = 0; i < 8; i++) {
+            lv_textarea_add_char(ta, (uint32_t)digitos[i]);
+            if(QString(lv_textarea_get_text(ta)) != QString(esperado[i])) {
+                passo = false;
+                navLog << QString("      passo %1: esperava %2, obteve %3")
+                             .arg(i).arg(esperado[i])
+                             .arg(lv_textarea_get_text(ta));
+            }
+        }
+        navCheck("a barra entra sozinha, digito a digito", passo);
+
+        /* Nono digito nao entra: a data tem oito. */
+        lv_textarea_add_char(ta, (uint32_t)'9');
+        navCheck("digito alem do oitavo e descartado",
+                 QString(lv_textarea_get_text(ta)) == "07/02/2000");
+
+        /* Apagar tem de ANDAR PARA TRAS, sempre. Se a mascara devolvesse a
+         * barra sozinha, "07/" viraria "07/" de novo a cada toque e o campo
+         * travaria ali.
+         *
+         * Note o passo 4: de "07/02/2" o retrocesso tira o digito E a barra
+         * que ficou solta, chegando a "07/02". E o certo — parar em "07/02/"
+         * obrigaria a apertar apagar duas vezes para passar de um separador
+         * que o operador nunca digitou. */
+        const char * apagando[] = {"07/02/200", "07/02/20", "07/02/2",
+                                   "07/02", "07/0", "07", "0", ""};
+        bool volta = true;
+        for(int i = 0; i < 8; i++) {
+            lv_textarea_delete_char(ta);
+            if(QString(lv_textarea_get_text(ta)) != QString(apagando[i])) {
+                volta = false;
+                navLog << QString("      apagar %1: esperava '%2', obteve '%3'")
+                             .arg(i).arg(apagando[i])
+                             .arg(lv_textarea_get_text(ta));
+            }
+        }
+        navCheck("apagar anda para tras e nao trava na barra", volta);
+
+        /* A barra digitada a mao continua valendo, e nao duplica. */
+        lv_textarea_set_text(ta, "");
+        const char * comBarra = "07/02/2000";
+        for(int i = 0; comBarra[i]; i++)
+            lv_textarea_add_char(ta, (uint32_t)comBarra[i]);
+        navCheck("barra digitada a mao nao duplica",
+                 QString(lv_textarea_get_text(ta)) == "07/02/2000");
+
+        lv_obj_send_event(ta, LV_EVENT_DEFOCUSED, NULL);
+    }
+
+    /* --- a tela sobe para o teclado nao cobrir o campo ---
+     *
+     * O teclado ocupa a largura toda: nenhum campo escapa dele mudando de
+     * coluna, so mudando de altura. Estes casos olham a GEOMETRIA depois do
+     * foco, que e o que o operador ve — conferir que o campo tem foco nao diz
+     * nada sobre ele estar visivel. */
+    {
+        lv_obj_t * pg = wd_patientSetupPage;
+        const int32_t topoDoTeclado = SCR_H - 232;
+
+        lv_obj_send_event(patientNameField(), LV_EVENT_FOCUSED, NULL);
+        lv_obj_update_layout(pg);
+        navCheck("campo que ja aparece nao mexe a tela",
+                 lv_obj_get_scroll_y(pg) == 0);
+
+        lv_obj_t * pesado = patientWeightField();
+        lv_obj_send_event(pesado, LV_EVENT_FOCUSED, NULL);
+        lv_obj_update_layout(pg);
+        int32_t sc = lv_obj_get_scroll_y(pg);
+        navCheck("campo coberto faz a tela subir", sc > 0);
+        navCheck("e sobe o bastante para o campo aparecer inteiro",
+                 lv_obj_get_y(pesado) + lv_obj_get_height(pesado) - sc
+                     <= topoDoTeclado);
+
+        /* A data era o caso que a troca de coluna NAO resolveria: ela fica a
+         * meia altura e mesmo assim encosta no teclado. */
+        lv_obj_t * nasc = patientDobField();
+        lv_obj_send_event(nasc, LV_EVENT_FOCUSED, NULL);
+        lv_obj_update_layout(pg);
+        int32_t sd = lv_obj_get_scroll_y(pg);
+        navCheck("a data tambem sai de baixo do teclado",
+                 lv_obj_get_y(nasc) + lv_obj_get_height(nasc) - sd
+                     <= topoDoTeclado);
+
+        lv_obj_send_event(nasc, LV_EVENT_DEFOCUSED, NULL);
+        lv_obj_update_layout(pg);
+        navCheck("fechar o teclado devolve a tela ao topo",
+                 lv_obj_get_scroll_y(pg) == 0);
+
+        /* Sair COM o teclado aberto e voltar. Nunca pode reabrir o cadastro
+         * pelo meio, nem com o teclado ainda por cima — enquanto ele estiver
+         * la, "Continuar", "Buscar paciente" e o seletor de sexo ficam sob
+         * ele e nao recebem toque. */
+        lv_obj_send_event(patientWeightField(), LV_EVENT_FOCUSED, NULL);
+        loadCalHomeScreen();
+        examFlowEnterSetup();
+        lv_obj_update_layout(pg);
+        navCheck("reentrar no cadastro volta ao topo",
+                 lv_obj_get_scroll_y(pg) == 0);
+        navCheck("e reentrar fecha o teclado",
+                 lv_obj_has_flag(patientKeyboard(), LV_OBJ_FLAG_HIDDEN));
+    }
 
     /* --- validacao do cadastro ---
      *

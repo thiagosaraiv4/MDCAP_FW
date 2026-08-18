@@ -146,6 +146,71 @@ static const lv_buttonmatrix_ctrl_t dateKbCtrl[] = {
     1, 1, 1
 };
 
+/* Altura do teclado. Sai daqui a conta de quanto a tela precisa subir,
+ * entao os dois nao podem divergir. */
+#define KB_H 232
+
+/* Quantos digitos uma data tem: dd + mm + aaaa. */
+#define DOB_DIGITS 8
+
+/**
+ * Poe a barra sozinha enquanto se digita a data.
+ *
+ * O campo aceita dd/mm/aaaa e o operador tinha de achar a barra no teclado
+ * duas vezes por data — com luva, num campo que so admite uma forma. A barra
+ * agora aparece junto com o digito que a sucede: "07" continua "07", e vira
+ * "07/0" quando o terceiro digito entra.
+ *
+ * SEM barra solta no fim, de proposito. Se "07" virasse "07/", apagar entraria
+ * em circulo: o retrocesso tira a barra, a mascara devolve, e o campo nao anda
+ * para tras nunca mais.
+ *
+ * O cursor e reposto contando DIGITOS e nao caracteres, para quem corrigir o
+ * meio da data nao ser jogado para o fim a cada tecla. `reentrada` existe
+ * porque lv_textarea_set_text dispara VALUE_CHANGED de novo.
+ */
+static void dobMaskEvent(lv_event_t * e)
+{
+    static bool reentrada;
+    if(reentrada) return;
+
+    lv_obj_t * ta = lv_event_get_target(e);
+    const char * cur = lv_textarea_get_text(ta);
+    if(!cur) return;
+
+    uint32_t cp = lv_textarea_get_cursor_pos(ta);
+
+    char dig[DOB_DIGITS + 1];
+    uint32_t nd = 0;      /* digitos aproveitados */
+    uint32_t antes = 0;   /* quantos deles ficam antes do cursor */
+    for(uint32_t i = 0; cur[i] != '\0' && nd < DOB_DIGITS; i++) {
+        if(cur[i] < '0' || cur[i] > '9') continue;
+        if(i < cp) antes++;
+        dig[nd++] = cur[i];
+    }
+    dig[nd] = '\0';
+
+    char out[DOB_DIGITS + 3];
+    uint32_t o = 0;
+    uint32_t novoCursor = 0;
+    for(uint32_t i = 0; i < nd; i++) {
+        if(i == 2u || i == 4u) out[o++] = '/';
+        out[o++] = dig[i];
+        if(i + 1u == antes) novoCursor = o;
+    }
+    out[o] = '\0';
+
+    /* Comparar antes de escrever: sem isto, toda tecla reescreve o campo e o
+     * cursor pisca mesmo quando nada mudou — e o "/" do teclado, que a mascara
+     * descarta, faria o campo repintar sem motivo. */
+    if(strcmp(out, cur) == 0) return;
+
+    reentrada = true;
+    lv_textarea_set_text(ta, out);
+    lv_textarea_set_cursor_pos(ta, (int32_t)novoCursor);
+    reentrada = false;
+}
+
 /**
  * Teclado virtual. Sem ele os campos nao sao preenchiveis num aparelho de
  * toque — o operador ve as caixas e nao consegue escrever nada.
@@ -169,11 +234,33 @@ static void kbEvent(lv_event_t * e)
         lv_keyboard_set_mode(kb, mode);
         lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(kb);
+
+        /* SOBE a tela o tanto que falta para o campo escapar do teclado.
+         *
+         * O teclado ocupa os 800 px de largura, entao mudar um campo de coluna
+         * nao o tira de baixo dele — so mudar de ALTURA tira. E nao ha altura
+         * que sirva para todos: com os quatro campos da coluna esquerda mais o
+         * teclado, a soma nao cabe em 440 px. Por isso a tela rola em vez de
+         * ser reorganizada.
+         *
+         * A conta e a que falta e nada mais: campo que ja aparece inteiro nao
+         * mexe a tela. Rolar sempre faria o nome, que esta no alto e nunca foi
+         * coberto, saltar por nada. */
+        int32_t fundo  = lv_obj_get_y(ta) + lv_obj_get_height(ta);
+        int32_t visivel = SCR_H - KB_H;
+        int32_t falta   = fundo + 8 - visivel;
+        /* Sem animacao, e de proposito: o teclado aparece de uma vez, sem
+         * deslizar. Se a tela subisse em 200 ms, nesses 200 ms o campo
+         * continuaria atras de um teclado que ja esta la, e o operador
+         * veria o proprio campo fugindo do dedo. Instantaneo mantem os
+         * dois no mesmo compasso. */
+        lv_obj_scroll_to_y(wd_patientSetupPage, falta > 0 ? falta : 0, LV_ANIM_OFF);
     }
     else if(code == LV_EVENT_DEFOCUSED || code == LV_EVENT_READY ||
             code == LV_EVENT_CANCEL) {
         lv_keyboard_set_textarea(kb, NULL);
         lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_scroll_to_y(wd_patientSetupPage, 0, LV_ANIM_OFF);
     }
 }
 
@@ -391,6 +478,7 @@ void patientSetupInit(void)
 
     ta_name   = makeField(wd_patientSetupPage,  24,  64, 340, &lb_fName);
     ta_dob    = makeField(wd_patientSetupPage,  24, 148, 340, &lb_fDob);
+    lv_obj_add_event_cb(ta_dob, dobMaskEvent, LV_EVENT_VALUE_CHANGED, NULL);
     ta_weight = makeField(wd_patientSetupPage,  24, 232, 160, &lb_fWeight);
     ta_height = makeField(wd_patientSetupPage, 204, 232, 160, &lb_fHeight);
 
@@ -499,6 +587,31 @@ void patientSetupInit(void)
     lv_keyboard_set_textarea(kb, NULL);
     lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
 
+    /* O teclado e filho da pagina, entao rolaria junto com ela e sairia da
+     * tela justamente quando esta em uso. FLOATING o desliga da rolagem. */
+    lv_obj_add_flag(kb, LV_OBJ_FLAG_FLOATING);
+
+    /* Folga ao pe da pagina, para haver PARA ONDE rolar.
+     *
+     * O conteudo termina nos botoes, no rodape, entao sem isto a faixa de
+     * rolagem e zero e lv_obj_scroll_to_y nao sai do lugar. Nao da para usar
+     * pad_bottom: o padding entra na area de conteudo, e "Voltar" e
+     * "Continuar" estao alinhados ao FUNDO dela — desceriam 232 px junto.
+     *
+     * Nao clicavel, para nao entrar na varredura de alvos de toque como um
+     * comando invisivel de 1 px. */
+    lv_obj_t * folga = lv_obj_create(wd_patientSetupPage);
+    lv_obj_set_pos(folga, 0, SCR_H);
+    lv_obj_set_size(folga, 1, KB_H);
+    lv_obj_set_style_bg_opa(folga, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(folga, 0, 0);
+    lv_obj_remove_flag(folga, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(folga, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_add_flag(wd_patientSetupPage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(wd_patientSetupPage, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(wd_patientSetupPage, LV_SCROLLBAR_MODE_OFF);
+
     refreshModeButtons();
 }
 
@@ -587,6 +700,19 @@ void loadPatientSetupScreen(void)
     markField(ta_height, true);
 
     refreshModeButtons();
+
+    /* Fecha o teclado e volta ao topo.
+     *
+     * Sair da tela com o teclado aberto e voltar deixava o cadastro comecando
+     * pelo meio, com metade da tela ocupada por um teclado que ninguem pediu.
+     * Pior: enquanto ele estava la, "Buscar paciente", "Continuar" e o seletor
+     * de sexo ficavam sob ele — o toque nao chegava a nenhum, e a tela parecia
+     * travada. Encontrado em 18/08/2026 pela varredura de alvos de toque, que
+     * acusou 12 comandos inalcancaveis em duas telas. */
+    lv_keyboard_set_textarea(kb, NULL);
+    lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_scroll_to_y(wd_patientSetupPage, 0, LV_ANIM_OFF);
+
     guiShowPage(wd_patientSetupPage);
 }
 
@@ -847,6 +973,9 @@ lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
 lv_obj_t * patientModeTitle(void)      { return lb_modeTitle; }
 lv_obj_t * patientNameField(void)   { return ta_name; }
 lv_obj_t * patientDobField(void)    { return ta_dob; }
+/* Para o teste olhar o teclado, e nao so o estado do foco: sair da tela com
+ * ele aberto ja cobriu tres comandos sem ninguem perceber. */
+lv_obj_t * patientKeyboard(void)    { return kb; }
 lv_obj_t * patientWeightField(void) { return ta_weight; }
 
 lv_obj_t * patientSearchButton(void)   { return bt_search; }

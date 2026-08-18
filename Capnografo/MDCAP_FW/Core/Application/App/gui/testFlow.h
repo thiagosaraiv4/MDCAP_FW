@@ -54,6 +54,7 @@ lv_obj_t * patientContinueButton(void);
  *  Existem porque o caso da busca de paciente conferia mdcap.patient e passava
  *  verde com a tela em branco: o modelo estava certo e o operador via vazio. */
 lv_obj_t * patientNameField(void);
+lv_obj_t * patientKeyboard(void);
 lv_obj_t * patientDobField(void);
 lv_obj_t * patientWeightField(void);
 lv_obj_t * calibrationBackButton(void);

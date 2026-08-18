@@ -368,6 +368,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **17/08** | **Acentuação dos três idiomas** — 180 frases, coluna a coluna | SW02-SW06 | inglês idêntico ao HEAD, literal a literal |
 | **18/08** | **Marcador de evento vira barra no gráfico** (verde, IEC 60601-1-8) | SW06 | 2 capturas novas, 6 gráficos |
 | **18/08** | **Nota de texto por marcador**, e lista de eventos no CSV | FW05 | bloco `EVENTOS MARCADOS` + coluna `Nota` |
+| **18/08** | **Barra automática na data de nascimento** (dd/mm/aaaa) | SW02 | dígito a dígito, e apagar anda para trás |
+| **18/08** | **A tela sobe para o teclado não cobrir o campo** focado | SW02 | geometria conferida após o foco |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -538,6 +540,8 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 55 | Nota de cada evento saía no CSV com o texto do evento **seguinte** | O cursor de leitura avançava antes da impressão e sobrescrevia o texto apontado; o arquivo saía com a mesma nota repetida em dois eventos |
 | 56 | Contador de marcadores **nunca era zerado** | O painel de Info soma os marcadores dos exames anteriores da sessão a partir do segundo exame |
 | 57 | Painel da nota ficava aberto ao reentrar na monitoração | Metade da tela coberta por um pedido de texto e um teclado de 232 px que ninguém lembrava ter aberto |
+| 58 | Peso, Altura e a data ficavam **atrás do teclado** ao serem digitados | O operador não via o que digitava nos três campos numéricos do cadastro — reportado por uso, com foto |
+| 59 | Teclado do cadastro ficava aberto ao sair da tela e voltar | "Continuar", "Buscar paciente" e o seletor de sexo ficavam sob ele e **não recebiam toque**; a tela parecia travada |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

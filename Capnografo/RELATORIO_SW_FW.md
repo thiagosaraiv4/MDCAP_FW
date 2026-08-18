@@ -370,6 +370,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | **Nota de texto por marcador**, e lista de eventos no CSV | FW05 | bloco `EVENTOS MARCADOS` + coluna `Nota` |
 | **18/08** | **Barra automática na data de nascimento** (dd/mm/aaaa) | SW02 | dígito a dígito, e apagar anda para trás |
 | **18/08** | **A tela sobe para o teclado não cobrir o campo** focado | SW02 | geometria conferida após o foco |
+| **18/08** | Barra do marcador passa a respeitar o eixo de **cada** gráfico | SW04 | captura `29-marcador-na-energia` |
+| **18/08** | Bordas da janela escolhida no resultado viram **linha visível** | SW04 | saltam um passo do gráfico por toque |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -542,6 +544,10 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 57 | Painel da nota ficava aberto ao reentrar na monitoração | Metade da tela coberta por um pedido de texto e um teclado de 232 px que ninguém lembrava ter aberto |
 | 58 | Peso, Altura e a data ficavam **atrás do teclado** ao serem digitados | O operador não via o que digitava nos três campos numéricos do cadastro — reportado por uso, com foto |
 | 59 | Teclado do cadastro ficava aberto ao sair da tela e voltar | "Continuar", "Buscar paciente" e o seletor de sexo ficavam sob ele e **não recebiam toque**; a tela parecia travada |
+| 60 | Barra do marcador no gráfico de energia usava o eixo **da tendência** | A energia acumula e decima, então a barra apontava um instante que a curva ao lado não viveu — aparecia, e por isso parecia funcionar |
+| 61 | Rótulo da janela do FiO2 sobrepunha a nota dos 60 % | Duas frases cruzadas no topo do gráfico, ilegíveis nos três idiomas |
+| 62 | Rótulo da janela do FiO2 era **"10 min" fixo** | Com intervalo de 30 s a janela é de 30 min e o gráfico continuaria dizendo 10 — terceira ocorrência da família "número embutido em texto" |
+| 63 | Mover a janela no resultado não produzia mudança perceptível | Um toque altera ~1/30 do traço; o operador conclui que o botão está morto |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

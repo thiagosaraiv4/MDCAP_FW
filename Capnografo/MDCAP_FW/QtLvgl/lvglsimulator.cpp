@@ -245,6 +245,18 @@ static void loadMarkerBarDemo(void)
     loadCalChartsScreen(CAL_CHART_GASES);
 }
 
+/* O MESMO exame, aberto no tile da ENERGIA.
+ *
+ * Existe porque a energia tem eixo proprio — acumula do inicio e decima ao
+ * encher — e ate 18/08/2026 as barras dela vinham do vetor da tendencia: no
+ * aparelho apareceram la na direita com a curva parando no primeiro terco. Uma
+ * captura do tile de gases nao pega isso; so a deste tile pega. */
+static void loadMarkerEnergyDemo(void)
+{
+    loadMarkerBarDemo();
+    loadCalChartsScreen(CAL_CHART_ENERGY);
+}
+
 static void loadMarkerNoteDemo(void)
 {
     examFlowAbort();
@@ -326,6 +338,7 @@ static const struct {
     {"26-marcador-no-grafico",     loadMarkerBarDemo, false},
     {"27-nota-do-marcador",        loadMarkerNoteDemo, true},
     {"28-cadastro-com-teclado",    loadSetupKeyboardDemo, true},
+    {"29-marcador-na-energia",     loadMarkerEnergyDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

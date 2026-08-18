@@ -11,8 +11,8 @@
 | Instrumento | Resultado |
 |---|---|
 | `MDCAP_NAVTEST` | **407/407**, código 0 |
-| `MDCAP_SHOTS` | **28/28** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 28/28 em **pt, en e es**, código 0 |
+| `MDCAP_SHOTS` | **29/29** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 29/29 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -398,6 +398,70 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### Três acertos nos gráficos, reportados por foto do uso (18/08/2026)
+
+#### 1. A barra do marcador estava no lugar errado na energia acumulada
+
+Defeito introduzido no mesmo dia, e do pior tipo: **a barra aparecia, então
+parecia funcionar** — só que num instante que a curva ao lado não viveu. Na foto,
+as duas barras à direita e a curva parando no primeiro terço.
+
+A série de energia **não rola** como as demais: ela acumula do índice 0 para a
+frente e, ao encher, **decima** — fica com um ponto sim outro não e dobra o
+passo, para continuar cobrindo o exame inteiro. Logo o ponto 20 da energia e o
+ponto 20 da tendência são instantes diferentes, e reusar o mesmo vetor de marcas
+nos dois põe a barra em qualquer lugar menos no certo.
+
+A energia ganhou vetor próprio, que decima junto — e **por OU, não por cópia**:
+o ponto descartado pode ser justamente o marcado, e uma marca que some na
+decimação apagaria da tela um evento que o operador registrou. Vale aceitar o
+erro de meio passo em vez de perder a marca.
+
+A instalação das barras saiu de dentro do `buildBig()` e passou a ser feita por
+gráfico, para cada um **declarar qual é o seu eixo** em vez de herdar o do
+vizinho. Foi a herança silenciosa que criou o defeito.
+
+> Nenhuma captura pegava isto: a tela 19 do roteiro abre a energia sem marcador
+> nenhum. Entrou a captura `29-marcador-na-energia`, que grava e marca antes de
+> abrir o tile — o único estado em que o defeito é visível.
+
+#### 2. FiO2: o texto sobreposto, e um rótulo que mentia
+
+Dois defeitos na mesma linha, e o segundo é mais grave que o que se via.
+
+O visível: `60% - limite de confiabilidade` e a janela estavam ambos em `x`
+fixo, e o primeiro é mais longo que o vão — os dois textos se cruzavam. A janela
+passou a ficar **encostada à direita**, o que resolve sem depender de medir a
+frase, que muda de tamanho em cada idioma.
+
+O que apareceu ao olhar: aquele **`10 min` era literal escrito à mão**. O tile de
+gases calcula o mesmo número desde 14/08 (pontos × passo do exame) e este ficou
+para trás — com o intervalo em 30 s a janela é de 30 min e o rótulo continuaria
+dizendo 10. **É a terceira ocorrência da mesma família** (já pegou "Melhores
+5 min" e a legenda da tendência): número embutido em texto sobre cadência que
+varia. Os dois rótulos agora saem da mesma conta, no mesmo lugar.
+
+#### 3. Mover a janela no resultado não se via
+
+O destaque existia — segunda série em cor de acento sobre a curva cinza — e não
+bastava: com 32 amostras e janela de 30, um toque no `+` muda um trigésimo do
+traço. Quem aperta não vê nada acontecer e conclui que o botão está morto, que é
+o mesmo desfecho de um toque engolido em silêncio.
+
+Duas **linhas verticais** nas bordas da janela. Elas saltam um passo inteiro do
+gráfico a cada toque, num contraste que não depende de comparar dois tons de uma
+curva fina, e dizem o que o destaque não dizia: **onde** a janela começa e
+termina, mesmo quando ela cobre quase tudo.
+
+> Em cor de acento e **não** verde, de propósito. Verde passou a significar
+> "instante que o operador marcou"; estas linhas são "seleção que ele está
+> ajustando agora". Duas coisas diferentes não podem dividir a mesma cor numa
+> tela que também tem vermelho e âmbar reservados por norma.
+
+Verificado: **407/407** e código 0; **29/29** telas em pt, en e es;
+`check-arm.sh` sem erros. As três correções foram conferidas **na captura**, que
+é o único instrumento que as enxerga — nenhuma delas quebra caso de teste algum.
 
 ### Cadastro: barra automática na data, e a tela sobe para o teclado (18/08/2026)
 

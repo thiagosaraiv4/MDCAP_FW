@@ -47,6 +47,7 @@ static bigChart_t energy;  /* kcal acumulados */
 static lv_obj_t * sc_energy;     /* escala da energia: o topo muda com o exame */
 static lv_obj_t * lb_energyNow;  /* o total em texto, que e o numero que se usa */
 static lv_obj_t * lb_fio2Limit;
+static lv_obj_t * lb_fio2Window;  /**< Janela do tile de FiO2, calculada. */
 static lv_obj_t * lb_window;   /**< Janela do grafico de gases, em minutos. */
 static lv_obj_t * lb_energyLeg;
 static lv_obj_t * lb_kcalDayLeg;
@@ -102,7 +103,6 @@ static void buildBig(bigChart_t * b, lv_obj_t * tile, int32_t lo, int32_t hi,
     lv_chart_set_point_count(b->chart, calorimeterTrendPoints());
     lv_chart_set_range(b->chart, LV_CHART_AXIS_PRIMARY_Y, lo, hi);
     lv_chart_set_update_mode(b->chart, LV_CHART_UPDATE_MODE_SHIFT);
-    calorimeterAttachMarkerBars(b->chart);
     /* 9 e 12: a grade acompanha os 9 tracos da escala (h*i/(hdiv-1) casa com
      * i/(ticks-1) quando os dois numeros sao iguais). */
     lv_chart_set_div_line_count(b->chart, 9, 12);
@@ -289,6 +289,7 @@ void calChartsInit(void)
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
     buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);
+    calorimeterAttachMarkerBars(gases.chart);
     makeScale(t0, 100, 400, false, NULL);
     legend(t0, "VO2",    COL_ACCENT,   SCALE_W2 + 8);
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
@@ -309,6 +310,7 @@ void calChartsInit(void)
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
+    calorimeterAttachMarkerBars(metab.chart);
     lv_chart_set_range(metab.chart, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
 
     /* Mesma razao da tela pequena: o lv_scale rotula em inteiros e a RQ tem uma
@@ -334,15 +336,41 @@ void calChartsInit(void)
      * ela e escalada, recortada e redesenhada pelo proprio grafico, e continua
      * no lugar certo se o eixo mudar. */
     buildBig(&fio2, t2, 20, 100, false, COL_ACCENT, COL_ALARM);
+    calorimeterAttachMarkerBars(fio2.chart);
     makeScale(t2, 20, 100, false, NULL);
     lv_chart_set_all_value(fio2.chart, fio2.s2, 60);
     legend(t2, "FiO2", COL_ACCENT,   SCALE_W2 + 8);
     legend(t2, "%",    COL_TEXT_TER, SCALE_W2 + 52);
-    legend(t2, "10 min", COL_TEXT_TER, SCALE_W2 + 320);
     lb_fio2Limit = legend(t2, "", COL_ALARM, SCALE_W2 + 96);
+
+    /* A janela deste tile fica ENCOSTADA A DIREITA, e nao num x fixo.
+     *
+     * Duas correcoes de 18/08/2026, reportadas por foto do uso:
+     *
+     * 1. Estava em SCALE_W2+320 e a explicacao dos 60% passava por baixo dela —
+     *    "60% - limite de confiabilidade" e mais longo que o vao, e os dois
+     *    textos se sobrepunham no meio. Alinhar a direita tira a colisao sem
+     *    depender de medir a frase, que muda de tamanho em cada idioma.
+     *
+     * 2. Estava escrito "10 min" a mao, literal. O tile de gases calcula o
+     *    mesmo numero desde 14/08 (pontos vezes o passo do exame) e este aqui
+     *    ficou para tras: com o intervalo em 30 s a janela e de 30 min e o
+     *    rotulo continuaria dizendo 10. E a mesma familia de defeito que ja
+     *    pegou "Melhores 5 min" e a legenda da tendencia — numero embutido em
+     *    texto sobre cadencia que varia. */
+    lb_fio2Window = legend(t2, "", COL_TEXT_TER, 0);
+    /* -32 e nao -8: o grafico termina 32 px antes da borda do tile (a largura
+     * desconta a folga da direita), e rotulo passando do fim da grade fica
+     * boiando fora do quadro que ele descreve. */
+    lv_obj_align(lb_fio2Window, LV_ALIGN_TOP_RIGHT, -32, 2);
 
     /* ----- grafico 4: energia acumulada ----- */
     buildBig(&energy, t3, 0, 25, false, COL_ACCENT_2, COL_ACCENT_2);
+    /* Vetor de marcas PROPRIO: a energia acumula do inicio e decima ao encher,
+     * entao o indice de um ponto dela nao e o mesmo instante que o da
+     * tendencia. Instalar aqui, e nao dentro do buildBig, e o que deixa cada
+     * grafico declarar qual eixo e o seu. */
+    calorimeterAttachEnergyMarkerBars(energy.chart);
     sc_energy = makeScale(t3, 0, 25, false, NULL);
     energyTop = 25;
     lb_energyLeg = legend(t3, "", COL_ACCENT_2, SCALE_W2 + 8);
@@ -388,11 +416,18 @@ void calChartsTranslateWidgets(void)
     tileTitle[CAL_CHART_FIO2]   = "FiO2";
     tileTitle[CAL_CHART_ENERGY] = tEnergy;
 
-    /* Mesma janela da tela de monitoracao: pontos vezes o passo do exame. */
-    lv_label_set_text_fmt(lb_window, "%u %s",
-                          (unsigned)((calorimeterTrendPoints() *
-                                      examFlowSampleIntervalMs()) / 60000u),
-                          TXT(STR_MIN_SHORT));
+    /* Mesma janela da tela de monitoracao: pontos vezes o passo do exame.
+     *
+     * Os DOIS rotulos saem da mesma conta, de proposito: sao o mesmo eixo em
+     * tiles diferentes, e a versao anterior deixou um calculado e outro escrito
+     * a mao — que foi como o de FiO2 passou a mentir. */
+    char janela[24];
+    lv_snprintf(janela, sizeof(janela), "%u %s",
+                (unsigned)((calorimeterTrendPoints() *
+                            examFlowSampleIntervalMs()) / 60000u),
+                TXT(STR_MIN_SHORT));
+    lv_label_set_text(lb_window, janela);
+    lv_label_set_text(lb_fio2Window, janela);
 
     lv_label_set_text_fmt(lb_fio2Limit, "60%% - %s", TXT(STR_FIO2_LIMIT));
     lv_label_set_text(lb_energyLeg, "kcal");   /* unidade, igual em todo idioma */

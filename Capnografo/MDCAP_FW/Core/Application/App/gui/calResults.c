@@ -78,6 +78,62 @@ static void fmtTime(char * buf, size_t n, uint32_t idx)
  * Atualizacao
  * ------------------------------------------------------------------------- */
 
+/**
+ * Duas linhas verticais nas bordas da janela escolhida.
+ *
+ * A janela ja tinha destaque: uma segunda serie, em cor de acento, sobre a
+ * curva inteira em cinza. Nao bastava. Com 32 amostras e uma janela de 30, um
+ * toque no "+" muda um trigesimo do traco — quem aperta nao ve nada acontecer e
+ * conclui que o botao esta morto. Reportado por uso em 18/08/2026.
+ *
+ * Duas linhas resolvem porque elas SALTAM: cada toque as move um passo inteiro
+ * do grafico, num contraste que nao depende de comparar dois tons de uma curva
+ * fina. E dizem o que o destaque nao dizia — ONDE a janela comeca e termina,
+ * mesmo quando ela cobre quase tudo.
+ *
+ * Nao sao a mesma coisa que as barras verdes do marcador de evento, e por isso
+ * usam a cor de acento e nao o verde: aquelas marcam um instante que o operador
+ * registrou, estas marcam a selecao que ele esta ajustando agora.
+ */
+static void windowEdgesEvent(lv_event_t * e)
+{
+    lv_obj_t * ch = (lv_obj_t *)lv_event_get_target(e);
+    lv_layer_t * layer = lv_event_get_layer(e);
+    if(!layer) return;
+
+    uint32_t n = examResultsSampleCount();
+    if(n == 0) return;
+    uint32_t pts = (uint32_t)lv_chart_get_point_count(ch);
+    if(pts < 2u) return;
+
+    lv_area_t co;
+    lv_obj_get_content_coords(ch, &co);
+    int32_t w = lv_area_get_width(&co);
+    if(w <= 0) return;
+
+    /* Amostra -> ponto do grafico, a MESMA conta da reamostragem em
+     * refreshChart(), so que ao contrario. Duplicar a formula com outro
+     * arredondamento poria a linha ao lado do ponto que ela delimita. */
+    uint32_t idx[2] = { examResultsWindowStart(), examResultsWindowEnd() };
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.color = COL_ACCENT;
+    dsc.width = 2;
+
+    for(int k = 0; k < 2; k++) {
+        uint32_t i = idx[k];
+        if(i >= n) i = n - 1u;
+        uint32_t p = (n <= pts) ? i : (i * (pts - 1u)) / (n - 1u);
+        int32_t x = co.x1 + (w * (int32_t)p) / (int32_t)(pts - 1u);
+
+        dsc.p1.x = x;
+        dsc.p1.y = co.y1;
+        dsc.p2.x = x;
+        dsc.p2.y = co.y2;
+        lv_draw_line(layer, &dsc);
+    }
+}
+
 static void refreshChart(void)
 {
     uint32_t n = examResultsSampleCount();
@@ -318,6 +374,10 @@ void calResultsInit(void)
 
     srAll = lv_chart_add_series(chart, COL_TEXT_TER, LV_CHART_AXIS_PRIMARY_Y);
     srWin = lv_chart_add_series(chart, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
+
+    /* DRAW_POST_END: depois das duas series, para a linha nao ficar por baixo
+     * da curva justamente onde ela precisa ser vista. */
+    lv_obj_add_event_cb(chart, windowEdgesEvent, LV_EVENT_DRAW_POST_END, NULL);
 
     /* ----- faixa do intervalo ----- */
     lb_sCap = lv_label_create(wd_calResultsPage);

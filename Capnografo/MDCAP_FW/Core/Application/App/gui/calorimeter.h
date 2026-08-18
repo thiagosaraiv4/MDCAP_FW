@@ -78,6 +78,13 @@ const int32_t * calorimeterTrendData(calTrendId_t id);
  *  cada ponto da janela que caiu sobre um marcador. */
 void calorimeterAttachMarkerBars(lv_obj_t * chart);
 
+/** O mesmo, para o grafico de ENERGIA acumulada.
+ *
+ *  Existe separado porque a energia nao rola: ela acumula do inicio e
+ *  decima ao encher, entao o indice de um ponto dela nao e o mesmo
+ *  instante que o da tendencia. */
+void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart);
+
 /** Os TREND_POINTS pontos, 1 onde ha marcador. Indice 0 = o mais antigo. */
 const uint8_t * calorimeterTrendMarks(void);
 

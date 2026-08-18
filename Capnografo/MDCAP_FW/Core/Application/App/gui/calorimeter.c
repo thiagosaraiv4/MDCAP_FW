@@ -229,6 +229,18 @@ static int32_t  trendEnergy[TREND_POINTS];
  * marcada, sem acumular deslocamento ao longo de um exame de uma hora. */
 static uint8_t  trendMark[TREND_POINTS];
 static uint16_t trendMarkSeen;
+
+/* Marcas da serie de ENERGIA, que tem eixo proprio.
+ *
+ * A energia nao rola: ela acumula do indice 0 para a frente e, ao encher,
+ * DECIMA — fica com um ponto sim outro nao e dobra o passo, para continuar
+ * cobrindo o exame inteiro. Ou seja, o ponto 20 da energia e o ponto 20 da
+ * tendencia sao instantes diferentes. Reusar trendMark aqui punha a barra num
+ * lugar que nao tem nada a ver com o dado: em 18/08/2026 o grafico de energia
+ * apareceu com as duas barras la na direita e a curva parando no primeiro
+ * terco, e foi assim que o defeito chegou — por foto do uso. */
+static uint8_t  energyMark[TREND_POINTS];
+static uint16_t energyMarkSeen;
 static float    energyKcal;
 static uint32_t energyCount;
 static uint32_t energyStepMs = ENERGY_STEP_MS0;
@@ -1545,6 +1557,16 @@ static void calorimeterTask(lv_timer_t * timer)
                         trendEnergy[i] = trendEnergy[i * 2];
                     for(uint32_t i = TREND_POINTS / 2; i < TREND_POINTS; i++)
                         trendEnergy[i] = LV_CHART_POINT_NONE;
+                    /* As marcas decimam JUNTO, e por OU e nao por copia: o
+                     * ponto descartado pode ser o marcado, e uma marca que
+                     * some na decimacao apagaria da tela um evento que o
+                     * operador registrou. Vale a pena aceitar o erro de meio
+                     * passo em vez de perder a marca. */
+                    for(uint32_t i = 0; i < TREND_POINTS / 2; i++)
+                        energyMark[i] = (uint8_t)(energyMark[i * 2] |
+                                                  energyMark[i * 2 + 1]);
+                    for(uint32_t i = TREND_POINTS / 2; i < TREND_POINTS; i++)
+                        energyMark[i] = 0;
                     energyCount   = TREND_POINTS / 2;
                     energyStepMs *= 2u;
                 }
@@ -1556,8 +1578,12 @@ static void calorimeterTask(lv_timer_t * timer)
                  * estranho, no MCU seria corrupcao de memoria em cima de outra
                  * variavel. Limite de indice nao pode depender de outra parte
                  * do codigo estar certa. */
-                if(energyCount < TREND_POINTS)
+                if(energyCount < TREND_POINTS) {
+                    uint16_t mc = examFlowMarkerCount();
+                    energyMark[energyCount] = (mc != energyMarkSeen) ? 1u : 0u;
+                    energyMarkSeen = mc;
                     trendEnergy[energyCount++] = (int32_t)energyKcal;
+                }
             }
         }
     }
@@ -1684,6 +1710,8 @@ void calorimeterResetEnergy(void)
     energyKcal    = 0.0f;
     energyCount   = 0;
     energyStepMs  = ENERGY_STEP_MS0;
+    memset(energyMark, 0, sizeof(energyMark));
+    energyMarkSeen = examFlowMarkerCount();
     energySinceMs = 0;
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendEnergy[i] = LV_CHART_POINT_NONE;
 }
@@ -1720,6 +1748,12 @@ static void markerBarsEvent(lv_event_t * e)
     lv_layer_t * layer = lv_event_get_layer(e);
     if(!layer) return;
 
+    /* Qual vetor vale depende do EIXO do grafico, nao do grafico. A energia
+     * acumula e decima; as demais series rolam. Passar o vetor errado poe a
+     * barra num instante que a curva ao lado nao viveu. */
+    const uint8_t * marcas = (const uint8_t *)lv_event_get_user_data(e);
+    if(!marcas) marcas = trendMark;
+
     lv_area_t co;
     lv_obj_get_content_coords(chart, &co);
     int32_t w = lv_area_get_width(&co);
@@ -1734,7 +1768,7 @@ static void markerBarsEvent(lv_event_t * e)
     dsc.opa   = LV_OPA_60;
 
     for(uint32_t i = 0; i < TREND_POINTS; i++) {
-        if(!trendMark[i]) continue;
+        if(!marcas[i]) continue;
         int32_t x = co.x1 + (w * (int32_t)i) / (int32_t)(TREND_POINTS - 1);
         dsc.p1.x = x;
         dsc.p1.y = co.y1;
@@ -1746,7 +1780,14 @@ static void markerBarsEvent(lv_event_t * e)
 
 void calorimeterAttachMarkerBars(lv_obj_t * chart)
 {
-    lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END, NULL);
+    lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END,
+                        (void *)trendMark);
+}
+
+void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart)
+{
+    lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END,
+                        (void *)energyMark);
 }
 
 const uint8_t * calorimeterTrendMarks(void)

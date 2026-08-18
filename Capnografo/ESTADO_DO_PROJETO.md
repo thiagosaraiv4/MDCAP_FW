@@ -2801,6 +2801,92 @@ Isso também significa que o `TREND_POINTS 60` do `calorimeter.c` **pode crescer
 
 ---
 
+## 5-bis. Armazenamento para o exame contínuo (levantado em 18/08/2026)
+
+Pergunta do Thiago: com exame de dias, a flash externa por OctoSPI passa a ser
+necessária? **Sim** — e os números dizem mais que isso.
+
+### Quanto ocupa um exame contínuo
+
+Calculado com os tamanhos reais do formato v2 (`examSample_t` 44 B, cabeçalho
+104 B, área de notas 256 × 64 B = 16,1 KB fixos por exame):
+
+| Intervalo | Por dia | 4 dias | 7 dias | 14 dias |
+|---|---|---|---|---|
+| 10 s | 371 KB | **1,47 MB** | 2,55 MB | 5,09 MB |
+| 30 s | 124 KB | 0,50 MB | 0,86 MB | 1,71 MB |
+| 60 s | 62 KB | 0,26 MB | 0,44 MB | 0,86 MB |
+| 5 min | 12 KB | 0,06 MB | 0,10 MB | 0,18 MB |
+
+**Um único exame de 4 dias a 10 s ocupa 1,47 MB.** A flash interna do U5G9
+também precisa caber o firmware com LVGL, fontes e aplicação — não sobra espaço
+para histórico nenhum. A memória externa deixa de ser otimização e vira
+requisito.
+
+> A capacidade exata da flash interna do U5G9 **ainda não foi conferida no
+> datasheet** como a SRAM foi (seção 5). Antes de fechar a conta, fazer a mesma
+> verificação — o número de cabeça não vale aqui.
+
+### A decisão mais barata não é de eletrônica
+
+| Capacidade | Exames de 4 dias a 10 s | a 60 s |
+|---|---|---|
+| 8 MB | 5 | 31 |
+| 16 MB | 10 | 62 |
+| 32 MB | 21 | 124 |
+| 64 MB | 43 | 248 |
+
+**Ir de 10 s para 60 s corta o armazenamento por seis** e muda a resposta por
+uma ordem de grandeza. E é decisão clínica, não de hardware: para *tendência de
+dias*, resolução de 10 segundos é quase certamente mais fina que a pergunta que
+se quer responder. **Essa decisão vem antes da escolha da memória**, porque
+decide se o problema é de 8 MB ou de 64 MB.
+
+### O que a gravação de hoje impõe à peça escolhida
+
+O cabeçalho é reescrito a cada 60 amostras, no deslocamento 0. Numa **NOR** isso
+significa apagar o setor que contém o começo do arquivo: a 10 s, uma vez a cada
+10 minutos, ou ~576 apagamentos do mesmo setor por exame de 4 dias. Com ~100 mil
+ciclos por setor, é da ordem de **170 exames até aquele setor específico se
+gastar** — com o resto do chip praticamente novo.
+
+> **Isto é um botão, não um redesenho.** A recuperação pelo tamanho do arquivo
+> já torna o flush periódico *opcional*: numa NOR crua basta subir muito o
+> `EXAM_FLUSH_SAMPLES`, ou desligá-lo, que o exame continua legível depois de
+> uma queda. O flush é o caminho normal; quem garante a leitura é o tamanho.
+
+Em **eMMC ou SD** o problema não existe: o nivelamento de desgaste e o ECC são
+internos à peça.
+
+### As duas famílias, e o que decide entre elas
+
+| | NOR por OctoSPI | eMMC / SD por SDMMC |
+|---|---|---|
+| Capacidade típica | 8–32 MB | GB, folga sobrando |
+| Desgaste | do projeto (ver acima), ou LittleFS | interno à peça |
+| Sistema de arquivos | LittleFS, ou uso estritamente sequencial | FatFS — **já é o previsto** em `examBackend_t` |
+| Conector | nenhum, soldado | eMMC solda; SD tem conector |
+| Saída do dado | continua pelo pendrive | cartão removível resolve sozinho |
+| Contra | precisa pensar desgaste | cartão removível com dado de paciente é questão de privacidade e de regulatório; conector é item de confiabilidade |
+
+**A arquitetura já absorve a escolha:** `examBackend_t` é tabela de funções, e a
+porta é um arquivo só. Isso foi desenhado antes e continua valendo — nada acima
+dessa struct sabe se há FatFS, LittleFS ou pendrive.
+
+**Uma cautela de barramento:** o OctoSPI é também por onde entraria PSRAM
+externa, se um dia os framebuffers saírem do chip. Se flash e PSRAM forem as
+duas para OctoSPI, confirmar que há duas instâncias disponíveis (OCTOSPI1/2) ou
+que a multiplexação é aceitável — o display é o outro grande consumidor.
+
+### O que falta decidir para fechar
+
+1. **Retenção**: quantos exames precisam ficar no aparelho? É o que dimensiona a
+   peça, e é decisão de produto, não de firmware.
+2. **Intervalo de amostragem do modo contínuo** — ver acima, muda tudo por 6×.
+3. **Por onde o dado sai**: pendrive, cartão, rede.
+
+---
+
 ## 6. Perguntas em aberto (dependem de terceiros)
 
 ### Para o Ricardo (hardware)

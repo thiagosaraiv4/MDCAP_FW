@@ -16,20 +16,66 @@ static examHeader_t curHeader;
 static uint32_t     curId;
 static bool         recording;
 
-/* Notas do exame em curso. Ver EXAM_NOTE_MAX para o porque de ficarem
- * em RAM ate o fechamento. */
-static examNote_t   curNotes[EXAM_NOTE_MAX];
+/* Quantas notas o exame em curso ja tem. O TEXTO nao mora aqui: desde a versao
+ * 2 do formato cada nota vai direto para o disco, na area reservada. O buffer
+ * de RAM que existia (32 x 64 B) sumiu junto com o defeito dele — numa
+ * internacao de dias, a falta de energia zerava horas de anotacao. */
 static uint16_t     curNoteCount;
+
+/* De quantas em quantas amostras o cabecalho e reescrito.
+ *
+ * O cabecalho carrega a contagem, e ate 18/08/2026 ele so era gravado no
+ * fechamento: um exame interrompido ficava com sampleCount = 0 e ilegivel, com
+ * todas as amostras la dentro. Em exame de 40 minutos isso era azar; numa
+ * internacao de quatro dias e o caso esperado.
+ *
+ * 60 amostras = 10 min a 10 s, 1 h a 60 s. Nao precisa ser menor porque a
+ * recuperacao pelo TAMANHO do arquivo (ver readHeader) ja devolve a contagem
+ * exata; o cabecalho fresco e o caminho normal, nao o de emergencia. */
+#define EXAM_FLUSH_SAMPLES 60u
 
 void examStoreSetBackend(const examBackend_t * backend)
 {
     be = backend;
 }
 
+/* ----- deslocamentos, que dependem da versao do formato -----
+ *
+ * Ver o comentario de EXAM_FORMAT_VERSION em examStore.h para os dois layouts.
+ * Estas duas funcoes sao o UNICO lugar que sabe a diferenca; qualquer conta de
+ * posicao feita fora delas volta a quebrar a leitura dos exames antigos. */
+static uint32_t samplesOffset(const examHeader_t * h)
+{
+    if(h->formatVersion < 2u) return (uint32_t)sizeof(examHeader_t);
+    return (uint32_t)sizeof(examHeader_t)
+         + (uint32_t)EXAM_NOTE_MAX * (uint32_t)sizeof(examNote_t);
+}
+
+static uint32_t noteOffset(const examHeader_t * h, uint16_t i)
+{
+    /* Na v1 as notas vinham depois das amostras, entao a posicao delas depende
+     * da contagem — que e justamente o que se perde numa interrupcao. E por
+     * isso que arquivo v1 interrompido nao tem conserto. */
+    if(h->formatVersion < 2u)
+        return (uint32_t)sizeof(examHeader_t)
+             + h->sampleCount * (uint32_t)sizeof(examSample_t)
+             + (uint32_t)i * (uint32_t)sizeof(examNote_t);
+
+    return (uint32_t)sizeof(examHeader_t)
+         + (uint32_t)i * (uint32_t)sizeof(examNote_t);
+}
+
 static uint32_t headerCrc(const examHeader_t * h)
 {
     /* Tudo menos o proprio campo crc, que e o ultimo da struct. */
     return crc32(h, (uint32_t)(sizeof(examHeader_t) - sizeof(uint32_t)));
+}
+
+/** Reescreve o cabecalho com a contagem corrente. */
+static bool flushHeader(void)
+{
+    curHeader.crc = headerCrc(&curHeader);
+    return be->write(curId, 0, &curHeader, sizeof(curHeader));
 }
 
 bool examStoreInit(void)
@@ -52,7 +98,6 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     if(curId == 0) return false;
 
     memset(&curHeader, 0, sizeof(curHeader));
-    memset(curNotes, 0, sizeof(curNotes));
     curNoteCount = 0;
     curHeader.magic            = EXAM_MAGIC;
     curHeader.formatVersion    = EXAM_FORMAT_VERSION;
@@ -82,12 +127,18 @@ bool examStoreAppend(const examSample_t * sample)
 {
     if(!recording || !sample) return false;
 
-    uint32_t offset = (uint32_t)sizeof(examHeader_t)
+    uint32_t offset = samplesOffset(&curHeader)
                     + curHeader.sampleCount * (uint32_t)sizeof(examSample_t);
 
     if(!be->write(curId, offset, sample, sizeof(*sample))) return false;
 
     curHeader.sampleCount++;
+
+    /* Cabecalho fresco de tempos em tempos. Falhar aqui NAO derruba a amostra,
+     * que ja esta no arquivo: perder a contagem e recuperavel pelo tamanho,
+     * perder a medida nao. */
+    if((curHeader.sampleCount % EXAM_FLUSH_SAMPLES) == 0u) flushHeader();
+
     return true;
 }
 
@@ -96,23 +147,38 @@ bool examStoreNote(uint32_t t_s, const char * text)
     if(!recording || !text || text[0] == '\0') return false;
     if(curNoteCount >= EXAM_NOTE_MAX) return false;
 
-    examNote_t * n = &curNotes[curNoteCount];
-    n->t_s = t_s;
-    /* Os campos ja foram zerados em examStoreBegin e copiamos no maximo
-     * len-1, entao o terminador esta garantido. */
-    strncpy(n->text, text, EXAM_NOTE_LEN - 1);
+    examNote_t n;
+    memset(&n, 0, sizeof(n));
+    n.t_s = t_s;
+    /* Zerado acima e copiando no maximo len-1: o terminador esta garantido. */
+    strncpy(n.text, text, EXAM_NOTE_LEN - 1);
 
     /* Ponto e virgula separa as colunas do CSV: um deles dentro da nota
      * quebraria a linha em duas colunas no Excel, e o texto do operador
      * deslocaria as medidas para a direita. Vira virgula, que le igual.
      * CR e LF pelo mesmo motivo, com mais gravidade: partiriam a LINHA. */
     for(uint32_t i = 0; i < EXAM_NOTE_LEN; i++) {
-        char c = n->text[i];
-        if(c == ';') n->text[i] = ',';
-        else if(c == '\r' || c == '\n') n->text[i] = ' ';
+        char c = n.text[i];
+        if(c == ';') n.text[i] = ',';
+        else if(c == '\r' || c == '\n') n.text[i] = ' ';
     }
 
+    /* DISCO AGORA, e nao no fechamento.
+     *
+     * Numa internacao de dias, guardar as notas em RAM ate o fim significa
+     * perder todas na primeira falta de energia — inclusive as do primeiro
+     * dia, escritas 90 horas antes. A area reservada na frente do arquivo
+     * existe justamente para esta escrita ter para onde ir. */
+    if(!be->write(curId, noteOffset(&curHeader, curNoteCount), &n, sizeof(n)))
+        return false;
+
     curNoteCount++;
+    curHeader.noteCount = curNoteCount;
+
+    /* Cabecalho na sequencia: sem ele o arquivo teria a nota gravada e o
+     * cabecalho dizendo que ela nao existe, e ninguem a leria. Nota e rara,
+     * entao gravar o cabecalho a cada uma nao pesa. */
+    flushHeader();
     return true;
 }
 
@@ -121,39 +187,27 @@ uint16_t examStoreNoteCount(void)
     return curNoteCount;
 }
 
-const examNote_t * examStoreNoteAt(uint16_t i)
+bool examStoreNoteAt(uint16_t i, examNote_t * out)
 {
-    return (i < curNoteCount) ? &curNotes[i] : NULL;
+    if(!out || !recording || i >= curNoteCount) return false;
+    if(!be->read(curId, noteOffset(&curHeader, i), out, sizeof(*out))) return false;
+    out->text[EXAM_NOTE_LEN - 1] = 0;
+    return true;
 }
 
 bool examStoreEnd(void)
 {
     if(!recording) return false;
 
-    /* A contagem so e conhecida no fim, entao o cabecalho e reescrito aqui.
-     * Se faltar energia no meio do exame, o arquivo fica com sampleCount = 0 e
-     * as amostras gravadas; a recuperacao (deduzir a contagem pelo tamanho do
-     * arquivo) e trabalho para quando houver energia de reserva definida. */
-    /* O bloco de notas vai ANTES do cabecalho, e por isso: o cabecalho e o
-     * unico lugar que diz quantas notas existem. Gravando as notas primeiro,
-     * ou o cabecalho sai com a contagem certa e as notas estao la, ou o
-     * cabecalho nao chega a ser reescrito e o arquivo continua sem notas —
-     * nunca um cabecalho que promete texto que nao foi gravado.
+    /* Fechar virou o CASO NORMAL e nao a unica chance.
      *
-     * Falha aqui NAO derruba o exame: as medidas ja estao no arquivo, e perder
-     * a anotacao e menos grave que perder a gravacao inteira. */
-    curHeader.noteCount = 0;
-    if(curNoteCount > 0) {
-        uint32_t off = (uint32_t)sizeof(examHeader_t)
-                     + curHeader.sampleCount * (uint32_t)sizeof(examSample_t);
-        if(be->write(curId, off, curNotes,
-                     curNoteCount * (uint32_t)sizeof(examNote_t))) {
-            curHeader.noteCount = curNoteCount;
-        }
-    }
-
-    curHeader.crc = headerCrc(&curHeader);
-    bool ok = be->write(curId, 0, &curHeader, sizeof(curHeader));
+     * Ate a versao 1 do formato esta era a unica escrita do cabecalho, e as
+     * notas so aqui iam para o disco. Agora as notas ja estao gravadas desde o
+     * instante em que foram escritas, e a contagem de amostras vem sendo
+     * atualizada a cada EXAM_FLUSH_SAMPLES — o que sobra para o fechamento e
+     * carimbar a contagem final. Um exame que nunca chega aqui, porque acabou
+     * a energia no terceiro dia, continua legivel. */
+    bool ok = flushHeader();
 
     /* So encerra se de fato gravou. Antes zerava sempre, e ai a segunda
      * tentativa caia no if(!recording) acima e devolvia false para sempre:
@@ -179,6 +233,30 @@ static bool readHeader(uint32_t id, examHeader_t * h)
     if(h->magic != EXAM_MAGIC)               return false;
     if(h->formatVersion > EXAM_FORMAT_VERSION) return false;  /* gravado por firmware mais novo */
     if(h->crc != headerCrc(h))               return false;
+
+    /* RECUPERACAO PELO TAMANHO DO ARQUIVO.
+     *
+     * O cabecalho e reescrito a cada EXAM_FLUSH_SAMPLES, entao a contagem dele
+     * pode estar ate 59 amostras atrasada — e, se a energia faltou antes do
+     * primeiro flush, em zero. As amostras, essas, estao no disco. Como na
+     * versao 2 elas comecam num deslocamento CONHECIDO, o tamanho do arquivo
+     * diz quantas sao.
+     *
+     * Divisao inteira descarta de proposito um registro pela metade, que e o
+     * que a queda de energia deixa para tras.
+     *
+     * So vale para a v2: no layout v1 as notas vinham DEPOIS das amostras, e o
+     * tamanho do arquivo mistura as duas coisas — deduzir dali daria uma
+     * contagem inflada pelas notas. Arquivo v1 interrompido nao tem conserto,
+     * e e melhor le-lo como esta do que inventar amostras. */
+    if(h->formatVersion >= 2u && be->size) {
+        uint32_t tam   = be->size(id);
+        uint32_t inicio = samplesOffset(h);
+        if(tam > inicio) {
+            uint32_t n = (tam - inicio) / (uint32_t)sizeof(examSample_t);
+            if(n > h->sampleCount) h->sampleCount = n;
+        }
+    }
     return true;
 }
 
@@ -197,11 +275,22 @@ bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out)
 {
     if(!be || !out) return false;
 
+    /* Le o cabecalho AQUI em vez de chamar examStoreSampleCount: sao a mesma
+     * leitura, e daqui sai tambem a versao do formato, de que o deslocamento
+     * depende.
+     *
+     * Fica registrado para a tendencia de dias: este caminho abre o arquivo uma
+     * vez POR AMOSTRA, e quem varre um exame inteiro (a busca da melhor janela,
+     * a exportacao) paga isso 34.560 vezes em quatro dias. Enquanto o exame era
+     * de 40 minutos nao incomodava. */
+    examHeader_t h;
+    if(!readHeader(id, &h)) return false;
+
     /* Confere contra o cabecalho antes de ler: indice alem do fim leria lixo do
      * arquivo e devolveria true, o que e pior que devolver false. */
-    if(i >= examStoreSampleCount(id)) return false;
+    if(i >= h.sampleCount) return false;
 
-    uint32_t off = (uint32_t)sizeof(examHeader_t) + i * (uint32_t)sizeof(examSample_t);
+    uint32_t off = samplesOffset(&h) + i * (uint32_t)sizeof(examSample_t);
     return be->read(id, off, out, sizeof(*out));
 }
 
@@ -281,10 +370,7 @@ static int fmtBR(char * buf, size_t n, float v, int decimals)
 static bool readNote(uint32_t id, const examHeader_t * h, uint16_t i, examNote_t * out)
 {
     if(i >= h->noteCount) return false;
-    uint32_t off = (uint32_t)sizeof(examHeader_t)
-                 + h->sampleCount * (uint32_t)sizeof(examSample_t)
-                 + (uint32_t)i * (uint32_t)sizeof(examNote_t);
-    if(!be->read(id, off, out, sizeof(*out))) return false;
+    if(!be->read(id, noteOffset(h, i), out, sizeof(*out))) return false;
     /* Arquivo vindo de disco nao merece confianca: sem isto, um bloco truncado
      * ou corrompido faria o snprintf do CSV varrer memoria atras do
      * terminador. */
@@ -392,7 +478,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
      * arquivo ja aberto, na exportacao, fora do caminho quente da aquisicao. */
     emit("\r\nEVENTOS MARCADOS\r\n");
     {
-        uint32_t offEv = sizeof(examHeader_t);
+        uint32_t offEv = samplesOffset(&h);
         uint16_t ni    = 0;   /* proxima nota ainda nao consumida */
         uint32_t nEv   = 0;   /* marcadores encontrados ate aqui */
         examNote_t nt;
@@ -449,7 +535,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     examNote_t ntrow;
     bool       temNotaRow = readNote(id, &h, nrow, &ntrow);
 
-    uint32_t off = sizeof(examHeader_t);
+    uint32_t off = samplesOffset(&h);
     for(uint32_t i = 0; i < h.sampleCount; i++) {
         examSample_t s;
         if(!be->read(id, off, &s, sizeof(s))) break;

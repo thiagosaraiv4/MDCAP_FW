@@ -373,6 +373,7 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | Barra do marcador passa a respeitar o eixo de **cada** gráfico | SW04 | captura `29-marcador-na-energia` |
 | **18/08** | Bordas da janela escolhida no resultado viram **linha visível** | SW04 | saltam um passo do gráfico por toque |
 | **18/08** | **Teclado passa a deslizar** de baixo, com a rolagem no mesmo tempo | SW02 | 6 casos medem o estado intermediário |
+| **18/08** | **Formato de exame versão 2**: sobrevive a dias e à queda de energia | FW05 | contagem deduzida do tamanho; v1 ainda lê |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -549,6 +550,8 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 61 | Rótulo da janela do FiO2 sobrepunha a nota dos 60 % | Duas frases cruzadas no topo do gráfico, ilegíveis nos três idiomas |
 | 62 | Rótulo da janela do FiO2 era **"10 min" fixo** | Com intervalo de 30 s a janela é de 30 min e o gráfico continuaria dizendo 10 — terceira ocorrência da família "número embutido em texto" |
 | 63 | Mover a janela no resultado não produzia mudança perceptível | Um toque altera ~1/30 do traço; o operador conclui que o botão está morto |
+| 64 | Exame interrompido ficava **ilegível** | A contagem de amostras só ia ao disco no fechamento; faltando energia, o arquivo abria com zero amostras e todas elas dentro |
+| 65 | Notas de evento ficavam em **RAM** até o fechamento | Numa internação de dias, uma queda levava junto anotações escritas 90 horas antes |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

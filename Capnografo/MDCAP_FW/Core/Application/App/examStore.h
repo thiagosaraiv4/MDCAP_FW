@@ -47,8 +47,30 @@ extern "C" {
  * Existe porque exame e registro clinico com retencao: o firmware de 2028 tem
  * de conseguir abrir um exame gravado hoje. Sem este campo, a unica saida
  * seria adivinhar pelo tamanho do arquivo.
+ *
+ * VERSAO 1 — exame de bancada
+ *     [cabecalho][amostras...][notas...]
+ *   As notas vinham DEPOIS das amostras, entao so podiam ser gravadas no
+ *   fechamento, quando enfim se sabia onde as amostras terminavam. Ate la
+ *   ficavam em RAM.
+ *
+ * VERSAO 2 — internacao de dias (18/08/2026)
+ *     [cabecalho][area de notas, EXAM_NOTE_MAX fixas][amostras...]
+ *   A area de notas passou para a FRENTE, com tamanho fixo. Isso e o que
+ *   permite gravar cada nota no instante em que ela e escrita, em vez de
+ *   acumular horas de anotacao numa RAM que a falta de energia zera.
+ *   E, como as amostras passam a comecar num deslocamento CONHECIDO, a
+ *   contagem delas pode ser deduzida do tamanho do arquivo — que e o que torna
+ *   legivel um exame de quatro dias interrompido no terceiro.
+ *
+ *   O preco e 16 KB reservados por exame. A alternativa seria um segundo
+ *   arquivo por exame, o que mudaria examBackend_t inteiro.
+ *
+ * Exames da versao 1 CONTINUAM SENDO LIDOS: os deslocamentos consultam a
+ * versao. O que nao da para fazer e recuperar um arquivo v1 interrompido — no
+ * layout dele, o inicio das notas depende da contagem que se perdeu.
  */
-#define EXAM_FORMAT_VERSION 1
+#define EXAM_FORMAT_VERSION 2
 
 #define EXAM_NAME_LEN 50
 #define EXAM_DOB_LEN  20
@@ -58,12 +80,16 @@ extern "C" {
 /**
  * Quantas notas cabem num exame.
  *
- * As notas ficam em RAM ate o exame fechar, porque so entao se sabe onde os
- * registros terminam e o bloco de notas pode comecar. 32 x 64 B = 2 KB, que e
- * o preco de nao ter de reescrever o arquivo inteiro para acrescentar uma
- * linha de texto. Marcador continua sem teto: o que e limitado e a NOTA.
+ * 256 e nao 32 desde a versao 2 do formato. O alvo deixou de ser um exame de
+ * bancada de 40 minutos e passou a ser uma internacao inteira, de dias: cada
+ * aspiracao, mudanca de decubito e troca de dieta e um evento, e 32 acabam no
+ * primeiro dia.
+ *
+ * Custa 16 KB por exame, RESERVADOS no arquivo mesmo que ninguem anote — ver o
+ * layout em EXAM_FORMAT_VERSION. Contra os 1,45 MB de quatro dias a 10 s, e
+ * 1 %. Marcador continua sem teto: o que e limitado e a NOTA.
  */
-#define EXAM_NOTE_MAX 32
+#define EXAM_NOTE_MAX 256
 
 /** Bits de examSample_t.flags. */
 #define EXAM_FLAG_STEADY   (1u << 0)  /**< CV abaixo do limiar: medida confiavel. */
@@ -229,12 +255,13 @@ bool examStoreNote(uint32_t t_s, const char * text);
 /** Quantas notas o exame em curso ja tem. Para a tela dizer quando lotou. */
 uint16_t examStoreNoteCount(void);
 
-/** A i-esima nota ainda em RAM do exame em curso, ou NULL.
+/** Le a i-esima nota do exame EM CURSO, do disco.
  *
- *  Existe para o teste poder olhar o que sera gravado ANTES de o arquivo
- *  fechar. Sem isto, um defeito no texto so aparece no CSV, depois de tres
- *  camadas, e nao ha como dizer em qual delas o texto se perdeu. */
-const examNote_t * examStoreNoteAt(uint16_t i);
+ *  Le do arquivo e nao da memoria de proposito: desde a versao 2 do formato a
+ *  nota vai para o disco no instante em que e escrita, e o que este acessor
+ *  precisa provar e exatamente isso — que ela ja esta la antes de o exame
+ *  fechar. Um acessor que lesse RAM passaria verde com a gravacao quebrada. */
+bool examStoreNoteAt(uint16_t i, examNote_t * out);
 
 /** Fecha o exame em curso, gravando a contagem final no cabecalho. */
 bool examStoreEnd(void);

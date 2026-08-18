@@ -58,6 +58,8 @@
 
 extern void simulateSensorsStart();
 extern void simulateExamRecording(const char * csvPath);
+extern QString examStoreSimPath(uint32_t id);
+extern "C" uint32_t crc32(const void * data, uint32_t len);
 extern void examStoreInstallSimBackend();
 extern void settingsStoreInstallSimBackend();
 extern void calStoreInstallSimBackend();
@@ -1552,6 +1554,129 @@ static void runNavTest()
                  txt.contains("\r\n1;") && txt.contains("\r\n2;") &&
                  txt.contains("\r\n3;"));
         QFile::remove(csv);
+    }
+
+    /* --- o exame sobrevive a interrupcao ---
+     *
+     * O caso que motivou a versao 2 do formato. Ate 18/08/2026 a contagem de
+     * amostras so ia para o disco no fechamento: um exame interrompido ficava
+     * com sampleCount = 0 e ILEGIVEL, com todas as amostras dentro dele. Num
+     * exame de 40 minutos era azar; numa internacao de quatro dias e o caso
+     * esperado.
+     *
+     * Aqui nao se fecha o exame de proposito — le-se o cabecalho DO DISCO com
+     * a gravacao ainda correndo, que e exatamente o que o firmware seguinte
+     * encontraria depois de faltar energia. */
+    examFlowEnterMonitoring();
+    navCheck("gravacao para o teste de interrupcao", examFlowStartRecording());
+    {
+        uint32_t id = examStoreRecordingId();
+        navCheck("o exame em curso tem id", id != 0);
+
+        /* Menos que o intervalo de flush: o cabecalho em disco AINDA diz zero,
+         * e so o tamanho do arquivo sabe a verdade. */
+        for(int i = 0; i < 10; i++) examFlowTick(10000);
+        examHeader_t h;
+        navCheck("cabecalho do exame aberto e legivel",
+                 examStoreReadHeader(id, &h));
+        navCheck("antes do primeiro flush, a contagem vem do tamanho",
+                 h.sampleCount == 10u);
+
+        /* Passando do flush, o cabecalho em disco tambem esta certo. */
+        for(int i = 0; i < 55; i++) examFlowTick(10000);
+        navCheck("depois do flush a contagem continua exata",
+                 examStoreReadHeader(id, &h) && h.sampleCount == 65u);
+
+        /* Nota vai para o disco NA HORA, e nao no fechamento. */
+        lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+        examFlowTick(10000);
+        navCheck("anotar durante a gravacao", examFlowMarkerNote("teste de queda"));
+        examNote_t nd;
+        navCheck("a nota ja esta no disco antes de fechar",
+                 examStoreNoteAt(0, &nd));
+        navCheck("e o texto dela e o que foi escrito",
+                 QString::fromUtf8(nd.text) == "teste de queda");
+        navCheck("e o cabecalho em disco ja a conta",
+                 examStoreReadHeader(id, &h) && h.noteCount == 1u);
+
+        uint32_t fim = examFlowFinish();
+        navCheck("o exame interrompido fecha normalmente", fim == id);
+        navCheck("e a contagem final bate",
+                 examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+    }
+
+    /* --- exame gravado no formato ANTIGO continua legivel ---
+     *
+     * A versao 2 mudou o layout do arquivo: a area de notas passou para a
+     * frente e as amostras deslocaram 16 KB. Exame e registro clinico com
+     * retencao, entao o que ja esta gravado tem de continuar abrindo.
+     *
+     * O arquivo aqui e FORJADO byte a byte no layout v1 — [cabecalho]
+     * [amostras][notas] —, porque nenhum codigo do projeto grava mais assim.
+     * Ler um v2 e chama-lo de teste de compatibilidade nao provaria nada. */
+    {
+        const uint32_t idV1 = 999001u;
+        QString caminho = examStoreSimPath(idV1);
+        QFile::remove(caminho);
+
+        examHeader_t h1;
+        memset(&h1, 0, sizeof(h1));
+        h1.magic            = EXAM_MAGIC;
+        h1.formatVersion    = 1u;
+        h1.headerSize       = (uint16_t)sizeof(examHeader_t);
+        h1.startEpoch       = 1700000000u;
+        h1.sampleIntervalMs = 10000u;
+        h1.sampleCount      = 3u;
+        h1.noteCount        = 1u;
+        strncpy(h1.patientName, "paciente v1", EXAM_NAME_LEN - 1);
+        h1.crc = crc32(&h1, (uint32_t)(sizeof(h1) - sizeof(uint32_t)));
+
+        examSample_t sv[3];
+        memset(sv, 0, sizeof(sv));
+        for(int i = 0; i < 3; i++) {
+            sv[i].t_s   = (uint32_t)(10 * (i + 1));
+            sv[i].REE   = 1500.0f;
+            sv[i].RQ    = 0.85f;
+            sv[i].flags = (i == 1) ? EXAM_FLAG_MARKER : 0u;
+        }
+        examNote_t nv;
+        memset(&nv, 0, sizeof(nv));
+        nv.t_s = 20u;
+        strncpy(nv.text, "nota do formato antigo", EXAM_NOTE_LEN - 1);
+
+        QFile fv(caminho);
+        navCheck("arquivo v1 forjado", fv.open(QIODevice::WriteOnly));
+        fv.write((const char *)&h1, sizeof(h1));
+        fv.write((const char *)sv,  sizeof(sv));
+        fv.write((const char *)&nv, sizeof(nv));
+        fv.close();
+
+        examHeader_t lido;
+        navCheck("cabecalho v1 continua validando",
+                 examStoreReadHeader(idV1, &lido));
+        /* O caso que prova a GUARDA: no layout v1 o tamanho do arquivo inclui
+         * as notas, entao deduzir a contagem dali daria 4 em vez de 3. A
+         * recuperacao vale so para a v2, e e isto que se cobra aqui. */
+        navCheck("a contagem v1 nao e inflada pelas notas",
+                 lido.sampleCount == 3u);
+
+        examSample_t sl;
+        navCheck("amostra v1 sai do deslocamento antigo",
+                 examStoreReadSample(idV1, 1, &sl) && sl.t_s == 20u);
+
+        QString csv = "C:/dev/nav_v1.csv";
+        QFile::remove(csv);
+        navCheck("exportar exame v1",
+                 examStoreExportCsv(idV1, csv.toLocal8Bit().constData(), NULL));
+        QFile g(csv);
+        g.open(QIODevice::ReadOnly);
+        QString tv = QString::fromLocal8Bit(g.readAll());
+        g.close();
+        navCheck("a nota v1 sai no CSV, do lugar antigo",
+                 tv.contains("nota do formato antigo"));
+        navCheck("e o marcador v1 tambem", tv.contains("EVENTOS MARCADOS"));
+        QFile::remove(csv);
+        QFile::remove(caminho);   /* nao deixa exame forjado na lista */
     }
 
     /* Exame SEM marcador nenhum: o bloco continua saindo, dizendo isso. Bloco

@@ -52,6 +52,15 @@ static bool g_failWrites = false;
 
 void examStoreSimFailWrites(bool on) { g_failWrites = on; }
 
+/* Caminho do arquivo de um exame, para o TESTE.
+ *
+ * Existe por causa da compatibilidade de formato: para provar que um exame
+ * gravado na versao 1 continua legivel, o teste precisa FORJAR um, e forjar
+ * exige escrever bytes crus num arquivo. Repetir a convencao de nome do lado
+ * do teste seria pior — no dia em que ela mudasse, o teste passaria olhando
+ * para um arquivo que ninguem mais grava. */
+QString examStoreSimPath(uint32_t id) { return examPath(id); }
+
 /** Id sequencial a partir do maior existente: sobrevive a reinicios sem manter
  *  contador em lugar nenhum. */
 static uint32_t simCreate(void)

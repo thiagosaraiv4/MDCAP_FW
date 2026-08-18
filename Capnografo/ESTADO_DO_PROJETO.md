@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **413/413**, código 0 |
+| `MDCAP_NAVTEST` | **431/431**, código 0 |
 | `MDCAP_SHOTS` | **29/29** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 29/29 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -398,6 +398,79 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+## Modo contínuo: o alvo mudou (18/08/2026)
+
+Decisão do Thiago, e ela reordena o projeto. O aparelho deixa de ser medidor
+pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
+3 a 4 dias ou mais**. Duas definições vieram junto:
+
+* **Não haverá canopy.** Contínuo só existe em linha no ventilador.
+* **O entregável é a tendência completa de todos os dias**, não a média de
+  5 minutos em estado estacionário.
+* **Um exame = um arquivo**, cobrindo a internação inteira.
+
+> ⚠️ **Item pendente que a decisão do canopy criou.** `STR_MODE_HINT` diz
+> "canopy ou máscara" nos três idiomas e a tela oferece o botão "Espontâneo".
+> Sem canopy, essa frase está errada em campo. Falta decidir se o modo
+> espontâneo **sai** (mexe na máquina de estados e no `testMode` do cabeçalho)
+> ou **fica só com máscara** (troca uma frase). Não foi mexido.
+
+### O levantamento do que quebra em 4 dias
+
+| Frente | O que acontece |
+|---|---|
+| **Arquivo** | ✅ resolvido — ver abaixo |
+| **Calibração** | `ALARM_TECH_CALIB_EXPIRED` existe, tem texto nos três idiomas, aparece na captura, e **só o simulador o aciona**. Nenhuma linha de produção o levanta. Em dias, a deriva é certa |
+| **Tendência** | 60 pontos × intervalo = no máximo **1 h** de histórico na tela |
+| **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
+| **Leitura** | `examStoreReadSample` abre o arquivo **uma vez por amostra**; varrer o exame custa 34.560 aberturas |
+| **Períodos inválidos** | Aspiração, transporte, nebulização e troca de circuito sujam a leitura, e o total de 24 h fica errado se entrarem. `EXAM_FLAG_SUSPECT` é um bit sem motivo declarado |
+| **Alarme** | Limites fisiológicos por dias levantam fadiga de alarme, tratada na IEC 60601-1-8 |
+
+**Uma coisa já escalava** e vale registrar: o gráfico de energia acumulada decima
+e dobra o passo, cobrindo 4 dias sozinho com ~2,8 h por ponto. Foi desenhado
+antes desta conversa e sobreviveu a ela — é o molde a generalizar para as demais
+séries.
+
+### Passo 1, feito: o arquivo sobrevive aos dias e à queda de energia
+
+**O formato subiu para a versão 2.** O layout mudou de
+`[cabeçalho][amostras][notas]` para `[cabeçalho][área de notas fixa][amostras]`.
+
+Três problemas, uma mudança:
+
+1. **A contagem de amostras só ia para o disco no fechamento.** Um exame
+   interrompido ficava com `sampleCount = 0` e **ilegível**, com todas as
+   amostras dentro dele. Em 40 minutos era azar; em 4 dias é o caso esperado.
+   Agora o cabeçalho é reescrito a cada 60 amostras, e — o que de fato resolve —
+   a contagem é **deduzida do tamanho do arquivo** na leitura, porque as
+   amostras passaram a começar num deslocamento conhecido. Divisão inteira
+   descarta o registro pela metade que a queda deixa para trás.
+2. **As notas ficavam em RAM até o fim.** Numa internação, a falta de energia
+   levava junto anotações escritas 90 horas antes. Com a área na frente do
+   arquivo, cada nota vai para o disco no instante em que é escrita, e o
+   cabeçalho é gravado logo atrás — nunca existe nota gravada que o cabeçalho
+   negue. O buffer de RAM sumiu junto.
+3. **O teto de 32 notas** acabaria no primeiro dia. Subiu para **256**, que são
+   16 KB reservados por exame — 1 % dos 1,45 MB de quatro dias a 10 s.
+
+> **Exames da versão 1 continuam sendo lidos**, e isso tem caso próprio: o teste
+> **forja um arquivo v1 byte a byte**, porque nenhum código do projeto grava
+> mais naquele layout e ler um v2 chamando de teste de compatibilidade não
+> provaria nada. O caso que mais importa ali é o da **guarda**: no layout antigo
+> o tamanho do arquivo inclui as notas, então deduzir a contagem dali daria 4
+> onde há 3 — a recuperação vale só para a v2, e é isso que o caso cobra.
+>
+> O que **não** tem conserto é um arquivo v1 interrompido: naquele layout o
+> início das notas depende da contagem que se perdeu. Fica dito em vez de
+> tentado.
+
+Verificado: **431/431** e código 0; **29/29** telas em pt, en e es;
+`check-arm.sh` sem erros. Os casos novos leem o cabeçalho **do disco com a
+gravação correndo**, que é o que o firmware seguinte encontraria depois de
+faltar energia — conferir a contagem em RAM passaria verde com o defeito
+inteiro no lugar.
 
 ### O teclado passou a deslizar (18/08/2026)
 

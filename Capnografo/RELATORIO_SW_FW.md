@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 17/08/2026 (1ª emissão 09/08/2026) |
+| **Data** | 18/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -335,7 +335,7 @@ amostra.
 
 ---
 
-### 3.3 Trabalho executado após a 1ª emissão (10/08 a 17/08/2026)
+### 3.3 Trabalho executado após a 1ª emissão (10/08 a 18/08/2026)
 
 Esta seção existe para que **nenhum serviço prestado se perca entre emissões**.
 Cada linha diz o que foi feito, contra que item da proposta, e onde conferir.
@@ -366,6 +366,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **17/08** | Paciente escolhido no arquivo passa a chegar ao cadastro | SW02 | caso que confere o **widget**, não o modelo |
 | **17/08** | Nome da aplicação fixado: exames e CSV numa pasta só | SW04 | exe renomeado continua gravando no mesmo lugar |
 | **17/08** | **Acentuação dos três idiomas** — 180 frases, coluna a coluna | SW02-SW06 | inglês idêntico ao HEAD, literal a literal |
+| **18/08** | **Marcador de evento vira barra no gráfico** (verde, IEC 60601-1-8) | SW06 | 2 capturas novas, 6 gráficos |
+| **18/08** | **Nota de texto por marcador**, e lista de eventos no CSV | FW05 | bloco `EVENTOS MARCADOS` + coluna `Nota` |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -509,7 +511,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 33 | Botão sobreposto a texto explicativo | Instrução de uso ilegível, com o toque funcionando normalmente |
 | 34 | Resultado do intervalo escolhido não era exportado | O valor que orienta a prescrição não saía do equipamento |
 
-**Acrescentados após a 1ª emissão (10/08 a 17/08/2026):**
+**Acrescentados após a 1ª emissão (10/08 a 18/08/2026):**
 
 | # | Defeito | Consequência |
 |---|---|---|
@@ -533,6 +535,9 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 52 | Sliders de brilho e volume com faixa de toque de 26 px | 5 mm contra os 8,4 mm que o próprio projeto define como mínimo — com luva, metade dos toques cai fora |
 | 53 | Paciente escolhido no arquivo não chegava ao cadastro | A tela abria em branco e o "Continuar" apagava do modelo o paciente recém-selecionado |
 | 54 | Pasta de dados derivada do **nome do arquivo `.exe`** | Exames, CSV e configuração iam para lugares diferentes conforme o binário; o manual entregue apontava uma pasta que **nunca existiu** na máquina de quem recebeu |
+| 55 | Nota de cada evento saía no CSV com o texto do evento **seguinte** | O cursor de leitura avançava antes da impressão e sobrescrevia o texto apontado; o arquivo saía com a mesma nota repetida em dois eventos |
+| 56 | Contador de marcadores **nunca era zerado** | O painel de Info soma os marcadores dos exames anteriores da sessão a partir do segundo exame |
+| 57 | Painel da nota ficava aberto ao reentrar na monitoração | Metade da tela coberta por um pedido de texto e um teclado de 232 px que ninguém lembrava ter aberto |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

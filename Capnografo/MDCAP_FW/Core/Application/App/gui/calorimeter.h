@@ -49,6 +49,9 @@ uint16_t calorimeterVarWindow(void);
 lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
 lv_obj_t * calorimeterInfoPanel(void);
+lv_obj_t * calorimeterNotePanel(void);
+lv_obj_t * calorimeterNoteTextarea(void);
+lv_obj_t * calorimeterNoteKeyboard(void);
 
 /* --- historico das tendencias ---------------------------------------------
  *
@@ -68,6 +71,15 @@ typedef enum {
 
 uint32_t        calorimeterTrendPoints(void);
 const int32_t * calorimeterTrendData(calTrendId_t id);
+
+/** Instala a barra vertical do marcador de evento num grafico de tendencia.
+ *
+ *  Chamar uma vez, na criacao. O grafico passa a desenhar uma barra verde em
+ *  cada ponto da janela que caiu sobre um marcador. */
+void calorimeterAttachMarkerBars(lv_obj_t * chart);
+
+/** Os TREND_POINTS pontos, 1 onde ha marcador. Indice 0 = o mais antigo. */
+const uint8_t * calorimeterTrendMarks(void);
 
 /**
  * Indice do ponto MAIS ANTIGO dentro do array devolvido acima.

@@ -11,6 +11,7 @@
 #include "alarms.h"
 
 #include <time.h>
+#include <string.h>
 
 /** Intervalo usado quando o ajuste esta zerado ou fora de faixa.
  *
@@ -27,6 +28,16 @@ static uint32_t    sinceSampleMs;
 static uint32_t    intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
 static bool        markerPending;
 static uint16_t    markerCount;
+/* Instante da ULTIMA amostra que recebeu marcador, e a nota que ainda espera
+ * uma amostra para se prender.
+ *
+ * Existem os dois porque digitar leva segundos e o intervalo entre amostras
+ * pode ser menor que isso: quando o operador fecha o teclado, a amostra
+ * marcada tanto pode ainda nao ter sido gravada (nota fica pendente) quanto ja
+ * ter ido para o arquivo (nota se prende ao t_s dela). Sem os dois casos, a
+ * nota se perderia calada em um deles. */
+static uint32_t    lastMarkerT_s;
+static char        pendingNote[EXAM_NOTE_LEN];
 static uint32_t    lastExamId;
 
 void examFlowInit(void)
@@ -35,6 +46,8 @@ void examFlowInit(void)
     elapsedMs = 0;
     sinceSampleMs = 0;
     markerPending = false;
+    lastMarkerT_s = 0;
+    pendingNote[0] = 0;
     lastExamId = 0;
 }
 
@@ -147,6 +160,16 @@ bool examFlowStartRecording(void)
     state = EXAM_RECORDING;
     elapsedMs = 0;
     sinceSampleMs = intervalMs;  /* grava a primeira amostra de imediato */
+
+    /* Exame novo, contagem nova. Ate 18/08/2026 markerCount so era
+     * incrementado, nunca zerado: o painel de Info diz "Marcadores gravados"
+     * do exame CORRENTE, e a partir do segundo exame da sessao ele somava os
+     * marcadores dos anteriores. Nenhum caso pegava porque nenhum gravava
+     * marcador em dois exames seguidos. */
+    markerCount   = 0;
+    markerPending = false;
+    lastMarkerT_s = 0;
+    pendingNote[0] = 0;
     return true;
 }
 
@@ -163,6 +186,29 @@ void examFlowMarker(void)
     if(state == EXAM_RECORDING) markerPending = true;
 }
 
+bool examFlowMarkerNote(const char * text)
+{
+    if(state != EXAM_RECORDING || !text || text[0] == 0) return false;
+
+    /* Dois destinos, e qual vale depende de a amostra marcada ja ter sido
+     * gravada ou nao — ver o comentario de pendingNote.
+     *
+     * A ordem importa para o CSV: as notas sao lidas em sequencia e casadas
+     * pelo t_s crescente. Nos dois caminhos o t_s da nota e o da amostra
+     * marcada mais recente, entao a sequencia nunca anda para tras. */
+    if(markerPending) {
+        strncpy(pendingNote, text, EXAM_NOTE_LEN - 1);
+        pendingNote[EXAM_NOTE_LEN - 1] = 0;
+        return true;
+    }
+
+    /* Sem marcador nenhum ainda nao ha onde prender: recusa em vez de inventar
+     * um instante. A tela avisa. */
+    if(markerCount == 0) return false;
+
+    return examStoreNote(lastMarkerT_s, text);
+}
+
 void examFlowAbort(void)
 {
     if(state == EXAM_RECORDING) examStoreAbort();
@@ -170,6 +216,8 @@ void examFlowAbort(void)
     state = EXAM_IDLE;
     elapsedMs = 0;
     markerPending = false;
+    lastMarkerT_s = 0;
+    pendingNote[0] = 0;
 }
 
 uint32_t examFlowFinish(void)
@@ -229,6 +277,13 @@ void examFlowTick(uint32_t dtMs)
         s.flags |= EXAM_FLAG_MARKER;
         markerPending = false;
         markerCount++;
+        /* Guarda o instante para que uma nota digitada DEPOIS desta amostra
+         * ainda encontre a que marcar. */
+        lastMarkerT_s = s.t_s;
+        if(pendingNote[0] != 0) {
+            examStoreNote(s.t_s, pendingNote);
+            pendingNote[0] = 0;
+        }
     }
 
     /* Gravacao que falha VIRA ALARME, e nao um retorno descartado.

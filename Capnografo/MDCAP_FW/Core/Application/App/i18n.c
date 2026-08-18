@@ -163,6 +163,25 @@ static const strLang_t str[STR_COUNT] = {
                          "marcador en la próxima muestra"},
     [STR_MARKER_NEED_REC] = {"grave o exame para marcar", "record the exam to mark",
                              "grabe el examen para marcar"},
+
+    /* ----- nota do marcador de evento -----
+     *
+     * "Anotar" e nao "Salvar" no botao: o marcador JA esta gravado quando este
+     * painel abre, e um botao "Salvar" ao lado de "Sem nota" sugere que fechar
+     * sem salvar perderia a marcacao. Perde so o texto. */
+    [STR_NOTE_TITLE] = {"Nota do evento", "Event note", "Nota del evento"},
+    [STR_NOTE_HINT]  = {"O marcador já foi registrado. A nota é opcional e sai no CSV.",
+                        "The marker is already recorded. The note is optional and goes to the CSV.",
+                        "El marcador ya está registrado. La nota es opcional y sale en el CSV."},
+    [STR_NOTE_SAVE]  = {"Anotar", "Add note", "Anotar"},
+    [STR_NOTE_SKIP]  = {"Sem nota", "No note", "Sin nota"},
+    [STR_NOTE_SAVED] = {"Nota registrada", "Note recorded", "Nota registrada"},
+    [STR_NOTE_FULL]  = {"Limite de notas do exame atingido",
+                        "Exam note limit reached",
+                        "Límite de notas del examen alcanzado"},
+    [STR_NOTE_FAILED] = {"Não foi possível gravar a nota",
+                         "Could not record the note",
+                         "No se pudo registrar la nota"},
     [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
     [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
                           "Guardar / Finalizar prueba"},

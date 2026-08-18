@@ -102,6 +102,7 @@ static void buildBig(bigChart_t * b, lv_obj_t * tile, int32_t lo, int32_t hi,
     lv_chart_set_point_count(b->chart, calorimeterTrendPoints());
     lv_chart_set_range(b->chart, LV_CHART_AXIS_PRIMARY_Y, lo, hi);
     lv_chart_set_update_mode(b->chart, LV_CHART_UPDATE_MODE_SHIFT);
+    calorimeterAttachMarkerBars(b->chart);
     /* 9 e 12: a grade acompanha os 9 tracos da escala (h*i/(hdiv-1) casa com
      * i/(ticks-1) quando os dois numeros sao iguais). */
     lv_chart_set_div_line_count(b->chart, 9, 12);

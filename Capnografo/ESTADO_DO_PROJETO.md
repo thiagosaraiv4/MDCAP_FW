@@ -1,18 +1,18 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/08/2026**
+> Última atualização: **18/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ## Leia isto primeiro
 
-### Estado verificado em 17/08/2026
+### Estado verificado em 18/08/2026
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **362/362**, código 0 |
-| `MDCAP_SHOTS` | **25/25** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **396/396**, código 0 |
+| `MDCAP_SHOTS` | **27/27** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 27/27 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -398,6 +398,98 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### Marcador de evento: barra no gráfico e nota no CSV (18/08/2026)
+
+Pedido do Thiago. O marcador existia como **um bit por amostra** e só aparecia
+como um número no painel de Info e um "sim" numa coluna do CSV — para achar os
+três instantes marcados num exame de uma hora era preciso rolar 360 linhas.
+
+**Barra vertical verde** em cada ponto da tendência que caiu sobre um marcador,
+nos dois gráficos pequenos da monitoração e nos quatro grandes.
+
+> **Verde e não amarelo, e isto foi decisão, não gosto.** A IEC 60601-1-8
+> reserva o amarelo para alarme de prioridade **média**, e esta interface já usa
+> âmbar (`COL_WARN`) em aviso técnico. Uma barra amarela atravessando o gráfico
+> seria lida como alarme por quem foi treinado na norma — e marcador não é
+> alarme, é anotação do operador. O pedido original dizia "amarelo ou verde"; a
+> escolha do verde foi apresentada com este motivo e confirmada.
+
+Desenhada em `LV_EVENT_DRAW_POST_END`, translúcida a 60%, e **não** como uma
+segunda série presa a um valor — o truque que esta tela usa para a linha dos 60%
+de FiO2. Aquele resolve linha **horizontal**, que é função do eixo Y; uma barra
+vertical é função do índice do ponto, e série nenhuma expressa isso.
+
+A barra é posicionada por **diferença de `examFlowMarkerCount()`** entre dois
+pontos da tendência, e não por uma marca que a tela levantasse sozinha: o
+marcador entra no `examFlow`, cujo relógio de amostragem é outro *timer* — mesmo
+período, fase própria. Comparar a contagem prende a barra à amostra realmente
+marcada, sem acumular deslocamento ao longo de um exame de uma hora.
+
+**Nota de texto** por marcador, até 59 caracteres, até 32 por exame. O painel
+abre **depois** de o marcador já estar registrado: marcar e digitar são coisas
+diferentes, e obrigar a digitar primeiro atrasaria justamente o que se quer
+datar. Por isso o botão de sair diz "Sem nota" e não "Cancelar" — fechar sem
+escrever não desfaz nada.
+
+**O CSV ganhou duas coisas**, porque uma não substitui a outra: uma coluna
+`Nota` em cada linha de amostra, e um bloco `EVENTOS MARCADOS` no topo, com
+número, tempo em segundos, tempo em h:mm:ss e a nota. O bloco sai **mesmo sem
+marcador nenhum**, dizendo isso — bloco ausente não distingue "ninguém marcou"
+de "a versão que gravou não tinha esta lista".
+
+```
+EVENTOS MARCADOS
+Numero;Tempo (s);Tempo (h:mm:ss);Nota
+1;10;0:00:10;extubacao, paciente agitado
+2;20;0:00:20;aspiracao
+3;30;0:00:30;
+```
+
+**O formato NÃO mudou de número.** O bloco de notas fica depois das amostras e a
+contagem ocupa o antigo `reserved` do cabeçalho, que `examStoreBegin` sempre
+zerou com `memset` — exame gravado antes desta versão lê `noteCount = 0`, que é
+a verdade sobre ele, e um leitor que não conheça o bloco para na contagem de
+amostras e ignora o resto. A nota é presa à amostra **pelo tempo** e não pelo
+índice: uma gravação que falha no meio (que este projeto já trata) desloca todos
+os índices seguintes, e o `t_s` não.
+
+#### Três defeitos que os casos novos acharam
+
+**1. O texto de cada evento saía com a nota do evento SEGUINTE.** No laço do
+CSV, `texto` apontava para dentro do registro lido, e o cursor avançava —
+sobrescrevendo esse registro — **antes** do `snprintf`. O arquivo saiu com a
+mesma nota repetida em dois eventos, e o último com o texto do penúltimo. Não é
+visível em revisão de código rápida porque as duas linhas parecem independentes.
+O que expôs foi um caso que compara o **texto**, não a contagem: `noteCount`
+estava certo o tempo todo.
+
+**2. `markerCount` nunca era zerado** — anterior a esta sessão. Só era
+incrementado, e o painel de Info diz "Marcadores gravados" do exame **corrente**:
+a partir do segundo exame da sessão ele somava os marcadores dos anteriores. O
+caso "contador zera no exame novo" existia e **passava**, porque nenhum teste
+gravava marcador em dois exames seguidos. Zerado agora em
+`examFlowStartRecording()`.
+
+**3. O painel da nota ficava aberto ao reentrar na tela.** O painel de Info já
+fechava em `loadCalorimeterScreen()`, com caso próprio; o da nota nasceu sem
+isso, e vem acompanhado de um teclado de 232 px. Sair e voltar deixava metade da
+monitoração coberta por um pedido de texto que ninguém lembrava ter começado.
+
+> **A varredura de toque não distingue "coberto por modal" de "coberto por
+> defeito".** Ela sonda **um ponto**, no centro, para achar a camada da frente e
+> varrer só ela. O painel da nota termina em y=228 e o teclado começa em 248 — a
+> sonda cai na folga entre os dois, conclui que não há modal, varre a página
+> inteira e acusa como inalcançável exatamente o que o modal cobre de propósito.
+> A tela 27 passou a ser marcada como estado modal e é pulada; **mover a sonda
+> seria pior**, porque faria a varredura mirar um sub-container nas outras telas
+> e perder cobertura sem dizer nada. O que importa naquela tela — os controles do
+> próprio painel serem alcançáveis — tem caso próprio.
+
+Verificado: **396/396** e código 0; **27/27** telas em pt, en e es; duas capturas
+novas (`26-marcador-no-grafico`, `27-nota-do-marcador`); `check-arm.sh` sem
+erros. O painel começa em y=52 e a barra de alarme ocupa 0–40, então o anúncio
+continua visível com o teclado aberto — conferido na captura e cobrado por caso.
 
 ### Acentuação: a tabela foi acentuada em 17/08/2026
 

@@ -16,6 +16,11 @@ static examHeader_t curHeader;
 static uint32_t     curId;
 static bool         recording;
 
+/* Notas do exame em curso. Ver EXAM_NOTE_MAX para o porque de ficarem
+ * em RAM ate o fechamento. */
+static examNote_t   curNotes[EXAM_NOTE_MAX];
+static uint16_t     curNoteCount;
+
 void examStoreSetBackend(const examBackend_t * backend)
 {
     be = backend;
@@ -47,6 +52,8 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     if(curId == 0) return false;
 
     memset(&curHeader, 0, sizeof(curHeader));
+    memset(curNotes, 0, sizeof(curNotes));
+    curNoteCount = 0;
     curHeader.magic            = EXAM_MAGIC;
     curHeader.formatVersion    = EXAM_FORMAT_VERSION;
     curHeader.headerSize       = (uint16_t)sizeof(examHeader_t);
@@ -84,6 +91,41 @@ bool examStoreAppend(const examSample_t * sample)
     return true;
 }
 
+bool examStoreNote(uint32_t t_s, const char * text)
+{
+    if(!recording || !text || text[0] == '\0') return false;
+    if(curNoteCount >= EXAM_NOTE_MAX) return false;
+
+    examNote_t * n = &curNotes[curNoteCount];
+    n->t_s = t_s;
+    /* Os campos ja foram zerados em examStoreBegin e copiamos no maximo
+     * len-1, entao o terminador esta garantido. */
+    strncpy(n->text, text, EXAM_NOTE_LEN - 1);
+
+    /* Ponto e virgula separa as colunas do CSV: um deles dentro da nota
+     * quebraria a linha em duas colunas no Excel, e o texto do operador
+     * deslocaria as medidas para a direita. Vira virgula, que le igual.
+     * CR e LF pelo mesmo motivo, com mais gravidade: partiriam a LINHA. */
+    for(uint32_t i = 0; i < EXAM_NOTE_LEN; i++) {
+        char c = n->text[i];
+        if(c == ';') n->text[i] = ',';
+        else if(c == '\r' || c == '\n') n->text[i] = ' ';
+    }
+
+    curNoteCount++;
+    return true;
+}
+
+uint16_t examStoreNoteCount(void)
+{
+    return curNoteCount;
+}
+
+const examNote_t * examStoreNoteAt(uint16_t i)
+{
+    return (i < curNoteCount) ? &curNotes[i] : NULL;
+}
+
 bool examStoreEnd(void)
 {
     if(!recording) return false;
@@ -92,6 +134,24 @@ bool examStoreEnd(void)
      * Se faltar energia no meio do exame, o arquivo fica com sampleCount = 0 e
      * as amostras gravadas; a recuperacao (deduzir a contagem pelo tamanho do
      * arquivo) e trabalho para quando houver energia de reserva definida. */
+    /* O bloco de notas vai ANTES do cabecalho, e por isso: o cabecalho e o
+     * unico lugar que diz quantas notas existem. Gravando as notas primeiro,
+     * ou o cabecalho sai com a contagem certa e as notas estao la, ou o
+     * cabecalho nao chega a ser reescrito e o arquivo continua sem notas —
+     * nunca um cabecalho que promete texto que nao foi gravado.
+     *
+     * Falha aqui NAO derruba o exame: as medidas ja estao no arquivo, e perder
+     * a anotacao e menos grave que perder a gravacao inteira. */
+    curHeader.noteCount = 0;
+    if(curNoteCount > 0) {
+        uint32_t off = (uint32_t)sizeof(examHeader_t)
+                     + curHeader.sampleCount * (uint32_t)sizeof(examSample_t);
+        if(be->write(curId, off, curNotes,
+                     curNoteCount * (uint32_t)sizeof(examNote_t))) {
+            curHeader.noteCount = curNoteCount;
+        }
+    }
+
     curHeader.crc = headerCrc(&curHeader);
     bool ok = be->write(curId, 0, &curHeader, sizeof(curHeader));
 
@@ -217,6 +277,21 @@ static int fmtBR(char * buf, size_t n, float v, int decimals)
     return snprintf(buf, n, "%s%u,%02u", neg ? "-" : "", (unsigned)ip, (unsigned)fp);
 }
 
+/** Le a i-esima nota do bloco que segue as amostras. */
+static bool readNote(uint32_t id, const examHeader_t * h, uint16_t i, examNote_t * out)
+{
+    if(i >= h->noteCount) return false;
+    uint32_t off = (uint32_t)sizeof(examHeader_t)
+                 + h->sampleCount * (uint32_t)sizeof(examSample_t)
+                 + (uint32_t)i * (uint32_t)sizeof(examNote_t);
+    if(!be->read(id, off, out, sizeof(*out))) return false;
+    /* Arquivo vindo de disco nao merece confianca: sem isto, um bloco truncado
+     * ou corrompido faria o snprintf do CSV varrer memoria atras do
+     * terminador. */
+    out->text[EXAM_NOTE_LEN - 1] = 0;
+    return true;
+}
+
 static bool emit(const char * s)
 {
     return be->exportWrite(s, (uint32_t)strlen(s));
@@ -302,6 +377,63 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
                  (unsigned)sum->suspect);                                        emit(line);
     }
 
+    /* ----- lista de eventos marcados -----
+     *
+     * A mesma informacao ja esta na coluna "Marcador" de cada linha, e mesmo
+     * assim esta lista existe: um exame de uma hora a 10 s tem 360 linhas, e
+     * achar as tres marcadas exige rolar ou filtrar. Quem abre o arquivo para
+     * saber o que aconteceu quer isso em cima, nao espalhado.
+     *
+     * Sai mesmo quando nao houve marcador nenhum, dizendo isso. Bloco ausente
+     * e ambiguo: nao da para distinguir "ninguem marcou" de "a versao que
+     * gravou nao tinha esta lista".
+     *
+     * Custa uma segunda passada pelas amostras. E leitura sequencial de um
+     * arquivo ja aberto, na exportacao, fora do caminho quente da aquisicao. */
+    emit("\r\nEVENTOS MARCADOS\r\n");
+    {
+        uint32_t offEv = sizeof(examHeader_t);
+        uint16_t ni    = 0;   /* proxima nota ainda nao consumida */
+        uint32_t nEv   = 0;   /* marcadores encontrados ate aqui */
+        examNote_t nt;
+        bool temNota = readNote(id, &h, ni, &nt);
+
+        emit("Numero;Tempo (s);Tempo (h:mm:ss);Nota\r\n");
+
+        for(uint32_t i = 0; i < h.sampleCount; i++) {
+            examSample_t sv;
+            if(!be->read(id, offEv, &sv, sizeof(sv))) break;
+            offEv += (uint32_t)sizeof(sv);
+            if(!(sv.flags & EXAM_FLAG_MARKER)) continue;
+
+            nEv++;
+            /* A nota casa pelo tempo. Marcador sem nota deixa a coluna vazia e
+             * NAO consome a nota seguinte, senao um marcador sem texto rouba a
+             * anotacao do proximo.
+             *
+             * O cursor so avanca DEPOIS de emitir. `texto` aponta para dentro
+             * de `nt`, entao ler a proxima nota antes do snprintf sobrescreve
+             * o texto que se ia imprimir — e cada linha sai com a nota da
+             * linha seguinte. Foi assim que este laco nasceu, e o CSV saiu com
+             * a mesma nota repetida em dois eventos. */
+            const char * texto = "";
+            bool consumir = (temNota && nt.t_s == sv.t_s);
+            if(consumir) texto = nt.text;
+
+            unsigned t = (unsigned)sv.t_s;
+            snprintf(line, sizeof(line), "%u;%u;%u:%02u:%02u;%s\r\n",
+                     (unsigned)nEv, t, t / 3600u, (t / 60u) % 60u, t % 60u, texto);
+            emit(line);
+
+            if(consumir) {
+                ni++;
+                temNota = readNote(id, &h, ni, &nt);
+            }
+        }
+
+        if(nEv == 0) emit("Nenhum evento marcado neste exame\r\n");
+    }
+
     emit("\r\n");
 
     /* Ponto e virgula como separador: com virgula decimal, virgula separadora
@@ -309,13 +441,26 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
      * ser aberto. CRLF pelo mesmo motivo. */
     emit("Tempo (s);REE (kcal/dia);RQ;VO2 (mL/min);VCO2 (mL/min);"
          "FiO2 (%);FeO2 (%);FeCO2 (%);VT (mL);VE (L/min);FR (irpm);"
-         "Estavel;Marcador\r\n");
+         "Estavel;Marcador;Nota\r\n");
+
+    /* Segundo cursor de notas, independente do da lista de eventos acima: as
+     * duas passadas percorrem o mesmo bloco e nao podem compartilhar posicao. */
+    uint16_t   nrow = 0;
+    examNote_t ntrow;
+    bool       temNotaRow = readNote(id, &h, nrow, &ntrow);
 
     uint32_t off = sizeof(examHeader_t);
     for(uint32_t i = 0; i < h.sampleCount; i++) {
         examSample_t s;
         if(!be->read(id, off, &s, sizeof(s))) break;
         off += (uint32_t)sizeof(s);
+
+        /* Mesmo cuidado da lista acima: avancar o cursor antes do snprintf
+         * sobrescreveria o texto apontado por notaRow. */
+        const char * notaRow = "";
+        bool consumirRow = (s.flags & EXAM_FLAG_MARKER) && temNotaRow
+                        && ntrow.t_s == s.t_s;
+        if(consumirRow) notaRow = ntrow.text;
 
         fmtBR(f[0], sizeof(f[0]), s.REE,   0);
         fmtBR(f[1], sizeof(f[1]), s.RQ,    2);
@@ -327,12 +472,18 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         fmtBR(f[7], sizeof(f[7]), s.VE,    1);
 
         snprintf(line, sizeof(line),
-                 "%u;%s;%s;%s;%s;%s;%s;%s;%u;%s;%u;%s;%s\r\n",
+                 "%u;%s;%s;%s;%s;%s;%s;%s;%u;%s;%u;%s;%s;%s\r\n",
                  (unsigned)s.t_s, f[0], f[1], f[2], f[3], f[4], f[5], f[6],
                  (unsigned)s.VT, f[7], (unsigned)s.FR,
                  (s.flags & EXAM_FLAG_STEADY) ? "sim" : "nao",
-                 (s.flags & EXAM_FLAG_MARKER) ? "sim" : "");
+                 (s.flags & EXAM_FLAG_MARKER) ? "sim" : "",
+                 notaRow);
         emit(line);
+
+        if(consumirRow) {
+            nrow++;
+            temNotaRow = readNote(id, &h, nrow, &ntrow);
+        }
     }
 
     return be->exportClose();

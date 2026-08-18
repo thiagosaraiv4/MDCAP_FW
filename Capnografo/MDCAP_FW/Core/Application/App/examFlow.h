@@ -60,6 +60,19 @@ bool examFlowStartRecording(void);
 /** Marca o instante atual como evento (ERU-R02). */
 void examFlowMarker(void);
 
+/**
+ * Prende um texto ao marcador mais recente do exame em curso.
+ *
+ * Chamar DEPOIS de examFlowMarker(). A marcacao em si e instantanea de
+ * proposito — o operador aperta quando o evento acontece, nao quando termina
+ * de digitar —, e a nota vem em seguida, opcional.
+ *
+ * @return false se nao ha gravacao, se o texto e vazio, se nao houve marcador
+ *         ainda, ou se o exame ja tem EXAM_NOTE_MAX notas. Quem chama AVISA:
+ *         engolir o texto que a pessoa acabou de digitar e o pior desfecho.
+ */
+bool examFlowMarkerNote(const char * text);
+
 /** Descarta o exame em curso sem salvar. */
 void examFlowAbort(void);
 

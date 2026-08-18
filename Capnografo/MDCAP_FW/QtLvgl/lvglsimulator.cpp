@@ -216,41 +216,97 @@ static void loadHomeNotReadyDemo(void)
     loadCalHomeScreen();
 }
 
-static const struct { const char * name; void (*load)(void); } s_tour[] = {
-    {"01-inicial",    loadCalHomeScreen},
-    {"02-calorimetro-ventilador",  loadCalVentilator},
-    {"03-calorimetro-espontaneo",  loadCalSpontaneous},
+/* Marcador de evento: a barra na curva e o painel da nota.
+ *
+ * As duas so existem durante uma gravacao, entao a captura precisa gravar de
+ * verdade — abrir a tela por atalho mostraria o grafico vazio e o painel
+ * fechado, que e exatamente o tipo de foto que "parece cobertura" e nao
+ * cobre nada. */
+static void loadMarkerBarDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+
+    /* Duas barras, separadas, para a captura mostrar que sao marcas pontuais
+     * e nao uma grade.
+     *
+     * O laco anda pela TAREFA DA TELA e nao por examFlowTick: quem empilha
+     * ponto na tendencia e calorimeterTask, e ela ja chama examFlowTick por
+     * dentro. Avancar o exame por fora fazia o exame correr 20 vezes mais
+     * rapido que o grafico — os dois marcadores caiam no mesmo par de pontos,
+     * encostados na borda direita, e a foto parecia um defeito de desenho. */
+    for(int ponto = 0; ponto < 60; ponto++) {
+        if(ponto == 20 || ponto == 42) examFlowMarker();
+        for(int k = 0; k < 20; k++) calorimeterTaskForTest();
+    }
+    loadCalChartsScreen(CAL_CHART_GASES);
+}
+
+static void loadMarkerNoteDemo(void)
+{
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(calorimeterNoteTextarea(), "extubacao as 14h20");
+}
+
+/* `modal` marca a tela que a captura abre COM um painel e o teclado por cima.
+ *
+ * A varredura geometrica sonda um ponto so, no centro, para descobrir qual
+ * camada esta na frente e varrer apenas ela. Isso funciona enquanto o modal
+ * cobre o centro; o painel da nota termina em y=228 e o teclado comeca em 248,
+ * e a sonda cai na folga entre os dois — a varredura conclui que nao ha modal,
+ * varre a pagina inteira e acusa como inalcancavel exatamente o que o modal
+ * cobre DE PROPOSITO. Marcar a tela e mais honesto que mover a sonda: mover
+ * faria a varredura mirar um sub-container nas outras telas e perder cobertura
+ * sem dizer nada. O que importa nesta tela — os controles do proprio painel
+ * serem alcancaveis — tem caso proprio, logo abaixo da varredura. */
+static const struct {
+    const char * name;
+    void (*load)(void);
+    bool modal;
+} s_tour[] = {
+    {"01-inicial",    loadCalHomeScreen, false},
+    {"02-calorimetro-ventilador",  loadCalVentilator, false},
+    {"03-calorimetro-espontaneo",  loadCalSpontaneous, false},
     /* Pelas funcoes do fluxo, nao pelas de tela: entrar por atalho tem de por
      * a maquina de estados no estado da tela, senao os botoes dela retornam em
      * silencio por causa das guardas. */
-    {"04-paciente-e-modo",         examFlowEnterSetup},
-    {"05-calibracao",              loadCalibrationDemo},
-    {"06-exames",                  loadExamListScreen},
-    {"07-configuracoes",           loadCalSettingsScreen},
+    {"04-paciente-e-modo",         examFlowEnterSetup, false},
+    {"05-calibracao",              loadCalibrationDemo, false},
+    {"06-exames",                  loadExamListScreen, false},
+    {"07-configuracoes",           loadCalSettingsScreen, false},
     /* Estava fora do tour e por isso escapou da revisao visual: continuou com
      * o estilo do capnografo depois que todas as outras mudaram. */
-    {"08-gerais",                  loadGeneralDemo},
-    {"09-grafico-gases",           loadCalChartsGases},
-    {"10-grafico-metabolico",      loadCalChartsMetab},
+    {"08-gerais",                  loadGeneralDemo, false},
+    {"09-grafico-gases",           loadCalChartsGases, false},
+    {"10-grafico-metabolico",      loadCalChartsMetab, false},
     /* Nao e uma tela nova, e um ESTADO que nenhuma captura mostrava. A faixa
      * de alarme so aparece com condicao ativa, e o que ninguem fotografa
      * ninguem revisa — foi assim que a tela de ajustes gerais ficou para tras
      * com o estilo do capnografo. */
-    {"11-alarme-ativo",            loadAlarmDemo},
-    {"12-servico",                 loadCalServiceScreen},
-    {"13-limites-alarme",          loadCalAlarmsScreen},
-    {"14-info",                    loadInfoDemo},
-    {"15-cadastro-incompleto",     loadPatientIncompleteDemo},
-    {"16-abertura",                loadSplashDemo},
-    {"17-apagar-confirmacao",      loadDeleteConfirmDemo},
-    {"18-grafico-fio2",            loadCalChartsFiO2},
-    {"19-grafico-energia",         loadCalChartsEnergyDemo},
-    {"20-calibracao-fatores",      loadCalCalibScreen},
-    {"21-licencas",                loadCalLicensesScreen},
-    {"22-resultado",               loadCalResultsDemo},
-    {"23-buscar-paciente",         loadCalPatientsScreen},
-    {"24-inicial-com-aviso",       loadHomeWarnDemo},
-    {"25-inicial-nao-pronto",      loadHomeNotReadyDemo},
+    {"11-alarme-ativo",            loadAlarmDemo, false},
+    {"12-servico",                 loadCalServiceScreen, false},
+    {"13-limites-alarme",          loadCalAlarmsScreen, false},
+    {"14-info",                    loadInfoDemo, false},
+    {"15-cadastro-incompleto",     loadPatientIncompleteDemo, false},
+    {"16-abertura",                loadSplashDemo, false},
+    {"17-apagar-confirmacao",      loadDeleteConfirmDemo, false},
+    {"18-grafico-fio2",            loadCalChartsFiO2, false},
+    {"19-grafico-energia",         loadCalChartsEnergyDemo, false},
+    {"20-calibracao-fatores",      loadCalCalibScreen, false},
+    {"21-licencas",                loadCalLicensesScreen, false},
+    {"22-resultado",               loadCalResultsDemo, false},
+    {"23-buscar-paciente",         loadCalPatientsScreen, false},
+    {"24-inicial-com-aviso",       loadHomeWarnDemo, false},
+    {"25-inicial-nao-pronto",      loadHomeNotReadyDemo, false},
+    {"26-marcador-no-grafico",     loadMarkerBarDemo, false},
+    {"27-nota-do-marcador",        loadMarkerNoteDemo, true},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1342,6 +1398,126 @@ static void runNavTest()
     /* Um toque marca uma amostra, nao todas as seguintes. */
     examFlowTick(10000);
     navCheck("marcador nao vaza para a amostra seguinte", examFlowMarkerCount() == 1);
+
+    /* --- barra do marcador na tendencia ---
+     *
+     * O que o operador ve. Conferir so o contador nao diz nada sobre a barra:
+     * o vetor da tendencia e outro caminho, alimentado por outro relogio. */
+    {
+        const uint8_t * marks = calorimeterTrendMarks();
+        uint32_t n = 0;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++) if(marks[i]) n++;
+        /* A tendencia so empilha nos ticks da TELA; os examFlowTick acima
+         * andam com o exame, nao com o grafico. Roda a tarefa de tela o
+         * bastante para um ponto entrar. */
+        for(int k = 0; k < 24; k++) calorimeterTaskForTest();
+        const uint8_t * m2 = calorimeterTrendMarks();
+        uint32_t n2 = 0;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++) if(m2[i]) n2++;
+        navCheck("o marcador vira barra na tendencia", n2 > n);
+    }
+
+    examFlowAbort();
+
+    /* --- nota do marcador ---
+     *
+     * O painel e a nota, do toque ate o CSV. Cada caso olha o WIDGET quando o
+     * assunto e tela e o ARQUIVO quando o assunto e o que fica gravado. */
+    examFlowEnterMonitoring();
+    navCheck("o painel da nota nasce fechado",
+             lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
+
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("marcar fora da gravacao nao abre o painel da nota",
+             lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
+
+    navCheck("gravacao inicia para a nota", examFlowStartRecording());
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("marcar abre o painel da nota",
+             !lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("e abre o teclado junto",
+             !lv_obj_has_flag(calorimeterNoteKeyboard(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("o campo abre vazio, nao com a nota anterior",
+             QString::fromUtf8(lv_textarea_get_text(calorimeterNoteTextarea())).isEmpty());
+
+    /* NOTA ANTES da amostra: o texto fica pendente e so se prende quando a
+     * amostra marcada e gravada. */
+    lv_textarea_set_text(calorimeterNoteTextarea(), "extubacao; paciente agitado");
+    navCheck("anotar antes da amostra e aceito",
+             examFlowMarkerNote(lv_textarea_get_text(calorimeterNoteTextarea())));
+    navCheck("antes da amostra a nota ainda nao esta no arquivo",
+             examStoreNoteCount() == 0);
+    examFlowTick(10000);
+    navCheck("a amostra marcada leva a nota junto", examStoreNoteCount() == 1);
+
+    /* NOTA DEPOIS da amostra: o outro caminho, que se prende ao t_s guardado. */
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    examFlowTick(10000);
+    navCheck("segundo marcador entrou", examFlowMarkerCount() == 2);
+    navCheck("anotar depois da amostra tambem e aceito",
+             examFlowMarkerNote("aspiracao"));
+    navCheck("e a segunda nota esta no arquivo", examStoreNoteCount() == 2);
+
+    navCheck("nota vazia e recusada", !examFlowMarkerNote(""));
+    navCheck("recusar nota vazia nao cria registro", examStoreNoteCount() == 2);
+
+    /* Marcador sem nota: existe, e a coluna dele sai vazia. */
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+    examFlowTick(10000);
+    navCheck("terceiro marcador, sem nota", examFlowMarkerCount() == 3);
+    navCheck("marcador sem nota nao inventa registro", examStoreNoteCount() == 2);
+
+    {
+        uint32_t id = examFlowFinish();
+        navCheck("exame com notas fecha", id != 0);
+
+        QString csv = "C:/dev/nav_notas.csv";
+        QFile::remove(csv);
+        navCheck("exportar o exame com notas",
+                 examResultsExportCsv(id, csv.toLocal8Bit().constData()));
+        QFile f(csv);
+        navCheck("o CSV com notas foi criado", f.open(QIODevice::ReadOnly));
+        QString txt = QString::fromLocal8Bit(f.readAll());
+        f.close();
+
+        navCheck("o CSV traz a lista de eventos",
+                 txt.contains("EVENTOS MARCADOS"));
+        navCheck("a lista tem cabecalho proprio",
+                 txt.contains("Numero;Tempo (s);Tempo (h:mm:ss);Nota"));
+        navCheck("a tabela de amostras ganhou a coluna Nota",
+                 txt.contains("Estavel;Marcador;Nota"));
+        navCheck("a primeira nota saiu no arquivo",
+                 txt.contains("extubacao"));
+        navCheck("a segunda nota tambem", txt.contains("aspiracao"));
+        /* O ponto e virgula da nota quebraria a coluna no Excel; vira virgula
+         * na gravacao. Se este caso falhar, o CSV esta deslocado. */
+        navCheck("ponto e virgula da nota virou virgula",
+                 txt.contains("extubacao, paciente agitado"));
+        navCheck("os tres marcadores aparecem numerados",
+                 txt.contains("\r\n1;") && txt.contains("\r\n2;") &&
+                 txt.contains("\r\n3;"));
+        QFile::remove(csv);
+    }
+
+    /* Exame SEM marcador nenhum: o bloco continua saindo, dizendo isso. Bloco
+     * ausente nao distingue "ninguem marcou" de "versao antiga do formato". */
+    examFlowEnterMonitoring();
+    navCheck("gravacao sem marcador inicia", examFlowStartRecording());
+    examFlowTick(10000);
+    examFlowTick(10000);
+    {
+        uint32_t id = examFlowFinish();
+        QString csv = "C:/dev/nav_semnota.csv";
+        QFile::remove(csv);
+        examResultsExportCsv(id, csv.toLocal8Bit().constData());
+        QFile f(csv);
+        f.open(QIODevice::ReadOnly);
+        QString txt = QString::fromLocal8Bit(f.readAll());
+        f.close();
+        navCheck("exame sem marcador diz que nao teve",
+                 txt.contains("Nenhum evento marcado neste exame"));
+        QFile::remove(csv);
+    }
 
     examFlowAbort();
 
@@ -2468,6 +2644,8 @@ static void runNavTest()
     {
         int total = 0, pequenos = 0;
         for(int i = 0; i < S_TOUR_N; i++) {
+            if(s_tour[i].modal) continue;   /* ver o comentario em s_tour */
+
             guiShowPage(NULL);
             simSensorsSetMute(false);
             s_tour[i].load();
@@ -2508,6 +2686,39 @@ static void runNavTest()
      * Captura nao pega, porque o tour abre cada tela por atalho e nao pelo
      * caminho de toque. */
     loadCalSettingsScreen();
+
+    /* Os dois botoes do painel da nota, pelo dedo.
+     *
+     * A varredura das telas pula a 27 (ver s_tour), entao o alcance deles nao
+     * seria conferido por ninguem. E e justamente onde o risco mora: o painel
+     * divide a tela com um teclado de 232 px, e ja nasceu com a borda de baixo
+     * atras dele. */
+    {
+        examFlowAbort();
+        examStoreInstallSimBackend();
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+
+        lv_obj_t * pn = calorimeterNotePanel();
+        lv_obj_t * btSalvar = lv_obj_get_child(pn, 3);   /* Anotar */
+        lv_obj_t * btSem    = lv_obj_get_child(pn, 4);   /* Sem nota */
+        navCheck("o painel da nota tem os dois botoes",
+                 btSalvar != NULL && btSem != NULL);
+        navCheck("o botao Anotar recebe o proprio toque",
+                 whoGetsTouchAt(btSalvar) == btSalvar);
+        navCheck("o botao Sem nota recebe o proprio toque",
+                 whoGetsTouchAt(btSem) == btSem);
+        navCheck("o campo da nota recebe o proprio toque",
+                 whoGetsTouchAt(calorimeterNoteTextarea()) == calorimeterNoteTextarea());
+        /* O painel nao pode cobrir a barra de alarme: com o teclado aberto ela
+         * continua sendo o unico anunciador da tela. */
+        lv_area_t pa;
+        lv_obj_get_coords(pn, &pa);
+        navCheck("o painel da nota nao invade a barra de status", pa.y1 >= 44);
+
+        examFlowAbort();
+    }
 
     /* Primeiro o dedo, depois o destino. Enviar o evento ao widget prova que o
      * callback esta ligado; so o teste geometrico prova que da para toca-lo. */

@@ -53,6 +53,18 @@ extern "C" {
 #define EXAM_NAME_LEN 50
 #define EXAM_DOB_LEN  20
 
+/** Texto de uma nota de evento, com o terminador. */
+#define EXAM_NOTE_LEN 60
+/**
+ * Quantas notas cabem num exame.
+ *
+ * As notas ficam em RAM ate o exame fechar, porque so entao se sabe onde os
+ * registros terminam e o bloco de notas pode comecar. 32 x 64 B = 2 KB, que e
+ * o preco de nao ter de reescrever o arquivo inteiro para acrescentar uma
+ * linha de texto. Marcador continua sem teto: o que e limitado e a NOTA.
+ */
+#define EXAM_NOTE_MAX 32
+
 /** Bits de examSample_t.flags. */
 #define EXAM_FLAG_STEADY   (1u << 0)  /**< CV abaixo do limiar: medida confiavel. */
 #define EXAM_FLAG_MARKER   (1u << 1)  /**< Marcador de evento inserido pelo operador. */
@@ -95,7 +107,14 @@ typedef struct
     uint8_t  testMode;          /**< testMode_t */
     uint16_t weightKg;
     uint16_t heightCm;
-    uint16_t reserved;
+    /** Quantas notas de evento seguem os registros de amostra.
+     *
+     *  Ocupa o antigo `reserved`, que examStoreBegin sempre zerou com memset —
+     *  entao exame gravado antes desta versao le noteCount = 0, que e a
+     *  verdade sobre ele. Por isso o formato NAO precisou mudar de numero: o
+     *  bloco de notas fica DEPOIS das amostras, e um leitor que nao o conheca
+     *  para na contagem de amostras e ignora o resto do arquivo. */
+    uint16_t noteCount;
     uint32_t crc;               /**< Sobre os campos anteriores. */
 } examHeader_t;
 EXAM_STATIC_ASSERT(sizeof(examHeader_t) == 104, "layout de examHeader_t mudou: subir EXAM_FORMAT_VERSION");
@@ -107,6 +126,26 @@ EXAM_STATIC_ASSERT(sizeof(examHeader_t) == 104, "layout de examHeader_t mudou: s
  * um dia falharem de proposito, o que muda junto e EXAM_FORMAT_VERSION.
  */
 EXAM_STATIC_ASSERT(sizeof(examSample_t) == 44, "layout de examSample_t mudou: subir EXAM_FORMAT_VERSION");
+
+/**
+ * Uma nota de evento, presa a amostra pelo tempo dela.
+ *
+ * Presa pelo TEMPO e nao pelo indice: o indice de uma amostra depende de
+ * quantas vieram antes, e uma gravacao que falha no meio (que este projeto ja
+ * trata, ver ALARM_TECH_STORAGE_FAIL) desloca todos os indices seguintes. O
+ * t_s de uma amostra e o mesmo antes e depois do buraco.
+ *
+ * Fora do examSample_t de proposito: nota e rara e o registro de amostra e
+ * lido em laco para desenhar e exportar. Engordar 44 para 104 bytes por causa
+ * de um texto que aparece em meia duzia de linhas multiplicaria o arquivo por
+ * dois e o tempo de leitura junto.
+ */
+typedef struct
+{
+    uint32_t t_s;                 /**< Mesmo instante da amostra marcada. */
+    char     text[EXAM_NOTE_LEN]; /**< Terminado em NUL. */
+} examNote_t;
+EXAM_STATIC_ASSERT(sizeof(examNote_t) == 64, "layout de examNote_t mudou: subir EXAM_FORMAT_VERSION");
 
 /** Quantos exames ha no armazenamento. */
 uint32_t examStoreCount(void);
@@ -173,6 +212,29 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs);
 
 /** Acrescenta uma amostra ao exame em curso. */
 bool examStoreAppend(const examSample_t * sample);
+
+/**
+ * Anexa uma nota de evento ao instante `t_s` do exame em curso.
+ *
+ * Guarda em RAM; o bloco so vai para o arquivo em examStoreEnd(). Texto vazio
+ * e recusado — nota em branco no CSV e pior que nenhuma, porque parece que
+ * alguem escreveu e o texto se perdeu.
+ *
+ * @return false se nao ha exame gravando, se o texto e vazio, ou se o exame ja
+ *         tem EXAM_NOTE_MAX notas. O chamador AVISA o operador nesse caso: a
+ *         alternativa e engolir o texto que a pessoa acabou de digitar.
+ */
+bool examStoreNote(uint32_t t_s, const char * text);
+
+/** Quantas notas o exame em curso ja tem. Para a tela dizer quando lotou. */
+uint16_t examStoreNoteCount(void);
+
+/** A i-esima nota ainda em RAM do exame em curso, ou NULL.
+ *
+ *  Existe para o teste poder olhar o que sera gravado ANTES de o arquivo
+ *  fechar. Sem isto, um defeito no texto so aparece no CSV, depois de tres
+ *  camadas, e nao ha como dizer em qual delas o texto se perdeu. */
+const examNote_t * examStoreNoteAt(uint16_t i);
 
 /** Fecha o exame em curso, gravando a contagem final no cabecalho. */
 bool examStoreEnd(void);

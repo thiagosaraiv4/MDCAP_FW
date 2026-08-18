@@ -31,8 +31,10 @@
 #include "calResults.h"
 #include "lucide.h"
 #include "examFlow.h"
+#include "examStore.h"
 #include "examList.h"
 #include <math.h>
+#include <string.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
 #define CAL_Y0        40
@@ -212,6 +214,21 @@ static lv_obj_t * lb_trendWindow;   /**< Rotulo "N min" da janela do grafico. */
  * a mesma regra de sempre: uma fonte so. */
 static int32_t  trendFiO2[TREND_POINTS];
 static int32_t  trendEnergy[TREND_POINTS];
+
+/* Quais pontos da tendencia caem sobre um marcador de evento.
+ *
+ * Um por ponto e nao um por amostra: a barra e desenhada na grade do grafico,
+ * e e la que ela precisa cair. LINEAR (indice 0 = o mais antigo, a esquerda),
+ * ao contrario das series de VO2/VCO2, que o LVGL mantem circulares — para
+ * desenhar, a posicao na tela e o indice deste vetor sao a mesma coisa.
+ *
+ * A deteccao e por DIFERENCA de examFlowMarkerCount() entre dois pontos, e nao
+ * por uma flag que a tela levantaria sozinha: o marcador entra no examFlow,
+ * cujo relogio de amostragem e outro timer, com o mesmo periodo mas fase
+ * propria. Comparar a contagem prende a barra a amostra que de fato foi
+ * marcada, sem acumular deslocamento ao longo de um exame de uma hora. */
+static uint8_t  trendMark[TREND_POINTS];
+static uint16_t trendMarkSeen;
 static float    energyKcal;
 static uint32_t energyCount;
 static uint32_t energyStepMs = ENERGY_STEP_MS0;
@@ -343,6 +360,13 @@ static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_c
  * ------------------------------------------------------------------------- */
 
 static lv_obj_t * wd_info;
+static lv_obj_t * wd_note;      /* painel da nota do marcador */
+static lv_obj_t * ta_note;
+static lv_obj_t * kb_note;
+static lv_obj_t * lb_noteTitle;
+static lv_obj_t * lb_noteHint;
+static lv_obj_t * lb_noteSave;
+static lv_obj_t * lb_noteSkip;
 static lv_obj_t * lb_infoBody;
 static lv_obj_t * lb_infoClose;
 static lv_obj_t * lb_kcalDayLeg;
@@ -479,6 +503,164 @@ static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
     markerMsgMs = ms;
 }
 
+/* ----- nota do marcador -----
+ *
+ * O painel abre DEPOIS de o marcador ja estar registrado, nunca antes. Marcar
+ * e digitar sao coisas diferentes: o marcador precisa entrar no instante em
+ * que o evento acontece, e obrigar a digitar primeiro atrasaria justamente o
+ * que se quer datar. Fechar sem escrever nao desfaz nada — por isso o botao
+ * de sair diz "Sem nota" e nao "Cancelar".
+ *
+ * NAO cobre a barra superior: com o teclado aberto durante a gravacao, a barra
+ * de alarme continua sendo o unico anunciador da tela, e escondê-la para pedir
+ * um texto opcional contraria a IEC 60601-1-8. */
+static void noteClose(void)
+{
+    lv_keyboard_set_textarea(kb_note, NULL);
+    lv_obj_add_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void noteSkipEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    noteClose();
+}
+
+static void noteSaveEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    const char * txt = lv_textarea_get_text(ta_note);
+
+    /* Campo vazio nao e erro nem nota: e o mesmo que "Sem nota". Avisar aqui
+     * seria repreender quem so tocou no botao errado. */
+    if(!txt || txt[0] == 0) {
+        noteClose();
+        return;
+    }
+
+    bool ok = examFlowMarkerNote(txt);
+    noteClose();
+
+    /* O desfecho SEMPRE aparece. Sem isto, uma nota recusada por lotacao
+     * sumiria sem deixar rastro, e o operador so descobriria abrindo o CSV
+     * depois do exame — quando nao ha mais como reescrever. */
+    if(ok) {
+        headerMsg(STR_NOTE_SAVED, COL_OK, MARKER_MSG_MS);
+    }
+    else {
+        headerMsg(examStoreNoteCount() >= EXAM_NOTE_MAX ? STR_NOTE_FULL
+                                                        : STR_NOTE_FAILED,
+                  COL_WARN, FAIL_MSG_MS);
+    }
+}
+
+static void noteOpen(void)
+{
+    lv_textarea_set_text(ta_note, "");
+    lv_obj_remove_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_note);
+    lv_obj_move_foreground(kb_note);
+    lv_keyboard_set_textarea(kb_note, ta_note);
+}
+
+/* Um so caminho para os textos do painel: usado na criacao E na retraducao.
+ *
+ * Escrever so na retraducao e a terceira armadilha registrada neste projeto —
+ * o rotulo nasce vazio e so aparece depois que alguem troca o idioma. Escrever
+ * so na criacao e o espelho dela: o painel fica no idioma em que a tela
+ * nasceu. */
+static void noteApplyTexts(void)
+{
+    lv_label_set_text(lb_noteTitle, TXT(STR_NOTE_TITLE));
+    lv_label_set_text(lb_noteHint,  TXT(STR_NOTE_HINT));
+    lv_label_set_text(lb_noteSave,  TXT(STR_NOTE_SAVE));
+    lv_label_set_text(lb_noteSkip,  TXT(STR_NOTE_SKIP));
+}
+
+static void buildNotePanel(void)
+{
+    wd_note = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_note, 720, 176);
+    /* Encostado abaixo da barra de status, e nao centralizado: com o teclado
+     * ocupando 232 px embaixo, o centro da tela ficaria atras dele.
+     *
+     * O 8 e medido, nao escolhido: a area util da pagina ja comeca abaixo da
+     * barra de status, entao o painel nasce por volta de y=52 e termina em
+     * 228 — vinte pixels acima do teclado, que comeca em 480-232=248. Com o
+     * 52 que estava aqui antes, a borda de baixo do painel ficava ATRAS do
+     * teclado, e os dois botoes encostavam na primeira fileira de teclas. */
+    lv_obj_align(wd_note, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_remove_flag(wd_note, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_note, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_note, COL_OK, 0);
+    lv_obj_set_style_border_width(wd_note, 2, 0);
+    lv_obj_set_style_radius(wd_note, 8, 0);
+    lv_obj_set_style_pad_all(wd_note, 14, 0);
+    lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
+
+    lb_noteTitle = lv_label_create(wd_note);
+    lv_obj_set_style_text_font(lb_noteTitle, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_noteTitle, COL_TEXT, 0);
+    lv_obj_align(lb_noteTitle, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    lb_noteHint = lv_label_create(wd_note);
+    lv_obj_set_width(lb_noteHint, 690);
+    lv_label_set_long_mode(lb_noteHint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb_noteHint, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(lb_noteHint, COL_TEXT_SEC, 0);
+    lv_obj_align(lb_noteHint, LV_ALIGN_TOP_LEFT, 0, 26);
+
+    ta_note = lv_textarea_create(wd_note);
+    lv_obj_set_size(ta_note, 690, 48);
+    lv_obj_align(ta_note, LV_ALIGN_TOP_LEFT, 0, 50);
+    lv_textarea_set_one_line(ta_note, true);
+    /* O teto e o do arquivo, cobrado aqui: deixar digitar 200 caracteres para
+     * cortar em 59 na gravacao entrega um texto pela metade sem avisar. */
+    lv_textarea_set_max_length(ta_note, EXAM_NOTE_LEN - 1);
+    lv_obj_set_style_text_font(ta_note, &lv_font_tt_20, 0);
+    lv_obj_set_style_bg_color(ta_note, COL_BG_PANEL, 0);
+    lv_obj_set_style_text_color(ta_note, COL_TEXT, 0);
+    lv_obj_set_style_border_color(ta_note, COL_BORDER, 0);
+
+    /* 48 px de altura: o minimo de toque do projeto e 44. */
+    lv_obj_t * bt = lv_button_create(wd_note);
+    lv_obj_set_size(bt, 200, 48);
+    lv_obj_align(bt, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_style_bg_color(bt, COL_OK, 0);
+    lb_noteSave = lv_label_create(bt);
+    lv_obj_set_style_text_font(lb_noteSave, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_noteSave, COL_BG_APP, 0);
+    lv_obj_center(lb_noteSave);
+    lv_obj_add_event_cb(bt, noteSaveEvent, LV_EVENT_CLICKED, NULL);
+
+    bt = lv_button_create(wd_note);
+    lv_obj_set_size(bt, 200, 48);
+    lv_obj_align(bt, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
+    lb_noteSkip = lv_label_create(bt);
+    lv_obj_set_style_text_font(lb_noteSkip, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_noteSkip, COL_TEXT, 0);
+    lv_obj_center(lb_noteSkip);
+    lv_obj_add_event_cb(bt, noteSkipEvent, LV_EVENT_CLICKED, NULL);
+
+    kb_note = lv_keyboard_create(wd_calorimeterPage);
+    lv_obj_set_size(kb_note, 800, 232);
+    lv_obj_align(kb_note, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_set_style_bg_color(kb_note, COL_BG_SURFACE, 0);
+    lv_obj_set_style_text_font(kb_note, &lv_font_tt_20, 0);
+    lv_obj_set_style_bg_color(kb_note, COL_BG_PANEL, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(kb_note, COL_TEXT, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(kb_note, COL_BORDER, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(kb_note, 1, LV_PART_ITEMS);
+    lv_keyboard_set_textarea(kb_note, NULL);
+    lv_obj_add_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+
+    noteApplyTexts();
+}
+
+
 /* ----- acoes do rodape -----
  *
  * A tela nao decide nada sobre o exame: ela chama examFlow e volta a se
@@ -554,6 +736,10 @@ static void markerEvent(lv_event_t * e)
          * para o instante do toque, e sem essa frase o operador olha o CSV
          * logo depois, nao encontra a marca, e conclui que o botao falhou. */
         headerMsg(STR_MARKER_NEXT, COL_ACCENT, MARKER_MSG_MS);
+        /* A nota vem em seguida, com o marcador ja registrado. Nao abre quando
+         * o exame ja tem o teto de notas: pedir um texto para depois recusa-lo
+         * e desperdicio do tempo de quem esta ao lado do paciente. */
+        if(examStoreNoteCount() < EXAM_NOTE_MAX) noteOpen();
     }
     else {
         /* Fora da gravacao nao ha o que marcar. Antes o toque era engolido em
@@ -615,6 +801,7 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
     lv_chart_set_point_count(ch, TREND_POINTS);
     lv_chart_set_range(ch, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
     lv_chart_set_update_mode(ch, LV_CHART_UPDATE_MODE_SHIFT);
+    calorimeterAttachMarkerBars(ch);
     /* 5 e nao 4, para casar com a escala.
      *
      * O LVGL espaca as linhas em h*i/(hdiv-1) e o lv_scale espaca os tracos em
@@ -681,6 +868,8 @@ void calorimeterInit(void)
      * fundo do grafico antes de existir qualquer medida, e reta no fundo se le
      * como "medi e deu zero", que e diferente de "ainda nao medi". */
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
+    memset(trendMark, 0, sizeof(trendMark));
+    trendMarkSeen = examFlowMarkerCount();
     calorimeterResetEnergy();
 
     wd_calorimeterPage = lv_obj_create(lv_screen_active());
@@ -821,6 +1010,7 @@ void calorimeterInit(void)
     lv_obj_align(scREE, LV_ALIGN_RIGHT_MID, 0, 0);
 
     buildInfoPanel();
+    buildNotePanel();
 
     lv_obj_add_flag(chartTop, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(chartTop, chartTapEvent, LV_EVENT_CLICKED,
@@ -1106,6 +1296,7 @@ void calorimeterTranslateWidgets(void)
     lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
     lv_label_set_text(lb_infoClose,         TXT(STR_CLOSE));
     lv_label_set_text(lb_kcalDayLeg,        TXT(STR_KCAL_DAY));
+    noteApplyTexts();
 
     /* A janela leva "min" traduzido, entao ela tambem se refaz aqui. */
     refreshTrendLegend();
@@ -1254,6 +1445,8 @@ static void calorimeterResetTrends(void)
     lv_chart_set_all_value(chartBottom, srRQ,   LV_CHART_POINT_NONE);
     lv_chart_set_all_value(chartBottom, srREE,  LV_CHART_POINT_NONE);
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
+    memset(trendMark, 0, sizeof(trendMark));
+    trendMarkSeen = examFlowMarkerCount();
 }
 
 /** Escreve a janela real do grafico: TREND_POINTS pontos vezes o passo. */
@@ -1397,6 +1590,11 @@ static void calorimeterTask(lv_timer_t * timer)
 
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
         trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
+
+        uint16_t mc = examFlowMarkerCount();
+        for(uint32_t i = 1; i < TREND_POINTS; i++) trendMark[i - 1] = trendMark[i];
+        trendMark[TREND_POINTS - 1] = (mc != trendMarkSeen) ? 1u : 0u;
+        trendMarkSeen = mc;
     }
 
     examFlowTick(CAL_TASK_MS);
@@ -1504,6 +1702,58 @@ uint32_t calorimeterTrendStart(calTrendId_t id)
     }
 }
 
+/* ----- barra vertical do marcador de evento -----
+ *
+ * VERDE, e nao amarelo. A IEC 60601-1-8 reserva o amarelo para alarme de
+ * prioridade media, e esta interface ja usa ambar em aviso tecnico: uma barra
+ * amarela atravessando o grafico seria lida como alarme por quem foi treinado
+ * na norma. Marcador nao e alarme — e anotacao do operador.
+ *
+ * Desenhada em DRAW_POST, depois das series, para a barra nao ficar por baixo
+ * da curva. Nao e uma segunda serie presa a um valor, truque que esta tela usa
+ * para a linha dos 60% de FiO2: aquilo resolve linha HORIZONTAL, que e funcao
+ * do eixo Y. Uma barra vertical e funcao do indice do ponto, e serie nenhuma
+ * expressa isso. */
+static void markerBarsEvent(lv_event_t * e)
+{
+    lv_obj_t * chart = (lv_obj_t *)lv_event_get_target(e);
+    lv_layer_t * layer = lv_event_get_layer(e);
+    if(!layer) return;
+
+    lv_area_t co;
+    lv_obj_get_content_coords(chart, &co);
+    int32_t w = lv_area_get_width(&co);
+    if(w <= 0) return;
+
+    lv_draw_line_dsc_t dsc;
+    lv_draw_line_dsc_init(&dsc);
+    dsc.color = COL_OK;
+    dsc.width = 2;
+    /* Translucida de proposito: a barra atravessa a curva inteira, e opaca ela
+     * apagaria o ponto do dado justamente no instante que interessa ver. */
+    dsc.opa   = LV_OPA_60;
+
+    for(uint32_t i = 0; i < TREND_POINTS; i++) {
+        if(!trendMark[i]) continue;
+        int32_t x = co.x1 + (w * (int32_t)i) / (int32_t)(TREND_POINTS - 1);
+        dsc.p1.x = x;
+        dsc.p1.y = co.y1;
+        dsc.p2.x = x;
+        dsc.p2.y = co.y2;
+        lv_draw_line(layer, &dsc);
+    }
+}
+
+void calorimeterAttachMarkerBars(lv_obj_t * chart)
+{
+    lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END, NULL);
+}
+
+const uint8_t * calorimeterTrendMarks(void)
+{
+    return trendMark;
+}
+
 const int32_t * calorimeterTrendData(calTrendId_t id)
 {
     switch(id) {
@@ -1532,9 +1782,20 @@ lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
 lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 
+/* Para o teste olhar o WIDGET e nao so o modelo: um caso que confere apenas
+ * examFlowMarkerCount() passa verde com o painel da nota nunca abrindo. */
+lv_obj_t * calorimeterNotePanel(void)     { return wd_note; }
+lv_obj_t * calorimeterNoteTextarea(void)  { return ta_note; }
+lv_obj_t * calorimeterNoteKeyboard(void)  { return kb_note; }
+
 void loadCalorimeterScreen(void)
 {
     if(wd_info) lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+    /* O painel da nota fecha pelo mesmo motivo do de Info, e com um agravante:
+     * ele vem acompanhado de um teclado de 232 px. Sair da tela com ele aberto
+     * e voltar deixaria metade da monitoracao coberta por um pedido de texto
+     * que ninguem mais lembra ter comecado. */
+    if(wd_note) noteClose();
     guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);

@@ -335,7 +335,7 @@ amostra.
 
 ---
 
-### 3.3 Trabalho executado após a 1ª emissão (10/08 a 14/08/2026)
+### 3.3 Trabalho executado após a 1ª emissão (10/08 a 17/08/2026)
 
 Esta seção existe para que **nenhum serviço prestado se perca entre emissões**.
 Cada linha diz o que foi feito, contra que item da proposta, e onde conferir.
@@ -361,6 +361,11 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | 14/08 | Dois bytes NUL crus no simulador (busca falhava calada) | — | ferramenta |
 | **15/08** | **"Intervalo de média" (1/5/10 min) passa a valer** — era ignorado e a média é o número que vira prescrição | FW07 | rótulo e janela seguem o ajuste |
 | **15/08** | **"Formato de hora" (12/24 h) passa a valer** nos quatro relógios; a tela de ajustes deixa de abrir discordando do modelo | SW05 | barra, lista, serviço e calibração |
+| **16/08** | **Alvo mínimo de toque cobrado nas 25 telas**, e não mais convencionado | SW06 | varredura geométrica de área de toque |
+| **16/08** | Especificação de interface do MAG4, para voltar preenchida | FW06 | `ESPEC_INTERFACE_MAG4.md` |
+| **17/08** | Paciente escolhido no arquivo passa a chegar ao cadastro | SW02 | caso que confere o **widget**, não o modelo |
+| **17/08** | Nome da aplicação fixado: exames e CSV numa pasta só | SW04 | exe renomeado continua gravando no mesmo lugar |
+| **17/08** | **Acentuação dos três idiomas** — 180 frases, coluna a coluna | SW02-SW06 | inglês idêntico ao HEAD, literal a literal |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -504,7 +509,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 33 | Botão sobreposto a texto explicativo | Instrução de uso ilegível, com o toque funcionando normalmente |
 | 34 | Resultado do intervalo escolhido não era exportado | O valor que orienta a prescrição não saía do equipamento |
 
-**Acrescentados após a 1ª emissão (10/08 a 15/08/2026):**
+**Acrescentados após a 1ª emissão (10/08 a 17/08/2026):**
 
 | # | Defeito | Consequência |
 |---|---|---|
@@ -527,6 +532,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 51 | Byte NUL em `.md`, e nada verificava documentação | O documento de estado, que toda sessão lê primeiro, ficou invisível para busca |
 | 52 | Sliders de brilho e volume com faixa de toque de 26 px | 5 mm contra os 8,4 mm que o próprio projeto define como mínimo — com luva, metade dos toques cai fora |
 | 53 | Paciente escolhido no arquivo não chegava ao cadastro | A tela abria em branco e o "Continuar" apagava do modelo o paciente recém-selecionado |
+| 54 | Pasta de dados derivada do **nome do arquivo `.exe`** | Exames, CSV e configuração iam para lugares diferentes conforme o binário; o manual entregue apontava uma pasta que **nunca existiu** na máquina de quem recebeu |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de
@@ -694,10 +700,14 @@ Frases como "RQ alto - avalie hiperalimentação" carregam sentido clínico que
 tradução literal perde. O português é o idioma de referência; antes de uso fora
 de bancada, inglês e espanhol precisam de revisão por alguém que domine o idioma
 **e** o domínio.
-As traduções foram feitas por quem escreveu o código, **não** por falante nativo
-nem por profissional da área. Frases como "RQ alto - avalie hiperalimentação"
-carregam sentido clínico que tradução literal pode perder. Antes de uso fora de
-bancada, precisam de revisão por alguém que domine o idioma **e** o domínio.
+
+**A ortografia deixou de ser parte do problema em 17/08/2026.** Até então a
+tabela inteira estava sem acento, o que confundia duas coisas diferentes:
+tradução por revisar e texto malescrito. Hoje as 180 frases de português e
+espanhol estão acentuadas, com `ñ` e interrogação invertida onde o espanhol
+pede. **Isso não substitui a revisão**: acento certo em frase clinicamente
+imprecisa continua sendo frase clinicamente imprecisa. O que muda é que o
+revisor recebe texto legível e pode gastar a atenção no conteúdo.
 
 ---
 

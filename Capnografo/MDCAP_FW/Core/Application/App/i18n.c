@@ -29,14 +29,14 @@ static const strLang_t str[STR_COUNT] = {
     [STR_YES_NO_PLACEHOLDER] = {"", "", ""},
 
     /* ----- tela inicial ----- */
-    [STR_SUBTITLE] = {"Calorimetro indireto de beira de leito",
+    [STR_SUBTITLE] = {"Calorímetro indireto de beira de leito",
                       "Bedside indirect calorimeter",
-                      "Calorimetro indirecto de cabecera"},
+                      "Calorímetro indirecto de cabecera"},
     [STR_NEW_EXAM] = {"Novo exame", "New exam", "Nuevo examen"},
-    [STR_NEW_EXAM_HINT] = {"Cadastro do paciente, calibracao e medida.",
+    [STR_NEW_EXAM_HINT] = {"Cadastro do paciente, calibração e medida.",
                            "Patient details, calibration and measurement.",
-                           "Datos del paciente, calibracion y medicion."},
-    [STR_EXAMS] = {"Exames", "Exams", "Examenes"},
+                           "Datos del paciente, calibración y medición."},
+    [STR_EXAMS] = {"Exames", "Exams", "Exámenes"},
     [STR_EXAMS_HINT] = {"Consultar gravados e exportar CSV.",
                         "Review saved exams and export CSV.",
                         "Consultar guardados y exportar CSV."},
@@ -47,7 +47,7 @@ static const strLang_t str[STR_COUNT] = {
     [STR_READY] = {"Equipamento pronto", "Device ready", "Equipo listo"},
     [STR_READY_HINT] = {"Nenhum exame em andamento.",
                         "No exam in progress.",
-                        "Ningun examen en curso."},
+                        "Ningún examen en curso."},
 
     /* Os dois estados intermediarios do cartao da tela inicial.
      *
@@ -62,10 +62,10 @@ static const strLang_t str[STR_COUNT] = {
     [STR_READY_CHECK] = {"Pronto - confira o aviso",
                          "Ready - check the alert",
                          "Listo - revise el aviso"},
-    [STR_READY_CHECK_HINT] = {"Ha um aviso tecnico na barra superior.",
+    [STR_READY_CHECK_HINT] = {"Há um aviso técnico na barra superior.",
                               "There is a technical alert in the top bar.",
-                              "Hay un aviso tecnico en la barra superior."},
-    [STR_NOT_READY] = {"Equipamento nao pronto",
+                              "Hay un aviso técnico en la barra superior."},
+    [STR_NOT_READY] = {"Equipamento não pronto",
                        "Device not ready",
                        "Equipo no listo"},
     [STR_NOT_READY_HINT] = {"Resolva o alarme antes de iniciar um exame.",
@@ -73,39 +73,39 @@ static const strLang_t str[STR_COUNT] = {
                             "Resuelva la alarma antes de iniciar un examen."},
     [STR_EXAM_RUNNING] = {"Exame em andamento", "Exam in progress",
                           "Examen en curso"},
-    [STR_EXAM_RUNNING_HINT] = {"Toque para voltar a monitoracao. A gravacao continua.",
+    [STR_EXAM_RUNNING_HINT] = {"Toque para voltar a monitoração. A gravação continua.",
                                "Tap to return to monitoring. Recording continues.",
-                               "Toque para volver al monitoreo. La grabacion continua."},
+                               "Toque para volver al monitoreo. La grabación continua."},
     [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
                            "Prueba finalizada"},
-    [STR_RESUME_HINT] = {"Toque para voltar a monitoracao.",
+    [STR_RESUME_HINT] = {"Toque para voltar a monitoração.",
                          "Tap to return to monitoring.",
                          "Toque para volver al monitoreo."},
 
     /* ----- paciente e modo ----- */
     [STR_PATIENT_TITLE] = {"Paciente e modo de teste", "Patient and test mode",
                            "Paciente y modo de prueba"},
-    [STR_ID]     = {"Identificacao", "Identification", "Identificacion"},
+    [STR_ID]     = {"Identificação", "Identification", "Identificación"},
     [STR_DOB]    = {"Data de nascimento", "Date of birth", "Fecha de nacimiento"},
     [STR_WEIGHT] = {"Peso (kg)", "Weight (kg)", "Peso (kg)"},
     [STR_HEIGHT] = {"Altura (cm)", "Height (cm)", "Altura (cm)"},
     [STR_SEX]    = {"Sexo", "Sex", "Sexo"},
-    [STR_SEX_UNKNOWN] = {"Nao informado", "Not informed", "No informado"},
+    [STR_SEX_UNKNOWN] = {"Não informado", "Not informed", "No informado"},
     [STR_SEX_MALE]    = {"Masculino", "Male", "Masculino"},
     [STR_SEX_FEMALE]  = {"Feminino", "Female", "Femenino"},
     [STR_TEST_MODE]   = {"Modo de teste", "Test mode", "Modo de prueba"},
     [STR_MODE_VENT]   = {"Ventilador", "Ventilator", "Ventilador"},
-    [STR_MODE_SPONT]  = {"Espontaneo", "Spontaneous", "Espontaneo"},
-    [STR_MODE_HINT] = {"Ventilador: paciente sob ventilacao mecanica.\n"
-                       "Espontaneo: respiracao espontanea (canopy ou mascara).",
+    [STR_MODE_SPONT]  = {"Espontâneo", "Spontaneous", "Espontáneo"},
+    [STR_MODE_HINT] = {"Ventilador: paciente sob ventilação mecânica.\n"
+                       "Espontâneo: respiração espontânea (canopy ou máscara).",
                        "Ventilator: patient on mechanical ventilation.\n"
                        "Spontaneous: spontaneous breathing (canopy or mask).",
-                       "Ventilador: paciente con ventilacion mecanica.\n"
-                       "Espontaneo: respiracion espontanea (canopy o mascarilla)."},
+                       "Ventilador: paciente con ventilación mecánica.\n"
+                       "Espontáneo: respiración espontánea (canopy o mascarilla)."},
     [STR_CONTINUE] = {"Continuar", "Continue", "Continuar"},
-    [STR_DOB_INVALID] = {"Data de nascimento invalida - use dd/mm/aaaa. Sera gravada em branco.",
+    [STR_DOB_INVALID] = {"Data de nascimento inválida - use dd/mm/aaaa. Será gravada em branco.",
                          "Invalid date of birth - use dd/mm/yyyy. It will be saved blank.",
-                         "Fecha de nacimiento invalida - use dd/mm/aaaa. Se guardara en blanco."},
+                         "Fecha de nacimiento inválida - use dd/mm/aaaa. Se guardará en blanco."},
     /* SEM quebra de linha manual, e as tres versoes de tamanho parecido.
      *
      * O rotulo tem largura fixa e LV_LABEL_LONG_WRAP, entao quem quebra e o
@@ -116,54 +116,54 @@ static const strLang_t str[STR_COUNT] = {
      *
      * Cabem tres linhas no vao entre "Buscar paciente" e os botoes. Ao mexer
      * nestes textos, conferir na tela em INGLES, que e o mais longo. */
-    [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo nao ha predito de gasto "
-                        "energetico nem dose por quilo. A medida em si nao e afetada.",
+    [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo não há predito de gasto "
+                        "energético nem dose por quilo. A medida em si não é afetada.",
                         "Without weight, height, age or sex there is no predicted "
                         "expenditure or dose per kg. The measurement is unaffected.",
                         "Sin peso, altura, edad o sexo no hay gasto predicho ni "
-                        "dosis por kg. La medicion en si no se ve afectada."},
+                        "dosis por kg. La medición en sí no se ve afectada."},
 
     /* ----- calibracao ----- */
-    [STR_CALIB_TITLE] = {"Calibracao e conexao", "Calibration and connection",
-                         "Calibracion y conexion"},
-    [STR_SENSOR_O2]   = {"Oxigenio (O2)", "Oxygen (O2)", "Oxigeno (O2)"},
-    [STR_SENSOR_CO2]  = {"Gas carbonico (CO2)", "Carbon dioxide (CO2)",
-                         "Dioxido de carbono (CO2)"},
+    [STR_CALIB_TITLE] = {"Calibração e conexão", "Calibration and connection",
+                         "Calibración y conexión"},
+    [STR_SENSOR_O2]   = {"Oxigênio (O2)", "Oxygen (O2)", "Oxígeno (O2)"},
+    [STR_SENSOR_CO2]  = {"Gás carbônico (CO2)", "Carbon dioxide (CO2)",
+                         "Dióxido de carbono (CO2)"},
     [STR_SENSOR_FLOW] = {"Fluxo", "Flow", "Flujo"},
     [STR_CAL_WAITING] = {"Aguardando", "Waiting", "Esperando"},
     [STR_CAL_RUNNING] = {"Em andamento", "In progress", "En curso"},
     [STR_CAL_OK]      = {"OK", "OK", "OK"},
     [STR_CAL_FAIL]    = {"Falha", "Failed", "Fallo"},
-    [STR_CAL_IN_PROGRESS] = {"Calibracao em andamento", "Calibration in progress",
-                             "Calibracion en curso"},
-    [STR_CAL_PASSED] = {"Calibracao aprovada", "Calibration passed",
-                        "Calibracion aprobada"},
-    [STR_CAL_FAILED] = {"Calibracao reprovada - verifique as conexoes",
+    [STR_CAL_IN_PROGRESS] = {"Calibração em andamento", "Calibration in progress",
+                             "Calibración en curso"},
+    [STR_CAL_PASSED] = {"Calibração aprovada", "Calibration passed",
+                        "Calibración aprobada"},
+    [STR_CAL_FAILED] = {"Calibração reprovada - verifique as conexões",
                         "Calibration failed - check connections",
-                        "Calibracion fallida - verifique las conexiones"},
-    [STR_CAL_NEED_ALL] = {"O teste so pode comecar com os tres sensores aprovados.",
+                        "Calibración fallida - verifique las conexiones"},
+    [STR_CAL_NEED_ALL] = {"O teste só pode começar com os três sensores aprovados.",
                           "The test can only start with all three sensors passed.",
                           "La prueba solo puede comenzar con los tres sensores aprobados."},
     [STR_START_TEST] = {"Iniciar teste", "Start test", "Iniciar prueba"},
 
     /* ----- monitoracao ----- */
     [STR_MODE_VENT_HDR]  = {"Modo Ventilador", "Ventilator mode", "Modo Ventilador"},
-    [STR_MODE_SPONT_HDR] = {"Modo Espontaneo", "Spontaneous mode", "Modo Espontaneo"},
+    [STR_MODE_SPONT_HDR] = {"Modo Espontâneo", "Spontaneous mode", "Modo Espontáneo"},
     [STR_COLLECTING]     = {"Coletando dados", "Collecting data", "Recolectando datos"},
     [STR_TEST_DONE]      = {"Teste finalizado", "Test finished", "Prueba finalizada"},
     [STR_READY_TO_START] = {"Pronto para iniciar", "Ready to start", "Listo para iniciar"},
-    [STR_SIGNAL_BAD] = {"Sinal comprometido - verifique as conexoes",
+    [STR_SIGNAL_BAD] = {"Sinal comprometido - verifique as conexões",
                         "Signal compromised - check connections",
-                        "Senal comprometida - verifique las conexiones"},
-    [STR_HOME]   = {"Inicio", "Home", "Inicio"},
+                        "Señal comprometida - verifique las conexiones"},
+    [STR_HOME]   = {"Início", "Home", "Inicio"},
     [STR_ABORT]  = {"Abortar", "Abort", "Abortar"},
     [STR_INFO]   = {"Info", "Info", "Info"},
     [STR_MARKER] = {"Marcador de evento", "Event marker", "Marcador de evento"},
-    [STR_MARKER_NEXT] = {"marcador na proxima amostra", "marker on next sample",
-                         "marcador en la proxima muestra"},
+    [STR_MARKER_NEXT] = {"marcador na próxima amostra", "marker on next sample",
+                         "marcador en la próxima muestra"},
     [STR_MARKER_NEED_REC] = {"grave o exame para marcar", "record the exam to mark",
                              "grabe el examen para marcar"},
-    [STR_START_REC]    = {"Iniciar gravacao", "Start recording", "Iniciar grabacion"},
+    [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
     [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
                           "Guardar / Finalizar prueba"},
     [STR_NEW_EXAM_BTN] = {"Novo exame", "New exam", "Nuevo examen"},
@@ -171,31 +171,31 @@ static const strLang_t str[STR_COUNT] = {
     [STR_FAT]  = {"GORD", "FAT", "GRASA"},
     [STR_CARB] = {"CARB", "CARB", "CARB"},
     [STR_PROT_NA] = {"PROT n/d", "PROT n/a", "PROT n/d"},
-    [STR_PRED_NA]  = {"predito indisponivel", "predicted unavailable",
+    [STR_PRED_NA]  = {"predito indisponível", "predicted unavailable",
                       "predicho no disponible"},
     [STR_PRED_PCT] = {"do predito", "of predicted", "de lo predicho"},
     [STR_RQ_NORMAL] = {"normal 0,70-1,00", "normal 0.70-1.00", "normal 0,70-1,00"},
 
     /* ----- painel de informacoes ----- */
     [STR_INFO_PATIENT] = {"PACIENTE", "PATIENT", "PACIENTE"},
-    [STR_INFO_NOT_ID]  = {"nao identificado", "not identified", "no identificado"},
-    [STR_INFO_AGE]     = {"anos", "years", "anos"},
-    [STR_INFO_NO_AGE]  = {"idade nao informada", "age not informed",
+    [STR_INFO_NOT_ID]  = {"não identificado", "not identified", "no identificado"},
+    [STR_INFO_AGE]     = {"anos", "years", "años"},
+    [STR_INFO_NO_AGE]  = {"idade não informada", "age not informed",
                           "edad no informada"},
-    [STR_INFO_ENERGY]  = {"GASTO ENERGETICO", "ENERGY EXPENDITURE",
-                          "GASTO ENERGETICO"},
+    [STR_INFO_ENERGY]  = {"GASTO ENERGÉTICO", "ENERGY EXPENDITURE",
+                          "GASTO ENERGÉTICO"},
     [STR_INFO_MEASURED]  = {"Medido", "Measured", "Medido"},
     [STR_INFO_PREDICTED] = {"Predito", "Predicted", "Predicho"},
-    [STR_INFO_PRED_NOTE] = {"Predito por Harris-Benedict e referencia, nao meta:\n"
-                            "e por ele ser pouco confiavel no paciente critico\n"
+    [STR_INFO_PRED_NOTE] = {"Predito por Harris-Benedict é referência, não meta:\n"
+                            "é por ele ser pouco confiável no paciente crítico\n"
                             "que se mede.",
                             "Harris-Benedict prediction is a reference, not a target:\n"
                             "measuring exists because it is unreliable in the\n"
                             "critically ill.",
                             "Lo predicho por Harris-Benedict es referencia, no meta:\n"
                             "se mide precisamente porque es poco fiable en el\n"
-                            "paciente critico."},
-    [STR_INFO_PRED_MISSING] = {"Predito indisponivel: falta idade,\npeso, altura ou sexo no cadastro.",
+                            "paciente crítico."},
+    [STR_INFO_PRED_MISSING] = {"Predito indisponível: falta idade,\npeso, altura ou sexo no cadastro.",
                                "Predicted unavailable: age, weight,\nheight or sex missing.",
                                "Predicho no disponible: falta edad,\npeso, altura o sexo."},
     [STR_INFO_EXAM]     = {"EXAME", "EXAM", "EXAMEN"},
@@ -204,29 +204,29 @@ static const strLang_t str[STR_COUNT] = {
     [STR_INFO_MARKERS]  = {"Marcadores gravados", "Markers recorded",
                            "Marcadores grabados"},
     [STR_INFO_QUALITY]  = {"QUALIDADE DA MEDIDA", "MEASUREMENT QUALITY",
-                           "CALIDAD DE LA MEDICION"},
-    [STR_INFO_VARIATION] = {"Variacao", "Variation", "Variacion"},
-    [STR_INFO_STEADY]     = {"Estado estacionario atingido", "Steady state reached",
+                           "CALIDAD DE LA MEDICIÓN"},
+    [STR_INFO_VARIATION] = {"Variação", "Variation", "Variación"},
+    [STR_INFO_STEADY]     = {"Estado estacionário atingido", "Steady state reached",
                              "Estado estacionario alcanzado"},
-    [STR_INFO_NOT_STEADY] = {"Fora do estado estacionario", "Not in steady state",
+    [STR_INFO_NOT_STEADY] = {"Fora do estado estacionário", "Not in steady state",
                              "Fuera del estado estacionario"},
-    [STR_INFO_SIGNAL_OK]  = {"Sinal dentro da faixa plausivel",
+    [STR_INFO_SIGNAL_OK]  = {"Sinal dentro da faixa plausível",
                              "Signal within plausible range",
-                             "Senal dentro del rango plausible"},
+                             "Señal dentro del rango plausible"},
     [STR_INFO_SIGNAL_BAD] = {"Sinal comprometido", "Signal compromised",
-                             "Senal comprometida"},
+                             "Señal comprometida"},
     [STR_CLOSE] = {"Fechar", "Close", "Cerrar"},
 
     /* ----- exames ----- */
-    [STR_EXAMS_TITLE] = {"Exames salvos", "Saved exams", "Examenes guardados"},
+    [STR_EXAMS_TITLE] = {"Exames salvos", "Saved exams", "Exámenes guardados"},
     [STR_NO_EXAMS] = {"Nenhum exame gravado ainda.", "No exams recorded yet.",
-                      "Ningun examen grabado aun."},
+                      "Ningún examen grabado aún."},
     [STR_EXPORT_CSV] = {"Exportar CSV", "Export CSV", "Exportar CSV"},
     [STR_EXPORTED]   = {"Exportado", "Exported", "Exportado"},
     [STR_EXPORT_FAIL] = {"Falha ao exportar - verifique o pendrive",
                          "Export failed - check the USB drive",
                          "Fallo al exportar - verifique la memoria USB"},
-    [STR_UNIDENTIFIED] = {"sem identificacao", "unidentified", "sin identificacion"},
+    [STR_UNIDENTIFIED] = {"sem identificação", "unidentified", "sin identificación"},
     [STR_MIN_SHORT] = {"min", "min", "min"},
     [STR_SEC_SHORT] = {"s", "s", "s"},
 
@@ -239,60 +239,60 @@ static const strLang_t str[STR_COUNT] = {
 
     /* Legenda do grafico metabolico. "kcal/d" nas celulas continua literal:
      * ali e simbolo de unidade, igual em qualquer idioma. */
-    [STR_KCAL_DAY] = {"kcal/dia", "kcal/day", "kcal/dia"},
+    [STR_KCAL_DAY] = {"kcal/dia", "kcal/day", "kcal/día"},
 
     /* ----- configuracoes ----- */
-    [STR_SETTINGS_TITLE]  = {"Configuracoes", "Settings", "Configuracion"},
+    [STR_SETTINGS_TITLE]  = {"Configurações", "Settings", "Configuración"},
     [STR_SAMPLE_INTERVAL] = {"Intervalo entre amostras", "Sample interval",
                              "Intervalo entre muestras"},
     /* 16 KB e nao 8: uma hora a 10 s sao 360 amostras de 44 B mais o
      * cabecalho de 104 = 15.944 B. O numero antigo era o de MEIA hora, e numa
      * legenda que existe para a escolha ser informada isso e o defeito
      * inteiro. Conferido contra arquivo em disco. */
-    [STR_SAMPLE_HINT] = {"Define a resolucao da tendencia e o tamanho do exame.\n"
+    [STR_SAMPLE_HINT] = {"Define a resolução da tendência e o tamanho do exame.\n"
                          "A 10 s, uma hora ocupa cerca de 16 KB.",
                          "Sets trend resolution and exam size.\n"
                          "At 10 s, one hour takes about 16 KB.",
-                         "Define la resolucion de la tendencia y el tamano del examen.\n"
+                         "Define la resolución de la tendencia y el tamaño del examen.\n"
                          "A 10 s, una hora ocupa unos 16 KB."},
-    [STR_AVG_INTERVAL] = {"Intervalo de media", "Averaging interval",
+    [STR_AVG_INTERVAL] = {"Intervalo de média", "Averaging interval",
                           "Intervalo de promedio"},
     [STR_BRIGHTNESS] = {"Brilho", "Brightness", "Brillo"},
     [STR_VOLUME]     = {"Volume do alarme", "Alarm volume", "Volumen de alarma"},
-    [STR_ALARM_CANNOT_MUTE] = {"O alarme nao pode ser silenciado por configuracao.",
+    [STR_ALARM_CANNOT_MUTE] = {"O alarme não pode ser silenciado por configuração.",
                                "The alarm cannot be muted by configuration.",
-                               "La alarma no puede silenciarse por configuracion."},
+                               "La alarma no puede silenciarse por configuración."},
     [STR_DATETIME_LANG] = {"Data, hora e idioma", "Date, time and language",
                            "Fecha, hora e idioma"},
     [STR_OPEN_GENERAL] = {"Abrir ajustes gerais", "Open general settings",
                           "Abrir ajustes generales"},
-    [STR_ALARM_LIMITS] = {"Limites de alarme", "Alarm limits", "Limites de alarma"},
-    [STR_SERVICE_DIAG] = {"Servico e diagnostico", "Service and diagnostics",
-                          "Servicio y diagnostico"},
+    [STR_ALARM_LIMITS] = {"Limites de alarme", "Alarm limits", "Límites de alarma"},
+    [STR_SERVICE_DIAG] = {"Serviço e diagnóstico", "Service and diagnostics",
+                          "Servicio y diagnóstico"},
 
     /* ----- limites de alarme ----- */
-    [STR_LIMITS_TITLE] = {"Limites de alarme", "Alarm limits", "Limites de alarma"},
-    [STR_LIMITS_WARN] = {"Valores sugeridos sao ponto de partida - confirme com a equipe clinica.",
+    [STR_LIMITS_TITLE] = {"Limites de alarme", "Alarm limits", "Límites de alarma"},
+    [STR_LIMITS_WARN] = {"Valores sugeridos são ponto de partida - confirme com a equipe clínica.",
                          "Suggested values are a starting point - confirm with the clinical team.",
-                         "Los valores sugeridos son un punto de partida - confirme con el equipo clinico."},
-    [STR_MIN] = {"Minimo", "Minimum", "Minimo"},
-    [STR_MAX] = {"Maximo", "Maximum", "Maximo"},
+                         "Los valores sugeridos son un punto de partida - confirme con el equipo clínico."},
+    [STR_MIN] = {"Mínimo", "Minimum", "Mínimo"},
+    [STR_MAX] = {"Máximo", "Maximum", "Máximo"},
     [STR_LOAD_SUGGESTED] = {"Carregar sugeridos", "Load suggested",
                             "Cargar sugeridos"},
 
     /* ----- servico ----- */
-    [STR_SERVICE_TITLE] = {"Servico", "Service", "Servicio"},
+    [STR_SERVICE_TITLE] = {"Serviço", "Service", "Servicio"},
     [STR_LINK]       = {"Enlace com os sensores", "Sensor link", "Enlace con los sensores"},
     [STR_LINK_STATE] = {"Estado", "State", "Estado"},
     [STR_LINK_UP]    = {"Conectado", "Connected", "Conectado"},
-    [STR_LINK_DOWN]  = {"Sem comunicacao", "No communication", "Sin comunicacion"},
+    [STR_LINK_DOWN]  = {"Sem comunicação", "No communication", "Sin comunicación"},
     [STR_FRAMES_RX]   = {"Quadros recebidos", "Frames received", "Tramas recibidas"},
     [STR_FRAMES_LOST] = {"Quadros perdidos", "Frames lost", "Tramas perdidas"},
-    [STR_SINCE_LAST]  = {"Desde o ultimo", "Since last", "Desde la ultima"},
-    [STR_IDENT]     = {"Identificacao", "Identification", "Identificacion"},
+    [STR_SINCE_LAST]  = {"Desde o último", "Since last", "Desde la última"},
+    [STR_IDENT]     = {"Identificação", "Identification", "Identificación"},
     [STR_FIRMWARE]  = {"Firmware", "Firmware", "Firmware"},
     [STR_UPTIME]    = {"Tempo ligado", "Uptime", "Tiempo encendido"},
-    [STR_LAST_CALIB] = {"Ultima calibracao", "Last calibration", "Ultima calibracion"},
+    [STR_LAST_CALIB] = {"Última calibração", "Last calibration", "Última calibración"},
     [STR_NO_RECORD] = {"sem registro", "no record", "sin registro"},
     /* Distingue "aparelho novo" de "aparelho que tinha calibracao e perdeu".
      * Os dois caem no mesmo estado — de fabrica, sem data — e so este texto
@@ -303,29 +303,29 @@ static const strLang_t str[STR_COUNT] = {
     [STR_CAL_RECORD_LOST] = {"perdido - recalibre",
                              "lost - recalibrate",
                              "perdido - recalibre"},
-    [STR_MAINT]     = {"Manutencao", "Maintenance", "Mantenimiento"},
-    [STR_ALARM_AUDIBLE_Q] = {"Confirme que o alarme e audivel.",
+    [STR_MAINT]     = {"Manutenção", "Maintenance", "Mantenimiento"},
+    [STR_ALARM_AUDIBLE_Q] = {"Confirme que o alarme é audível.",
                              "Confirm the alarm is audible.",
                              "Confirme que la alarma es audible."},
     [STR_TEST_ALARM] = {"Testar alarme", "Test alarm", "Probar alarma"},
     [STR_PLAYING]    = {"Tocando...", "Playing...", "Sonando..."},
-    [STR_HEARD_THREE] = {"Ouviu os tres bipes?", "Did you hear three beeps?",
-                         "Escucho los tres pitidos?"},
+    [STR_HEARD_THREE] = {"Ouviu os três bipes?", "Did you hear three beeps?",
+                         "¿Escuchó los tres pitidos?"},
     /* "Reiniciar contadores" e nao "Poner contadores a cero": o botao tem 192
      * px e a forma longa saia cortada, virando "ner contadores a ce". */
     [STR_RESET_COUNTERS] = {"Zerar contadores", "Reset counters",
                             "Reiniciar contadores"},
-    [STR_FACTORY_RESET] = {"Restaurar padrao de fabrica", "Restore factory defaults",
-                           "Restaurar valores de fabrica"},
-    [STR_FACTORY_CONFIRM] = {"Restaurar padrao de fabrica?\n\n"
+    [STR_FACTORY_RESET] = {"Restaurar padrão de fábrica", "Restore factory defaults",
+                           "Restaurar valores de fábrica"},
+    [STR_FACTORY_CONFIRM] = {"Restaurar padrão de fábrica?\n\n"
                              "Os limiares de alarme ajustados para este paciente\n"
-                             "voltam ao padrao. Os exames gravados nao sao apagados.",
+                             "voltam ao padrão. Os exames gravados não são apagados.",
                              "Restore factory defaults?\n\n"
                              "Alarm limits adjusted for this patient return to default.\n"
                              "Recorded exams are not erased.",
-                             "Restaurar valores de fabrica?\n\n"
-                             "Los limites de alarma ajustados para este paciente\n"
-                             "vuelven al valor por defecto. Los examenes no se borran."},
+                             "Restaurar valores de fábrica?\n\n"
+                             "Los límites de alarma ajustados para este paciente\n"
+                             "vuelven al valor por defecto. Los exámenes no se borran."},
     [STR_RESTORE] = {"Restaurar", "Restore", "Restaurar"},
 
     /* ----- alarmes ----- */
@@ -343,76 +343,76 @@ static const strLang_t str[STR_COUNT] = {
                           "VCO2 por debajo del rango"},
     [STR_AL_VCO2_HIGH] = {"VCO2 acima da faixa", "VCO2 above range",
                           "VCO2 por encima del rango"},
-    [STR_AL_REE_LOW]   = {"Gasto energetico abaixo da faixa",
+    [STR_AL_REE_LOW]   = {"Gasto energético abaixo da faixa",
                           "Energy expenditure below range",
-                          "Gasto energetico por debajo del rango"},
-    [STR_AL_REE_HIGH]  = {"Gasto energetico acima da faixa",
+                          "Gasto energético por debajo del rango"},
+    [STR_AL_REE_HIGH]  = {"Gasto energético acima da faixa",
                           "Energy expenditure above range",
-                          "Gasto energetico por encima del rango"},
+                          "Gasto energético por encima del rango"},
     [STR_AL_RQ_LOW]    = {"RQ baixo - avalie jejum ou vazamento",
                           "Low RQ - consider fasting or leak",
-                          "RQ bajo - evalue ayuno o fuga"},
-    [STR_AL_RQ_HIGH]   = {"RQ alto - avalie hiperalimentacao",
+                          "RQ bajo - evalúe ayuno o fuga"},
+    [STR_AL_RQ_HIGH]   = {"RQ alto - avalie hiperalimentação",
                           "High RQ - consider overfeeding",
-                          "RQ alto - evalue sobrealimentacion"},
-    [STR_AL_FR_LOW]    = {"Frequencia respiratoria baixa", "Low respiratory rate",
+                          "RQ alto - evalúe sobrealimentación"},
+    [STR_AL_FR_LOW]    = {"Frequência respiratória baixa", "Low respiratory rate",
                           "Frecuencia respiratoria baja"},
-    [STR_AL_FR_HIGH]   = {"Frequencia respiratoria alta", "High respiratory rate",
+    [STR_AL_FR_HIGH]   = {"Frequência respiratória alta", "High respiratory rate",
                           "Frecuencia respiratoria alta"},
-    [STR_AL_SENSOR_LINK] = {"Sem comunicacao com os sensores - verifique o cabo",
+    [STR_AL_SENSOR_LINK] = {"Sem comunicação com os sensores - verifique o cabo",
                             "No communication with sensors - check the cable",
-                            "Sin comunicacion con los sensores - verifique el cable"},
-    [STR_AL_SENSOR_FAIL] = {"Falha no sensor - exame nao pode continuar",
+                            "Sin comunicación con los sensores - verifique el cable"},
+    [STR_AL_SENSOR_FAIL] = {"Falha no sensor - exame não pode continuar",
                             "Sensor failure - exam cannot continue",
                             "Fallo del sensor - el examen no puede continuar"},
-    [STR_AL_SIGNAL_BAD]  = {"Sinal comprometido - verifique as conexoes",
+    [STR_AL_SIGNAL_BAD]  = {"Sinal comprometido - verifique as conexões",
                             "Signal compromised - check connections",
-                            "Senal comprometida - verifique las conexiones"},
-    [STR_AL_CALIB_EXPIRED] = {"Calibracao vencida - recalibre antes do exame",
+                            "Señal comprometida - verifique las conexiones"},
+    [STR_AL_CALIB_EXPIRED] = {"Calibração vencida - recalibre antes do exame",
                               "Calibration expired - recalibrate before the exam",
-                              "Calibracion vencida - recalibre antes del examen"},
+                              "Calibración vencida - recalibre antes del examen"},
     /* Diz o que fazer, nao so que falhou: quem esta a beira do leito precisa
      * saber que os dados estao parando de ser gravados AGORA. */
-    [STR_AL_STORAGE_FAIL] = {"Falha ao gravar - dados do exame estao sendo perdidos",
+    [STR_AL_STORAGE_FAIL] = {"Falha ao gravar - dados do exame estão sendo perdidos",
                              "Write failure - exam data is being lost",
-                             "Fallo de grabacion - se estan perdiendo datos del examen"},
+                             "Fallo de grabación - se están perdiendo datos del examen"},
     /* Diz que o aparelho VOLTOU aos limites de fabrica, e nao apenas que algo
      * se perdeu: sem isso o operador nao tem como saber que o equipamento
      * continua alarmando, so que por outros numeros. */
-    [STR_AL_LIMITS_LOST] = {"Limites de alarme perdidos - valores de fabrica em uso",
+    [STR_AL_LIMITS_LOST] = {"Limites de alarme perdidos - valores de fábrica em uso",
                             "Alarm limits lost - factory values in use",
-                            "Limites de alarma perdidos - valores de fabrica en uso"},
-    [STR_REC_FAIL] = {"Nao foi possivel iniciar a gravacao",
+                            "Límites de alarma perdidos - valores de fábrica en uso"},
+    [STR_REC_FAIL] = {"Não foi possível iniciar a gravação",
                       "Could not start recording",
-                      "No se pudo iniciar la grabacion"},
-    [STR_SAVE_FAIL] = {"Falha ao salvar - nao saia desta tela",
+                      "No se pudo iniciar la grabación"},
+    [STR_SAVE_FAIL] = {"Falha ao salvar - não saia desta tela",
                        "Save failed - do not leave this screen",
                        "Fallo al guardar - no salga de esta pantalla"},
     [STR_DELETE]     = {"Apagar", "Delete", "Borrar"},
     [STR_DELETE_ASK] = {"Apagar este exame?", "Delete this exam?",
-                        "Borrar este examen?"},
+                        "¿Borrar este examen?"},
     /* Diz que e irreversivel ANTES, nao depois. Nao ha lixeira nem desfazer:
      * o arquivo sai da memoria e o exame do paciente vai junto. */
-    [STR_DELETE_WARN] = {"Nao ha como desfazer. O exame sai da memoria do aparelho.",
+    [STR_DELETE_WARN] = {"Não há como desfazer. O exame sai da memória do aparelho.",
                          "This cannot be undone. The exam leaves the device memory.",
                          "No se puede deshacer. El examen sale de la memoria del equipo."},
     [STR_DELETED]     = {"Exame apagado", "Exam deleted", "Examen borrado"},
-    [STR_DELETE_FAIL] = {"Falha ao apagar - o exame continua na memoria",
+    [STR_DELETE_FAIL] = {"Falha ao apagar - o exame continua na memória",
                          "Delete failed - the exam is still in memory",
                          "Fallo al borrar - el examen sigue en la memoria"},
-    [STR_DELETE_BUSY] = {"Exame em gravacao - finalize ou aborte antes",
+    [STR_DELETE_BUSY] = {"Exame em gravação - finalize ou aborte antes",
                          "Exam is recording - finish or abort it first",
-                         "Examen en grabacion - finalice o aborte antes"},
+                         "Examen en grabación - finalice o aborte antes"},
     /* Usado em "1-32 de 76". Palavra solta, mas so ela varia entre idiomas: os
      * numeros sao montados com lv_snprintf. */
     [STR_OF] = {"de", "of", "de"},
     [STR_ENERGY_ACC] = {"Energia acumulada", "Cumulative energy",
-                        "Energia acumulada"},
+                        "Energía acumulada"},
     /* Nao e limite de alarme: e a fronteira acima da qual a calorimetria
      * indireta perde confiabilidade, porque a transformacao de Haldane
      * amplifica o erro quando a fracao de O2 e alta. */
     [STR_FIO2_LIMIT] = {"limite de confiabilidade", "reliability limit",
-                        "limite de fiabilidad"},
+                        "límite de fiabilidad"},
     [STR_ACCUMULATED] = {"acumulado no exame", "accumulated in the exam",
                          "acumulado en el examen"},
 
@@ -422,66 +422,66 @@ static const strLang_t str[STR_COUNT] = {
      * tecnico ("O2 Gain") fica em ingles na tela, igual ao do equipamento de
      * referencia, para o tecnico comparar numero com numero. O que precisa ser
      * entendido e a nota. */
-    [STR_CALF_WARMUP]    = {"tempo desde o arranque na ultima calibracao",
+    [STR_CALF_WARMUP]    = {"tempo desde o arranque na última calibração",
                             "time since power on at last calibration",
-                            "tiempo desde el arranque en la ultima calibracion"},
-    [STR_CALF_AMB_PRESS] = {"pressao ambiente na calibracao",
+                            "tiempo desde el arranque en la última calibración"},
+    [STR_CALF_AMB_PRESS] = {"pressão ambiente na calibração",
                             "ambient pressure during calibration",
-                            "presion ambiente en la calibracion"},
-    [STR_CALF_ANA_PRESS] = {"pressao nos analisadores na calibracao",
+                            "presión ambiente en la calibración"},
+    [STR_CALF_ANA_PRESS] = {"pressão nos analisadores na calibração",
                             "analyzer pressure during calibration",
-                            "presion en los analizadores en la calibracion"},
+                            "presión en los analizadores en la calibración"},
     [STR_CALF_O2_TRIM]   = {"span de hardware do O2", "O2 hardware span",
                             "span de hardware del O2"},
     [STR_CALF_O2_GAIN]   = {"span de software do O2", "O2 software span",
                             "span de software del O2"},
-    [STR_CALF_O2_BASE_SPONT] = {"linha de base do O2, modo espontaneo",
+    [STR_CALF_O2_BASE_SPONT] = {"linha de base do O2, modo espontâneo",
                                 "O2 baseline, spontaneous mode",
-                                "linea de base del O2, modo espontaneo"},
+                                "línea de base del O2, modo espontáneo"},
     [STR_CALF_O2_BASE_VENT]  = {"linha de base do O2, modo ventilador",
                                 "O2 baseline, ventilator mode",
-                                "linea de base del O2, modo ventilador"},
+                                "línea de base del O2, modo ventilador"},
     [STR_CALF_CO2_TRIM]  = {"fator de hardware do CO2", "CO2 hardware factor",
                             "factor de hardware del CO2"},
-    [STR_CALF_CO2_GAIN]  = {"span de software do CO2 (faixa vale ao nivel do mar)",
+    [STR_CALF_CO2_GAIN]  = {"span de software do CO2 (faixa vale ao nível do mar)",
                             "CO2 software span (range is at sea level)",
                             "span de software del CO2 (rango al nivel del mar)"},
     [STR_CALF_CO2_BASE]  = {"linha de base do CO2", "CO2 baseline",
-                            "linea de base del CO2"},
-    [STR_CALF_FIO2]      = {"O2 do ar ambiente na ultima calibracao",
+                            "línea de base del CO2"},
+    [STR_CALF_FIO2]      = {"O2 do ar ambiente na última calibração",
                             "ambient O2 at last calibration",
-                            "O2 del aire ambiente en la ultima calibracion"},
-    [STR_CALF_FICO2]     = {"CO2 do ar ambiente na ultima calibracao",
+                            "O2 del aire ambiente en la última calibración"},
+    [STR_CALF_FICO2]     = {"CO2 do ar ambiente na última calibração",
                             "ambient CO2 at last calibration",
-                            "CO2 del aire ambiente en la ultima calibracion"},
+                            "CO2 del aire ambiente en la última calibración"},
 
-    [STR_CAL_TITLE]  = {"Calibracao dos analisadores", "Analyzer calibration",
-                        "Calibracion de los analizadores"},
-    [STR_CAL_BTN]    = {"Calibracao", "Calibration", "Calibracion"},
+    [STR_CAL_TITLE]  = {"Calibração dos analisadores", "Analyzer calibration",
+                        "Calibración de los analizadores"},
+    [STR_CAL_BTN]    = {"Calibração", "Calibration", "Calibración"},
     [STR_CAL_NEVER]  = {"nunca calibrado", "never calibrated", "nunca calibrado"},
-    [STR_CAL_LAST]   = {"ultima calibracao", "last calibration",
-                        "ultima calibracion"},
+    [STR_CAL_LAST]   = {"última calibração", "last calibration",
+                        "última calibración"},
     [STR_CAL_PASS]   = {"todos os fatores na faixa", "all factors within range",
                         "todos los factores en rango"},
     /* Diz QUANTOS, nao so que falhou: um fator fora e outra conversa de dez. */
     [STR_CAL_OUT_OF_RANGE] = {"fora da faixa", "out of range", "fuera de rango"},
     [STR_CAL_RANGE]  = {"faixa", "range", "rango"},
-    [STR_CAL_DEFAULTS] = {"Restaurar padroes", "Restore defaults",
+    [STR_CAL_DEFAULTS] = {"Restaurar padrões", "Restore defaults",
                           "Restaurar valores"},
-    [STR_CAL_REFS]   = {"Gas de referencia do cilindro", "Cylinder reference gas",
+    [STR_CAL_REFS]   = {"Gás de referência do cilindro", "Cylinder reference gas",
                         "Gas de referencia del cilindro"},
     /* Por que digitar em vez de assumir a mistura nominal. */
-    [STR_CAL_REF_HINT] = {"Use os valores do certificado do cilindro, nao os "
+    [STR_CAL_REF_HINT] = {"Use os valores do certificado do cilindro, não os "
                           "nominais: o erro do lote entra em toda medida.",
                           "Use the values from the cylinder certificate, not the "
                           "nominal ones: the batch error enters every measurement.",
                           "Use los valores del certificado del cilindro, no los "
                           "nominales: el error del lote entra en cada medida."},
-    [STR_CAL_GAS_O2]  = {"O2 de referencia", "O2 reference", "O2 de referencia"},
-    [STR_CAL_GAS_CO2] = {"CO2 de referencia", "CO2 reference", "CO2 de referencia"},
-    [STR_CAL_WARMUP_HINT] = {"Calibrar com gas exige 20 min de aquecimento.",
+    [STR_CAL_GAS_O2]  = {"O2 de referência", "O2 reference", "O2 de referencia"},
+    [STR_CAL_GAS_CO2] = {"CO2 de referência", "CO2 reference", "CO2 de referencia"},
+    [STR_CAL_WARMUP_HINT] = {"Calibrar com gás exige 20 min de aquecimento.",
                              "Gas calibration requires 20 min of warm-up.",
-                             "La calibracion con gas exige 20 min de calentamiento."},
+                             "La calibración con gas exige 20 min de calentamiento."},
 
     /* ----- calibracao pre-exame -----
      *
@@ -494,11 +494,11 @@ static const strLang_t str[STR_COUNT] = {
                             "Filtrar por nombre"},
     [STR_NO_PATIENTS] = {"Nenhum paciente no arquivo",
                          "No patients in the archive",
-                         "Ningun paciente en el archivo"},
+                         "Ningún paciente en el archivo"},
     [STR_NO_PATIENT_MATCH] = {"Nenhum paciente com esse nome",
                               "No patient with that name",
-                              "Ningun paciente con ese nombre"},
-    [STR_EXAMS_SHORT] = {"exames", "exams", "examenes"},
+                              "Ningún paciente con ese nombre"},
+    [STR_EXAMS_SHORT] = {"exames", "exams", "exámenes"},
     [STR_RESULT_TITLE] = {"Resultado do exame", "Exam result",
                           "Resultado del examen"},
     /* Sem o numero: ele vem do ajuste "Intervalo de media" e e concatenado por
@@ -509,21 +509,21 @@ static const strLang_t str[STR_COUNT] = {
      * O nome mudou de STR_BEST_5MIN para STR_BEST_WINDOW de proposito: assim o
      * compilador aponta qualquer lugar que tenha ficado com o 5 embutido. */
     [STR_BEST_WINDOW] = {"Melhores", "Best", "Mejores"},
-    [STR_WINDOW_START] = {"Inicio", "Start", "Inicio"},
+    [STR_WINDOW_START] = {"Início", "Start", "Inicio"},
     [STR_WINDOW_END]   = {"Fim", "End", "Fin"},
     [STR_SAMPLES]      = {"amostras", "samples", "muestras"},
     /* Amostra suspeita e a que foi gravada com o sinal comprometido. Media que
      * inclui uma delas nao vira laudo sem alguem olhar. */
     [STR_SUSPECT_SAMPLES] = {"suspeitas", "suspect", "sospechosas"},
-    [STR_STEADY_YES] = {"estavel", "steady", "estable"},
-    [STR_STEADY_NO]  = {"instavel", "unsteady", "inestable"},
+    [STR_STEADY_YES] = {"estável", "steady", "estable"},
+    [STR_STEADY_NO]  = {"instável", "unsteady", "inestable"},
     [STR_EXAM_TOO_SHORT] = {"Exame curto demais para",
                             "Exam too short for",
                             "Examen demasiado corto para"},
-    [STR_GO_TO_EXAMS] = {"Ir para exames", "Go to exams", "Ir a examenes"},
+    [STR_GO_TO_EXAMS] = {"Ir para exames", "Go to exams", "Ir a exámenes"},
     [STR_OPEN] = {"Abrir", "Open", "Abrir"},
-    [STR_LICENSES] = {"Licencas de codigo aberto", "Open source licenses",
-                      "Licencias de codigo abierto"},
+    [STR_LICENSES] = {"Licenças de código aberto", "Open source licenses",
+                      "Licencias de código abierto"},
     /* A frase de abertura da tela de licencas. E texto NOSSO, nao das
      * licencas: por isso traduz, enquanto o corpo abaixo dela fica na forma
      * original. Antes ela era bilingue a mao, portugues e ingles na mesma
@@ -535,24 +535,24 @@ static const strLang_t str[STR_COUNT] = {
      * espanhol "Licencias de codigo abierto" nao cabia no botao e saia
      * cortada. Titulo continua completo; botao fica curto, e a tela de destino
      * diz o resto. */
-    [STR_LIC_BTN] = {"Licencas", "Licenses", "Licencias"},
-    [STR_LIC_INTRO] = {"Este equipamento contem software de terceiros, "
-                       "distribuido sob as licencas abaixo.",
+    [STR_LIC_BTN] = {"Licenças", "Licenses", "Licencias"},
+    [STR_LIC_INTRO] = {"Este equipamento contém software de terceiros, "
+                       "distribuído sob as licenças abaixo.",
                        "This device contains third-party software distributed "
                        "under the following licenses.",
                        "Este equipo contiene software de terceros, distribuido "
                        "bajo las licencias siguientes."},
-    [STR_PRED_EQ] = {"Equacao de predito", "Predicted equation",
-                     "Ecuacion de predicho"},
+    [STR_PRED_EQ] = {"Equação de predito", "Predicted equation",
+                     "Ecuación de predicho"},
     /* Diz que a escolha muda o alvo, nao so o numero exibido. */
     /* Uma linha: a coluna esquerda desta tela nao tem altura para duas. O que
      * ficou de fora — equacoes diferentes exigem dados diferentes do paciente —
      * o proprio aparelho ja diz, ao mostrar "predito indisponivel" quando falta
      * campo. */
-    [STR_PRED_HINT] = {"Muda a referencia do '% do predito'.",
+    [STR_PRED_HINT] = {"Muda a referência do '% do predito'.",
                        "Changes the reference for '% of predicted'.",
                        "Cambia la referencia del '% de lo predicho'."},
-    [STR_CAL_SENSORS_NOTE] = {"O teste so pode comecar com os tres sensores aprovados.",
+    [STR_CAL_SENSORS_NOTE] = {"O teste só pode começar com os três sensores aprovados.",
                               "The test can only start with all three sensors passed.",
                               "La prueba solo puede empezar con los tres sensores aprobados."},
 
@@ -563,9 +563,9 @@ static const strLang_t str[STR_COUNT] = {
      * idioma exigia lembrar das duas, e a segunda so existia por ser herdada do
      * capnografo. */
     [STR_GEN_TITLE] = {"Geral", "General", "General"},
-    [STR_GEN_LANG_OPTS] = {"Portugues\nIngles\nEspanhol",
+    [STR_GEN_LANG_OPTS] = {"Português\nInglês\nEspanhol",
                            "Portuguese\nEnglish\nSpanish",
-                           "Portugues\nIngles\nEspanol"},
+                           "Portugués\nInglés\nEspañol"},
     [STR_GEN_LANG]    = {"Idioma", "Language", "Idioma"},
     [STR_GEN_HOURFMT_OPTS] = {"12 horas\n24 horas", "12-hour\n24-hour",
                               "12 horas\n24 horas"},
@@ -584,10 +584,10 @@ static const strLang_t str[STR_COUNT] = {
     [STR_GEN_HOUR]    = {"Hora", "Hour", "Hora"},
     [STR_GEN_MIN]     = {"Minuto", "Minute", "Minuto"},
     [STR_GEN_SEC]     = {"Segundo", "Second", "Segundo"},
-    [STR_GEN_DAY]     = {"Dia", "Day", "Dia"},
-    [STR_GEN_MONTH]   = {"Mes", "Month", "Mes"},
-    [STR_GEN_YEAR]    = {"Ano", "Year", "Ano"},
-    [STR_GEN_MONTHS]  = {"Janeiro\nFevereiro\nMarco\nAbril\nMaio\nJunho\n"
+    [STR_GEN_DAY]     = {"Dia", "Day", "Día"},
+    [STR_GEN_MONTH]   = {"Mês", "Month", "Mes"},
+    [STR_GEN_YEAR]    = {"Ano", "Year", "Año"},
+    [STR_GEN_MONTHS]  = {"Janeiro\nFevereiro\nMarço\nAbril\nMaio\nJunho\n"
                          "Julho\nAgosto\nSetembro\nOutubro\nNovembro\nDezembro",
                          "January\nFebruary\nMarch\nApril\nMay\nJune\n"
                          "July\nAugust\nSeptember\nOctober\nNovember\nDecember",

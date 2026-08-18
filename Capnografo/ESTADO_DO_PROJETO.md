@@ -1,18 +1,19 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/08/2026**
+> Última atualização: **17/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ## Leia isto primeiro
 
-### Estado verificado em 14/08/2026
+### Estado verificado em 17/08/2026
 
 | Instrumento | Resultado |
 |---|---|
 | `MDCAP_NAVTEST` | **362/362**, código 0 |
 | `MDCAP_SHOTS` | **25/25** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 25/25 em **pt, en e es**, código 0 |
+| Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
 | **Percurso completo por toque real** | **passou** — ver "Registro de 14/08/2026" |
@@ -397,6 +398,57 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### Acentuação: a tabela foi acentuada em 17/08/2026
+
+A tabela do `i18n.c` nasceu sem acento nenhum, herança de quando a fonte
+embarcada era duvidosa. **180 frases** passaram a ter acento — 97 em português,
+83 em espanhol. A coluna inglesa saiu **byte a byte idêntica** ao commit
+anterior, conferida por comparação literal a literal, não a olho.
+
+**O acento é por idioma, não por arquivo.** Um `replace` na árvore erra três
+vezes: `media` vira `média` em português e **continua** `media` em espanhol;
+`tres` leva acento em português e não em espanhol; `dia` e `Energia` levam
+acento em **espanhol** e não em português; `estacionário` leva em português e
+`estacionario` não leva em espanhol. Por isso a troca foi feita coluna a coluna,
+com um analisador que marca a que idioma cada literal pertence.
+
+**As palavras cujo acento muda o sentido ficaram fora do mapa** e foram
+resolvidas frase a frase: `e`/`é`, `esta`/`está`, `so`/`só`, `ha`/`há`,
+`si`/`sí`. Um mapa de palavras não sabe qual é qual, e um mapa que "quase"
+acerta escreve texto errado com aparência de revisado.
+
+Espanhol pediu o que os outros dois não pedem: `ñ` (`Año`, `tamaño`, `Señal`,
+`Español`), e o **ponto de interrogação invertido** — as duas perguntas da
+interface abrem com `¿`. As duas, não uma: a primeira passada só pegou
+`STR_HEARD_THREE` e deixou `STR_DELETE_ASK` pela metade.
+
+> **O mapa por palavra só acerta o que está no mapa.** A primeira passada
+> deixou onze palavras para trás — `Manutencao`, `estavel`, `instavel`,
+> `referencia` em português; `Dia`, `Energia`, `limites`, `evalue` em espanhol.
+> Nenhuma delas apareceu no navtest nem nas capturas: `Manutencao` sem cedilha
+> ocupa a mesma largura, cabe no cartão e passa despercebido. O que as achou foi
+> **listar o vocabulário de cada coluna** e ler a lista — as palavras ainda em
+> ASCII puro ficam visíveis lado a lado. Está em
+> `i18n_parse.py --vocab pt|en|es`.
+
+**Largura não mudou; altura, sim.** Na Ubuntu o avanço de `á` é o mesmo de `a`,
+então nenhum rótulo ficou mais largo. O risco real era vertical: `Á`, `Í`, `Ó`
+sobem acima da altura de caixa alta. Conferido nas 25 telas em pt e es —
+`GASTO ENERGÉTICO`, `Límites de alarma`, `Calibración vencida` na barra
+superior, nenhum acento cortado.
+
+**Os 30 codepoints acentuados existem na fonte embarcada**, conferido lendo o
+`cmap` do `SystemFont_extraido.ttf` — 240 codepoints, e `¿` e `¡` entre eles.
+Isto vale a pena repetir antes de qualquer troca de tipografia: glifo ausente
+não vira erro de compilação, vira caixa vazia na tela.
+
+> ⚠️ **Achado que não foi mexido, por ser do inglês.** Em
+> `15-cadastro-incompleto` o `STR_MODE_HINT` inglês quebra deixando o ponto
+> final sozinho na terceira linha (`...canopy or mask)` / `.`). É anterior a
+> esta sessão e não tem relação com acento — o inglês não foi tocado. Some
+> encurtando o texto em um caractere. Fica registrado porque o comentário do
+> `STR_INCOMPLETE` já avisa: **conferir na tela em inglês, que é o mais longo.**
 
 ### Botões cortados, e a ferramenta que faltava
 
@@ -1880,6 +1932,22 @@ export PATH="/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.11.1/mingw_64/bin:$PATH"
 ```
 
 antes de concluir qualquer coisa sobre bloqueio.
+
+**O mesmo PATH também decide se o build LINKA** — descoberto em 17/08/2026. Com
+o msys64 na frente, o `mingw32-make` compila com o `gcc` do Qt e **linka com o
+`g++` do msys64** (GCC 16.1.0, `C:/msys64/ucrt64/bin`), que não casa com as
+bibliotecas do Qt. O sintoma:
+
+```
+ld.exe: libQt6EntryPoint.a(qtentrypoint_win.cpp.obj): undefined reference to `__imp___argc'
+```
+
+Não é código faltando, é toolchain trocado. Pior: rodando a partir do shell
+POSIX o `ld` às vezes devolve **1 sem imprimir mensagem nenhuma** — só
+`collect2.exe: error`. Aí o erro parece "o arquivo está aberto em outro
+programa", e se perde tempo procurando processo travado. Rodar pelo PowerShell
+mostra a linha do `ld` que o shell tinha engolido. A cura é a mesma linha de
+PATH acima, com o MinGW do Qt **na frente**, também para compilar.
 
 ### Compila para o U5?
 

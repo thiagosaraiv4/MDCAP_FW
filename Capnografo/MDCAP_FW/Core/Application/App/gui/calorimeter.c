@@ -529,7 +529,7 @@ static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
 static void noteClose(void)
 {
     lv_keyboard_set_textarea(kb_note, NULL);
-    lv_obj_add_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+    guiSlideOut(kb_note, 232);
     lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
 }
 
@@ -571,7 +571,11 @@ static void noteOpen(void)
 {
     lv_textarea_set_text(ta_note, "");
     lv_obj_remove_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_remove_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+    /* O teclado sobe deslizando; o painel aparece de uma vez, no alto. Sao
+     * papeis diferentes: o painel e o que se le, e texto que desliza para
+     * dentro se le pior; o teclado e o que ocupa metade da tela e precisa
+     * dizer de onde veio. */
+    guiSlideIn(kb_note, 232);
     lv_obj_move_foreground(wd_note);
     lv_obj_move_foreground(kb_note);
     lv_keyboard_set_textarea(kb_note, ta_note);

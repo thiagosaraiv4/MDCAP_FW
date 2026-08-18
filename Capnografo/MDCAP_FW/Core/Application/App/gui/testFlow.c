@@ -232,7 +232,10 @@ static void kbEvent(lv_event_t * e)
 
         lv_keyboard_set_textarea(kb, ta);
         lv_keyboard_set_mode(kb, mode);
-        lv_obj_remove_flag(kb, LV_OBJ_FLAG_HIDDEN);
+        /* Desliza SO quando estava escondido. Pular de Peso para Altura com o
+         * teclado ja em cima o faria descer e subir de novo a cada campo — o
+         * movimento deixaria de dizer "chegou algo" e viraria tique. */
+        if(lv_obj_has_flag(kb, LV_OBJ_FLAG_HIDDEN)) guiSlideIn(kb, KB_H);
         lv_obj_move_foreground(kb);
 
         /* SOBE a tela o tanto que falta para o campo escapar do teclado.
@@ -254,13 +257,13 @@ static void kbEvent(lv_event_t * e)
          * continuaria atras de um teclado que ja esta la, e o operador
          * veria o proprio campo fugindo do dedo. Instantaneo mantem os
          * dois no mesmo compasso. */
-        lv_obj_scroll_to_y(wd_patientSetupPage, falta > 0 ? falta : 0, LV_ANIM_OFF);
+        lv_obj_scroll_to_y(wd_patientSetupPage, falta > 0 ? falta : 0, LV_ANIM_ON);
     }
     else if(code == LV_EVENT_DEFOCUSED || code == LV_EVENT_READY ||
             code == LV_EVENT_CANCEL) {
         lv_keyboard_set_textarea(kb, NULL);
-        lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_scroll_to_y(wd_patientSetupPage, 0, LV_ANIM_OFF);
+        guiSlideOut(kb, KB_H);
+        lv_obj_scroll_to_y(wd_patientSetupPage, 0, LV_ANIM_ON);
     }
 }
 
@@ -610,6 +613,10 @@ void patientSetupInit(void)
 
     lv_obj_add_flag(wd_patientSetupPage, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_scroll_dir(wd_patientSetupPage, LV_DIR_VER);
+    /* A rolagem dura o MESMO que o deslize do teclado. Com tempos diferentes o
+     * campo e o teclado chegam separados, e o olho segue o que se mexe por
+     * ultimo — que e justamente o teclado, nao o campo que se quer ver. */
+    lv_obj_set_style_anim_duration(wd_patientSetupPage, GUI_SLIDE_MS, 0);
     lv_obj_set_scrollbar_mode(wd_patientSetupPage, LV_SCROLLBAR_MODE_OFF);
 
     refreshModeButtons();

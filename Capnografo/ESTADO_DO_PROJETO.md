@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **407/407**, código 0 |
+| `MDCAP_NAVTEST` | **413/413**, código 0 |
 | `MDCAP_SHOTS` | **29/29** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 29/29 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -398,6 +398,67 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### O teclado passou a deslizar (18/08/2026)
+
+Pedido do Thiago, e ele **desfaz uma decisão minha de horas antes**. Quando a
+rolagem do cadastro entrou, deixei-a instantânea com este argumento: o teclado
+aparece de uma vez, e se a tela subisse em 200 ms o campo estaria fugindo do dedo
+atrás de um teclado que já está lá. O argumento valia **dado que o teclado não
+animava**. Animando os dois, ele se inverte — e a rolagem voltou a ser animada,
+com a mesma duração.
+
+O teclado ocupa metade da tela. Aparecendo de uma vez, metade da tela troca de
+conteúdo sem dizer de onde aquilo veio, e o operador perde a referência do campo
+que estava editando. Deslizando de baixo, o movimento diz a origem **e** diz que
+é algo sobreposto, não uma tela nova.
+
+`guiSlideIn`/`guiSlideOut` em `guiNav.c`, que já era o módulo das transições e já
+tinha o fade de página. **180 ms**: abaixo de ~120 o movimento não chega a ser
+lido como movimento, acima de ~250 quem já sabe o que vai digitar espera pela
+tela. A rolagem usa a mesma constante — com tempos diferentes o campo e o teclado
+chegam separados, e o olho segue o que se mexe por último, que seria o teclado e
+não o campo que se quer ver.
+
+Detalhes que não são óbvios:
+
+* **Anima `translate_y`, não a posição.** O teclado está alinhado ao rodapé, e
+  mexer em `y` brigaria com o alinhamento a cada *reflow*.
+* **Entra por `ease_out`, sai por `ease_in`.** Entrada freando no fim lê como
+  "chegou"; o contrário parece que a tela travou antes de completar.
+* **Desliza só quando estava escondido.** Pular de Peso para Altura com o teclado
+  já em cima o faria descer e subir a cada campo — o movimento deixaria de dizer
+  "chegou algo" e viraria tique.
+* **Ao esconder, o deslocamento volta a zero.** Sem isso a próxima abertura
+  nasceria fora do lugar por um quadro, e o teste geométrico o encontraria
+  deslocado.
+* **Cancela o deslize em curso antes de começar outro**, senão duas animações
+  sobre o mesmo estilo disputam a posição final.
+
+O painel da nota **não** desliza — só o teclado dele. São papéis diferentes: o
+painel é o que se lê, e texto que desliza para dentro se lê pior; o teclado é o
+que ocupa metade da tela e precisa dizer de onde veio.
+
+#### O que os casos novos precisaram aprender
+
+Os casos de rolagem liam a posição no mesmo instante do toque — com animação,
+isso mede o **começo** do movimento. Entrou `settleAnims()`, que bombeia o laço
+até `lv_anim_count_running()` zerar. Espera com `sleep` de verdade, porque o
+*tick* do simulador vem de `QElapsedTimer` e rajada de `lv_timer_handler()` não
+faz o tempo andar.
+
+> **E entraram seis casos para a animação em si.** Sem eles, animação é a
+> primeira coisa que some numa limpeza e a última que alguém percebe. O que
+> medem é o **estado intermediário** — logo após o foco o teclado está deslocado
+> para baixo e ainda visível; ao fechar, continua na tela descendo antes de
+> sumir. É o único estado que distingue "desliza" de "aparece de uma vez";
+> conferir só o fim passaria verde com a animação removida.
+
+A captura não precisou mudar: ela já espera 1500 ms por tela, e o deslize dura
+180.
+
+Verificado: **413/413** e código 0; **29/29** telas em pt, en e es;
+`check-arm.sh` sem erros.
 
 ### Três acertos nos gráficos, reportados por foto do uso (18/08/2026)
 

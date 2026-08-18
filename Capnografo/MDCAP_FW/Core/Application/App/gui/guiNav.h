@@ -57,6 +57,19 @@ void guiShowPage(lv_obj_t * page);
 typedef void (*guiLoader_t)(void);
 
 /** Declara que esta tela entrou em cena, empilhando a anterior. */
+/** Duracao do deslize de teclado e painel.
+ *
+ *  180 ms: abaixo de ~120 o movimento nao chega a ser lido como movimento, e
+ *  acima de ~250 quem ja sabe o que vai digitar espera pela tela. A rolagem do
+ *  cadastro usa o MESMO numero, para o campo e o teclado chegarem juntos. */
+#define GUI_SLIDE_MS 180
+
+/** Faz o widget subir `dist` px de baixo, exibindo-o. */
+void guiSlideIn(lv_obj_t * obj, int32_t dist);
+
+/** Desce o widget `dist` px e o esconde ao terminar. */
+void guiSlideOut(lv_obj_t * obj, int32_t dist);
+
 void guiEnter(guiLoader_t self);
 
 /** Como guiEnter, mas zera a pilha: esta tela e a raiz da navegacao. */

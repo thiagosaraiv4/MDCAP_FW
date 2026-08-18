@@ -372,6 +372,7 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | **A tela sobe para o teclado não cobrir o campo** focado | SW02 | geometria conferida após o foco |
 | **18/08** | Barra do marcador passa a respeitar o eixo de **cada** gráfico | SW04 | captura `29-marcador-na-energia` |
 | **18/08** | Bordas da janela escolhida no resultado viram **linha visível** | SW04 | saltam um passo do gráfico por toque |
+| **18/08** | **Teclado passa a deslizar** de baixo, com a rolagem no mesmo tempo | SW02 | 6 casos medem o estado intermediário |
 
 #### As três frentes de persistência, em uma frase cada
 

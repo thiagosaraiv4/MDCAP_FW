@@ -11,6 +11,75 @@ static void fadeExec(void * obj, int32_t v)
     lv_obj_set_style_opa((lv_obj_t *)obj, (lv_opa_t)v, 0);
 }
 
+/* ------------------------- deslize de painel/teclado ----------------------
+ *
+ * O teclado ocupa metade da tela e ate 18/08/2026 aparecia de uma vez. Num
+ * aparelho de toque isso e ambiguo: metade da tela troca de conteudo sem dizer
+ * de onde aquilo veio, e o operador perde a referencia do campo que estava
+ * editando. Deslizando de baixo, o movimento diz a origem e diz que e algo
+ * sobreposto, nao uma tela nova.
+ *
+ * Anima translate_y e nao a posicao: o teclado esta alinhado ao rodape, e mexer
+ * em y brigaria com o alinhamento a cada reflow.
+ *
+ * Entra por ease_out — rapido no comeco, freando no fim. O contrario parece que
+ * a tela travou antes de completar.
+ */
+static void slideExec(void * obj, int32_t v)
+{
+    lv_obj_set_style_translate_y((lv_obj_t *)obj, v, 0);
+}
+
+static void slideOutDone(lv_anim_t * a)
+{
+    lv_obj_t * o = (lv_obj_t *)a->var;
+    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    /* Devolve o deslocamento ao normal: escondido com translate levantado, o
+     * proximo remove_flag mostraria o widget fora do lugar por um quadro, e o
+     * teste geometrico o encontraria deslocado. */
+    lv_obj_set_style_translate_y(o, 0, 0);
+}
+
+void guiSlideIn(lv_obj_t * obj, int32_t dist)
+{
+    /* Cancela um deslize em curso antes de comecar outro: trocar de campo com
+     * o teclado ainda subindo empilharia duas animacoes sobre o mesmo estilo,
+     * e a ultima a terminar decidiria a posicao final. */
+    lv_anim_delete(obj, slideExec);
+
+    lv_obj_set_style_translate_y(obj, dist, 0);
+    lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, obj);
+    lv_anim_set_exec_cb(&a, slideExec);
+    lv_anim_set_values(&a, dist, 0);
+    lv_anim_set_duration(&a, GUI_SLIDE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_out);
+    lv_anim_start(&a);
+}
+
+void guiSlideOut(lv_obj_t * obj, int32_t dist)
+{
+    /* Ja escondido: nada a fazer. Sem esta guarda, fechar duas vezes deixaria
+     * um deslize rodando sobre um widget invisivel, e o completed_cb o
+     * esconderia mais tarde por cima de uma eventual reabertura. */
+    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return;
+
+    lv_anim_delete(obj, slideExec);
+
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, obj);
+    lv_anim_set_exec_cb(&a, slideExec);
+    lv_anim_set_values(&a, 0, dist);
+    lv_anim_set_duration(&a, GUI_SLIDE_MS);
+    lv_anim_set_path_cb(&a, lv_anim_path_ease_in);
+    lv_anim_set_completed_cb(&a, slideOutDone);
+    lv_anim_start(&a);
+}
+
 /* --------------------------------- pilha --------------------------------- */
 
 #define GUI_NAV_DEPTH 6

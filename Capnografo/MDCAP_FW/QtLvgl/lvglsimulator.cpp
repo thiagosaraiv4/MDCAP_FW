@@ -399,6 +399,29 @@ static lv_obj_t * visiblePageObj()
     return NULL;
 }
 
+/**
+ * Espera as animacoes assentarem antes de medir.
+ *
+ * Desde 18/08/2026 o teclado desliza e a rolagem do cadastro viaja junto, entao
+ * ler a posicao no mesmo instante do toque mede o COMECO do movimento e nao o
+ * fim. Sem isto os casos de rolagem passariam a falhar por medirem cedo — o que
+ * seria pior que falhar: quase falhar, de forma dependente da maquina.
+ *
+ * Espera de verdade, com sleep: o tick do simulador vem de QElapsedTimer, entao
+ * rajada de lv_timer_handler() nao faz o tempo andar. O laco sai assim que nada
+ * mais anima, entao o teto nao custa tempo quando esta tudo bem.
+ */
+static void settleAnims(int limiteMs = 2000)
+{
+    QElapsedTimer w;
+    w.start();
+    while(lv_anim_count_running() > 0 && w.elapsed() < limiteMs) {
+        lv_timer_handler();
+        QThread::msleep(10);
+    }
+    lv_timer_handler();
+}
+
 static void navCheck(const char * what, bool ok)
 {
     if(!ok) navFails++;
@@ -1651,12 +1674,14 @@ static void runNavTest()
         const int32_t topoDoTeclado = SCR_H - 232;
 
         lv_obj_send_event(patientNameField(), LV_EVENT_FOCUSED, NULL);
+        settleAnims();
         lv_obj_update_layout(pg);
         navCheck("campo que ja aparece nao mexe a tela",
                  lv_obj_get_scroll_y(pg) == 0);
 
         lv_obj_t * pesado = patientWeightField();
         lv_obj_send_event(pesado, LV_EVENT_FOCUSED, NULL);
+        settleAnims();
         lv_obj_update_layout(pg);
         int32_t sc = lv_obj_get_scroll_y(pg);
         navCheck("campo coberto faz a tela subir", sc > 0);
@@ -1668,6 +1693,7 @@ static void runNavTest()
          * meia altura e mesmo assim encosta no teclado. */
         lv_obj_t * nasc = patientDobField();
         lv_obj_send_event(nasc, LV_EVENT_FOCUSED, NULL);
+        settleAnims();
         lv_obj_update_layout(pg);
         int32_t sd = lv_obj_get_scroll_y(pg);
         navCheck("a data tambem sai de baixo do teclado",
@@ -1675,9 +1701,41 @@ static void runNavTest()
                      <= topoDoTeclado);
 
         lv_obj_send_event(nasc, LV_EVENT_DEFOCUSED, NULL);
+        settleAnims();
         lv_obj_update_layout(pg);
         navCheck("fechar o teclado devolve a tela ao topo",
                  lv_obj_get_scroll_y(pg) == 0);
+
+        /* --- o deslize do teclado existe ---
+         *
+         * Sem caso, animacao e a primeira coisa que some numa limpeza e a
+         * ultima que alguem percebe. Mede o ESTADO INTERMEDIARIO, que e o unico
+         * que distingue "desliza" de "aparece de uma vez": logo apos o foco o
+         * teclado esta deslocado para baixo, e so depois de assentar chega ao
+         * lugar. */
+        lv_obj_t * teclado = patientKeyboard();
+
+        lv_obj_send_event(nasc, LV_EVENT_FOCUSED, NULL);
+        navCheck("o teclado comeca o deslize abaixo do lugar",
+                 lv_obj_get_style_translate_y(teclado, LV_PART_MAIN) > 0);
+        navCheck("e ja esta visivel enquanto sobe",
+                 !lv_obj_has_flag(teclado, LV_OBJ_FLAG_HIDDEN));
+        settleAnims();
+        navCheck("ao assentar, o teclado esta no lugar",
+                 lv_obj_get_style_translate_y(teclado, LV_PART_MAIN) == 0);
+
+        /* Ao fechar ele DESCE antes de sumir: esconder na hora tiraria metade
+         * da tela de uma vez, que e o que se estava corrigindo. */
+        lv_obj_send_event(nasc, LV_EVENT_DEFOCUSED, NULL);
+        navCheck("ao fechar, o teclado ainda esta na tela descendo",
+                 !lv_obj_has_flag(teclado, LV_OBJ_FLAG_HIDDEN));
+        settleAnims();
+        navCheck("e so some depois de descer",
+                 lv_obj_has_flag(teclado, LV_OBJ_FLAG_HIDDEN));
+        /* E o deslocamento volta ao normal, senao a proxima abertura nasce
+         * fora do lugar por um quadro. */
+        navCheck("escondido, o deslocamento volta a zero",
+                 lv_obj_get_style_translate_y(teclado, LV_PART_MAIN) == 0);
 
         /* Sair COM o teclado aberto e voltar. Nunca pode reabrir o cadastro
          * pelo meio, nem com o teclado ainda por cima — enquanto ele estiver
@@ -1686,6 +1744,7 @@ static void runNavTest()
         lv_obj_send_event(patientWeightField(), LV_EVENT_FOCUSED, NULL);
         loadCalHomeScreen();
         examFlowEnterSetup();
+        settleAnims();
         lv_obj_update_layout(pg);
         navCheck("reentrar no cadastro volta ao topo",
                  lv_obj_get_scroll_y(pg) == 0);

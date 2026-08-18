@@ -404,7 +404,11 @@ da lista da qualidade.
 A tabela do `i18n.c` nasceu sem acento nenhum, herança de quando a fonte
 embarcada era duvidosa. **180 frases** passaram a ter acento — 97 em português,
 83 em espanhol. A coluna inglesa saiu **byte a byte idêntica** ao commit
-anterior, conferida por comparação literal a literal, não a olho.
+anterior, conferida por comparação literal a literal, não a olho —
+`MDCAP_FW/tools/i18n-coluna.py en HEAD~1`, que sai com código 1 se a coluna
+mudou. Isso não é zelo: vazamento para a coluna vizinha não quebra
+compilação, não derruba o navtest e não aparece na captura. A tela em inglês
+continuaria bonita e errada.
 
 **O acento é por idioma, não por arquivo.** Um `replace` na árvore erra três
 vezes: `media` vira `média` em português e **continua** `media` em espanhol;
@@ -429,8 +433,9 @@ interface abrem com `¿`. As duas, não uma: a primeira passada só pegou
 > Nenhuma delas apareceu no navtest nem nas capturas: `Manutencao` sem cedilha
 > ocupa a mesma largura, cabe no cartão e passa despercebido. O que as achou foi
 > **listar o vocabulário de cada coluna** e ler a lista — as palavras ainda em
-> ASCII puro ficam visíveis lado a lado. Está em
-> `i18n_parse.py --vocab pt|en|es`.
+> ASCII puro ficam visíveis lado a lado. A ferramenta está versionada em
+> `MDCAP_FW/tools/i18n-vocab.py` — use `--ascii pt|en|es`, que já filtra
+> só as palavras sem acento.
 
 **Largura não mudou; altura, sim.** Na Ubuntu o avanço de `á` é o mesmo de `a`,
 então nenhum rótulo ficou mais largo. O risco real era vertical: `Á`, `Í`, `Ó`
@@ -442,6 +447,17 @@ superior, nenhum acento cortado.
 `cmap` do `SystemFont_extraido.ttf` — 240 codepoints, e `¿` e `¡` entre eles.
 Isto vale a pena repetir antes de qualquer troca de tipografia: glifo ausente
 não vira erro de compilação, vira caixa vazia na tela.
+Virou ferramenta: `MDCAP_FW/tools/font-cmap.py`, que aceita uma fonte
+candidata e `--compara` para dizer o que ela **perde** em relação à atual.
+
+> ⚠️ **`Docs/Font/Ubuntu-Regular.ttf` não é a Ubuntu original.** Os dois
+> arquivos de `Docs/Font/` são **byte a byte idênticos** (mesmo MD5,
+> 48.880 bytes): as duas cópias são o subconjunto **já com os ícones
+> fundidos** em Latin Extended-A — 51 dos 128 codepoints daquela faixa estão
+> ocupados por ícone, não por letra. Quem for comparar tipografias na reunião
+> precisa saber disso: baixar a Ubuntu de verdade e comparar com este arquivo
+> dá diferença, e a diferença **somos nós**, não a fonte. Descoberto em
+> 17/08/2026, conferindo o `cmap` das duas.
 
 > ⚠️ **Achado que não foi mexido, por ser do inglês.** Em
 > `15-cadastro-incompleto` o `STR_MODE_HINT` inglês quebra deixando o ponto

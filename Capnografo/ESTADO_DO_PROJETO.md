@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **486/486**, código 0 |
+| `MDCAP_NAVTEST` | **499/499**, código 0 |
 | `MDCAP_SHOTS` | **32/32** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 32/32 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -399,6 +399,57 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### O tipo de exame virou escolha, e o canopy saiu do texto (19/08/2026)
+
+Duas decisões do Thiago, uma fechando a pendência aberta em 18/08 e outra
+abrindo trabalho novo.
+
+**O modo espontâneo FICA — o que sai é o canopy.** A frase dizia "respiração
+espontânea (canopy ou máscara)" nos três idiomas, prometendo um acessório que o
+produto não terá. Agora diz **com máscara**. Isso resolve a pendência sem mexer
+na máquina de estados nem no `testMode` do cabeçalho, que era o risco da outra
+leitura possível.
+
+**"Pontual" ou "Contínuo" passou a ser selecionável**, no cadastro, ao lado dos
+demais dados do exame.
+
+> **Seletor próprio e não uma terceira opção no de cima.** Modo e tipo são
+> perguntas **ortogonais**: uma é por onde o paciente respira, a outra é por
+> quanto tempo se mede. Juntá-las obrigaria a inventar combinações que não
+> existem.
+
+**Não é enfeite — a escolha faz três coisas:**
+
+1. **Vai para o cabeçalho do exame**, ocupando os **dois bytes de preenchimento**
+   que sempre existiram entre `noteCount` e `crc` (o `crc` precisa de alinhamento
+   de 4). Eram zerados pelo `memset` do início e já entravam no CRC, então
+   tamanho, layout e validação não mudam, e exame gravado antes lê 0 = pontual,
+   que é a verdade sobre ele. **O formato não precisou mudar de número.**
+2. **Muda o que a tela de resultado faz.** Pontual procura os melhores cinco
+   minutos; contínuo abre com o exame inteiro. Num exame de quatro dias, cinco
+   minutos não resumem nada — e a busca ainda varreria 34.560 amostras para
+   chegar lá. O tipo vem do **cabeçalho** e não do ajuste corrente: quem abre um
+   exame de ontem tem de ver o que ele era, não o que o aparelho está
+   configurado para fazer agora.
+3. **Sai no CSV**, ao lado do modo. Sem isso, um CSV de quatro dias e um de meia
+   hora chegam idênticos a quem for analisar.
+
+**A coluna esquerda do cadastro foi compactada** de 84 para 74 px de passo, para
+o seletor caber como quinta linha sem sair da página. A página rola desde 18/08,
+mas controle que nasce fora da tela não é encontrado por quem não sabe que ele
+existe.
+
+> **E um problema de toque que só a captura mostrou:** com 160 px de largura, o
+> botão "Contínuo" terminava a **vinte pixels** do "Voltar". Os quatro se liam
+> como uma fileira só, e a vinte pixels o dedo com luva erra de grupo — um toque
+> em "Voltar" pensando em trocar o tipo perde o cadastro inteiro. Estreitados
+> para 140, sobram 64 px e as duas fileiras voltam a ser duas coisas.
+
+Verificado: **499/499** e código 0; **32/32** telas em pt, en e es;
+`check-arm.sh` sem erros. Os casos cobram que a escolha **chegue ao arquivo** e
+**mude o que a tela faz** — um seletor que só pintasse um botão passaria por
+qualquer caso que olhasse apenas o modelo.
+
 ### Passo 5, feito: a janela de dias
 
 A janela era sempre 60 amostras — dez minutos a 10 s. Numa internação de quatro
@@ -643,11 +694,8 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
   5 minutos em estado estacionário.
 * **Um exame = um arquivo**, cobrindo a internação inteira.
 
-> ⚠️ **Item pendente que a decisão do canopy criou.** `STR_MODE_HINT` diz
-> "canopy ou máscara" nos três idiomas e a tela oferece o botão "Espontâneo".
-> Sem canopy, essa frase está errada em campo. Falta decidir se o modo
-> espontâneo **sai** (mexe na máquina de estados e no `testMode` do cabeçalho)
-> ou **fica só com máscara** (troca uma frase). Não foi mexido.
+> ✅ **Resolvido em 19/08/2026:** o modo espontâneo **fica**, com máscara. A
+> frase deixou de citar canopy nos três idiomas.
 
 ### O levantamento do que quebra em 4 dias
 

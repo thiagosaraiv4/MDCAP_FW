@@ -168,6 +168,14 @@ typedef struct
      *  bloco de notas fica DEPOIS das amostras, e um leitor que nao o conheca
      *  para na contagem de amostras e ignora o resto do arquivo. */
     uint16_t noteCount;
+    /** examType_t: pontual ou continuo.
+     *
+     *  Ocupa os DOIS BYTES DE PREENCHIMENTO que sempre existiram aqui — o `crc`
+     *  precisa de alinhamento de 4 e o campo anterior termina em 98. Eram
+     *  zerados pelo memset do inicio e ja entravam no CRC, entao o layout, o
+     *  tamanho e a validacao nao mudam, e exame gravado antes le 0 = pontual,
+     *  que e a verdade sobre ele. */
+    uint16_t examType;
     uint32_t crc;               /**< Sobre os campos anteriores. */
 } examHeader_t;
 EXAM_STATIC_ASSERT(sizeof(examHeader_t) == 104, "layout de examHeader_t mudou: subir EXAM_FORMAT_VERSION");

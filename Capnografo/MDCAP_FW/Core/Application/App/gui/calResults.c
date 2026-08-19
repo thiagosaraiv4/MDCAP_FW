@@ -19,6 +19,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "examResults.h"
+#include "examStore.h"
 #include "examList.h"
 #include "calCharts.h"
 #include "examFlow.h"
@@ -520,7 +521,22 @@ void loadCalResultsScreenFor(uint32_t id)
          * faria a media incluir o periodo em que o paciente ainda se acomodava.
          * Exame curto demais fica com o intervalo inteiro, que e o unico que
          * existe. */
-        if(!examResultsBestWindow(examResultsWindowMinutes()))
+        /* CONTINUO abre com o exame inteiro; PONTUAL procura o melhor trecho.
+         *
+         * "Melhores 5 minutos" responde a pergunta de uma medida pontual: qual
+         * o trecho estavel que representa o metabolismo. Num exame de quatro
+         * dias a pergunta e outra — o que aconteceu ao longo deles —, e a busca
+         * ainda varreria 34.560 amostras para devolver cinco minutos que nao
+         * resumem nada.
+         *
+         * O tipo vem do CABECALHO do exame e nao do ajuste corrente: quem abre
+         * um exame de ontem tem de ver o que ele era, nao o que o aparelho esta
+         * configurado para fazer agora. */
+        examHeader_t hh;
+        bool continuo = examStoreReadHeader(id, &hh) &&
+                        hh.examType == (uint16_t)EXAM_CONTINUOUS;
+
+        if(continuo || !examResultsBestWindow(examResultsWindowMinutes()))
             examResultsSetWindow(0, examResultsSampleCount() - 1);
         refreshAll();
     }

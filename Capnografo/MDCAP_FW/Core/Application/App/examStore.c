@@ -107,6 +107,7 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     curHeader.sampleCount      = 0;
     curHeader.gender           = (uint8_t)mdcap.patient.gender;
     curHeader.testMode         = (uint8_t)mdcap.monitor.testMode;
+    curHeader.examType         = (uint16_t)mdcap.monitor.examType;
     curHeader.weightKg         = mdcap.patient.weightKg;
     curHeader.heightCm         = mdcap.patient.heightCm;
 
@@ -475,6 +476,13 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     emit(line);
     snprintf(line, sizeof(line), "Modo;%s\r\n",
              h.testMode == 0 ? "Ventilador" : "Espontaneo");                   emit(line);
+
+    /* O tipo vai junto do modo: sao as duas coisas que decidem como o
+     * arquivo deve ser lido. Sem ele, um CSV de quatro dias e um de meia
+     * hora chegam identicos a quem for analisar. */
+    snprintf(line, sizeof(line), "Tipo;%s\r\n",
+             h.examType == (uint16_t)EXAM_CONTINUOUS ? "Continuo"
+                                                     : "Pontual");    emit(line);
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);
     snprintf(line, sizeof(line), "Intervalo (s);%u\r\n",
              (unsigned)(h.sampleIntervalMs / 1000u));                          emit(line);

@@ -115,8 +115,24 @@ typedef enum
 typedef enum
 {
     MODE_VENTILATOR, /**< Paciente sob ventilacao mecanica. */
-    MODE_SPONTANEOUS /**< Respiracao espontanea (canopy/mascara). */
+    MODE_SPONTANEOUS /**< Respiracao espontanea, com mascara. */
 } testMode_t;
+
+/**
+ * Duracao pretendida do exame. ORTOGONAL ao modo: as duas perguntas sao
+ * diferentes — "por onde o paciente respira" e "por quanto tempo se mede".
+ *
+ * Nao muda o que e gravado, e sim o que a tela assume. Um exame pontual e
+ * respondido pela media do trecho estavel; um continuo, pela tendencia dos
+ * dias. Abrir um exame de quatro dias procurando os melhores cinco minutos
+ * responde a pergunta errada — e leva alguns segundos varrendo 34.560 amostras
+ * para isso.
+ */
+typedef enum
+{
+    EXAM_SPOT,      /**< Medida pontual, de dezenas de minutos. */
+    EXAM_CONTINUOUS /**< Ate o paciente sair do leito: dias. */
+} examType_t;
 
 /**
  * @brief Enum representing patient gender.
@@ -297,6 +313,7 @@ typedef struct
         uint32_t iginore30MinutesTimeOut;
 
         testMode_t testMode;   /**< Ventilador ou Espontaneo (ERU-M01/M02). */
+        examType_t examType;   /**< Pontual ou continuo. Escolhido no cadastro. */
         bool showAverage;      /**< Alternancia Atual/Medio da barra inferior (ERU-R02). */
         bool recording;        /**< Gravacao em curso (ERU-R04). */
         uint32_t elapsedSec;   /**< Tempo decorrido do teste, para a barra superior. */

@@ -380,6 +380,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | Relógio do exame conta **horas e dias** | SW04 | casos nas fronteiras de faixa |
 | **19/08** | **Períodos inválidos saem da média**, com motivo declarado | FW04 | caso compara a média com e sem o trecho |
 | **19/08** | **Janela de dias**: cinco níveis até o exame inteiro, por agregação | SW04 | captura `32-exame-inteiro` |
+| **19/08** | **Tipo de exame selecionável** (pontual/contínuo), gravado no exame | SW02 | muda a abertura do resultado e sai no CSV |
+| **19/08** | Texto do modo espontâneo deixa de citar **canopy** | SW02 | três idiomas |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -562,6 +564,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 67 | Relógio do exame só contava minutos | Em quatro dias o cabeçalho mostraria "5760:00", sem noção de hora nem de dia |
 | 68 | Amostras com sinal comprometido **entravam na média** | Eram contadas e somadas assim mesmo; uma aspiração de 20 min puxa o total de 24 h, e esse total vira prescrição |
 | 69 | Com a janela afastada, as marcas vinham do **buffer ao vivo** e a curva do arquivo | Barras de evento e faixas de trecho inválido caíam sobre dado que não era aquele |
+| 70 | Texto do cadastro prometia **canopy**, acessório que o produto não terá | O operador procuraria um acessório inexistente para medir respiração espontânea |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

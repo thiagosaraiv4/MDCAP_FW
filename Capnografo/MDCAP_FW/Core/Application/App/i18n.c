@@ -96,12 +96,15 @@ static const strLang_t str[STR_COUNT] = {
     [STR_TEST_MODE]   = {"Modo de teste", "Test mode", "Modo de prueba"},
     [STR_MODE_VENT]   = {"Ventilador", "Ventilator", "Ventilador"},
     [STR_MODE_SPONT]  = {"Espontâneo", "Spontaneous", "Espontáneo"},
+    /* SEM canopy: o produto nao tera. Decisao do Thiago em 18/08/2026,
+     * confirmada em 19/08 — o modo espontaneo FICA, com mascara. Enquanto
+     * a frase citava canopy, ela prometia um acessorio que nao existe. */
     [STR_MODE_HINT] = {"Ventilador: paciente sob ventilação mecânica.\n"
-                       "Espontâneo: respiração espontânea (canopy ou máscara).",
+                       "Espontâneo: respiração espontânea com máscara.",
                        "Ventilator: patient on mechanical ventilation.\n"
-                       "Spontaneous: spontaneous breathing (canopy or mask).",
+                       "Spontaneous: spontaneous breathing with mask.",
                        "Ventilador: paciente con ventilación mecánica.\n"
-                       "Espontáneo: respiración espontánea (canopy o mascarilla)."},
+                       "Espontáneo: respiración espontánea con mascarilla."},
     [STR_CONTINUE] = {"Continuar", "Continue", "Continuar"},
     [STR_DOB_INVALID] = {"Data de nascimento inválida - use dd/mm/aaaa. Será gravada em branco.",
                          "Invalid date of birth - use dd/mm/yyyy. It will be saved blank.",
@@ -191,6 +194,21 @@ static const strLang_t str[STR_COUNT] = {
      * hora ou de uma semana. Curto de proposito — divide um botao de
      * 110 px com "1440 min", que e o nivel vizinho. */
     [STR_SPAN_ALL] = {"tudo", "all", "todo"},
+
+    /* ----- tipo de exame -----
+     *
+     * ORTOGONAL ao modo: uma coisa e por onde o paciente respira, outra e
+     * por quanto tempo se mede. Um continuo com mascara nao existe na
+     * pratica, mas quem decide isso e a clinica e nao a tela. */
+    [STR_EXAM_TYPE] = {"Tipo de exame", "Exam type", "Tipo de examen"},
+    [STR_TYPE_SPOT] = {"Pontual", "Spot", "Puntual"},
+    [STR_TYPE_CONT] = {"Contínuo", "Continuous", "Continuo"},
+    [STR_TYPE_HINT] = {"Pontual: medida de dezenas de minutos.\n"
+                       "Contínuo: até o paciente sair do leito.",
+                       "Spot: a measurement of tens of minutes.\n"
+                       "Continuous: until the patient leaves the bed.",
+                       "Puntual: medición de decenas de minutos.\n"
+                       "Continuo: hasta que el paciente deje la cama."},
     [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
     [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
                           "Guardar / Finalizar prueba"},

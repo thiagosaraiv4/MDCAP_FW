@@ -2005,6 +2005,90 @@ static void runNavTest()
         calChartsSetSource(0);
     }
 
+    /* --- tipo de exame: pontual ou continuo ---
+     *
+     * A escolha nao pode ser enfeite. O que se cobra aqui e que ela CHEGUE AO
+     * ARQUIVO e MUDE O QUE A TELA FAZ — um seletor que so pinta um botao teria
+     * passado por qualquer caso que olhasse apenas o modelo.
+     */
+    {
+        examFlowEnterSetup();
+
+        /* O padrao e pontual: e o que o aparelho sempre fez, e mudar o padrao
+         * calado transformaria todo exame antigo de bancada em continuo. */
+        navCheck("o cadastro abre em pontual",
+                 mdcap.monitor.examType == EXAM_SPOT);
+
+        lv_obj_send_event(patientTypeContButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("o botao continuo muda o modelo",
+                 mdcap.monitor.examType == EXAM_CONTINUOUS);
+        navCheck("e o botao de continuo recebe o proprio toque",
+                 whoGetsTouchAt(patientTypeContButton()) == patientTypeContButton());
+        navCheck("e o de pontual tambem",
+                 whoGetsTouchAt(patientTypeSpotButton()) == patientTypeSpotButton());
+
+        lv_obj_send_event(patientTypeSpotButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("e volta para pontual", mdcap.monitor.examType == EXAM_SPOT);
+
+        /* --- chega ao arquivo --- */
+        mdcap.monitor.examType = EXAM_CONTINUOUS;
+        examFlowEnterMonitoring();
+        navCheck("gravacao para o teste de tipo", examFlowStartRecording());
+        for(int i = 0; i < 40; i++) examFlowTick(10000);
+        uint32_t idc = examFlowFinish();
+
+        examHeader_t hc;
+        navCheck("o tipo foi gravado no cabecalho",
+                 examStoreReadHeader(idc, &hc) &&
+                 hc.examType == (uint16_t)EXAM_CONTINUOUS);
+
+        /* --- e muda o que a tela de resultado faz ---
+         *
+         * Pontual procura os melhores cinco minutos; continuo abre o exame
+         * inteiro. Num exame de quatro dias, cinco minutos nao resumem nada — e
+         * a busca ainda varreria 34.560 amostras para chegar la. */
+        loadCalResultsScreenFor(idc);
+        navCheck("continuo abre com o exame inteiro",
+                 examResultsWindowStart() == 0u &&
+                 examResultsWindowEnd() == examResultsSampleCount() - 1u);
+
+        /* O mesmo exame gravado como pontual escolhe um trecho, e nao tudo. */
+        mdcap.monitor.examType = EXAM_SPOT;
+        examFlowEnterMonitoring();
+        navCheck("segunda gravacao, pontual", examFlowStartRecording());
+        for(int i = 0; i < 60; i++) examFlowTick(10000);
+        uint32_t idp = examFlowFinish();
+
+        loadCalResultsScreenFor(idp);
+        navCheck("pontual NAO abre com tudo selecionado",
+                 examResultsWindowEnd() - examResultsWindowStart()
+                     < examResultsSampleCount() - 1u);
+
+        /* --- e o CSV diz qual era --- */
+        QString csv = "C:/dev/nav_tipo.csv";
+        QFile::remove(csv);
+        navCheck("exportar o continuo",
+                 examStoreExportCsv(idc, csv.toLocal8Bit().constData(), NULL));
+        QFile f(csv);
+        f.open(QIODevice::ReadOnly);
+        QString tt = QString::fromLocal8Bit(f.readAll());
+        f.close();
+        navCheck("o CSV do continuo diz Continuo",
+                 tt.contains("Tipo;Continuo"));
+        QFile::remove(csv);
+
+        QFile::remove(csv);
+        examStoreExportCsv(idp, csv.toLocal8Bit().constData(), NULL);
+        QFile g(csv);
+        g.open(QIODevice::ReadOnly);
+        QString tp = QString::fromLocal8Bit(g.readAll());
+        g.close();
+        navCheck("e o do pontual diz Pontual", tp.contains("Tipo;Pontual"));
+        QFile::remove(csv);
+
+        mdcap.monitor.examType = EXAM_SPOT;
+    }
+
     /* --- janela de dias: afastar a lente ---
      *
      * A janela era sempre 60 amostras — dez minutos a 10 s, que numa internacao

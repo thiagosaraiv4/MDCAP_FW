@@ -89,6 +89,10 @@ static lv_obj_t * makeButton(lv_obj_t * parent, const char * txt, bool primary,
 
 static lv_obj_t * ta_name;
 static lv_obj_t * ta_dob;
+static lv_obj_t * bt_typeSpot, * bt_typeCont;
+static lv_obj_t * lb_fType;
+static void typeEvent(lv_event_t * e);
+static void refreshTypeButtons(void);
 static lv_obj_t * ta_weight;
 static lv_obj_t * ta_height;
 static lv_obj_t * dd_gender;
@@ -334,6 +338,30 @@ static void modeEvent(lv_event_t * e)
     calorimeterSetMode(lv_event_get_target(e) == bt_modeVent
                            ? MODE_VENTILATOR : MODE_SPONTANEOUS);
     refreshModeButtons();
+    refreshTypeButtons();
+}
+
+/** O par de botoes do tipo de exame, com o mesmo desenho do modo. */
+static void refreshTypeButtons(void)
+{
+    bool spot = (mdcap.monitor.examType == EXAM_SPOT);
+
+    lv_obj_set_style_bg_color(bt_typeSpot, spot ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(bt_typeSpot, spot ? 0 : 1, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(bt_typeSpot, 0),
+                                spot ? COL_BG_APP : COL_TEXT, 0);
+
+    lv_obj_set_style_bg_color(bt_typeCont, spot ? COL_BG_PANEL : COL_ACCENT, 0);
+    lv_obj_set_style_border_width(bt_typeCont, spot ? 1 : 0, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(bt_typeCont, 0),
+                                spot ? COL_TEXT : COL_BG_APP, 0);
+}
+
+static void typeEvent(lv_event_t * e)
+{
+    mdcap.monitor.examType = (lv_event_get_target(e) == bt_typeSpot)
+                                 ? EXAM_SPOT : EXAM_CONTINUOUS;
+    refreshTypeButtons();
 }
 
 /** Copia o formulario para mdcap.patient. Ate aqui os campos eram enfeite: o
@@ -479,11 +507,17 @@ void patientSetupInit(void)
     wd_patientSetupPage = makePage();
     lb_patientTitle = makeTitle(wd_patientSetupPage, STR_PATIENT_TITLE);
 
+    /* Passo de 74 e nao 84: o tipo de exame entrou como quinta linha desta
+     * coluna, e com o espacamento antigo ele cairia abaixo dos 440 px da
+     * pagina. Rolar para achar uma decisao que se toma uma vez por exame e
+     * pior que aproximar os campos em dez pixels — a pagina rola, mas
+     * controle que nasce fora da tela nao e encontrado por quem nao sabe
+     * que ele existe. */
     ta_name   = makeField(wd_patientSetupPage,  24,  64, 340, &lb_fName);
-    ta_dob    = makeField(wd_patientSetupPage,  24, 148, 340, &lb_fDob);
+    ta_dob    = makeField(wd_patientSetupPage,  24, 138, 340, &lb_fDob);
     lv_obj_add_event_cb(ta_dob, dobMaskEvent, LV_EVENT_VALUE_CHANGED, NULL);
-    ta_weight = makeField(wd_patientSetupPage,  24, 232, 160, &lb_fWeight);
-    ta_height = makeField(wd_patientSetupPage, 204, 232, 160, &lb_fHeight);
+    ta_weight = makeField(wd_patientSetupPage,  24, 212, 160, &lb_fWeight);
+    ta_height = makeField(wd_patientSetupPage, 204, 212, 160, &lb_fHeight);
 
     lb_missing = lv_label_create(wd_patientSetupPage);
     lv_label_set_text(lb_missing, "");
@@ -500,7 +534,7 @@ void patientSetupInit(void)
     lb_fSex = lv_label_create(wd_patientSetupPage);
     lv_obj_set_style_text_font(lb_fSex, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_fSex, COL_TEXT_SEC, 0);
-    lv_obj_set_pos(lb_fSex, 24, 316);
+    lv_obj_set_pos(lb_fSex, 24, 290);
 
     lv_obj_t * dd = lv_dropdown_create(wd_patientSetupPage);
     dd_gender = dd;
@@ -510,12 +544,38 @@ void patientSetupInit(void)
         lv_dropdown_set_options(dd, sexOpts);
     }
     lv_dropdown_set_symbol(dd, ICON_DOWN_OPEN);
-    lv_obj_set_pos(dd, 24, 340);
+    lv_obj_set_pos(dd, 24, 314);
     lv_obj_set_size(dd, 340, TOUCH_MIN);
     lv_obj_set_style_bg_color(dd, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(dd, COL_BORDER, 0);
     lv_obj_set_style_text_font(dd, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(dd, COL_TEXT, 0);
+
+    /* ----- tipo de exame -----
+     *
+     * ORTOGONAL ao modo, e por isso um seletor proprio e nao uma terceira
+     * opcao no de cima: "por onde o paciente respira" e "por quanto tempo se
+     * mede" sao perguntas diferentes, e junta-las obrigaria a inventar
+     * combinacoes que nao existem.
+     *
+     * Fica na coluna ESQUERDA, junto do cadastro, porque e decisao sobre este
+     * exame — a direita ja esta cheia e empurraria o aviso de cadastro
+     * incompleto para cima dos botoes. */
+    lb_fType = lv_label_create(wd_patientSetupPage);
+    lv_obj_set_style_text_font(lb_fType, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_fType, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_fType, 24, 368);
+
+    /* 140 e nao 160: com 160 o segundo botao termina em 364, a vinte pixels do
+     * "Voltar" que comeca em 384 — os quatro se leem como uma fileira so, e a
+     * vinte pixels o dedo com luva erra de grupo. Estreitando, sobram 64 px de
+     * separacao e as duas fileiras voltam a ser duas coisas. */
+    bt_typeSpot = makeButton(wd_patientSetupPage, "", true,
+                             140, LV_ALIGN_TOP_LEFT, 24, 390);
+    bt_typeCont = makeButton(wd_patientSetupPage, "", false,
+                             140, LV_ALIGN_TOP_LEFT, 180, 390);
+    lv_obj_add_event_cb(bt_typeSpot, typeEvent, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt_typeCont, typeEvent, LV_EVENT_CLICKED, NULL);
 
     /* ----- modo de teste ----- */
     lv_obj_t * lbMode = lv_label_create(wd_patientSetupPage);
@@ -630,6 +690,9 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lb_fDob,    TXT(STR_DOB));
     lv_label_set_text(lb_fWeight, TXT(STR_WEIGHT));
     lv_label_set_text(lb_fHeight, TXT(STR_HEIGHT));
+    lv_label_set_text(lb_fType, TXT(STR_EXAM_TYPE));
+    lv_label_set_text(lv_obj_get_child(bt_typeSpot, 0), TXT(STR_TYPE_SPOT));
+    lv_label_set_text(lv_obj_get_child(bt_typeCont, 0), TXT(STR_TYPE_CONT));
     lv_label_set_text(lb_fSex,    TXT(STR_SEX));
     lv_label_set_text(lb_patientBack, TXT(STR_BACK));
     lv_label_set_text(lb_modeTitle,   TXT(STR_TEST_MODE));
@@ -978,6 +1041,8 @@ lv_obj_t * patientContinueButton(void) { return bt_continue; }
 lv_obj_t * calibrationBackButton(void) { return bt_calBack; }
 lv_obj_t * patientBackButton(void)     { return bt_patientBack; }
 lv_obj_t * patientModeTitle(void)      { return lb_modeTitle; }
+lv_obj_t * patientTypeSpotButton(void) { return bt_typeSpot; }
+lv_obj_t * patientTypeContButton(void) { return bt_typeCont; }
 lv_obj_t * patientNameField(void)   { return ta_name; }
 lv_obj_t * patientDobField(void)    { return ta_dob; }
 /* Para o teste olhar o teclado, e nao so o estado do foco: sair da tela com

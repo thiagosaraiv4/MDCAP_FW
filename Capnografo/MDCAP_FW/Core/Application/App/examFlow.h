@@ -58,6 +58,29 @@ void examFlowCalibrationPassed(void);
 bool examFlowStartRecording(void);
 
 /** Marca o instante atual como evento (ERU-R02). */
+/**
+ * FiO2 acima da qual a calorimetria indireta perde confiabilidade.
+ *
+ * Nao e limite de alarme e nao e sobre o paciente: acima desta fracao a
+ * transformacao de Haldane amplifica o erro da medida. E o mesmo 60 % que o
+ * grafico de FiO2 desenha desde sempre — a constante existe para os dois
+ * lugares saírem do mesmo numero.
+ */
+#define FIO2_RELIABLE_MAX_PCT 60
+
+/**
+ * Abaixo deste volume-minuto o paciente nao esta sendo ventilado.
+ *
+ * NAO e limite clinico: e a fronteira do "o ar parou de passar", que e como
+ * aspiracao, desconexao de circuito e transporte aparecem nos gases. Um adulto
+ * ventila 5 a 10 L/min, entao 1 L/min esta muito abaixo de qualquer respiracao
+ * de verdade e nao confunde paciente hipoventilando com circuito aberto.
+ */
+#define VE_DISCONNECT_LPM 1.0f
+
+/** Bits EXAM_WHY_* que valem para o instante corrente. 0 = medida vale. */
+uint16_t examFlowWhyInvalid(void);
+
 void examFlowMarker(void);
 
 /**

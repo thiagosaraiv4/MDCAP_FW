@@ -75,13 +75,25 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
     double qVO2 = 0, qVCO2 = 0;
     uint32_t n = 0, susp = 0;
 
+    /* AMOSTRA INVALIDA NAO ENTRA NA MEDIA — mudou em 18/08/2026.
+     *
+     * Antes ela era contada em `susp` e somada assim mesmo. Num exame de
+     * bancada isso passava: o trecho ruim era curto e o operador escolhia a
+     * janela olhando a curva. Numa internacao de dias nao passa — uma aspiracao
+     * de vinte minutos, uma desconexao para transporte, um periodo de FiO2 alta
+     * entram no total de 24 h e o puxam, e o numero vira prescricao.
+     *
+     * O que se descarta continua sendo CONTADO e vai para o CSV: media sobre
+     * menos amostras que o operador escolheu, sem dizer quantas sairam, seria
+     * trocar um erro visivel por um invisivel. */
     for(uint32_t i = a; i <= b && i < nSamples; i++) {
         if(!sampleAt(i, &s)) continue;
+
+        if(s.flags & EXAM_FLAG_SUSPECT) { susp++; continue; }
 
         sVO2  += s.VO2;   qVO2  += (double)s.VO2  * s.VO2;
         sVCO2 += s.VCO2;  qVCO2 += (double)s.VCO2 * s.VCO2;
         sREE  += s.REE;
-        if(s.flags & EXAM_FLAG_SUSPECT) susp++;
         n++;
     }
 

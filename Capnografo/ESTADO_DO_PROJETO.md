@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **456/456**, código 0 |
-| `MDCAP_SHOTS` | **30/30** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 30/30 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **471/471**, código 0 |
+| `MDCAP_SHOTS` | **31/31** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 31/31 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -399,6 +399,67 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Passo 4, feito: períodos inválidos saem da média
+
+O defeito era de conta, não de tela: amostras com sinal comprometido eram
+**contadas** e **somadas assim mesmo**. Num exame de bancada passava — o trecho
+ruim era curto e o operador escolhia a janela olhando a curva. Numa internação de
+dias não passa: uma aspiração de vinte minutos, uma desconexão para transporte,
+um período de FiO2 alta entram no total de 24 h e o puxam. E esse total vira
+prescrição.
+
+**O bit ganhou motivo.** `EXAM_FLAG_SUSPECT` era um sinalizador sem causa
+declarada; agora ele é **derivado** de `invalidWhy`, um campo de bits que diz o
+porquê. Manter os dois independentes deixaria existir "suspeita sem motivo" e
+"com motivo mas boa", e ninguém saberia qual acreditar.
+
+| Motivo | O que é |
+|---|---|
+| `IMPLAUSIBLE` | valor fora da faixa fisiologicamente possível (já existia, sem nome) |
+| `SENSOR` | sensor mudo ou em falha: não há medida, há o último valor |
+| `FIO2_HIGH` | acima de 60 %, a transformação de Haldane amplifica o erro |
+| `CALIB` | calibração vencida: a medida existe, a validade dela não |
+| `NO_FLOW` | sem ventilação — é assim que aspiração, desconexão e transporte aparecem nos gases |
+
+> **Só entrou o que o aparelho detecta sozinho.** Nebulização e mudança de
+> decúbito não produzem assinatura própria nos gases; para essas o caminho é o
+> marcador de evento com nota, que o operador insere. Inventar detecção que o
+> hardware não sustenta poria no arquivo uma causa que ninguém mediu — pior que
+> não ter.
+
+O `FIO2_HIGH` fecha uma incoerência antiga: o aparelho **já desenhava** a linha
+dos 60 % no gráfico de FiO2, chamando-a de limite de confiabilidade. O que
+faltava era o arquivo concordar com ela.
+
+**Dois motivos ao mesmo tempo somam, e não se escolhem.** Uma desconexão durante
+FiO2 alta é as duas coisas, e guardar só uma esconderia a outra de quem for
+auditar o exame. O CSV escreve `sem ventilacao + FiO2 alta`.
+
+**O CSV mudou em duas frentes:** ganhou a coluna `Motivo` em cada linha, e o
+resumo passou de "Amostras suspeitas na média" para **"Amostras descartadas da
+média"** — porque agora elas de fato saem, e o rótulo antigo faria pensar que o
+número acima ainda as contém. `samples` passou a ser as **válidas**, e
+`samples + suspect` é que fecha a janela.
+
+**Na tela, uma faixa neutra** cobre o trecho. Cinza e não vermelha nem âmbar: as
+duas são cores de alarme pela IEC 60601-1-8, e trecho inválido não é alarme — é
+um pedaço da curva que o cálculo ignorou. Desenhada **atrás** da curva
+(`DRAW_MAIN_END`), porque por cima lavaria justamente o dado que se quer
+inspecionar; e cobrindo o **trecho inteiro**, porque vinte marquinhas soltas não
+somam a ideia de período.
+
+> A faixa é a única coisa na tela que distingue **"o metabolismo caiu"** de
+> **"o ar parou de passar"** — e as duas desenham o mesmo vale na curva. Por isso
+> entrou a captura `31-trecho-invalido`: sem ela, o recurso só seria conferido
+> por quem tivesse a paciência de desconectar o circuito na hora certa.
+
+O caso central compara a média **com e sem** o trecho inválido. Conferir só o
+contador de descartadas passaria verde com a soma ainda incluindo tudo — que era
+exatamente o defeito.
+
+Verificado: **471/471** e código 0; **31/31** telas em pt, en e es;
+`check-arm.sh` sem erros.
+
 ### Passo 2, feito: a calibração passa a vencer
 
 `ALARM_TECH_CALIB_EXPIRED` existia na tabela desde sempre, tinha texto nos três
@@ -537,7 +598,7 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
 | **Tendência** | ✅ resolvido — arrasto lê do arquivo, ver passo 3 |
 | **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
 | **Leitura** | parcial: `examStoreReadSamples` lê em bloco; quem varre amostra a amostra (melhor janela, exportação) ainda paga uma abertura por amostra |
-| **Períodos inválidos** | Aspiração, transporte, nebulização e troca de circuito sujam a leitura, e o total de 24 h fica errado se entrarem. `EXAM_FLAG_SUSPECT` é um bit sem motivo declarado |
+| **Períodos inválidos** | ✅ resolvido (passo 4) para o que o aparelho detecta; o resto fica com o marcador do operador |
 | **Alarme** | Limites fisiológicos por dias levantam fadiga de alarme, tratada na IEC 60601-1-8 |
 
 **Uma coisa já escalava** e vale registrar: o gráfico de energia acumulada decima

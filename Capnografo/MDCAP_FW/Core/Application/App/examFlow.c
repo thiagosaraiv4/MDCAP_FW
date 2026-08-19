@@ -240,6 +240,48 @@ uint32_t examFlowFinish(void)
     return lastExamId;
 }
 
+/**
+ * Por que a medida deste instante nao vale, se e que nao vale.
+ *
+ * Cinco causas, todas DETECTAVEIS pelo aparelho. O que ele nao consegue ver
+ * sozinho — nebulizacao, mudanca de decubito, um procedimento a beira do leito —
+ * fica com o marcador de evento e a nota, que o operador insere. Inventar
+ * deteccao que o hardware nao sustenta poria no arquivo uma causa que ninguem
+ * mediu.
+ */
+uint16_t examFlowWhyInvalid(void)
+{
+    uint16_t why = 0u;
+
+    /* 1. Valor impossivel. Ja existia como "sinal comprometido"; agora diz o
+     *    que era. */
+    if(!calorimeterSignalOk()) why |= EXAM_WHY_IMPLAUSIBLE;
+
+    /* 2. Sensor mudo ou em falha: nao ha medida, ha o ultimo valor. */
+    if(alarmsTechActive(ALARM_TECH_SENSOR_LINK) ||
+       alarmsTechActive(ALARM_TECH_SENSOR_FAIL))
+        why |= EXAM_WHY_SENSOR;
+
+    /* 3. FiO2 alta. NAO e limite de alarme e nao e sobre o paciente: acima
+     *    desta fracao a transformacao de Haldane amplifica o erro e a
+     *    calorimetria indireta perde confiabilidade. O aparelho ja desenha esta
+     *    linha no grafico de FiO2 desde sempre — o que faltava era o arquivo
+     *    concordar com ela. */
+    if(mdcap.sensorData.FiO2 > (float)FIO2_RELIABLE_MAX_PCT)
+        why |= EXAM_WHY_FIO2_HIGH;
+
+    /* 4. Calibracao vencida: a medida existe, a validade dela e que nao. */
+    if(alarmsTechActive(ALARM_TECH_CALIB_EXPIRED)) why |= EXAM_WHY_CALIB;
+
+    /* 5. Sem ventilacao. E assim que aspiracao, desconexao de circuito e
+     *    transporte aparecem nos gases: o ar para de passar. O limiar nao e
+     *    clinico — e a fronteira do "nao esta ventilando", muito abaixo dos
+     *    5 a 10 L/min de um adulto. */
+    if(mdcap.sensorData.VE < VE_DISCONNECT_LPM) why |= EXAM_WHY_NO_FLOW;
+
+    return why;
+}
+
 void examFlowTick(uint32_t dtMs)
 {
     if(state != EXAM_RECORDING) return;
@@ -262,17 +304,17 @@ void examFlowTick(uint32_t dtMs)
     s.VE       = mdcap.sensorData.VE;
     s.VT       = mdcap.sensorData.VT;
     s.FR       = mdcap.sensorData.FR;
-    s.reserved = 0;
+    s.invalidWhy = examFlowWhyInvalid();
 
     s.flags = 0;
     /* A tela ja calcula o coeficiente de variacao para os arcos; reaproveitar
      * o mesmo criterio evita que o arquivo diga "estavel" e a tela diga o
      * contrario no mesmo instante. */
     if(calorimeterIsSteady()) s.flags |= EXAM_FLAG_STEADY;
-    /* Marca a amostra no arquivo tambem: quem ler o CSV depois precisa saber
-     * que aquele instante nao era confiavel, nao so quem estava na frente da
-     * tela na hora. */
-    if(!calorimeterSignalOk()) s.flags |= EXAM_FLAG_SUSPECT;
+    /* O sinalizador de suspeita passa a ser DERIVADO do motivo: ha motivo, nao
+     * vale. Manter os dois independentes deixaria existir amostra "suspeita sem
+     * motivo" e "com motivo mas boa", e ninguem saberia qual acreditar. */
+    if(s.invalidWhy != 0u) s.flags |= EXAM_FLAG_SUSPECT;
     if(markerPending) {
         s.flags |= EXAM_FLAG_MARKER;
         markerPending = false;

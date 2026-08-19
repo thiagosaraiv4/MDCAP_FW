@@ -326,6 +326,33 @@ static void loadPanPastDemo(void)
     calChartsPanForTest(lv_obj_get_content_width(calChartsGasesChart()) * 3 / 2);
 }
 
+/* Uma DESCONEXAO no meio do exame, como acontece numa aspiracao.
+ *
+ * A faixa cinza e a unica coisa na tela que distingue "o metabolismo caiu" de
+ * "o ar parou de passar" — e as duas desenham o mesmo vale na curva. Sem esta
+ * captura, o recurso so seria conferido por quem tivesse a paciencia de
+ * desconectar o circuito na hora certa. */
+static void loadInvalidBandDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+
+    float veSalvo = mdcap.sensorData.VE;
+    for(int p = 0; p < 60; p++) {
+        /* Do ponto 22 ao 33: circuito aberto. */
+        mdcap.sensorData.VE = (p >= 22 && p <= 33) ? 0.2f : veSalvo;
+        for(int k = 0; k < 20; k++) calorimeterTaskForTest();
+    }
+    mdcap.sensorData.VE = veSalvo;
+
+    calChartsSetSource(examStoreRecordingId());
+    loadCalChartsScreen(CAL_CHART_GASES);
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -370,6 +397,7 @@ static const struct {
     {"28-cadastro-com-teclado",    loadSetupKeyboardDemo, true},
     {"29-marcador-na-energia",     loadMarkerEnergyDemo, false},
     {"30-grafico-no-passado",      loadPanPastDemo, false},
+    {"31-trecho-invalido",         loadInvalidBandDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1632,6 +1660,113 @@ static void runNavTest()
         navCheck("o exame interrompido fecha normalmente", fim == id);
         navCheck("e a contagem final bate",
                  examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+    }
+
+    /* --- periodos invalidos ---
+     *
+     * Numa internacao de dias havera aspiracao, desconexao para transporte e
+     * trechos de FiO2 alta. Ate 18/08/2026 essas amostras eram CONTADAS como
+     * suspeitas e somadas na media assim mesmo: o total de 24 h saia puxado por
+     * elas, e o total de 24 h vira prescricao.
+     *
+     * O caso central e o ultimo: a media com e sem trecho invalido tem de
+     * DIFERIR. Conferir so o contador de descartadas passaria verde com a soma
+     * ainda incluindo tudo.
+     */
+    {
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+        alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+
+        float veSalvo   = mdcap.sensorData.VE;
+        float fio2Salvo = mdcap.sensorData.FiO2;
+
+        /* Medida boa: nenhum motivo. */
+        navCheck("medida normal nao tem motivo de invalidez",
+                 examFlowWhyInvalid() == 0u);
+
+        /* Desconexao: o ar para de passar. */
+        mdcap.sensorData.VE = 0.2f;
+        navCheck("sem ventilacao vira motivo",
+                 (examFlowWhyInvalid() & EXAM_WHY_NO_FLOW) != 0u);
+        mdcap.sensorData.VE = veSalvo;
+
+        /* FiO2 alta: a medida existe, a confiabilidade dela e que nao. */
+        mdcap.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
+        navCheck("FiO2 acima do limite vira motivo",
+                 (examFlowWhyInvalid() & EXAM_WHY_FIO2_HIGH) != 0u);
+        mdcap.sensorData.FiO2 = fio2Salvo;
+
+        /* Sensor mudo. */
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+        navCheck("sensor mudo vira motivo",
+                 (examFlowWhyInvalid() & EXAM_WHY_SENSOR) != 0u);
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+
+        /* Calibracao vencida: a medida vale, a validade dela nao. */
+        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);
+        alarmsTick(100);
+        navCheck("calibracao vencida vira motivo",
+                 (examFlowWhyInvalid() & EXAM_WHY_CALIB) != 0u);
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+
+        /* Dois ao mesmo tempo somam, e nao se escolhem: uma desconexao durante
+         * FiO2 alta e as duas coisas, e guardar so uma esconderia a outra de
+         * quem for auditar o exame. */
+        mdcap.sensorData.VE   = 0.2f;
+        mdcap.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
+        {
+            uint16_t why = examFlowWhyInvalid();
+            navCheck("dois motivos ao mesmo tempo convivem",
+                     (why & EXAM_WHY_NO_FLOW) && (why & EXAM_WHY_FIO2_HIGH));
+        }
+        mdcap.sensorData.VE   = veSalvo;
+        mdcap.sensorData.FiO2 = fio2Salvo;
+
+        /* --- e agora o que muda no resultado --- */
+        examFlowEnterMonitoring();
+        navCheck("gravacao para o teste de invalidos", examFlowStartRecording());
+        {
+            uint32_t id = examStoreRecordingId();
+
+            /* 20 boas, 10 desconectadas, 20 boas. */
+            for(int i = 0; i < 20; i++) examFlowTick(10000);
+            mdcap.sensorData.VE = 0.2f;
+            for(int i = 0; i < 10; i++) examFlowTick(10000);
+            mdcap.sensorData.VE = veSalvo;
+            for(int i = 0; i < 20; i++) examFlowTick(10000);
+
+            uint32_t fim = examFlowFinish();
+            navCheck("exame com trecho invalido fecha", fim == id);
+            navCheck("carrega para analise", examResultsLoad(id));
+
+            /* A janela inteira. */
+            examResultsSetWindow(0, examResultsSampleCount() - 1u);
+            const examAverage_t * m = examResultsAverage();
+            navCheck("as invalidas foram descartadas", m->suspect == 10u);
+            navCheck("e nao entraram na contagem da media",
+                     m->samples == examResultsSampleCount() - 10u);
+            navCheck("validas mais descartadas fecham a janela",
+                     m->samples + m->suspect == examResultsSampleCount());
+
+            /* O motivo sai no arquivo, e nao so a contagem: sem ele o numero
+             * descartado nao se defende diante de quem audita. */
+            QString csv = "C:/dev/nav_invalido.csv";
+            QFile::remove(csv);
+            navCheck("exportar exame com trecho invalido",
+                     examResultsExportCsv(id, csv.toLocal8Bit().constData()));
+            QFile f(csv);
+            f.open(QIODevice::ReadOnly);
+            QString tx = QString::fromLocal8Bit(f.readAll());
+            f.close();
+            navCheck("a tabela ganhou a coluna Motivo",
+                     tx.contains("Estavel;Marcador;Nota;Motivo"));
+            navCheck("e o motivo da desconexao esta escrito nela",
+                     tx.contains("sem ventilacao"));
+            QFile::remove(csv);
+        }
     }
 
     /* --- o relogio do exame conta dias ---
@@ -3015,8 +3150,12 @@ static void runNavTest()
             navCheck("o CSV traz o REE medio", txt.contains("REE medio"));
             navCheck("o CSV traz os dois CV",
                      txt.contains("CV VO2") && txt.contains("CV VCO2"));
-            navCheck("o CSV traz a contagem de suspeitas",
-                     txt.contains("Amostras suspeitas na media"));
+            /* "descartadas" e nao "suspeitas": desde 18/08/2026 elas saem da
+             * media em vez de so serem contadas, e o rotulo tem de dizer isso.
+             * Um CSV que continuasse dizendo "suspeitas" faria pensar que o
+             * numero acima ainda as contem. */
+            navCheck("o CSV diz quantas foram descartadas",
+                     txt.contains("Amostras descartadas da media"));
             /* O valor, e nao so o rotulo: rotulo presente com numero errado e
              * pior que rotulo ausente. */
             navCheck("e o REE do arquivo e o da tela",

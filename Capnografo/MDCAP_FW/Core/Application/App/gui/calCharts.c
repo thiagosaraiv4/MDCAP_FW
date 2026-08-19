@@ -85,6 +85,7 @@ static lv_obj_t * lb_live;
 
 /* Marcas da janela historica, derivadas do bit gravado em cada amostra. */
 static uint8_t viewMark[64];
+static uint8_t viewBad[64];
 
 /* ---------------------------------------------------------------------------
  * Construcao
@@ -197,6 +198,12 @@ static const uint8_t * viewMarksGet(void)
     return viewBack ? viewMark : calorimeterTrendMarks();
 }
 
+/** O mesmo para os trechos invalidos. */
+static const uint8_t * viewBadGet(void)
+{
+    return viewBack ? viewBad : calorimeterTrendBad();
+}
+
 /** Quantas amostras o exame que estamos vendo ja tem. */
 static uint32_t viewTotal(void)
 {
@@ -240,6 +247,7 @@ static void fillFromFile(void)
         if(i < vazio) {
             vo2[i] = vco2[i] = rq[i] = ree[i] = fi[i] = LV_CHART_POINT_NONE;
             viewMark[i] = 0u;
+            viewBad[i]  = 0u;
             continue;
         }
         const examSample_t * s = &buf[i - vazio];
@@ -249,6 +257,7 @@ static void fillFromFile(void)
         ree[i]  = (int32_t)s->REE;
         fi[i]   = (int32_t)(s->FiO2 + 0.5f);
         viewMark[i] = (s->flags & EXAM_FLAG_MARKER) ? 1u : 0u;
+        viewBad[i]  = (s->flags & EXAM_FLAG_SUSPECT) ? 1u : 0u;
     }
 }
 
@@ -525,6 +534,7 @@ void calChartsInit(void)
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
     buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);
+    calorimeterAttachBadBandsFrom(gases.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(gases.chart, viewMarksGet);
     attachPan(gases.chart);
     makeScale(t0, 100, 400, false, NULL);
@@ -547,6 +557,7 @@ void calChartsInit(void)
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
+    calorimeterAttachBadBandsFrom(metab.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(metab.chart, viewMarksGet);
     attachPan(metab.chart);
     lv_chart_set_range(metab.chart, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
@@ -574,6 +585,7 @@ void calChartsInit(void)
      * ela e escalada, recortada e redesenhada pelo proprio grafico, e continua
      * no lugar certo se o eixo mudar. */
     buildBig(&fio2, t2, 20, 100, false, COL_ACCENT, COL_ALARM);
+    calorimeterAttachBadBandsFrom(fio2.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(fio2.chart, viewMarksGet);
     attachPan(fio2.chart);
     makeScale(t2, 20, 100, false, NULL);

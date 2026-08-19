@@ -43,8 +43,14 @@ typedef struct {
     float    REE;      /**< kcal/dia */
     float    cvVO2;    /**< coeficiente de variacao, % */
     float    cvVCO2;   /**< %       */
-    uint32_t samples;  /**< quantas amostras entraram */
-    uint32_t suspect;  /**< quantas tinham o sinalizador de sinal comprometido */
+    /** Quantas amostras VALIDAS entraram na media.
+     *
+     *  Desde 18/08/2026 isto e menor que o tamanho da janela quando ha trecho
+     *  invalido: as descartadas estao em `suspect`. Janela de 30 com 6
+     *  descartadas da samples=24 e suspect=6, e a soma e que fecha a janela. */
+    uint32_t samples;
+    /** Quantas foram DESCARTADAS por terem motivo de invalidez. */
+    uint32_t suspect;
 } examAverage_t;
 
 /** Carrega um exame para analise. @return false se nao der para ler. */

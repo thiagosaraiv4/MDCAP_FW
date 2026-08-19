@@ -230,6 +230,14 @@ static int32_t  trendEnergy[TREND_POINTS];
 static uint8_t  trendMark[TREND_POINTS];
 static uint16_t trendMarkSeen;
 
+/* Quais pontos da tendencia caem em trecho que NAO vale para media.
+ *
+ * Mesma cadencia e mesmo vetor-espelho do trendMark, pelo mesmo motivo: a
+ * invalidez e uma propriedade do INSTANTE, e o instante da tela tem de ser o
+ * mesmo do arquivo. Sem isto a curva desenharia uma aspiracao como se fosse
+ * metabolismo, e quem olhasse a tela veria um vale que o CSV descartou. */
+static uint8_t  trendBad[TREND_POINTS];
+
 /* Marcas da serie de ENERGIA, que tem eixo proprio.
  *
  * A energia nao rola: ela acumula do indice 0 para a frente e, ao encher,
@@ -818,6 +826,7 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
     lv_chart_set_range(ch, LV_CHART_AXIS_PRIMARY_Y, yMin, yMax);
     lv_chart_set_update_mode(ch, LV_CHART_UPDATE_MODE_SHIFT);
     calorimeterAttachMarkerBars(ch);
+    calorimeterAttachBadBands(ch);
     /* 5 e nao 4, para casar com a escala.
      *
      * O LVGL espaca as linhas em h*i/(hdiv-1) e o lv_scale espaca os tracos em
@@ -885,6 +894,7 @@ void calorimeterInit(void)
      * como "medi e deu zero", que e diferente de "ainda nao medi". */
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
     memset(trendMark, 0, sizeof(trendMark));
+    memset(trendBad, 0, sizeof(trendBad));
     trendMarkSeen = examFlowMarkerCount();
     calorimeterResetEnergy();
 
@@ -1462,6 +1472,7 @@ static void calorimeterResetTrends(void)
     lv_chart_set_all_value(chartBottom, srREE,  LV_CHART_POINT_NONE);
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
     memset(trendMark, 0, sizeof(trendMark));
+    memset(trendBad, 0, sizeof(trendBad));
     trendMarkSeen = examFlowMarkerCount();
 }
 
@@ -1625,6 +1636,9 @@ static void calorimeterTask(lv_timer_t * timer)
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendMark[i - 1] = trendMark[i];
         trendMark[TREND_POINTS - 1] = (mc != trendMarkSeen) ? 1u : 0u;
         trendMarkSeen = mc;
+
+        for(uint32_t i = 1; i < TREND_POINTS; i++) trendBad[i - 1] = trendBad[i];
+        trendBad[TREND_POINTS - 1] = examFlowWhyInvalid() ? 1u : 0u;
     }
 
     examFlowTick(CAL_TASK_MS);
@@ -1812,8 +1826,77 @@ static void markerBarsEvent(lv_event_t * e)
     }
 }
 
+/* ----- faixa dos trechos que nao valem -----
+ *
+ * NEUTRA, e nao vermelha nem ambar: as duas sao cores de alarme pela
+ * IEC 60601-1-8, e trecho invalido nao e alarme — e um pedaco da curva que o
+ * calculo ignorou. Uma lavagem cinza diz "isto aqui nao conta" sem competir com
+ * o anunciador.
+ *
+ * Desenha o TRECHO INTEIRO e nao ponto a ponto: o operador precisa ver a
+ * duracao da aspiracao, e vinte marquinhas soltas nao somam a ideia de periodo.
+ */
+static void badBandsEvent(lv_event_t * e)
+{
+    lv_obj_t * chart = (lv_obj_t *)lv_event_get_target(e);
+    lv_layer_t * layer = lv_event_get_layer(e);
+    if(!layer) return;
+
+    const uint8_t * (*fonte)(void) = (const uint8_t * (*)(void))lv_event_get_user_data(e);
+    const uint8_t * bad = fonte ? fonte() : trendBad;
+    if(!bad) return;
+
+    lv_area_t co;
+    lv_obj_get_content_coords(chart, &co);
+    int32_t w = lv_area_get_width(&co);
+    if(w <= 0) return;
+
+    lv_draw_rect_dsc_t dsc;
+    lv_draw_rect_dsc_init(&dsc);
+    dsc.bg_color = COL_TEXT_TER;
+    dsc.bg_opa   = LV_OPA_20;
+    dsc.border_width = 0;
+    dsc.radius = 0;
+
+    uint32_t i = 0;
+    while(i < TREND_POINTS) {
+        if(!bad[i]) { i++; continue; }
+
+        uint32_t ini = i;
+        while(i < TREND_POINTS && bad[i]) i++;
+
+        /* Meio passo para cada lado: a faixa cobre a vizinhanca dos pontos
+         * invalidos e nao so os centros deles, senao um trecho de um ponto so
+         * sairia como um risco de largura zero. */
+        int32_t passo = w / (int32_t)(TREND_POINTS - 1u);
+        int32_t x1 = co.x1 + (w * (int32_t)ini) / (int32_t)(TREND_POINTS - 1u) - passo / 2;
+        int32_t x2 = co.x1 + (w * (int32_t)(i - 1u)) / (int32_t)(TREND_POINTS - 1u) + passo / 2;
+        if(x1 < co.x1) x1 = co.x1;
+        if(x2 > co.x2) x2 = co.x2;
+
+        lv_area_t faixa = { x1, co.y1, x2, co.y2 };
+        lv_draw_rect(layer, &dsc, &faixa);
+    }
+}
+
+void calorimeterAttachBadBandsFrom(lv_obj_t * chart,
+                                   const uint8_t * (*fonte)(void))
+{
+    /* DRAW_MAIN_END e nao POST: a faixa fica ATRAS da curva. Por cima, ela
+     * lavaria justamente o dado que o operador quer inspecionar para entender
+     * o que aconteceu ali. */
+    lv_obj_add_event_cb(chart, badBandsEvent, LV_EVENT_DRAW_MAIN_END,
+                        (void *)fonte);
+}
+
 static const uint8_t * trendMarksGet(void)  { return trendMark; }
 static const uint8_t * energyMarksGet(void) { return energyMark; }
+static const uint8_t * trendBadGet(void)    { return trendBad; }
+
+void calorimeterAttachBadBands(lv_obj_t * chart)
+{
+    calorimeterAttachBadBandsFrom(chart, trendBadGet);
+}
 
 void calorimeterAttachMarkerBarsFrom(lv_obj_t * chart,
                                      const uint8_t * (*fonte)(void))
@@ -1835,6 +1918,11 @@ void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart)
 const uint8_t * calorimeterTrendMarks(void)
 {
     return trendMark;
+}
+
+const uint8_t * calorimeterTrendBad(void)
+{
+    return trendBad;
 }
 
 const int32_t * calorimeterTrendData(calTrendId_t id)

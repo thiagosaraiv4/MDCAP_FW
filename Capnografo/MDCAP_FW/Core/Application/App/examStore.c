@@ -396,6 +396,39 @@ static bool readNote(uint32_t id, const examHeader_t * h, uint16_t i, examNote_t
     return true;
 }
 
+/**
+ * Motivo da invalidez em texto, para a coluna do CSV.
+ *
+ * Em PORTUGUES FIXO, como todo o resto do arquivo: CSV e formato, nao tela, e
+ * um esquema que muda com o idioma do aparelho quebra a planilha de quem abre
+ * dois exames do mesmo servico.
+ *
+ * Concatena quando ha mais de um: uma desconexao durante FiO2 alta e as duas
+ * coisas, e escolher uma esconderia a outra de quem for auditar o exame.
+ */
+static void whyText(char * buf, size_t n, uint16_t why)
+{
+    buf[0] = 0;
+    if(why == 0u) return;
+
+    struct { uint16_t bit; const char * txt; } tab[] = {
+        { EXAM_WHY_SENSOR,      "sensor" },
+        { EXAM_WHY_NO_FLOW,     "sem ventilacao" },
+        { EXAM_WHY_FIO2_HIGH,   "FiO2 alta" },
+        { EXAM_WHY_IMPLAUSIBLE, "valor implausivel" },
+        { EXAM_WHY_CALIB,       "calibracao vencida" },
+    };
+
+    size_t used = 0;
+    for(uint32_t i = 0; i < sizeof(tab) / sizeof(tab[0]); i++) {
+        if(!(why & tab[i].bit)) continue;
+        int w = snprintf(buf + used, n - used, "%s%s",
+                         used ? " + " : "", tab[i].txt);
+        if(w <= 0 || (size_t)w >= n - used) break;
+        used += (size_t)w;
+    }
+}
+
 static bool emit(const char * s)
 {
     return be->exportWrite(s, (uint32_t)strlen(s));
@@ -477,7 +510,10 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         /* Amostra suspeita e a gravada com o sinal comprometido. Uma que seja
          * no intervalo ja muda a leitura do resultado, entao o numero vai para
          * o arquivo mesmo quando e zero. */
-        snprintf(line, sizeof(line), "Amostras suspeitas na media;%u\r\n",
+        /* "Descartadas" e nao "suspeitas": desde 18/08/2026 elas NAO entram na
+         * media, e chamar de suspeita o que foi excluido faria pensar que o
+         * numero acima ainda as contem. */
+        snprintf(line, sizeof(line), "Amostras descartadas da media;%u\r\n",
                  (unsigned)sum->suspect);                                        emit(line);
     }
 
@@ -545,7 +581,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
      * ser aberto. CRLF pelo mesmo motivo. */
     emit("Tempo (s);REE (kcal/dia);RQ;VO2 (mL/min);VCO2 (mL/min);"
          "FiO2 (%);FeO2 (%);FeCO2 (%);VT (mL);VE (L/min);FR (irpm);"
-         "Estavel;Marcador;Nota\r\n");
+         "Estavel;Marcador;Nota;Motivo\r\n");
 
     /* Segundo cursor de notas, independente do da lista de eventos acima: as
      * duas passadas percorrem o mesmo bloco e nao podem compartilhar posicao. */
@@ -561,6 +597,9 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
 
         /* Mesmo cuidado da lista acima: avancar o cursor antes do snprintf
          * sobrescreveria o texto apontado por notaRow. */
+        char motivo[64];
+        whyText(motivo, sizeof(motivo), s.invalidWhy);
+
         const char * notaRow = "";
         bool consumirRow = (s.flags & EXAM_FLAG_MARKER) && temNotaRow
                         && ntrow.t_s == s.t_s;
@@ -576,12 +615,12 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         fmtBR(f[7], sizeof(f[7]), s.VE,    1);
 
         snprintf(line, sizeof(line),
-                 "%u;%s;%s;%s;%s;%s;%s;%s;%u;%s;%u;%s;%s;%s\r\n",
+                 "%u;%s;%s;%s;%s;%s;%s;%s;%u;%s;%u;%s;%s;%s;%s\r\n",
                  (unsigned)s.t_s, f[0], f[1], f[2], f[3], f[4], f[5], f[6],
                  (unsigned)s.VT, f[7], (unsigned)s.FR,
                  (s.flags & EXAM_FLAG_STEADY) ? "sim" : "nao",
                  (s.flags & EXAM_FLAG_MARKER) ? "sim" : "",
-                 notaRow);
+                 notaRow, motivo);
         emit(line);
 
         if(consumirRow) {

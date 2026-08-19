@@ -94,7 +94,29 @@ extern "C" {
 /** Bits de examSample_t.flags. */
 #define EXAM_FLAG_STEADY   (1u << 0)  /**< CV abaixo do limiar: medida confiavel. */
 #define EXAM_FLAG_MARKER   (1u << 1)  /**< Marcador de evento inserido pelo operador. */
-#define EXAM_FLAG_SUSPECT  (1u << 2)  /**< Sinal comprometido no instante da amostra. */
+/** A amostra NAO vale para media. Resumo de `invalidWhy`, que diz o porque. */
+#define EXAM_FLAG_SUSPECT  (1u << 2)
+
+/**
+ * POR QUE a amostra nao vale — bits de examSample_t.invalidWhy.
+ *
+ * O sinalizador de suspeita existia sozinho, e um bit sem motivo nao serve para
+ * o que o modo continuo precisa: numa internacao de dias havera aspiracao,
+ * transporte, nebulizacao e troca de circuito, e o total de 24 h sai errado se
+ * esses trechos entrarem. Para descontar e preciso saber o que descontar, e
+ * para o relatorio defender o numero e preciso dizer o que ficou de fora.
+ *
+ * SO ENTRA AQUI O QUE O APARELHO CONSEGUE DETECTAR SOZINHO. Nebulizacao e
+ * mudanca de decubito nao produzem assinatura propria nos gases; para esses o
+ * caminho e o marcador de evento com nota, que o operador insere. Inventar
+ * deteccao que o hardware nao sustenta seria pior que nao ter: o arquivo
+ * afirmaria uma causa que ninguem mediu.
+ */
+#define EXAM_WHY_IMPLAUSIBLE (1u << 0)  /**< Valor fora da faixa fisiologica possivel. */
+#define EXAM_WHY_SENSOR      (1u << 1)  /**< Sensor mudo ou em falha no instante. */
+#define EXAM_WHY_FIO2_HIGH   (1u << 2)  /**< FiO2 acima do limite de confiabilidade. */
+#define EXAM_WHY_CALIB       (1u << 3)  /**< Calibracao vencida no instante. */
+#define EXAM_WHY_NO_FLOW     (1u << 4)  /**< Sem ventilacao: desconexao, aspiracao. */
 
 /**
  * Uma amostra. Tamanho fixo, sem ponteiro e sem padding implicito, para que o
@@ -115,7 +137,12 @@ typedef struct
     uint16_t VT;       /**< mL */
     uint16_t FR;       /**< irpm */
     uint16_t flags;    /**< EXAM_FLAG_* */
-    uint16_t reserved; /**< Fecha o registro em 44 bytes, multiplo de 4. */
+    /** Bits EXAM_WHY_*, ou 0 quando a amostra vale.
+     *
+     *  Ocupa o antigo `reserved`, que sempre foi gravado zerado — exame gravado
+     *  antes desta versao le 0, que e "sem motivo declarado", e continua certo.
+     *  Por isso o formato NAO precisou mudar de numero outra vez. */
+    uint16_t invalidWhy;
 } examSample_t;
 
 /** Cabecalho do exame. Gravado uma vez, no inicio do arquivo. */

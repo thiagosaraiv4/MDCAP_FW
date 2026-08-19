@@ -86,6 +86,11 @@ void calorimeterAttachMarkerBars(lv_obj_t * chart);
 void calorimeterAttachMarkerBarsFrom(lv_obj_t * chart,
                                      const uint8_t * (*fonte)(void));
 
+/** Lavagem neutra sobre os trechos que nao entram na media. */
+void calorimeterAttachBadBands(lv_obj_t * chart);
+void calorimeterAttachBadBandsFrom(lv_obj_t * chart,
+                                   const uint8_t * (*fonte)(void));
+
 /** O mesmo, para o grafico de ENERGIA acumulada.
  *
  *  Existe separado porque a energia nao rola: ela acumula do inicio e
@@ -95,6 +100,9 @@ void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart);
 
 /** Os TREND_POINTS pontos, 1 onde ha marcador. Indice 0 = o mais antigo. */
 const uint8_t * calorimeterTrendMarks(void);
+
+/** Idem, 1 onde a amostra daquele instante nao valia para media. */
+const uint8_t * calorimeterTrendBad(void);
 
 /**
  * Indice do ponto MAIS ANTIGO dentro do array devolvido acima.

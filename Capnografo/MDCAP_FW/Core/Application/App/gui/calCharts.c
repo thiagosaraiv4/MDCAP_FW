@@ -87,6 +87,30 @@ static lv_obj_t * lb_live;
 static uint8_t viewMark[64];
 static uint8_t viewBad[64];
 
+/* ----- niveis de afastamento -----
+ *
+ * A janela era sempre 60 amostras — dez minutos a 10 s. Numa internacao de
+ * quatro dias isso e 0,17 % do exame: para ver a forma dos dias era preciso
+ * arrastar cem vezes.
+ *
+ * Os niveis sao em MINUTOS e nao em amostras, porque o que o operador pensa e
+ * "quero ver as ultimas seis horas", nao "quero ver 2160 amostras" — e porque
+ * o intervalo de amostragem e configuravel, entao um numero de amostras
+ * significaria duracoes diferentes conforme o ajuste.
+ *
+ * O ultimo nivel e o exame inteiro, seja ele de meia hora ou de uma semana.
+ */
+static const uint16_t spanMin[] = { 10u, 60u, 360u, 1440u };
+#define SPAN_LEVELS (sizeof(spanMin) / sizeof(spanMin[0]))
+static uint8_t viewSpanIdx;      /**< indice em spanMin, ou SPAN_LEVELS = tudo */
+static lv_obj_t * bt_span;
+static lv_obj_t * lb_span;
+
+/* O botao de afastamento precisa mexer nos tres, e e definido antes deles. */
+static void refreshLive(void);
+static void mirrorTick(lv_timer_t * t);
+static void attachPan(lv_obj_t * chart);
+
 /* ---------------------------------------------------------------------------
  * Construcao
  * ------------------------------------------------------------------------- */
@@ -192,16 +216,30 @@ static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t i
     for(uint32_t i = 0; i < n; i++) out[i] = src[(start + i) % n];
 }
 
+/**
+ * Se a tela esta lendo do ARQUIVO em vez de espelhar o buffer ao vivo.
+ *
+ * UMA funcao, e nao a condicao repetida: ela decide o preenchimento das curvas
+ * E a origem das marcas, e as duas TEM de concordar. Enquanto eram duas
+ * condicoes escritas separadamente, a janela larga no agora desenhava a curva
+ * do arquivo com as marcas do buffer ao vivo — barras e faixas em cima de dado
+ * que nao era aquele.
+ */
+static bool usingFile(void)
+{
+    return viewBack > 0u || viewSpanIdx > 0u;
+}
+
 /** De onde saem as marcas: do buffer ao vivo, ou do trecho lido do arquivo. */
 static const uint8_t * viewMarksGet(void)
 {
-    return viewBack ? viewMark : calorimeterTrendMarks();
+    return usingFile() ? viewMark : calorimeterTrendMarks();
 }
 
 /** O mesmo para os trechos invalidos. */
 static const uint8_t * viewBadGet(void)
 {
-    return viewBack ? viewBad : calorimeterTrendBad();
+    return usingFile() ? viewBad : calorimeterTrendBad();
 }
 
 /** Quantas amostras o exame que estamos vendo ja tem. */
@@ -210,13 +248,43 @@ static uint32_t viewTotal(void)
     return viewExamId ? examStoreSampleCount(viewExamId) : 0u;
 }
 
+/** Quantas amostras a janela corrente cobre. */
+static uint32_t viewSpanSamples(void)
+{
+    uint32_t pts   = calorimeterTrendPoints();
+    uint32_t total = viewTotal();
+
+    if(viewSpanIdx >= SPAN_LEVELS) {             /* "tudo" */
+        return (total > pts) ? total : pts;
+    }
+
+    uint32_t seg = (uint32_t)spanMin[viewSpanIdx] * 60u;
+    uint32_t ivl = examFlowSampleIntervalMs() / 1000u;
+    if(ivl == 0u) ivl = 10u;
+
+    uint32_t n = seg / ivl;
+    return (n > pts) ? n : pts;   /* nunca menos de um ponto por amostra */
+}
+
 /**
  * Preenche os tres graficos de janela com um trecho lido do ARQUIVO.
  *
- * A energia fica de fora de proposito: ela nao e uma grandeza gravada por
- * amostra, e sim o acumulado do exame desde o inicio, e o tile dela ja mostra a
- * internacao INTEIRA por decimacao. Arrastar "para tras" num grafico que ja
- * cobre tudo nao significaria nada.
+ * CADA PONTO E UM GRUPO. Enquanto a janela cabe em 60 amostras, o grupo tem
+ * uma so e o ponto e o instante — igual ao modo ao vivo, e igual ao que o
+ * arquivo guarda. Passando disso, o ponto vira a MEDIA do grupo.
+ *
+ * Media e nao amostragem: pegar uma amostra a cada N esconde justamente o que
+ * se quer ver quando se afasta a lente. Numa janela de quatro dias, cada ponto
+ * vale ~576 amostras, e uma desconexao de vinte minutos cabe INTEIRA entre duas
+ * amostras escolhidas — sumiria da tela enquanto o CSV a registra.
+ *
+ * As invalidas NAO entram na media, pela mesma razao do resultado: uma aspiracao
+ * dentro do grupo puxaria o ponto. Mas o grupo continua MARCADO como tendo
+ * trecho invalido, para a faixa cinza aparecer — o operador precisa saber que
+ * ali dentro houve interrupcao, mesmo que a media dos minutos bons esteja certa.
+ *
+ * A energia fica de fora: ela nao e grandeza gravada por amostra e sim o
+ * acumulado desde o inicio, e o tile dela ja mostra a internacao inteira.
  */
 static void fillFromFile(void)
 {
@@ -225,13 +293,13 @@ static void fillFromFile(void)
     if(pts > (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0])))
         pts = (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0]));
 
-    /* Onde a janela termina, contando de tras para a frente. */
-    uint32_t fim   = (viewBack < total) ? (total - viewBack) : 0u;
-    uint32_t first = (fim > pts) ? (fim - pts) : 0u;
-    uint32_t want  = fim - first;
+    uint32_t span = viewSpanSamples();
+    uint32_t fim  = (viewBack < total) ? (total - viewBack) : 0u;
+    uint32_t ini  = (fim > span) ? (fim - span) : 0u;
+    uint32_t n    = fim - ini;
 
-    examSample_t buf[64];
-    uint32_t got = want ? examStoreReadSamples(viewExamId, first, want, buf) : 0u;
+    uint32_t grupo = (n + pts - 1u) / pts;
+    if(grupo == 0u) grupo = 1u;
 
     int32_t * vo2  = lv_chart_get_y_array(gases.chart, gases.s1);
     int32_t * vco2 = lv_chart_get_y_array(gases.chart, gases.s2);
@@ -239,26 +307,112 @@ static void fillFromFile(void)
     int32_t * ree  = lv_chart_get_y_array(metab.chart, metab.s2);
     int32_t * fi   = lv_chart_get_y_array(fio2.chart,  fio2.s1);
 
-    /* Alinha a DIREITA: a amostra mais nova da janela encosta na borda direita,
-     * como no modo ao vivo. Enchendo da esquerda, uma janela incompleta (comeco
-     * do exame) desenharia a curva no lugar errado do eixo. */
-    uint32_t vazio = pts - got;
+    /* Acumuladores por ponto. */
+    static double aV[64], aC[64], aR[64], aE[64], aF[64];
+    static uint32_t aN[64];
     for(uint32_t i = 0; i < pts; i++) {
-        if(i < vazio) {
+        aV[i] = aC[i] = aR[i] = aE[i] = aF[i] = 0.0;
+        aN[i] = 0u;
+        viewMark[i] = 0u;
+        viewBad[i]  = 0u;
+    }
+
+    /* Quantos pontos a janela realmente ocupa. Janela incompleta (comeco do
+     * exame) alinha a DIREITA, como no modo ao vivo: enchendo da esquerda, a
+     * curva sairia no lugar errado do eixo do tempo. */
+    uint32_t usados = (n + grupo - 1u) / grupo;
+    uint32_t vazio  = pts - usados;
+
+    /* Le em blocos e distribui. Um bloco por vez, e nao a janela inteira: aos
+     * quatro dias sao 34.560 amostras, que nao cabem em pilha nenhuma. */
+    examSample_t buf[64];
+    uint32_t lido = 0;
+    while(lido < n) {
+        uint32_t quer = n - lido;
+        if(quer > (uint32_t)(sizeof(buf) / sizeof(buf[0])))
+            quer = (uint32_t)(sizeof(buf) / sizeof(buf[0]));
+
+        uint32_t got = examStoreReadSamples(viewExamId, ini + lido, quer, buf);
+        if(got == 0u) break;
+
+        for(uint32_t k = 0; k < got; k++) {
+            uint32_t p = vazio + (lido + k) / grupo;
+            if(p >= pts) continue;
+            const examSample_t * s = &buf[k];
+
+            if(s->flags & EXAM_FLAG_MARKER)  viewMark[p] = 1u;
+            if(s->flags & EXAM_FLAG_SUSPECT) { viewBad[p] = 1u; continue; }
+
+            aV[p] += s->VO2;  aC[p] += s->VCO2;
+            aR[p] += s->RQ;   aE[p] += s->REE;
+            aF[p] += s->FiO2;
+            aN[p]++;
+        }
+        lido += got;
+    }
+
+    for(uint32_t i = 0; i < pts; i++) {
+        if(aN[i] == 0u) {
+            /* Sem amostra valida no grupo: NAO desenha ponto. Media de nada e
+             * zero, e um zero no grafico de VO2 e uma afirmacao clinica falsa —
+             * buraco diz "aqui nao ha medida", que e a verdade. */
             vo2[i] = vco2[i] = rq[i] = ree[i] = fi[i] = LV_CHART_POINT_NONE;
-            viewMark[i] = 0u;
-            viewBad[i]  = 0u;
             continue;
         }
-        const examSample_t * s = &buf[i - vazio];
-        vo2[i]  = (int32_t)s->VO2;
-        vco2[i] = (int32_t)s->VCO2;
-        rq[i]   = (int32_t)(s->RQ * 100.0f);
-        ree[i]  = (int32_t)s->REE;
-        fi[i]   = (int32_t)(s->FiO2 + 0.5f);
-        viewMark[i] = (s->flags & EXAM_FLAG_MARKER) ? 1u : 0u;
-        viewBad[i]  = (s->flags & EXAM_FLAG_SUSPECT) ? 1u : 0u;
+        double d = (double)aN[i];
+        vo2[i]  = (int32_t)(aV[i] / d);
+        vco2[i] = (int32_t)(aC[i] / d);
+        rq[i]   = (int32_t)((aR[i] / d) * 100.0);
+        ree[i]  = (int32_t)(aE[i] / d);
+        fi[i]   = (int32_t)((aF[i] / d) + 0.5);
     }
+}
+
+/**
+ * Quanto tempo a janela cobre — no botao E nas legendas dos tiles.
+ *
+ * Os tres saem da MESMA conta de propósito. As legendas eram calculadas por
+ * fora, a partir de "60 pontos vezes o intervalo", e isso valia enquanto a
+ * janela era sempre 60 amostras. Com o afastamento, elas passariam a dizer
+ * "10 min" com o botao dizendo "tudo" — duas afirmacoes contraditorias sobre o
+ * mesmo eixo, na mesma tela.
+ */
+static void refreshSpan(void)
+{
+    char txt[16];
+
+    if(viewSpanIdx >= SPAN_LEVELS) {
+        lv_snprintf(txt, sizeof(txt), "%s", TXT(STR_SPAN_ALL));
+    }
+    else {
+        uint16_t m = spanMin[viewSpanIdx];
+        if(m < 60u) lv_snprintf(txt, sizeof(txt), "%u %s", (unsigned)m,
+                                TXT(STR_MIN_SHORT));
+        else        lv_snprintf(txt, sizeof(txt), "%u h", (unsigned)(m / 60u));
+    }
+
+    lv_label_set_text(lb_span, txt);
+    if(lb_window)     lv_label_set_text(lb_window, txt);
+    if(lb_fio2Window) lv_label_set_text(lb_fio2Window, txt);
+}
+
+static void spanEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+
+    /* Cicla e volta ao comeco. Um botao so, e nao mais/menos: sao cinco niveis
+     * e o operador quase sempre quer o proximo, nao um ponto arbitrario da
+     * escala. E ele DIZ o nivel em que esta, entao nao vira botao cego. */
+    viewSpanIdx = (uint8_t)((viewSpanIdx + 1u) % (SPAN_LEVELS + 1u));
+
+    /* Afastar a lente com a janela no passado embaralharia a referencia: o
+     * ponto que o operador estava olhando sai do lugar porque a escala mudou
+     * debaixo dele. Voltar ao agora deixa claro qual e o novo enquadramento. */
+    viewBack = 0u;
+
+    refreshSpan();
+    refreshLive();
+    mirrorTick(NULL);
 }
 
 /** Rotulo do botao: quanto tempo atras a janela esta. */
@@ -283,10 +437,12 @@ static void mirrorTick(lv_timer_t * t)
 {
     LV_UNUSED(t);
 
-    /* Parado no passado: nao espelha o buffer ao vivo por cima do que se esta
-     * olhando. Sem esta saida, a tela puxaria o operador de volta ao agora meio
-     * segundo depois de ele arrastar. */
-    if(viewBack > 0u) {
+    /* Do arquivo quando se esta no passado OU afastado — ver usingFile().
+     *
+     * O buffer ao vivo tem 60 amostras e so serve para a janela de 60 amostras.
+     * Afastado, mesmo no agora, o que se quer sao horas, e horas so existem no
+     * arquivo. */
+    if(usingFile()) {
         fillFromFile();
         lv_chart_refresh(gases.chart);
         lv_chart_refresh(metab.chart);
@@ -374,16 +530,19 @@ static void tileEvent(lv_event_t * e)
  */
 static void panBy(int32_t dx, int32_t w)
 {
-    uint32_t pts = calorimeterTrendPoints();
-    if(w <= 0 || pts < 2u) return;
+    uint32_t span = viewSpanSamples();
+    if(w <= 0 || span < 2u) return;
 
-    int32_t nova = (int32_t)dragStartBack + (dx * (int32_t)(pts - 1u)) / w;
+    /* O passo segue o AFASTAMENTO e nao os 60 pontos: numa janela de 24 h,
+     * atravessar a tela com o dedo tem de andar 24 h. Com a conta fixa nos 60,
+     * o dedo andaria dez minutos e a curva mal se mexeria. */
+    int32_t nova = (int32_t)dragStartBack + (dx * (int32_t)(span - 1u)) / w;
     if(nova < 0) nova = 0;
 
     /* Nao passa do comeco do exame: a janela para quando a amostra zero encosta
      * na borda esquerda. Deixar rolar alem mostraria tela vazia e faria pensar
      * que o exame acabou ali. */
-    int32_t teto = (int32_t)viewTotal() - (int32_t)pts;
+    int32_t teto = (int32_t)viewTotal() - (int32_t)span;
     if(teto < 0) teto = 0;
     if(nova > teto) nova = teto;
 
@@ -498,6 +657,21 @@ void calChartsInit(void)
     lv_obj_center(lb_live);
     lv_obj_add_event_cb(bt_live, liveEvent, LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(bt_live, LV_OBJ_FLAG_HIDDEN);
+
+    /* Afastamento. Sempre visivel, ao contrario do "ao vivo": ele nao e um
+     * aviso de estado excepcional, e o enquadramento corrente — e o operador
+     * precisa poder mudar de escala sem antes descobrir que da para mudar. */
+    bt_span = lv_button_create(wd_calChartsPage);
+    lv_obj_set_size(bt_span, 110, 32);
+    lv_obj_align(bt_span, LV_ALIGN_TOP_RIGHT, -282, 4);
+    lv_obj_set_style_radius(bt_span, 6, 0);
+    lv_obj_set_style_bg_color(bt_span, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_span, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_span, 1, 0);
+    lb_span = lv_label_create(bt_span);
+    lv_obj_set_style_text_font(lb_span, &lv_font_tt_20, 0);
+    lv_obj_center(lb_span);
+    lv_obj_add_event_cb(bt_span, spanEvent, LV_EVENT_CLICKED, NULL);
 
     /* ----- tileview ----- */
     tileview = lv_tileview_create(wd_calChartsPage);
@@ -670,22 +844,14 @@ void calChartsTranslateWidgets(void)
     tileTitle[CAL_CHART_FIO2]   = "FiO2";
     tileTitle[CAL_CHART_ENERGY] = tEnergy;
 
-    /* Mesma janela da tela de monitoracao: pontos vezes o passo do exame.
-     *
-     * Os DOIS rotulos saem da mesma conta, de proposito: sao o mesmo eixo em
-     * tiles diferentes, e a versao anterior deixou um calculado e outro escrito
-     * a mao — que foi como o de FiO2 passou a mentir. */
-    char janela[24];
-    lv_snprintf(janela, sizeof(janela), "%u %s",
-                (unsigned)((calorimeterTrendPoints() *
-                            examFlowSampleIntervalMs()) / 60000u),
-                TXT(STR_MIN_SHORT));
-    lv_label_set_text(lb_window, janela);
-    lv_label_set_text(lb_fio2Window, janela);
+    /* As legendas de janela dos tiles saem de refreshSpan(), junto com o botao:
+     * a conta de "60 pontos vezes o intervalo" que vivia aqui deixou de valer
+     * quando a janela passou a ser afastavel. */
 
     lv_label_set_text_fmt(lb_fio2Limit, "60%% - %s", TXT(STR_FIO2_LIMIT));
     lv_label_set_text(lb_energyLeg, "kcal");   /* unidade, igual em todo idioma */
     lv_label_set_text(lb_kcalDayLeg, TXT(STR_KCAL_DAY));   /* "dia" traduz */
+    refreshSpan();   /* o nivel "tudo" traduz */
     refreshDots();   /* o titulo depende de qual grafico esta visivel */
 }
 
@@ -700,11 +866,33 @@ void calChartsPanForTest(int32_t dxPixels)
 
 lv_obj_t * calChartsLiveButton(void) { return bt_live; }
 lv_obj_t * calChartsGasesChart(void) { return gases.chart; }
+lv_obj_t * calChartsSpanButton(void) { return bt_span; }
+
+uint16_t calChartsSpanMinutes(void)
+{
+    return (viewSpanIdx >= SPAN_LEVELS) ? 0u : spanMin[viewSpanIdx];
+}
+
+const uint8_t * calChartsViewBadForTest(void) { return viewBadGet(); }
 
 void calChartsSetSource(uint32_t examId)
 {
     viewExamId = examId;
     viewBack   = 0u;   /* abre sempre no fim, que e o dado mais recente */
+
+    /* O enquadramento inicial depende de o exame estar CORRENDO ou nao.
+     *
+     * Em gravacao a pergunta e "o que esta acontecendo": o detalhe de dez
+     * minutos. Num exame encerrado a pergunta e "o que aconteceu": a internacao
+     * inteira. Abrir um exame de quatro dias mostrando os ultimos dez minutos
+     * dele — que sao o momento em que o aparelho foi desligado — nao responde
+     * nada.
+     *
+     * Zero significa "o exame em gravacao" (ver o header), e nao "exame
+     * nenhum": tratar zero como encerrado abria a tela ao vivo em "tudo" e
+     * desligava o espelho do buffer, deixando os graficos parados. */
+    bool encerrado = (examId != 0u && examId != examStoreRecordingId());
+    viewSpanIdx = encerrado ? (uint8_t)SPAN_LEVELS : 0u;
 }
 
 void loadCalChartsScreen(calChartTile_t tile)
@@ -723,6 +911,7 @@ void loadCalChartsScreen(calChartTile_t tile)
     mirrorTick(NULL);          /* ja abre com o historico, nao em branco */
     lv_timer_resume(mirrorTimer);
     refreshDots();
+    refreshSpan();
     refreshLive();
 
     guiEnter(loadCalChartsGases);

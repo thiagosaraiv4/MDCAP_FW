@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **471/471**, código 0 |
-| `MDCAP_SHOTS` | **31/31** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 31/31 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **486/486**, código 0 |
+| `MDCAP_SHOTS` | **32/32** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 32/32 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -399,6 +399,66 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Passo 5, feito: a janela de dias
+
+A janela era sempre 60 amostras — dez minutos a 10 s. Numa internação de quatro
+dias isso é **0,17 % do exame**: para ver a forma dos dias era preciso arrastar
+cem vezes.
+
+Cinco níveis de afastamento, num botão que **cicla e diz onde está**: 10 min,
+1 h, 6 h, 24 h, e o exame inteiro. Um botão só e não mais/menos, porque são cinco
+níveis e quase sempre se quer o próximo, não um ponto arbitrário da escala.
+
+Os níveis são em **minutos e não em amostras**, porque é o que o operador pensa —
+"quero ver as últimas seis horas", não "quero ver 2160 amostras" — e porque o
+intervalo de amostragem é configurável, então um número de amostras significaria
+durações diferentes conforme o ajuste.
+
+**Cada ponto vira a média de um grupo, e média não é amostragem.** Pegar uma
+amostra a cada N esconde justamente o que se quer ver ao afastar a lente: numa
+janela de quatro dias cada ponto vale ~576 amostras, e uma desconexão de vinte
+minutos cabe **inteira** entre duas amostras escolhidas — sumiria da tela
+enquanto o CSV a registra.
+
+Enquanto a janela cabe em 60 amostras, o grupo tem uma só e o ponto continua
+sendo o **instante** — igual ao modo ao vivo e igual ao que o arquivo guarda. A
+agregação só entra quando não há como um ponto ser uma amostra.
+
+**As inválidas não entram na média do grupo, mas o grupo fica marcado.** A média
+dos minutos bons está certa, e a faixa cinza continua dizendo que ali dentro
+houve interrupção — as duas coisas são necessárias. E grupo **sem nenhuma**
+amostra válida não desenha ponto: média de nada é zero, e um zero no gráfico de
+VO2 é uma afirmação clínica falsa; buraco diz "aqui não há medida", que é a
+verdade.
+
+**O enquadramento inicial depende de o exame estar correndo.** Em gravação a
+pergunta é "o que está acontecendo" — o detalhe de dez minutos. Num exame
+encerrado a pergunta é "o que aconteceu" — a internação inteira. Abrir um exame
+de quatro dias mostrando os últimos dez minutos dele, que são o momento em que o
+aparelho foi desligado, não responde nada.
+
+#### Dois defeitos que os casos acharam
+
+**1. `calChartsSetSource(0)` abria em "tudo" e parava os gráficos.** Zero
+significa "o exame em gravação", não "exame nenhum"; tratá-lo como encerrado
+desligava o espelho do buffer ao vivo. Pegou nos casos antigos do espelho, que
+falharam.
+
+**2. Com a janela larga no agora, as marcas vinham do buffer ao vivo** enquanto a
+curva vinha do arquivo — barras e faixas em cima de dado que não era aquele. A
+condição que escolhe a fonte estava escrita **duas vezes**, e só uma delas
+aprendeu sobre o afastamento. Virou uma função só, `usingFile()`.
+
+> E uma incoerência que a captura expôs: a legenda do tile continuava dizendo
+> "10 min" com o botão dizendo "tudo" — duas afirmações contraditórias sobre o
+> mesmo eixo, na mesma tela. A legenda era calculada por fora, a partir de "60
+> pontos vezes o intervalo", conta que deixou de valer. Os três rótulos saem da
+> mesma função agora.
+
+Verificado: **486/486** e código 0; **32/32** telas em pt, en e es, com a captura
+`32-exame-inteiro`, onde se vê a lacuna da desconexão e os dois marcadores
+sobrevivendo à agregação; `check-arm.sh` sem erros.
+
 ### Passo 4, feito: períodos inválidos saem da média
 
 O defeito era de conta, não de tela: amostras com sinal comprometido eram
@@ -595,7 +655,7 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
 |---|---|
 | **Arquivo** | ✅ resolvido — ver abaixo |
 | **Calibração** | ✅ mecanismo resolvido (passo 2); falta o **número** da validade, que é do fornecedor do sensor |
-| **Tendência** | ✅ resolvido — arrasto lê do arquivo, ver passo 3 |
+| **Tendência** | ✅ resolvido — arrasto (passo 3) e afastamento até o exame inteiro (passo 5) |
 | **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
 | **Leitura** | parcial: `examStoreReadSamples` lê em bloco; quem varre amostra a amostra (melhor janela, exportação) ainda paga uma abertura por amostra |
 | **Períodos inválidos** | ✅ resolvido (passo 4) para o que o aparelho detecta; o resto fica com o marcador do operador |

@@ -353,6 +353,36 @@ static void loadInvalidBandDemo(void)
     loadCalChartsScreen(CAL_CHART_GASES);
 }
 
+/* O exame INTEIRO numa tela so, com um trecho desconectado no meio.
+ *
+ * As outras capturas mostram sempre a janela de dez minutos. Esta mostra o que
+ * o afastamento serve para responder — "o que aconteceu nestas horas" —, com
+ * cada ponto valendo um grupo de amostras e a faixa cinza sobrevivendo a
+ * agregacao. Se a media do grupo engolisse a desconexao, seria aqui que
+ * apareceria. */
+static void loadSpanAllDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+
+    float veSalvo = mdcap.sensorData.VE;
+    /* 600 amostras a 10 s = 1 h 40 min, com 40 delas desconectadas. */
+    for(int i = 0; i < 600; i++) {
+        mdcap.sensorData.VE = (i >= 260 && i < 300) ? 0.2f : veSalvo;
+        if(i == 90 || i == 430) examFlowMarker();
+        examFlowTick(10000);
+    }
+    mdcap.sensorData.VE = veSalvo;
+    uint32_t id = examFlowFinish();
+
+    calChartsSetSource(id);          /* encerrado: abre no exame inteiro */
+    loadCalChartsScreen(CAL_CHART_GASES);
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -398,6 +428,7 @@ static const struct {
     {"29-marcador-na-energia",     loadMarkerEnergyDemo, false},
     {"30-grafico-no-passado",      loadPanPastDemo, false},
     {"31-trecho-invalido",         loadInvalidBandDemo, false},
+    {"32-exame-inteiro",           loadSpanAllDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1971,6 +2002,101 @@ static void runNavTest()
                  calChartsViewBack() == 0u);
 
         examFlowFinish();
+        calChartsSetSource(0);
+    }
+
+    /* --- janela de dias: afastar a lente ---
+     *
+     * A janela era sempre 60 amostras — dez minutos a 10 s, que numa internacao
+     * de quatro dias e 0,17 % do exame. Afastando, cada ponto passa a ser a
+     * MEDIA de um grupo.
+     *
+     * O caso que importa e o do grupo com trecho invalido: media e nao
+     * amostragem, e invalida nao entra na media mas MARCA o grupo. Um caso que
+     * so contasse pontos passaria verde com a media puxada pela desconexao.
+     */
+    examFlowEnterMonitoring();
+    navCheck("gravacao para o teste de afastamento", examFlowStartRecording());
+    {
+        uint32_t id = examStoreRecordingId();
+        float veSalvo = mdcap.sensorData.VE;
+
+        /* 200 amostras a 10 s = 33 min: mais que a janela de 10 min e menos
+         * que a de 1 h, para os dois niveis terem o que mostrar. */
+        for(int i = 0; i < 200; i++) examFlowTick(10000);
+
+        calChartsSetSource(id);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        navCheck("exame em gravacao abre no detalhe",
+                 calChartsSpanMinutes() == 10u);
+
+        lv_obj_t * ch = calChartsGasesChart();
+        const int32_t * y = lv_chart_get_y_array(ch,
+                                lv_chart_get_series_next(ch, NULL));
+
+        /* No detalhe, cada ponto e UMA amostra: o ultimo ponto e a ultima
+         * amostra do arquivo, sem media nenhuma pelo meio. */
+        {
+            examSample_t s;
+            navCheck("le a ultima amostra",
+                     examStoreReadSample(id, examStoreSampleCount(id) - 1u, &s));
+            navCheck("no detalhe o ponto e o instante",
+                     y[calorimeterTrendPoints() - 1u] == (int32_t)s.VO2);
+        }
+
+        /* Afasta um nivel. */
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("um toque afasta para uma hora",
+                 calChartsSpanMinutes() == 60u);
+        navCheck("afastar volta ao agora", calChartsViewBack() == 0u);
+
+        /* Cicla ate o fim e volta ao comeco: cinco niveis. */
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("depois seis horas", calChartsSpanMinutes() == 360u);
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("depois vinte e quatro horas", calChartsSpanMinutes() == 1440u);
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("depois o exame inteiro", calChartsSpanMinutes() == 0u);
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("e volta ao detalhe", calChartsSpanMinutes() == 10u);
+
+        examFlowFinish();
+
+        /* --- a media do grupo ignora o invalido, mas o grupo fica marcado --- */
+        examFlowEnterMonitoring();
+        navCheck("segunda gravacao para o grupo", examFlowStartRecording());
+        uint32_t id2 = examStoreRecordingId();
+
+        /* 120 boas e 120 com o circuito aberto: em "tudo", 240 amostras em 60
+         * pontos dao 4 por grupo, entao a segunda metade tem grupos inteiros
+         * invalidos e nao mistos. */
+        for(int i = 0; i < 120; i++) examFlowTick(10000);
+        mdcap.sensorData.VE = 0.2f;
+        for(int i = 0; i < 120; i++) examFlowTick(10000);
+        mdcap.sensorData.VE = veSalvo;
+        examFlowFinish();
+
+        calChartsSetSource(id2);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        navCheck("exame encerrado abre no exame inteiro",
+                 calChartsSpanMinutes() == 0u);
+
+        {
+            uint32_t pts = calorimeterTrendPoints();
+            const uint8_t * bad = calChartsViewBadForTest();
+            uint32_t marcados = 0;
+            for(uint32_t i = 0; i < pts; i++) if(bad[i]) marcados++;
+            navCheck("os grupos com desconexao ficam marcados", marcados > 0u);
+            navCheck("e os bons nao", marcados < pts);
+
+            /* Grupo inteiramente invalido nao desenha ponto: media de nada e
+             * zero, e zero no grafico de VO2 e afirmacao clinica falsa. */
+            const int32_t * yy = lv_chart_get_y_array(ch,
+                                     lv_chart_get_series_next(ch, NULL));
+            navCheck("grupo sem amostra valida fica sem ponto",
+                     yy[pts - 1u] == LV_CHART_POINT_NONE);
+        }
+
         calChartsSetSource(0);
     }
 

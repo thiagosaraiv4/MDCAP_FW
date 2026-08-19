@@ -46,6 +46,13 @@ void calChartsPanForTest(int32_t dxPixels);
 
 lv_obj_t * calChartsLiveButton(void);
 lv_obj_t * calChartsGasesChart(void);
+lv_obj_t * calChartsSpanButton(void);
+
+/** Minutos que a janela cobre. **0 = o exame inteiro.** */
+uint16_t calChartsSpanMinutes(void);
+
+/** Marcas de trecho invalido da janela corrente, para o teste. */
+const uint8_t * calChartsViewBadForTest(void);
 
 void loadCalChartsScreen(calChartTile_t tile);
 

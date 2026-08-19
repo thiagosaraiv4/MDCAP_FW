@@ -187,6 +187,10 @@ static const strLang_t str[STR_COUNT] = {
      * "Tendencias" e nao "Graficos": o que se vai olhar la e a serie ao
      * longo do tempo, e o resultado tambem tem um grafico. */
     [STR_TRENDS] = {"Tendências", "Trends", "Tendencias"},
+    /* Ultimo nivel de afastamento: o exame inteiro, seja ele de meia
+     * hora ou de uma semana. Curto de proposito — divide um botao de
+     * 110 px com "1440 min", que e o nivel vizinho. */
+    [STR_SPAN_ALL] = {"tudo", "all", "todo"},
     [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
     [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
                           "Guardar / Finalizar prueba"},

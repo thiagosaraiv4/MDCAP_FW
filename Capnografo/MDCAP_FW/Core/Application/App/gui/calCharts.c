@@ -298,7 +298,17 @@ static void fillFromFile(void)
     uint32_t ini  = (fim > span) ? (fim - span) : 0u;
     uint32_t n    = fim - ini;
 
-    uint32_t grupo = (n + pts - 1u) / pts;
+    /* O grupo sai da JANELA e nao das amostras que existem.
+     *
+     * Com `n` no lugar de `span`, um exame mais curto que a janela era esticado
+     * para ocupar a largura inteira: vinte minutos de exame preenchiam a tela
+     * com o rotulo dizendo "1 h", e o eixo do tempo deixava de valer o que
+     * prometia. Reportado por uso em 19/08/2026 — "tinha 20 min de teste e ja
+     * estava na metade, entao a escala esta errada".
+     *
+     * Dividindo pela janela, o eixo representa SEMPRE a duracao anunciada e o
+     * exame ocupa a fracao dela que de fato viveu. */
+    uint32_t grupo = (span + pts - 1u) / pts;
     if(grupo == 0u) grupo = 1u;
 
     int32_t * vo2  = lv_chart_get_y_array(gases.chart, gases.s1);

@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **509/509**, código 0 |
+| `MDCAP_NAVTEST` | **511/511**, código 0 |
 | `MDCAP_SHOTS` | **32/32** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 32/32 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -398,6 +398,37 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### A escala da janela estava errada, e quem viu foi o uso (19/08/2026)
+
+Reportado com foto: **"tinha 20 min de teste e já estava na metade, então
+provavelmente a escala está errada"**. Estava.
+
+O grupo de amostras por ponto saía do número de amostras **existentes** e não da
+largura da **janela**:
+
+```c
+uint32_t grupo = (n + pts - 1u) / pts;      /* errado */
+uint32_t grupo = (span + pts - 1u) / pts;   /* certo  */
+```
+
+A consequência: um exame mais curto que a janela era **esticado para ocupar a
+largura inteira**. Vinte minutos de exame preenchiam a tela com o rótulo dizendo
+"1 h", e o eixo do tempo deixava de valer o que prometia. Com a correção, o eixo
+representa sempre a duração anunciada e o exame ocupa a fração dela que de fato
+viveu.
+
+> **Nenhum caso pegava, e vale saber por quê.** Os do afastamento conferiam a
+> ciclagem dos níveis, a marcação dos grupos inválidos e o buraco onde não há
+> dado válido — tudo verdadeiro com a escala errada. Faltava o único que
+> distingue: **um exame curto numa janela larga ocupa a fração certa dela**.
+> Conferir "a curva aparece" passa verde com ela esticada.
+>
+> O caso novo foi conferido por **mutação**: com o defeito devolvido ao código
+> ele reprova, e só ele. Caso que passa dos dois jeitos não prova nada.
+
+Verificado: **511/511** e código 0; **32/32** telas em pt, en e es;
+`check-arm.sh` sem erros.
 
 ### O passo do mais/menos, e o simulador em 1080p (19/08/2026)
 

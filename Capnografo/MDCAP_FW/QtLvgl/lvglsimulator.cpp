@@ -2216,6 +2216,48 @@ static void runNavTest()
                      y[calorimeterTrendPoints() - 1u] == (int32_t)s.VO2);
         }
 
+        /* --- EXAME CURTO NUMA JANELA LARGA ---
+         *
+         * O caso que faltava, e o defeito que ele teria pego: `grupo` saia das
+         * amostras EXISTENTES em vez da largura da janela, entao um exame mais
+         * curto que ela era esticado para ocupar a tela inteira. Vinte minutos
+         * de exame preenchiam a largura toda com o rotulo dizendo "1 h", e o
+         * eixo do tempo deixava de valer o que prometia.
+         *
+         * Chegou por uso, nao por teste: "tinha 20 min de teste e ja estava na
+         * metade, entao a escala esta errada". Estava.
+         *
+         * O que se cobra e a FRACAO: com o exame ocupando um terco da janela, um
+         * terco dos pontos tem dado e o resto e vazio. Conferir "a curva
+         * aparece" passaria verde com ela esticada. */
+        {
+            uint32_t antesSpan = calChartsSpanMinutes();
+            while(calChartsSpanMinutes() != 60u)
+                lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+
+            uint32_t pts = calorimeterTrendPoints();
+            uint32_t ivl = examFlowSampleIntervalMs() / 1000u;
+            if(ivl == 0u) ivl = 10u;
+
+            /* Quanto do exame cabe na janela de uma hora, em pontos. */
+            uint32_t janelaAmostras = (60u * 60u) / ivl;
+            uint32_t esperado = (examStoreSampleCount(id) * pts) / janelaAmostras;
+
+            const int32_t * y = lv_chart_get_y_array(ch,
+                                    lv_chart_get_series_next(ch, NULL));
+            uint32_t comDado = 0;
+            for(uint32_t i = 0; i < pts; i++)
+                if(y[i] != LV_CHART_POINT_NONE) comDado++;
+
+            navCheck("o exame nao ocupa a janela inteira", comDado < pts);
+            /* Uma unidade de folga para o arredondamento do grupo. */
+            navCheck("e ocupa a fracao da janela que de fato viveu",
+                     comDado <= esperado + 1u && comDado + 1u >= esperado);
+
+            while(calChartsSpanMinutes() != antesSpan)
+                lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        }
+
         /* Afasta um nivel. */
         lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
         navCheck("um toque afasta para uma hora",

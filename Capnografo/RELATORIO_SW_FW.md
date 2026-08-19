@@ -568,6 +568,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 69 | Com a janela afastada, as marcas vinham do **buffer ao vivo** e a curva do arquivo | Barras de evento e faixas de trecho inválido caíam sobre dado que não era aquele |
 | 70 | Texto do cadastro prometia **canopy**, acessório que o produto não terá | O operador procuraria um acessório inexistente para medir respiração espontânea |
 | 71 | `+`/`-` do resultado andava **uma amostra** em qualquer exame | Num exame de quatro dias, atravessá-lo pediria 34 mil toques — botão que existe e não leva a lugar nenhum |
+| 72 | Exame mais curto que a janela era **esticado** para ocupar a tela | O eixo do tempo mentia: 20 min de exame ocupavam a largura toda com o rótulo dizendo "1 h" |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

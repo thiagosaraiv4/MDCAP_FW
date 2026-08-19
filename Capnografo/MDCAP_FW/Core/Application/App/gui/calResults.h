@@ -26,6 +26,11 @@ void loadCalResultsScreen(void);
 
 /* Para o teste de navegacao. */
 lv_obj_t * calResultsBestButton(void);
+/** Redesenha a tela depois de o teste mexer na janela por fora. */
+void refreshResultsForTest(void);
+
+/** Rotulo do "Inicio", que carrega o passo entre parenteses. */
+lv_obj_t * calResultsStartCaption(void);
 lv_obj_t * calResultsStartMinus(void);
 lv_obj_t * calResultsStartPlus(void);
 lv_obj_t * calResultsEndMinus(void);

@@ -30,6 +30,21 @@ public:
     void setLeft_button_down(bool click, int32_t x, int32_t y);
 
     /**
+     * Amplia o que aparece na janela, SEM mexer no que o LVGL desenha.
+     *
+     * O aparelho tem 800x480 e a aplicacao inteira e posicionada em pixels
+     * absolutos desse tamanho — mudar a resolucao do display exigiria redesenhar
+     * as 32 telas. O que esta escala faz e esticar o resultado na hora de
+     * mostrar, para caber numa tela de congresso.
+     *
+     * O framebuffer, as capturas em PNG e toda a geometria de toque continuam
+     * em 800x480. E por isso que as capturas seguem sendo "os pixels exatos que
+     * o LVGL desenhou": a ampliacao acontece depois delas.
+     */
+    void setDisplayScale(double s);
+    double displayScale() const { return m_scale; }
+
+    /**
      * @brief Abre uma tela pelo indice do tour (F1..F11 na janela).
      *
      * Atalho de simulador. O firmware ainda nao tem caminho de navegacao para
@@ -68,6 +83,7 @@ private:
 
     int32_t m_hor = 0;
     int32_t m_ver = 0;
+    double  m_scale = 1.0;   /**< so de exibicao; ver setDisplayScale() */
 
     lv_display_t *m_display = nullptr;
     uint8_t *m_fb1 = nullptr;

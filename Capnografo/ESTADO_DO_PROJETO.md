@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **499/499**, código 0 |
+| `MDCAP_NAVTEST` | **509/509**, código 0 |
 | `MDCAP_SHOTS` | **32/32** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 32/32 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -399,6 +399,61 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### O passo do mais/menos, e o simulador em 1080p (19/08/2026)
+
+#### O `+`/`-` do resultado deixou de andar uma amostra
+
+Era **sempre uma**. Num exame de bancada, uma amostra são dez segundos e é o
+ajuste fino que se quer. Numa internação de quatro dias são 34.560: o toque
+movia um trigésimo-milésimo do exame, e atravessá-lo pediria trinta e quatro mil
+toques. O botão existia e não levava a lugar nenhum.
+
+O passo virou um **tempo redondo** escolhido pelo tamanho do exame — o menor da
+lista (1 min, 5 min, 15 min, 1 h) que atravesse o exame em até ~200 toques.
+Tempo redondo e não "1 % do exame" porque o operador raciocina em minutos: mover
+"cinco minutos" é uma decisão, mover "347 amostras" não é.
+
+**E o rótulo diz o passo:** "Início (5 min)". Sem isso, dois exames de durações
+diferentes têm o mesmo par de botões andando quantidades diferentes e nada na
+tela conta qual — o operador descobriria por tentativa, e num exame de dias a
+tentativa custa oito toques até perceber que anda de hora em hora.
+
+> **Uma versão foi escrita, testada e descartada, e vale registrar por quê.** O
+> primeiro desenho limitava o passo a **um quarto da janela selecionada**, para
+> um toque nunca colapsá-la. Parecia melhor e era pior: a janela muda a cada
+> toque, então o passo mudava junto — **apertar menos depois do mais não voltava
+> ao lugar**. Controle que não desfaz o próprio efeito é pior que controle
+> grosseiro. O passo passou a sair do **exame**, que não muda enquanto se aperta,
+> e quem impede o colapso virou um **piso de duas amostras** na janela.
+>
+> Quem reprovou aquela versão foi o caso "o menos e o mais se desfazem". Ele
+> tinha sido escrito como verificação de rotina.
+
+#### O simulador abre em 1080p
+
+Para mostrar a interface numa tela grande — o congresso — sem redesenhar as 32
+telas, que são posicionadas em pixels absolutos de 800×480.
+
+**O que escala é a exibição, não o desenho.** O framebuffer, as capturas em PNG e
+toda a geometria de toque continuam em 800×480; a ampliação acontece na hora de
+mostrar. É por isso que as capturas seguem sendo "os pixels exatos que o LVGL
+desenhou" — conferido: continuam saindo **800×480**.
+
+* **2,25×** leva os 480 px do aparelho a 1080, dando 1800×1080.
+* **Não amplia além do que a tela comporta.** Num monitor menor a janela ficaria
+  maior que a área útil e o rodapé — onde ficam "Continuar", "Iniciar gravação" e
+  o teclado — sairia por baixo, inalcançável. Cai para o maior fator que cabe.
+* **`MDCAP_SCALE`** sobrescreve, para 1× no desenvolvimento ou 3× numa tela 4K.
+* **Ctrl+F** alterna tela cheia. F1–F15 e PageUp/PageDown já são das telas do
+  tour, então não sobrou tecla de função — e sem tela cheia a barra de título
+  rouba altura justamente onde ela é escassa, num projetor.
+* O toque **desfaz a ampliação** antes de chegar ao LVGL. Sem isso, um toque no
+  canto direito chegaria como x=1800 — fora da tela, e toda a metade direita
+  seria engolida.
+
+Verificado: **509/509** e código 0; **32/32** telas em pt, en e es, **em 800×480**;
+`check-arm.sh` sem erros.
+
 ### O tipo de exame virou escolha, e o canopy saiu do texto (19/08/2026)
 
 Duas decisões do Thiago, uma fechando a pendência aberta em 18/08 e outra
@@ -704,7 +759,7 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
 | **Arquivo** | ✅ resolvido — ver abaixo |
 | **Calibração** | ✅ mecanismo resolvido (passo 2); falta o **número** da validade, que é do fornecedor do sensor |
 | **Tendência** | ✅ resolvido — arrasto (passo 3) e afastamento até o exame inteiro (passo 5) |
-| **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
+| **Resultado** | ✅ resolvido — passo em tempo redondo, escalado pelo exame |
 | **Leitura** | parcial: `examStoreReadSamples` lê em bloco; quem varre amostra a amostra (melhor janela, exportação) ainda paga uma abertura por amostra |
 | **Períodos inválidos** | ✅ resolvido (passo 4) para o que o aparelho detecta; o resto fica com o marcador do operador |
 | **Alarme** | Limites fisiológicos por dias levantam fadiga de alarme, tratada na IEC 60601-1-8 |

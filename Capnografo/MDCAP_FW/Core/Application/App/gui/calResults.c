@@ -261,11 +261,16 @@ static void refreshBestLabel(void)
                           TXT(STR_MIN_SHORT));
 }
 
+static void refreshStepCaptions(void);
+
 static void refreshAll(void)
 {
     refreshBestLabel();
     refreshChart();
     refreshValues();
+    /* O passo do mais/menos depende do exame carregado: sem isto o rotulo
+     * ficaria com o do exame anterior. */
+    refreshStepCaptions();
 }
 
 /* ---------------------------------------------------------------------------
@@ -275,19 +280,112 @@ static void refreshAll(void)
 /* user_data: 1 inicio-, 2 inicio+, 3 fim-, 4 fim+. Um callback so, pela mesma
  * razao dos botoes de referencia da calibracao: quatro funcoes quase iguais sao
  * quatro lugares para esquecer o mesmo limite. */
+/**
+ * De quantas amostras anda um toque no mais ou no menos.
+ *
+ * Era SEMPRE UMA. Num exame de bancada, uma amostra e dez segundos e isso e o
+ * ajuste fino que se quer. Numa internacao de quatro dias sao 34.560 amostras:
+ * o toque move um trigesimo-milesimo do exame, e atravessa-lo exigiria trinta e
+ * quatro mil toques. O botao existia e nao levava a lugar nenhum.
+ *
+ * O passo passa a ser um TEMPO REDONDO escolhido pelo tamanho do exame — o menor
+ * da lista que atravesse o exame em ate ~200 toques. Tempo redondo e nao "1 % do
+ * exame" porque o operador raciocina em minutos: mover "cinco minutos" e uma
+ * decisao, mover "347 amostras" nao e.
+ *
+ * Alcance longo continua vindo do toque MANTIDO, que o LVGL repete — o passo
+ * grande e para o toque unico deixar de ser inutil, nao para substituir isso.
+ */
+static uint32_t windowStep(void)
+{
+    uint32_t ivl = examResultsIntervalSec();
+    uint32_t n   = examResultsSampleCount();
+    if(ivl == 0u) ivl = 10u;
+
+    /* Segundos por passo, do mais fino para o mais grosso. */
+    static const uint32_t escala[] = { 60u, 300u, 900u, 3600u };
+
+    uint32_t passo = 1u;
+
+    if(n > 200u) {
+        passo = (n / 200u) ? (n / 200u) : 1u;   /* se nenhuma escala servir */
+        for(uint32_t i = 0; i < sizeof(escala) / sizeof(escala[0]); i++) {
+            uint32_t p = escala[i] / ivl;
+            if(p == 0u) continue;
+            if(n / p <= 200u) { passo = p; break; }
+        }
+    }
+
+    /* O passo sai do EXAME e nao da janela, e isso e deliberado.
+     *
+     * A primeira versao limitava o passo a um quarto da janela selecionada, para
+     * um toque nunca colapsa-la. Parecia melhor e era pior: a janela muda a cada
+     * toque, entao o passo mudava junto — apertar menos e depois mais NAO
+     * voltava ao lugar. Controle que nao desfaz o proprio efeito e pior que
+     * controle grosseiro.
+     *
+     * Quem impede o colapso e o piso da janela, em windowEvent. */
+    return passo;
+}
+
+/** Janela nunca menor que isto: duas amostras ainda sao uma media. */
+#define WINDOW_MIN_SAMPLES 2u
+
+/**
+ * Escreve o passo NO ROTULO dos botoes: "Inicio (1 h)".
+ *
+ * Sem isso, dois exames de duracoes diferentes tem o mesmo par de botoes andando
+ * quantidades diferentes e nada na tela diz qual. O operador descobriria por
+ * tentativa — e num exame de dias a tentativa custa oito toques ate perceber que
+ * anda de hora em hora.
+ *
+ * Chamada na retraducao E ao carregar o exame: o passo depende do exame, nao do
+ * idioma, e ficar so na retraducao deixaria o rotulo do exame anterior.
+ */
+static void refreshStepCaptions(void)
+{
+    uint32_t seg = windowStep() * examResultsIntervalSec();
+    char cap[40];
+    const char * unidade;
+    unsigned qtd;
+
+    if(seg < 60u)        { qtd = (unsigned)seg;          unidade = "s"; }
+    else if(seg < 3600u) { qtd = (unsigned)(seg / 60u);  unidade = TXT(STR_MIN_SHORT); }
+    else                 { qtd = (unsigned)(seg / 3600u); unidade = "h"; }
+
+    lv_snprintf(cap, sizeof(cap), "%s (%u %s)", TXT(STR_WINDOW_START), qtd, unidade);
+    lv_label_set_text(lb_sCap, cap);
+    lv_snprintf(cap, sizeof(cap), "%s (%u %s)", TXT(STR_WINDOW_END), qtd, unidade);
+    lv_label_set_text(lb_eCap, cap);
+}
+
 static void windowEvent(lv_event_t * e)
 {
     int code = (int)(intptr_t)lv_event_get_user_data(e);
     uint32_t a = examResultsWindowStart();
     uint32_t b = examResultsWindowEnd();
+    uint32_t p = windowStep();
 
     switch(code) {
-    case 1: if(a > 0) a--; break;
-    case 2: a++;            break;
-    case 3: if(b > 0) b--; break;
-    case 4: b++;            break;
+    case 1: a = (a > p) ? (a - p) : 0u; break;
+    case 2: a += p;                     break;
+    case 3: b = (b > p) ? (b - p) : 0u; break;
+    case 4: b += p;                     break;
     default: break;
     }
+
+    /* PISO DA JANELA. Com passo de horas e a janela dos "melhores 5 min", um
+     * toque no "Inicio +" passaria o inicio do fim e a selecao viraria nada —
+     * o operador perderia o trecho que a busca acabou de achar, e a media
+     * viraria a de uma amostra so.
+     *
+     * Encostar aqui e como encostar no fim do exame: o botao para, e o proximo
+     * toque no sentido contrario anda de novo. */
+    if(a + WINDOW_MIN_SAMPLES > b) {
+        if(code == 2)      a = (b >= WINDOW_MIN_SAMPLES) ? b - WINDOW_MIN_SAMPLES : 0u;
+        else if(code == 3) b = a + WINDOW_MIN_SAMPLES;
+    }
+
     examResultsSetWindow(a, b);
     refreshAll();
 }
@@ -502,8 +600,7 @@ void calResultsTranslateWidgets(void)
     refreshBestLabel();
     lv_label_set_text(lb_export, TXT(STR_GO_TO_EXAMS));
     lv_label_set_text(lb_trends, TXT(STR_TRENDS));
-    lv_label_set_text(lb_sCap,   TXT(STR_WINDOW_START));
-    lv_label_set_text(lb_eCap,   TXT(STR_WINDOW_END));
+    refreshStepCaptions();
 
     lv_label_set_text(cellCap[0], TXT(STR_INFO_ENERGY));
     lv_label_set_text(cellCap[1], "RQ");
@@ -553,6 +650,9 @@ void loadCalResultsScreen(void)
 }
 
 lv_obj_t * calResultsBestButton(void)  { return bt_best; }
+void refreshResultsForTest(void) { refreshAll(); }
+
+lv_obj_t * calResultsStartCaption(void) { return lb_sCap; }
 lv_obj_t * calResultsStartMinus(void)  { return bt_sMinus; }
 lv_obj_t * calResultsStartPlus(void)   { return bt_sPlus; }
 lv_obj_t * calResultsEndMinus(void)    { return bt_eMinus; }

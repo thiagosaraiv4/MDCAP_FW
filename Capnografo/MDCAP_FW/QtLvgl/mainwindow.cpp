@@ -1,20 +1,71 @@
 #include "mainwindow.h"
 #include "ui_mainwindow.h"
 #include <QDebug>
+#include <QScreen>
+#include <QGuiApplication>
 
 #define DISPLAY_VER 480
 #define DISPLAY_HOR 800
+
+/**
+ * Quanto ampliar a janela.
+ *
+ * O padrao leva os 480 px do aparelho a 1080 — 2,25x, dando 1800x1080. Serve
+ * para mostrar a interface numa tela de congresso sem redesenhar as 32 telas,
+ * que sao posicionadas em pixels absolutos de 800x480.
+ *
+ * NAO amplia alem do que a tela do computador comporta: num monitor menor a
+ * janela seria maior que a area util e o rodape — onde ficam "Continuar",
+ * "Iniciar gravacao" e o teclado — sairia por baixo, inalcancavel. Cai para o
+ * maior fator que cabe, com folga para a barra de titulo.
+ *
+ * MDCAP_SCALE sobrescreve, para quem quiser 1x no desenvolvimento ou 3x numa
+ * tela 4K.
+ */
+static double displayScaleFor(const QWidget * w)
+{
+    QByteArray env = qgetenv("MDCAP_SCALE");
+    if(!env.isEmpty()) {
+        bool ok = false;
+        double v = env.toDouble(&ok);
+        if(ok && v >= 1.0) return v;
+    }
+
+    double desejado = 1080.0 / (double)DISPLAY_VER;   /* 2,25 */
+
+    const QScreen * scr = w->screen() ? w->screen() : QGuiApplication::primaryScreen();
+    if(!scr) return desejado;
+
+    QSize util = scr->availableSize();
+    /* 80 px de desconto na altura: barra de titulo mais margem do gerenciador
+     * de janelas. Sem isso a janela nasce alta demais e o rodape fica fora. */
+    double cabeH = (double)util.width()          / (double)DISPLAY_HOR;
+    double cabeV = ((double)util.height() - 80.0) / (double)DISPLAY_VER;
+    double cabe  = (cabeH < cabeV) ? cabeH : cabeV;
+
+    if(cabe < 1.0) cabe = 1.0;
+    return (desejado < cabe) ? desejado : cabe;
+}
 
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
-    QRect size;
-    size.setRect(100, 100, DISPLAY_HOR, DISPLAY_VER);
-    setGeometry(size);
+
     lvgl = new LvglSimulator(DISPLAY_HOR, DISPLAY_VER);
     ui->Frame->addWidget(lvgl);
+
+    double s = displayScaleFor(this);
+    lvgl->setDisplayScale(s);
+
+    QRect size;
+    size.setRect(100, 100, (int)(DISPLAY_HOR * s), (int)(DISPLAY_VER * s));
+    setGeometry(size);
+    /* A janela acompanha o widget e nao o contrario: o LvglSimulator tem
+     * tamanho fixo depois da escala, e deixar a janela redimensionavel so
+     * criaria faixa cinza em volta. */
+    adjustSize();
 }
 
 MainWindow::~MainWindow()
@@ -36,7 +87,18 @@ MainWindow::~MainWindow()
  */
 QPoint MainWindow::toLvgl(const QPoint &windowPos) const
 {
-    return lvgl->mapFrom(const_cast<MainWindow *>(this), windowPos);
+    QPoint p = lvgl->mapFrom(const_cast<MainWindow *>(this), windowPos);
+
+    /* DESFAZ A AMPLIACAO. O widget mostra 800x480 esticado; o LVGL so conhece
+     * 800x480. Sem esta divisao, um toque no canto direito da janela ampliada
+     * chegaria ao LVGL como x=1800 — fora da tela, e todo toque da metade
+     * direita seria engolido. */
+    double s = lvgl->displayScale();
+    if(s > 1.0) {
+        p.setX((int)(p.x() / s));
+        p.setY((int)(p.y() / s));
+    }
+    return p;
 }
 
 void MainWindow::mousePressEvent(QMouseEvent *event)
@@ -77,6 +139,16 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      * dos teclados para no F12, e as telas de 13 em diante ficariam
      * inalcancaveis. Este e o caminho que sempre funciona; as teclas F sao
      * atalho para quem tem. */
+    /* Ctrl+F alterna tela cheia. F1..F15 e PageUp/PageDown ja sao das telas do
+     * tour, entao nao sobrou tecla de funcao — e sem tela cheia a barra de
+     * titulo rouba altura justamente onde ela e escassa, num projetor. */
+    if(event->key() == Qt::Key_F &&
+       (event->modifiers() & Qt::ControlModifier)) {
+        if(isFullScreen()) showNormal();
+        else               showFullScreen();
+        return;
+    }
+
     if(event->key() == Qt::Key_PageDown || event->key() == Qt::Key_PageUp)
     {
         int n = LvglSimulator::tourCount();

@@ -2005,6 +2005,94 @@ static void runNavTest()
         calChartsSetSource(0);
     }
 
+    /* --- o passo do mais/menos acompanha o exame ---
+     *
+     * Era sempre UMA amostra. Num exame de quatro dias sao 34.560 delas: o toque
+     * movia um trigesimo-milesimo do exame e atravessa-lo pediria trinta e
+     * quatro mil toques — botao que existe e nao leva a lugar nenhum.
+     *
+     * Os casos afirmam PROPRIEDADES e nao a formula: repetir a conta aqui faria
+     * o teste concordar com o codigo por construcao, inclusive quando os dois
+     * estivessem errados.
+     */
+    {
+        /* Exame curto: uma amostra continua sendo o ajuste certo. */
+        examFlowEnterMonitoring();
+        navCheck("gravacao curta para o passo", examFlowStartRecording());
+        for(int i = 0; i < 40; i++) examFlowTick(10000);
+        uint32_t idCurto = examFlowFinish();
+
+        loadCalResultsScreenFor(idCurto);
+        {
+            uint32_t antes = examResultsWindowStart();
+            lv_obj_send_event(calResultsStartPlus(), LV_EVENT_CLICKED, NULL);
+            navCheck("exame curto anda de uma amostra",
+                     examResultsWindowStart() == antes + 1u);
+        }
+
+        /* Exame longo: o passo cresce sozinho. */
+        examFlowEnterMonitoring();
+        navCheck("gravacao longa para o passo", examFlowStartRecording());
+        for(int i = 0; i < 3000; i++) examFlowTick(10000);
+        uint32_t idLongo = examFlowFinish();
+
+        loadCalResultsScreenFor(idLongo);
+        navCheck("o exame longo tem mais de 200 amostras",
+                 examResultsSampleCount() > 200u);
+
+        /* MEDE NO MEIO, com janela larga.
+         *
+         * Medir sobre a janela dos "melhores 5 min" nao mede o passo: o piso da
+         * janela encosta no primeiro toque e o que se observa e o encosto, nao o
+         * passo. Aqui a janela tem mil amostras e o passo cabe inteiro nela. */
+        examResultsSetWindow(1000u, 2000u);
+        refreshResultsForTest();
+
+        uint32_t passo;
+        {
+            uint32_t antes = examResultsWindowStart();
+            lv_obj_send_event(calResultsStartPlus(), LV_EVENT_CLICKED, NULL);
+            passo = examResultsWindowStart() - antes;
+
+            navCheck("exame longo anda mais que uma amostra", passo > 1u);
+
+            /* Atravessar o exame tem de caber em algumas centenas de toques —
+             * e o que separa "ajuste fino" de "botao inutil". */
+            navCheck("atravessar o exame cabe em ~200 toques",
+                     examResultsSampleCount() / passo <= 250u);
+
+            /* Tempo REDONDO: o operador raciocina em minutos, nao em amostras.
+             * Um passo de 347 amostras atravessaria o exame igual e nao diria
+             * nada a quem aperta. */
+            uint32_t seg = passo * examResultsIntervalSec();
+            navCheck("e o passo e um tempo redondo", (seg % 60u) == 0u);
+
+            /* O rotulo DIZ o passo, e diz o passo DE VERDADE. */
+            QString cap = QString(lv_label_get_text(calResultsStartCaption()));
+            QString esperado = (seg < 60u) ? QString("(%1 ").arg(seg)
+                                           : QString("(%1 ").arg(seg / 60u);
+            navCheck("o rotulo do inicio mostra o passo real",
+                     cap.contains(esperado));
+
+            /* E o menos devolve exatamente. Foi este caso que reprovou a
+             * primeira versao do passo, limitada a um quarto da JANELA: a
+             * janela muda a cada toque, entao o passo mudava junto e apertar
+             * menos depois do mais nao voltava ao lugar. O passo passou a sair
+             * do EXAME, que nao muda enquanto se aperta. */
+            lv_obj_send_event(calResultsStartMinus(), LV_EVENT_CLICKED, NULL);
+            navCheck("e o menos devolve exatamente",
+                     examResultsWindowStart() == antes);
+        }
+
+        /* O PISO DA JANELA: com passo grande e janela pequena, o toque para em
+         * vez de comer a selecao. */
+        examResultsSetWindow(1000u, 1000u + 4u);
+        refreshResultsForTest();
+        lv_obj_send_event(calResultsStartPlus(), LV_EVENT_CLICKED, NULL);
+        navCheck("um toque nao colapsa a janela pequena",
+                 examResultsWindowEnd() > examResultsWindowStart());
+    }
+
     /* --- tipo de exame: pontual ou continuo ---
      *
      * A escolha nao pode ser enfeite. O que se cobra aqui e que ela CHEGUE AO
@@ -4104,9 +4192,29 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
     Q_UNUSED(disp);
 
     memcpy(m_screenBuffer->bits(), px_map, (size_t)m_hor * (size_t)m_ver * 2u);
-    setPixmap(QPixmap::fromImage(*m_screenBuffer));
+
+    if(m_scale > 1.0) {
+        /* SmoothTransformation e nao Fast: a 2,25x o vizinho-mais-proximo faz o
+         * texto de 16 px virar serra, e e justamente o texto que se quer ler de
+         * longe numa tela grande. O custo cabe: a 16 fps sao 16 redimensionamentos
+         * por segundo, e a captura nem passa por aqui. */
+        setPixmap(QPixmap::fromImage(
+            m_screenBuffer->scaled((int)(m_hor * m_scale), (int)(m_ver * m_scale),
+                                   Qt::IgnoreAspectRatio,
+                                   Qt::SmoothTransformation)));
+    }
+    else {
+        setPixmap(QPixmap::fromImage(*m_screenBuffer));
+    }
 
     m_framesSinceTitle++;   /* um por quadro entregue; ver updateTitleStats() */
+}
+
+void LvglSimulator::setDisplayScale(double s)
+{
+    if(s < 1.0) s = 1.0;
+    m_scale = s;
+    setFixedSize((int)(m_hor * s), (int)(m_ver * s));
 }
 
 void LvglSimulator::setLeft_button_down(bool click, int32_t x, int32_t y)

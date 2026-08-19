@@ -382,6 +382,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **19/08** | **Janela de dias**: cinco níveis até o exame inteiro, por agregação | SW04 | captura `32-exame-inteiro` |
 | **19/08** | **Tipo de exame selecionável** (pontual/contínuo), gravado no exame | SW02 | muda a abertura do resultado e sai no CSV |
 | **19/08** | Texto do modo espontâneo deixa de citar **canopy** | SW02 | três idiomas |
+| **19/08** | **Passo do `+`/`-` escalado pelo exame**, e mostrado no rótulo | SW04 | caso mede o passo longe do encosto |
+| **19/08** | **Simulador em 1080p** para tela grande, sem tocar no desenho | SW01 | capturas seguem em 800×480 |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -565,6 +567,7 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 68 | Amostras com sinal comprometido **entravam na média** | Eram contadas e somadas assim mesmo; uma aspiração de 20 min puxa o total de 24 h, e esse total vira prescrição |
 | 69 | Com a janela afastada, as marcas vinham do **buffer ao vivo** e a curva do arquivo | Barras de evento e faixas de trecho inválido caíam sobre dado que não era aquele |
 | 70 | Texto do cadastro prometia **canopy**, acessório que o produto não terá | O operador procuraria um acessório inexistente para medir respiração espontânea |
+| 71 | `+`/`-` do resultado andava **uma amostra** em qualquer exame | Num exame de quatro dias, atravessá-lo pediria 34 mil toques — botão que existe e não leva a lugar nenhum |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

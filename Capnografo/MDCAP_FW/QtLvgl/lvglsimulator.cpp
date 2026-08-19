@@ -1142,7 +1142,23 @@ static void runNavTest()
      * o estado so era lido na entrada, e um alarme surgido depois nao mudava
      * nada ate alguem sair e voltar. */
     loadCalHomeScreen();
-    alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, true);
+
+    /* SILENCIA OS SENSORES em vez de acender a condicao a mao.
+     *
+     * Ate 19/08/2026 este caso fazia alarmsSetCondition(SENSOR_FAIL, true) — e
+     * SENSOR_FAIL e DERIVADO: sensors.c o reescreve a cada quadro lido, a partir
+     * do campo `fault` do sensor. O laco de espera abaixo chama
+     * lv_timer_handler(), que roda a tarefa dos sensores, que apagava a condicao
+     * posta a mao. Se o cartao chegasse a se redesenhar antes disso, o caso
+     * passava; senao, falhava — e ele falhava UMA VEZ A CADA DUAS.
+     *
+     * Silenciar produz a causa de verdade: sem quadros, o enlace cai e o alarme
+     * sobe pelo caminho que o aparelho percorre, e FICA em pe enquanto a causa
+     * durar. E o mesmo caminho da captura "nao pronto".
+     *
+     * Mesma licao da calibracao vencida, que virou condicao derivada no mesmo
+     * dia: teste que fabrica o efeito em vez de criar a causa mede a si mesmo. */
+    simSensorsSetMute(true);
     alarmsTick(100);
 
     /* Espera de verdade, e nao rajada de lv_timer_handler(): o tick do
@@ -1163,7 +1179,7 @@ static void runNavTest()
     navCheck("alarme surgido com a tela aberta atualiza o cartao",
              QString(lv_label_get_text(calHomeStateLabel())) == TXT(STR_NOT_READY));
 
-    alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
+    simSensorsSetMute(false);
     alarmsTick(100);
     {
         QElapsedTimer w; w.start();

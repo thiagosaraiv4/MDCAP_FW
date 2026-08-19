@@ -20,9 +20,58 @@ static bool          avgValid;
  * Leitura
  * ------------------------------------------------------------------------- */
 
+/* ----- cache de um bloco de amostras -----
+ *
+ * `examStoreReadSample` abre o arquivo UMA VEZ POR AMOSTRA, e ainda le o
+ * cabecalho junto para saber a versao do formato: sao duas aberturas por
+ * amostra. Medido em 19/08/2026: 3,2 s para varrer 3000 amostras, ou ~1,08 ms
+ * cada. Um exame de quatro dias tem 34.560 — 37 segundos so para abrir a tela
+ * de resultado, e ela abre com o exame inteiro selecionado quando o exame e
+ * continuo. A funcao travava justamente o caso para o qual foi feita.
+ *
+ * Pior ainda em examResultsBestWindow, que e O(n x janela): com 34.560 amostras
+ * e janela de 30, um milhao de leituras — dezoito minutos.
+ *
+ * O cache resolve os dois de uma vez porque TODO acesso passa por aqui, e todos
+ * os varredores andam para a frente: a busca da melhor janela avanca de uma
+ * amostra por vez sobre janelas que se sobrepoem quase inteiras, entao a taxa de
+ * acerto e altissima. Um bloco de 64 troca 64 aberturas por uma.
+ */
+#define CACHE_N 64
+static examSample_t cacheBuf[CACHE_N];
+static uint32_t     cacheFirst;
+static uint32_t     cacheCount;   /**< 0 = vazio */
+static uint32_t     cacheId;
+
+static void cacheDrop(void)
+{
+    cacheCount = 0;
+    cacheId    = 0;
+}
+
 static bool sampleAt(uint32_t i, examSample_t * s)
 {
-    return examStoreReadSample(curId, i, s);
+    if(cacheId == curId && cacheCount > 0u &&
+       i >= cacheFirst && i < cacheFirst + cacheCount) {
+        *s = cacheBuf[i - cacheFirst];
+        return true;
+    }
+
+    /* Recarrega COMECANDO em `i` e nao centrado nele: quem varre exame anda
+     * para a frente, e um bloco centrado jogaria metade fora antes de usar. */
+    uint32_t got = examStoreReadSamples(curId, i, CACHE_N, cacheBuf);
+    if(got == 0u) {
+        cacheDrop();
+        /* Ultimo recurso: pode ser leitura de uma amostra que o bloco nao
+         * alcanca. Melhor devolver o dado devagar que nao devolver. */
+        return examStoreReadSample(curId, i, s);
+    }
+
+    cacheId    = curId;
+    cacheFirst = i;
+    cacheCount = got;
+    *s = cacheBuf[0];
+    return true;
 }
 
 bool examResultsLoad(uint32_t id)
@@ -34,6 +83,10 @@ bool examResultsLoad(uint32_t id)
         avgValid = false;
         return false;
     }
+
+    /* O cache guarda amostras de um exame; trocar de exame sem esvazia-lo
+     * serviria o dado do anterior enquanto o indice coincidisse. */
+    cacheDrop();
 
     curId       = id;
     nSamples    = h.sampleCount;

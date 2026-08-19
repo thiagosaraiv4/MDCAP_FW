@@ -399,6 +399,59 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Ler um exame longo: 3,2 s viraram 56 ms (19/08/2026)
+
+**Medido antes de mexer**, porque a estimativa não serve para decidir: varrer
+3000 amostras custava **3228 ms** — ~1,08 ms por amostra. Um exame de quatro dias
+tem 34.560, então **37 segundos** só para abrir a tela de resultado.
+
+E era eu que tinha criado o problema: no dia anterior fiz o exame **contínuo
+abrir com o exame inteiro selecionado**. A função travava exatamente o caso para
+o qual foi feita.
+
+Pior em `examResultsBestWindow`, que é **O(n × janela)**: com 34.560 amostras e
+janela de 30, um milhão de leituras — **dezoito minutos**. O comentário dela
+dizia "no PC é instantâneo", e valia: foi escrito quando um exame tinha 360
+amostras.
+
+**A causa era uma abertura de arquivo por amostra** — duas, na verdade, porque
+`examStoreReadSample` lê o cabeçalho junto para saber a versão do formato.
+
+**Um cache de um bloco de 64 amostras** em `sampleAt`, que é o **único**
+acessador, conserta os dois caminhos de uma vez. Funciona porque todos os
+varredores andam para a frente: a busca da melhor janela avança de uma amostra
+por vez sobre janelas que se sobrepõem quase inteiras, então a taxa de acerto é
+altíssima.
+
+| | Antes | Depois |
+|---|---|---|
+| Varrer 3000 amostras | 3228 ms | **56 ms** |
+| Extrapolado para 4 dias (34.560) | ~37 s | **~0,65 s** |
+
+### O caso instável que isso desencaixou
+
+A mudança de tempo fez aparecer um caso que falhava **uma vez a cada duas**:
+"alarme surgido com a tela aberta atualiza o cartão". Ele fazia
+`alarmsSetCondition(SENSOR_FAIL, true)` — e `SENSOR_FAIL` é **derivado**:
+`sensors.c` o reescreve a cada quadro lido. O laço de espera chama
+`lv_timer_handler()`, que roda a tarefa dos sensores, que apagava a condição
+posta à mão. Se o cartão se redesenhasse antes disso, passava; senão, falhava.
+
+Passou a **silenciar os sensores**, que produz a causa de verdade: sem quadros o
+enlace cai, o alarme sobe pelo caminho que o aparelho percorre, e fica em pé
+enquanto a causa durar. É o mesmo caminho da captura "não pronto".
+
+> **É a mesma lição da calibração vencida**, que virou condição derivada horas
+> antes e obrigou os casos dela a produzirem a causa. Teste que fabrica o efeito
+> em vez de criar a causa mede a si mesmo — e, quando o efeito passa a ter dono,
+> ele quebra ou, pior, fica instável.
+>
+> Conferido com **quatro rodadas seguidas**, todas verdes. Uma rodada não
+> distingue "consertado" de "deu sorte".
+
+Verificado: **511/511** e código 0; **32/32** telas em pt, en e es;
+`check-arm.sh` sem erros.
+
 ### A escala da janela estava errada, e quem viu foi o uso (19/08/2026)
 
 Reportado com foto: **"tinha 20 min de teste e já estava na metade, então

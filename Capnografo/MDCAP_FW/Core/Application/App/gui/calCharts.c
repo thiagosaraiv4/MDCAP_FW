@@ -19,6 +19,7 @@
 
 #include "app.h"
 #include "examFlow.h"
+#include "examStore.h"
 #include "calCharts.h"
 
 #include "mdiTheme.h"
@@ -59,6 +60,31 @@ static lv_obj_t * lb_back;
 static const char * tileTitle[CAL_CHART_COUNT];
 static lv_obj_t * dot[CAL_CHART_COUNT];
 static lv_timer_t * mirrorTimer;
+
+/* ----- janela deslizante no tempo -----
+ *
+ * O buffer da tela guarda 60 pontos: nao ha como voltar nele. O historico
+ * inteiro esta NO ARQUIVO DO EXAME, e e de la que o arrasto le — o que resolve
+ * de graca duas coisas. Primeira, os marcadores: o bit EXAM_FLAG_MARKER esta em
+ * cada amostra gravada, entao a barra verde aparece no passado sem precisar
+ * guardar nada. Segunda, a internacao de dias: o arquivo cobre os quatro dias,
+ * o buffer cobre dez minutos.
+ *
+ * `viewBack` conta AMOSTRAS a partir do fim: 0 e o agora. `viewExamId` diz de
+ * qual exame se le — o em gravacao, ou um ja salvo aberto pela lista.
+ *
+ * Ao vivo (viewBack 0 com exame gravando) continua espelhando o buffer, e nao
+ * lendo o arquivo: a amostra mais recente so vai para o disco no tick seguinte,
+ * e ler dali atrasaria a tela em ate um intervalo inteiro. */
+static uint32_t viewExamId;
+static uint32_t viewBack;
+static int32_t  dragStartX;
+static uint32_t dragStartBack;
+static lv_obj_t * bt_live;
+static lv_obj_t * lb_live;
+
+/* Marcas da janela historica, derivadas do bit gravado em cada amostra. */
+static uint8_t viewMark[64];
 
 /* ---------------------------------------------------------------------------
  * Construcao
@@ -165,9 +191,99 @@ static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t i
     for(uint32_t i = 0; i < n; i++) out[i] = src[(start + i) % n];
 }
 
+/** De onde saem as marcas: do buffer ao vivo, ou do trecho lido do arquivo. */
+static const uint8_t * viewMarksGet(void)
+{
+    return viewBack ? viewMark : calorimeterTrendMarks();
+}
+
+/** Quantas amostras o exame que estamos vendo ja tem. */
+static uint32_t viewTotal(void)
+{
+    return viewExamId ? examStoreSampleCount(viewExamId) : 0u;
+}
+
+/**
+ * Preenche os tres graficos de janela com um trecho lido do ARQUIVO.
+ *
+ * A energia fica de fora de proposito: ela nao e uma grandeza gravada por
+ * amostra, e sim o acumulado do exame desde o inicio, e o tile dela ja mostra a
+ * internacao INTEIRA por decimacao. Arrastar "para tras" num grafico que ja
+ * cobre tudo nao significaria nada.
+ */
+static void fillFromFile(void)
+{
+    uint32_t pts   = calorimeterTrendPoints();
+    uint32_t total = viewTotal();
+    if(pts > (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0])))
+        pts = (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0]));
+
+    /* Onde a janela termina, contando de tras para a frente. */
+    uint32_t fim   = (viewBack < total) ? (total - viewBack) : 0u;
+    uint32_t first = (fim > pts) ? (fim - pts) : 0u;
+    uint32_t want  = fim - first;
+
+    examSample_t buf[64];
+    uint32_t got = want ? examStoreReadSamples(viewExamId, first, want, buf) : 0u;
+
+    int32_t * vo2  = lv_chart_get_y_array(gases.chart, gases.s1);
+    int32_t * vco2 = lv_chart_get_y_array(gases.chart, gases.s2);
+    int32_t * rq   = lv_chart_get_y_array(metab.chart, metab.s1);
+    int32_t * ree  = lv_chart_get_y_array(metab.chart, metab.s2);
+    int32_t * fi   = lv_chart_get_y_array(fio2.chart,  fio2.s1);
+
+    /* Alinha a DIREITA: a amostra mais nova da janela encosta na borda direita,
+     * como no modo ao vivo. Enchendo da esquerda, uma janela incompleta (comeco
+     * do exame) desenharia a curva no lugar errado do eixo. */
+    uint32_t vazio = pts - got;
+    for(uint32_t i = 0; i < pts; i++) {
+        if(i < vazio) {
+            vo2[i] = vco2[i] = rq[i] = ree[i] = fi[i] = LV_CHART_POINT_NONE;
+            viewMark[i] = 0u;
+            continue;
+        }
+        const examSample_t * s = &buf[i - vazio];
+        vo2[i]  = (int32_t)s->VO2;
+        vco2[i] = (int32_t)s->VCO2;
+        rq[i]   = (int32_t)(s->RQ * 100.0f);
+        ree[i]  = (int32_t)s->REE;
+        fi[i]   = (int32_t)(s->FiO2 + 0.5f);
+        viewMark[i] = (s->flags & EXAM_FLAG_MARKER) ? 1u : 0u;
+    }
+}
+
+/** Rotulo do botao: quanto tempo atras a janela esta. */
+static void refreshLive(void)
+{
+    if(viewBack == 0u) {
+        lv_obj_add_flag(bt_live, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    lv_obj_remove_flag(bt_live, LV_OBJ_FLAG_HIDDEN);
+
+    uint32_t seg = viewBack * (examFlowSampleIntervalMs() / 1000u);
+    if(seg < 3600u)
+        lv_label_set_text_fmt(lb_live, "-%u %s", (unsigned)(seg / 60u),
+                              TXT(STR_MIN_SHORT));
+    else
+        lv_label_set_text_fmt(lb_live, "-%uh%02u", (unsigned)(seg / 3600u),
+                              (unsigned)((seg / 60u) % 60u));
+}
+
 static void mirrorTick(lv_timer_t * t)
 {
     LV_UNUSED(t);
+
+    /* Parado no passado: nao espelha o buffer ao vivo por cima do que se esta
+     * olhando. Sem esta saida, a tela puxaria o operador de volta ao agora meio
+     * segundo depois de ele arrastar. */
+    if(viewBack > 0u) {
+        fillFromFile();
+        lv_chart_refresh(gases.chart);
+        lv_chart_refresh(metab.chart);
+        lv_chart_refresh(fio2.chart);
+        return;
+    }
 
     copySeries(gases.chart, gases.s1, CAL_TREND_VO2);
     copySeries(gases.chart, gases.s2, CAL_TREND_VCO2);
@@ -209,9 +325,11 @@ static void mirrorTick(lv_timer_t * t)
 static void refreshDots(void)
 {
     lv_obj_t * act = lv_tileview_get_tile_active(tileview);
-    /* Indice pela coluna, e nao "x > 0 logo e a segunda": com duas telas aquilo
-     * bastava, com quatro passa a apontar sempre para a segunda. */
-    uint32_t idx = act ? (uint32_t)(lv_obj_get_x(act) / 800) : 0u;
+    /* Indice pela LINHA desde que os tiles viraram coluna. Era pela coluna
+     * (x/800) e continuava compilando depois da mudanca, devolvendo sempre
+     * zero — o titulo travaria no primeiro grafico e os pontinhos nunca
+     * acenderiam o certo. */
+    uint32_t idx = act ? (uint32_t)(lv_obj_get_y(act) / (PLOT_H + 8)) : 0u;
     if(idx >= CAL_CHART_COUNT) idx = CAL_CHART_COUNT - 1u;
 
     for(uint32_t i = 0; i < CAL_CHART_COUNT; i++)
@@ -224,6 +342,92 @@ static void tileEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     refreshDots();
+}
+
+/**
+ * Arrasto horizontal = andar no tempo.
+ *
+ * Converte pixels em AMOSTRAS pela mesma escala do desenho: um ponto vale
+ * (largura / (pontos-1)) pixels. Assim o dedo acompanha a curva — arrastar o
+ * pico de VO2 ate o meio da tela o deixa no meio da tela, e nao a duas vezes a
+ * distancia.
+ *
+ * Sentido: arrastar para a DIREITA traz o passado, como se a fita corresse sob
+ * o dedo. O contrario e o que se faz numa barra de rolagem, e aqui nao ha barra
+ * nenhuma — o que se manipula e o dado.
+ */
+/**
+ * Move a janela `dx` pixels a partir de onde o arrasto comecou.
+ *
+ * Separada do evento para ter como exercitar a CONTA sem fabricar toque: o que
+ * pode errar aqui e a conversao de pixel para amostra e o limite no comeco do
+ * exame, e nenhum dos dois precisa de dedo para ser conferido.
+ */
+static void panBy(int32_t dx, int32_t w)
+{
+    uint32_t pts = calorimeterTrendPoints();
+    if(w <= 0 || pts < 2u) return;
+
+    int32_t nova = (int32_t)dragStartBack + (dx * (int32_t)(pts - 1u)) / w;
+    if(nova < 0) nova = 0;
+
+    /* Nao passa do comeco do exame: a janela para quando a amostra zero encosta
+     * na borda esquerda. Deixar rolar alem mostraria tela vazia e faria pensar
+     * que o exame acabou ali. */
+    int32_t teto = (int32_t)viewTotal() - (int32_t)pts;
+    if(teto < 0) teto = 0;
+    if(nova > teto) nova = teto;
+
+    if((uint32_t)nova == viewBack) return;
+    viewBack = (uint32_t)nova;
+
+    fillFromFile();
+    lv_chart_refresh(gases.chart);
+    lv_chart_refresh(metab.chart);
+    lv_chart_refresh(fio2.chart);
+    refreshLive();
+}
+
+static void panEvent(lv_event_t * e)
+{
+    lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t * ch = (lv_obj_t *)lv_event_get_target(e);
+    lv_indev_t * indev = lv_indev_active();
+    if(!indev) return;
+
+    lv_point_t p;
+    lv_indev_get_point(indev, &p);
+
+    if(code == LV_EVENT_PRESSED) {
+        dragStartX    = p.x;
+        dragStartBack = viewBack;
+        return;
+    }
+    if(code != LV_EVENT_PRESSING) return;
+
+    uint32_t pts = calorimeterTrendPoints();
+    int32_t  w   = lv_obj_get_content_width(ch);
+    if(w <= 0 || pts < 2u) return;
+
+    panBy(p.x - dragStartX, w);
+}
+
+static void liveEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    viewBack = 0u;
+    refreshLive();
+    mirrorTick(NULL);
+}
+
+/** Faz um grafico aceitar o arrasto no tempo. */
+static void attachPan(lv_obj_t * chart)
+{
+    /* lv_chart nasce sem CLICKABLE, e sem ela o widget nao recebe PRESSED nem
+     * PRESSING — o arrasto simplesmente nao chegaria. */
+    lv_obj_add_flag(chart, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESSED,  NULL);
+    lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESSING, NULL);
 }
 
 static void backEvent(lv_event_t * e)
@@ -267,6 +471,25 @@ void calChartsInit(void)
     lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Volta ao agora. So aparece quando ha passado sendo olhado — botao que
+     * some quando nao serve e melhor que botao apagado, que ocupa o mesmo
+     * espaco e ainda pede para ser tocado.
+     *
+     * Ele tambem DIZ ONDE SE ESTA ("-12 min"), que e a informacao que falta
+     * quando a curva sozinha nao distingue passado de presente. */
+    bt_live = lv_button_create(wd_calChartsPage);
+    lv_obj_set_size(bt_live, 132, 32);
+    lv_obj_align(bt_live, LV_ALIGN_TOP_RIGHT, -140, 4);
+    lv_obj_set_style_radius(bt_live, 6, 0);
+    lv_obj_set_style_bg_color(bt_live, COL_ACCENT, 0);
+    lv_obj_set_style_border_width(bt_live, 0, 0);
+    lb_live = lv_label_create(bt_live);
+    lv_obj_set_style_text_font(lb_live, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_live, COL_BG_APP, 0);
+    lv_obj_center(lb_live);
+    lv_obj_add_event_cb(bt_live, liveEvent, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_flag(bt_live, LV_OBJ_FLAG_HIDDEN);
+
     /* ----- tileview ----- */
     tileview = lv_tileview_create(wd_calChartsPage);
     lv_obj_set_size(tileview, 800, PLOT_H + 8);
@@ -277,11 +500,24 @@ void calChartsInit(void)
     lv_obj_set_scrollbar_mode(tileview, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_event_cb(tileview, tileEvent, LV_EVENT_VALUE_CHANGED, NULL);
 
-    /* Os do meio aceitam arraste nos dois sentidos; as pontas so para dentro. */
-    lv_obj_t * t0 = lv_tileview_add_tile(tileview, 0, 0, LV_DIR_RIGHT);
-    lv_obj_t * t1 = lv_tileview_add_tile(tileview, 1, 0, LV_DIR_HOR);
-    lv_obj_t * t2 = lv_tileview_add_tile(tileview, 2, 0, LV_DIR_HOR);
-    lv_obj_t * t3 = lv_tileview_add_tile(tileview, 3, 0, LV_DIR_LEFT);
+    /* EM COLUNA, e nao em linha — mudou em 18/08/2026.
+     *
+     * Os quatro graficos eram trocados arrastando na HORIZONTAL, que e o mesmo
+     * gesto que agora anda no tempo. Dois significados no mesmo eixo nao
+     * convivem: ou o dedo troca de grandeza ou volta no tempo, e o operador nao
+     * teria como escolher qual.
+     *
+     * A horizontal ficou com o tempo porque e onde o tempo esta: o eixo X do
+     * grafico. Trocar de grandeza subiu para a vertical, e os pontinhos foram
+     * do rodape para a lateral, acompanhando.
+     *
+     * Os do meio aceitam arraste nos dois sentidos; as pontas so para dentro. */
+    lv_obj_t * t0 = lv_tileview_add_tile(tileview, 0, 0, LV_DIR_BOTTOM);
+    lv_obj_t * t1 = lv_tileview_add_tile(tileview, 0, 1, LV_DIR_VER);
+    lv_obj_t * t2 = lv_tileview_add_tile(tileview, 0, 2, LV_DIR_VER);
+    lv_obj_t * t3 = lv_tileview_add_tile(tileview, 0, 3, LV_DIR_TOP);
+    /* Sem rolagem horizontal no tileview: e o arrasto do tempo que a usa. */
+    lv_obj_set_scroll_dir(tileview, LV_DIR_VER);
     lv_obj_set_style_pad_all(t0, 0, 0);
     lv_obj_set_style_pad_all(t1, 0, 0);
     lv_obj_set_style_pad_all(t2, 0, 0);
@@ -289,7 +525,8 @@ void calChartsInit(void)
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
     buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);
-    calorimeterAttachMarkerBars(gases.chart);
+    calorimeterAttachMarkerBarsFrom(gases.chart, viewMarksGet);
+    attachPan(gases.chart);
     makeScale(t0, 100, 400, false, NULL);
     legend(t0, "VO2",    COL_ACCENT,   SCALE_W2 + 8);
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
@@ -310,7 +547,8 @@ void calChartsInit(void)
 
     /* ----- grafico 2: RQ / EE ----- */
     buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
-    calorimeterAttachMarkerBars(metab.chart);
+    calorimeterAttachMarkerBarsFrom(metab.chart, viewMarksGet);
+    attachPan(metab.chart);
     lv_chart_set_range(metab.chart, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
 
     /* Mesma razao da tela pequena: o lv_scale rotula em inteiros e a RQ tem uma
@@ -336,7 +574,8 @@ void calChartsInit(void)
      * ela e escalada, recortada e redesenhada pelo proprio grafico, e continua
      * no lugar certo se o eixo mudar. */
     buildBig(&fio2, t2, 20, 100, false, COL_ACCENT, COL_ALARM);
-    calorimeterAttachMarkerBars(fio2.chart);
+    calorimeterAttachMarkerBarsFrom(fio2.chart, viewMarksGet);
+    attachPan(fio2.chart);
     makeScale(t2, 20, 100, false, NULL);
     lv_chart_set_all_value(fio2.chart, fio2.s2, 60);
     legend(t2, "FiO2", COL_ACCENT,   SCALE_W2 + 8);
@@ -389,8 +628,11 @@ void calChartsInit(void)
         lv_obj_set_style_radius(dot[i], LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_border_width(dot[i], 0, 0);
         lv_obj_remove_flag(dot[i], LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_align(dot[i], LV_ALIGN_BOTTOM_MID,
-                     (lv_coord_t)(-8 + (int)i * 16), -4);
+        /* Na LATERAL, empilhados, porque a troca de grafico virou vertical: o
+         * indicador tem de apontar para o eixo em que o gesto acontece, senao
+         * ensina o gesto errado. */
+        lv_obj_align(dot[i], LV_ALIGN_RIGHT_MID,
+                     -5, (lv_coord_t)(-24 + (int)i * 16));
     }
 
     /* Pausado ate a tela abrir: espelhar grafico escondido e desenho jogado
@@ -435,17 +677,41 @@ void calChartsTranslateWidgets(void)
     refreshDots();   /* o titulo depende de qual grafico esta visivel */
 }
 
+/* ----- ganchos de teste e captura ----- */
+uint32_t calChartsViewBack(void) { return viewBack; }
+
+void calChartsPanForTest(int32_t dxPixels)
+{
+    dragStartBack = viewBack;
+    panBy(dxPixels, lv_obj_get_content_width(gases.chart));
+}
+
+lv_obj_t * calChartsLiveButton(void) { return bt_live; }
+lv_obj_t * calChartsGasesChart(void) { return gases.chart; }
+
+void calChartsSetSource(uint32_t examId)
+{
+    viewExamId = examId;
+    viewBack   = 0u;   /* abre sempre no fim, que e o dado mais recente */
+}
+
 void loadCalChartsScreen(calChartTile_t tile)
 {
     if(tile >= CAL_CHART_COUNT) tile = CAL_CHART_GASES;
 
+    /* Sem fonte definida, assume o exame em gravacao — que e como esta tela era
+     * aberta antes de existir arrasto, pelo botao da monitoracao. */
+    if(viewExamId == 0u) viewExamId = examStoreRecordingId();
+
     /* ANIM_OFF: a tela ja entra com o fade do guiShowPage, e deslizar por cima
      * disso da a impressao de que o toque errou de destino. */
-    lv_tileview_set_tile_by_index(tileview, (uint32_t)tile, 0, LV_ANIM_OFF);
+    /* (coluna 0, linha = grafico): os tiles viraram coluna. */
+    lv_tileview_set_tile_by_index(tileview, 0, (uint32_t)tile, LV_ANIM_OFF);
 
     mirrorTick(NULL);          /* ja abre com o historico, nao em branco */
     lv_timer_resume(mirrorTimer);
     refreshDots();
+    refreshLive();
 
     guiEnter(loadCalChartsGases);
     guiShowPage(wd_calChartsPage);

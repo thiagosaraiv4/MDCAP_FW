@@ -279,10 +279,8 @@ bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out)
      * leitura, e daqui sai tambem a versao do formato, de que o deslocamento
      * depende.
      *
-     * Fica registrado para a tendencia de dias: este caminho abre o arquivo uma
-     * vez POR AMOSTRA, e quem varre um exame inteiro (a busca da melhor janela,
-     * a exportacao) paga isso 34.560 vezes em quatro dias. Enquanto o exame era
-     * de 40 minutos nao incomodava. */
+     * ABRE O ARQUIVO UMA VEZ POR AMOSTRA. Para ler uma, tudo bem; para encher
+     * uma janela de grafico, nao — use examStoreReadSamples. */
     examHeader_t h;
     if(!readHeader(id, &h)) return false;
 
@@ -292,6 +290,26 @@ bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out)
 
     uint32_t off = samplesOffset(&h) + i * (uint32_t)sizeof(examSample_t);
     return be->read(id, off, out, sizeof(*out));
+}
+
+uint32_t examStoreReadSamples(uint32_t id, uint32_t first, uint32_t n,
+                              examSample_t * out)
+{
+    if(!be || !out || n == 0u) return 0u;
+
+    examHeader_t h;
+    if(!readHeader(id, &h)) return 0u;
+    if(first >= h.sampleCount) return 0u;
+
+    /* Trunca no fim em vez de recusar: quem arrasta o grafico ate a borda pede
+     * uma janela que passa do fim do exame, e devolver zero ali apagaria a tela
+     * inteira em vez de mostrar o pedaco que existe. */
+    uint32_t resta = h.sampleCount - first;
+    if(n > resta) n = resta;
+
+    uint32_t off = samplesOffset(&h) + first * (uint32_t)sizeof(examSample_t);
+    if(!be->read(id, off, out, n * (uint32_t)sizeof(examSample_t))) return 0u;
+    return n;
 }
 
 uint32_t examStoreCount(void)

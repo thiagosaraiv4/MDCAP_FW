@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **431/431**, código 0 |
-| `MDCAP_SHOTS` | **29/29** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 29/29 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **444/444**, código 0 |
+| `MDCAP_SHOTS` | **30/30** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 30/30 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -399,6 +399,58 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Passo 3, feito: arrastar o gráfico para ver o passado
+
+Pedido do Thiago: poder arrastar o gráfico para voltar e ver pontos e marcações
+anteriores.
+
+**O histórico vem do arquivo do exame, não de um buffer maior.** O buffer da tela
+guarda 60 pontos e não volta; o arquivo cobre a internação inteira. Ler de lá
+resolve duas coisas de graça: os **marcadores** aparecem no passado porque o bit
+`EXAM_FLAG_MARKER` está em cada amostra gravada — não foi preciso guardar nada
+—, e a janela alcança os quatro dias em vez dos dez minutos.
+
+Ao vivo (janela no agora, exame gravando) continua espelhando o buffer, e não
+lendo o arquivo: a amostra mais recente só vai ao disco no tick seguinte, e ler
+dali atrasaria a tela em até um intervalo inteiro.
+
+> **Os quatro gráficos passaram para a vertical.** Eles eram trocados arrastando
+> na horizontal, que é o mesmo gesto que agora anda no tempo — dois significados
+> no mesmo eixo não convivem. A horizontal ficou com o tempo porque é onde o
+> tempo está (o eixo X do gráfico); trocar de grandeza subiu para a vertical, e
+> os pontinhos foram do rodapé para a lateral, acompanhando o gesto. Indicador
+> apontando para o eixo errado ensina o gesto errado.
+
+**A energia acumulada não arrasta**, de propósito: ela não é grandeza gravada por
+amostra e sim o acumulado desde o início, e o tile dela já mostra a internação
+inteira por decimação. Arrastar "para trás" num gráfico que já cobre tudo não
+significaria nada.
+
+**O botão de voltar ao agora diz onde se está** ("-14 min") e só existe quando há
+passado sendo olhado. Botão que some quando não serve é melhor que botão apagado,
+que ocupa o mesmo espaço e ainda pede para ser tocado.
+
+**Vale também para exame já encerrado**, pela tela de resultado → "Tendências". O
+gráfico do resultado mostra o exame inteiro reamostrado em 60 pontos: numa
+internação de quatro dias cada ponto vale 576 amostras, então dá para ver a forma
+e não o instante. Quem precisa do instante vai para as tendências e arrasta até
+ele — e, com exame de dias, rever depois é o uso principal, não o acessório.
+
+Duas coisas que a implementação exigiu e que valem registro:
+
+* **Leitura em bloco** (`examStoreReadSamples`). `examStoreReadSample` abre o
+  arquivo **uma vez por amostra** — tolerável para ler uma, ruinoso para encher
+  60 pontos a cada quadro enquanto o dedo desliza. Agora o trecho sai numa
+  leitura só.
+* **A fonte das marcas virou função, não ponteiro.** O desenho da barra recebia
+  o vetor na criação do gráfico; com a janela podendo estar no passado, a fonte
+  muda com a tela aberta, e ponteiro amarrado na criação não acompanha.
+
+Verificado: **444/444** e código 0; **30/30** telas em pt, en e es, com a captura
+`30-grafico-no-passado`, que é a única em que o passado aparece. Os casos do
+arrasto **comparam o que o gráfico está desenhando com o que o arquivo diz** —
+conferir só o contador de deslocamento passaria verde com a curva parada.
+
 ## Modo contínuo: o alvo mudou (18/08/2026)
 
 Decisão do Thiago, e ela reordena o projeto. O aparelho deixa de ser medidor
@@ -422,9 +474,9 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
 |---|---|
 | **Arquivo** | ✅ resolvido — ver abaixo |
 | **Calibração** | `ALARM_TECH_CALIB_EXPIRED` existe, tem texto nos três idiomas, aparece na captura, e **só o simulador o aciona**. Nenhuma linha de produção o levanta. Em dias, a deriva é certa |
-| **Tendência** | 60 pontos × intervalo = no máximo **1 h** de histórico na tela |
+| **Tendência** | ✅ resolvido — arrasto lê do arquivo, ver passo 3 |
 | **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
-| **Leitura** | `examStoreReadSample` abre o arquivo **uma vez por amostra**; varrer o exame custa 34.560 aberturas |
+| **Leitura** | parcial: `examStoreReadSamples` lê em bloco; quem varre amostra a amostra (melhor janela, exportação) ainda paga uma abertura por amostra |
 | **Períodos inválidos** | Aspiração, transporte, nebulização e troca de circuito sujam a leitura, e o total de 24 h fica errado se entrarem. `EXAM_FLAG_SUSPECT` é um bit sem motivo declarado |
 | **Alarme** | Limites fisiológicos por dias levantam fadiga de alarme, tratada na IEC 60601-1-8 |
 

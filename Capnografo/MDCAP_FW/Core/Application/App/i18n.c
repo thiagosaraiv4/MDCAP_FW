@@ -182,6 +182,11 @@ static const strLang_t str[STR_COUNT] = {
     [STR_NOTE_FAILED] = {"Não foi possível gravar a nota",
                          "Could not record the note",
                          "No se pudo registrar la nota"},
+
+    /* Botao que abre as tendencias arrastaveis do exame ja gravado.
+     * "Tendencias" e nao "Graficos": o que se vai olhar la e a serie ao
+     * longo do tempo, e o resultado tambem tem um grafico. */
+    [STR_TRENDS] = {"Tendências", "Trends", "Tendencias"},
     [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
     [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
                           "Guardar / Finalizar prueba"},

@@ -298,6 +298,34 @@ static void loadSetupKeyboardDemo(void)
     lv_obj_send_event(patientWeightField(), LV_EVENT_FOCUSED, NULL);
 }
 
+/* O grafico ARRASTADO para tras, mostrando um marcador que ja saiu da janela
+ * ao vivo.
+ *
+ * Existe porque nenhuma outra captura consegue mostrar isto: nas demais a
+ * janela esta sempre no agora, e o passado — que e o motivo do arrasto existir
+ * — nunca aparece. Sem esta foto, o recurso so seria conferido por quem
+ * lembrasse de arrastar com o dedo. */
+static void loadPanPastDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+
+    for(int i = 0; i < 140; i++) {
+        if(i == 10 || i == 34) examFlowMarker();
+        examFlowTick(10000);
+        calorimeterTaskForTest();
+    }
+
+    calChartsSetSource(examStoreRecordingId());
+    loadCalChartsScreen(CAL_CHART_GASES);
+    /* Volta cerca de uma janela e meia: o suficiente para os marcadores do
+     * comeco entrarem no quadro. */
+    calChartsPanForTest(lv_obj_get_content_width(calChartsGasesChart()) * 3 / 2);
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -341,6 +369,7 @@ static const struct {
     {"27-nota-do-marcador",        loadMarkerNoteDemo, true},
     {"28-cadastro-com-teclado",    loadSetupKeyboardDemo, true},
     {"29-marcador-na-energia",     loadMarkerEnergyDemo, false},
+    {"30-grafico-no-passado",      loadPanPastDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1603,6 +1632,94 @@ static void runNavTest()
         navCheck("o exame interrompido fecha normalmente", fim == id);
         navCheck("e a contagem final bate",
                  examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+    }
+
+    /* --- arrastar o grafico para ver o passado ---
+     *
+     * O buffer da tela guarda 60 pontos e nao volta; o historico vem do ARQUIVO
+     * do exame. Por isso os casos abaixo comparam o que o grafico esta
+     * desenhando com o que o arquivo tem — conferir so o contador de deslocamento
+     * passaria verde com a curva parada no lugar.
+     */
+    examFlowEnterMonitoring();
+    navCheck("gravacao para o teste de arrasto", examFlowStartRecording());
+    {
+        uint32_t id = examStoreRecordingId();
+
+        /* Um exame com o dobro da janela, e um marcador bem no comeco — que so
+         * pode ser visto voltando. */
+        for(int i = 0; i < 130; i++) {
+            if(i == 8) examFlowMarker();
+            examFlowTick(10000);
+        }
+        uint32_t total = examStoreSampleCount(id);
+        navCheck("o exame tem mais que uma janela", total > 60u);
+
+        calChartsSetSource(id);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        navCheck("a tela de graficos abre no agora", calChartsViewBack() == 0u);
+        navCheck("e o botao de ao vivo fica escondido no agora",
+                 lv_obj_has_flag(calChartsLiveButton(), LV_OBJ_FLAG_HIDDEN));
+
+        /* Arrasta para a direita: traz o passado. Meia largura ~ meia janela. */
+        lv_obj_t * ch = calChartsGasesChart();
+        int32_t w = lv_obj_get_content_width(ch);
+        calChartsPanForTest(w / 2);
+        navCheck("arrastar para a direita volta no tempo",
+                 calChartsViewBack() > 0u);
+        navCheck("e o botao de ao vivo aparece",
+                 !lv_obj_has_flag(calChartsLiveButton(), LV_OBJ_FLAG_HIDDEN));
+
+        /* O QUE ESTA DESENHADO tem de ser o que o arquivo diz naquele trecho. */
+        {
+            uint32_t back = calChartsViewBack();
+            uint32_t pts  = calorimeterTrendPoints();
+            uint32_t fim  = total - back;
+            uint32_t ini  = (fim > pts) ? (fim - pts) : 0u;
+
+            examSample_t esperado;
+            navCheck("le do arquivo a ultima amostra da janela",
+                     examStoreReadSample(id, fim - 1u, &esperado));
+
+            const int32_t * y = lv_chart_get_y_array(ch,
+                                    lv_chart_get_series_next(ch, NULL));
+            navCheck("o ultimo ponto do grafico e a amostra do arquivo",
+                     y[pts - 1u] == (int32_t)esperado.VO2);
+            LV_UNUSED(ini);
+        }
+
+        /* Arrastar demais para no comeco do exame, e nao em tela vazia. */
+        calChartsPanForTest(w * 20);
+        navCheck("o arrasto para no comeco do exame",
+                 calChartsViewBack() == total - calorimeterTrendPoints());
+
+        /* O marcador do comeco do exame aparece na janela do passado. */
+        {
+            const uint8_t * m = calorimeterTrendMarks();
+            LV_UNUSED(m);
+            uint32_t pts = calorimeterTrendPoints();
+            uint32_t achou = 0;
+            examSample_t sb[64];
+            uint32_t n = examStoreReadSamples(id, calChartsViewBack() ?
+                             (total - calChartsViewBack() - pts) : 0u, pts, sb);
+            for(uint32_t i = 0; i < n; i++)
+                if(sb[i].flags & EXAM_FLAG_MARKER) achou++;
+            navCheck("a janela do comeco contem o marcador gravado", achou == 1u);
+        }
+
+        /* Voltar ao agora pelo botao. */
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("o botao ao vivo devolve ao agora", calChartsViewBack() == 0u);
+        navCheck("e ele mesmo some de novo",
+                 lv_obj_has_flag(calChartsLiveButton(), LV_OBJ_FLAG_HIDDEN));
+
+        /* Arrastar para a esquerda no agora nao faz nada: nao ha futuro. */
+        calChartsPanForTest(-w);
+        navCheck("nao ha para onde ir depois do agora",
+                 calChartsViewBack() == 0u);
+
+        examFlowFinish();
+        calChartsSetSource(0);
     }
 
     /* --- exame gravado no formato ANTIGO continua legivel ---

@@ -27,6 +27,26 @@ void calChartsInit(void);
 void calChartsTranslateWidgets(void);
 
 /** Abre a tela ja no grafico pedido. */
+/**
+ * De qual exame os graficos leem o historico ao arrastar.
+ *
+ * 0 (ou nunca chamado) = o exame em gravacao. Passar o id de um exame salvo faz
+ * a mesma tela servir para rever uma internacao ja encerrada — que, com exame de
+ * dias, e o uso principal e nao o acessorio.
+ *
+ * Chamar ANTES de loadCalChartsScreen.
+ */
+void calChartsSetSource(uint32_t examId);
+
+/** Quantas amostras atras do agora a janela esta. 0 = ao vivo. */
+uint32_t calChartsViewBack(void);
+
+/** Arrasta a janela `dxPixels` a partir da posicao atual. Positivo = passado. */
+void calChartsPanForTest(int32_t dxPixels);
+
+lv_obj_t * calChartsLiveButton(void);
+lv_obj_t * calChartsGasesChart(void);
+
 void loadCalChartsScreen(calChartTile_t tile);
 
 /* Atalhos com assinatura void(void), que e o que o tour e a pilha de

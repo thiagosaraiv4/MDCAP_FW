@@ -78,6 +78,14 @@ const int32_t * calorimeterTrendData(calTrendId_t id);
  *  cada ponto da janela que caiu sobre um marcador. */
 void calorimeterAttachMarkerBars(lv_obj_t * chart);
 
+/** O mesmo, com a fonte das marcas dada por funcao.
+ *
+ *  Existe para quem troca de fonte com a tela aberta — a tela de graficos
+ *  ampliados le do buffer ao vivo quando esta no agora e do arquivo do exame
+ *  quando o operador arrasta para o passado. */
+void calorimeterAttachMarkerBarsFrom(lv_obj_t * chart,
+                                     const uint8_t * (*fonte)(void));
+
 /** O mesmo, para o grafico de ENERGIA acumulada.
  *
  *  Existe separado porque a energia nao rola: ela acumula do inicio e

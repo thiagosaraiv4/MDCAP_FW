@@ -374,6 +374,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | Bordas da janela escolhida no resultado viram **linha visível** | SW04 | saltam um passo do gráfico por toque |
 | **18/08** | **Teclado passa a deslizar** de baixo, com a rolagem no mesmo tempo | SW02 | 6 casos medem o estado intermediário |
 | **18/08** | **Formato de exame versão 2**: sobrevive a dias e à queda de energia | FW05 | contagem deduzida do tamanho; v1 ainda lê |
+| **18/08** | **Arrastar o gráfico para ver o passado**, lendo do arquivo | SW04 | casos comparam o desenho com o arquivo |
+| **18/08** | Tendências acessíveis também para exame **já encerrado** | SW04 | botão "Tendências" no resultado |
 
 #### As três frentes de persistência, em uma frase cada
 

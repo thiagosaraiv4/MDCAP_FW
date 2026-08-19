@@ -1752,11 +1752,16 @@ static void markerBarsEvent(lv_event_t * e)
     lv_layer_t * layer = lv_event_get_layer(e);
     if(!layer) return;
 
-    /* Qual vetor vale depende do EIXO do grafico, nao do grafico. A energia
-     * acumula e decima; as demais series rolam. Passar o vetor errado poe a
-     * barra num instante que a curva ao lado nao viveu. */
-    const uint8_t * marcas = (const uint8_t *)lv_event_get_user_data(e);
-    if(!marcas) marcas = trendMark;
+    /* Uma FUNCAO e nao um ponteiro fixo, porque a fonte das marcas pode mudar
+     * enquanto a tela esta aberta.
+     *
+     * Qual vetor vale depende do eixo do grafico — a energia acumula e decima,
+     * as demais rolam — e, desde o arrasto no tempo, tambem de ONDE a janela
+     * esta: parada no passado, as marcas saem do arquivo e nao do buffer ao
+     * vivo. Ponteiro amarrado na criacao nao acompanha isso. */
+    const uint8_t * (*fonte)(void) = (const uint8_t * (*)(void))lv_event_get_user_data(e);
+    const uint8_t * marcas = fonte ? fonte() : trendMark;
+    if(!marcas) return;
 
     lv_area_t co;
     lv_obj_get_content_coords(chart, &co);
@@ -1782,16 +1787,24 @@ static void markerBarsEvent(lv_event_t * e)
     }
 }
 
-void calorimeterAttachMarkerBars(lv_obj_t * chart)
+static const uint8_t * trendMarksGet(void)  { return trendMark; }
+static const uint8_t * energyMarksGet(void) { return energyMark; }
+
+void calorimeterAttachMarkerBarsFrom(lv_obj_t * chart,
+                                     const uint8_t * (*fonte)(void))
 {
     lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END,
-                        (void *)trendMark);
+                        (void *)fonte);
+}
+
+void calorimeterAttachMarkerBars(lv_obj_t * chart)
+{
+    calorimeterAttachMarkerBarsFrom(chart, trendMarksGet);
 }
 
 void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart)
 {
-    lv_obj_add_event_cb(chart, markerBarsEvent, LV_EVENT_DRAW_POST_END,
-                        (void *)energyMark);
+    calorimeterAttachMarkerBarsFrom(chart, energyMarksGet);
 }
 
 const uint8_t * calorimeterTrendMarks(void)

@@ -309,6 +309,20 @@ uint32_t examStoreSampleCount(uint32_t id);
 bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out);
 
 /**
+ * Le `n` amostras seguidas a partir de `first`. Devolve quantas leu.
+ *
+ * Existe por causa do arrasto no grafico. `examStoreReadSample` abre o arquivo
+ * UMA VEZ POR AMOSTRA — aceitavel para ler uma, ruinoso para encher uma janela
+ * de 60 pontos a cada quadro enquanto o dedo desliza. Aqui o bloco inteiro sai
+ * numa leitura so.
+ *
+ * Trunca em silencio no fim do exame: pedir alem do fim devolve o que existe, e
+ * quem chama compara o retorno com o `n` que pediu.
+ */
+uint32_t examStoreReadSamples(uint32_t id, uint32_t first, uint32_t n,
+                              examSample_t * out);
+
+/**
  * Resumo do intervalo de media, para o cabecalho do CSV.
  *
  * A tela de resultado escolhe um trecho do exame e calcula a media dele — e e

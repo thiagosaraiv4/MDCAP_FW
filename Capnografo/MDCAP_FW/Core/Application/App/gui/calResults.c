@@ -20,6 +20,7 @@
 #include "guiNav.h"
 #include "examResults.h"
 #include "examList.h"
+#include "calCharts.h"
 #include "examFlow.h"
 #include "predicted.h"
 #include "i18n.h"
@@ -36,6 +37,7 @@ static lv_obj_t * bt_best;
 static lv_obj_t * lb_window;
 static lv_obj_t * lb_quality;
 static lv_obj_t * lb_export;
+static lv_obj_t * lb_trends;
 
 static lv_obj_t * chart;
 static lv_chart_series_t * srAll;
@@ -132,6 +134,15 @@ static void windowEdgesEvent(lv_event_t * e)
         dsc.p2.y = co.y2;
         lv_draw_line(layer, &dsc);
     }
+}
+
+static void trendsEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    /* A fonte vai junto: sem isto os graficos abririam lendo o exame EM
+     * GRAVACAO, e quem veio da lista veria a tendencia de outro paciente. */
+    calChartsSetSource(examResultsId());
+    loadCalChartsScreen(CAL_CHART_GASES);
 }
 
 static void refreshChart(void)
@@ -460,6 +471,26 @@ void calResultsInit(void)
     lv_obj_center(lb_export);
     lv_obj_add_event_cb(bt_exp, exportEvent, LV_EVENT_CLICKED, NULL);
 
+    /* Abre as tendencias DESTE exame, arrastaveis.
+     *
+     * O grafico aqui em cima mostra o exame inteiro reamostrado em 60 pontos:
+     * numa internacao de quatro dias, cada ponto vale 576 amostras — da para
+     * ver a forma, nao o instante. Quem precisa do instante vai para as
+     * tendencias e arrasta ate ele. Sem este botao, o arrasto so existiria
+     * durante a gravacao, e rever depois e justamente o uso principal de um
+     * exame de dias. */
+    lv_obj_t * bt_tr = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(bt_tr, 200, TOUCH_MIN);
+    lv_obj_align(bt_tr, LV_ALIGN_BOTTOM_MID, -40, -12);
+    lv_obj_set_style_radius(bt_tr, 6, 0);
+    lv_obj_set_style_bg_color(bt_tr, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_tr, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_tr, 1, 0);
+    lb_trends = lv_label_create(bt_tr);
+    lv_obj_set_style_text_font(lb_trends, &lv_font_tt_20, 0);
+    lv_obj_center(lb_trends);
+    lv_obj_add_event_cb(bt_tr, trendsEvent, LV_EVENT_CLICKED, NULL);
+
     calResultsTranslateWidgets();
 }
 
@@ -469,6 +500,7 @@ void calResultsTranslateWidgets(void)
     lv_label_set_text(lb_back,   TXT(STR_BACK));
     refreshBestLabel();
     lv_label_set_text(lb_export, TXT(STR_GO_TO_EXAMS));
+    lv_label_set_text(lb_trends, TXT(STR_TRENDS));
     lv_label_set_text(lb_sCap,   TXT(STR_WINDOW_START));
     lv_label_set_text(lb_eCap,   TXT(STR_WINDOW_END));
 

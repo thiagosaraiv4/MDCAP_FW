@@ -204,7 +204,7 @@ static void loadAlarmDemo(void)
 static void loadHomeWarnDemo(void)
 {
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, true);   /* BAIXA */
+    calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);   /* calibracao de 25 h atras: vencida */   /* BAIXA */
     alarmsTick(100);
     examFlowAbort();
     loadCalHomeScreen();
@@ -212,7 +212,7 @@ static void loadHomeWarnDemo(void)
 
 static void loadHomeNotReadyDemo(void)
 {
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());   /* calibrada agora: vale */
     muteSensorsForShot();                                 /* ALTA, pelo caminho real */
     examFlowAbort();
     loadCalHomeScreen();
@@ -226,7 +226,7 @@ static void loadHomeNotReadyDemo(void)
  * cobre nada. */
 static void loadMarkerBarDemo(void)
 {
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());   /* calibrada agora: vale */
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
@@ -307,7 +307,7 @@ static void loadSetupKeyboardDemo(void)
  * lembrasse de arrastar com o dedo. */
 static void loadPanPastDemo(void)
 {
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());   /* calibrada agora: vale */
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
@@ -1051,7 +1051,7 @@ static void runNavTest()
     /* BAIXA: calibracao vencida nao impede exame. O cartao perde o visto verde
      * e NAO diz "nao pronto" — dizer seria mentira, e mentira que ensina a
      * ignorar o cartao. */
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, true);
+    calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);   /* calibracao de 25 h atras: vencida */
     alarmsTick(100);
     loadCalHomeScreen();
     navCheck("alarme baixo tira o visto verde",
@@ -1070,7 +1070,7 @@ static void runNavTest()
      * minimo de VO2 habilitado com o aparelho em repouso nao pode fazer a tela
      * dizer "nao pronto" porque ninguem esta respirando nela. */
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
-    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());   /* calibrada agora: vale */
     mdcap.settings.Alarms[VO2].min = 900;
     mdcap.settings.Alarms[VO2].minEnable = true;
     alarmsTick(100);
@@ -1632,6 +1632,123 @@ static void runNavTest()
         navCheck("o exame interrompido fecha normalmente", fim == id);
         navCheck("e a contagem final bate",
                  examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+    }
+
+    /* --- o relogio do exame conta dias ---
+     *
+     * Era sempre mm:ss, e em quatro dias viraria "5760:00". As FRONTEIRAS sao o
+     * que se cobra aqui: um segundo antes e um segundo depois de cada troca de
+     * formato, porque erro de faixa mora exatamente ali e um caso no meio de
+     * cada faixa passaria verde com os limites trocados.
+     */
+    {
+        examFlowEnterMonitoring();
+        lv_obj_t * rel = calorimeterHeaderMsg();
+
+        /* DRENA a confirmacao de marcador antes de medir.
+         *
+         * Este rotulo e o mesmo em que a confirmacao do marcador aparece, e ela
+         * tem prioridade enquanto dura (2,5 s = cinco ticks). Um caso anterior
+         * deixou uma pendente, e as tres primeiras leituras aqui liam a
+         * mensagem em vez do relogio — falha de preparo do teste, nao do
+         * produto, mas que so se distingue olhando as tres primeiras falharem e
+         * as tres ultimas passarem. */
+        for(int k = 0; k < 6; k++) calorimeterTaskForTest();
+
+        /* elapsedSec conta MEIOS-segundos: dobrar e o que converte. */
+        mdcap.monitor.elapsedSec = 59u * 2u;
+        calorimeterTaskForTest();
+        navCheck("abaixo de um minuto sai mm:ss",
+                 QString(lv_label_get_text(rel)) == "00:59");
+
+        mdcap.monitor.elapsedSec = 3599u * 2u;
+        calorimeterTaskForTest();
+        navCheck("um segundo antes da hora ainda e mm:ss",
+                 QString(lv_label_get_text(rel)) == "59:59");
+
+        mdcap.monitor.elapsedSec = 3600u * 2u;
+        calorimeterTaskForTest();
+        navCheck("na hora cheia passa a h:mm:ss",
+                 QString(lv_label_get_text(rel)) == "1:00:00");
+
+        mdcap.monitor.elapsedSec = 86399u * 2u;
+        calorimeterTaskForTest();
+        navCheck("um segundo antes do dia ainda e h:mm:ss",
+                 QString(lv_label_get_text(rel)) == "23:59:59");
+
+        mdcap.monitor.elapsedSec = 86400u * 2u;
+        calorimeterTaskForTest();
+        navCheck("no dia cheio passa a contar dias",
+                 QString(lv_label_get_text(rel)) == "1d 0:00");
+
+        /* Quatro dias e meio: o caso que motivou a mudanca. */
+        mdcap.monitor.elapsedSec = (4u * 86400u + 14u * 3600u + 35u * 60u) * 2u;
+        calorimeterTaskForTest();
+        navCheck("quatro dias e meio saem legiveis",
+                 QString(lv_label_get_text(rel)) == "4d 14:35");
+
+        mdcap.monitor.elapsedSec = 0u;
+        calorimeterTaskForTest();
+    }
+
+    /* --- validade da calibracao ---
+     *
+     * O alarme existia na tabela desde sempre e NINGUEM o levantava: so o
+     * simulador o acionava, nas telas de demonstracao. Estes casos cobram a
+     * condicao derivada â€” o relogio andando alem da validade â€” e, principalmente,
+     * os dois estados em que ela NAO pode disparar.
+     */
+    {
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+        alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
+
+        /* Recem-calibrado: dentro da validade. */
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+        navCheck("calibracao de agora nao vence",
+                 !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        /* Uma hora antes do limite ainda vale â€” o limite e o limite, e nao
+         * "por volta de". */
+        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H - 1u) * 3600u);
+        alarmsTick(100);
+        navCheck("uma hora antes do limite ainda vale",
+                 !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        /* Passando da validade, levanta sozinho, sem ninguem avisar. */
+        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);
+        alarmsTick(100);
+        navCheck("passando da validade o alarme levanta sozinho",
+                 alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        /* E abaixa sozinho ao calibrar de novo: alarme que so some por
+         * intervencao vira alarme permanente, que ensina a ignorar o painel. */
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+        navCheck("calibrar de novo abaixa o alarme",
+                 !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        /* NUNCA CALIBRADO nao e "vencida". A frase afirma que houve calibracao
+         * e que ela expirou; para quem nunca calibrou ela e falsa, e alarme com
+         * texto errado ensina a desconfiar do painel. Quem segura o exame nesse
+         * caso e o cartao da tela inicial, nao este alarme. */
+        calFactorsRestoreDefaults();
+        alarmsTick(100);
+        navCheck("nunca calibrado nao diz vencida",
+                 !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        /* SEM RELOGIO nao da para julgar idade. Sem esta guarda, um RTC nao
+         * acertado (epoch zero) faria toda calibracao parecer do futuro ou
+         * vencida por decadas, e o aparelho acusaria algo que nao aconteceu. */
+        calFactorsMarkDone(1700000000u);
+        Rtc::failing() = true;
+        alarmsTick(100);
+        navCheck("sem relogio valido nao acusa calibracao vencida",
+                 !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+        Rtc::failing() = false;
+
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
     }
 
     /* --- arrastar o grafico para ver o passado ---

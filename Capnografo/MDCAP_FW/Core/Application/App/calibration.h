@@ -109,6 +109,21 @@ bool calFactorsAllInRange(void);
 /** Quantos fatores estao fora da faixa. */
 uint32_t calFactorsOutOfRangeCount(void);
 
+/**
+ * Por quantas horas uma calibracao vale.
+ *
+ * ⚠️ NUMERO PROVISORIO. Ele NAO saiu de especificacao de sensor nenhuma — saiu
+ * da necessidade de o modo continuo ter alguma validade em vez de nenhuma. O
+ * valor definitivo e a deriva declarada dos analisadores do MAG4, e a pergunta
+ * esta na ESPEC_INTERFACE_MAG4.md, com o fornecedor.
+ *
+ * Enquanto nao volta preenchida, 24 h e a escolha conservadora: cobre um turno
+ * inteiro com folga e obriga a reverificacao uma vez por dia numa internacao de
+ * quatro dias. Errar para menos custa uma recalibracao a mais; errar para mais
+ * custa dados de validade desconhecida indo para o prontuario.
+ */
+#define CAL_VALIDITY_H 24u
+
 /** Epoch da ultima calibracao, 0 se nunca. */
 uint32_t calFactorsLastEpoch(void);
 

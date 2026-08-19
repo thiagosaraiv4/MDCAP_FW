@@ -125,6 +125,14 @@ const char * alarmsTopMessage(void);
 /** Quantas condicoes estao ativas agora. */
 uint32_t alarmsActiveCount(void);
 
+/** Se UMA condicao tecnica especifica esta ativa.
+ *
+ *  Existe para o teste poder cobrar a condicao pelo nome. Conferir so a
+ *  prioridade mais grave nao serve: duas condicoes de prioridade baixa sao
+ *  indistinguiveis por ali, e um caso que exige "vencida" passaria verde com
+ *  qualquer outra no lugar. */
+bool alarmsTechActive(alarmTech_t id);
+
 /** Pausa o audio. Sem efeito se nao ha alarme — silenciar o que nao toca
  *  esconderia do operador que a pausa nao esta armada. */
 void alarmsSilence(void);

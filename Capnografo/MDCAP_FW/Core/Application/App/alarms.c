@@ -7,6 +7,7 @@
 #include "alarms.h"
 #include "audio.h"
 #include "examFlow.h"
+#include "calibration.h"
 #include "i18n.h"
 
 /* ---------------------------------------------------------------------------
@@ -286,6 +287,41 @@ alarmPriority_t alarmsHighestTech(void)
     return best;
 }
 
+/**
+ * Calibracao vencida: condicao DERIVADA, e nao evento.
+ *
+ * Ate 18/08/2026 `ALARM_TECH_CALIB_EXPIRED` existia na tabela, tinha texto nos
+ * tres idiomas e aparecia numa captura — e NINGUEM o levantava. So o simulador
+ * o acionava, nas telas de demonstracao. Num exame de bancada isso era lacuna;
+ * no modo continuo e o problema central, porque a deriva do sensor ao longo de
+ * dias e certa e ninguem seria avisado.
+ *
+ * Fica aqui e nao num driver porque nao ha evento nenhum a comunicar: a
+ * condicao e "o relogio andou". Quem depende de alguem lembrar de avisar volta
+ * a nao avisar.
+ *
+ * NUNCA CALIBRADO nao levanta este alarme. "Vencida" afirma que houve
+ * calibracao e que ela expirou; para quem nunca calibrou, a tela de Servico ja
+ * diz "nunca calibrado" e o cartao da tela inicial ja segura o exame. Alarme
+ * com texto errado e pior que alarme ausente — ensina a desconfiar do painel.
+ */
+static void evaluateCalibrationAge(void)
+{
+    uint32_t feita = calFactorsLastEpoch();
+    uint32_t agora = appNowEpoch();
+
+    /* Sem relogio valido (RTC nao acertado) nao da para julgar idade nenhuma;
+     * inventar "vencida" a partir de epoch zero acusaria o aparelho de algo que
+     * ele nao fez. */
+    if(feita == 0u || agora == 0u || agora < feita) {
+        alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+        return;
+    }
+
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED,
+                       (agora - feita) > (CAL_VALIDITY_H * 3600u));
+}
+
 /** Percorre tecnicas e fisiologicas e guarda a mais grave. */
 static void evaluate(void)
 {
@@ -370,6 +406,7 @@ static void driveTone(uint32_t dtMs)
 
 void alarmsTick(uint32_t dtMs)
 {
+    evaluateCalibrationAge();
     evaluate();
 
     if(silenceLeftMs > 0) {
@@ -404,6 +441,11 @@ void alarmsSilence(void)
 alarmPriority_t alarmsHighest(void)        { return topPrio; }
 const char *    alarmsTopMessage(void)     { return topMsgValid ? TXT(topMsg) : NULL; }
 uint32_t        alarmsActiveCount(void)    { return activeCount; }
+
+bool alarmsTechActive(alarmTech_t id)
+{
+    return (id < ALARM_TECH_COUNT) ? techActive[id] : false;
+}
 bool            alarmsAudioPaused(void)    { return silenceLeftMs > 0; }
 uint32_t        alarmsSilenceRemainingMs(void) { return silenceLeftMs; }
 bool            alarmsFlashOn(void)        { return flashState; }

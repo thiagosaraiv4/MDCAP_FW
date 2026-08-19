@@ -1639,9 +1639,34 @@ static void calorimeterTask(lv_timer_t * timer)
     else {
         markerMsgMs = 0;
         lv_obj_set_style_text_color(lb_headerElapsed, COL_TEXT_SEC, 0);
-    lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
-                          (unsigned)(mdcap.monitor.elapsedSec / 120),
-                          (unsigned)((mdcap.monitor.elapsedSec / 2) % 60));
+        /* O relogio do exame CRESCE DE FORMATO com a duracao.
+         *
+         * Era sempre mm:ss, e `elapsedSec` conta meios-segundos: num exame de
+         * quatro dias o rotulo viraria "5760:00" — quatro digitos onde cabiam
+         * dois, sem nocao de hora nem de dia, e o operador teria de dividir por
+         * 60 de cabeca para saber ha quanto tempo o paciente esta sendo medido.
+         *
+         * Tres faixas, porque nenhuma serve as tres: abaixo de uma hora o que
+         * importa sao os segundos (o exame ainda esta assentando); passando
+         * dela, as horas; passando de um dia, o dia.
+         *
+         * O "d" nao passa pelo i18n: dia, day e dia comecam com d nos tres
+         * idiomas, e um rotulo de tres caracteres que muda de largura por causa
+         * do idioma desalinha o cabecalho inteiro. */
+        uint32_t seg = mdcap.monitor.elapsedSec / 2u;
+        if(seg < 3600u)
+            lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
+                                  (unsigned)(seg / 60u), (unsigned)(seg % 60u));
+        else if(seg < 86400u)
+            lv_label_set_text_fmt(lb_headerElapsed, "%u:%02u:%02u",
+                                  (unsigned)(seg / 3600u),
+                                  (unsigned)((seg / 60u) % 60u),
+                                  (unsigned)(seg % 60u));
+        else
+            lv_label_set_text_fmt(lb_headerElapsed, "%ud %u:%02u",
+                                  (unsigned)(seg / 86400u),
+                                  (unsigned)((seg / 3600u) % 24u),
+                                  (unsigned)((seg / 60u) % 60u));
     }
 
     /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda

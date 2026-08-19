@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **444/444**, código 0 |
+| `MDCAP_NAVTEST` | **456/456**, código 0 |
 | `MDCAP_SHOTS` | **30/30** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 30/30 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -399,6 +399,66 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Passo 2, feito: a calibração passa a vencer
+
+`ALARM_TECH_CALIB_EXPIRED` existia na tabela desde sempre, tinha texto nos três
+idiomas, aparecia numa captura — e **ninguém o levantava**. Só o simulador o
+acionava, nas telas de demonstração. Num exame de bancada era lacuna; no modo
+contínuo é o problema central, porque a deriva do sensor ao longo de dias é
+certa e ninguém seria avisado.
+
+A condição virou **derivada**, avaliada a cada tick de alarme: compara o relógio
+com `calFactorsLastEpoch()`. Fica em `alarms.c` e não num driver porque não há
+evento algum a comunicar — a condição é "o relógio andou". O que depende de
+alguém lembrar de avisar volta a não avisar.
+
+> ⚠️ **`CAL_VALIDITY_H = 24 h` é número provisório.** Ele **não** saiu de
+> especificação de sensor nenhuma — saiu da necessidade de o modo contínuo ter
+> alguma validade em vez de nenhuma. O valor definitivo é a deriva declarada dos
+> analisadores do MAG4, e a pergunta vai para a `ESPEC_INTERFACE_MAG4.md`, com o
+> fornecedor. 24 h é a escolha conservadora enquanto não volta: cobre um turno
+> com folga e obriga reverificação diária numa internação de quatro dias. Errar
+> para menos custa uma recalibração a mais; errar para mais custa dados de
+> validade desconhecida indo para o prontuário.
+
+**Dois estados em que ela NÃO pode disparar**, e ambos têm caso próprio:
+
+* **Nunca calibrado** não é "vencida". A frase afirma que houve calibração e que
+  ela expirou; para quem nunca calibrou é falsa. Quem segura o exame nesse caso
+  é o cartão da tela inicial, não este alarme — alarme com texto errado ensina a
+  desconfiar do painel.
+* **Sem relógio válido** não permite julgar idade. Sem a guarda, um RTC não
+  acertado faria toda calibração parecer vencida por décadas, e o aparelho
+  acusaria algo que não aconteceu.
+
+> **Um caso antigo teve de mudar, e a mudança é o ponto.** "Alarme baixo tira o
+> visto verde" **fabricava** a condição com `alarmsSetCondition(...)`. Virando
+> derivada, a marcação manual é apagada no mesmo tick — o caso falhou. Ele passou
+> a **produzir a causa**: carimbar uma calibração de 25 h atrás. É mais honesto,
+> porque exercita o caminho que o aparelho percorre de verdade; o mesmo valeu
+> para a captura `24-inicial-com-aviso`, que agora mostra um aviso que o próprio
+> sistema levantou.
+
+### E o relógio do exame passou a contar dias
+
+Era sempre `mm:ss`, e `elapsedSec` conta meios-segundos: em quatro dias o rótulo
+viraria **`5760:00`** — quatro dígitos onde cabiam dois, sem noção de hora nem de
+dia. Agora cresce de formato: `mm:ss` até uma hora, `h:mm:ss` até um dia,
+`4d 14:35` além disso.
+
+Os casos cobram as **fronteiras** — um segundo antes e um segundo depois de cada
+troca — porque erro de faixa mora exatamente ali, e um caso no meio de cada faixa
+passaria verde com os limites trocados.
+
+> Escrevê-los expôs algo do produto que vale saber: este rótulo é **o mesmo** em
+> que a confirmação do marcador aparece, e ela tem prioridade por 2,5 s. As três
+> primeiras leituras do caso liam a mensagem em vez do relógio. Era preparo de
+> teste, não defeito — mas só se distingue um do outro reparando que as três
+> primeiras falharam e as três últimas passaram.
+
+Verificado: **456/456** e código 0; **30/30** telas em pt, en e es;
+`check-arm.sh` sem erros.
+
 ### Passo 3, feito: arrastar o gráfico para ver o passado
 
 Pedido do Thiago: poder arrastar o gráfico para voltar e ver pontos e marcações
@@ -473,7 +533,7 @@ pontual de 40 minutos e passa a ficar **lendo até o paciente sair do leito —
 | Frente | O que acontece |
 |---|---|
 | **Arquivo** | ✅ resolvido — ver abaixo |
-| **Calibração** | `ALARM_TECH_CALIB_EXPIRED` existe, tem texto nos três idiomas, aparece na captura, e **só o simulador o aciona**. Nenhuma linha de produção o levanta. Em dias, a deriva é certa |
+| **Calibração** | ✅ mecanismo resolvido (passo 2); falta o **número** da validade, que é do fornecedor do sensor |
 | **Tendência** | ✅ resolvido — arrasto lê do arquivo, ver passo 3 |
 | **Resultado** | O `+`/`-` anda **uma amostra**; a 10 s em 4 dias são 34.560 |
 | **Leitura** | parcial: `examStoreReadSamples` lê em bloco; quem varre amostra a amostra (melhor janela, exportação) ainda paga uma abertura por amostra |

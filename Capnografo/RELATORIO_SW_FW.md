@@ -376,6 +376,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | **18/08** | **Formato de exame versão 2**: sobrevive a dias e à queda de energia | FW05 | contagem deduzida do tamanho; v1 ainda lê |
 | **18/08** | **Arrastar o gráfico para ver o passado**, lendo do arquivo | SW04 | casos comparam o desenho com o arquivo |
 | **18/08** | Tendências acessíveis também para exame **já encerrado** | SW04 | botão "Tendências" no resultado |
+| **18/08** | **Calibração passa a vencer**: condição derivada do relógio | FW03 | 6 casos, incluindo os dois estados que não podem disparar |
+| **18/08** | Relógio do exame conta **horas e dias** | SW04 | casos nas fronteiras de faixa |
 
 #### As três frentes de persistência, em uma frase cada
 
@@ -554,6 +556,8 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 63 | Mover a janela no resultado não produzia mudança perceptível | Um toque altera ~1/30 do traço; o operador conclui que o botão está morto |
 | 64 | Exame interrompido ficava **ilegível** | A contagem de amostras só ia ao disco no fechamento; faltando energia, o arquivo abria com zero amostras e todas elas dentro |
 | 65 | Notas de evento ficavam em **RAM** até o fechamento | Numa internação de dias, uma queda levava junto anotações escritas 90 horas antes |
+| 66 | Alarme de **calibração vencida nunca era levantado** | Existia na tabela e nos três idiomas, mas só o simulador o acionava; em uso, a deriva ao longo de dias não avisaria ninguém |
+| 67 | Relógio do exame só contava minutos | Em quatro dias o cabeçalho mostraria "5760:00", sem noção de hora nem de dia |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

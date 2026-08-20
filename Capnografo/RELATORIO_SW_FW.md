@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 18/08/2026 (1ª emissão 09/08/2026) |
+| **Data** | 19/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -38,14 +38,20 @@ pode estar até existir hardware.
 ### 2.1 Organização
 
 ```
-Core/Application/App/          lógica da aplicação — 8.387 linhas
-    alarms.c     audio.c      sensors.c
-    examFlow.c   examStore.c  appDefaults.c
-    gui/         14 arquivos: 11 telas + navegação, ícones,
+Core/Application/App/          lógica da aplicação — 11.802 linhas
+    alarms.c     audio.c      sensors.c     calibration.c
+    examFlow.c   examStore.c  examResults.c appDefaults.c
+    settingsStore.c  calStore.c  alarmStore.c  patientArchive.c
+    gui/         18 arquivos: 11 telas + navegação, ícones,
                  energia e o modelo de tela
-QtLvgl/                        simulador e instrumentos — 1.390 linhas
+QtLvgl/                        simulador e instrumentos — 4.432 linhas
+MDCAP_FW/tools/                3 ferramentas de verificação
 Core/Application/Library/lvgl/ SOUP
 ```
+
+O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
+lógica passou de 286 para 511 verificações, e o roteiro de captura de 23 para 32
+telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
 
@@ -114,6 +120,17 @@ se perde — predito de gasto energético e dose por quilo. **Avisa sem
 bloquear**, porque peso desconhecido é comum à beira do leito e a medida de VO2
 e VCO2 não depende dele.
 
+A data tem **máscara**: a barra entra junto com o dígito que a sucede, e apagar
+atravessa o separador num toque só. O teclado **desliza** de baixo e a tela
+**sobe** o quanto falta para o campo em foco não ficar sob ele — o teclado ocupa
+os 800 px de largura, então nenhum campo escapa dele mudando de coluna, só
+mudando de altura.
+
+Duas escolhas por exame ficam aqui, lado a lado e **ortogonais**: o **modo**
+(ventilador ou espontâneo com máscara — não há canopy) e o **tipo** (pontual ou
+contínuo). Uma diz por onde o paciente respira, a outra por quanto tempo se mede.
+O tipo vai gravado no cabeçalho do exame e muda como o resultado abre.
+
 **Arquivo de pacientes.** O cadastro tem "Buscar paciente": a lista é derivada
 dos cabeçalhos dos exames gravados, agrupando por nome **e** data de nascimento
 — só o nome juntaria duas pacientes homônimas no mesmo prontuário. Escolher
@@ -130,12 +147,23 @@ pré-cadastro.
 sensores é cenografia temporizada enquanto não há MAG4. Quando houver, quem
 chama `calibrationSetStatus()` é o driver e o temporizador sai.
 
+**A calibração vence.** Desde 19/08 a condição é derivada — o aparelho compara o
+relógio com a data da última calibração e levanta o alarme técnico sozinho. Não
+dispara para "nunca calibrado", que é outra frase, nem sem relógio válido.
+
+> A **validade** está em 24 h e é **número provisório**: não saiu de
+> especificação de sensor nenhuma. O definitivo é a deriva declarada dos
+> analisadores do MAG4, e a pergunta está na `ESPEC_INTERFACE_MAG4.md`, com o
+> fornecedor.
+
 **SW04.** Dois modos (ventilador e espontâneo), duas tendências com eixos
 independentes, oito células de valor, arcos de variabilidade com critério de
 estado estacionário (coeficiente de variação < 10 % em 5 min) e barra de
 composição de substratos por RQ não-proteico.
 
-**Quatro telas de gráfico ampliado**, com arraste lateral e marcador por ponto:
+**Quatro telas de gráfico ampliado**, empilhadas em coluna — troca-se de
+grandeza arrastando **na vertical**, porque a horizontal passou a andar no tempo
+(ver abaixo). Marcador por ponto:
 
 | Gráfico | Observação |
 |---|---|
@@ -152,13 +180,33 @@ decisão sobre a validade da medida, não sobre o paciente.
 A energia acumulada só corre com exame em gravação e zera a cada exame novo. A
 série **decima** em vez de rolar: acumulado só faz sentido cobrindo o exame
 inteiro, e uma janela deslizante deixaria o começo fora da tela. Enchendo os 60
-pontos, mantém um ponto sim outro não e dobra o passo.
+pontos, mantém um ponto sim outro não e dobra o passo — o que a faz cobrir quatro
+dias sozinha, com ~2,8 h por ponto.
 
-**Janela das tendências: 10 minutos** — 60 pontos a cada 10 s. O passo é o mesmo
-`SAMPLE_INTERVAL_MS` com que o exame é gravado, de modo que a curva na tela e as
-linhas do CSV se referem ao mesmo instante. Empilha o valor instantâneo, não a
-média do intervalo, pela mesma razão: média na tela com instantâneo no arquivo
-faria a tela e o exame discordarem.
+**Marcador de evento e trechos inválidos aparecem na curva.** O marcador vira uma
+barra **verde** — e não amarela, que a IEC 60601-1-8 reserva para alarme de
+prioridade média; ele pode levar uma **nota de texto**, que sai no CSV. Trechos
+que não entram na média ganham uma **faixa cinza neutra** atrás da curva: é a
+única coisa na tela que distingue "o metabolismo caiu" de "o ar parou de passar",
+já que as duas desenham o mesmo vale.
+
+**Janela das tendências: cinco níveis** — 10 min, 1 h, 6 h, 24 h e o exame
+inteiro, num botão que cicla e diz onde está. O nível de 10 min são 60 pontos a
+cada 10 s, o mesmo `SAMPLE_INTERVAL_MS` com que o exame é gravado, de modo que a
+curva na tela e as linhas do CSV se referem ao mesmo instante — e nesse nível
+cada ponto é o **instante**, não uma média.
+
+Afastando, cada ponto passa a ser a **média de um grupo**, e média e não
+amostragem: pegar uma amostra a cada N esconderia justamente o que se quer ver ao
+afastar a lente — numa janela de quatro dias cada ponto vale ~576 amostras, e uma
+desconexão de vinte minutos caberia inteira entre duas amostras escolhidas.
+Amostras inválidas não entram na média do grupo, mas o grupo continua marcado.
+
+**Arrastar na horizontal anda no tempo**, lendo o histórico do arquivo do exame —
+o buffer da tela guarda 60 pontos e não volta. Vale durante a gravação e também
+para exame já encerrado, pelo botão "Tendências" da tela de resultado. Os
+marcadores de evento aparecem no passado sem custo adicional: o sinalizador está
+gravado em cada amostra.
 
 **SW05.** Intervalo de amostragem, intervalo de média, brilho e volume, e três
 destinos: data/hora/idioma, fatores de calibração e serviço. **O volume de
@@ -409,8 +457,10 @@ Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 25 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
-encerra. Travamento faz o processo parar antes do fim. Foi o instrumento que
+Percorre as 32 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+encerra. Continua em 800×480 mesmo com o simulador ampliado para 1080p: a
+ampliação é de exibição, e a captura é anterior a ela — são os pixels exatos que
+o LVGL desenhou. Travamento faz o processo parar antes do fim. Foi o instrumento que
 validou a migração do LVGL 9.2.2 para 9.5.0 por comparação de pixels.
 
 Grava também `heap.csv` com o uso de memória do LVGL tela a tela. Foi esse
@@ -419,19 +469,24 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**362 verificações** (eram 286 em 10/08): destinos de navegação, pilha de
-retorno, máquina de estados do exame, motor de alarmes, sequência sonora,
-supervisão do enlace de sensores, caminhos de falha do armazenamento, cadência
-das séries de tendência, ajuste do relógio, cobertura de idioma, valores de
-fábrica, aritmética de calendário, persistência de configuração, calibração e
-limites de alarme, e o estado do cartão da tela inicial. Sai com 0 se todas
-passarem.
+**511 verificações** (eram 286 em 10/08 e 362 em 17/08): destinos de navegação,
+pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
+sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
+cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
+de fábrica, aritmética de calendário, persistência de configuração, calibração e
+limites de alarme, e o estado do cartão da tela inicial.
 
-Inclui **verificação geométrica de toque**: para os destinos da tela de
-configurações, calcula quem receberia um toque no centro de cada botão e exige
-que seja o próprio botão. Existe porque disparar o evento no widget não prova
-que ele é alcançável — um botão coberto por outro continua respondendo ao
-evento enquanto o dedo nunca o atinge, e isso ocorreu.
+Do modo contínuo entraram: exame interrompido que continua legível, formato antigo
+que continua abrindo, validade da calibração, períodos inválidos fora da média,
+arrasto no tempo, níveis de afastamento e o passo do ajuste de janela. Sai com 0
+se todas passarem.
+
+Inclui **verificação geométrica de toque** em **todas as telas**, em dois eixos:
+para cada elemento clicável, calcula quem receberia um toque no centro dele e
+exige que seja ele próprio; e cobra o **alvo mínimo de 44 px**, que são os 8,4 mm
+de dedo com luva que o projeto adotou. Existe porque disparar o evento no widget
+não prova que ele é alcançável — um botão coberto por outro continua respondendo
+ao evento enquanto o dedo nunca o atinge, e isso ocorreu.
 
 **Checagem de compilação ARM** — `./check-arm.sh`
 Compila `Core/Application` e `Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
@@ -445,12 +500,13 @@ binário em silêncio.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | **14-17/08/2026** |
-|---|---|---|
-| Captura de telas | 23/23, código 0 | **25/25, código 0** |
-| Captura em pt, en e es | — | **25/25 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | **362/362, código 0** |
-| Checagem ARM | sem erros; 2 avisos anteriores | sem erros; os mesmos 2 avisos |
+| Instrumento | 10/08/2026 | 14-17/08/2026 | **18-19/08/2026** |
+|---|---|---|---|
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | **32/32, código 0** |
+| Captura em pt, en e es | — | 25/25 em cada | **32/32 em cada, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | **511/511, código 0** |
+| Toque alcançável | 3 botões | 25 telas | **32 telas, 0 inalcançável** |
+| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
 gravação → finalização → listagem → exportação — foi executado manualmente por
@@ -476,13 +532,25 @@ formas em que isso ocorreu, todas reais:
 | Disparava o evento direto no widget | Verificar geometricamente quem receberia o toque |
 | Dependia de exames que não criava | Criar o estado de que precisa |
 | O binário era antigo porque a compilação falhara | Conferir o código de saída antes de ler o resultado |
-| **Lia o modelo onde o defeito estava na tela** | **Ler o widget: `lv_textarea_get_text()`, não a variável** |
+| Lia o modelo onde o defeito estava na tela | Ler o widget: `lv_textarea_get_text()`, não a variável |
+| Fabricava uma condição que um driver reescreve a cada tick | Produzir a **causa** — silenciar o sensor, carimbar calibração velha |
+| Media o passo onde um limite o truncava | Medir longe do encosto, e cobrar o encosto em caso próprio |
+| **Afirmava só o que já era verdade com o defeito presente** | **Afirmar a propriedade que o defeito viola — a fração da janela, não "a curva aparece"** |
 
-O penúltimo tem uma consequência que vale registrar: enquanto o caso dependia
-do ambiente, **o número total de verificações mudava conforme a máquina** — 191
-numa, 206 noutra. Um total que varia com o ambiente não é uma medida de
-cobertura. Hoje o resultado é 206 tanto com o armazenamento vazio quanto com o
-armazenamento em uso.
+"Dependia de exames que não criava" tem uma consequência que vale registrar:
+enquanto o caso dependia do ambiente, **o número total de verificações mudava
+conforme a máquina** — 191 numa, 206 noutra. Um total que varia com o ambiente
+não é uma medida de cobertura.
+
+**Caso instável conta como caso reprovado.** Em 19/08 um deles falhava uma vez a
+cada duas, porque fabricava uma condição que o driver dos sensores reescreve; a
+correção foi conferida com **quatro rodadas seguidas**, porque uma rodada não
+distingue "consertado" de "deu sorte".
+
+**E medir vem antes de otimizar.** A leitura de exame longo foi medida antes de
+qualquer mudança — 3228 ms para 3000 amostras — e de novo depois: 56 ms. Sem o
+primeiro número não havia como saber se o problema valia o trabalho, nem provar
+depois que ele saiu.
 
 ---
 
@@ -625,8 +693,8 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 362
-verificações e as 25 capturas são executadas no simulador, que não possui
+**6.0 A verificação automática não alcança a camada de firmware.** As 511
+verificações e as 32 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
 `-fsyntax-only` e não liga o binário.
@@ -650,14 +718,14 @@ receberia um toque no centro de cada botão e exige que seja o próprio botão.
 Isso pega botão coberto por outro — um defeito que ocorreu, deixou uma tela
 inalcançável, e passou por compilação e por captura sem sinal.
 
-**Desde 15/08/2026 ela cobre as 25 telas**, e não mais três botões de uma. Todo
+**Desde 15/08/2026 ela cobre todas as telas** — 32 hoje —, e não mais três botões de uma. Todo
 clicável visível é cobrado. Não conta como falha perder o toque para um
 descendente (container com botão dentro), estar recortado por um ancestral
 (item de lista rolado para fora) nem estar sob um painel que cobre de propósito
 — nesse caso varre-se a camada de cima.
 
 **E desde 17/08/2026 o alvo mínimo é cobrado**, e não mais só convencionado: os
-44 px do `TOUCH_MIN` valem para todo comando das 25 telas. Mede-se a área de
+44 px do `TOUCH_MIN` valem para todo comando das 32 telas. Mede-se a área de
 clique, que inclui a extensão declarada por `ext_click_area`, e cobra-se apenas
 quem tem callback — no LVGL 9 todo objeto nasce clicável, e escala de eixo ou
 linha de lista não são comandos.
@@ -721,6 +789,23 @@ alterar o que funciona sem necessidade; estão registrados para otimização
 futura.
 Cabe, sem folga confortável. Se apertar na integração, a saída indicada é mover
 os *framebuffers* para a memória externa da placa, não reduzir o *heap*.
+
+**6.5-bis O modo contínuo tem três definições de produto em aberto, e elas
+dimensionam a memória.** Um exame de quatro dias a 10 s ocupa **1,47 MB**; a 60 s,
+0,26 MB. A flash interna do U5G9 também precisa caber firmware, LVGL, fontes e
+aplicação, então **memória externa deixou de ser otimização e virou requisito**.
+
+O que falta decidir, e é de produto e não de firmware: **retenção** (quantos
+exames ficam no aparelho), **intervalo de amostragem do contínuo** — que muda a
+conta por seis — e **por onde o dado sai** (pendrive, cartão, rede). A arquitetura
+já absorve a escolha: `examBackend_t` é tabela de funções e a porta é um arquivo
+só. Os números estão na seção 5-bis do documento de estado.
+
+**6.5-ter Alarme fisiológico ao longo de dias não foi tratado.** Os limites são
+avaliados continuamente enquanto há paciente; numa internação de 96 h isso
+levanta a questão de **fadiga de alarme**, que a IEC 60601-1-8 trata
+explicitamente e que depende de decisão clínica sobre escalonamento — não de
+código. Fica declarado como não resolvido.
 
 **6.6 O arranque leva cerca de 1,7 s.** A construção das telas termina em
 ~220 ms; o restante é a animação de abertura. É escolha deliberada e reversível

@@ -1,12 +1,12 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **18/08/2026**
+> Última atualização: **19/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ## Leia isto primeiro
 
-### Estado verificado em 18/08/2026
+### Estado verificado em 19/08/2026
 
 | Instrumento | Resultado |
 |---|---|
@@ -57,7 +57,35 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 placa) e FW06 (protocolo do MAG4). SW01–SW06 e FW01, FW03, FW04, FW05, FW07
 estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
 
-### As quatro armadilhas que já pegaram mais de uma vez
+> ⚠️ **O ALVO MUDOU EM 18/08/2026, e isso é maior que o escopo contratado.** O
+> aparelho deixou de ser medidor pontual de 40 minutos e passou a ficar lendo
+> **até o paciente sair do leito — 3 a 4 dias ou mais**, em linha no ventilador,
+> com a tendência completa como entregável. Sem canopy.
+>
+> Seis frentes já foram fechadas por causa disso (formato de arquivo que
+> sobrevive à queda de energia, calibração que vence, arrasto no tempo, períodos
+> inválidos, janela de dias, leitura em bloco). O que resta está na seção
+> "Modo contínuo" — e três definições de produto continuam pendentes: **retenção**
+> (quantos exames ficam no aparelho), **intervalo de amostragem do contínuo** e
+> **por onde o dado sai**. As três dimensionam a memória externa; ver 5-bis.
+
+### As cinco armadilhas que já pegaram mais de uma vez
+
+**0. Caso que FABRICA o efeito em vez de criar a causa.** Pegou três vezes em
+19/08/2026, e a terceira só apareceu como **instabilidade**, não como falha.
+
+O padrão: o caso chama `alarmsSetCondition(X, true)` para simular uma condição
+que **alguém deriva** — `sensors.c` reescreve `SENSOR_FAIL` a cada quadro lido, e
+desde 19/08 `alarms.c` reavalia `CALIB_EXPIRED` a cada tick. A marcação manual é
+apagada pelo dono da condição, e o caso passa ou falha conforme a corrida.
+
+Enquanto o efeito não tem dono, o caso passa e parece correto. **No dia em que
+alguém liga a causa de verdade, ele quebra — ou, pior, fica instável**, o que
+ensina a repetir a rodada em vez de olhar.
+
+A forma geral vai além de alarme: vale para qualquer estado que uma tarefa
+periódica recalcula. `grep -n "SetCondition" QtLvgl/lvglsimulator.cpp` acha os de
+alarme; para o resto, a pergunta é "quem mais escreve isto?".
 
 **1. Guarda silenciosa + função que troca a tela sem trocar o estado.** Pegou
 quatro vezes. `examFlowSetupDone()` começa com `if(state != EXAM_SETUP) return;`
@@ -2384,13 +2412,21 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **23 telas**, salva cada framebuffer em PNG 800×480 e encerra com
-código 0. **Se travar, para antes da 23 e morre por timeout** — é um teste
+Percorre as **32 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+código 0. **Se travar, para antes da última e morre por timeout** — é um teste
 binário rápido.
+
+Continua em 800×480 mesmo com o simulador ampliado: a ampliação é de exibição e a
+captura é anterior a ela. Ver `MDCAP_SCALE` mais abaixo.
 
 Desde 10/08/2026 grava também `heap.csv` no mesmo diretório, com
 `lv_mem_monitor()` tela a tela. Foi esse arquivo que mostrou que o pool de
 256 KB estava a 88% com 83% de fragmentação.
+
+**Ampliar a janela** (desde 19/08/2026): o simulador abre em 1080p — 2,25x sobre
+os 800×480 do aparelho —, caindo para o maior fator que couber na tela da
+máquina. `MDCAP_SCALE=1` volta ao tamanho original; **Ctrl+F** alterna tela
+cheia, que é o que serve para projetor.
 
 **Capturar noutro idioma** (desde 14/08/2026):
 

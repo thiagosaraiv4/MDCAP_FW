@@ -69,6 +69,21 @@ typedef enum {
     CAL_TREND_COUNT
 } calTrendId_t;
 
+/**
+ * Teto de pontos de tendencia, para quem precisa DIMENSIONAR vetor.
+ *
+ * `calorimeterTrendPoints()` devolve o valor corrente, que nao serve para
+ * declarar array. Quem espelha a serie — a tela de graficos ampliados — precisa
+ * de um numero de compilacao, e ate 19/08/2026 usava um 64 escrito a mao.
+ *
+ * O 64 concordava com os 60 pontos de hoje por folga, e o proprio documento de
+ * estado convida a aumentar TREND_POINTS agora que a memoria do U5 sobra —
+ * passar de 64 faria a tela ler alem do fim do vetor, sem aviso. O
+ * static_assert em calorimeter.c casa os dois; subir TREND_POINTS acima disto
+ * vira erro de compilacao, e nao leitura fora do lugar.
+ */
+#define CAL_TREND_POINTS_MAX 64u
+
 uint32_t        calorimeterTrendPoints(void);
 const int32_t * calorimeterTrendData(calTrendId_t id);
 

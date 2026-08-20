@@ -444,7 +444,15 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     if(!readHeader(id, &h)) return false;
     if(!be->exportOpen(destPath)) return false;
 
-    char line[320];
+    /* 512 e nao 320: a linha de amostra ganhou as colunas Nota e Motivo, e o
+     * pior caso passou a nao caber. Somando os campos — 10 do tempo, sete
+     * formatados de ate 23, VT, VE, FR, "estavel", "marcador", 59 de nota, 63 de
+     * motivo e 16 de separadores — dao 348 bytes.
+     *
+     * Nao era estouro: o snprintf e limitado e apenas TRUNCA. Mas linha truncada
+     * no meio de um campo, sem o CRLF do fim, desloca tudo o que vier depois na
+     * planilha de quem abrir — e some calada, porque ninguem le o retorno. */
+    char line[512];
     char f[8][24];
 
     /* Cabecalho do exame como linhas de metadado antes da tabela. O medico abre

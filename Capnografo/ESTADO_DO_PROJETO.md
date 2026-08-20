@@ -427,6 +427,85 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
 
+### Auditoria de memória e ponteiros (19/08/2026)
+
+Varredura de todos os alocadores e das operações de ponteiro da camada de
+aplicação — 117 arquivos.
+
+#### O que está limpo, e vale afirmar
+
+* **Zero alocação dinâmica na aplicação.** Os únicos `malloc`/`free` do projeto
+  estão no simulador, para os dois *framebuffers*, uma vez no arranque. Sem
+  heap na aplicação não há fragmentação nem falha de alocação a tratar — o que
+  para um equipamento que fica dias ligado é a propriedade mais valiosa da lista.
+* **Nenhum `strcpy`, `strcat`, `gets` ou `vsprintf`.**
+* **Os seis `strncpy` terminam.** Cada um ou vem depois de um `memset` da struct
+  inteira, ou é seguido de `buf[len-1] = 0` explícito. Conferido site a site.
+* **Nenhum vetor é indexado por campo lido de arquivo.** `testMode` e `gender`
+  do cabeçalho aparecem só em comparação.
+* **Ajuste persistido que indexa vetor é validado na carga** — `settingsStore`
+  recusa o bloco quando `dateFormat`, `idiom` ou `hourFormat` saem da faixa do
+  enum, e cai para os valores de fábrica.
+
+#### Quatro achados, todos latentes
+
+**1. `dateFormat[]` e o enum podiam divergir sem ninguém notar.** A validação
+aceita qualquer valor `< __NUM_DATA_F__`, e a tabela em `app.cpp` tem três
+entradas escritas à mão. Bastava alguém acrescentar um quarto formato ao enum
+para o ajuste 3 ser aceito e lido **fora do vetor** — um `const char *` de lixo
+entregue ao `strftime`. Virou `static_assert`.
+
+**2. `TREND_POINTS` contra o `64` escrito à mão em `calCharts.c`.** O desenho das
+barras percorre `TREND_POINTS` pontos sobre vetores de 64; concordavam por folga.
+E o próprio documento **convida a aumentar** `TREND_POINTS` agora que a memória do
+U5 sobra — passar de 64 faria a tela ler além do fim, calada. Os vetores passaram
+a sair de `CAL_TREND_POINTS_MAX`, com `_Static_assert` casando os dois.
+
+**3. O `2` do ícone do relógio era o comprimento dele em bytes, escrito à mão.**
+`ICON_CLOCK` é `U+0105`, que em UTF-8 ocupa dois bytes — o número batia por
+coincidência. Trocar por um ícone de outra faixa Unicode faria o `strftime`
+começar no meio da sequência e escrever por cima: glifo quebrado na barra
+superior, sem erro de compilação. Agora o deslocamento vem do retorno do
+`snprintf`.
+
+**4. `line[320]` do CSV ficou pequeno quando entraram as colunas `Nota` e
+`Motivo`.** O pior caso somado dá 348 bytes. **Não era estouro** — o `snprintf` é
+limitado e apenas trunca —, mas linha truncada no meio de um campo, sem o CRLF do
+fim, desloca tudo o que vier depois na planilha de quem abrir, e some calada
+porque ninguém lê o retorno. Passou para 512, com a aritmética no comentário.
+
+> **As duas guardas novas foram conferidas por mutação**: com `TREND_POINTS` em
+> 100 e com um quarto formato no enum, a compilação para com a mensagem escrita.
+> Guarda que nunca reprovou não é guarda.
+
+#### Sobre velocidade, o que é honesto dizer
+
+O único ponto quente **medido** foi a leitura de exame longo, corrigida hoje
+mesmo (3228 ms → 56 ms). O resto da aplicação não aloca e roda laços limitados —
+sem perfilar, não há como apontar outro gargalo, e apontar sem medir seria
+adivinhação.
+
+> ⚠️ **Fica um número não explicado**: a barra de título do simulador mostra
+> `render 3.0 ms (max 138.0 ms)`. Os 3 ms são o regime; o pico de 138 ms não foi
+> investigado. Provavelmente é a construção das telas no arranque, mas
+> **provavelmente não é medida** — e com o alarme sonoro dependendo de o laço não
+> travar, esse pico merece ser localizado antes de ir para o alvo.
+
+#### Uma armadilha de ferramenta, que me pegou aqui
+
+Editar fonte com `Get-Content -Raw | Set-Content -Encoding utf8` no PowerShell
+**re-codifica o arquivo**: os ícones viraram mojibake (`ą` → `Ã…`) e o `app.h`
+apareceu com 136 linhas alteradas quando a intenção era não mudar nada. Foi
+revertido por `git checkout` e refeito com ferramenta que preserva a codificação.
+
+**Neste projeto isso é grave**, porque os ícones da interface são caracteres
+Unicode dentro do fonte e os textos têm acento desde 17/08 — corrupção de
+codificação não quebra a compilação, quebra a tela. `git diff --stat` denuncia:
+mudança de codificação aparece como o arquivo inteiro reescrito.
+
+Verificado: **511/511** e código 0; **32/32** telas; `check-arm.sh` sem erros; e
+o ícone do relógio conferido na captura, que era o risco real da mudança 3.
+
 ### Ler um exame longo: 3,2 s viraram 56 ms (19/08/2026)
 
 **Medido antes de mexer**, porque a estimativa não serve para decidir: varrer

@@ -639,6 +639,10 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 72 | Exame mais curto que a janela era **esticado** para ocupar a tela | O eixo do tempo mentia: 20 min de exame ocupavam a largura toda com o rótulo dizendo "1 h" |
 | 73 | Leitura do exame abria o arquivo **uma vez por amostra** | Abrir o resultado de um exame de quatro dias levaria ~37 s, e a busca da melhor janela ~18 min |
 | 74 | Caso do cartão de estado era **instável** (falhava 1 em 2) | Fabricava uma condição que o driver dos sensores reescreve a cada quadro; caso instável ensina a repetir a rodada em vez de olhar |
+| 75 | Tabela de formatos de data e o enum podiam **divergir** | Um quarto formato no enum seria aceito pela validação e lido fora do vetor — ponteiro de lixo entregue ao `strftime` |
+| 76 | Vetores da tela de gráficos dimensionados por `64` escrito à mão | Aumentar `TREND_POINTS`, que a documentação convida a fazer, faria a tela ler além do fim do vetor |
+| 77 | Deslocamento do ícone do relógio era o comprimento dele **em bytes, à mão** | Trocar o ícone por um de outra faixa Unicode escreveria por cima da sequência: glifo quebrado, sem erro de compilação |
+| 78 | Buffer da linha do CSV menor que o pior caso, após duas colunas novas | Linha truncada sem o CRLF do fim desloca tudo o que vier depois na planilha, e some calada |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de

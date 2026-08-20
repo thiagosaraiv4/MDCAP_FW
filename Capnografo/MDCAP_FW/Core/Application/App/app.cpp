@@ -110,15 +110,36 @@ void appTask(lv_timer_t * timer)
             "  %Y-%m-%d  ",
             "  %Y-%d-%m  ",
         };
+    /* O indice vem de um AJUSTE PERSISTIDO. O settingsStore recusa bloco com
+     * dateFormat >= __NUM_DATA_F__, entao o valor esta na faixa do ENUM — mas
+     * nada garantia que o enum e esta tabela tivessem o mesmo tamanho. Bastava
+     * alguem acrescentar um quarto formato ao enum para o ajuste 3 ser aceito e
+     * lido daqui como ponteiro fora do vetor, que o strftime seguiria. Agora
+     * isso e erro de compilacao. */
+    static_assert(sizeof(dateFormat) / sizeof(dateFormat[0]) == __NUM_DATA_F__,
+                  "a tabela de formatos e o enum dateFormat_t divergiram");
 
     //mdcap.time++;
 
     localTime = rtc.get_time();
 
-    sprintf(timeStr, "%s ", ICON_CLOCK);
-    size_t dlen = strftime(&timeStr[2], sizeof(timeStr) - 2,
+    /* O 2 que estava aqui era o comprimento do icone EM BYTES, escrito a mao.
+     *
+     * ICON_CLOCK e "\u0105", que em UTF-8 ocupa dois bytes — o numero batia por
+     * coincidencia. Trocar o icone por um de outra faixa Unicode (tres bytes,
+     * ou um ASCII de um) faria o strftime comecar no meio da sequencia e
+     * escrever por cima dela: sai um glifo quebrado na barra superior, sem erro
+     * de compilacao e sem travar.
+     *
+     * snprintf devolve quanto ESCREVERIA; limitado ao que coube, ele vira o
+     * deslocamento certo seja qual for o icone. */
+    int plen = snprintf(timeStr, sizeof(timeStr), "%s ", ICON_CLOCK);
+    if(plen < 0 || (size_t)plen >= sizeof(timeStr)) plen = 0;
+
+    size_t dlen = strftime(&timeStr[plen], sizeof(timeStr) - (size_t)plen,
                            dateFormat[mdcap.settings.general.dateFormat], &localTime);
-    appFormatClock(&localTime, &timeStr[2 + dlen], sizeof(timeStr) - 2 - dlen, true);
+    appFormatClock(&localTime, &timeStr[(size_t)plen + dlen],
+                   sizeof(timeStr) - (size_t)plen - dlen, true);
     lv_label_set_text(ic_dateTime, timeStr);
 
     /* Quem esta sendo medido, e em que pe esta.

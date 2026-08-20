@@ -54,6 +54,13 @@
 
 #define TREND_POINTS  60
 
+/* Quem espelha esta serie declara vetor com CAL_TREND_POINTS_MAX. Aumentar
+ * TREND_POINTS alem dele faria a tela de graficos ampliados ler fora do vetor,
+ * calada — aqui isso vira erro de compilacao. Conferido por mutacao: com 100
+ * aqui, a compilacao para com esta mensagem. */
+_Static_assert(TREND_POINTS <= CAL_TREND_POINTS_MAX,
+               "TREND_POINTS passou do teto que calCharts.c usa para dimensionar");
+
 /* Um ponto a cada 10 s: com TREND_POINTS pontos, a janela e de 10 minutos.
  *
  * Era um ponto por tick de 500 ms, ou seja 30 s de historia — e a legenda dizia

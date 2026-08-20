@@ -83,9 +83,14 @@ static uint32_t dragStartBack;
 static lv_obj_t * bt_live;
 static lv_obj_t * lb_live;
 
-/* Marcas da janela historica, derivadas do bit gravado em cada amostra. */
-static uint8_t viewMark[64];
-static uint8_t viewBad[64];
+/* Marcas da janela historica, derivadas do bit gravado em cada amostra.
+ *
+ * Dimensionados por CAL_TREND_POINTS_MAX e nao por um 64 escrito a mao: o
+ * desenho das barras percorre TREND_POINTS pontos sobre estes vetores, e os dois
+ * numeros precisam concordar. Ate 19/08/2026 concordavam por folga, e um
+ * static_assert em calorimeter.c passou a cobrar. */
+static uint8_t viewMark[CAL_TREND_POINTS_MAX];
+static uint8_t viewBad[CAL_TREND_POINTS_MAX];
 
 /* ----- niveis de afastamento -----
  *
@@ -318,8 +323,10 @@ static void fillFromFile(void)
     int32_t * fi   = lv_chart_get_y_array(fio2.chart,  fio2.s1);
 
     /* Acumuladores por ponto. */
-    static double aV[64], aC[64], aR[64], aE[64], aF[64];
-    static uint32_t aN[64];
+    static double aV[CAL_TREND_POINTS_MAX], aC[CAL_TREND_POINTS_MAX];
+    static double aR[CAL_TREND_POINTS_MAX], aE[CAL_TREND_POINTS_MAX];
+    static double aF[CAL_TREND_POINTS_MAX];
+    static uint32_t aN[CAL_TREND_POINTS_MAX];
     for(uint32_t i = 0; i < pts; i++) {
         aV[i] = aC[i] = aR[i] = aE[i] = aF[i] = 0.0;
         aN[i] = 0u;
@@ -335,7 +342,10 @@ static void fillFromFile(void)
 
     /* Le em blocos e distribui. Um bloco por vez, e nao a janela inteira: aos
      * quatro dias sao 34.560 amostras, que nao cabem em pilha nenhuma. */
-    examSample_t buf[64];
+    /* Bloco de leitura. Nao precisa acompanhar os pontos — e so o tamanho do
+     * pedaco lido de cada vez —, mas usar a mesma constante evita um segundo
+     * numero solto no arquivo. */
+    examSample_t buf[CAL_TREND_POINTS_MAX];
     uint32_t lido = 0;
     while(lido < n) {
         uint32_t quer = n - lido;

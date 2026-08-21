@@ -219,7 +219,7 @@ aberto.
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças: idioma** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
 | 7 | 🔴 **Licença da fonte Ubuntu não está na tela** | conferido em 21/08: a fonte embutida no firmware **é a Ubuntu Regular 0.83**, sob UFL 1.0, e a tela declara só LVGL, stb_truetype e CMSIS | acrescentar o quarto bloco em `calLicenses.c`, com o texto oficial — **é o único item aberto cujo risco é jurídico, não de engenharia** |
-| 8 | **Pico de 138 ms no render** | a barra do simulador mostra `render 3.0 ms (max 138.0 ms)`; 3 ms é o regime, o pico nunca foi investigado | localizar **antes** de ir ao alvo: o alarme sonoro depende de o laço não travar |
+| 8 | ✅ **Pico de 138 ms no render** | **fechado em 21/08**: era do simulador, não da interface — ver a seção do dia | — |
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
 | 10 | **Lista de exames não distingue contínuo de pontual** | o tipo já é gravado no cabeçalho (`examType`, desde 19/08) — só não aparece | mostrar na lista; hoje um exame de 4 dias e um de 40 min têm a mesma cara |
 
@@ -292,7 +292,7 @@ Agora `LV_USE_PERF_MONITOR 0` e a medida foi para a **barra de título da janela
 do Qt** (`LvglSimulator::updateTitleStats`):
 
 ```
-Metabolix M1  —  18 fps | CPU 1% | render 0.0 ms (max 11.0 ms)
+Metabolix M1  —  18 fps | CPU 1% | laco 3.0 ms (max 12.0 ms) | entrega 1.0 ms
 ```
 
 Sem custo de pixel, visível o tempo todo, e a janela deixou de se chamar
@@ -301,8 +301,15 @@ Sem custo de pixel, visível o tempo todo, e a janela deixou de se chamar
 > ⚠️ **Esse fps é quadro ENTREGUE**, contado em `update_frame()` (uma vez por
 > flush), e não período de atualização como o overlay do LVGL. Com a tela
 > parada ele cai para ~15 porque não há o que redesenhar. **Isso é esperado,
-> não é queda de desempenho.** Quem responde por desempenho ali é o tempo de
-> render, sobretudo o máximo.
+> não é queda de desempenho.**
+>
+> ⚠️ **E o campo do tempo mudou de nome em 21/08/2026, porque o nome mentia.**
+> Ele se chamava `render` e media o tick inteiro — entrega do quadro ao Qt
+> inclusive —, e a entrega custa uma ordem de grandeza mais que o desenho.
+> Agora são dois campos: **`laço`** (o `lv_timer_handler()` inteiro, com o
+> máximo acumulado desde o arranque) e **`entrega`** (cópia + redimensionamento
+> + pixmap, que **não existe no aparelho**). Custo de interface é a diferença.
+> Ver a seção de 21/08 sobre o pico de 138 ms.
 
 No MCU, quando for preciso medir, religar em `lv_conf.h` e escolher o canto que
 atrapalhar menos a tela sob análise.
@@ -455,6 +462,91 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### O pico de 138 ms era do simulador, não da interface (21/08/2026)
+
+Ficava na lista como número sem dono: a barra de título mostrava
+`render 3.0 ms (max 138.0 ms)`, ninguém sabia quando aquilo acontecia, e a
+resposta que eu vinha dando — "provavelmente é a construção das telas no
+arranque" — era palpite. Agora é medida, e o palpite estava errado.
+
+#### Como foi achado
+
+O máximo é acumulado desde o arranque e **nunca se reduz**, então o número não
+dizia *quando*. Foi acrescentado um diagnóstico ligado por `MDCAP_PERF=1`, que
+imprime no `stderr` **cada novo máximo** com o instante, o quadro e a tela:
+
+```bash
+MDCAP_PERF=1 MDCAP_SHOTS=/tmp/shots ./debug/QtLvgl.exe 2> perf.log
+```
+
+A suíte de captura serve bem para isso: percorre as 32 telas sempre na mesma
+ordem e sai sozinha, então o resultado se repete entre rodadas — e repetiu, em
+três rodadas seguidas, sempre nas telas do calorímetro.
+
+#### A repartição, que é a resposta
+
+Com a medida separada entre o que o LVGL desenha e o que custa **entregar o
+quadro ao Qt**:
+
+```
+perf: novo maximo 71.0 ms (entrega 67.0 = copia 4.0 + escala 44.0 + pixmap 19.0, 1.98x)
+```
+
+| Parte | Custo | Existe no aparelho? |
+|---|---|---|
+| `QImage::scaled` (suavizado, 1,98×) | **44 ms** | **não** |
+| `QPixmap::fromImage` + `setPixmap` | 19 ms | **não** |
+| `memcpy` do framebuffer | 4 ms | não (lá o LTDC lê direto) |
+| **Desenho do LVGL** | **~4 ms** | sim |
+
+Ou seja: **94% do pico era o simulador se desenhando na tela do PC.** O aparelho
+não redimensiona nada — o LTDC recebe o framebuffer 800×480 direto. Os 138 ms
+que apareceram numa máquina com monitor maior (escala 2,25×) são o mesmo efeito,
+maior porque a imagem de destino é maior.
+
+> O comentário que estava no código dizia, sobre esse redimensionamento: *"O
+> custo cabe: a 16 fps são 16 redimensionamentos por segundo"*. Era suposição
+> escrita com cara de conclusão. O custo é **dez vezes** o do desenho.
+
+#### O que mudou por causa disso
+
+**1. A barra de título parou de chamar tudo de "render".** São dois campos
+agora: `laço` (o `lv_timer_handler()` inteiro, com o máximo) e `entrega` (a
+parte que não existe no aparelho). Custo de interface é a diferença entre os
+dois — antes não dava para separar, e o número era lido como se fosse da
+interface.
+
+**2. As suítes automáticas pararam de redimensionar à toa.** O PNG da captura
+sai de `m_screenBuffer`, que é o buffer **sem** escala, e o teste de navegação
+não olha a tela: o redimensionamento ali era trabalho inteiramente jogado fora —
+e era o mais caro do quadro. Pulando-o, o máximo da suíte caiu de **71 ms para
+12 ms**. Não encurta o relógio da suíte (a espera de 1500 ms por tela é fixa),
+mas tira trabalho inútil e, principalmente, tira o confundidor de quem for medir
+ali.
+
+**Na tela do operador nada mudou**: em uso interativo o redimensionamento
+suavizado continua, porque é ele que deixa o texto de 16 px legível a 1080p.
+
+#### O que isto NÃO diz
+
+Não diz que a interface é rápida no aparelho. Diz que **este número nunca falou
+do aparelho** — os ~4 ms de desenho são de um PC, com renderizador de software,
+sem DMA2D e sem NeoChrom. A preocupação que estava registrada aqui ("o alarme
+sonoro depende de o laço não travar") **não se sustenta neste número**; se ela
+vale, vale por medida feita no alvo, que não existe.
+
+#### Verificação
+
+* **511/511** no teste de navegação, código 0.
+* **32/32** telas em pt, en e es, código 0.
+* `check-arm.sh` sem erros.
+* As capturas foram comparadas **antes × depois**, ignorando a barra de status
+  (que tem o relógio). Nove telas diferiram — e o controle mostra por quê:
+  **rodando o mesmo binário duas vezes, quatorze diferem.** Toda tela que muda
+  entre antes e depois já muda entre duas rodadas iguais; **nenhuma** muda só
+  por causa da alteração. Sem esse controle, as nove diferenças pareceriam
+  regressão.
 
 ### A fonte do aparelho é a Ubuntu, e a licença dela não está na tela (21/08/2026)
 

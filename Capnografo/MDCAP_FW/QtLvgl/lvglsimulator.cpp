@@ -4106,14 +4106,36 @@ LvglSimulator::~LvglSimulator()
     free(m_fb2);
 }
 
+/* Reparticao do custo de entregar o quadro ao Qt, por tick. Sao estes tres
+ * numeros que mostraram, em 21/08/2026, que o pico chamado de "render" era
+ * quase todo redimensionamento, e nao desenho. Ver perfReportMax(). */
+static uint32_t s_cpy_us, s_scale_us, s_pix_us;
+
 void LvglSimulator::tick()
 {
     /* Mesma instrumentacao que Core/Src/main.c faz no laco do MCU, para que a
      * tela de performance mostre algo tambem no simulador. Os numeros aqui vem
      * de clock() (ver perf_measure.h) e nao sao comparaveis com o hardware. */
+    g_perf.flush_us = 0u;
+    s_cpy_us = s_scale_us = s_pix_us = 0u;
     uint32_t t_render_start = perf_start();
 
     uint32_t next_ms = lv_timer_handler();
+
+    /* A medida FECHA AQUI, e nao no fim da funcao.
+     *
+     * Antes ela envolvia tambem captureStep() e o disparo do teste de
+     * navegacao. captureStep() grava um PNG em disco; runNavTest() roda as 511
+     * verificacoes. Nenhum dos dois e render, e ambos entravam no numero que a
+     * barra de titulo chama de "render" — inclusive no maximo, que e acumulado
+     * desde o arranque e nunca se reduz. */
+    g_perf.render_us = perf_stop_us(t_render_start);
+    if(g_perf.render_us > g_perf.max_render_us) {
+        g_perf.max_render_us = g_perf.render_us;
+        perfReportMax();
+    }
+    g_perf.frame_count++;
+
     if(next_ms > LV_DEF_REFR_PERIOD) next_ms = LV_DEF_REFR_PERIOD;
     m_timer.start((int)next_ms);
 
@@ -4132,13 +4154,42 @@ void LvglSimulator::tick()
         }
     }
 
-    g_perf.render_us = perf_stop_us(t_render_start);
-    if(g_perf.render_us > g_perf.max_render_us) {
-        g_perf.max_render_us = g_perf.render_us;
-    }
-    g_perf.frame_count++;
-
     updateTitleStats();
+}
+
+/**
+ * Diagnostico do pico de render, ligado por MDCAP_PERF.
+ *
+ * O maximo da barra de titulo e acumulado desde o arranque e nunca dizia
+ * QUANDO aconteceu: ficava um numero grande sem dono, e "provavelmente e o
+ * arranque" nao e medida. Cada novo maximo sai aqui com o instante e o quadro,
+ * que e o que separa construcao de tela (arranque) de custo de desenho (uso).
+ *
+ * clock() no Windows conta tempo de parede desde o inicio do processo, entao
+ * serve como relogio de parede para dizer o instante.
+ */
+void LvglSimulator::perfReportMax()
+{
+    static const bool ligado = !qgetenv("MDCAP_PERF").isEmpty();
+    if(!ligado) return;
+
+    const char * onde = "(uso)";
+    if(!m_shotDir.isEmpty() && m_shot >= 0 && m_shot < tourCount()) {
+        onde = tourName(m_shot);
+    }
+
+    fprintf(stderr,
+            "perf: novo maximo %6.1f ms (entrega %5.1f = copia %.1f + escala %.1f + pixmap %.1f, %.2fx)"
+            " | t=%6lld ms | quadro %6u | tela %-24s %p\n",
+            g_perf.max_render_us / 1000.0,
+            g_perf.flush_us / 1000.0,
+            s_cpy_us / 1000.0, s_scale_us / 1000.0, s_pix_us / 1000.0,
+            m_scale,
+            (long long)(clock() * 1000LL / CLOCKS_PER_SEC),
+            (unsigned)g_perf.frame_count,
+            onde,
+            (void *)lv_screen_active());
+    fflush(stderr);
 }
 
 /**
@@ -4156,8 +4207,20 @@ void LvglSimulator::tick()
  * ATENCAO ao ler o FPS: os quadros sao contados em update_frame(), que roda
  * uma vez por flush. E quadro ENTREGUE, nao periodo de atualizacao como no
  * overlay do LVGL. Com a tela parada o numero cai — nao ha o que redesenhar —
- * e isso e o esperado, nao queda de desempenho. Quem responde por desempenho
- * e o tempo de render, sobretudo o maximo.
+ * e isso e o esperado, nao queda de desempenho.
+ *
+ * E ATENCAO ao ler o tempo: o campo se chamava "render" e media o tick inteiro,
+ * entrega do quadro ao Qt inclusive. Como a entrega custa uma ordem de grandeza
+ * mais que o desenho, o numero era lido como custo da interface quando era, na
+ * quase totalidade, custo do simulador. Agora sao dois:
+ *
+ *   laco    — o lv_timer_handler() inteiro, entrega inclusive, com o maximo
+ *             acumulado desde o arranque (nunca se reduz).
+ *   entrega — quanto daquilo foi copia + redimensionamento + pixmap, ou seja,
+ *             a parte que NAO existe no aparelho.
+ *
+ * Custo de interface e (laco - entrega). Para saber quando o maximo aconteceu e
+ * em que tela, rode com MDCAP_PERF=1: cada novo maximo sai no stderr repartido.
  */
 void LvglSimulator::updateTitleStats()
 {
@@ -4169,11 +4232,12 @@ void LvglSimulator::updateTitleStats()
     const double fps = m_framesSinceTitle * 1000.0 / (double)elapsed;
 
     window()->setWindowTitle(
-        QString("Metabolix M1  —  %1 fps | CPU %2% | render %3 ms (max %4 ms)")
+        QString("Metabolix M1  —  %1 fps | CPU %2% | laco %3 ms (max %4 ms) | entrega %5 ms")
             .arg(fps, 0, 'f', 0)
             .arg(100u - lv_timer_get_idle())
             .arg(g_perf.render_us / 1000.0, 0, 'f', 1)
-            .arg(g_perf.max_render_us / 1000.0, 0, 'f', 1));
+            .arg(g_perf.max_render_us / 1000.0, 0, 'f', 1)
+            .arg(g_perf.flush_us / 1000.0, 0, 'f', 1));
 
     m_framesSinceTitle = 0;
     m_titleTimer.restart();
@@ -4249,22 +4313,45 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
 {
     Q_UNUSED(disp);
 
-    memcpy(m_screenBuffer->bits(), px_map, (size_t)m_hor * (size_t)m_ver * 2u);
+    /* Isto roda DENTRO do lv_timer_handler(), entao entra no numero que a
+     * barra chama de render. Medido a parte para separar o que o LVGL
+     * desenha do que custa entregar o quadro ao Qt. */
+    const uint32_t t_flush = perf_start();
 
-    if(m_scale > 1.0) {
-        /* SmoothTransformation e nao Fast: a 2,25x o vizinho-mais-proximo faz o
+    memcpy(m_screenBuffer->bits(), px_map, (size_t)m_hor * (size_t)m_ver * 2u);
+    s_cpy_us += perf_stop_us(t_flush);
+
+    /* A escala existe para o olho humano, e nas suites nao ha olho nenhum: o PNG
+     * da captura sai de m_screenBuffer, que e o buffer SEM escala, e o teste de
+     * navegacao nem olha a tela. Redimensionar ali era trabalho jogado fora — e
+     * o mais caro do quadro, medido em 21/08/2026. */
+    const bool paraOlho = m_shotDir.isEmpty() && !m_navTest;
+
+    if(m_scale > 1.0 && paraOlho) {
+        /* SmoothTransformation e nao Fast: a 2x o vizinho-mais-proximo faz o
          * texto de 16 px virar serra, e e justamente o texto que se quer ler de
-         * longe numa tela grande. O custo cabe: a 16 fps sao 16 redimensionamentos
-         * por segundo, e a captura nem passa por aqui. */
-        setPixmap(QPixmap::fromImage(
-            m_screenBuffer->scaled((int)(m_hor * m_scale), (int)(m_ver * m_scale),
-                                   Qt::IgnoreAspectRatio,
-                                   Qt::SmoothTransformation)));
+         * longe numa tela grande.
+         *
+         * O custo NAO e desprezivel, ao contrario do que este comentario dizia
+         * antes de alguem medir: a 2x, o redimensionamento sozinho da ~22 ms por
+         * flush nesta maquina, contra ~2 ms que o LVGL leva para desenhar. E
+         * custo do simulador, que no aparelho nao existe (la o LTDC recebe o
+         * framebuffer direto). Ver a secao de 21/08/2026 no ESTADO. */
+        const uint32_t t_sc = perf_start();
+        QImage grande = m_screenBuffer->scaled(
+                            (int)(m_hor * m_scale), (int)(m_ver * m_scale),
+                            Qt::IgnoreAspectRatio,
+                            Qt::SmoothTransformation);
+        s_scale_us += perf_stop_us(t_sc);
+        const uint32_t t_px = perf_start();
+        setPixmap(QPixmap::fromImage(grande));
+        s_pix_us += perf_stop_us(t_px);
     }
     else {
         setPixmap(QPixmap::fromImage(*m_screenBuffer));
     }
 
+    g_perf.flush_us += perf_stop_us(t_flush);
     m_framesSinceTitle++;   /* um por quadro entregue; ver updateTitleStats() */
 }
 

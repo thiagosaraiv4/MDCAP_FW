@@ -70,6 +70,9 @@ private:
     /** Percorre as telas salvando PNGs; ativo so com MDCAP_SHOTS definido. */
     void captureStep();
 
+    /** Registra cada novo maximo de render; ativo so com MDCAP_PERF definido. */
+    void perfReportMax();
+
     QElapsedTimer m_titleTimer;
     uint32_t m_framesSinceTitle = 0;
 

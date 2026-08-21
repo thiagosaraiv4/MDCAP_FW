@@ -455,6 +455,110 @@ static void fillFromFile(void)
     }
 }
 
+/** Valor cronologico i do anel ao vivo — mesma desenrolada de copySeries(). */
+static int32_t liveAt(calTrendId_t id, uint32_t i, uint32_t n)
+{
+    const int32_t * src = calorimeterTrendData(id);
+    if(!src || n == 0u) return LV_CHART_POINT_NONE;
+    return src[(calorimeterTrendStart(id) + i) % n];
+}
+
+/**
+ * Preenche a janela afastada a partir do BUFFER AO VIVO, quando nao ha arquivo.
+ *
+ * Monitorando SEM GRAVAR nao existe exame em disco: `viewExamId` e zero,
+ * `fillFromFile()` nao tem de onde ler e devolvia a tela em branco. Os 10 min
+ * continuavam mostrando a curva, porque aquele ramo espelha o buffer — e o
+ * operador via 1 h, 6 h, 24 h e "tudo" vazios com dado na tela ao lado.
+ * Reportado por uso em 21/08/2026, na segunda leva de fotos.
+ *
+ * E causa DIFERENTE do defeito da calibracao vencida, corrigido no mesmo dia,
+ * com o mesmo sintoma: um era "todas as amostras invalidas", este e "nao ha
+ * amostra em lugar nenhum". Corrigir o primeiro nao tocava neste.
+ *
+ * O buffer tem TREND_POINTS pontos na cadencia da tendencia, entao numa janela
+ * de 1 h ele cobre o ultimo sexto dela. Os pontos vao para a DIREITA e o resto
+ * fica vazio — que e a verdade: a janela promete uma hora e so existem dez
+ * minutos de medida.
+ *
+ * As series ja vem na escala do grafico (RQ x100, e por diante), como
+ * copySeries() as copia, entao a media sai na mesma unidade sem conversao.
+ */
+static void fillFromLive(void)
+{
+    uint32_t pts = calorimeterTrendPoints();
+    if(pts > (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0])))
+        pts = (uint32_t)(sizeof(viewMark) / sizeof(viewMark[0]));
+    if(pts == 0u) return;
+
+    const uint32_t anel = calorimeterTrendPoints();
+    const uint8_t * mk = calorimeterTrendMarks();
+    const uint8_t * bd = calorimeterTrendBad();
+
+    /* Quantos pontos ja existem. O anel nasce cheio de LV_CHART_POINT_NONE e o
+     * modo SHIFT enche do fim para o comeco, entao os validos sao os ULTIMOS
+     * `vivos` da ordem cronologica. */
+    uint32_t vivos = 0;
+    for(uint32_t i = 0; i < anel; i++)
+        if(liveAt(CAL_TREND_VO2, i, anel) != LV_CHART_POINT_NONE) vivos++;
+
+    uint32_t span  = viewSpanSamples();
+    uint32_t grupo = (span + pts - 1u) / pts;
+    if(grupo == 0u) grupo = 1u;
+
+    uint32_t fim = (viewBack < vivos) ? (vivos - viewBack) : 0u;
+    uint32_t ini = (fim > span) ? (fim - span) : 0u;
+    uint32_t cnt = fim - ini;
+
+    uint32_t usados = (cnt + grupo - 1u) / grupo;
+    uint32_t vazio  = (usados < pts) ? (pts - usados) : 0u;
+
+    int32_t * saida[5];
+    saida[0] = lv_chart_get_y_array(gases.chart, gases.s1);
+    saida[1] = lv_chart_get_y_array(gases.chart, gases.s2);
+    saida[2] = lv_chart_get_y_array(metab.chart, metab.s1);
+    saida[3] = lv_chart_get_y_array(metab.chart, metab.s2);
+    saida[4] = lv_chart_get_y_array(fio2.chart,  fio2.s1);
+
+    static const calTrendId_t serie[5] = {
+        CAL_TREND_VO2, CAL_TREND_VCO2, CAL_TREND_RQ, CAL_TREND_REE,
+        CAL_TREND_FIO2
+    };
+
+    static double acc[5][CAL_TREND_POINTS_MAX];
+    static uint32_t cont[5][CAL_TREND_POINTS_MAX];
+    for(uint32_t k = 0; k < 5u; k++)
+        for(uint32_t i = 0; i < pts; i++) { acc[k][i] = 0.0; cont[k][i] = 0u; }
+    for(uint32_t i = 0; i < pts; i++) { viewMark[i] = 0u; viewBad[i] = 0u; }
+
+    /* Deslocamento do primeiro valido dentro do anel cronologico. */
+    const uint32_t base = anel - vivos;
+
+    for(uint32_t j = 0; j < cnt; j++) {
+        uint32_t p = vazio + j / grupo;
+        if(p >= pts) continue;
+        const uint32_t idx = base + ini + j;
+
+        if(mk && mk[idx % anel]) viewMark[p] = 1u;
+        if(bd && bd[idx % anel]) viewBad[p]  = 1u;
+
+        for(uint32_t k = 0; k < 5u; k++) {
+            int32_t v = liveAt(serie[k], idx, anel);
+            if(v == LV_CHART_POINT_NONE) continue;
+            acc[k][p] += (double)v;
+            cont[k][p]++;
+        }
+    }
+
+    for(uint32_t k = 0; k < 5u; k++) {
+        for(uint32_t i = 0; i < pts; i++) {
+            saida[k][i] = (cont[k][i] == 0u)
+                        ? LV_CHART_POINT_NONE
+                        : (int32_t)(acc[k][i] / (double)cont[k][i]);
+        }
+    }
+}
+
 /**
  * Quanto tempo a janela cobre — no botao E nas legendas dos tiles.
  *
@@ -530,7 +634,10 @@ static void mirrorTick(lv_timer_t * t)
      * Afastado, mesmo no agora, o que se quer sao horas, e horas so existem no
      * arquivo. */
     if(usingFile()) {
-        fillFromFile();
+        /* Ha exame em disco? Monitorando sem gravar nao ha, e ai a janela sai
+         * do buffer ao vivo em vez de sair vazia. */
+        if(viewTotal() > 0u) fillFromFile();
+        else                 fillFromLive();
         lv_chart_refresh(gases.chart);
         lv_chart_refresh(metab.chart);
         lv_chart_refresh(fio2.chart);

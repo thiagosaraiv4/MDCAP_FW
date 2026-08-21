@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **524/524**, código 0 |
-| `MDCAP_SHOTS` | **34/34** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 34/34 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **534/534**, código 0 |
+| `MDCAP_SHOTS` | **35/35** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -35,7 +35,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 524 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 534 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -463,6 +463,73 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### O gráfico afastado vazio tinha DUAS causas, não uma (21/08/2026)
+
+Corrigida a primeira — calibração vencida marcando todas as amostras —, as fotos
+voltaram com o mesmo sintoma: 1 h, 6 h, 24 h e "tudo" em branco, e os 10 min
+mostrando a curva. Desta vez **sem alarme nenhum** na barra de status, o que
+descartava a explicação anterior.
+
+#### A segunda causa
+
+Monitorando **sem gravar** não existe exame em disco: `viewExamId` é zero. E
+`usingFile()` é verdadeiro sempre que se afasta a lente — então o afastamento
+lia do arquivo de qualquer jeito, e o arquivo não existia. `viewTotal()` zero,
+`n` zero, nenhum ponto desenhado.
+
+Os 10 min continuavam certos porque aquele ramo espelha o buffer ao vivo e não
+passa pelo arquivo. **Dado na tela, e a tela ao lado dizendo que não há dado.**
+
+#### Mesmo sintoma, causas independentes
+
+Isto importa mais que a correção em si:
+
+| | Primeira causa | Segunda causa |
+|---|---|---|
+| Situação | gravando, calibração vencida | monitorando **sem** gravar |
+| O que falha | todas as amostras são inválidas | não há amostra em disco |
+| Sintoma | idêntico | idêntico |
+
+Corrigir a primeira **não tocava** na segunda, e a verificação da primeira
+passou verde com a segunda intacta — os casos usavam exame gravado, que é o
+único caminho em que existe arquivo. Foi por isso que a correção pareceu
+completa e não era.
+
+> É a armadilha 3 numa forma nova: o caso não estava errado, e a correção não
+> estava errada. O que estava errado era **concluir do sintoma para a causa** e
+> parar no primeiro achado, em vez de perguntar se havia outro caminho para o
+> mesmo pixel vazio.
+
+#### A correção
+
+`fillFromLive()`: quando não há exame em disco, a janela afastada se monta a
+partir do buffer ao vivo, com a **mesma** agregação por grupo e o mesmo
+alinhamento à direita de `fillFromFile()`. Os dez minutos de medida ocupam um
+sexto de uma janela de uma hora, encostados no agora, e o resto fica vazio — que
+é a verdade: a janela promete uma hora e só existem dez minutos.
+
+As séries ao vivo já vêm na escala do gráfico, como `copySeries()` as copia,
+então a média sai na mesma unidade sem conversão.
+
+#### Verificação
+
+Dez casos novos, e dois deles guardam o eixo, não só a existência do ponto:
+
+* **`e ocupa so a fracao da janela que viveu`** — a curva de 1 h tem de mostrar
+  MENOS pontos que a de 10 min. Se ocupasse a largura toda, o eixo estaria
+  mentindo, que foi exatamente o defeito de 19/08. O caso guarda os dois lados.
+* **`encostados na borda direita`** — o último ponto tem de ser o último índice.
+
+**Conferido por mutação**: voltando a ler sempre do arquivo, falham três casos —
+`uma hora sem arquivo ainda mostra o que existe`, `encostados na borda direita`
+e `vinte e quatro horas tambem nao fica em branco`.
+
+E o tour ganhou **`35-afastado-sem-arquivo`**. Dois defeitos seguidos moraram em
+estados que nenhuma captura cobria; este é o segundo a virar tela.
+
+Verificado: **534/534** e código 0; **35/35** telas em pt, en e es;
+`check-arm.sh` sem erros.
 
 ### Dois defeitos que só aparecem juntos, vistos por foto (21/08/2026)
 
@@ -2831,7 +2898,7 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **34 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+Percorre as **35 telas**, salva cada framebuffer em PNG 800×480 e encerra com
 código 0. **Se travar, para antes da última e morre por timeout** — é um teste
 binário rápido.
 

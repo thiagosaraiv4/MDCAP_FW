@@ -232,6 +232,25 @@ static void loadHomeNotReadyDemo(void)
     loadCalHomeScreen();
 }
 
+/* Grafico afastado SEM exame em disco: monitorando, sem gravar.
+ *
+ * Estado que nenhuma captura cobria, e foi o segundo defeito de 21/08/2026 a
+ * morar exatamente num estado sem foto. Os dez minutos de medida ocupam um
+ * sexto da janela de uma hora, encostados a direita -- e a janela continua
+ * prometendo uma hora, que e o que ela mostra. */
+static void loadSpanNoFileDemo(void)
+{
+    calFactorsMarkDone(appNowEpoch());
+    alarmsTick(100);
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    for(int p = 0; p < 60; p++) calorimeterTaskForTest();
+
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+}
+
 /* Alarme DURANTE a gravacao, com nome de paciente longo.
  *
  * Estado que nenhuma captura cobria, e onde moravam os dois defeitos vistos por
@@ -472,6 +491,7 @@ static const struct {
     {"32-exame-inteiro",           loadSpanAllDemo, false},
     {"33-licencas-fim",            loadCalLicensesEndDemo, false},
     {"34-alarme-gravando",         loadRecordingAlarmDemo, false},
+    {"35-afastado-sem-arquivo",    loadSpanNoFileDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1914,6 +1934,78 @@ static void runNavTest()
 
         mdcap.monitor.elapsedSec = 0u;
         calorimeterTaskForTest();
+    }
+
+    /* --- afastar SEM exame em disco (21/08/2026, segunda leva de fotos) ---
+     *
+     * Monitorando sem gravar nao ha arquivo: viewExamId e zero. Ate aqui, o
+     * afastamento lia do arquivo de qualquer jeito e devolvia tela vazia,
+     * enquanto os 10 min mostravam a curva do buffer ao vivo. Dado na tela, e a
+     * tela ao lado dizendo que nao ha dado.
+     *
+     * MESMO SINTOMA do defeito da calibracao vencida e CAUSA DIFERENTE: la
+     * todas as amostras eram invalidas, aqui nao existe amostra em disco
+     * nenhuma. Corrigir aquele nao tocava neste, e e por isso que os dois tem
+     * caso proprio.
+     */
+    {
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        navCheck("monitorando sem gravar", examFlowState() != EXAM_RECORDING);
+        navCheck("e sem exame em disco", examStoreRecordingId() == 0u);
+
+        /* Enche a tendencia pela tarefa da tela, que e quem empilha ponto. */
+        for(int p = 0; p < 60; p++) calorimeterTaskForTest();
+        settleAnims();
+
+        calChartsSetSource(0);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        navCheck("sem exame, abre no detalhe", calChartsSpanMinutes() == 10u);
+
+        uint32_t pts = calorimeterTrendPoints();
+        const int32_t * yy = calChartsGasesArray();
+        uint32_t noVivo = 0;
+        for(uint32_t i = 0; i < pts; i++)
+            if(yy[i] != LV_CHART_POINT_NONE) noVivo++;
+        navCheck("os 10 min mostram a curva ao vivo", noVivo > 0u);
+
+        /* Afasta para 1 h: e aqui que a tela ficava em branco. */
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("afastou para uma hora", calChartsSpanMinutes() == 60u);
+
+        yy = calChartsGasesArray();
+        uint32_t noAfastado = 0;
+        for(uint32_t i = 0; i < pts; i++)
+            if(yy[i] != LV_CHART_POINT_NONE) noAfastado++;
+        navCheck("uma hora sem arquivo ainda mostra o que existe",
+                 noAfastado > 0u);
+
+        /* E mostra MENOS pontos que os 10 min: dez minutos de medida ocupam um
+         * sexto de uma janela de uma hora. Se ocupassem a largura toda, o eixo
+         * estaria mentindo — foi o defeito de 19/08, e o caso guarda os dois
+         * lados. */
+        navCheck("e ocupa so a fracao da janela que viveu",
+                 noAfastado < noVivo);
+
+        /* Os pontos ficam a DIREITA, que e onde mora o agora. */
+        uint32_t ultimo = 0;
+        for(uint32_t i = 0; i < pts; i++)
+            if(yy[i] != LV_CHART_POINT_NONE) ultimo = i;
+        navCheck("encostados na borda direita", ultimo == pts - 1u);
+
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("e segue para vinte e quatro horas",
+                 calChartsSpanMinutes() == 1440u);
+        yy = calChartsGasesArray();
+        uint32_t no24 = 0;
+        for(uint32_t i = 0; i < pts; i++)
+            if(yy[i] != LV_CHART_POINT_NONE) no24++;
+        navCheck("vinte e quatro horas tambem nao fica em branco", no24 > 0u);
+
+        examFlowAbort();
     }
 
     /* --- os dois defeitos vistos em uso, com foto, em 21/08/2026 ---

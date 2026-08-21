@@ -219,10 +219,10 @@ aberto.
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças: idioma** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
 | 7 | ✅ **Licença da fonte Ubuntu** | **fechado em 21/08**: o texto oficial da UFL 1.0 entrou na tela, verbatim e conferido por MD5 — ver a seção do dia | — |
-| 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
 | 8 | ✅ **Pico de 138 ms no render** | **fechado em 21/08**: era do simulador, não da interface — ver a seção do dia | — |
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
 | 10 | **Lista de exames não distingue contínuo de pontual** | o tipo já é gravado no cabeçalho (`examType`, desde 19/08) — só não aparece | mostrar na lista; hoje um exame de 4 dias e um de 40 min têm a mesma cara |
+| 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
 
 #### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
 

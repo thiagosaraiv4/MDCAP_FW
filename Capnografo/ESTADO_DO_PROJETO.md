@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **19/08/2026**
+> Última atualização: **21/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -35,7 +35,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 323 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 511 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -69,7 +69,7 @@ estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
 > (quantos exames ficam no aparelho), **intervalo de amostragem do contínuo** e
 > **por onde o dado sai**. As três dimensionam a memória externa; ver 5-bis.
 
-### As cinco armadilhas que já pegaram mais de uma vez
+### As seis armadilhas que já pegaram mais de uma vez
 
 **0. Caso que FABRICA o efeito em vez de criar a causa.** Pegou três vezes em
 19/08/2026, e a terceira só apareceu como **instabilidade**, não como falha.
@@ -144,6 +144,31 @@ operador perceberia", a asserção está no lado errado.
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
 
+**5. Ferramenta que reescreve mais do que você mandou.** Três formas, todas já
+custaram retrabalho, e nenhuma delas dá erro:
+
+- **PowerShell `Get-Content -Raw | Set-Content -Encoding utf8` re-codifica o
+  arquivo inteiro.** Em 19/08/2026 os ícones do `app.h` viraram mojibake e o
+  `git diff --stat` acusou **136 linhas alteradas num arquivo onde a intenção
+  era não mudar nada**. Neste projeto isso é grave: os ícones da interface são
+  caracteres Unicode dentro do fonte e os textos têm acento desde 17/08 —
+  **corrupção de codificação não quebra a compilação, quebra a tela.** Escreva
+  com `python` e `io.open(..., encoding='utf-8')`, ou com ferramenta de edição
+  que preserve o resto do arquivo.
+- **Heredoc come a barra invertida.** `\0` e `\r\n` escritos assim entram no
+  fonte como byte NUL e quebra de linha de verdade. Registrado em 15/08; a saída
+  é montar a barra com `chr(92)`, ou um marcador trocado depois.
+- **Log velho no disco parece resultado novo.** `navtest.log` da rodada anterior
+  lido como se fosse desta — e o `PATH` **não persiste entre chamadas de
+  ferramenta**, então o Qt sai do caminho e o binário nem chega a rodar (código
+  127, que não é falha de teste). Apague o log e ponha o `PATH` **no mesmo
+  comando** que roda o teste.
+
+> O que as três têm em comum: a ferramenta faz mais — ou menos — do que a
+> intenção, e informa sucesso do mesmo jeito. A defesa também é uma só: **olhar
+> o efeito em bytes, não a mensagem.** `git diff --stat` denuncia re-codificação,
+> `xxd` denuncia NUL, código de saída denuncia binário que não rodou.
+
 ### Os quatro documentos, e o que cada um responde
 
 Quatro `.md` no projeto. Abrir o errado e acreditar nele já aconteceu — três
@@ -192,7 +217,11 @@ aberto.
 | 3 | **Quem pode calibrar** — operador ou só serviço | pergunta de produto, 6-sexies | resposta do Ricardo; muda a tela, não o `calStore.c` |
 | 4 | ✅ **`averageIntervalMin`** | **fechado em 15/08** — era o mesmo defeito do intervalo de amostra | — |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
-| 6 | **Licenças** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
+| 6 | **Licenças: idioma** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
+| 7 | 🔴 **Licença da fonte Ubuntu não está na tela** | conferido em 21/08: a fonte embutida no firmware **é a Ubuntu Regular 0.83**, sob UFL 1.0, e a tela declara só LVGL, stb_truetype e CMSIS | acrescentar o quarto bloco em `calLicenses.c`, com o texto oficial — **é o único item aberto cujo risco é jurídico, não de engenharia** |
+| 8 | **Pico de 138 ms no render** | a barra do simulador mostra `render 3.0 ms (max 138.0 ms)`; 3 ms é o regime, o pico nunca foi investigado | localizar **antes** de ir ao alvo: o alarme sonoro depende de o laço não travar |
+| 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
+| 10 | **Lista de exames não distingue contínuo de pontual** | o tipo já é gravado no cabeçalho (`examType`, desde 19/08) — só não aparece | mostrar na lista; hoje um exame de 4 dias e um de 40 min têm a mesma cara |
 
 #### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
 
@@ -426,6 +455,56 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### A fonte do aparelho é a Ubuntu, e a licença dela não está na tela (21/08/2026)
+
+A tela de Licenças declara três coisas: LVGL 9.5.0 (MIT), stb_truetype
+(Unlicense/MIT) e STM32Cube HAL/CMSIS (BSD-3). Falta a quarta — que é
+justamente a que mais viaja dentro do binário: **a fonte**.
+
+#### O que foi conferido, não suposto
+
+* `Core/Application/Fonts/gl_system_font.c` carrega um **TTF inteiro** num vetor
+  `System_Font[]` — 48.880 bytes, começando em `00 01 00 00`, que é cabeçalho de
+  arquivo de fonte. Não é bitmap gerado: é o arquivo cru embutido.
+* `Docs/Font/SystemFont_extraido.ttf` e `Docs/Font/Ubuntu-Regular.ttf` têm o
+  **mesmo MD5** (`fa6a95facf00f0648e0404e6ea7e9526`). São o mesmo arquivo.
+* A tabela `name` do próprio TTF diz, em texto:
+  `Copyright 2011 Canonical Ltd. Licensed under the Ubuntu Font Licence 1.0`,
+  `Ubuntu Regular`, `0.83;DAMA;Ubuntu-Regular`, e ainda
+  `Ubuntu and Canonical are registered trademarks of Canonical Ltd.`
+* `Core/Application/Fonts/Monitor_val.c` foi gerado com `--font
+  Ubuntu-Regular.ttf` — a linha de comando está no cabeçalho do arquivo.
+* `tt_font.c` aponta **todos** os tamanhos (`dsc_tt`, `dsc_tt_12` … `dsc_ubuntu_60`)
+  para `default_font`, que o `tt_font_init()` inicializa a partir de
+  `System_Font`. Ou seja: é essa fonte que desenha praticamente todo texto da
+  interface.
+
+#### O que a UFL 1.0 pede, e o que aqui falta
+
+A UFL não é MIT. Ela exige que **a licença acompanhe a fonte em qualquer
+redistribuição**, embutida ou não — e o aparelho redistribui a fonte inteira.
+
+A cópia é **idêntica** ao original (o MD5 prova), então a cláusula que obriga a
+renomear versões *modificadas* não entra aqui: o símbolo em C se chamar
+`System_Font` não altera o nome interno da fonte, que continua `Ubuntu Regular`.
+O que falta é só o texto da licença na tela, ao lado dos outros três.
+
+#### Por que não corrigi agora
+
+O texto da UFL 1.0 tem de ser reproduzido **na íntegra e sem erro**, e é longo.
+Escrever aviso legal de memória é exatamente o tipo de coisa que não se faz —
+tem de vir do arquivo oficial. E vale confirmar com a qualidade junto do item 10,
+que já trata do idioma desses avisos.
+
+> A correção em si é **acréscimo de texto** em `calLicenses.c`, na mesma forma
+> dos outros blocos, em inglês pelo motivo já registrado na seção 4. Não mexe em
+> código, não muda comportamento, e não tem risco técnico — só não pode sair
+> errada.
+
+**Isto entrou na lista de trabalho aberto como item 7**, e é o único de lá cujo
+risco é jurídico e não de engenharia: os demais atrasam o produto, este pode
+alcançar quem já recebeu o aparelho.
 
 ### Auditoria de memória e ponteiros (19/08/2026)
 
@@ -3481,6 +3560,14 @@ que a multiplexação é aceitável — o display é o outro grande consumidor.
     leitura da engenharia é que a exigência de idioma alcança instrução de
     operação e informação de segurança, não aviso de copyright. **Se obrigar,
     acrescentar tradução ao lado do original, nunca substituir.**
+11. 🔴 **Licença da fonte Ubuntu (UFL 1.0).** A fonte embutida no firmware é a
+    Ubuntu Regular 0.83, da Canonical, e a tela de Licenças **não a declara** —
+    conferido em 21/08/2026, com MD5 e com a tabela `name` do próprio TTF.
+    Providenciar o texto oficial da licença e confirmar a forma de
+    apresentação. Ver a seção datada de 21/08.
+12. **Numeração de versão do firmware.** Continua `1.0.0` desde o início.
+    Definir de quem é o controle da numeração de release — qualidade
+    (registro de projeto) ou engenharia — antes da primeira emissão formal.
 
 ---
 

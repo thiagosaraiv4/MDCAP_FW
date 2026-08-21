@@ -863,6 +863,11 @@ está junto dos sensores.
 **Esta é a pendência de maior impacto do projeto** e convém resolvê-la por
 definição escrita antes do início da integração.
 
+**Licença da fonte Ubuntu (ver 8.2).** É de outra natureza: não atrasa o
+desenvolvimento e não tem risco técnico, mas é a única pendência aberta cujo
+efeito é jurídico — alcança unidade já distribuída, e não só o cronograma.
+Resolve-se acrescentando o texto oficial da UFL 1.0 à tela de Licenças.
+
 ### 7.3 Decisões de integração a tomar antes do primeiro ensaio
 
 São duas, ambas na fronteira entre a camada de sensores e o futuro driver, e
@@ -930,8 +935,20 @@ declara isso ao operador em vez de deixá-lo supor.
 | ThorVG | 0.15.3 | Renderização vetorial (embarcado no LVGL) |
 | stb_truetype | — | Motor de fontes TrueType |
 | STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
+| Fonte Ubuntu | Regular 0.83 (Canonical) | Fonte da interface — o arquivo TTF é **embutido inteiro** no firmware |
 
 Qt e MinGW são ferramentas de simulação e **não integram o produto**.
+
+> 🔴 **Pendência de conformidade, levantada em 21/08/2026.** A tela de
+> Licenças declara LVGL, stb_truetype e STM32Cube/CMSIS, mas **não declara a
+> fonte Ubuntu**, que é redistribuída inteira dentro do binário
+> (`gl_system_font.c`) e desenha praticamente todo o texto da interface. A
+> Ubuntu Font Licence 1.0 exige que a licença acompanhe a fonte em qualquer
+> redistribuição. Conferido por MD5 — o arquivo embutido é byte a byte o
+> `Ubuntu-Regular.ttf` — e pela tabela `name` do próprio TTF, que traz
+> `Copyright 2011 Canonical Ltd. Licensed under the Ubuntu Font Licence 1.0`.
+> A correção é acréscimo de texto, sem mudança de código; o texto tem de vir
+> do arquivo oficial da licença, não de memória.
 
 A escolha de manter o sistema sem RTOS reduz deliberadamente a superfície de
 SOUP (ver 2.2).

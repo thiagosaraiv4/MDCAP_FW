@@ -374,6 +374,14 @@ extern lv_indev_t * indev_keypad;
  */
 extern lv_obj_t * StatusBar;
 
+/** Rotulo do paciente e faixa de alarme da barra de status.
+ *
+ * Expostos para o teste poder medir a GEOMETRIA dos dois: o defeito de
+ * 21/08/2026 foi um escrevendo por cima do outro, e isso nao aparece em
+ * nenhuma variavel -- so na posicao. */
+lv_obj_t * appStatusPatientLabel(void);
+lv_obj_t * appStatusAlarmLabel(void);
+
 /**
  * @brief LVGL style for the title.
  */

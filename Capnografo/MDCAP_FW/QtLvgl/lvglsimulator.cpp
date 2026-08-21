@@ -232,6 +232,33 @@ static void loadHomeNotReadyDemo(void)
     loadCalHomeScreen();
 }
 
+/* Alarme DURANTE a gravacao, com nome de paciente longo.
+ *
+ * Estado que nenhuma captura cobria, e onde moravam os dois defeitos vistos por
+ * uso em 21/08/2026: a faixa de alarme escrevendo por cima do nome do paciente,
+ * e os graficos afastados sem curva porque a calibracao vencida marca todas as
+ * amostras como invalidas.
+ *
+ * O nome longo e de proposito: com um nome curto o defeito nao aparecia, e foi
+ * por isso que 33 telas de captura passaram por cima dele. */
+static void loadRecordingAlarmDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);
+    alarmsTick(100);
+
+    /* So o nome: setPatientModel() so e declarada mais abaixo no arquivo, e
+     * o que esta em jogo aqui e a largura do rotulo, nao o predito. */
+    strcpy(mdcap.patient.name, "Demo Ventilador");
+
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    for(int i = 0; i < 60; i++) examFlowTick(10000);
+    loadCalorimeterScreen();
+}
+
 /* Marcador de evento: a barra na curva e o painel da nota.
  *
  * As duas so existem durante uma gravacao, entao a captura precisa gravar de
@@ -444,6 +471,7 @@ static const struct {
     {"31-trecho-invalido",         loadInvalidBandDemo, false},
     {"32-exame-inteiro",           loadSpanAllDemo, false},
     {"33-licencas-fim",            loadCalLicensesEndDemo, false},
+    {"34-alarme-gravando",         loadRecordingAlarmDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1886,6 +1914,96 @@ static void runNavTest()
 
         mdcap.monitor.elapsedSec = 0u;
         calorimeterTaskForTest();
+    }
+
+    /* --- os dois defeitos vistos em uso, com foto, em 21/08/2026 ---
+     *
+     * Os dois so aparecem com a calibracao vencida E exame correndo ao mesmo
+     * tempo, que e a combinacao da foto: nenhum dos dois se manifesta em
+     * qualquer tela isolada.
+     */
+    {
+        const float veSalvo2 = mdcap.sensorData.VE;
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+        alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
+
+        /* A CAUSA de verdade, e nao a condicao fabricada: o relogio passou da
+         * validade. Ver a armadilha 0 do ESTADO_DO_PROJETO.md. */
+        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);
+        alarmsTick(100);
+        navCheck("calibracao vencida para o cenario da foto",
+                 alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
+
+        examFlowEnterMonitoring();
+        navCheck("gravacao com calibracao vencida", examFlowStartRecording());
+        uint32_t idCal = examStoreRecordingId();
+        for(int i = 0; i < 240; i++) examFlowTick(10000);
+
+        /* 1) A BARRA DE STATUS: o nome do paciente nao pode invadir a faixa de
+         *    alarme. Medida em pixel, porque o defeito e de posicao e nao existe
+         *    em variavel nenhuma. */
+        {
+            setPatientModel("07/02/1990", 80, 180, MALE);
+            strcpy(mdcap.patient.name, "Paciente De Nome Bem Comprido");
+            loadCalHomeScreen();
+            settleAnims();
+
+            lv_obj_t * lp = appStatusPatientLabel();
+            lv_obj_t * la = appStatusAlarmLabel();
+            lv_obj_update_layout(StatusBar);
+
+            navCheck("a faixa de alarme esta visivel",
+                     !lv_obj_has_flag(la, LV_OBJ_FLAG_HIDDEN));
+
+            const int32_t fimNome    = lv_obj_get_x(lp) + lv_obj_get_width(lp);
+            const int32_t inicioFaixa = lv_obj_get_x(la);
+            navCheck("o nome do paciente nao invade a faixa de alarme",
+                     fimNome <= inicioFaixa);
+        }
+
+        examFlowFinish();
+
+        /* 2) OS GRAFICOS AFASTADOS: calibracao vencida marca TODAS as amostras
+         *    como invalidas, e ate 21/08 isso deixava 1 h, 6 h, 24 h e "tudo"
+         *    sem curva nenhuma -- enquanto os 10 min, que leem o buffer ao vivo,
+         *    mostravam a curva. A medida existe; o que nao vale e a validade
+         *    dela, e a faixa cinza e quem diz isso. */
+        {
+            calChartsSetSource(idCal);
+            loadCalChartsScreen(CAL_CHART_GASES);
+            navCheck("exame vencido abre no exame inteiro",
+                     calChartsSpanMinutes() == 0u);
+
+            uint32_t pts = calorimeterTrendPoints();
+            const uint8_t * bad = calChartsViewBadForTest();
+            uint32_t marcados = 0;
+            for(uint32_t i = 0; i < pts; i++) if(bad[i]) marcados++;
+            navCheck("calibracao vencida marca o trecho inteiro",
+                     marcados > 0u);
+
+            const int32_t * yy = calChartsGasesArray();
+            uint32_t comPonto = 0;
+            for(uint32_t i = 0; i < pts; i++)
+                if(yy[i] != LV_CHART_POINT_NONE) comPonto++;
+            navCheck("e mesmo assim a curva aparece", comPonto > 0u);
+
+            /* A mesma janela, agora em 1 h: foi assim que apareceu na foto. */
+            lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+            navCheck("cicla para o detalhe", calChartsSpanMinutes() == 10u);
+            lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+            navCheck("e dai para uma hora", calChartsSpanMinutes() == 60u);
+
+            yy = calChartsGasesArray();
+            comPonto = 0;
+            for(uint32_t i = 0; i < pts; i++)
+                if(yy[i] != LV_CHART_POINT_NONE) comPonto++;
+            navCheck("em uma hora tambem aparece", comPonto > 0u);
+        }
+
+        mdcap.sensorData.VE = veSalvo2;
+        calFactorsMarkDone(appNowEpoch());
+        alarmsTick(100);
+        mdcap.patient.name[0] = 0;
     }
 
     /* --- validade da calibracao ---

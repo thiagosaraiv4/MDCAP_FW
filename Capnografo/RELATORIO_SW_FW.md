@@ -50,7 +50,7 @@ Core/Application/Library/lvgl/ SOUP
 ```
 
 O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 514 verificações, e o roteiro de captura de 23 para 33
+lógica passou de 286 para 524 verificações, e o roteiro de captura de 23 para 34
 telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
@@ -457,7 +457,7 @@ Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 33 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 34 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Continua em 800×480 mesmo com o simulador ampliado para 1080p: a
 ampliação é de exibição, e a captura é anterior a ela — são os pixels exatos que
 o LVGL desenhou. Travamento faz o processo parar antes do fim. Foi o instrumento que
@@ -469,7 +469,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**514 verificações** (eram 286 em 10/08 e 362 em 17/08): destinos de navegação,
+**524 verificações** (eram 286 em 10/08 e 362 em 17/08): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -502,10 +502,10 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 
 | Instrumento | 10/08/2026 | 14-17/08/2026 | **18-19/08/2026** |
 |---|---|---|---|
-| Captura de telas | 23/23, código 0 | 25/25, código 0 | **33/33, código 0** |
-| Captura em pt, en e es | — | 25/25 em cada | **33/33 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | **514/514, código 0** |
-| Toque alcançável | 3 botões | 25 telas | **33 telas, 0 inalcançável** |
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | **34/34, código 0** |
+| Captura em pt, en e es | — | 25/25 em cada | **34/34 em cada, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | **524/524, código 0** |
+| Toque alcançável | 3 botões | 25 telas | **34 telas, 0 inalcançável** |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 |
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
@@ -643,6 +643,9 @@ Registrados porque a distribuição deles informa mais que a contagem.
 | 76 | Vetores da tela de gráficos dimensionados por `64` escrito à mão | Aumentar `TREND_POINTS`, que a documentação convida a fazer, faria a tela ler além do fim do vetor |
 | 77 | Deslocamento do ícone do relógio era o comprimento dele **em bytes, à mão** | Trocar o ícone por um de outra faixa Unicode escreveria por cima da sequência: glifo quebrado, sem erro de compilação |
 | 78 | Buffer da linha do CSV menor que o pior caso, após duas colunas novas | Linha truncada sem o CRLF do fim desloca tudo o que vier depois na planilha, e some calada |
+| 79 | Faixa de alarme **escrevia por cima** do nome do paciente na barra de status | Alarme e identificação sobrepostos: nenhum dos dois legível, justamente quando o alarme precisa ser lido |
+| 80 | Rótulo do paciente sem largura fixa atravessava o relógio | Latente e independente de alarme: bastava um nome de paciente longo |
+| 81 | Gráficos afastados **sem curva** quando o exame inteiro era inválido | Calibração vencida marca todas as amostras; os 10 min mostravam a curva e 1 h, 6 h, 24 h e "tudo" ficavam em branco |
 
 **A família que domina os acrescentados: ajuste que a interface oferece e o
 sistema ignora.** São os defeitos 36, 44 e 45 — três dos sete ajustes de
@@ -697,8 +700,8 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 514
-verificações e as 33 capturas são executadas no simulador, que não possui
+**6.0 A verificação automática não alcança a camada de firmware.** As 524
+verificações e as 34 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
 `-fsyntax-only` e não liga o binário.
@@ -729,7 +732,7 @@ descendente (container com botão dentro), estar recortado por um ancestral
 — nesse caso varre-se a camada de cima.
 
 **E desde 17/08/2026 o alvo mínimo é cobrado**, e não mais só convencionado: os
-44 px do `TOUCH_MIN` valem para todo comando das 33 telas. Mede-se a área de
+44 px do `TOUCH_MIN` valem para todo comando das 34 telas. Mede-se a área de
 clique, que inclui a extensão declarada por `ext_click_area`, e cobra-se apenas
 quem tem callback — no LVGL 9 todo objeto nasce clicável, e escala de eixo ou
 linha de lista não são comandos.

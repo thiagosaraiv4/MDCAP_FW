@@ -291,6 +291,30 @@ static uint32_t viewSpanSamples(void)
  * A energia fica de fora: ela nao e grandeza gravada por amostra e sim o
  * acumulado desde o inicio, e o tile dela ja mostra a internacao inteira.
  */
+/**
+ * A amostra invalida ainda contem MEDIDA em que se pode desenhar?
+ *
+ * Os motivos de `invalidWhy` nao sao todos da mesma natureza, e tratar todos
+ * igual foi o que apagou os graficos afastados:
+ *
+ *   CALIB e FIO2_HIGH  — o gas foi medido e o numero existe; o que esta em duvida
+ *                        e a exatidao dele. Desenhar a curva informa; apagar
+ *                        esconde a forma que o operador foi justamente ver.
+ *   NO_FLOW, SENSOR,
+ *   IMPLAUSIBLE        — nao ha medida de que falar. Desconexao nao produz um
+ *                        VO2 ruim, produz um VO2 que nao quer dizer nada, e
+ *                        desenha-lo seria afirmar o que nao foi medido.
+ *
+ * Motivo DESCONHECIDO (0, que e o que os exames gravados antes de 21/08/2026
+ * trazem) cai no lado conservador: fica de fora.
+ */
+#define WHY_MEDIDA_EXISTE  ((uint16_t)(EXAM_WHY_CALIB | EXAM_WHY_FIO2_HIGH))
+
+static bool medidaExiste(uint16_t why)
+{
+    return why != 0u && (why & (uint16_t)~WHY_MEDIDA_EXISTE) == 0u;
+}
+
 static void fillFromFile(void)
 {
     uint32_t pts   = calorimeterTrendPoints();
@@ -322,14 +346,21 @@ static void fillFromFile(void)
     int32_t * ree  = lv_chart_get_y_array(metab.chart, metab.s2);
     int32_t * fi   = lv_chart_get_y_array(fio2.chart,  fio2.s1);
 
-    /* Acumuladores por ponto. */
+    /* Acumuladores por ponto, em DOIS jogos: `a*` junta as amostras validas e
+     * `b*` as invalidas. O segundo jogo existe para o grupo que so tem
+     * invalidas — ver a decisao la embaixo, onde o ponto e escrito. */
     static double aV[CAL_TREND_POINTS_MAX], aC[CAL_TREND_POINTS_MAX];
     static double aR[CAL_TREND_POINTS_MAX], aE[CAL_TREND_POINTS_MAX];
     static double aF[CAL_TREND_POINTS_MAX];
     static uint32_t aN[CAL_TREND_POINTS_MAX];
+    static double bV[CAL_TREND_POINTS_MAX], bC[CAL_TREND_POINTS_MAX];
+    static double bR[CAL_TREND_POINTS_MAX], bE[CAL_TREND_POINTS_MAX];
+    static double bF[CAL_TREND_POINTS_MAX];
+    static uint32_t bN[CAL_TREND_POINTS_MAX];
     for(uint32_t i = 0; i < pts; i++) {
         aV[i] = aC[i] = aR[i] = aE[i] = aF[i] = 0.0;
-        aN[i] = 0u;
+        bV[i] = bC[i] = bR[i] = bE[i] = bF[i] = 0.0;
+        aN[i] = bN[i] = 0u;
         viewMark[i] = 0u;
         viewBad[i]  = 0u;
     }
@@ -361,7 +392,18 @@ static void fillFromFile(void)
             const examSample_t * s = &buf[k];
 
             if(s->flags & EXAM_FLAG_MARKER)  viewMark[p] = 1u;
-            if(s->flags & EXAM_FLAG_SUSPECT) { viewBad[p] = 1u; continue; }
+            if(s->flags & EXAM_FLAG_SUSPECT) {
+                viewBad[p] = 1u;
+                /* Guarda a invalida SO se o motivo for de validade, e nao de
+                 * medida — ver WHY_MEDIDA_EXISTE. */
+                if(medidaExiste(s->invalidWhy)) {
+                    bV[p] += s->VO2;  bC[p] += s->VCO2;
+                    bR[p] += s->RQ;   bE[p] += s->REE;
+                    bF[p] += s->FiO2;
+                    bN[p]++;
+                }
+                continue;
+            }
 
             aV[p] += s->VO2;  aC[p] += s->VCO2;
             aR[p] += s->RQ;   aE[p] += s->REE;
@@ -372,19 +414,44 @@ static void fillFromFile(void)
     }
 
     for(uint32_t i = 0; i < pts; i++) {
-        if(aN[i] == 0u) {
-            /* Sem amostra valida no grupo: NAO desenha ponto. Media de nada e
+        if(aN[i] == 0u && bN[i] == 0u) {
+            /* Grupo sem amostra NENHUMA: nao desenha ponto. Media de nada e
              * zero, e um zero no grafico de VO2 e uma afirmacao clinica falsa —
              * buraco diz "aqui nao ha medida", que e a verdade. */
             vo2[i] = vco2[i] = rq[i] = ree[i] = fi[i] = LV_CHART_POINT_NONE;
             continue;
         }
-        double d = (double)aN[i];
-        vo2[i]  = (int32_t)(aV[i] / d);
-        vco2[i] = (int32_t)(aC[i] / d);
-        rq[i]   = (int32_t)((aR[i] / d) * 100.0);
-        ree[i]  = (int32_t)(aE[i] / d);
-        fi[i]   = (int32_t)((aF[i] / d) + 0.5);
+
+        /* SO INVALIDAS no grupo, e todas por motivo de VALIDADE: a curva vem
+         * delas.
+         *
+         * Tirar a invalida da media existe para uma aspiracao nao puxar o ponto
+         * de um grupo que tem minutos bons — nao para apagar o grafico. Quando o
+         * trecho inteiro e invalido, e e o que a CALIBRACAO VENCIDA faz (ela
+         * marca todas as amostras do exame), "nao desenha" deixava 1 h, 6 h,
+         * 24 h e "tudo" em branco, enquanto os 10 min mostravam a curva — porque
+         * aquele le o buffer ao vivo, que nao filtra. Mesma medida, duas telas
+         * contando historias diferentes. Reportado por uso em 21/08/2026.
+         *
+         * A faixa cinza continua marcando o trecho, entao o operador ve a forma
+         * da curva E que aquilo nao vale para calculo. Perder a forma e pior:
+         * quem abre o afastamento vai justamente olhar a forma.
+         *
+         * Desconexao NAO entra aqui, e e por isso que a distincao existe: ali o
+         * buraco continua sendo a resposta certa. */
+        const bool soInvalidas = (aN[i] == 0u);
+        const double * sV = soInvalidas ? bV : aV;
+        const double * sC = soInvalidas ? bC : aC;
+        const double * sR = soInvalidas ? bR : aR;
+        const double * sE = soInvalidas ? bE : aE;
+        const double * sF = soInvalidas ? bF : aF;
+
+        double d = (double)(soInvalidas ? bN[i] : aN[i]);
+        vo2[i]  = (int32_t)(sV[i] / d);
+        vco2[i] = (int32_t)(sC[i] / d);
+        rq[i]   = (int32_t)((sR[i] / d) * 100.0);
+        ree[i]  = (int32_t)(sE[i] / d);
+        fi[i]   = (int32_t)((sF[i] / d) + 0.5);
     }
 }
 

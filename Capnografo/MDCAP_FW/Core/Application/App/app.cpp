@@ -45,6 +45,9 @@ static void appTask(lv_timer_t * timer);
 static lv_obj_t * lb_alarm;
 static lv_obj_t * lb_battPct;
 
+lv_obj_t * appStatusPatientLabel(void) { return lb_patient_data; }
+lv_obj_t * appStatusAlarmLabel(void)   { return lb_alarm; }
+
 static void silenceEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -150,13 +153,35 @@ void appTask(lv_timer_t * timer)
     {
         const char * who = mdcap.patient.name[0] ? mdcap.patient.name
                                                  : TXT(STR_NO_PATIENT);
-        if(examFlowState() == EXAM_RECORDING) {
-            lv_label_set_text_fmt(lb_patient_data, "%s  -  %s", who,
-                                  TXT(STR_RECORDING));
+        const bool gravando  = (examFlowState() == EXAM_RECORDING);
+
+        /* CEDE ESPACO AO ALARME, em vez de disputar o mesmo pixel.
+         *
+         * A faixa de alarme comeca em x=200 e cresce para a direita; este
+         * rotulo comeca em x=12 e crescia sem limite. Com "Demo Ventilador -
+         * gravando" e a calibracao vencida ao mesmo tempo, os dois textos
+         * ficaram um por cima do outro e nenhum dos dois se lia -- reportado por
+         * uso em 21/08/2026, com foto.
+         *
+         * Durante alarme, sobra so o essencial: que HA exame correndo. O nome
+         * some porque o alarme e informacao de seguranca e o nome nao e, e
+         * porque a IEC 60601-1-8 pede o sinalizador visivel independentemente do
+         * que o operador esteja olhando. Sem alarme o rotulo volta inteiro.
+         *
+         * A largura fixa vale para os DOIS casos: nome longo de paciente
+         * atravessaria o relogio do centro mesmo sem alarme nenhum. */
+        const bool comAlarme = (alarmsHighest() != ALARM_PRIO_NONE);
+
+        lv_obj_set_width(lb_patient_data, comAlarme ? 170 : 288);
+
+        if(gravando) {
+            if(comAlarme) lv_label_set_text(lb_patient_data, TXT(STR_RECORDING));
+            else          lv_label_set_text_fmt(lb_patient_data, "%s  -  %s", who,
+                                                TXT(STR_RECORDING));
             lv_obj_set_style_text_color(lb_patient_data, COL_ACCENT, 0);
         }
         else {
-            lv_label_set_text(lb_patient_data, who);
+            lv_label_set_text(lb_patient_data, comAlarme ? "" : who);
             lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
         }
     }
@@ -236,6 +261,11 @@ void appInit()
     lv_obj_set_style_text_font(lb_patient_data, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
     lv_obj_align(lb_patient_data, LV_ALIGN_LEFT_MID, 12, 0);
+    /* Largura fixa com reticencias: sem isto o rotulo cresce com o nome do
+     * paciente e vai por cima do relogio, e por cima da faixa de alarme. A
+     * largura efetiva e reajustada a cada quadro em appTask(). */
+    lv_obj_set_width(lb_patient_data, 288);
+    lv_label_set_long_mode(lb_patient_data, LV_LABEL_LONG_DOT);
     lv_label_set_text(lb_patient_data, TXT(STR_NO_PATIENT));
 
     ic_dateTime = lv_label_create(StatusBar);

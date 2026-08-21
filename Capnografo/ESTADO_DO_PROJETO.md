@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **514/514**, código 0 |
-| `MDCAP_SHOTS` | **33/33** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 33/33 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **524/524**, código 0 |
+| `MDCAP_SHOTS` | **34/34** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 34/34 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -35,7 +35,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 514 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 524 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -463,6 +463,98 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### Dois defeitos que só aparecem juntos, vistos por foto (21/08/2026)
+
+Reportados por uso, com duas fotos: o texto do alarme escrevendo por cima do
+nome do paciente, e os gráficos de 1 h, 6 h, 24 h e "tudo" **sem curva nenhuma**.
+
+Os dois exigem a **mesma combinação** para aparecer — calibração vencida **e**
+exame gravando ao mesmo tempo — e é por isso que 33 telas de captura e 514
+verificações passaram por cima deles. Nenhum aparece numa tela isolada.
+
+#### 1. O alarme escrevia por cima do paciente
+
+`lb_patient_data` começa em `x=12` e crescia com o texto; a faixa de alarme
+começa em `x=200` e cresce para a direita. Com "Demo Ventilador - gravando" de um
+lado e "Calibração vencida - recalibre antes do exame" do outro, os dois textos
+ficaram sobrepostos e **nenhum dos dois se lia**.
+
+O código já cedia espaço ao alarme — escondendo o relógio do centro, com o
+comentário explicando por quê. **Só que o relógio não era quem estava no
+caminho.**
+
+A correção tem duas partes, e a segunda vale mesmo sem alarme algum:
+
+* **Durante alarme, sobra só o essencial**: que *há* exame correndo (`gravando`).
+  O nome sai porque o alarme é informação de segurança e o nome não é — a
+  IEC 60601-1-8 pede o sinalizador visível independentemente do que o operador
+  esteja olhando.
+* **Largura fixa com reticências, sempre.** Sem isso, um nome de paciente longo
+  atravessa o relógio do centro **mesmo sem alarme nenhum** — defeito latente que
+  ninguém tinha visto porque os testes usavam nomes curtos.
+
+#### 2. Os gráficos afastados ficavam em branco
+
+Este é mais interessante, porque o código estava fazendo exatamente o que tinha
+sido escrito para fazer.
+
+Calibração vencida marca **todas** as amostras do exame como inválidas
+(`EXAM_WHY_CALIB`). E `fillFromFile()` exclui as inválidas da média do grupo —
+com boa razão, registrada em 19/08: uma aspiração dentro do grupo puxaria o
+ponto. Quando o trecho inteiro é inválido, "excluir todas" vira **grupo sem
+nenhuma amostra**, e o ponto não é desenhado.
+
+Resultado: os 10 min mostravam a curva (leem o buffer ao vivo, que não filtra) e
+todos os afastamentos mostravam tela vazia. **A mesma medida, duas telas
+contando histórias diferentes.**
+
+##### A correção não é "voltar a desenhar tudo"
+
+O primeiro remendo que escrevi — desenhar a média das inválidas sempre que o
+grupo não tivesse válidas — **derrubou um caso que já existia**:
+`grupo sem amostra valida fica sem ponto`, escrito em 19/08 para o cenário de
+**desconexão**. E o caso estava certo: desconexão não produz um VO2 ruim, produz
+um VO2 que não quer dizer nada. Desenhá-lo seria afirmar o que não foi medido.
+
+A distinção que faltava não é *inválida ou não* — é **por quê**:
+
+| Motivo | A medida existe? | No gráfico |
+|---|---|---|
+| `CALIB` — calibração vencida | sim, a exatidão é que está em dúvida | **desenha** |
+| `FIO2_HIGH` — FiO2 acima do limite | sim, idem | **desenha** |
+| `NO_FLOW` — desconexão, aspiração | não há medida de que falar | buraco |
+| `SENSOR` — sensor mudo ou em falha | idem | buraco |
+| `IMPLAUSIBLE` — fora da faixa fisiológica | idem | buraco |
+| desconhecido (`0`, exames antigos) | não dá para saber | buraco |
+
+A faixa cinza continua marcando o trecho nos dois casos — o operador vê a forma
+da curva **e** que aquilo não vale para cálculo. Perder a forma é pior: quem abre
+o afastamento vai justamente olhar a forma.
+
+> O `invalidWhy` gravado por amostra, criado em 19/08 para o CSV dizer *por que*
+> um trecho não valia, acabou sendo o que permitiu esta distinção. Não foi para
+> isso que ele existiu.
+
+#### Verificação
+
+Dez casos novos, e a **geometria é medida em pixel**: `fim do rótulo <= início da
+faixa`. Defeito de posição não existe em variável nenhuma — verificar do lado da
+tela é a armadilha 4, e aqui ela seria fácil de cair.
+
+**Conferidos por mutação, um de cada vez:**
+
+* largura do rótulo voltando a ignorar o alarme → falha **só**
+  `o nome do paciente nao invade a faixa de alarme`;
+* inválida nunca entrando na curva → falham **só** `e mesmo assim a curva aparece`
+  e `em uma hora tambem aparece`.
+
+E o tour ganhou **`34-alarme-gravando`**: alarme durante gravação, com nome de
+paciente longo de propósito. Era o estado que nenhuma captura cobria — e é onde
+os dois defeitos moravam.
+
+Verificado: **524/524** e código 0; **34/34** telas em pt, en e es;
+`check-arm.sh` sem erros.
 
 ### O pico de 138 ms era do simulador, não da interface (21/08/2026)
 
@@ -2739,7 +2831,7 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **33 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+Percorre as **34 telas**, salva cada framebuffer em PNG 800×480 e encerra com
 código 0. **Se travar, para antes da última e morre por timeout** — é um teste
 binário rápido.
 

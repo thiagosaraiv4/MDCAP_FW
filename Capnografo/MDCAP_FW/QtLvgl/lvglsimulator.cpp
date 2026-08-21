@@ -146,6 +146,20 @@ static void loadDeleteConfirmDemo(void)
  * fotografaria um grafico vazio, que e justamente o que nao se quer revisar. */
 /* A tela de resultado precisa de um exame gravado com amostras. Sem isto a
  * captura fotografaria um grafico vazio. */
+/* As licencas com o texto rolado ate o fim.
+ *
+ * A tela 21 mostra o comeco, que e o LVGL. O bloco da fonte Ubuntu e o
+ * ultimo, e a UFL pede que a licenca possa ser lida pelo usuario -- entao a
+ * prova de que ela E legivel tem de ser uma captura do FIM, e nao a string
+ * contendo o texto. Ver a secao de 21/08/2026 no ESTADO. */
+static void loadCalLicensesEndDemo(void)
+{
+    loadCalLicensesScreen();
+    lv_obj_t * caixa = lv_obj_get_parent(calLicensesText());
+    lv_obj_update_layout(caixa);
+    lv_obj_scroll_to_y(caixa, lv_obj_get_scroll_bottom(caixa), LV_ANIM_OFF);
+}
+
 static void loadCalResultsDemo(void)
 {
     examFlowAbort();
@@ -429,6 +443,7 @@ static const struct {
     {"30-grafico-no-passado",      loadPanPastDemo, false},
     {"31-trecho-invalido",         loadInvalidBandDemo, false},
     {"32-exame-inteiro",           loadSpanAllDemo, false},
+    {"33-licencas-fim",            loadCalLicensesEndDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -3613,6 +3628,15 @@ static void runNavTest()
                  txt.contains("Redistribution and use in source and binary forms"));
         navCheck("a isencao de garantia esta presente",
                  txt.contains("WITHOUT WARRANTY OF ANY KIND"));
+        /* A fonte vai EMBUTIDA no binario (gl_system_font.c e o proprio TTF,
+         * byte a byte o Ubuntu-Regular), e a UFL manda a licenca acompanhar a
+         * fonte em qualquer redistribuicao. Ficou de fora ate 21/08/2026. */
+        navCheck("o aviso da fonte Ubuntu esta presente",
+                 txt.contains("Canonical Ltd"));
+        navCheck("o texto da UFL esta presente",
+                 txt.contains("UBUNTU FONT LICENCE Version 1.0"));
+        navCheck("a condicao que obriga a incluir a licenca esta presente",
+                 txt.contains("must contain the above copyright"));
     }
 
     /* --- equacoes de predito ---

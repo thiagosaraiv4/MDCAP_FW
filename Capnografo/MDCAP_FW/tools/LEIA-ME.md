@@ -38,5 +38,17 @@ os ícones junto apaga todos eles de uma vez — com o `navtest` passando verde.
 > ⚠️ `Docs/Font/Ubuntu-Regular.ttf` **não é a Ubuntu original**: é byte a byte
 > igual ao `SystemFont_extraido.ttf`, ou seja, o subconjunto já com os ícones.
 
+**`font-vs-oficial.py`** — mede *quanto* a fonte embutida difere da Ubuntu
+oficial, em vez de deixar isso como nota. Baixe a `ubuntu-font-family-0.83` da
+Canonical e aponte para ela: o script compara tabela `name`, cobertura e o
+desenho glifo a glifo. Em 21/08/2026 mostrou 240 codepoints contra 1.194 e **50
+dos 51 glifos do Latin Extended-A trocados**, com o texto corrido idêntico — que
+é o que caracteriza a fonte como *Modified Version* para efeito da UFL.
+
+**`ufl-verbatim.py`** — desmonta os literais em C de `calLicenses.c`, remonta o
+texto e compara com `Docs/Font/UFL-1.0.txt`, que é o arquivo oficial da
+Canonical. Aviso legal alterado por descuido não quebra compilação nem teste;
+este script quebra.
+
 Ver também `../check-arm.sh` (sintaxe para ARM + guarda de byte NUL) e
 `../size-arm.sh`.

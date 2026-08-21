@@ -10,9 +10,9 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **511/511**, código 0 |
-| `MDCAP_SHOTS` | **32/32** telas, código 0 |
-| `MDCAP_LANG` × `MDCAP_SHOTS` | 32/32 em **pt, en e es**, código 0 |
+| `MDCAP_NAVTEST` | **514/514**, código 0 |
+| `MDCAP_SHOTS` | **33/33** telas, código 0 |
+| `MDCAP_LANG` × `MDCAP_SHOTS` | 33/33 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
 | `./check-arm.sh` | sem erros (2 avisos antigos), e **guarda de byte NUL** desde 15/08 |
 | `lv_assert.txt` | não apareceu |
@@ -35,7 +35,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 511 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 514 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -218,7 +218,8 @@ aberto.
 | 4 | ✅ **`averageIntervalMin`** | **fechado em 15/08** — era o mesmo defeito do intervalo de amostra | — |
 | 5 | **Limiares de alarme definitivos** | `alarms.c` usa faixas de plausibilidade | planilha de ERU |
 | 6 | **Licenças: idioma** | texto mantido na forma original | item 10 da qualidade: confirmação regulatória |
-| 7 | 🔴 **Licença da fonte Ubuntu não está na tela** | conferido em 21/08: a fonte embutida no firmware **é a Ubuntu Regular 0.83**, sob UFL 1.0, e a tela declara só LVGL, stb_truetype e CMSIS | acrescentar o quarto bloco em `calLicenses.c`, com o texto oficial — **é o único item aberto cujo risco é jurídico, não de engenharia** |
+| 7 | ✅ **Licença da fonte Ubuntu** | **fechado em 21/08**: o texto oficial da UFL 1.0 entrou na tela, verbatim e conferido por MD5 — ver a seção do dia | — |
+| 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
 | 8 | ✅ **Pico de 138 ms no render** | **fechado em 21/08**: era do simulador, não da interface — ver a seção do dia | — |
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
 | 10 | **Lista de exames não distingue contínuo de pontual** | o tipo já é gravado no cabeçalho (`examType`, desde 19/08) — só não aparece | mostrar na lista; hoje um exame de 4 dias e um de 40 min têm a mesma cara |
@@ -577,26 +578,102 @@ justamente a que mais viaja dentro do binário: **a fonte**.
 A UFL não é MIT. Ela exige que **a licença acompanhe a fonte em qualquer
 redistribuição**, embutida ou não — e o aparelho redistribui a fonte inteira.
 
-A cópia é **idêntica** ao original (o MD5 prova), então a cláusula que obriga a
-renomear versões *modificadas* não entra aqui: o símbolo em C se chamar
-`System_Font` não altera o nome interno da fonte, que continua `Ubuntu Regular`.
-O que falta é só o texto da licença na tela, ao lado dos outros três.
+##### ⚠️ Correção: a fonte **não** é a Ubuntu original
 
-#### Por que não corrigi agora
+Escrevi aqui, mais cedo no mesmo dia, que "a cópia é idêntica ao original, o MD5
+prova". **Estava errado, e o erro foi de raciocínio, não de medida:** o que o MD5
+comparou foram os *nossos dois arquivos* — `SystemFont_extraido.ttf` e
+`Docs/Font/Ubuntu-Regular.ttf` — um contra o outro. Eles são iguais entre si e
+não dizem nada sobre a Ubuntu de verdade. (O `tools/LEIA-ME.md` já avisava disso,
+em nota, e eu não li antes de afirmar.)
 
-O texto da UFL 1.0 tem de ser reproduzido **na íntegra e sem erro**, e é longo.
-Escrever aviso legal de memória é exatamente o tipo de coisa que não se faz —
-tem de vir do arquivo oficial. E vale confirmar com a qualidade junto do item 10,
-que já trata do idioma desses avisos.
+Baixando a `ubuntu-font-family-0.83` oficial da Canonical e comparando de
+verdade, com `fontTools`:
 
-> A correção em si é **acréscimo de texto** em `calLicenses.c`, na mesma forma
-> dos outros blocos, em inglês pelo motivo já registrado na seção 4. Não mexe em
-> código, não muda comportamento, e não tem risco técnico — só não pode sair
-> errada.
+| | Embutida no firmware | Ubuntu Regular 0.83 oficial |
+|---|---|---|
+| Tamanho | 48.880 B | 353.824 B |
+| Codepoints | 240 | 1.194 |
+| Letras e dígitos comuns | **idênticos** (17 de 17 conferidos) | — |
+| Latin Extended-A (51 codepoints) | **50 com desenho trocado** | acentuadas normais |
+| Nome (família / completo / PostScript) | `Ubuntu` / `Ubuntu Regular` / `Ubuntu-Regular` | igual |
 
-**Isto entrou na lista de trabalho aberto como item 7**, e é o único de lá cujo
-risco é jurídico e não de engenharia: os demais atrasam o produto, este pode
-alcançar quem já recebeu o aparelho.
+Ou seja: é a Ubuntu **recortada** (só o que a interface usa) e com **os ícones
+desenhados por cima das letras acentuadas do Latin Extended-A** — é por isso que
+`ICON_CLOCK` é `U+0105`, que na Ubuntu de verdade é o `ą`. O tipo em si não foi
+redesenhado: A, a, M, m, 0-9 saem idênticos ao original.
+
+##### O que isso muda na licença
+
+A licença na tela **continua sendo exigida** — a cláusula 1 vale para o Font
+Software modificado ou não, e essa parte está feita.
+
+Mas entra a **cláusula 2, que antes eu disse que não entrava**. Esta é uma
+*Modified Version*, e a UFL trata o nome em qualquer dos dois casos:
+
+* **2(b)**, se for "Substantially Changed": tem de ser renomeada evitando o nome
+  original inteiramente.
+* **2(c)**, se não for: tem de manter o nome **e acrescentar** elemento que a
+  distinga — a licença dá a forma `"Ubuntu derivative X"`.
+
+Hoje a fonte embutida se identifica como `Ubuntu Regular`, sem qualquer
+acréscimo — **nenhum dos dois casos é atendido**. Qual dos dois se aplica depende
+de julgar se trocar 50 glifos por ícones deixa a fonte "facilmente identificável
+como dissimilar"; o texto corrido fica igual, os acentuados não. **Nos dois
+caminhos, porém, o nome tem de mudar** — só muda o quanto.
+
+##### Por que não fiz a renomeação junto
+
+Mexer no nome é regravar a tabela `name` do TTF e regerar `gl_system_font.c`, o
+vetor de onde sai **todo** glifo da interface. É mecânico, mas **o nome novo é
+decisão de produto** — passa a ser a identidade da fonte do aparelho — e a
+escolha entre 2(b) e 2(c) é leitura jurídica, não de engenharia. Ficou como item
+aberto, com as duas opções escritas.
+
+#### Corrigido no mesmo dia
+
+O texto veio do **arquivo oficial** — `assets.ubuntu.com/v1/81e5605d-ubuntu-font-licence-1.0.txt`,
+que é o link "plain text" da própria página da Canonical — e não de memória, que
+é exatamente o que não se faz com aviso legal. Entrou como quarto bloco em
+`calLicenses.c`, na mesma forma dos outros, em inglês pelo motivo já registrado
+na seção 4.
+
+**Reproduzido verbatim, e isso foi conferido, não suposto.** Um verificador
+desmonta os literais em C do arquivo, remonta o texto e compara com o arquivo
+baixado:
+
+```
+oficial:  4672 bytes  md5 6a1cbdbb5594d3908a00d88378c328d7
+na tela:  4672 bytes  md5 6a1cbdbb5594d3908a00d88378c328d7
+IGUAL, caractere a caractere
+```
+
+O script fica em `tools/` e pode ser rodado de novo se alguém mexer no texto.
+
+##### A cláusula pede que dê para LER, e isso é outra coisa
+
+A cláusula 1 exige que cada cópia contenha o aviso e a licença, *"as long as
+those fields can be easily viewed by the user"*. Que a string contenha o texto
+prova que ele existe; **não** prova que alguém consegue lê-lo — é a armadilha 4
+outra vez, olhar o modelo em vez da tela.
+
+Por isso o tour ganhou uma tela: **`33-licencas-fim`** abre as Licenças e rola
+até o fim, e a captura mostra o DISCLAIMER e a cláusula de rescisão da UFL
+legíveis na tela do aparelho. Entrou no fim da lista, e não numerada no meio,
+para não renomear os 32 PNGs anteriores.
+
+##### Três casos novos, vistos falhar
+
+`o aviso da fonte Ubuntu esta presente`, `o texto da UFL esta presente` e
+`a condicao que obriga a incluir a licenca esta presente`. **Conferidos por
+mutação**: com o bloco removido e o binário recompilado, o teste sai com código
+1 e falham exatamente três — nem mais, nem menos.
+
+##### Custo
+
+`lv_label_set_text_static`, então o texto **não é copiado para o heap**: são
++4,7 KB de `.rodata` e nada de RAM. O monitor de heap na tela de licenças
+continua em **69% do pool**, igual ao de antes.
 
 ### Auditoria de memória e ponteiros (19/08/2026)
 
@@ -2662,7 +2739,7 @@ dá para fazer o fluxo completo:
 MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
 ```
 
-Percorre as **32 telas**, salva cada framebuffer em PNG 800×480 e encerra com
+Percorre as **33 telas**, salva cada framebuffer em PNG 800×480 e encerra com
 código 0. **Se travar, para antes da última e morre por timeout** — é um teste
 binário rápido.
 
@@ -3652,12 +3729,22 @@ que a multiplexação é aceitável — o display é o outro grande consumidor.
     leitura da engenharia é que a exigência de idioma alcança instrução de
     operação e informação de segurança, não aviso de copyright. **Se obrigar,
     acrescentar tradução ao lado do original, nunca substituir.**
-11. 🔴 **Licença da fonte Ubuntu (UFL 1.0).** A fonte embutida no firmware é a
-    Ubuntu Regular 0.83, da Canonical, e a tela de Licenças **não a declara** —
-    conferido em 21/08/2026, com MD5 e com a tabela `name` do próprio TTF.
-    Providenciar o texto oficial da licença e confirmar a forma de
-    apresentação. Ver a seção datada de 21/08.
-12. **Numeração de versão do firmware.** Continua `1.0.0` desde o início.
+11. **Licença da fonte Ubuntu (UFL 1.0)** — *engenharia feita, confirmar a
+    forma*. A fonte embutida no firmware é a Ubuntu Regular 0.83, da
+    Canonical. Em 21/08/2026 o texto oficial da UFL 1.0 passou a ser exibido
+    na tela de Licenças, íntegro e verbatim (conferido por MD5 contra o
+    arquivo da Canonical). Falta só a confirmação regulatória de que exibir
+    na tela satisfaz a cláusula 1 — a leitura da engenharia é que sim, porque
+    a cláusula aceita cabeçalho legível desde que o usuário consiga ver, e a
+    captura `33-licencas-fim.png` mostra o texto lido até o fim.
+12. 🔴 **Nome da fonte modificada (UFL, cláusula 2).** A fonte embutida é uma
+    *Modified Version* da Ubuntu — recortada e com 50 glifos do Latin
+    Extended-A substituídos por ícones — e ainda se identifica como
+    `Ubuntu Regular`. A cláusula 2 exige renomear nos dois cenários que
+    prevê. Decidir se o caso é 2(b) (renomear evitando o nome original) ou
+    2(c) (manter e acrescentar, na forma `Ubuntu derivative X`), e qual nome
+    usar. Conferido em 21/08/2026 contra a `ubuntu-font-family-0.83` oficial.
+13. **Numeração de versão do firmware.** Continua `1.0.0` desde o início.
     Definir de quem é o controle da numeração de release — qualidade
     (registro de projeto) ou engenharia — antes da primeira emissão formal.
 

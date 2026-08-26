@@ -275,6 +275,8 @@ static const strLang_t str[STR_COUNT] = {
     [STR_UNIDENTIFIED] = {"sem identificação", "unidentified", "sin identificación"},
     [STR_MIN_SHORT] = {"min", "min", "min"},
     [STR_SEC_SHORT] = {"s", "s", "s"},
+    [STR_HOUR_SHORT] = {"h", "h", "h"},
+    [STR_DAY_SHORT] = {"d", "d", "d"},
 
     /* ----- barra de status e desligamento ----- */
     [STR_NO_PATIENT] = {"Sem paciente", "No patient", "Sin paciente"},

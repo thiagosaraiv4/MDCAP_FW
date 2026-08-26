@@ -340,6 +340,7 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
         out[k].sampleCount      = h.sampleCount;
         out[k].sampleIntervalMs = h.sampleIntervalMs;
         out[k].testMode         = h.testMode;
+        out[k].examType         = h.examType;
         memcpy(out[k].patientName, h.patientName, EXAM_NAME_LEN);
         k++;
     }

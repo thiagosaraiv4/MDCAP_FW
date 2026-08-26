@@ -171,6 +171,43 @@ static void loadCalResultsDemo(void)
     loadCalResultsScreenFor(examFlowLastExamId());
 }
 
+/* Definida bem abaixo, junto dos casos de teste; declarada aqui porque o
+ * roteiro de captura vem antes no arquivo. */
+static void setPatientModel(const char * dob, uint16_t w, uint16_t h,
+                            patientGender_t g);
+
+/* A lista de exames com UM CONTINUO dentro.
+ *
+ * Antes o roteiro abria a lista com o que houvesse gravado, e o que havia era
+ * so exame pontual -- entao a captura mostrava a coluna de tipo repetindo
+ * "Pontual" em todas as linhas. Justamente a distincao que o item 10 existe
+ * para dar ficava invisivel na unica evidencia que alguem revisa depois.
+ *
+ * O que ninguem fotografa, ninguem revisa: e o mesmo motivo pelo qual a tela de
+ * ajustes gerais ficou para tras com o estilo do capnografo. */
+static void loadExamListDemo(void)
+{
+    examFlowAbort();
+    mdcap.monitor.examType = EXAM_CONTINUOUS;
+    /* O paciente INTEIRO, e nao so o nome: o arquivo de pacientes agrupa por
+     * nome MAIS nascimento, entao gravar um exame com nascimento vazio cria um
+     * segundo paciente de mesmo nome. Foi o que aconteceu na primeira versao
+     * disto -- a captura 23-buscar-paciente saiu com "Leito 3 - continuo"
+     * repetido, um com data e outro com "--". */
+    setPatientModel("07/02/1990", 80, 180, MALE);
+    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s",
+                "Leito 3 - continuo");
+    examFlowEnterMonitoring();
+    if(examFlowStartRecording()) {
+        /* 720 amostras a 10 s = 2 h, que ja sai da escala de minutos e mostra
+         * o formato novo de duracao na propria captura. */
+        for(int i = 0; i < 720; i++) examFlowTick(10000);
+        examFlowFinish();
+    }
+    mdcap.monitor.examType = EXAM_SPOT;
+    loadExamListScreen();
+}
+
 static void loadCalChartsEnergyDemo(void)
 {
     examFlowEnterMonitoring();
@@ -456,7 +493,7 @@ static const struct {
      * silencio por causa das guardas. */
     {"04-paciente-e-modo",         examFlowEnterSetup, false},
     {"05-calibracao",              loadCalibrationDemo, false},
-    {"06-exames",                  loadExamListScreen, false},
+    {"06-exames",                  loadExamListDemo, false},
     {"07-configuracoes",           loadCalSettingsScreen, false},
     /* Estava fora do tour e por isso escapou da revisao visual: continuou com
      * o estilo do capnografo depois que todas as outras mudaram. */
@@ -3077,6 +3114,174 @@ static void runNavTest()
         }
         navCheck("apaga o exame que a confirmacao nomeia", nomeadoSumiu);
         navCheck("nao apaga o vizinho tocado por tras do painel", vizinhoVivo);
+    }
+
+    /* ---------------------------------------------------------------------
+     * A lista distingue continuo de pontual (item 10)
+     *
+     * Ate 26/08/2026 nao distinguia: o tipo era gravado no cabecalho desde
+     * 19/08 e simplesmente nao chegava a tela. Um exame de quatro dias e um de
+     * quarenta minutos apareciam com a MESMA cara, e a unica pista era a
+     * duracao -- que saia sempre em minutos, entao o de quatro dias dizia
+     * "5760 min". Certo, ilegivel, e o operador tinha de dividir de cabeca.
+     * ------------------------------------------------------------------- */
+    {
+        examFlowAbort();
+
+        mdcap.monitor.examType = EXAM_CONTINUOUS;
+        strcpy(mdcap.patient.name, "Continuo Teste");
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        for(int i = 0; i < 12; i++) examFlowTick(10000);
+        uint32_t idCont = examFlowFinish();
+
+        mdcap.monitor.examType = EXAM_SPOT;
+        strcpy(mdcap.patient.name, "Pontual Teste");
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        for(int i = 0; i < 12; i++) examFlowTick(10000);
+        uint32_t idSpot = examFlowFinish();
+
+        loadExamListScreen();
+
+        int rCont = -1, rSpot = -1;
+        for(uint32_t i = 0; i < examListRowCount(); i++) {
+            if(examListRowId(i) == idCont) rCont = (int)i;
+            if(examListRowId(i) == idSpot) rSpot = (int)i;
+        }
+        navCheck("os dois exames do teste estao na lista", rCont >= 0 && rSpot >= 0);
+
+        if(rCont >= 0 && rSpot >= 0) {
+            QString mCont = lv_label_get_text(examListRowMeta((uint32_t)rCont));
+            QString mSpot = lv_label_get_text(examListRowMeta((uint32_t)rSpot));
+
+            navCheck("a linha do continuo diz que e continuo",
+                     mCont.contains(QString::fromUtf8(TXT(STR_TYPE_CONT))));
+            navCheck("a linha do pontual diz que e pontual",
+                     mSpot.contains(QString::fromUtf8(TXT(STR_TYPE_SPOT))));
+            /* O caso que faltava: os dois textos tem de ser DIFERENTES. Sem
+             * isto, um formatador que imprimisse sempre o mesmo rotulo passaria
+             * nos dois casos acima -- se o rotulo escolhido contivesse ambos. */
+            navCheck("continuo e pontual nao tem a mesma cara", mCont != mSpot);
+
+            /* Geometria: o que nao pode sumir e o bloco da direita. A linha tem
+             * 740 px e o nome do paciente vai a 49 caracteres -- antes ele
+             * empurrava a duracao para fora da borda, e o botao cortava sem
+             * reticencia nenhuma. */
+            lv_obj_t * btn  = examListRow((uint32_t)rCont);
+            lv_obj_t * meta = examListRowMeta((uint32_t)rCont);
+            lv_obj_t * main_ = lv_obj_get_child(btn, 0);
+            lv_obj_update_layout(btn);
+
+            lv_area_t aB, aM, aP;
+            lv_obj_get_coords(btn,   &aB);
+            lv_obj_get_coords(meta,  &aM);
+            lv_obj_get_coords(main_, &aP);
+
+            navCheck("o bloco da direita cabe dentro da linha",
+                     aM.x2 <= aB.x2 && aM.x1 >= aB.x1);
+            /* Os numeros entram no rotulo SO quando falha. Passando, o texto
+             * fica estavel e o log continua comparavel entre execucoes;
+             * falhando, quem le ja sabe por quantos pixels -- da primeira vez
+             * foram dois, e descobrir isso custou duas compilacoes. */
+            bool geoOk = aP.x2 < aM.x1;
+            static char geo[160];
+            if(geoOk) {
+                lv_snprintf(geo, sizeof(geo),
+                            "data/nome nao invadem o bloco da direita");
+            }
+            else {
+                lv_snprintf(geo, sizeof(geo),
+                            "data/nome nao invadem o bloco da direita "
+                            "[btn %d..%d  main %d..%d  meta %d..%d]",
+                            (int)aB.x1, (int)aB.x2, (int)aP.x1, (int)aP.x2,
+                            (int)aM.x1, (int)aM.x2);
+            }
+            navCheck(geo, geoOk);
+
+            /* De novo com a linha SELECIONADA: e o estado em que a borda
+             * engrossa e a largura util encolhe. Sem este caso, a geometria
+             * ficaria garantida so no estado mais folgado dos dois. */
+            lv_obj_send_event(btn, LV_EVENT_CLICKED, NULL);
+            lv_obj_update_layout(btn);
+            lv_obj_get_coords(meta,  &aM);
+            lv_obj_get_coords(main_, &aP);
+            lv_obj_get_coords(btn,   &aB);
+            navCheck("a geometria continua valendo com a linha selecionada",
+                     aP.x2 < aM.x1 && aM.x2 <= aB.x2);
+        }
+
+        /* Nome de 49 caracteres: o limite do campo. E o caso que quebrava. */
+        mdcap.monitor.examType = EXAM_CONTINUOUS;
+        strcpy(mdcap.patient.name, "Maria Aparecida Goncalves Da Silva Sauro Xavier");
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        for(int i = 0; i < 12; i++) examFlowTick(10000);
+        uint32_t idLongo = examFlowFinish();
+
+        loadExamListScreen();
+        int rLongo = -1;
+        for(uint32_t i = 0; i < examListRowCount(); i++)
+            if(examListRowId(i) == idLongo) rLongo = (int)i;
+
+        if(rLongo >= 0) {
+            lv_obj_t * btn  = examListRow((uint32_t)rLongo);
+            lv_obj_t * meta = examListRowMeta((uint32_t)rLongo);
+            lv_obj_update_layout(btn);
+            lv_area_t aB, aM;
+            lv_obj_get_coords(btn,  &aB);
+            lv_obj_get_coords(meta, &aM);
+
+            navCheck("nome de 49 caracteres nao empurra a duracao para fora",
+                     aM.x2 <= aB.x2);
+            navCheck("com nome longo o tipo continua visivel",
+                     QString(lv_label_get_text(meta))
+                         .contains(QString::fromUtf8(TXT(STR_TYPE_CONT))));
+        }
+
+        mdcap.patient.name[0] = 0;
+        mdcap.monitor.examType = EXAM_SPOT;
+    }
+
+    /* ---------------------------------------------------------------------
+     * A duracao muda de unidade conforme a escala
+     *
+     * Testada direto, com os valores de FRONTEIRA. Chegar em "4 d 2 h" gravando
+     * um exame de verdade custaria 5.760 amostras por caso -- e o que interessa
+     * aqui e a funcao, nao o caminho ate ela.
+     * ------------------------------------------------------------------- */
+    {
+        struct { uint32_t s; const char * esperado; } casos[] = {
+            {        0u, "0 s"        },
+            {       45u, "45 s"       },
+            {       59u, "59 s"       },   /* ultimo segundo */
+            {       60u, "1 min"      },   /* primeiro minuto */
+            {     2400u, "40 min"     },
+            {     3599u, "59 min"     },   /* ultimo minuto */
+            {     3600u, "1 h"        },   /* hora exata NAO diz "1 h 0 min" */
+            {    12000u, "3 h 20 min" },
+            {    86399u, "23 h 59 min"},   /* ultima hora */
+            {    86400u, "1 d"        },   /* dia exato NAO diz "1 d 0 h" */
+            {   352800u, "4 d 2 h"    },   /* o exame de quatro dias do item 10 */
+        };
+        bool todosOk = true;
+        for(size_t i = 0; i < sizeof(casos) / sizeof(casos[0]); i++) {
+            char buf[32];
+            examListFormatDuration(casos[i].s, buf, sizeof(buf));
+            if(QString(buf) != QString(casos[i].esperado)) {
+                todosOk = false;
+                qWarning("duracao de %u s: esperado %s, veio %s",
+                         (unsigned)casos[i].s, casos[i].esperado, buf);
+            }
+        }
+        navCheck("duracao troca de unidade nas fronteiras certas", todosOk);
+
+        /* O defeito que existia: minutos sempre. Um exame de quatro dias saia
+         * como "5760 min" -- um numero certo que ninguem le. */
+        char quatroDias[32];
+        examListFormatDuration(352800u, quatroDias, sizeof(quatroDias));
+        navCheck("exame de dias nao sai mais em minutos",
+                 !QString(quatroDias).contains(QString::fromUtf8(TXT(STR_MIN_SHORT))));
     }
 
     /* --- paginacao ---

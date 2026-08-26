@@ -88,6 +88,9 @@ typedef enum {
     /* ----- exames ----- */
     STR_EXAMS_TITLE, STR_NO_EXAMS, STR_EXPORT_CSV, STR_EXPORTED,
     STR_EXPORT_FAIL, STR_UNIDENTIFIED, STR_MIN_SHORT, STR_SEC_SHORT,
+    /* Horas e dias existem por causa do modo continuo: um exame de quatro
+     * dias aparecia como "5760 min", que e um numero que ninguem le. */
+    STR_HOUR_SHORT, STR_DAY_SHORT,
 
     /* ----- barra de status e desligamento ----- */
     STR_NO_PATIENT, STR_RECORDING, STR_SHUTTING_DOWN,

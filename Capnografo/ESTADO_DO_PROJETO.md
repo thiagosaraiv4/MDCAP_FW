@@ -10,7 +10,7 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **534/534**, código 0 |
+| `MDCAP_NAVTEST` | **545/545**, código 0 |
 | `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
 | o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
 | botão **Build** do STM32CubeIDE 2.2.0 | **0 errors, 0 warnings** em 9,4 s; mesmo tamanho do build por linha de comando (26/08) |
@@ -44,7 +44,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 534 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 545 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -315,7 +315,7 @@ aberto.
 | 7 | ✅ **Licença da fonte Ubuntu** | **fechado em 21/08**: o texto oficial da UFL 1.0 entrou na tela, verbatim e conferido por MD5 — ver a seção do dia | — |
 | 8 | ✅ **Pico de 138 ms no render** | **fechado em 21/08**: era do simulador, não da interface — ver a seção do dia | — |
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
-| 10 | **Lista de exames não distingue contínuo de pontual** | o tipo já é gravado no cabeçalho (`examType`, desde 19/08) — só não aparece | mostrar na lista; hoje um exame de 4 dias e um de 40 min têm a mesma cara |
+| 10 | ✅ **Lista de exames não distingue contínuo de pontual** | **fechado em 26/08** — a linha diz o tipo, e a duração troca de unidade em vez de somar minutos até 5.760 — ver a seção do dia | — |
 | 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
 
 #### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
@@ -699,6 +699,98 @@ dentro dele**.
 `check-arm.sh` do H7 sem erros; simulador **534/534** e **35/35** telas em pt, en
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
+
+### A lista de exames dizia a mesma coisa sobre quatro dias e quarenta minutos (26/08/2026)
+
+Item 10, fechado. O tipo do exame era gravado no cabeçalho desde 19/08 e **não
+chegava à tela**: o `examHeader_t` tinha `examType`, o `examInfo_t` — o resumo
+que a listagem lê — não. Faltava uma linha em `examStoreList`, e por causa dela
+um exame contínuo de quatro dias e um pontual de quarenta minutos apareciam com
+a mesma cara.
+
+#### Eram DOIS defeitos, não um
+
+O segundo só apareceu quando o primeiro foi olhado de perto: **a duração saía
+sempre em minutos**. Um exame de quatro dias dizia `5760 min`. É um número
+certo, e ninguém o lê — o operador teria de dividir de cabeça para saber o que
+está olhando. Agora a unidade acompanha a escala:
+
+| | |
+|---|---|
+| `45 s` | abaixo de um minuto |
+| `40 min` | abaixo de uma hora |
+| `3 h 20 min` | abaixo de um dia |
+| `4 d 2 h` | o exame de quatro dias do item 10 |
+
+Hora e dia exatos **não** imprimem o resto: `1 h`, e não `1 h 0 min`.
+
+#### E um terceiro, que ninguém tinha reportado
+
+Mexer no formato da linha revelou que **o nome do paciente já empurrava a
+duração para fora**. Ele vai a 49 caracteres, a linha tem 740 px, e o botão
+**corta o que passa da borda sem reticência nenhuma**. Quem tinha nome curto via
+a linha inteira; quem tinha nome longo via uma linha que parecia terminar ali —
+sem sinal de que faltava algo.
+
+A linha passou a ter duas etiquetas: à esquerda o que varia (data, hora, nome),
+com reticência; à direita o que é sempre curto e sempre importante (tipo, modo,
+duração), ancorado na borda. **Nome comprido encurta a si mesmo, e não ao
+resto.**
+
+#### A geometria falhou por dois pixels, e foi bom
+
+O caso "data/nome não invadem o bloco da direita" reprovou na primeira execução.
+A conta parecia certa: 740 − 2×12 − 370 = 346 de folga para a esquerda. O que
+faltava na conta era a **borda do botão** — 1 px de cada lado, e **2 px quando a
+linha está selecionada**. Área útil variável, não fixa.
+
+Descobrir isso custou duas compilações, porque a mensagem de falha não trazia
+número nenhum. Agora traz — **só quando falha**, para o log continuar comparável
+entre execuções quando passa:
+
+```
+FALHA data/nome nao invadem o bloco da direita [btn 24..763  main 37..382  meta 381..750]
+```
+
+E entrou um caso a mais, com a linha **selecionada**: é o estado em que a borda
+engrossa. Sem ele, a geometria ficaria garantida só no mais folgado dos dois
+estados — que é uma forma de [[teste-que-olha-o-modelo-nao-a-tela]] pelo avesso:
+verificar o caso fácil e chamar de cobertura.
+
+#### E a captura mostrava só "Pontual"
+
+O roteiro abria a lista com o que houvesse gravado, e o que havia era só exame
+pontual. **A única evidência que alguém revisa depois não mostrava a distinção
+que o item 10 existe para dar.** O roteiro passou a gravar um contínuo de 2 h
+antes de abrir a tela.
+
+Isso, por sua vez, quebrou um caso — e o defeito era meu: gravei o exame setando
+**o nome do paciente sem o nascimento**, e o arquivo de pacientes agrupa por
+nome MAIS nascimento. A captura `23-buscar-paciente` saiu com "Leito 3 -
+continuo" **repetido**, um com data e outro com `--`. O caso geométrico do toque
+foi quem reprovou, não o de paciente.
+
+> Duas coisas ficam daqui. **Preencher o modelo pela metade cria dado que parece
+> certo** — e num arquivo de pacientes isso é um paciente fantasma. E **a
+> verificação pegou pelo caminho torto**: quem acusou foi a geometria do toque,
+> não um caso sobre pacientes. Guarda que pega defeito que não é dela é sorte,
+> não cobertura.
+
+#### Verificação
+
+**545/545 e código 0.** Sete casos novos, e os sete foram vistos **falhando**
+antes de valerem: três mutações simultâneas — o tipo sempre "Pontual", a duração
+sempre em minutos, a borda não descontada — reprovaram **exatamente sete casos,
+e só eles**. Os que não deviam cair não caíram: "a linha do pontual diz que é
+pontual" continuou passando com o tipo travado em pontual, que é o correto.
+
+> Armadilha de ambiente, custou três execuções: **o PowerShell não espera um
+> programa GUI terminar**. `& .\QtLvgl.exe` volta na hora, e eu lia o
+> `navtest.log` da execução ANTERIOR — coordenadas que não mudavam por mais que
+> eu corrigisse o código. A cura é `Start-Process -Wait -NoNewWindow`. Junto
+> vieram dois primos já conhecidos: `QtLvgl.exe` preso segurando o binário faz o
+> `ld` falhar mudo, e sem o Qt no `PATH` o processo morre com `-1073741515`
+> (`STATUS_DLL_NOT_FOUND`), que não diz nada sobre DLL.
 
 ### O gráfico afastado vazio tinha DUAS causas, não uma (21/08/2026)
 

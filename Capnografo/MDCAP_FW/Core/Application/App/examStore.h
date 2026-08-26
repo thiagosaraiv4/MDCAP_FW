@@ -230,6 +230,16 @@ typedef struct
      *  o que ja esta gravado em disco: nao houve mudanca de formato. */
     uint32_t sampleIntervalMs;
     uint8_t  testMode;
+    /** examType_t: pontual ou continuo.
+     *
+     *  Vem do cabecalho, que ja o grava desde 19/08/2026 -- o que faltava era
+     *  chegar ate a tela. Sem ele a lista mostrava um exame de quatro dias e um
+     *  de quarenta minutos com exatamente a mesma cara, e a unica diferenca
+     *  visivel era a duracao, que o operador tinha de interpretar.
+     *
+     *  Exame gravado antes de 19/08 le 0 = pontual, que e a verdade sobre ele:
+     *  o modo continuo nao existia. */
+    uint16_t examType;
     char     patientName[EXAM_NAME_LEN];
 } examInfo_t;
 

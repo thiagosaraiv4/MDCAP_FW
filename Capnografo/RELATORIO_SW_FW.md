@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 19/08/2026 (1ª emissão 09/08/2026) |
+| **Data** | 26/08/2026 (1ª emissão 09/08/2026) |
 | **Repositório** | `MDCAP_FW`, branch `main` |
 
 ---
@@ -27,6 +27,15 @@ entregável como "Relatório de testes de HW e FW":
 > fabricada e o kit de desenvolvimento do STM32U5 ainda não chegou. Tudo o que
 > este relatório afirma foi verificado em **simulador executando em PC**.
 
+O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 **existe
+um projeto de firmware para o STM32U5G9J-DK2 que compila e linka** — 433 KB de
+flash e 2.078 KB de RAM —, e desde 26/08 ele compila também pelo botão *Build*
+do STM32CubeIDE. Isso fecha uma pendência de **construção**, não de verificação:
+
+> **Linkar não é funcionar. O binário nunca foi gravado**, porque não há kit. O
+> que se sabe dele é que o tamanho cabe e que a tabela de vetores é coerente.
+> Nada do que este relatório afirma sobre comportamento vem do alvo.
+
 As consequências disso estão detalhadas na seção 6. Em resumo: a lógica da
 aplicação está verificada; o comportamento sobre hardware real não está, e não
 pode estar até existir hardware.
@@ -45,12 +54,21 @@ Core/Application/App/          lógica da aplicação — 11.802 linhas
     gui/         18 arquivos: 11 telas + navegação, ícones,
                  energia e o modelo de tela
 QtLvgl/                        simulador e instrumentos — 4.432 linhas
-MDCAP_FW/tools/                3 ferramentas de verificação
+MDCAP_FW/tools/                ferramentas de verificação
 Core/Application/Library/lvgl/ SOUP
+
+MDCAP_U5/                      projeto de firmware do STM32U5G9J-DK2
+    Makefile                   compila a aplicação de ../MDCAP_FW, sem copiar
+    Core/Src/board_shim.c      as dívidas anotadas do que o kit não tem
+    Drivers/                   HAL do CubeU5 1.9.0 + BSP oficial do DK2
 ```
 
+> ⚠️ **`MDCAP_U5` é IRMÃO de `MDCAP_FW`, não filho.** Nasceu dentro e teve de
+> sair: o Eclipse mostra projeto aninhado como subpasta e **não oferece
+> importá-lo**. Quem "organizar" isso movendo de volta reintroduz o problema.
+
 O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 534 verificações, e o roteiro de captura de 23 para 35
+lógica passou de 286 para 545 verificações, e o roteiro de captura de 23 para 35
 telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
@@ -284,6 +302,23 @@ do predito.
 serviço com diagnóstico do enlace em tempo real, identificação, teste do
 alto-falante e restauração de fábrica com confirmação.
 
+**A lista distingue exame contínuo de pontual desde 26/08/2026.** O tipo era
+gravado no cabeçalho desde 19/08 e simplesmente não chegava à tela: um exame de
+quatro dias e um de quarenta minutos apareciam com a mesma cara, e a única pista
+era a duração — que saía sempre em minutos, então o de quatro dias dizia
+`5760 min`. Certo, ilegível, e o operador tinha de dividir de cabeça.
+
+A linha passou a ter **duas etiquetas**, e a razão é o nome do paciente: ele vai
+a 49 caracteres e antes empurrava para fora dos 740 px tudo que vinha depois
+dele, **inclusive a duração, sem reticência nenhuma**, porque o botão corta o que
+passa da borda. Quem tinha nome curto via a linha inteira; quem tinha nome longo
+via uma linha que parecia terminar ali. Agora o que varia (data, hora, nome) fica
+à esquerda e ganha reticência, e o que é sempre curto e sempre importante (tipo,
+modo, duração) fica à direita, ancorado na borda.
+
+A duração troca de unidade conforme a escala — `45 s`, `40 min`, `3 h 20 min`,
+`4 d 2 h` —, e hora ou dia exatos não imprimem o resto (`1 h`, não `1 h 0 min`).
+
 A exclusão pede confirmação num painel que **nomeia o exame** — a lista rola, e
 quem confirma pode já não estar vendo a linha que escolheu. O painel escurece a
 página inteira e absorve o toque; sem isso as linhas continuavam alcançáveis nas
@@ -444,9 +479,28 @@ estética:
 | Bloco recusado | fábrica, em silêncio | fábrica + aviso na tela de Serviço | fábrica + **alarme técnico** |
 | Quem precisa saber | ninguém | o técnico | quem está no leito |
 
+### 3.4 Trabalho executado entre a 2ª e esta emissão (19 a 26/08/2026)
+
+| Data | O que foi feito | Item | Como se confere |
+|---|---|---|---|
+| 21/08 | **Pico de 138 ms no desenho: diagnosticado e descartado** — 94% era o caminho de vídeo do próprio simulador, que não existe no alvo | SW01 | `MDCAP_PERF`, medição antes e depois |
+| 21/08 | **Licença da fonte Ubuntu (UFL 1.0) na tela de Licenças**, texto oficial verbatim | SW06 | `tools/ufl-verbatim.py` compara com o arquivo da Canonical |
+| 21/08 | Alarme deixa de escrever por cima do nome do paciente na barra de status | FW03 | reportado por foto; caso geométrico em pixels |
+| 21/08 | **Gráfico de tendência vazio** em 1 h/6 h/24 h/tudo — **duas causas independentes** | SW04 | caso que reproduz cada uma separadamente |
+| 21/08 | **Projeto de firmware do STM32U5G9J-DK2**: compila e linka | — (viabiliza HW06) | `cd MDCAP_U5 && make`; ver 6.4 |
+| 21/08 | **Chrom-ART (DMA2D) ligado** para o U5 | — | 1.862 bytes de código presentes no binário |
+| 26/08 | Botão *Build* do STM32CubeIDE compila o projeto do U5 | — | 0 erros, 0 avisos, 9,4 s |
+| 26/08 | **Lista de exames distingue contínuo de pontual**, e a duração troca de unidade | SW06 | 7 casos novos, os 7 vistos falhando sob mutação |
+
+> A linha do gráfico vazio merece nota: **eu corrigi uma causa e declarei
+> encerrado**. Foi o operador, com uma segunda leva de fotos, quem mostrou que
+> havia outra. Está registrado no ESTADO como armadilha — *concluir do sintoma
+> para a causa e parar no primeiro achado*.
+
 #### O que continua **não** verificado
 
-Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz.
+Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz — e
+vale inclusive para o projeto do U5, que **compila e nunca foi gravado**.
 
 ---
 
@@ -469,7 +523,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**534 verificações** (eram 286 em 10/08 e 362 em 17/08): destinos de navegação,
+**545 verificações** (eram 286 em 10/08, 362 em 17/08 e 534 em 19/08): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -500,13 +554,18 @@ binário em silêncio.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | 14-17/08/2026 | **18-19/08/2026** |
-|---|---|---|---|
-| Captura de telas | 23/23, código 0 | 25/25, código 0 | **35/35, código 0** |
-| Captura em pt, en e es | — | 25/25 em cada | **35/35 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | **534/534, código 0** |
-| Toque alcançável | 3 botões | 25 telas | **35 telas, 0 inalcançável** |
-| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 |
+| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | **21-26/08/2026** |
+|---|---|---|---|---|
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | **35/35, código 0** |
+| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | **35/35 em cada, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **545/545, código 0** |
+| Toque alcançável | 3 botões | 25 telas | 35 telas | **35 telas, 0 inalcançável** |
+| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** |
+| Compilação para o alvo | — | — | **não havia projeto** | **`MDCAP_U5` linka**; *Build* do CubeIDE 0 erros |
+
+> A linha da compilação para o alvo é a única que muda de natureza entre
+> emissões: as outras medem o simulador, e esta mede se existe binário para o
+> microcontrolador. **Ela diz que compila, não que funciona** — nada foi gravado.
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
 gravação → finalização → listagem → exportação — foi executado manualmente por
@@ -514,7 +573,7 @@ operador, com o CSV conferido em editor. Em **14/08** foi repercorrido com
 **toque e teclado virtual reais**, e o CSV conferido campo a campo contra o que
 foi digitado.
 
-> **O que mudou entre as duas colunas** está na seção 3.3, item a item.
+> **O que mudou entre as colunas** está nas seções 3.3 e 3.4, item a item.
 
 ### 4.3 Método adotado para casos de teste
 
@@ -701,7 +760,7 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 534
+**6.0 A verificação automática não alcança a camada de firmware.** As 545
 verificações e as 35 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
@@ -756,14 +815,28 @@ Os contadores de uso continuam sem persistir; não têm formato definido.
 > Ao contrário de 09/08, o que falta aqui **não é software**. Trocar o backend
 > é o único ponto de contato, e ele está isolado por construção.
 
-**6.4 Não existe projeto de compilação para o alvo atual.** O STM32H743 deixou
-de ser alvo em 11/08/2026 e o projeto do STM32U5G9 ainda não existe: faltam o
-`.ioc`, a HAL do U5, o linker, o startup e a inicialização do display. **O
-código de aplicação está pronto para a migração** (ver 2.3), mas ela não foi
-feita — e depende do kit, que não chegou.
+**6.4 O projeto do alvo passou a existir, e o binário continua sem ser gravado.**
+Na emissão anterior este item dizia que não havia projeto de compilação para o
+STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
+**Isso deixou de valer em 21/08/2026.**
 
-Na prática: **não há binário de microcontrolador desde 11/08**, e não haverá até
-existir hardware. É a limitação da qual todas as outras desta seção derivam.
+| | |
+|---|---|
+| Projeto | `MDCAP_U5/`, irmão do `MDCAP_FW` — Makefile, HAL do CubeU5 1.9.0, BSP oficial do DK2 |
+| Compila | `make` e o botão *Build* do STM32CubeIDE 2.2.0 (0 erros, 0 avisos, 9,4 s) |
+| Ocupação | **433 KB** de flash (11% de 4 MB) e **2.078 KB** de RAM (69% de 3.008 KB) |
+| Aceleração | Chrom-ART (DMA2D) **ligada**; NeoChrom VG preparado, faltando a biblioteca NemaGFX da ST |
+| Aplicação | **não é copiada** — o Makefile compila `MDCAP_FW/Core/Application`, a mesma árvore do simulador |
+
+**O que isso NÃO significa.** O binário **nunca foi gravado**: não há kit. Foi
+verificado que ele linka, que cabe, e que a tabela de vetores é coerente — pilha
+no topo da RAM e *reset handler* em flash. Nenhuma afirmação de comportamento
+deste relatório vem do alvo.
+
+E o projeto já carrega **dívidas anotadas**, não implementações: onze símbolos de
+placa vivem em `MDCAP_U5/Core/Src/board_shim.c` porque o kit não tem o hardware
+do produto. O mais importante para quem for ensaiar: **o alarme sonoro não soa no
+kit** (não há *buzzer*), e num teste de alarme isso parece defeito e não é.
 
 O `LV_MEM_SIZE` está dimensionado para o U5. Enquanto era 1 MB, o build
 completo do H7 comprovadamente não ligava: com `LV_MEM_ADR = 0` o pool é um
@@ -992,6 +1065,13 @@ com a camada de aplicação pronta aguardando definição de hardware (FW02 e
 FW06). O equipamento pode ser percorrido integralmente em simulador, do
 cadastro do paciente à exportação do exame em CSV.
 
+**Sobre o item de hardware HW06** (substituir o STM32H7 pelo STM32U5), que não é
+objeto deste relatório mas condiciona todo o firmware: o lado de software da
+troca está feito. Existe projeto para o STM32U5G9J-DK2 que compila e linka, com
+Chrom-ART ligado, e a camada de aplicação é **a mesma árvore** que o simulador
+compila — não há cópia a divergir. O que falta é físico: **o kit não chegou e
+nada foi gravado**. Ver 6.4.
+
 **O que mudou entre a 1ª e esta emissão** não foi escopo: foram os mesmos onze
 itens levados de "a tela existe e o caso passa" a "o operador usa e o dado
 sobrevive". Dezesseis defeitos a mais (35-50), e a família que domina é uma só —
@@ -1009,9 +1089,10 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **362
-verificações automáticas e 25 capturas em três idiomas**, todas passando. Eram
-286 e 23 na 1ª emissão; o que foi feito entre uma e outra está na seção 3.3.
+de calendário, persistência de configuração e desenho das telas — **545
+verificações automáticas e 35 capturas em três idiomas**, todas passando. Eram
+286 e 23 na 1ª emissão e 534 e 35 na 2ª; o que foi feito entre elas está nas
+seções 3.3 e 3.4.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas
@@ -1020,6 +1101,13 @@ exercitar o que pretendiam** e foram refeitos — os modos de falha estão
 tabelados em 4.2. Dois deles não eram do caso em si, mas do procedimento: ler o
 resultado de um binário que não chegou a ser recompilado, e um teste cuja
 premissa dependia do ambiente da máquina.
+
+> O primeiro desses dois **voltou a ocorrer em 26/08**, por outro caminho: o
+> PowerShell não espera um programa de interface gráfica terminar, então o
+> comando volta na hora e o registro lido é o da execução **anterior**. Custou
+> três execuções em que a coordenada medida não mudava por mais que o código
+> fosse corrigido. É a mesma família de engano — **acreditar num resultado sem
+> confirmar de qual execução ele veio**.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em

@@ -28,6 +28,30 @@
  * so uma pagina fica em memoria de cada vez. */
 #define MAX_ROWS  EXAM_PAGE_MAX
 #define ROW_H     52
+#define ROW_W     740
+#define ROW_PAD   12
+
+/* A linha tem DUAS etiquetas, e a razao e o nome do paciente: ele vai a 49
+ * caracteres e antes empurrava tudo que vinha depois dele para fora dos 740 px
+ * -- inclusive a duracao, sem reticencia nenhuma, porque o botao corta o que
+ * passa da borda. Quem tem nome curto via a linha inteira; quem tem nome longo
+ * via uma linha que parecia terminar ali.
+ *
+ * Agora o que varia (data, hora, nome) fica a esquerda e ganha reticencia; o
+ * que e sempre curto e sempre importante (tipo, modo, duracao) fica a direita,
+ * ancorado na borda. Nome comprido passa a encurtar a si mesmo, e nao ao
+ * resto. */
+#define META_W    (ROW_W / 2)
+
+/* A borda do botao consome largura util, e NAO e constante: a linha
+ * selecionada engrossa de 1 para 2 px de cada lado. Medido, nao suposto -- o
+ * teste de geometria falhou por exatamente 2 px na primeira tentativa, com
+ * btn 24..763, main 37..382 e meta 381..750.
+ *
+ * Descontar sempre o valor MAIOR faz a conta valer nos dois estados. Quem
+ * mexer na borda selecionada tem de mexer aqui junto. */
+#define ROW_BORDER 2
+#define MAIN_W    (ROW_W - ROW_PAD * 2 - META_W - ROW_BORDER * 2)
 #define LIST_Y    56
 /* Termina acima do rotulo de status, que fica em BOTTOM_LEFT -84 e ocupa a
  * faixa 336..356 da pagina. Com 300 a lista invadia essa faixa e a mensagem
@@ -38,7 +62,8 @@
 lv_obj_t * wd_examListPage;
 
 static lv_obj_t * rowBtn[MAX_ROWS];
-static lv_obj_t * rowLabel[MAX_ROWS];
+static lv_obj_t * rowLabel[MAX_ROWS];   /**< data, hora e nome */
+static lv_obj_t * rowMeta[MAX_ROWS];    /**< tipo, modo e duracao */
 static examInfo_t rows[MAX_ROWS];
 static uint32_t   rowCount;
 static uint32_t   total;
@@ -232,6 +257,75 @@ static void confirmCloseEvent(lv_event_t * e)
     lv_obj_add_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
 }
 
+/* Duracao legivel em qualquer escala.
+ *
+ * O modo continuo vai a dias, e a conta antiga -- minutos sempre -- mostrava
+ * "5760 min" para um exame de quatro dias. E um numero certo que ninguem le, e
+ * era metade do item 10: o operador tinha de dividir de cabeca para saber se
+ * estava olhando um exame pontual ou um continuo.
+ *
+ * O minuto so aparece junto da hora quando existe, e a hora junto do dia pela
+ * mesma razao: "3 h 0 min" e ruido. */
+void examListFormatDuration(uint32_t seconds, char * buf, uint32_t len)
+{
+    if(seconds < 60u) {
+        lv_snprintf(buf, len, "%u %s", (unsigned)seconds, TXT(STR_SEC_SHORT));
+    }
+    else if(seconds < 3600u) {
+        lv_snprintf(buf, len, "%u %s", (unsigned)(seconds / 60u), TXT(STR_MIN_SHORT));
+    }
+    else if(seconds < 86400u) {
+        unsigned h = (unsigned)(seconds / 3600u);
+        unsigned m = (unsigned)((seconds % 3600u) / 60u);
+        if(m) lv_snprintf(buf, len, "%u %s %u %s", h, TXT(STR_HOUR_SHORT),
+                                                   m, TXT(STR_MIN_SHORT));
+        else  lv_snprintf(buf, len, "%u %s", h, TXT(STR_HOUR_SHORT));
+    }
+    else {
+        unsigned d = (unsigned)(seconds / 86400u);
+        unsigned h = (unsigned)((seconds % 86400u) / 3600u);
+        if(h) lv_snprintf(buf, len, "%u %s %u %s", d, TXT(STR_DAY_SHORT),
+                                                   h, TXT(STR_HOUR_SHORT));
+        else  lv_snprintf(buf, len, "%u %s", d, TXT(STR_DAY_SHORT));
+    }
+}
+
+/* Quantos segundos ESTE exame durou.
+ *
+ * O intervalo vem do exame e nao do ajuste corrente -- o examInfo_t o carrega
+ * desde 14/08/2026, porque mudar o intervalo nos Ajustes fazia a lista mentir
+ * sobre tudo que ja estava gravado.
+ *
+ * A conta passa por 64 bits no meio: multiplicar antes de dividir preserva
+ * intervalo abaixo de um segundo, se algum dia existir, e o produto de um exame
+ * de dias por um intervalo grande passa de 32 bits. */
+static uint32_t examSeconds(const examInfo_t * r)
+{
+    return (uint32_t)(((uint64_t)r->sampleCount * r->sampleIntervalMs) / 1000u);
+}
+
+static void formatMain(const examInfo_t * r, char * buf, uint32_t len)
+{
+    struct tm tmv;
+    char hora[16];
+    appLocalTimeFromEpoch(r->startEpoch, &tmv);
+    appFormatClock(&tmv, hora, sizeof(hora), false);
+    lv_snprintf(buf, len, "%02d/%02d/%04d %s   %s",
+                tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora,
+                r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED));
+}
+
+static void formatMeta(const examInfo_t * r, char * buf, uint32_t len)
+{
+    char dur[24];
+    examListFormatDuration(examSeconds(r), dur, sizeof(dur));
+    lv_snprintf(buf, len, "%s   %s   %s",
+                TXT(r->examType == (uint16_t)EXAM_CONTINUOUS ? STR_TYPE_CONT
+                                                            : STR_TYPE_SPOT),
+                TXT(r->testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),
+                dur);
+}
+
 static void deleteAskEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -240,7 +334,13 @@ static void deleteAskEvent(lv_event_t * e)
     /* Repete na confirmacao QUAL exame sai. A lista rola: quem confirma pode
      * ja nao estar vendo a linha que escolheu. */
     confirmId = rows[selected].id;
-    lv_label_set_text(lb_confirmWhat, lv_label_get_text(rowLabel[selected]));
+    /* Monta do DADO e nao do texto da etiqueta: a da esquerda tem reticencia,
+     * e confirmar "apagar Maria Apareci..." e pior do que nao repetir nada.
+     * Aqui o rotulo quebra em duas linhas, entao cabe inteiro. */
+    char main[96], meta[64];
+    formatMain(&rows[selected], main, sizeof(main));
+    formatMeta(&rows[selected], meta, sizeof(meta));
+    lv_label_set_text_fmt(lb_confirmWhat, "%s\n%s", main, meta);
     lv_obj_remove_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 }
@@ -354,6 +454,7 @@ lv_obj_t * examListConfirmNo(void)      { return lb_confirmNo; }
 lv_obj_t * examListStatus(void)         { return lb_status; }
 uint32_t   examListRowCount(void)       { return rowCount; }
 uint32_t   examListRowId(uint32_t i)     { return i < rowCount ? rows[i].id : 0; }
+lv_obj_t * examListRowMeta(uint32_t i)   { return i < MAX_ROWS ? rowMeta[i] : NULL; }
 lv_obj_t * examListPrevButton(void)      { return bt_prev; }
 lv_obj_t * examListNextButton(void)      { return bt_next; }
 lv_obj_t * examListPageLabel(void)       { return lb_page; }
@@ -426,7 +527,13 @@ void examListInit(void)
 
     for(uint32_t i = 0; i < MAX_ROWS; i++) {
         rowBtn[i] = lv_button_create(wd_list);
-        lv_obj_set_size(rowBtn[i], 740, ROW_H);
+        lv_obj_set_size(rowBtn[i], ROW_W, ROW_H);
+        /* Sem preenchimento proprio: o botao do tema traz o dele, e ai
+         * MAIN_W + META_W + as duas folgas nao cabiam mais na area interna --
+         * as duas etiquetas se sobrepunham por alguns pixels. Com 0 aqui, a
+         * conta das larguras acima e exatamente a largura util, e o teste de
+         * geometria pode afirmar isso em vez de torcer. */
+        lv_obj_set_style_pad_all(rowBtn[i], 0, 0);
         lv_obj_set_style_radius(rowBtn[i], 6, 0);
         lv_obj_set_style_bg_color(rowBtn[i], COL_BG_PANEL, 0);
         lv_obj_set_style_border_color(rowBtn[i], COL_BORDER, 0);
@@ -434,9 +541,22 @@ void examListInit(void)
         lv_obj_add_event_cb(rowBtn[i], rowEvent, LV_EVENT_CLICKED, NULL);
 
         rowLabel[i] = lv_label_create(rowBtn[i]);
+        lv_obj_set_width(rowLabel[i], MAIN_W);
+        /* Reticencia em vez de corte: nome longo passa a DIZER que foi
+         * encurtado. Cortado na borda do botao, ele so parecia acabar. */
+        lv_label_set_long_mode(rowLabel[i], LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_font(rowLabel[i], &lv_font_tt_20, 0);
         lv_obj_set_style_text_color(rowLabel[i], COL_TEXT, 0);
-        lv_obj_align(rowLabel[i], LV_ALIGN_LEFT_MID, 12, 0);
+        lv_obj_align(rowLabel[i], LV_ALIGN_LEFT_MID, ROW_PAD, 0);
+
+        /* Ancorado na borda direita: e o que nao pode sumir. */
+        rowMeta[i] = lv_label_create(rowBtn[i]);
+        lv_obj_set_width(rowMeta[i], META_W);
+        lv_label_set_long_mode(rowMeta[i], LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(rowMeta[i], LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_style_text_font(rowMeta[i], &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(rowMeta[i], COL_TEXT_SEC, 0);
+        lv_obj_align(rowMeta[i], LV_ALIGN_RIGHT_MID, -ROW_PAD, 0);
 
         lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -537,34 +657,11 @@ static void fillPage(void)
     for(uint32_t i = 0; i < MAX_ROWS; i++) {
         if(i >= rowCount) { lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN); continue; }
 
-        struct tm tmv;
-        appLocalTimeFromEpoch(rows[i].startEpoch, &tmv);
-        /* Duracao vem da contagem de amostras vezes o intervalo DO EXAME, que
-         * o examInfo_t carrega desde 14/08/2026. Antes era 10 s fixo aqui, e
-         * mudar o intervalo nos Ajustes fazia a lista mentir sobre tudo que ja
-         * estava gravado.
-         *
-         * A conta e em 64 bits so no meio: multiplicar antes de dividir mantem
-         * intervalo abaixo de um segundo, se algum dia existir, e o produto de
-         * um exame longo por um intervalo grande passa de 32 bits. */
-        uint32_t seconds = (uint32_t)(((uint64_t)rows[i].sampleCount *
-                                       rows[i].sampleIntervalMs) / 1000u);
-
-        /* Abaixo de um minuto mostra segundos. Truncar para minuto fazia um
-         * exame de 40 s aparecer como "0 min", que le como se nada tivesse
-         * sido gravado — e o operador acabou de gravar. */
-        uint32_t     durValue = (seconds < 60u) ? seconds : seconds / 60u;
-        const char * durUnit  = TXT((seconds < 60u) ? STR_SEC_SHORT : STR_MIN_SHORT);
-
-        char hora[16];
-        appFormatClock(&tmv, hora, sizeof(hora), false);
-        lv_label_set_text_fmt(rowLabel[i], "%02d/%02d/%04d %s   %s   %s   %u %s",
-                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
-                              hora,
-                              rows[i].patientName[0] ? rows[i].patientName
-                                                     : TXT(STR_UNIDENTIFIED),
-                              TXT(rows[i].testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),
-                              (unsigned)durValue, durUnit);
+        char main[96], meta[64];
+        formatMain(&rows[i], main, sizeof(main));
+        formatMeta(&rows[i], meta, sizeof(meta));
+        lv_label_set_text(rowLabel[i], main);
+        lv_label_set_text(rowMeta[i],  meta);
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
 

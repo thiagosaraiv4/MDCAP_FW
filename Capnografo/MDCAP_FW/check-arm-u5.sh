@@ -2,14 +2,17 @@
 #
 # Checagem de sintaxe da camada de aplicacao para o STM32U5G9 (Cortex-M33).
 #
-# Existe porque nao ha projeto do U5 neste repositorio: o .ioc, os linker
-# scripts e todo o Core/Src sao do STM32H743. Ate que alguem crie o projeto no
-# CubeIDE, ESTA e a unica verificacao de firmware que responde "o codigo da
-# aplicacao e valido para o alvo novo?".
+# ATENCAO -- ESTE SCRIPT FICOU SECUNDARIO EM 21/08/2026.
 #
-# NAO substitui o build do CubeIDE: -fsyntax-only nao linka, entao simbolo que
-# falta so aparece la. E nao compila Core/Src, que e H7 e vai ser gerado de novo
-# pelo CubeMX -- ver PORTE_U5.md, secao 2.
+# Ele nasceu quando nao havia projeto do U5 no repositorio, e era a unica
+# resposta para "o codigo da aplicacao e valido para o alvo novo?". Agora existe
+# o MDCAP_U5, que COMPILA E LINKA a mesma arvore de aplicacao para cortex-m33:
+#
+#     cd ../MDCAP_U5 && make -j8
+#
+# Prefira aquilo. Linkar pega simbolo que falta; -fsyntax-only nao pega, porque
+# nao linka. Este script continua util para uma coisa so: checar rapido um
+# arquivo da aplicacao sem esperar o build inteiro.
 #
 # Uso:
 #

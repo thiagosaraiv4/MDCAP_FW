@@ -31,6 +31,13 @@ lv_obj_t * examListConfirmNo(void);
 lv_obj_t * examListStatus(void);
 uint32_t   examListRowCount(void);
 uint32_t   examListRowId(uint32_t i);
+lv_obj_t * examListRowMeta(uint32_t i);
+
+/** Duracao em texto: "45 s", "40 min", "3 h 20 min", "4 d 2 h".
+ *
+ *  Exposta para ser testada direto, com os valores de fronteira, sem ter de
+ *  gravar um exame de quatro dias para chegar em cada um deles. */
+void examListFormatDuration(uint32_t seconds, char * buf, uint32_t len);
 lv_obj_t * examListPrevButton(void);
 lv_obj_t * examListNextButton(void);
 lv_obj_t * examListPageLabel(void);

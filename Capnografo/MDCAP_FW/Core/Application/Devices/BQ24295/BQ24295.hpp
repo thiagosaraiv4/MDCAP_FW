@@ -61,7 +61,11 @@
 
 #include <stdint.h>
 #include <String/String.hpp>
-#include <stm32h7xx_hal.h>
+/* A HAL vem por commons.hpp, que a monta a partir de -DMCU=... , e nao
+ * cravada aqui: com <stm32h7xx_hal.h> escrito a mao, este header sozinho
+ * derrubava a compilacao da aplicacao inteira para outro alvo -- 36 arquivos
+ * de uma vez, medido em 21/08/2026 com check-arm-u5.sh. Ver PORTE_U5.md. */
+#include <commons.hpp>
 
 
 class BQ24295_IC {

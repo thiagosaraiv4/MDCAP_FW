@@ -177,6 +177,7 @@ deles têm partes que são **história**, não estado corrente.
 | Arquivo | Responde | Quando muda |
 |---|---|---|
 | **`ESTADO_DO_PROJETO.md`** (este) | "em que pé está tudo, agora" | toda sessão que mexer no projeto |
+| `MDCAP_FW/PORTE_U5.md` | "o que quem for gravar no U5G9J-DK2 precisa saber" | **vai junto com o código, quando ele for enviado** |
 | `RELATORIO_SW_FW.md` | "o que foi entregue contra a proposta" | a cada emissão para o cliente |
 | `ESPEC_INTERFACE_MAG4.md` | "o que o firmware precisa receber do sensor" | **para enviar e voltar preenchido** |
 | `MIGRACAO_LVGL9_CONTEXTO.md` | "como a migração do LVGL foi feita e por quê" | congelado; só correções de rumo |

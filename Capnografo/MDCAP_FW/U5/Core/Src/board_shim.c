@@ -49,6 +49,25 @@ RTC_HandleTypeDef  hrtc;
 
 lv_indev_t * indev_keypad;
 
+#if LV_USE_NEMA_GFX
+/**
+ * O handle do NeoChrom.
+ *
+ * A cola do LVGL (lv_draw_nema_gfx_stm32_hal.c) declara `extern
+ * GPU2D_HandleTypeDef hgpu2d;` e usa ESSE NOME. Quem define e inicializa somos
+ * nos -- a cola nao faz isso, e sem o handle inicializado a primeira operacao
+ * acelerada escreve em periferico sem clock.
+ */
+GPU2D_HandleTypeDef hgpu2d;
+
+void BoardShim_Gpu2dInit(void)
+{
+    __HAL_RCC_GPU2D_CLK_ENABLE();
+    hgpu2d.Instance = GPU2D;
+    if(HAL_GPU2D_Init(&hgpu2d) != HAL_OK) Error_Handler();
+}
+#endif /* LV_USE_NEMA_GFX */
+
 /**
  * Pinos livres para PRH_EN e LTDC_EN, so para as escritas da aplicacao terem
  * destino valido. Sem isto, HAL_GPIO_WritePin escreveria num periferico com o

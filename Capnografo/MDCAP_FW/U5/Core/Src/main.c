@@ -19,6 +19,9 @@
 #include "stm32u5g9j_discovery_ts.h"
 #include <app.h>
 #include <perf_measure.h>
+#if LV_USE_NEMA_GFX
+void BoardShim_Gpu2dInit(void);
+#endif
 
 /* --- framebuffers ---------------------------------------------------------
  *
@@ -84,6 +87,12 @@ int main(void)
             BSP_LED_On(LED_GREEN);
         }
     }
+
+    /* O NeoChrom antes do lv_init(): o LVGL monta a unidade de desenho
+     * acelerada durante a inicializacao, e ela ja procura o hgpu2d pronto. */
+#if LV_USE_NEMA_GFX
+    BoardShim_Gpu2dInit();
+#endif
 
     perf_init();
     lv_init();

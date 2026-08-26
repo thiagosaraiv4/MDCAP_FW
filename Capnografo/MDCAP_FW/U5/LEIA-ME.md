@@ -86,24 +86,39 @@ nao esta aqui.**
 | **Chrom-ART (DMA2D)** | ✅ **ligado** | Preenchimento, copia e mistura. Entrou em 21/08/2026 e esta no binario -- os objetos de `draw/dma2d` compilam 1.862 bytes de codigo. |
 | **NeoChrom VG (NemaGFX)** | ⬜ preparado, desligado | Falta a **biblioteca**, nao o interruptor. Ver abaixo. |
 
-#### O que faltou para o NeoChrom, exatamente
+#### NeoChrom: falta a biblioteca, e so ela
 
-A **cola** vem no LVGL (`lv_draw_nema_gfx_stm32_hal.c`). A **biblioteca nao**:
-`lv_draw_nema_gfx_utils.h` inclui `libs/nema_gfx/include/cortex_m33/nema_core.h`
-e companhia, e esse diretorio nao existe na arvore. A NemaGFX e da ST/Think
-Silicon e chega no **pacote completo do STM32CubeU5** ou no **X-CUBE-DISPLAY** —
-conferido em 21/08/2026: nenhum dos dois esta no GitHub, os dois exigem conta na
-ST.
+**Todo o resto ja esta escrito.** Medido em 21/08/2026: ligando
+`LV_USE_NEMA_GFX 1` sem a biblioteca, falham exatamente **8 arquivos, todos pelo
+mesmo include, e nenhum por codigo nosso**.
 
-Para ligar, quando a biblioteca estiver na maquina:
+Ja esta no lugar:
 
-1. copie a arvore para `Core/Application/Library/lvgl/libs/nema_gfx/`;
-2. acrescente o caminho de include e o `-l` da biblioteca ao `Makefile`;
-3. em `lv_conf.h`, troque `LV_USE_NEMA_GFX 0` por `1` — as duas linhas de
-   configuracao (`LV_USE_NEMA_LIB`, `LV_USE_NEMA_HAL`) **ja estao escritas** e
-   valem para o U5G9, e o DMA2D se desliga sozinho, porque dois donos para o
-   mesmo pixel dao artefato intermitente;
-4. **meca antes e depois.**
+| | Onde |
+|---|---|
+| `GPU2D_HandleTypeDef hgpu2d` declarado e inicializado | `Core/Src/board_shim.c` — a cola do LVGL declara `extern` e usa **esse nome** |
+| `BoardShim_Gpu2dInit()` chamado antes do `lv_init()` | `Core/Src/main.c` |
+| `LV_USE_NEMA_LIB` = variante **NEMAPVG** (a vetorial do U5G9) | `lv_conf.h` |
+| `LV_USE_NEMA_HAL` = HAL da ST, e `LV_NEMA_STM32_HAL_INCLUDE` | `lv_conf.h` |
+| DMA2D se desligando sozinho quando o NeoChrom acender | `lv_conf.h` |
+| Gancho de `-L`/`-l` no build | `Makefile`, variavel `NEMA_DIR` |
+
+**Onde conseguir**: pacote completo do **STM32CubeU5**, baixado pelo STM32CubeMX
+(*Help -> Manage embedded software packages -> STM32U5*). Conferido que **nao**
+esta no GitHub da ST nem no **X-CUBE-DISPLAY 3.0.0** — este ultimo e um pacote de
+modulos de display (G0/H7/L4/U5/WB), sem NemaGFX e sem GPU2D.
+
+**⚠ Os headers tem de ser COPIADOS, `-I` nao resolve.** O LVGL os inclui por
+caminho relativo (`../../../libs/nema_gfx/include/cortex_m33/nema_core.h`), entao
+a arvore precisa ir para dentro de:
+
+```
+Core/Application/Library/lvgl/libs/nema_gfx/include/cortex_m33/
+```
+
+Depois disso: `make NEMA_DIR=/caminho/da/NemaGFX` para a biblioteca compilada, e
+trocar `LV_USE_NEMA_GFX` para `1`. **E medir antes e depois** — acelerador que
+ninguem mediu e fe, nao engenharia.
 
 #### Duas armadilhas do DMA2D que ja estao desarmadas
 

@@ -987,6 +987,11 @@
     #define LV_USE_NEMA_LIB LV_NEMA_LIB_M33_NEMAPVG
     #define LV_USE_NEMA_HAL LV_NEMA_HAL_STM32
 
+    /* A cola da ST inclui a HAL por este define, e usa `extern
+     * GPU2D_HandleTypeDef hgpu2d` -- quem declara e inicializa esse handle e o
+     * nosso U5/Core/Src/board_shim.c, ja escrito e guardado por este mesmo #if. */
+    #define LV_NEMA_STM32_HAL_INCLUDE "stm32u5xx_hal.h"
+
     /* Com a GPU no comando, o DMA2D sai: dois donos para o mesmo pixel e a
      * receita de artefato intermitente. */
     #undef  LV_USE_DRAW_DMA2D

@@ -82,6 +82,33 @@ INCLUDES += -I$(APP)/App -I$(APP)/Commons -I$(APP)/Fonts
 INCLUDES += -I$(APP)/Library -I$(APP)/Library/lvgl
 INCLUDES += -I$(APP)/Devices -I$(APP)/Drivers
 
+# --- NeoChrom VG (NemaGFX) --------------------------------------------------
+#
+# Desligado hoje porque a BIBLIOTECA nao esta no repositorio -- so a cola vem no
+# LVGL. Ela e da ST/Think Silicon; conferido em 21/08/2026 que NAO esta no GitHub
+# da ST nem no X-CUBE-DISPLAY 3.0.0, entao vem do pacote completo do STM32CubeU5
+# (baixado pelo STM32CubeMX).
+#
+# ATENCAO AO CAMINHO DOS HEADERS. O LVGL os inclui por caminho RELATIVO --
+# "../../../libs/nema_gfx/include/cortex_m33/nema_core.h" --, entao acrescentar
+# -I NAO resolve: os headers TEM de ser copiados para dentro da arvore, em
+#
+#     Core/Application/Library/lvgl/libs/nema_gfx/include/cortex_m33/
+#
+# Medido: com LV_USE_NEMA_GFX em 1 e sem a biblioteca, falham exatamente 8
+# arquivos, todos por esse include, e NENHUM por codigo nosso. O lado de ca esta
+# completo.
+#
+# NEMA_DIR serve so para a BIBLIOTECA compilada (-L e -l):
+#
+#     make NEMA_DIR=/caminho/da/NemaGFX
+#
+# e trocar LV_USE_NEMA_GFX para 1 no lv_conf.h.
+NEMA_DIR ?=
+ifneq ($(NEMA_DIR),)
+  LIBS += -L$(NEMA_DIR)/lib -lnemagfx
+endif
+
 OPT = -Os -g3
 
 CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections

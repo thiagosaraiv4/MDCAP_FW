@@ -103,10 +103,25 @@ Ja esta no lugar:
 | DMA2D se desligando sozinho quando o NeoChrom acender | `lv_conf.h` |
 | Gancho de `-L`/`-l` no build | `Makefile`, variavel `NEMA_DIR` |
 
-**Onde conseguir**: pacote completo do **STM32CubeU5**, baixado pelo STM32CubeMX
-(*Help -> Manage embedded software packages -> STM32U5*). Conferido que **nao**
-esta no GitHub da ST nem no **X-CUBE-DISPLAY 3.0.0** — este ultimo e um pacote de
-modulos de display (G0/H7/L4/U5/WB), sem NemaGFX e sem GPU2D.
+**Onde NAO esta** — procurado em 21/08/2026, para ninguem repetir a busca:
+
+| Onde | Resultado |
+|---|---|
+| GitHub da ST (`STM32CubeU5`, `Middlewares/ST`) | ❌ nao ha NemaGFX |
+| **X-CUBE-DISPLAY 3.0.0** | ❌ pacote de modulos de display; `Middlewares` so tem threadx e FreeRTOS |
+| **STM32CubeU5 1.9.0**, pacote completo do st.com | ❌ so o HAL `stm32u5xx_hal_gpu2d.c/h`; nenhum arquivo com "nema" no nome |
+
+E revelador que **nenhum dos ~40 exemplos do DK2 no CubeU5 1.9.0 use GPU2D**: no
+ecossistema da ST, quem fala com o NeoChrom e o **TouchGFX**. O candidato que
+resta e o **X-CUBE-TOUCHGFX**, que e onde a NemaGFX costuma vir embarcada.
+
+> 💡 Antes de caçar o pacote: **o Chrom-ART ja esta ligado e nada foi medido na
+> placa**. A ordem que faz sentido e gravar, medir, e so entao decidir se o
+> NeoChrom e necessario. Pode ser que a interface — que e de painel medico, com
+> texto e curvas, nao com animacao vetorial — ja va bem sem ele.
+
+> ✅ **A HAL que esta aqui e a mesma do 1.9.0.** Comparada arquivo a arquivo com o
+> pacote oficial: identica, tirando fim de linha. Nao ha o que alinhar.
 
 **⚠ Os headers tem de ser COPIADOS, `-I` nao resolve.** O LVGL os inclui por
 caminho relativo (`../../../libs/nema_gfx/include/cortex_m33/nema_core.h`), entao

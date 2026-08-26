@@ -10,10 +10,11 @@
 
 | Instrumento | Resultado |
 |---|---|
-| `MDCAP_NAVTEST` | **545/545**, código 0 |
+| `MDCAP_NAVTEST` | **547/547**, código 0 |
 | `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
 | o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
 | botão **Build** do STM32CubeIDE 2.2.0 | **0 errors, 0 warnings** em 9,4 s; mesmo tamanho do build por linha de comando (26/08) |
+| **NeoChrom VG ligado** no firmware do U5 | linka — 468 KB de flash (11,1%), 2.089 KB de RAM (69,4%); 96 símbolos `nema_` no binário (26/08) |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -44,7 +45,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 545 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 547 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -699,6 +700,107 @@ dentro dele**.
 `check-arm.sh` do H7 sem erros; simulador **534/534** e **35/35** telas em pt, en
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
+
+### O NeoChrom ligou, e a biblioteca estava debaixo do nariz (26/08/2026)
+
+Em 21/08 eu escrevi, em três documentos, que a NemaGFX **não estava disponível**:
+procurei no GitHub da ST, no X-CUBE-DISPLAY 3.0.0 e no STM32CubeU5 1.9.0
+completo, não achei, e concluí que faltava. **Estava dentro do próprio LVGL**, em
+`libs/nema_gfx` — e está lá na tag `v9.5.0`, exatamente a versão que usamos.
+
+A nossa cópia do LVGL é que tinha sido trazida **sem o diretório `libs/`**: só
+`src/` e a raiz. Quem vendorizou provavelmente olhou para `libs/` e viu artefato
+de build — são 1,2 MB de binário. Então o diretório não existia aqui, e a minha
+busca, que foi toda no ecossistema da ST, nunca ia encontrá-lo.
+
+> A forma geral: **procurei no lugar onde a peça deveria estar, não no lugar de
+> onde ela veio.** O LVGL é quem consome a biblioteca e é quem a distribui. Vale
+> a pena escrever isso porque o erro não foi de busca ruim — foi de **modelo
+> errado de quem é o fornecedor**, e nenhuma busca melhor dentro do modelo
+> errado teria resolvido.
+
+Quem apontou o caminho foi o operador, com um material de fora. Está certo, e o
+material também tinha erros — dizia que o arquivo se chamava
+`cortex_m33_NemaPVG.a`, que é o nome do **diretório**, não do arquivo, e sugeria
+clonar o `lv_port_stm32u5g9j-dk2` da LVGL, que **também não traz o `.a`**
+(conferido: 169 entradas, nenhum `nema`; ele o recebe pelo submódulo `lvgl`).
+
+#### O que entrou
+
+Só o que serve ao M33 — as variantes M55 e M7 seriam megabytes inúteis:
+
+| | |
+|---|---|
+| `libs/nema_gfx/lib/core/cortex_m33_NemaPVG/gcc/libnemagfx-float-abi-hard.a` | 298.818 bytes |
+| `libs/nema_gfx/include/cortex_m33/` | 27 cabeçalhos, 184 KB |
+
+**O sufixo do arquivo não é enfeite.** Conferido com `readelf`: os objetos são
+`Cortex-M33`, `FPv5/FP-D16` e `VFP registers` — exatamente os nossos `-mcpu`,
+`-mfpu` e `-mfloat-abi`. Linkar a variante de *float* por software daria erro de
+ABI incompatível, que fala de ponto flutuante e não de biblioteca trocada.
+
+#### Três alçapões, e nenhum aparecia na compilação
+
+* **A interrupção.** A cola do LVGL espera o fim da lista de comandos por
+  `HAL_GPU2D_CommandListCpltCallback`, que só é chamada de dentro de
+  `HAL_GPU2D_IRQHandler`. Sem o tratador e sem o NVIC armado, os vetores 132 e
+  133 apontam para o `Default_Handler` — um `while(1)` — e a tela **congela na
+  primeira operação acelerada**, calada. É o mesmo alçapão do DMA2D, que já
+  tinha custado um comentário. Entraram os dois tratadores e o `HAL_NVIC_*`.
+* **`LIBS +=` antes de `LIBS =`.** O bloco do NeoChrom ficava acima da linha que
+  define `LIBS`, e aquele `=` apagava o acréscimo. O build compilava tudo e
+  morria em `undefined reference to nema_cl_submit` — que **parece biblioteca
+  faltando** e era ordem de atribuição no Makefile. Virou variável própria.
+* **O interruptor sem guarda de `QT_SIM`.** O `lv_conf.h` é compartilhado com o
+  simulador, que desenha por software num PC. Sem o `#ifdef QT_SIM`, o simulador
+  tentaria compilar a unidade do NeoChrom e linkar um `.a` de Cortex-M33.
+
+#### Custo medido, não estimado
+
+| | Chrom-ART | NeoChrom | |
+|---|---|---|---|
+| *text* | 445.436 | **466.876** | +21.440 (+4,8%) |
+| `.bss` | 2.128.624 | **2.139.360** | +10.736 |
+
+Os +10.736 de RAM **batem com o previsto**: a cola da ST reserva
+`NEMAGFX_MEM_POOL_SIZE`, que sem vetorial é 10.240 bytes, mais o *ring buffer* e
+o handle. Flash em 11,1%, RAM em 69,4%.
+
+Conferido no binário: **96 símbolos `nema_`**, `GPU2D_IRQHandler` agora é código
+real (`T`) e não mais alias fraco do `Default_Handler`, e **zero** símbolos
+`lv_draw_dma2d` — a troca aconteceu de verdade, os dois não convivem.
+
+#### Por que vale a pena aqui, e o que continua sem resposta
+
+A unidade do DMA2D aceita **dois** tipos de tarefa (preencher e imagem); a do
+NeoChrom aceita **nove**, entre elas **texto, borda e linha**. E esta interface
+tem **139 rótulos, 100 bordas e 80 cantos arredondados** — o grosso do desenho
+era exatamente o que o Chrom-ART deixava para o Cortex-M33. As fontes são 4 bpp,
+que cai direto no caminho acelerado (`NEMA_A4`): nenhuma fonte precisou ser
+regerada.
+
+> 🔴 **Nada disto foi medido no alvo, porque nada foi gravado.** O ganho é
+> estruturalmente provável e **pode ser invisível**: se o tempo de quadro já
+> estiver folgado, acelerar não muda o que alguém percebe. Para comparar quando
+> houver kit: `make LV_NEMA=0` e o `0` no `lv_conf.h` — são os dois lados.
+
+**Vetorial continua desligado, e é outra decisão.** `LV_USE_NEMA_VG` cobra um
+pool de `RESX*RESY+10K` — **385 KB** a 800×480 — para estêncil, e a RAM já está
+em 69%. Armadilha para quem for ligar: o padrão de `LV_NEMA_GFX_MAX_RESY` é
+**600**, não 480, então esquecer de fixá-lo desperdiça ~94 KB.
+
+#### Uma obrigação nova, e ela é do mesmo tipo do item 11
+
+A NemaGFX é **binário proprietário da Think Silicon** linkado no firmware. O
+cabeçalho pede que o aviso acompanhe *"all copies or substantial portions"* — e
+firmware gravado é cópia, exatamente como vale para MIT e BSD-3. Entrou como
+quinto bloco da tela de Licenças, com dois casos de verificação.
+
+> ⚠️ **O que fica em aberto:** o texto que reproduzimos é o dos **cabeçalhos**.
+> O `.a` não vem acompanhado de arquivo de licença no repositório do LVGL, e
+> redistribuir binário fechado dentro de equipamento médico é pergunta para a
+> qualidade, não para mim. Mesma família do item 11 — obrigação de licença que
+> não quebra build nenhum e por isso passa despercebida.
 
 ### A lista de exames dizia a mesma coisa sobre quatro dias e quarenta minutos (26/08/2026)
 

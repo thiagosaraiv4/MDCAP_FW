@@ -145,56 +145,103 @@ nao esta aqui.**
 | Acelerador | Estado | |
 |---|---|---|
 | **Chrom-ART (DMA2D)** | ✅ **ligado** | Preenchimento, copia e mistura. Entrou em 21/08/2026 e esta no binario -- os objetos de `draw/dma2d` compilam 1.862 bytes de codigo. |
-| **NeoChrom VG (NemaGFX)** | ⬜ preparado, desligado | Falta a **biblioteca**, nao o interruptor. Ver abaixo. |
+| **NeoChrom VG (NemaGFX)** | ✅ **ligado** | A GPU de verdade. Entrou em 26/08/2026. Ver abaixo. |
 
-#### NeoChrom: falta a biblioteca, e so ela
+> ⚠️ **Os dois nao convivem, e isso e proposital.** Com o NeoChrom ligado, o
+> `lv_conf.h` desliga o DMA2D sozinho: dois donos do mesmo pixel dao artefato
+> intermitente. Conferido no binario — **zero** simbolos `lv_draw_dma2d`.
 
-**Todo o resto ja esta escrito.** Medido em 21/08/2026: ligando
-`LV_USE_NEMA_GFX 1` sem a biblioteca, falham exatamente **8 arquivos, todos pelo
-mesmo include, e nenhum por codigo nosso**.
+#### NeoChrom: ligado, e onde a biblioteca realmente estava
 
-Ja esta no lugar:
+**Chrom-ART e NeoChrom nao sao a mesma coisa.** Sao perifericos independentes:
+bases distintas (AHB1 `+0x0B000` e `+0x0F000`), interrupcoes distintas (118
+contra 132/133) e clocks distintos. O DMA2D voce **configura** — 141
+registradores — e ele move um retangulo. O GPU2D nao tem sequer mapa de
+registradores na HAL (`typedef uint32_t GPU2D_TypeDef`), porque nao se dirige
+por registrador: ele consome **listas de comando** montadas pela NemaGFX.
 
-| | Onde |
+**Por que vale a pena aqui**, contado no codigo e nao estimado:
+
+| | Chrom-ART | NeoChrom |
+|---|---|---|
+| Tipos de tarefa de desenho aceitos | **2** (preencher, imagem) | **9** |
+| Texto, borda e linha | ❌ ficam no Cortex-M33 | ✅ |
+
+E esta interface tem **139 rotulos, 100 bordas e 80 cantos arredondados** — o
+grosso do desenho era exatamente o que o Chrom-ART deixava para o processador.
+As fontes sao **4 bpp**, que cai direto no caminho acelerado (`NEMA_A4`): nenhuma
+fonte precisou ser regerada. E nao ha sombra em lugar nenhum, entao nao ha
+retorno silencioso ao software por causa disso.
+
+**Onde a biblioteca estava.** Em 21/08 este arquivo afirmava que ela nao existia,
+depois de eu procurar no GitHub da ST, no X-CUBE-DISPLAY 3.0.0 e no STM32CubeU5
+1.9.0. **Estava dentro do proprio LVGL**, em `libs/nema_gfx`, e esta na tag
+`v9.5.0` — a mesma versao que usamos. A nossa copia do LVGL e que tinha sido
+trazida **sem o diretorio `libs/`**, so com `src/` e a raiz.
+
+> A licao, que vale alem deste caso: eu procurei no lugar onde a peca **deveria
+> estar**, e nao no lugar **de onde ela veio**. Quem consome e distribui a
+> NemaGFX aqui e o LVGL, nao a ST.
+
+So o que serve ao M33 entrou; M55 e M7 seriam megabytes inuteis:
+
+| | |
 |---|---|
-| `GPU2D_HandleTypeDef hgpu2d` declarado e inicializado | `Core/Src/board_shim.c` — a cola do LVGL declara `extern` e usa **esse nome** |
-| `BoardShim_Gpu2dInit()` chamado antes do `lv_init()` | `Core/Src/main.c` |
-| `LV_USE_NEMA_LIB` = variante **NEMAPVG** (a vetorial do U5G9) | `lv_conf.h` |
-| `LV_USE_NEMA_HAL` = HAL da ST, e `LV_NEMA_STM32_HAL_INCLUDE` | `lv_conf.h` |
-| DMA2D se desligando sozinho quando o NeoChrom acender | `lv_conf.h` |
-| Gancho de `-L`/`-l` no build | `Makefile`, variavel `NEMA_DIR` |
+| `libs/nema_gfx/lib/core/cortex_m33_NemaPVG/gcc/libnemagfx-float-abi-hard.a` | 298.818 bytes |
+| `libs/nema_gfx/include/cortex_m33/` | 27 cabecalhos |
 
-**Onde NAO esta** — procurado em 21/08/2026, para ninguem repetir a busca:
+**O sufixo do arquivo nao e enfeite.** Conferido com `readelf`: os objetos sao
+`Cortex-M33`, `FPv5/FP-D16` e `VFP registers` — exatamente os nossos `-mcpu`,
+`-mfpu` e `-mfloat-abi`. Linkar a variante de *float* por software da erro de
+**ABI incompativel**, que fala de ponto flutuante e nao de biblioteca trocada.
 
-| Onde | Resultado |
+#### O que custou
+
+| | Chrom-ART | NeoChrom | |
+|---|---|---|---|
+| *text* | 445.436 | **466.876** | +21.440 (+4,8%) |
+| `.bss` | 2.128.624 | **2.139.360** | +10.736 |
+
+Os +10.736 de RAM batem com o previsto: a cola da ST reserva
+`NEMAGFX_MEM_POOL_SIZE`, que **sem vetorial** e 10.240 bytes, mais o *ring
+buffer* e o handle.
+
+> 🔴 **Nada foi medido no alvo, porque nada foi gravado.** O ganho e
+> estruturalmente provavel e **pode ser invisivel**: se o tempo de quadro ja
+> estiver folgado, acelerar nao muda o que alguem percebe. Para comparar quando
+> houver kit: `make LV_NEMA=0` **e** trocar `LV_USE_NEMA_GFX` para 0 no
+> `lv_conf.h` — sao os dois lados.
+
+#### Vetorial continua DESLIGADO, e e outra decisao
+
+`LV_USE_NEMA_VG` cobra um pool de `RESX*RESY+10K` — **385 KB** a 800×480 — para
+estencil, e a RAM ja esta em 69%. Hoje `LV_USE_VECTOR_GRAPHIC` tambem e 0 e o SVG
+saiu do projeto, entao o "VG" do NeoChrom esta ligado no silicio e **sem uso**.
+
+> ⚠️ Armadilha para quem for ligar: o padrao de `LV_NEMA_GFX_MAX_RESY` e **600**,
+> nao 480. Esquecer de fixa-lo desperdica ~94 KB de RAM sem nenhum aviso.
+
+#### Tres alcapoes que ja estao desarmados, e nenhum aparecia na compilacao
+
+| | O que aconteceria |
 |---|---|
-| GitHub da ST (`STM32CubeU5`, `Middlewares/ST`) | ❌ nao ha NemaGFX |
-| **X-CUBE-DISPLAY 3.0.0** | ❌ pacote de modulos de display; `Middlewares` so tem threadx e FreeRTOS |
-| **STM32CubeU5 1.9.0**, pacote completo do st.com | ❌ so o HAL `stm32u5xx_hal_gpu2d.c/h`; nenhum arquivo com "nema" no nome |
+| **Interrupcao do GPU2D** | A cola do LVGL espera o fim da lista de comandos por `HAL_GPU2D_CommandListCpltCallback`, chamada de dentro de `HAL_GPU2D_IRQHandler`. Sem tratador e sem NVIC, os vetores 132 e 133 caem no `Default_Handler` — um `while(1)` — e a tela **congela na primeira operacao acelerada**, calada. |
+| **`LIBS +=` antes de `LIBS =`** | O bloco do NeoChrom fica acima da linha que define `LIBS`, e aquele `=` apagava o acrescimo. Dava `undefined reference to nema_cl_submit`, que **parece biblioteca faltando** e era ordem de atribuicao. |
+| **Interruptor sem guarda de `QT_SIM`** | O `lv_conf.h` e compartilhado com o simulador, que desenha por software num PC. Sem o `#ifdef QT_SIM`, ele tentaria linkar um `.a` de Cortex-M33. |
 
-E revelador que **nenhum dos ~40 exemplos do DK2 no CubeU5 1.9.0 use GPU2D**: no
-ecossistema da ST, quem fala com o NeoChrom e o **TouchGFX**. O candidato que
-resta e o **X-CUBE-TOUCHGFX**, que e onde a NemaGFX costuma vir embarcada.
+#### Licenca: obrigacao nova
 
-> 💡 Antes de caçar o pacote: **o Chrom-ART ja esta ligado e nada foi medido na
-> placa**. A ordem que faz sentido e gravar, medir, e so entao decidir se o
-> NeoChrom e necessario. Pode ser que a interface — que e de painel medico, com
-> texto e curvas, nao com animacao vetorial — ja va bem sem ele.
+A NemaGFX e **binario proprietario da Think Silicon**. O cabecalho pede que o
+aviso acompanhe *"all copies or substantial portions"* — e firmware gravado e
+copia. Entrou como quinto bloco da tela de Licencas, com dois casos de
+verificacao.
 
-> ✅ **A HAL que esta aqui e a mesma do 1.9.0.** Comparada arquivo a arquivo com o
-> pacote oficial: identica, tirando fim de linha. Nao ha o que alinhar.
+> ⚠️ **Em aberto:** o texto reproduzido e o dos **cabecalhos**. O `.a` nao vem
+> com arquivo de licenca no repositorio do LVGL, e redistribuir binario fechado
+> dentro de equipamento medico e pergunta para a qualidade.
 
-**⚠ Os headers tem de ser COPIADOS, `-I` nao resolve.** O LVGL os inclui por
-caminho relativo (`../../../libs/nema_gfx/include/cortex_m33/nema_core.h`), entao
-a arvore precisa ir para dentro de:
-
-```
-Core/Application/Library/lvgl/libs/nema_gfx/include/cortex_m33/
-```
-
-Depois disso: `make NEMA_DIR=/caminho/da/NemaGFX` para a biblioteca compilada, e
-trocar `LV_USE_NEMA_GFX` para `1`. **E medir antes e depois** — acelerador que
-ninguem mediu e fe, nao engenharia.
+> ✅ **A HAL que esta aqui e a mesma do CubeU5 1.9.0.** Comparada arquivo a
+> arquivo: identica, tirando fim de linha.
 
 #### Duas armadilhas do DMA2D que ja estao desarmadas
 

@@ -68,7 +68,7 @@ MDCAP_U5/                      projeto de firmware do STM32U5G9J-DK2
 > importá-lo**. Quem "organizar" isso movendo de volta reintroduz o problema.
 
 O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 545 verificações, e o roteiro de captura de 23 para 35
+lógica passou de 286 para 547 verificações, e o roteiro de captura de 23 para 35
 telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
@@ -491,6 +491,8 @@ estética:
 | 21/08 | **Chrom-ART (DMA2D) ligado** para o U5 | — | 1.862 bytes de código presentes no binário |
 | 26/08 | Botão *Build* do STM32CubeIDE compila o projeto do U5 | — | 0 erros, 0 avisos, 9,4 s |
 | 26/08 | **Lista de exames distingue contínuo de pontual**, e a duração troca de unidade | SW06 | 7 casos novos, os 7 vistos falhando sob mutação |
+| 26/08 | **NeoChrom VG (GPU2D) ligado** no firmware do U5 | — (viabiliza HW06) | binário: 96 símbolos `nema_`, `GPU2D_IRQHandler` real |
+| 26/08 | Aviso de licença da **NemaGFX / Think Silicon** na tela de Licenças | SW06 | 2 casos novos |
 
 > A linha do gráfico vazio merece nota: **eu corrigi uma causa e declarei
 > encerrado**. Foi o operador, com uma segunda leva de fotos, quem mostrou que
@@ -523,7 +525,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**545 verificações** (eram 286 em 10/08, 362 em 17/08 e 534 em 19/08): destinos de navegação,
+**547 verificações** (eram 286 em 10/08, 362 em 17/08 e 534 em 19/08): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -558,7 +560,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 |---|---|---|---|---|
 | Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | **35/35, código 0** |
 | Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | **35/35 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **545/545, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **547/547, código 0** |
 | Toque alcançável | 3 botões | 25 telas | 35 telas | **35 telas, 0 inalcançável** |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** |
 | Compilação para o alvo | — | — | **não havia projeto** | **`MDCAP_U5` linka**; *Build* do CubeIDE 0 erros |
@@ -760,7 +762,7 @@ foi confirmado por oito execuções consecutivas.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 545
+**6.0 A verificação automática não alcança a camada de firmware.** As 547
 verificações e as 35 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
@@ -825,7 +827,7 @@ STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 | Projeto | `MDCAP_U5/`, irmão do `MDCAP_FW` — Makefile, HAL do CubeU5 1.9.0, BSP oficial do DK2 |
 | Compila | `make` e o botão *Build* do STM32CubeIDE 2.2.0 (0 erros, 0 avisos, 9,4 s) |
 | Ocupação | **433 KB** de flash (11% de 4 MB) e **2.078 KB** de RAM (69% de 3.008 KB) |
-| Aceleração | Chrom-ART (DMA2D) **ligada**; NeoChrom VG preparado, faltando a biblioteca NemaGFX da ST |
+| Aceleração | **NeoChrom VG (GPU2D) ligado** desde 26/08; ele substitui o Chrom-ART, que sai para não haver dois donos do mesmo pixel |
 | Aplicação | **não é copiada** — o Makefile compila `MDCAP_FW/Core/Application`, a mesma árvore do simulador |
 
 **O que isso NÃO significa.** O binário **nunca foi gravado**: não há kit. Foi
@@ -1022,6 +1024,7 @@ declara isso ao operador em vez de deixá-lo supor.
 | STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
 | STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `MDCAP_U5` |
 | BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911`, Octo-SPI `MX66UW1G45G` |
+| **NemaGFX** | v9.5.0 (do LVGL), Think Silicon | **Binário fechado** (`libnemagfx-float-abi-hard.a`, 299 KB) que dirige a GPU NeoChrom do U5G9. Linkado no firmware desde 26/08/2026; aviso na tela de Licenças |
 | Fonte Ubuntu | Regular 0.83 (Canonical), **modificada** | Fonte da interface, embutida no firmware como TTF. É subconjunto com 50 glifos do Latin Extended-A trocados por ícones. UFL 1.0 exibida na tela de Licenças desde 21/08/2026 |
 
 Qt e MinGW são ferramentas de simulação e **não integram o produto**.
@@ -1080,6 +1083,23 @@ configuração. Nenhum deles aparece em compilação, captura ou navegação; a 
 grava o valor certo e ninguém o lê. A varredura foi concluída sobre os sete, e
 não há um quarto.
 
+**Sobre a aceleração gráfica do U5.** Até 26/08 o firmware usava o **Chrom-ART
+(DMA2D)**, que acelera duas coisas: preencher e copiar retângulo. Passou a usar o
+**NeoChrom VG (GPU2D)**, que é a GPU do U5G9 — periférico distinto, com
+interrupção e clock próprios — e que acelera nove tipos de tarefa, entre elas
+**texto, borda e linha**. A escolha se justifica pelo que esta interface desenha:
+139 rótulos, 100 bordas e 80 cantos arredondados. Custo medido: +21.440 bytes de
+flash e +10.736 de RAM.
+
+> 🔴 **Sem medição no alvo.** Nada foi gravado. O ganho é estruturalmente
+> provável e pode ser invisível se o tempo de quadro já estiver folgado. Há
+> chave para comparar (`make LV_NEMA=0`) quando houver kit.
+
+> ⚠️ **A NemaGFX é binário proprietário da Think Silicon.** O aviso entrou na
+> tela de Licenças, mas o `.a` não vem acompanhado de arquivo de licença;
+> redistribuí-lo dentro de equipamento médico é decisão da qualidade. É do mesmo
+> tipo da pendência da fonte Ubuntu.
+
 **Quatro funções foram acrescentadas além do escopo contratado**, a partir da
 comparação com o equipamento de referência: escolha do intervalo de média com
 busca automática do trecho mais estável, seleção da equação de predito, avisos
@@ -1089,7 +1109,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **545
+de calendário, persistência de configuração e desenho das telas — **547
 verificações automáticas e 35 capturas em três idiomas**, todas passando. Eram
 286 e 23 na 1ª emissão e 534 e 35 na 2ª; o que foi feito entre elas está nas
 seções 3.3 e 3.4.

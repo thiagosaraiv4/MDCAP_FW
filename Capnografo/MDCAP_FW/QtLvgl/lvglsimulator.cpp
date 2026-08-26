@@ -4052,6 +4052,14 @@ static void runNavTest()
                  txt.contains("UBUNTU FONT LICENCE Version 1.0"));
         navCheck("a condicao que obriga a incluir a licenca esta presente",
                  txt.contains("must contain the above copyright"));
+        /* A NemaGFX e um BINARIO PROPRIETARIO da Think Silicon linkado no
+         * firmware do U5 desde 26/08/2026. O cabecalho dela pede que o aviso
+         * acompanhe "all copies or substantial portions" -- e um firmware
+         * gravado e uma copia, exatamente como vale para MIT e BSD-3. */
+        navCheck("o aviso da NemaGFX esta presente",
+                 txt.contains("Think Silicon"));
+        navCheck("o texto da permissao da NemaGFX esta presente",
+                 txt.contains("copies of the Materials"));
     }
 
     /* --- equacoes de predito ---

@@ -949,37 +949,48 @@
 #endif
 
 /* ---------------------------------------------------------------------------
- * NeoChrom VG (GPU2D do U5G9), via NemaGFX
+ * NeoChrom VG (GPU2D do U5G9), via NemaGFX -- LIGADO em 26/08/2026
  *
- * E o acelerador que o kit anuncia na caixa, e o que faz diferenca em vetorial,
- * rotacao e escala. Queremos ele ligado.
+ * E a GPU de verdade do U5G9, e nao o mesmo que o Chrom-ART. Sao dois
+ * perifericos independentes: bases distintas (AHB1 +0x0B000 e +0x0F000),
+ * interrupcoes distintas (118 contra 132/133) e clocks distintos. O DMA2D voce
+ * CONFIGURA -- 141 registradores -- e ele move um retangulo. O GPU2D nao tem
+ * mapa de registradores na HAL (`typedef uint32_t GPU2D_TypeDef`) porque nao se
+ * dirige por registrador: ele consome LISTAS DE COMANDO montadas pela NemaGFX.
  *
- * O QUE FALTA, e nao e um define:
+ * POR QUE VALE A PENA AQUI, contado no codigo e nao estimado: a unidade de
+ * desenho do DMA2D aceita DOIS tipos de tarefa (preencher e imagem); a do
+ * NeoChrom aceita nove, entre elas TEXTO, BORDA e LINHA. E esta interface tem
+ * 139 rotulos, 100 bordas e 80 cantos arredondados -- ou seja, o grosso do
+ * desenho era exatamente o que o Chrom-ART deixava para o Cortex-M33.
  *
- *   A COLA VEM NO LVGL       lv_draw_nema_gfx_stm32_hal.c esta na arvore.
- *   A BIBLIOTECA NAO VEM     lv_draw_nema_gfx_utils.h inclui
- *                            "libs/nema_gfx/include/cortex_m33/nema_core.h" e
- *                            companhia, e o diretorio libs/nema_gfx NAO EXISTE
- *                            aqui. A NemaGFX e da ST/Think Silicon e chega pelo
- *                            pacote completo do STM32CubeU5 ou pelo
- *                            X-CUBE-DISPLAY -- nenhum dos dois esta no GitHub,
- *                            os dois pedem conta na ST. Conferido em 21/08/2026.
+ * As fontes sao 4 bpp, que cai direto no caminho acelerado (NEMA_A4): nao foi
+ * preciso regerar fonte nenhuma. E nao ha sombra em lugar nenhum, entao nao ha
+ * retorno silencioso ao software por causa disso.
  *
- * PARA LIGAR, quando a biblioteca estiver na maquina:
+ * ONDE A BIBLIOTECA ESTAVA. Em 21/08 eu procurei no GitHub da ST, no
+ * X-CUBE-DISPLAY 3.0.0 e no STM32CubeU5 1.9.0 e conclui que nao existia. Estava
+ * DENTRO DO PROPRIO LVGL, em libs/nema_gfx -- a nossa copia e que tinha sido
+ * trazida sem o diretorio libs/. Reposta da tag v9.5.0, a mesma versao daqui.
  *
- *   1. copie a arvore da NemaGFX para
- *        Core/Application/Library/lvgl/libs/nema_gfx/
- *      (o LVGL espera include/cortex_m33/ e a lib compilada para M33);
- *   2. acrescente ao Makefile do U5 o caminho de include e o -l da biblioteca;
- *   3. troque o 0 abaixo por 1;
- *   4. MEÇA antes e depois. Acelerador que ninguem mediu e fe, nao engenharia --
- *      ver a secao de 21/08/2026 sobre o pico de 138 ms, que era o simulador se
- *      desenhando e nao a interface.
+ * AINDA NAO MEDIDO NO ALVO. Nada disto foi gravado. O ganho e estruturalmente
+ * provavel e pode ser invisivel na pratica -- se o tempo de quadro ja estiver
+ * folgado, acelerar nao muda nada que alguem perceba. Para comparar:
  *
- * As duas linhas de configuracao ja estao escritas e valem para o U5G9: e so o
- * interruptor que espera a biblioteca.
+ *     make LV_NEMA=0        e trocar o 1 abaixo por 0
+ *
+ * VETORIAL CONTINUA DESLIGADO, e e outra decisao. LV_USE_NEMA_VG cobra um pool
+ * de RESX*RESY+10K -- 385 KB a 800x480 -- para estencil, e a RAM ja esta em
+ * 69%. Ligar sem fixar LV_NEMA_GFX_MAX_RESY desperdica ~94 KB, porque o padrao
+ * dele e 600 e nao 480.
  * ------------------------------------------------------------------------- */
-#define LV_USE_NEMA_GFX 0
+#ifdef QT_SIM
+    /* O simulador desenha por software num PC: nao ha GPU2D, e a biblioteca e
+     * um .a de Cortex-M33. Ligar aqui quebraria o build do simulador. */
+    #define LV_USE_NEMA_GFX 0
+#else
+    #define LV_USE_NEMA_GFX 1
+#endif
 
 #if LV_USE_NEMA_GFX
     /* _M33_NEMAPVG e a variante com vetorial, que e o que o U5G9 tem. A outra

@@ -65,6 +65,21 @@ void BoardShim_Gpu2dInit(void)
     __HAL_RCC_GPU2D_CLK_ENABLE();
     hgpu2d.Instance = GPU2D;
     if(HAL_GPU2D_Init(&hgpu2d) != HAL_OK) Error_Handler();
+
+    /* A INTERRUPCAO, que ninguem liga por nos.
+     *
+     * A cola do LVGL espera a lista de comandos terminar por
+     * HAL_GPU2D_CommandListCpltCallback, que so e chamada de dentro de
+     * HAL_GPU2D_IRQHandler. Sem o NVIC armado, a callback nunca vem e o
+     * lv_thread_sync_wait do dispatch espera para sempre: a tela congela na
+     * PRIMEIRA operacao acelerada, sem erro e sem mensagem.
+     *
+     * Nao da erro de compilacao nem de link. E o mesmo alcapao do DMA2D, que
+     * ja custou um comentario em stm32u5xx_it.c. */
+    HAL_NVIC_SetPriority(GPU2D_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(GPU2D_IRQn);
+    HAL_NVIC_SetPriority(GPU2D_ER_IRQn, 5, 0);
+    HAL_NVIC_EnableIRQ(GPU2D_ER_IRQn);
 }
 #endif /* LV_USE_NEMA_GFX */
 

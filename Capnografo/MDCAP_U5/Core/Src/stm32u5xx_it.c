@@ -42,6 +42,26 @@ void SysTick_Handler(void)
  * cairia no Default_Handler do startup, que e um while(1) -- o aparelho travaria
  * na primeira operacao acelerada, sem log e sem pista. Custa tres linhas evitar.
  */
+#if LV_USE_NEMA_GFX
+/**
+ * NeoChrom: fim de lista de comandos, e erro.
+ *
+ * A HAL chama daqui a CommandListCpltCallback, e e ela que a cola do LVGL usa
+ * para saber que a GPU terminou. Sem estes dois, os vetores 132 e 133 apontam
+ * para o Default_Handler -- um while(1) -- e a tela congela na primeira
+ * operacao acelerada, calada.
+ */
+void GPU2D_IRQHandler(void)
+{
+    HAL_GPU2D_IRQHandler(&hgpu2d);
+}
+
+void GPU2D_ER_IRQHandler(void)
+{
+    HAL_GPU2D_ER_IRQHandler(&hgpu2d);
+}
+#endif /* LV_USE_NEMA_GFX */
+
 void DMA2D_IRQHandler(void)
 {
     /* Limpa a bandeira de fim de transferencia antes de avisar o LVGL: deixar a

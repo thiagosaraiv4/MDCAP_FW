@@ -133,29 +133,42 @@ INCLUDES += -I$(APP)/Devices -I$(APP)/Drivers
 
 # --- NeoChrom VG (NemaGFX) --------------------------------------------------
 #
-# Desligado hoje porque a BIBLIOTECA nao esta no repositorio -- so a cola vem no
-# LVGL. Ela e da ST/Think Silicon; conferido em 21/08/2026 que NAO esta no GitHub
-# da ST nem no X-CUBE-DISPLAY 3.0.0, entao vem do pacote completo do STM32CubeU5
-# (baixado pelo STM32CubeMX).
+# LIGADO em 26/08/2026.
 #
-# ATENCAO AO CAMINHO DOS HEADERS. O LVGL os inclui por caminho RELATIVO --
-# "../../../libs/nema_gfx/include/cortex_m33/nema_core.h" --, entao acrescentar
-# -I NAO resolve: os headers TEM de ser copiados para dentro da arvore, em
+# A biblioteca vem DENTRO DO PROPRIO LVGL, em libs/nema_gfx -- e nao no pacote
+# da ST, que foi onde eu procurei em 21/08 e conclui, errado, que nao existia.
+# A nossa copia do LVGL tinha sido trazida SEM o diretorio libs/, so com src/ e
+# a raiz, entao aqui ela nao aparecia. Reposta a partir da tag v9.5.0, a mesma
+# versao que usamos, e so o que serve ao M33: as variantes M55 e M7 seriam
+# megabytes inuteis.
+#
+# NAO HA -I AQUI, DE PROPOSITO. O LVGL inclui os headers por caminho RELATIVO
+# -- "../../../libs/nema_gfx/include/cortex_m33/nema_core.h" --, entao o que
+# importa e o diretorio EXISTIR no lugar certo:
 #
 #     Core/Application/Library/lvgl/libs/nema_gfx/include/cortex_m33/
 #
-# Medido: com LV_USE_NEMA_GFX em 1 e sem a biblioteca, falham exatamente 8
-# arquivos, todos por esse include, e NENHUM por codigo nosso. O lado de ca esta
-# completo.
+# Acrescentar -I nao resolveria nada.
 #
-# NEMA_DIR serve so para a BIBLIOTECA compilada (-L e -l):
+# O sufixo do arquivo nao e enfeite. Conferido com readelf, os objetos de
+# libnemagfx-float-abi-hard.a sao Cortex-M33, FPv5/FP-D16 e "VFP registers" --
+# exatamente os nossos -mcpu, -mfpu e -mfloat-abi. Linkar a variante de float
+# por software da erro de ABI incompativel, que fala de ponto flutuante e nao
+# de biblioteca trocada.
 #
-#     make NEMA_DIR=/caminho/da/NemaGFX
+# Para comparar tamanho e desempenho sem o NeoChrom:  make LV_NEMA=0
+# (e trocar LV_USE_NEMA_GFX para 0 no lv_conf.h -- sao os dois lados).
 #
-# e trocar LV_USE_NEMA_GFX para 1 no lv_conf.h.
-NEMA_DIR ?=
-ifneq ($(NEMA_DIR),)
-  LIBS += -L$(NEMA_DIR)/lib -lnemagfx
+# VARIAVEL PROPRIA, e nao `LIBS +=` aqui. Este bloco vem ANTES da linha que
+# define `LIBS =`, e aquele `=` apaga o que tiver sido acrescentado antes: o
+# build compilava e morria em "undefined reference to nema_cl_submit", que
+# parece biblioteca faltando e era ordem de atribuicao no Makefile.
+NEMA_DIR  ?= $(APP)/Library/lvgl/libs/nema_gfx
+LV_NEMA   ?= 1
+ifneq ($(LV_NEMA),0)
+  NEMA_LDLIBS := -L$(NEMA_DIR)/lib/core/cortex_m33_NemaPVG/gcc -lnemagfx-float-abi-hard
+else
+  NEMA_LDLIBS :=
 endif
 
 OPT = -Os -g3
@@ -167,7 +180,7 @@ CXXFLAGS += -std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics
 ASFLAGS  = $(MCUOPTS) $(OPT) -Wall -fdata-sections -ffunction-sections
 
 LDSCRIPT = STM32U5G9ZJTXQ_FLASH.ld
-LIBS     = -lc -lm -lnosys
+LIBS     = -lc -lm -lnosys $(NEMA_LDLIBS)
 # nosys.specs alem de nano.specs: sem ele o link falha em _read, _write, _sbrk
 # e companhia -- e o ld nao diz "falta stub de sistema", diz "dangerous
 # relocation: unsupported relocation", que manda procurar no lugar errado.

@@ -76,6 +76,27 @@ Nada além disso foi verificado — **não há placa aqui**.
 * **Exames não persistem.** Falta o `examBackend_t` para a Octo-SPI — o kit tem
   1 Gbit soldado esperando. Ver `../PORTE_U5.md`, seção 3.4.
 
+### Desenho: hoje e 100% software
+
+**Nem o NeoChrom nem o Chrom-ART estao ligados.** O U5G9 tem os dois; o firmware
+nao usa nenhum:
+
+| Acelerador | Estado | Por que |
+|---|---|---|
+| **NeoChrom VG** (NemaGFX) | desligado | `LV_USE_NEMA_GFX 0`. A **cola** vem no LVGL (`lv_draw_nema_gfx_stm32_hal.c`), mas a **biblioteca NemaGFX nao** — o driver inclui `libs/nema_gfx/include/cortex_m33/nema_core.h`, e esse diretorio nao existe aqui. E da ST/Think Silicon, chega pelo pacote do CubeU5 / X-CUBE-DISPLAY. |
+| **Chrom-ART** (DMA2D) | desligado | O driver de DMA2D do LVGL crava `stm32h7xx_hal.h`. Ligar no U5 exige apontar `LV_DRAW_DMA2D_HAL_INCLUDE` para o header do U5. |
+
+Conferido, nao suposto: os objetos de `nema_gfx` no build saem com **zero bytes**
+— o arquivo inteiro esta atras do `#if`.
+
+**Isso e escolha, nao esquecimento.** Primeiro um quadro correto na tela; depois
+aceleracao, com medida antes e depois. Ligar acelerador sem medir foi exatamente
+o que produziu o "pico de 138 ms" que se acreditou por dias e nao era o que
+parecia (secao de 21/08 no `../../ESTADO_DO_PROJETO.md`).
+
+Espere desempenho modesto na primeira gravacao: 800x480 desenhado por software
+num M33 a 160 MHz.
+
 ### O primeiro suspeito, se a tela vier errada
 
 `HAL_ICACHE_Enable()` em `Core/Src/main.c`. No H743 as caches ficaram

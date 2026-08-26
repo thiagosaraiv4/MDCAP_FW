@@ -936,14 +936,30 @@
  * o H743, que não tem essa GPU — ligar aqui não faz nada além de arrastar
  * código que não linka.
  *
- * Para o U5G9, ligar assim:
+ * ⚠ CORRECAO (21/08/2026). Este comentario dizia que "a integracao nao e
+ * trabalho nosso, o HAL da ST ja vem pronto no LVGL". Isso e METADE verdade, e
+ * a metade errada custa tempo de quem tentar:
+ *
+ *   - a COLA vem mesmo: lv_draw_nema_gfx_stm32_hal.c esta na arvore;
+ *   - a BIBLIOTECA NAO VEM. lv_draw_nema_gfx_utils.h inclui
+ *     "libs/nema_gfx/include/cortex_m33/nema_core.h" e companhia, e o diretorio
+ *     libs/nema_gfx NAO EXISTE aqui. A NemaGFX e da ST/Think Silicon e chega por
+ *     fora (pacote do STM32CubeU5 / X-CUBE-DISPLAY).
+ *
+ * Entao ligar isto NAO e trocar um define: e trazer a NemaGFX para dentro
+ * primeiro. Conferido em 21/08/2026 -- os .o de nema_gfx no build do U5 saem com
+ * ZERO bytes, porque o arquivo inteiro esta atras deste #if.
+ *
+ * Para o U5G9, quando a biblioteca estiver no lugar:
  *     #define LV_USE_NEMA_GFX  1
  *     #define LV_USE_NEMA_LIB  LV_NEMA_LIB_M33_REVC   (ou _M33_NEMAPVG p/ vetorial)
  *     #define LV_USE_NEMA_HAL  LV_NEMA_HAL_STM32
- * e desligar o DMA2D acima — no U5 quem acelera é o NeoChrom.
  *
- * O HAL da ST já vem pronto no LVGL (LV_NEMA_HAL_STM32); a integração não é
- * trabalho nosso, ao contrário do que eu supunha antes de olhar a 9.5.
+ * HOJE O U5 DESENHA TUDO EM SOFTWARE: NeoChrom desligado aqui e Chrom-ART
+ * (DMA2D) desligado logo acima, porque o driver de DMA2D do LVGL crava o header
+ * do H7. Funciona; rapido nao e. Medir ANTES de acelerar -- ver a secao de
+ * 21/08 sobre o pico de 138 ms, que foi exatamente o custo de acreditar em
+ * numero sem medida.
  * ------------------------------------------------------------------------- */
 #define LV_USE_NEMA_GFX 0
 

@@ -37,10 +37,16 @@ Ou pelo **STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
 Workspace* e aponte para `MDCAP_U5`. O projeto aparece com esse nome e o
 botao Build chama este mesmo `make`.
 
-> Se a importacao nao pegar (versoes do CubeIDE variam, e isto **nao foi testado
-> numa IDE** — nao ha como abri-la aqui), use *File -> Import -> C/C++ ->
-> Existing Code as Makefile Project*, aponte para `MDCAP_U5` e escolha o
-> toolchain **MCU ARM GCC**. O resultado e o mesmo: quem compila e o Makefile.
+> **Se o Build responder "Build not configured correctly"**, o `.cproject` nao
+> casou com a versao do CDT desta maquina. Nesse caso apague `.project` e
+> `.cproject` e refaca pela propria IDE: *File -> Import -> C/C++ -> Existing
+> Code as Makefile Project*, aponte para `MDCAP_U5` e escolha o toolchain
+> **MCU ARM GCC**. A IDE gera os dois arquivos do jeito dela, e o resultado e o
+> mesmo -- quem compila continua sendo o Makefile.
+>
+> ⚠️ **Nada disto foi testado numa IDE**: nao ha como abrir o CubeIDE de onde
+> estes arquivos foram escritos. O que esta testado e o que o botao chama:
+> `make`, que linka.
 
 Sai em `build/`: `MDCAP_U5.elf`, `.bin`, `.hex` e o `.map`.
 

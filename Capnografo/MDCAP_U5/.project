@@ -6,8 +6,10 @@
 	e o Makefile deste diretorio, que e legivel, entra no controle de versao como
 	texto e roda tambem sem IDE nenhuma. O CubeIDE so aperta o botao.
 
-	Como importar:  File -> Import -> General -> Existing Projects into Workspace
-	                -> selecione MDCAP_FW/U5
+	O buildSpec abaixo usa genmakebuilder + managedBuildNature, que e o que o CDT
+	gera para "Makefile Project with Existing Code". Com o antigo
+	org.eclipse.cdt.core.cBuilder, o console responde "Build not configured
+	correctly", que nao diz o que falta.
 
 	FICA FORA do MDCAP_FW de proposito. Enquanto era MDCAP_FW/U5, o Eclipse o
 	mostrava como SUBPASTA do projeto do H743 e nao havia como importa-lo: ele
@@ -23,8 +25,14 @@
 	</projects>
 	<buildSpec>
 		<buildCommand>
-			<name>org.eclipse.cdt.core.cBuilder</name>
+			<name>org.eclipse.cdt.managedbuilder.core.genmakebuilder</name>
 			<triggers>clean,full,incremental,</triggers>
+			<arguments>
+			</arguments>
+		</buildCommand>
+		<buildCommand>
+			<name>org.eclipse.cdt.managedbuilder.core.ScannerConfigBuilder</name>
+			<triggers>full,incremental,</triggers>
 			<arguments>
 			</arguments>
 		</buildCommand>
@@ -32,8 +40,8 @@
 	<natures>
 		<nature>org.eclipse.cdt.core.cnature</nature>
 		<nature>org.eclipse.cdt.core.ccnature</nature>
+		<nature>org.eclipse.cdt.managedbuilder.core.managedBuildNature</nature>
 		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
-		<nature>com.st.stm32cube.ide.mcu.MCUProjectNature</nature>
 	</natures>
 	<linkedResources>
 		<link>

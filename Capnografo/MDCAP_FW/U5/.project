@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Projeto do STM32CubeIDE para o STM32U5G9J-DK2.
+
+	E um MAKEFILE PROJECT, e nao um projeto gerenciado pelo CubeIDE: quem compila
+	e o Makefile deste diretorio, que e legivel, entra no controle de versao como
+	texto e roda tambem sem IDE nenhuma. O CubeIDE so aperta o botao.
+
+	Como importar:  File -> Import -> General -> Existing Projects into Workspace
+	                -> selecione MDCAP_FW/U5
+
+	NAO CONFUNDIR com o projeto MDCAP_FW_H743_LEGADO, na raiz: aquele e do outro
+	microcontrolador, nao linka desde 11/08/2026, e nao deve ser usado.
+-->
+<projectDescription>
+	<name>MDCAP_U5</name>
+	<comment>Metabolix M1 - firmware para o STM32U5G9J-DK2</comment>
+	<projects>
+	</projects>
+	<buildSpec>
+		<buildCommand>
+			<name>org.eclipse.cdt.core.cBuilder</name>
+			<triggers>clean,full,incremental,</triggers>
+			<arguments>
+			</arguments>
+		</buildCommand>
+	</buildSpec>
+	<natures>
+		<nature>org.eclipse.cdt.core.cnature</nature>
+		<nature>org.eclipse.cdt.core.ccnature</nature>
+		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUProjectNature</nature>
+	</natures>
+	<linkedResources>
+		<link>
+			<name>Application</name>
+			<type>2</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Core/Application</locationURI>
+		</link>
+	</linkedResources>
+</projectDescription>

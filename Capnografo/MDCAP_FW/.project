@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <projectDescription>
-	<name>MDCAP_FW</name>
-	<comment></comment>
+	<name>MDCAP_FW_H743_LEGADO</name>
+	<comment>NAO USE. Projeto do STM32H743, que saiu do projeto em 11/08/2026 e nao linka. O alvo e o STM32U5G9J-DK2: abra MDCAP_FW/U5 (projeto MDCAP_U5). Mantido so como referencia historica.</comment>
 	<projects>
 	</projects>
 	<buildSpec>

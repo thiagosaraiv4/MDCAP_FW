@@ -1,2 +1,9 @@
 build/
-.settings/
+
+# .settings NAO entra aqui: org.eclipse.core.resources.prefs fixa a codificacao
+# do projeto em UTF-8, e isso protege os fontes. Sem ela o Eclipse usa a
+# codificacao da maquina (Windows-1252 por aqui) e SALVAR um arquivo com acento
+# ou com os icones da interface -- que sao caracteres Unicode dentro do fonte --
+# o corrompe sem erro nenhum. Ja aconteceu por outro caminho em 19/08/2026.
+.settings/*
+!.settings/org.eclipse.core.resources.prefs

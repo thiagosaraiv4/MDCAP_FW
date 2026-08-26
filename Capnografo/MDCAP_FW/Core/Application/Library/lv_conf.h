@@ -909,59 +909,89 @@
 
 #endif /*LV_USE_SYSMON*/
 
-/* Aceleracao por DMA2D.
+/* ---------------------------------------------------------------------------
+ * ACELERACAO GRAFICA
  *
- * Ligada so no STM32H7. Nao basta "nao ser o simulador": o driver do LVGL
- * inclui um header de HAL, e o padrao dele e "stm32h7xx_hal.h" cravado
- * (lv_conf_internal.h). Com a condicao antiga (#ifdef QT_SIM ... #else ligado),
- * qualquer outro alvo tentava incluir o header do H7 e o build parava.
+ * O alvo e o STM32U5G9. O H743 saiu do projeto em 11/08/2026 e so continua aqui
+ * porque o historico se apoia nele -- entao a configuracao e escrita a partir do
+ * U5, e nao com o H7 como padrao e o U5 como excecao.
  *
- * O STM32U5G9 TEM aceleracao -- Chrom-ART e a NeoChrom VG --, e liga-la e ganho
- * real. Mas e passo posterior ao primeiro quadro na tela: para acender aqui,
- * defina LV_DRAW_DMA2D_HAL_INCLUDE como "stm32u5xx_hal.h" antes de ligar o
- * LV_USE_DRAW_DMA2D, e confira que o pixel sai certo ANTES de comemorar
- * desempenho. Ver PORTE_U5.md. */
-#if defined(STM32H743xx) || defined(STM32H7xx)
-    #define LV_USE_DRAW_DMA2D 1
-    #define LV_USE_DMA2D 1
-#else
+ * O U5G9 tem DOIS aceleradores:
+ *
+ *   Chrom-ART (DMA2D)  preenchimento, copia e mistura de retangulos. LIGADO
+ *                      aqui: e ganho imediato e o driver do LVGL so precisa
+ *                      saber qual header de HAL incluir.
+ *
+ *   NeoChrom VG        GPU 2,5D com vetorial e texturizacao. Preparado abaixo,
+ *                      mas depende de biblioteca que NAO esta no repositorio --
+ *                      ver o bloco do NeoChrom.
+ * ------------------------------------------------------------------------- */
+
+#ifdef QT_SIM
+    /* O simulador desenha por software e nao tem periferico nenhum. */
     #define LV_USE_DRAW_DMA2D 0
-    #define LV_USE_DMA2D 0
+    #define LV_USE_DMA2D      0
+#else
+    #define LV_USE_DRAW_DMA2D 1
+    #define LV_USE_DMA2D      1
+
+    /* O header de HAL do driver de DMA2D do LVGL.
+     *
+     * O padrao dele, la no lv_conf_internal.h, e "stm32h7xx_hal.h" CRAVADO.
+     * Sem esta linha, compilar para qualquer alvo que nao seja o H7 para com
+     * "stm32h7xx_hal.h: No such file or directory" -- e a mensagem manda
+     * procurar no lugar errado, porque o problema nao e o nosso codigo. */
+    #if defined(STM32U5G9xx) || defined(STM32U5xx)
+        #define LV_DRAW_DMA2D_HAL_INCLUDE "stm32u5xx_hal.h"
+    #else
+        #define LV_DRAW_DMA2D_HAL_INCLUDE "stm32h7xx_hal.h"
+    #endif
 #endif
 
 /* ---------------------------------------------------------------------------
- * NeoChrom (GPU2D) do STM32U5G9, via NemaGFX
+ * NeoChrom VG (GPU2D do U5G9), via NemaGFX
  *
- * Chega com o LVGL 9.5: src/draw/nema_gfx/. Fica DESLIGADO enquanto o alvo for
- * o H743, que não tem essa GPU — ligar aqui não faz nada além de arrastar
- * código que não linka.
+ * E o acelerador que o kit anuncia na caixa, e o que faz diferenca em vetorial,
+ * rotacao e escala. Queremos ele ligado.
  *
- * ⚠ CORRECAO (21/08/2026). Este comentario dizia que "a integracao nao e
- * trabalho nosso, o HAL da ST ja vem pronto no LVGL". Isso e METADE verdade, e
- * a metade errada custa tempo de quem tentar:
+ * O QUE FALTA, e nao e um define:
  *
- *   - a COLA vem mesmo: lv_draw_nema_gfx_stm32_hal.c esta na arvore;
- *   - a BIBLIOTECA NAO VEM. lv_draw_nema_gfx_utils.h inclui
- *     "libs/nema_gfx/include/cortex_m33/nema_core.h" e companhia, e o diretorio
- *     libs/nema_gfx NAO EXISTE aqui. A NemaGFX e da ST/Think Silicon e chega por
- *     fora (pacote do STM32CubeU5 / X-CUBE-DISPLAY).
+ *   A COLA VEM NO LVGL       lv_draw_nema_gfx_stm32_hal.c esta na arvore.
+ *   A BIBLIOTECA NAO VEM     lv_draw_nema_gfx_utils.h inclui
+ *                            "libs/nema_gfx/include/cortex_m33/nema_core.h" e
+ *                            companhia, e o diretorio libs/nema_gfx NAO EXISTE
+ *                            aqui. A NemaGFX e da ST/Think Silicon e chega pelo
+ *                            pacote completo do STM32CubeU5 ou pelo
+ *                            X-CUBE-DISPLAY -- nenhum dos dois esta no GitHub,
+ *                            os dois pedem conta na ST. Conferido em 21/08/2026.
  *
- * Entao ligar isto NAO e trocar um define: e trazer a NemaGFX para dentro
- * primeiro. Conferido em 21/08/2026 -- os .o de nema_gfx no build do U5 saem com
- * ZERO bytes, porque o arquivo inteiro esta atras deste #if.
+ * PARA LIGAR, quando a biblioteca estiver na maquina:
  *
- * Para o U5G9, quando a biblioteca estiver no lugar:
- *     #define LV_USE_NEMA_GFX  1
- *     #define LV_USE_NEMA_LIB  LV_NEMA_LIB_M33_REVC   (ou _M33_NEMAPVG p/ vetorial)
- *     #define LV_USE_NEMA_HAL  LV_NEMA_HAL_STM32
+ *   1. copie a arvore da NemaGFX para
+ *        Core/Application/Library/lvgl/libs/nema_gfx/
+ *      (o LVGL espera include/cortex_m33/ e a lib compilada para M33);
+ *   2. acrescente ao Makefile do U5 o caminho de include e o -l da biblioteca;
+ *   3. troque o 0 abaixo por 1;
+ *   4. MEÇA antes e depois. Acelerador que ninguem mediu e fe, nao engenharia --
+ *      ver a secao de 21/08/2026 sobre o pico de 138 ms, que era o simulador se
+ *      desenhando e nao a interface.
  *
- * HOJE O U5 DESENHA TUDO EM SOFTWARE: NeoChrom desligado aqui e Chrom-ART
- * (DMA2D) desligado logo acima, porque o driver de DMA2D do LVGL crava o header
- * do H7. Funciona; rapido nao e. Medir ANTES de acelerar -- ver a secao de
- * 21/08 sobre o pico de 138 ms, que foi exatamente o custo de acreditar em
- * numero sem medida.
+ * As duas linhas de configuracao ja estao escritas e valem para o U5G9: e so o
+ * interruptor que espera a biblioteca.
  * ------------------------------------------------------------------------- */
 #define LV_USE_NEMA_GFX 0
+
+#if LV_USE_NEMA_GFX
+    /* _M33_NEMAPVG e a variante com vetorial, que e o que o U5G9 tem. A outra
+     * (_M33_REVC) e para o silicio sem a unidade vetorial. */
+    #define LV_USE_NEMA_LIB LV_NEMA_LIB_M33_NEMAPVG
+    #define LV_USE_NEMA_HAL LV_NEMA_HAL_STM32
+
+    /* Com a GPU no comando, o DMA2D sai: dois donos para o mesmo pixel e a
+     * receita de artefato intermitente. */
+    #undef  LV_USE_DRAW_DMA2D
+    #define LV_USE_DRAW_DMA2D 0
+#endif
 
 
 /*1: Enable the runtime performance profiler*/

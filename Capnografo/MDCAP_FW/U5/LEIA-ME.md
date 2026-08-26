@@ -76,26 +76,51 @@ Nada além disso foi verificado — **não há placa aqui**.
 * **Exames não persistem.** Falta o `examBackend_t` para a Octo-SPI — o kit tem
   1 Gbit soldado esperando. Ver `../PORTE_U5.md`, seção 3.4.
 
-### Desenho: hoje e 100% software
+### Aceleracao grafica
 
-**Nem o NeoChrom nem o Chrom-ART estao ligados.** O U5G9 tem os dois; o firmware
-nao usa nenhum:
+O U5G9 tem dois aceleradores. **Um esta ligado, o outro depende de biblioteca que
+nao esta aqui.**
 
-| Acelerador | Estado | Por que |
+| Acelerador | Estado | |
 |---|---|---|
-| **NeoChrom VG** (NemaGFX) | desligado | `LV_USE_NEMA_GFX 0`. A **cola** vem no LVGL (`lv_draw_nema_gfx_stm32_hal.c`), mas a **biblioteca NemaGFX nao** — o driver inclui `libs/nema_gfx/include/cortex_m33/nema_core.h`, e esse diretorio nao existe aqui. E da ST/Think Silicon, chega pelo pacote do CubeU5 / X-CUBE-DISPLAY. |
-| **Chrom-ART** (DMA2D) | desligado | O driver de DMA2D do LVGL crava `stm32h7xx_hal.h`. Ligar no U5 exige apontar `LV_DRAW_DMA2D_HAL_INCLUDE` para o header do U5. |
+| **Chrom-ART (DMA2D)** | ✅ **ligado** | Preenchimento, copia e mistura. Entrou em 21/08/2026 e esta no binario -- os objetos de `draw/dma2d` compilam 1.862 bytes de codigo. |
+| **NeoChrom VG (NemaGFX)** | ⬜ preparado, desligado | Falta a **biblioteca**, nao o interruptor. Ver abaixo. |
 
-Conferido, nao suposto: os objetos de `nema_gfx` no build saem com **zero bytes**
-— o arquivo inteiro esta atras do `#if`.
+#### O que faltou para o NeoChrom, exatamente
 
-**Isso e escolha, nao esquecimento.** Primeiro um quadro correto na tela; depois
-aceleracao, com medida antes e depois. Ligar acelerador sem medir foi exatamente
-o que produziu o "pico de 138 ms" que se acreditou por dias e nao era o que
-parecia (secao de 21/08 no `../../ESTADO_DO_PROJETO.md`).
+A **cola** vem no LVGL (`lv_draw_nema_gfx_stm32_hal.c`). A **biblioteca nao**:
+`lv_draw_nema_gfx_utils.h` inclui `libs/nema_gfx/include/cortex_m33/nema_core.h`
+e companhia, e esse diretorio nao existe na arvore. A NemaGFX e da ST/Think
+Silicon e chega no **pacote completo do STM32CubeU5** ou no **X-CUBE-DISPLAY** —
+conferido em 21/08/2026: nenhum dos dois esta no GitHub, os dois exigem conta na
+ST.
 
-Espere desempenho modesto na primeira gravacao: 800x480 desenhado por software
-num M33 a 160 MHz.
+Para ligar, quando a biblioteca estiver na maquina:
+
+1. copie a arvore para `Core/Application/Library/lvgl/libs/nema_gfx/`;
+2. acrescente o caminho de include e o `-l` da biblioteca ao `Makefile`;
+3. em `lv_conf.h`, troque `LV_USE_NEMA_GFX 0` por `1` — as duas linhas de
+   configuracao (`LV_USE_NEMA_LIB`, `LV_USE_NEMA_HAL`) **ja estao escritas** e
+   valem para o U5G9, e o DMA2D se desliga sozinho, porque dois donos para o
+   mesmo pixel dao artefato intermitente;
+4. **meca antes e depois.**
+
+#### Duas armadilhas do DMA2D que ja estao desarmadas
+
+Conferidas em 21/08/2026, e nenhuma das duas daria erro de compilacao:
+
+* **O clock.** O LVGL liga o clock do DMA2D com `#if defined(STM32U5)` — e o
+  nosso build define `STM32U5G9xx`. Parecia que ia cair no `#else`, que so emite
+  um `#warning` e **nao liga clock nenhum** (registrador sem clock = falha de
+  barramento). Conferido: o proprio header da ST define `STM32U5`, entao o ramo
+  certo e tomado. Estava certo — mas por sorte de nomenclatura, e agora esta
+  escrito.
+* **A interrupcao.** `lv_draw_dma2d_init()` chama `NVIC_EnableIRQ(DMA2D_IRQn)`
+  **incondicionalmente**, mas so arma o `TCIE` se `LV_USE_DRAW_DMA2D_INTERRUPT`
+  for 1 (padrao: 0). Hoje nao dispara. No dia em que alguem ligar aquele define,
+  sem tratador o vetor cairia no `Default_Handler` — um `while(1)` — e o
+  aparelho travaria na primeira operacao acelerada, sem log. Por isso
+  `Core/Src/stm32u5xx_it.c` ja tem um `DMA2D_IRQHandler`.
 
 ### O primeiro suspeito, se a tela vier errada
 

@@ -13,6 +13,7 @@
 | `MDCAP_NAVTEST` | **534/534**, código 0 |
 | `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
 | o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
+| botão **Build** do STM32CubeIDE 2.2.0 | **0 errors, 0 warnings** em 9,4 s; mesmo tamanho do build por linha de comando (26/08) |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -607,8 +608,22 @@ nunca foi gravado.**
 > de volta reintroduz o problema.
 
 O projeto da raiz passou a se chamar **`MDCAP_FW_H743_LEGADO`**, com comentário
-dizendo *não use*. Regra de bolso: **se o log mostrar `stm32h7xx`, `cortex-m7` ou
-`STM32H743xx`, é o projeto errado.**
+dizendo *não use* — **e isso não teve efeito no workspace que já existia.**
+Conferido em 26/08/2026, na captura do operador: o Project Explorer continua
+mostrando `MDCAP_FW`. O Eclipse fixa o nome **na importação** e guarda em
+`.metadata/.plugins/org.eclipse.core.resources/.projects/`; mudar o `<name>` do
+`.project` depois não renomeia nada, e ele **não avisa da divergência**. O nome
+novo só vale para quem importar dali em diante; num workspace antigo, é *Rename*
+na própria IDE.
+
+> Mais um caso da mesma família das armadilhas 5-*: **eu escrevi no arquivo e
+> considerei feito**, sem checar se a ferramenta lê aquele arquivo depois de já
+> ter decidido. Foi o mesmo erro do `.project` aninhado — e de novo quem viu foi
+> a captura de tela, não eu.
+
+Por isso a regra de bolso **não é o nome**, é o log: **se aparecer `stm32h7xx`,
+`cortex-m7` ou `STM32H743xx`, é o projeto errado.** Ela funciona mesmo com o
+nome desatualizado.
 
 **A aplicação não é copiada.** O `Makefile` a compila de
 `../MDCAP_FW/Core/Application`, a mesma árvore que o simulador usa — duas cópias

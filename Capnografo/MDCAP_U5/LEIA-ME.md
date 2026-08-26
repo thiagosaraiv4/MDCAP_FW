@@ -17,12 +17,20 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 | **`MDCAP_U5`** | `MDCAP_U5/` (raiz do repositorio) | **ESTE.** STM32U5G9J-DK2. Compila e linka. |
 | `MDCAP_FW_H743_LEGADO` | `MDCAP_FW/` | STM32H743. Saiu do projeto em 11/08/2026 e **nao linka**. Historico. |
 
+> ⚠️ **Num workspace que ja importou o H743, ele continua aparecendo como
+> `MDCAP_FW`.** O Eclipse fixa o nome do projeto **na importacao**; mudar o
+> `<name>` do `.project` depois nao renomeia nada, e ele nao avisa. O nome novo
+> so vale para quem importar de agora em diante. Para acertar num workspace
+> antigo: botao direito no projeto -> *Rename* -> `MDCAP_FW_H743_LEGADO`. Ate
+> la, **nao confie no nome** -- confie no log (proximo paragrafo).
+
 > Os dois sao **irmaos**, e nao um dentro do outro. Enquanto o U5 morava em
 > `MDCAP_FW/U5`, o Eclipse o mostrava como *subpasta* do projeto do H743 e nao
 > havia como importa-lo — ele nao lida com projeto aninhado dentro de outro.
 
 Se o log do build mostrar `stm32h7xx`, `-mcpu=cortex-m7` ou `STM32H743xx`, **voce
-esta no projeto errado** — feche e abra o `MDCAP_U5`.
+esta no projeto errado** — feche e abra o `MDCAP_U5`. **Esta e a regra que vale**,
+porque ela olha para o que o build faz e nao para como o projeto se chama.
 
 ## Compilar
 
@@ -48,11 +56,17 @@ botao Build chama este mesmo `make`.
 > dá para usar curinga num XML do Eclipse. O `Makefile` **não** tem esse
 > problema: ele procura o compilador e o gravador sozinho (veja abaixo).
 
-O build **da IDE está reproduzido e verde**: o mesmo `make`, chamado por caminho
-absoluto, com um `PATH` reduzido ao que a IDE oferece (sem Git, sem MSYS),
-compila os 572 fontes e linka — 26/08/2026. O que **não** foi testado é a
-importação em si, porque não há CubeIDE aberto de onde estes arquivos são
-escritos.
+**O botão *Build* foi apertado e funcionou** — 26/08/2026, STM32CubeIDE 2.2.0:
+
+```
+"C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\...make.win32_.../make.exe" -j8 all
+ 444972	    452	2128368	2573792	 2745e0	build/MDCAP_U5.elf
+Build Finished. 0 errors, 0 warnings. (took 9s.431ms)
+```
+
+O `${eclipse_home}` do `.cproject` resolveu sozinho, e o tamanho bate **byte a
+byte** com o do `make` na linha de comando. Importação, Build e ligação com o
+Makefile: os três verificados na IDE de verdade, e não só reproduzidos.
 
 Sai em `build/`: `MDCAP_U5.elf`, `.bin`, `.hex` e o `.map`.
 

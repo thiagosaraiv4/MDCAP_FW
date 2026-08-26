@@ -947,6 +947,8 @@ declara isso ao operador em vez de deixá-lo supor.
 | ThorVG | 0.15.3 | Renderização vetorial (embarcado no LVGL) |
 | stb_truetype | — | Motor de fontes TrueType |
 | STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
+| STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `MDCAP_U5` |
+| BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911`, Octo-SPI `MX66UW1G45G` |
 | Fonte Ubuntu | Regular 0.83 (Canonical), **modificada** | Fonte da interface, embutida no firmware como TTF. É subconjunto com 50 glifos do Latin Extended-A trocados por ícones. UFL 1.0 exibida na tela de Licenças desde 21/08/2026 |
 
 Qt e MinGW são ferramentas de simulação e **não integram o produto**.

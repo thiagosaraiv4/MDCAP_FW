@@ -11,6 +11,8 @@
 | Instrumento | Resultado |
 |---|---|
 | `MDCAP_NAVTEST` | **534/534**, código 0 |
+| `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
+| `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
 | Coluna inglesa do `i18n` | **idêntica ao HEAD anterior**, literal a literal |
@@ -74,7 +76,7 @@ estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
 > (quantos exames ficam no aparelho), **intervalo de amostragem do contínuo** e
 > **por onde o dado sai**. As três dimensionam a memória externa; ver 5-bis.
 
-### As seis armadilhas que já pegaram mais de uma vez
+### As armadilhas que já pegaram mais de uma vez
 
 **0. Caso que FABRICA o efeito em vez de criar a causa.** Pegou três vezes em
 19/08/2026, e a terceira só apareceu como **instabilidade**, não como falha.
@@ -148,6 +150,20 @@ operador perceberia", a asserção está no lado errado.
   marque o dado com valores distinguíveis.
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
+
+**5-ter. Projeto dentro de projeto: o Eclipse não importa.** Custou uma volta
+inteira em 21/08/2026. Criei o projeto do U5 em `MDCAP_FW/U5`, escrevi `.project`
+e `.cproject`, e **nada disso ia funcionar** — o Eclipse mostra o diretório como
+*subpasta* do projeto de fora e não oferece importar. Só apareceu quando o
+operador mandou a captura do Project Explorer.
+
+A saída foi tirar de dentro: `MDCAP_FW/U5` virou `MDCAP_U5`, irmão. **Quem
+"organizar" isso movendo de volta reintroduz o problema**, e por isso o motivo
+está escrito dentro do próprio `.project`, e não só aqui.
+
+> A forma geral: **estrutura de diretório é interface com a ferramenta**, não só
+> arrumação. Vale para o Eclipse, para o `qmake` (dois fontes de mesmo nome
+> colidem no mesmo `.o`) e para o `make` (objeto que espelha o caminho do fonte).
 
 **5-bis. Guarda que roda com flag diferente da do build de verdade.** Pegou em
 21/08/2026, e o estrago foi exatamente o que uma guarda deveria impedir.
@@ -498,6 +514,134 @@ aviso). As duas têm comentário no ponto onde a dúvida vai reaparecer —
 `examStore.c` e `calLicenses.c` — porque documentação sozinha não protege quem
 está com o arquivo aberto. A confirmação regulatória das licenças é o item 10
 da lista da qualidade.
+
+### O alvo ganhou projeto, e o repositório ganhou dois (21/08/2026)
+
+O dia começou com "vou precisar mandar o código para tentarem gravar no dev kit
+do U5" e terminou com um projeto que **compila, linka e tem botão de Build**.
+Esta seção é o arco inteiro, porque ele tem partes que só fazem sentido juntas.
+
+#### O kit é o STM32U5G9J-DK2, e ele serve
+
+Conferido no *data brief* DB5075 e no BSP oficial da ST
+(`STMicroelectronics/stm32u5g9j-dk2-bsp`), não de memória:
+
+| | O produto espera | O kit tem | |
+|---|---|---|---|
+| Resolução | **800 × 480** | **800 × 480** (5", `RK050HR18`) | ✅ igual |
+| Interface | RGB paralelo | RGB paralelo 24 bits | ✅ |
+| Toque | `FT5xx6` | **`GT911`** | ⚠️ outro chip |
+| RAM p/ 2 *framebuffers* | 1,5 MB | **3 MB internos** | ✅ cabe **dentro** |
+| Núcleo | — | Cortex-**M33** | ⚠️ não é M7 |
+| Memória externa | a decidir (5-bis) | **1 Gbit Octo-SPI soldada** | ✅ dá para prototipar |
+| Gravador | — | STLINK-V3EC embarcado | ✅ sem sonda |
+
+**A resolução bater exatamente é o que torna este kit adequado** — o `800`
+aparece 34 vezes escrito à mão na aplicação. E os **3 MB internos eliminam o FMC
+e a SDRAM externa** do H7, levando junto ordem de inicialização, temporização e
+coerência de cache.
+
+#### O projeto: `MDCAP_U5/`, e por que ele NÃO fica dentro do `MDCAP_FW`
+
+`make` produz `.elf`, `.bin` e `.hex`; `make flash` grava pelo STLINK do kit.
+
+| | Ocupado | Disponível | |
+|---|---|---|---|
+| Flash | **433 KB** | 4 MB | 11% |
+| RAM | **2.078 KB** | 3.008 KB | 69% |
+
+A RAM é quase toda de duas coisas conhecidas: dois *framebuffers* de 768 KB e o
+pool do LVGL de 512 KB.
+
+O binário é coerente — conferido, não suposto: *entry* em flash, primeira palavra
+do `.bin` igual ao topo da RAM (`0x202F0000`, exatamente `ORIGIN+LENGTH` do
+*linker script*) e a segunda igual ao `Reset_Handler`. **Linkar não é funcionar:
+nunca foi gravado.**
+
+> ⚠️ **O `MDCAP_U5` é IRMÃO do `MDCAP_FW`, não filho.** Nasceu como
+> `MDCAP_FW/U5` e o Eclipse o mostrava como *subpasta* — **ele não lida com
+> projeto aninhado dentro de outro**, então não havia como importá-lo, e o
+> `.project` que eu tinha escrito não resolvia nada. Quem "arrumar" isso movendo
+> de volta reintroduz o problema.
+
+O projeto da raiz passou a se chamar **`MDCAP_FW_H743_LEGADO`**, com comentário
+dizendo *não use*. Regra de bolso: **se o log mostrar `stm32h7xx`, `cortex-m7` ou
+`STM32H743xx`, é o projeto errado.**
+
+**A aplicação não é copiada.** O `Makefile` a compila de
+`../MDCAP_FW/Core/Application`, a mesma árvore que o simulador usa — duas cópias
+divergiriam na primeira correção.
+
+#### Aceleração: Chrom-ART ligado, NeoChrom a um passo
+
+| Acelerador | Estado | |
+|---|---|---|
+| **Chrom-ART (DMA2D)** | ✅ **ligado** | 1.862 bytes de código no binário. O driver do LVGL só precisava saber qual header de HAL incluir — o padrão dele é `stm32h7xx_hal.h` **cravado**. |
+| **NeoChrom VG (NemaGFX)** | ⬜ preparado | Falta a **biblioteca**, não o interruptor. |
+
+**Medido**, não estimado: ligando `LV_USE_NEMA_GFX 1` sem a biblioteca falham
+exatamente **8 arquivos, todos pelo mesmo include, e nenhum por código nosso**. O
+`hgpu2d`, a chamada de init, as duas linhas de configuração e o gancho de `-l` já
+estão escritos.
+
+**Onde a NemaGFX NÃO está** — procurado em 21/08, para ninguém repetir: GitHub da
+ST ❌, **X-CUBE-DISPLAY 3.0.0** ❌, **STM32CubeU5 1.9.0 completo** ❌. E nenhum dos
+~40 exemplos do DK2 no próprio 1.9.0 usa GPU2D: no ecossistema da ST, quem fala
+com o NeoChrom é o **TouchGFX**. Candidato restante: **X-CUBE-TOUCHGFX**.
+
+> ⚠️ Os headers têm de ser **copiados** para
+> `Core/Application/Library/lvgl/libs/nema_gfx/`, porque o LVGL os inclui por
+> caminho **relativo**. `-I` não resolve. (Descoberto ligando o define e lendo o
+> erro, depois de eu ter escrito `-I` no Makefile achando que bastava.)
+
+> ✅ A HAL vendorizada é **idêntica** à do CubeU5 1.9.0, arquivo a arquivo, tirando
+> fim de linha. Não há o que alinhar.
+
+#### Duas armadilhas do DMA2D, conferidas — nenhuma daria erro de compilação
+
+* **O clock.** O LVGL o liga com `#if defined(STM32U5)` e nosso build define
+  `STM32U5G9xx`. Parecia que cairia no `#else`, que só emite `#warning` e **não
+  liga clock nenhum** — registrador sem clock é falha de barramento. Conferido
+  compilando: o próprio header da ST define `STM32U5`. Estava certo **por
+  nomenclatura**, e agora está escrito em vez de depender de sorte.
+* **A interrupção.** `lv_draw_dma2d_init()` chama `NVIC_EnableIRQ(DMA2D_IRQn)`
+  **incondicionalmente**, mas só arma o `TCIE` se `LV_USE_DRAW_DMA2D_INTERRUPT`
+  for 1 (padrão 0). No dia em que alguém ligar aquele define, sem tratador o
+  vetor cairia no `Default_Handler` — um `while(1)`. Entrou um `DMA2D_IRQHandler`.
+
+#### Codificação fixada em UTF-8 nos dois projetos
+
+O Eclipse avisava "no explicit encoding set". Na maioria dos projetos isso é
+ruído; **aqui não**: os textos têm acento e **os ícones são caracteres Unicode
+dentro do fonte**. Salvar pelo editor com a codificação da máquina
+(Windows-1252) corrompe **sem erro nenhum** — não quebra compilação, quebra a
+tela. É o mesmo estrago que o `Set-Content` do PowerShell fez em 19/08, por outro
+caminho.
+
+`.settings/org.eclipse.core.resources.prefs` entrou nos **dois** projetos e saiu
+do `.gitignore`: preferência que protege fonte tem de viajar com o repositório.
+Vale para o `MDCAP_FW` também, legado ou não — **a aplicação compartilhada mora
+dentro dele**.
+
+#### O que já se sabe que não vai funcionar no kit
+
+* **Alarme sonoro não soa** — o kit não tem buzzer. O visual funciona. Num teste
+  de alarme isso parece defeito e não é.
+* **Brilho não responde** — no produto é PWM por TIM15; no kit é o BSP.
+* **Sem bateria e sem carga** — não há BQ24295 nem BQ27441.
+* **Gases simulados** — o protocolo do MAG4 não chegou; a tela desenha curvas
+  plausíveis **sem sensor nenhum ligado**.
+* **Exames não persistem** — falta o `examBackend_t` para a Octo-SPI.
+
+⚠️ Ver `Core/Src/board_shim.c` antes de qualquer teste: cada símbolo ali é uma
+**dívida anotada**, não uma implementação.
+
+#### Verificação
+
+`make` em `MDCAP_U5` linka (444.964 de *text*); `check-arm-u5.sh` sem erros;
+`check-arm.sh` do H7 sem erros; simulador **534/534** e **35/35** telas em pt, en
+e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
+`power.c`) foram verificadas contra ele.
 
 ### O gráfico afastado vazio tinha DUAS causas, não uma (21/08/2026)
 

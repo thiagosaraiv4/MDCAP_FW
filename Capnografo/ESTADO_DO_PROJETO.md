@@ -12,6 +12,7 @@
 |---|---|
 | `MDCAP_NAVTEST` | **534/534**, código 0 |
 | `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
+| o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -150,6 +151,47 @@ operador perceberia", a asserção está no lado errado.
   marque o dado com valores distinguíveis.
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
+
+**5-quater. A ferramenta acha OUTRO programa com o mesmo nome, e não avisa.**
+26/08/2026. O botão *Build* do CubeIDE finalmente rodava e parava em `Program
+"make" not found in PATH`. A correção óbvia — apontar o `.cproject` para o
+`make` que vem dentro do próprio CubeIDE — resolveria **a mensagem**, e o build
+morreria logo depois, por um motivo que a mensagem não mencionava.
+
+Porque o `Makefile` varria a aplicação com `find`, e **o `PATH` da IDE não tem o
+`find` do Unix**. O que ele tem é `C:\Windows\system32ind.exe`, que existe
+desde o DOS e é o comando de **procurar texto dentro de arquivo**. Ele assume o
+lugar, lê `-name '*.c'` como o texto a procurar e responde *"Arquivo não
+encontrado - \*.c"*.
+
+O resultado não é "`find` não encontrado". É **lista de fontes vazia**, e o build
+seguindo em frente. Conferido rodando o `make` com o `PATH` reduzido ao da IDE,
+antes de mexer em qualquer coisa.
+
+> A forma geral, e é ela que vale para além deste caso: **um comando que não
+> está no `PATH` pode não faltar — pode ser substituído.** `find`, `sort`, `link`
+> e `more` existem no Windows com outro significado. O sintoma não é ausência, é
+> resposta errada com cara de resposta.
+
+Duas saídas, e escolhi a segunda:
+
+| | |
+|---|---|
+| pôr o `find` certo no `PATH` | conserta esta máquina. A próxima quebra igual. |
+| **não depender de `find`** | a varredura virou `make` puro (`rwildcard`, só `$(wildcard)`). Não há o que faltar nem o que substituir. |
+
+Junto veio o irmão do mesmo problema: a IDE chama o `make` por caminho absoluto
+e **não põe o diretório dele no `PATH`**, então o `make` não acha `sh.exe` e cai
+no `cmd.exe`, onde `mkdir -p` e `rm -rf` não existem. O `SHELL` passou a ser
+derivado do próprio `$(MAKE)` que invocou — o que também faz o build da IDE e o
+do terminal rodarem no **mesmo** shell, que é o que a 5-bis logo abaixo pede.
+
+**A verificação teve de mudar junto, e é o ponto.** Não bastava `make` linkar no
+terminal — era exatamente isso que dava confiança falsa. Passei a rodar o build
+com o `PATH` **reduzido ao que a IDE oferece**, e a comparar a lista de fontes
+antes e depois da mudança: **572 fontes, idênticas**. Sem essa comparação, trocar
+`find` por `rwildcard` poderia ter perdido arquivos calado — o mesmo defeito que
+eu estava consertando, por outra porta.
 
 **5-ter. Projeto dentro de projeto: o Eclipse não importa.** Custou uma volta
 inteira em 21/08/2026. Criei o projeto do U5 em `MDCAP_FW/U5`, escrevi `.project`

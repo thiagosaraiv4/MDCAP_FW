@@ -37,16 +37,22 @@ Ou pelo **STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
 Workspace* e aponte para `MDCAP_U5`. O projeto aparece com esse nome e o
 botao Build chama este mesmo `make`.
 
-> **Se o Build responder "Build not configured correctly"**, o `.cproject` nao
-> casou com a versao do CDT desta maquina. Nesse caso apague `.project` e
-> `.cproject` e refaca pela propria IDE: *File -> Import -> C/C++ -> Existing
-> Code as Makefile Project*, aponte para `MDCAP_U5` e escolha o toolchain
-> **MCU ARM GCC**. A IDE gera os dois arquivos do jeito dela, e o resultado e o
-> mesmo -- quem compila continua sendo o Makefile.
->
-> ⚠️ **Nada disto foi testado numa IDE**: nao ha como abrir o CubeIDE de onde
-> estes arquivos foram escritos. O que esta testado e o que o botao chama:
-> `make`, que linka.
+### Se o Build reclamar
+
+| A IDE diz | O que é | Onde arrumar |
+|---|---|---|
+| `Build not configured correctly` | o `.cproject` não casou com o CDT desta máquina | apague `.project` e `.cproject` e refaça por *File → Import → C/C++ → **Existing Code as Makefile Project***, toolchain **MCU ARM GCC**. Quem compila continua sendo o Makefile. |
+| `Program "make" not found in PATH` | o `make` do CubeIDE **não está no `PATH`** — a IDE o embute num plugin e não o publica | já resolvido: o `.cproject` chama o `make` por `${eclipse_home}/plugins/...`. Se a sua versão do CubeIDE for outra, o nome do plugin muda — corrija em *Project Properties → C/C++ Build → **Build command*** |
+
+> ⚠️ **O `.cproject` é o único arquivo daqui com versão de plugin cravada.** Não
+> dá para usar curinga num XML do Eclipse. O `Makefile` **não** tem esse
+> problema: ele procura o compilador e o gravador sozinho (veja abaixo).
+
+O build **da IDE está reproduzido e verde**: o mesmo `make`, chamado por caminho
+absoluto, com um `PATH` reduzido ao que a IDE oferece (sem Git, sem MSYS),
+compila os 572 fontes e linka — 26/08/2026. O que **não** foi testado é a
+importação em si, porque não há CubeIDE aberto de onde estes arquivos são
+escritos.
 
 Sai em `build/`: `MDCAP_U5.elf`, `.bin`, `.hex` e o `.map`.
 
@@ -57,8 +63,16 @@ STM32CubeIDE. Se o caminho não bater (muda a cada versão do CubeIDE):
 make GCC_PATH=C:/caminho/para/gnu-tools/bin
 ```
 
+> **Não precisa mais ajustar caminho nenhum na mão.** O `Makefile` procura o
+> `arm-none-eabi` e o `STM32_Programmer_CLI` dentro de `C:/ST/STM32CubeIDE*/`
+> sozinho, com curinga, e pega a versão mais nova quando há duas instaladas. O
+> `GCC_PATH=` acima é só o escape para quando a instalação estiver fora dali.
+>
 > O `make` que funciona aqui é o do CubeIDE
-> (`plugins/...externaltools.make.win32.../tools/bin`). Ponha-o no `PATH`.
+> (`plugins/...externaltools.make.win32.../tools/bin`), e ele **traz junto o
+> `sh.exe`, o `mkdir` e o `rm`** de que as receitas precisam — o `Makefile` os
+> localiza a partir do próprio `make` que o invocou, então basta chamá-lo, esteja
+> ele no `PATH` ou não.
 
 ## Gravar
 
@@ -227,10 +241,24 @@ Porque o Makefile é legível, entra no controle de versão como texto e roda em
 qualquer máquina com o `arm-none-eabi` — inclusive numa integração contínua, sem
 IDE. Quem preferir o CubeIDE importa este diretório como *Makefile project*.
 
-Duas armadilhas de Windows já estão resolvidas dentro dele, e as duas dão erro
-que aponta para o lugar errado:
+Quatro armadilhas de Windows já estão resolvidas dentro dele. **Todas as quatro
+dão uma mensagem que aponta para o lugar errado** — é por isso que cada uma tem
+o motivo escrito ao lado do remédio, no próprio `Makefile`:
 
 * **`Error 127`** — o `sh.exe` do make da ST não entende caminho `/c/...`. Por
-  isso `GCC_PATH` está na forma `C:/...`.
+  isso os caminhos estão na forma `C:/...`.
 * **`Error 206`** — são ~1.700 objetos e o Windows corta a linha de comando em
   32 KB. O link vai por **arquivo de resposta**, escrito pelo próprio `make`.
+* **Lista de fontes vazia, sem erro nenhum** — a pior das quatro. O `Makefile`
+  usava `find` para varrer a aplicação. O `PATH` da IDE **não tem o `find` do
+  Unix**, e o Windows tem um `C:\Windows\system32ind.exe` que é o comando de
+  **procurar texto**: ele assume o lugar, lê `-name '*.c'` como texto a procurar,
+  responde *"Arquivo não encontrado - \*.c"* e devolve **nada**. Não é um erro de
+  "`find` não encontrado" — é um build que segue em frente sem fontes. Hoje a
+  varredura é feita em `make` puro (`rwildcard`), sem shell nenhum. Conferido
+  comparando as duas listas: **572 fontes, idênticas**.
+* **Receita morrendo no `mkdir -p`** — a IDE chama o `make` por caminho absoluto
+  e não põe o diretório dele no `PATH`; o `make` não acha o `sh.exe` e cai no
+  `cmd.exe`, onde `mkdir -p` e `rm -rf` não existem. O `Makefile` deriva o
+  `SHELL` do próprio `$(MAKE)` que o invocou — o que também faz o build da IDE e
+  o do terminal rodarem no **mesmo** shell.

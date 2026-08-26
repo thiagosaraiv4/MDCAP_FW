@@ -15,12 +15,42 @@
 TARGET  = MDCAP_U5
 BUILD   = build
 
+# --- O shell das receitas ---------------------------------------------------
+#
+# O CubeIDE chama o make por CAMINHO ABSOLUTO e nao poe o diretorio dele no
+# PATH. O make no Windows procura o sh.exe pelo PATH; nao achando, cai no
+# cmd.exe -- onde `mkdir -p` e `rm -rf` nao existem, e o build morre em cima da
+# primeira receita, com mensagem que fala de sintaxe e nao de shell.
+#
+# O proprio diretorio do make traz sh.exe, mkdir.exe e rm.exe (BusyBox da ST).
+# Entao derivamos dali, do $(MAKE) que nos invocou, em vez de cravar versao de
+# plugin: quando o CubeIDE atualizar, isto continua valendo.
+#
+# Fixar o SHELL vale tambem no terminal: o build da IDE e o do terminal passam
+# a rodar no MESMO shell. Guarda que roda com configuracao diferente da do
+# build de verdade da confianca, nao seguranca -- ja custou caro aqui.
+MAKE_DIR := $(patsubst %/,%,$(dir $(subst \,/,$(MAKE))))
+ifneq ($(wildcard $(MAKE_DIR)/sh.exe),)
+  SHELL := $(MAKE_DIR)/sh.exe
+  export PATH := $(MAKE_DIR);$(PATH)
+endif
+
 # Caminho do arm-none-eabi. Muda a cada versao do CubeIDE -- ajuste aqui, ou
 # passe na linha de comando: make GCC_PATH=/outro/lugar/bin
 # Caminho em forma C:/... e nao /c/... : o make da ST usa um sh.exe proprio
 # que nao entende caminho estilo MSYS, e o sintoma e "Error 127" -- que
 # parece erro de compilacao e e "nao achei o compilador".
-GCC_PATH ?= C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/bin
+# PROCURA sozinho, em vez de cravar a versao do plugin: o nome do diretorio
+# muda a cada versao do CubeIDE, e este codigo vai rodar em OUTRA maquina, com
+# outra versao instalada. $(wildcard) aceita curinga; o `lastword` do que ele
+# achar em ordem pega a versao mais nova quando ha duas instaladas.
+#
+# Achando nada, o valor fica vazio e o build para em "arm-none-eabi-gcc nao
+# encontrado" -- que ao menos diz o que falta. Nesse caso, passe na mao:
+#     make GCC_PATH=C:/caminho/para/gnu-tools/bin
+CUBE_PLUGINS := $(wildcard C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins)
+GCC_ACHADO   := $(lastword $(sort $(wildcard $(addsuffix /com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32*.win32*/tools/bin,$(CUBE_PLUGINS)))))
+GCC_PATH ?= $(GCC_ACHADO)
 PREFIX   = arm-none-eabi-
 
 # No Windows os binarios tem .exe e o make nao completa sozinho: sem isto o
@@ -39,28 +69,45 @@ SZ       = $(GCC_PATH)/$(PREFIX)size$(EXE)
 APP = ../MDCAP_FW/Core/Application
 
 # ---------------------------------------------------------------- fontes
+#
+# A lista de fontes e montada com `make` PURO, sem chamar `find`.
+#
+# Nao e preciosismo: o CubeIDE compila com um PATH proprio, que NAO tem o `find`
+# do Unix -- e o Windows tem um `C:\Windows\system32ind.exe`, que e o
+# comando de PROCURAR TEXTO. Ele entra no lugar, le `-name '*.c'` como texto a
+# procurar, responde "Arquivo nao encontrado - *.c" e devolve NADA. O resultado
+# nao e um erro de "find nao encontrado": e uma lista de fontes VAZIA, e o build
+# segue em frente. Conferido em 26/08/2026 rodando o make com o PATH da IDE.
+#
+# `rwildcard` desce a arvore usando so $(wildcard), que e do proprio make e nao
+# depende de shell nenhum.
+rwildcard = $(foreach d,$(wildcard $1/*),$(call rwildcard,$d,$2))             $(wildcard $(addprefix $1/,$2))
+
+# Tira da lista $2 tudo cujo caminho contenha o texto $1. E o que substitui o
+# `-not -path` do find. ($(filter-out) nao serve: o padrao dele aceita um % so.)
+semCaminho = $(foreach f,$2,$(if $(findstring $1,$f),,$f))
 C_SOURCES  = $(wildcard Core/Src/*.c)
 C_SOURCES += $(filter-out %_template.c, $(wildcard Drivers/STM32U5xx_HAL_Driver/Src/*.c))
 C_SOURCES += $(wildcard Drivers/BSP/STM32U5G9J-DK2/*.c)
 C_SOURCES += $(wildcard Drivers/BSP/Components/*/*.c)
 
 # Aplicacao: a mesma arvore do simulador.
-C_SOURCES += $(shell find $(APP)/App -name '*.c')
+C_SOURCES += $(call rwildcard,$(APP)/App,*.c)
 C_SOURCES += $(wildcard $(APP)/Fonts/*.c)
 C_SOURCES += $(wildcard $(APP)/Commons/*.c)
 # FT5xx6 FICA DE FORA: e o controlador de toque da placa do produto. No kit o
 # toque e um GT911, e quem fala com ele e o BSP da ST (stm32u5g9j_discovery_ts).
 # Compilar os dois daria dois donos para o mesmo lv_indev.
-C_SOURCES += $(shell find $(APP)/Devices -name '*.c' -not -path '*FT5xx6*')
+C_SOURCES += $(call semCaminho,FT5xx6,$(call rwildcard,$(APP)/Devices,*.c))
 # src/drivers do LVGL fica de fora: sao drivers de plataforma alheia (NuttX,
 # SDL, X11, Wayland...) que nem compilam fora do sistema deles. Quem entrega o
 # quadro aqui e o flush_cb de Core/Src/main.c, pelo BSP.
-C_SOURCES += $(shell find $(APP)/Library/lvgl/src -name '*.c' -not -path '*/src/drivers/*')
+C_SOURCES += $(call semCaminho,/src/drivers/,$(call rwildcard,$(APP)/Library/lvgl/src,*.c))
 
-CXX_SOURCES  = $(shell find $(APP)/App -name '*.cpp')
-CXX_SOURCES += $(shell find $(APP)/Library/String -name '*.cpp' 2>/dev/null)
-CXX_SOURCES += $(shell find $(APP)/Devices -name '*.cpp')
-CXX_SOURCES += $(shell find $(APP)/Drivers -name '*.cpp')
+CXX_SOURCES  = $(call rwildcard,$(APP)/App,*.cpp)
+CXX_SOURCES += $(call rwildcard,$(APP)/Library/String,*.cpp)
+CXX_SOURCES += $(call rwildcard,$(APP)/Devices,*.cpp)
+CXX_SOURCES += $(call rwildcard,$(APP)/Drivers,*.cpp)
 
 ASM_SOURCES = Core/Startup/startup_stm32u5g9xx.s
 
@@ -183,7 +230,7 @@ size: $(BUILD)/$(TARGET).elf
 # Grava pelo STLINK-V3EC do proprio kit. Precisa do STM32CubeProgrammer.
 # O CubeProgrammer vem DENTRO do CubeIDE; nao precisa instalar a parte. Se
 # voce tiver o instalador avulso, aponte PROG para ele.
-PROG ?= C:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_2.2.500.202603051304/tools/bin/STM32_Programmer_CLI.exe
+PROG ?= $(lastword $(sort $(wildcard $(addsuffix /com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32*/tools/bin/STM32_Programmer_CLI.exe,$(CUBE_PLUGINS)))))
 flash: $(BUILD)/$(TARGET).elf
 	"$(PROG)" -c port=SWD -w $< -v -rst
 
@@ -192,4 +239,4 @@ clean:
 
 .PHONY: all clean size flash
 
--include $(shell find $(BUILD) -name '*.d' 2>/dev/null)
+-include $(call rwildcard,$(BUILD),*.d)

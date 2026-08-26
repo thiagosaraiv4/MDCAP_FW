@@ -34,9 +34,17 @@ INC="$INC -ICore/Application/Drivers -IDrivers/STM32H7xx_HAL_Driver/Inc"
 INC="$INC -IDrivers/STM32H7xx_HAL_Driver/Inc/Legacy"
 INC="$INC -IDrivers/CMSIS/Device/ST/STM32H7xx/Include -IDrivers/CMSIS/Include"
 
-# MCU=stm32h7xx nao e enfeite: commons.hpp monta o include da HAL com
-# HAL_PATH(TARGET(MCU)). Sem valor, -DMCU vira 1 e ele procura "1_hal.h".
-DEFS="-DSTM32H743xx -DUSE_HAL_DRIVER -DLV_LVGL_H_INCLUDE_SIMPLE -DMCU=stm32h7xx"
+# OS MESMOS DEFINES DO PROJETO DO CubeIDE, e nao os que dariam certo.
+#
+# Esta guarda existe para responder "vai compilar no CubeIDE?". Ela passou a
+# usar -DMCU=stm32h7xx enquanto o CubeIDE passa -DMCU=stm32h7 -- e como a HAL
+# era incluida colando MCU + "_hal.h", o check dizia VERDE e o CubeIDE parava em
+# "stm32h7_hal.h: No such file or directory". Guarda com flag diferente da do
+# build de verdade nao guarda nada; e pior que nao ter, porque da confianca.
+#
+# Corrigido em 21/08/2026 nos dois lados: aqui os defines batem, e a HAL deixou
+# de depender da grafia de MCU (ver commons.hpp).
+DEFS="-DSTM32H743xx -DUSE_HAL_DRIVER -DLV_CONF_INCLUDE_SIMPLE -DLV_LVGL_H_INCLUDE_SIMPLE -DMCU=stm32h7"
 COMMON="-mcpu=cortex-m7 $DEFS -fsyntax-only -Wall"
 
 VERBOSE=0

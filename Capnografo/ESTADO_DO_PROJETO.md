@@ -149,6 +149,34 @@ operador perceberia", a asserção está no lado errado.
 - Teste cuja premissa depende de fase (índice de anel, acumulador) precisa
   **forçar a premissa e verificar que forçou**.
 
+**5-bis. Guarda que roda com flag diferente da do build de verdade.** Pegou em
+21/08/2026, e o estrago foi exatamente o que uma guarda deveria impedir.
+
+O `check-arm.sh` existe para responder *"vai compilar no CubeIDE?"*. Ele passava
+`-DMCU=stm32h7xx`; **o CubeIDE passa `-DMCU=stm32h7`**. Enquanto a HAL era
+incluída colando `MCU` + `"_hal.h"`, as duas grafias davam headers diferentes —
+e o check dizia **verde** com o CubeIDE parando em
+`stm32h7_hal.h: No such file or directory`.
+
+Pior que não ter guarda: guarda que roda com outra configuração **dá
+confiança**. Eu commitei duas mudanças em cima dessa confiança.
+
+Corrigido nos dois lados, e a ordem importa:
+
+1. **Os defines do `check-arm.sh` passaram a ser os do CubeIDE**, copiados do log
+   de build — inclusive o `LV_CONF_INCLUDE_SIMPLE`, que também faltava.
+2. **A HAL deixou de depender da grafia de `MCU`.** Sai da *macro de
+   dispositivo* (`STM32H743xx`, `STM32U5G9xx`), que é obrigatória e única nos
+   dois builds — sem ela o CMSIS nem escolhe o header do chip. Vale para
+   `commons.hpp`, `perf_measure.h` e `Uart.hpp`, que eram os três lugares.
+
+O passo 2 é o que fecha a classe: com ele, a grafia de `MCU` deixa de importar
+para qualquer alvo.
+
+> **A pergunta que a guarda tem de responder é "o build de verdade passa?", e
+> não "uma compilação parecida passa?".** Ao escrever verificação que imita um
+> build, os flags saem do build — copiados, não lembrados.
+
 **5. Ferramenta que reescreve mais do que você mandou.** Três formas, todas já
 custaram retrabalho, e nenhuma delas dá erro:
 

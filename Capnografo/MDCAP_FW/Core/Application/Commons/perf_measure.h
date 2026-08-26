@@ -7,14 +7,28 @@
 #define PERF_MEASURE_H
 
 #ifndef QT_SIM
-/* A HAL vem de -DMCU=..., como em commons.hpp, e nao cravada numa familia:
- * com "stm32h7xx_hal.h" escrito aqui, este header sozinho impedia a
- * instrumentacao de compilar para qualquer outro alvo. */
-#define PERF_CONCAT(a, b)   a##b
-#define PERF_TARGET(_HAL)   PERF_CONCAT(_HAL, _hal.h)
-#define PERF_XSTR(x)        #x
-#define PERF_HAL_PATH(NAME) PERF_XSTR(NAME)
-#include PERF_HAL_PATH(PERF_TARGET(MCU))
+/* A HAL sai da MACRO DE DISPOSITIVO (STM32H743xx, STM32U5G9xx...), e nao de
+ * -DMCU=... .
+ *
+ * Por que nao MCU: porque a grafia dele nao e unica. O projeto do CubeIDE passa
+ * -DMCU=stm32h7 nos fontes e -DMCU=stm32h7xx no startup; o check-arm.sh passava
+ * stm32h7xx. Montar o nome do header a partir dai produziu "stm32h7_hal.h" no
+ * CubeIDE -- e o check-arm.sh nao pegou, porque usava a OUTRA grafia. Guarda que
+ * usa flag diferente da do build de verdade nao guarda nada.
+ *
+ * A macro de dispositivo, ao contrario, e obrigatoria e unica nos dois builds:
+ * sem ela o CMSIS nem escolhe o header do chip.
+ *
+ * Para um alvo novo, acrescente um ramo aqui -- ou defina PERF_HAL_INCLUDE por
+ * fora, que tem precedencia. */
+#ifndef PERF_HAL_INCLUDE
+  #if defined(STM32U5G9xx) || defined(STM32U5xx) || defined(STM32U5)
+    #define PERF_HAL_INCLUDE "stm32u5xx_hal.h"
+  #else
+    #define PERF_HAL_INCLUDE "stm32h7xx_hal.h"
+  #endif
+#endif
+#include PERF_HAL_INCLUDE
 #else
 #include <time.h>
 #endif

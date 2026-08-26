@@ -10,7 +10,11 @@
 
 #include <commons.hpp>
 
-#include HAL_PATH(TARGET(MCU))
+/* Ultimo lugar que montava o nome da HAL a partir de -DMCU=... . A grafia de
+ * MCU nao e unica entre os builds (stm32h7 no CubeIDE, stm32h7xx no
+ * check-arm.sh), e isso ja parou o build duas vezes. HAL_INCLUDE vem de
+ * commons.hpp e sai da macro de dispositivo. */
+#include HAL_INCLUDE
 
 #define NUM_UART 2
 

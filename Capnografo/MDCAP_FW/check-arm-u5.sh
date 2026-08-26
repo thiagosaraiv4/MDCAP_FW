@@ -78,39 +78,24 @@ sed 's/stm32u5xx_hal_conf_template.h/stm32u5xx_hal_conf.h/' "$TEMPLATE" \
 # --- main.h ----------------------------------------------------------------
 #
 # main.h E A COSTURA DE PLATAFORMA, e nao um detalhe: o simulador tem o dele
-# (QtLvgl/main.h) e o firmware tem o que o CubeMX gera. Apontar para o
-# Core/Inc do H743 faz 36 arquivos falharem por stm32h7xx_hal.h -- o que se
-# mede assim nao e o codigo, e o projeto errado no caminho de include.
+# (QtLvgl/main.h) e o alvo tem o seu. Apontar para o Core/Inc do H743 faz 36
+# arquivos falharem por stm32h7xx_hal.h -- o que se mede assim nao e o codigo, e
+# o projeto errado no caminho de include.
 #
-# Enquanto nao existe projeto do U5, geramos aqui o main.h minimo que ele
-# tera de ter. ESTA LISTA E O CONTRATO: e exatamente o que a camada de
-# aplicacao espera encontrar em main.h no alvo.
-cat > "$CONFDIR/main.h" <<'MAINH'
-#ifndef MAIN_H
-#define MAIN_H
-#include "stm32u5xx_hal.h"
-#include <lvgl.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
-void Error_Handler(void);
-extern lv_indev_t * indev_keypad;
-extern UART_HandleTypeDef huart4;
-extern UART_HandleTypeDef huart7;
-extern RTC_HandleTypeDef hrtc;
-extern I2C_HandleTypeDef hi2c1;
-extern I2C_HandleTypeDef hi2c4;
-#ifdef __cplusplus
-}
-#endif
-#endif /* MAIN_H */
-MAINH
+# Desde 21/08/2026 existe o main.h de verdade do U5, em U5/Core/Inc. Usamos
+# AQUELE: conferir contra um main.h inventado aqui responderia sobre um projeto
+# que nao e o que vai ser gravado.
+PROJINC="U5/Core/Inc"
+if [ ! -f "$PROJINC/main.h" ]; then
+    echo "nao encontrei $PROJINC/main.h -- o projeto do U5 sumiu do repositorio?"
+    exit 2
+fi
 
-# Core/Inc fica FORA de proposito: e do H743.
-INC="-ICore/Application/App -ICore/Application/Commons"
+INC="-I$PROJINC -ICore/Application/App -ICore/Application/Commons"
 INC="$INC -ICore/Application/Fonts -ICore/Application/Library"
 INC="$INC -ICore/Application/Library/lvgl -ICore/Application/Devices"
 INC="$INC -ICore/Application/Drivers"
+INC="$INC -IU5/Drivers/BSP/STM32U5G9J-DK2 -IU5/Drivers/BSP/Components"
 INC="$INC -I$CONFDIR -I$HALINC -I$DEVINC -I$CORINC"
 
 # MCU=stm32u5xx nao e enfeite: commons.hpp monta o include da HAL com

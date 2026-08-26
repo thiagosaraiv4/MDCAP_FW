@@ -88,28 +88,44 @@ void PowerTask(lv_timer_t * timer)
 		HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_RESET);
 		mdcap.powerOn = false;
 
-#define PWR_WAKEUP_PIN_FLAGS  (PWR_WAKEUP_FLAG1 | PWR_WAKEUP_FLAG2 | PWR_WAKEUP_FLAG3 | \
-                               PWR_WAKEUP_FLAG4 | PWR_WAKEUP_FLAG5 | PWR_WAKEUP_FLAG6)
-
-
 		HAL_EnableDBGStandbyMode();
-
 		HAL_SuspendTick();
 
-		PWREx_WakeupPinTypeDef sPinParams;
-		/* Disable used wakeup source: PWR_WAKEUP_PIN4 */
-		HAL_PWR_DisableWakeUpPin(PWR_WAKEUP_PIN2);
+		/* O caminho de standby e a UNICA parte desta tela que depende da
+		 * familia do MCU: a API de pino de despertar mudou entre o STM32H7 e o
+		 * STM32U5. No H7 e uma struct (PWREx_WakeupPinTypeDef) passada a
+		 * HAL_PWREx_EnableWakeUpPin; no U5 e um unico define que ja carrega
+		 * pino, polaridade e selecao de fonte.
+		 *
+		 * Guardado por familia, e nao reescrito: o H7 saiu do projeto mas o
+		 * codigo dele e o unico que ja foi exercitado, e apagar isso perderia a
+		 * referencia sem ganhar nada. */
+#if defined(STM32U5G9xx) || defined(STM32U5xx)
 
-		/* Clear all related wakeup flags */
+		/* PWR_WAKEUP_PIN2_LOW_1 = PC13 com polaridade baixa, que e o botao de
+		 * usuario do kit. NO PRODUTO ISTO TEM DE SER REVISTO: o pino de
+		 * despertar da placa nao e o mesmo do kit de avaliacao. */
+		HAL_PWR_DisableWakeUpPin(PWR_WAKEUP_PIN2);
+		HAL_PWR_EnableWakeUpPin(PWR_WAKEUP_PIN2_LOW_1);
+
+#else /* STM32H7 */
+
+/* Numa linha so: a continuacao por barra invertida ja foi comida uma vez
+ * pela ferramenta que escreveu este arquivo, e virou 'n' literal no meio do
+ * define -- armadilha 5 do ESTADO_DO_PROJETO.md. */
+#define PWR_WAKEUP_PIN_FLAGS  (PWR_WAKEUP_FLAG1 | PWR_WAKEUP_FLAG2 | PWR_WAKEUP_FLAG3 | PWR_WAKEUP_FLAG4 | PWR_WAKEUP_FLAG5 | PWR_WAKEUP_FLAG6)
+
+		PWREx_WakeupPinTypeDef sPinParams;
+		HAL_PWR_DisableWakeUpPin(PWR_WAKEUP_PIN2);
 		HAL_PWREx_ClearWakeupFlag(PWR_WAKEUP_PIN_FLAGS);
 
-		/* Enable WakeUp Pin PWR_WAKEUP_PIN4 connected to PC.13 User Button */
 		sPinParams.WakeUpPin    = PWR_WAKEUP_PIN2;
 		sPinParams.PinPolarity  = PWR_PIN_POLARITY_LOW;
 		sPinParams.PinPull      = PWR_PIN_NO_PULL;
 		HAL_PWREx_EnableWakeUpPin(&sPinParams);
 
-		/* Enter the Standby mode */
+#endif
+
 		HAL_PWR_EnterSTANDBYMode();
 
 		NVIC_SystemReset();

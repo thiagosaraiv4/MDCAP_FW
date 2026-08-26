@@ -1,0 +1,260 @@
+/**
+ * @file main.c
+ * @brief Ponto de entrada no STM32U5G9J-DK2.
+ *
+ * A ordem daqui espelha a do projeto H743 (Core/Src/main.c), que ja estava
+ * certa e custou a acertar. O que muda e a plataforma por baixo:
+ *
+ *   H743                              U5G9J-DK2
+ *   framebuffers em SDRAM externa     SRAM INTERNA (cabem: 3008 KB contiguos)
+ *   LTDC configurado a mao            BSP_LCD_Init, da propria ST
+ *   toque FT5xx6                      toque GT911, pelo BSP
+ *   caches desligadas por precaucao   ICACHE ligada, como no exemplo da ST
+ *
+ * Ver PORTE_U5.md antes de mexer.
+ */
+#include "main.h"
+#include "stm32u5g9j_discovery.h"
+#include "stm32u5g9j_discovery_lcd.h"
+#include "stm32u5g9j_discovery_ts.h"
+#include <app.h>
+#include <perf_measure.h>
+
+/* --- framebuffers ---------------------------------------------------------
+ *
+ * 800 x 480 x 2 bytes = 768.000 cada, 1.500 KB os dois. No H743 moravam em
+ * SDRAM externa, em enderecos cravados (0xC0000000 e 0xC00BB800); aqui sao
+ * vetores comuns e o linker os coloca na SRAM interna, que tem 3008 KB
+ * CONTIGUOS a partir de 0x20000000 (SRAM1+2+3+5+6).
+ *
+ * Alinhados em 32 bytes por causa do LTDC, que le em rajada.
+ */
+#define FB_PIXELS  (MY_DISP_HOR_RES * MY_DISP_VER_RES)
+
+static uint16_t FB1[FB_PIXELS] __attribute__((aligned(32)));
+static uint16_t FB2[FB_PIXELS] __attribute__((aligned(32)));
+
+static lv_display_t * lv_display_driver;
+
+void SystemClock_Config(void);
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
+static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
+
+void BoardShim_GpioInit(void);
+void BoardShim_TimersInit(void);
+void BoardShim_RtcInit(void);
+
+int main(void)
+{
+    HAL_Init();
+    SystemClock_Config();
+
+    /* Cache de instrucao. No H743 as caches ficaram DESLIGADAS por causa de
+     * falhas pretas na tela -- disputa de banda com a SDRAM. Aqui nao ha SDRAM:
+     * o framebuffer e interno, e o exemplo da propria ST para este kit liga a
+     * ICACHE. Se aparecer artefato na tela, este e o primeiro suspeito. */
+    HAL_ICACHE_Enable();
+
+    BoardShim_GpioInit();
+    BoardShim_TimersInit();
+    BoardShim_RtcInit();
+
+    BSP_LED_Init(LED_GREEN);
+
+    /* Painel em RGB565: e o formato que o lv_conf.h declara
+     * (LV_COLOR_DEPTH 16) e o que os framebuffers acima reservam. */
+    if(BSP_LCD_InitEx(0, LCD_ORIENTATION_LANDSCAPE, LCD_PIXEL_FORMAT_RGB565,
+                      MY_DISP_HOR_RES, MY_DISP_VER_RES) != BSP_ERROR_NONE) {
+        Error_Handler();
+    }
+    BSP_LCD_SetLayerAddress(0, 0, (uint32_t)FB1);
+    BSP_LCD_DisplayOn(0);
+    BSP_LCD_SetBrightness(0, 100);
+
+    {
+        TS_Init_t ts = {0};
+        ts.Width       = MY_DISP_HOR_RES;
+        ts.Height      = MY_DISP_VER_RES;
+        ts.Orientation = TS_SWAP_NONE;
+        ts.Accuracy    = 0;
+        if(BSP_TS_Init(0, &ts) != BSP_ERROR_NONE) {
+            /* Sem toque a tela ainda aparece, e ver a tela ja e o primeiro
+             * marco. Nao aborta o arranque por causa disto. */
+            BSP_LED_On(LED_GREEN);
+        }
+    }
+
+    perf_init();
+    lv_init();
+    lv_tick_set_cb(HAL_GetTick);
+
+    /* Motor TrueType. Tem de vir depois do lv_init() e ANTES de criar
+     * qualquer tela: o LVGL mede o texto ja na criacao do label, nao so ao
+     * desenhar. */
+    initTTfont();
+
+    lv_display_driver = lv_display_create(MY_DISP_HOR_RES, MY_DISP_VER_RES);
+    /* Tamanho em BYTES, e a conta sai de LV_COLOR_DEPTH: sizeof(lv_color_t)
+     * vale 3 no LVGL 9 e ja produziu buffer declarado maior que o real. */
+    lv_display_set_buffers(lv_display_driver, FB1, FB2,
+                           FB_PIXELS * (LV_COLOR_DEPTH / 8),
+                           LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(lv_display_driver, flush_cb);
+
+    {
+        lv_indev_t * indev_touch = lv_indev_create();
+        lv_indev_set_type(indev_touch, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(indev_touch, touchpad_read_cb);
+
+        indev_keypad = lv_indev_create();
+        lv_indev_set_type(indev_keypad, LV_INDEV_TYPE_ENCODER);
+        lv_indev_set_read_cb(indev_keypad, keypad_read);
+    }
+
+    main_app();
+
+    while(1) {
+        uint32_t t = perf_start();
+        uint32_t idle_ms = lv_timer_handler();
+        g_perf.render_us = perf_stop_us(t);
+        if(g_perf.render_us > g_perf.max_render_us) {
+            g_perf.max_render_us = g_perf.render_us;
+        }
+        g_perf.frame_count++;
+
+        if(idle_ms > 0) {
+            if(idle_ms > 5) idle_ms = 5;
+            HAL_Delay(idle_ms);
+        }
+    }
+}
+
+/**
+ * Entrega o quadro ao LTDC.
+ *
+ * Em LV_DISPLAY_RENDER_MODE_DIRECT o LVGL desenha no framebuffer inteiro e
+ * chama isto uma vez por atualizacao, com `px_map` apontando para o buffer que
+ * acabou de ser desenhado. Trocamos o endereco da camada e mandamos recarregar
+ * no proximo apagamento vertical -- IMMEDIATE rasgaria a imagem no meio.
+ */
+static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
+{
+    LV_UNUSED(area);
+
+    if(lv_display_flush_is_last(disp)) {
+        BSP_LCD_SetLayerAddress(0, 0, (uint32_t)px_map);
+        BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);
+    }
+    lv_display_flush_ready(disp);
+}
+
+/** Toque, pelo GT911 do kit. */
+static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
+{
+    LV_UNUSED(indev);
+    static int32_t ultimoX = 0, ultimoY = 0;
+
+    TS_State_t st = {0};
+    if(BSP_TS_GetState(0, &st) == BSP_ERROR_NONE && st.TouchDetected) {
+        ultimoX = (int32_t)st.TouchX;
+        ultimoY = (int32_t)st.TouchY;
+        data->state = LV_INDEV_STATE_PRESSED;
+    }
+    else {
+        data->state = LV_INDEV_STATE_RELEASED;
+    }
+    /* Mantem a ultima posicao no RELEASED: o LVGL usa a coordenada do soltar
+     * para decidir em que widget o clique terminou. */
+    data->point.x = ultimoX;
+    data->point.y = ultimoY;
+}
+
+/**
+ * Encoder/teclado.
+ *
+ * O kit nao tem: fica mudo. Existe porque a aplicacao registra o dispositivo e
+ * algumas telas o usam como alternativa ao toque.
+ *
+ * NAO GRAVE ESTADO AQUI SEM `volatile` SE VIER A SER ALIMENTADO POR
+ * INTERRUPCAO -- foi um dos achados da revisao do H743 (ver 6-bis do
+ * ESTADO_DO_PROJETO.md): o compilador guarda o valor num registrador e a tecla
+ * se perde.
+ */
+static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data)
+{
+    LV_UNUSED(indev);
+    data->state = LV_INDEV_STATE_RELEASED;
+    data->key   = 0;
+}
+
+/**
+ * Clock: 160 MHz a partir do MSI de 4 MHz (PLL1 x80 /2).
+ *
+ * Copiado do exemplo BSP da propria ST para este kit, e nao calculado aqui de
+ * cabeca: valor de PLL errado nao da erro de compilacao, da placa que nao
+ * arranca ou periferico com temporizacao errada.
+ */
+void SystemClock_Config(void)
+{
+    RCC_ClkInitTypeDef clk = {0};
+    RCC_OscInitTypeDef osc = {0};
+
+    /* Faixa de tensao 1 e obrigatoria acima de 100 MHz. */
+    __HAL_RCC_PWR_CLK_ENABLE();
+    HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1);
+    HAL_PWREx_ConfigSupply(PWR_SMPS_SUPPLY);
+    __HAL_RCC_PWR_CLK_DISABLE();
+
+    osc.OscillatorType = RCC_OSCILLATORTYPE_MSI;
+    osc.MSIState            = RCC_MSI_ON;
+    osc.MSIClockRange       = RCC_MSIRANGE_4;
+    osc.MSICalibrationValue = RCC_MSICALIBRATION_DEFAULT;
+    osc.PLL.PLLState    = RCC_PLL_ON;
+    osc.PLL.PLLSource   = RCC_PLLSOURCE_MSI;
+    osc.PLL.PLLMBOOST   = RCC_PLLMBOOST_DIV1;
+    osc.PLL.PLLM        = 1;
+    osc.PLL.PLLN        = 80;
+    osc.PLL.PLLR        = 2;
+    osc.PLL.PLLP        = 2;
+    osc.PLL.PLLQ        = 2;
+    osc.PLL.PLLFRACN    = 0;
+    osc.PLL.PLLRGE      = RCC_PLLVCIRANGE_0;
+    if(HAL_RCC_OscConfig(&osc) != HAL_OK) Error_Handler();
+
+    clk.ClockType = RCC_CLOCKTYPE_SYSCLK | RCC_CLOCKTYPE_HCLK |
+                    RCC_CLOCKTYPE_PCLK1  | RCC_CLOCKTYPE_PCLK2 |
+                    RCC_CLOCKTYPE_PCLK3;
+    clk.SYSCLKSource   = RCC_SYSCLKSOURCE_PLLCLK;
+    clk.AHBCLKDivider  = RCC_SYSCLK_DIV1;
+    clk.APB1CLKDivider = RCC_HCLK_DIV1;
+    clk.APB2CLKDivider = RCC_HCLK_DIV1;
+    clk.APB3CLKDivider = RCC_HCLK_DIV1;
+    if(HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_4) != HAL_OK) Error_Handler();
+}
+
+/**
+ * Parada dura.
+ *
+ * ⚠ Copia o vicio do H743 DE PROPOSITO, para nao esconder a divida: desabilita
+ * a interrupcao e trava. Num equipamento que fica dias ligado isso e o pior
+ * modo de falha -- a tela congela com dado velho na tela e nada avisa. A
+ * correcao (watchdog + tela de falha) esta na lista da revisao de firmware,
+ * secao 6-bis do ESTADO_DO_PROJETO.md. Enquanto nao houver watchdog, o LED
+ * aceso ao menos diz que foi por aqui.
+ */
+void Error_Handler(void)
+{
+    __disable_irq();
+    BSP_LED_On(LED_RED);
+    while(1) { }
+}
+
+#ifdef USE_FULL_ASSERT
+void assert_failed(uint8_t * file, uint32_t line)
+{
+    LV_UNUSED(file);
+    LV_UNUSED(line);
+    Error_Handler();
+}
+#endif

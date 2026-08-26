@@ -11,16 +11,23 @@
 
 ## 0. As duas coisas que precisam ser ditas antes de qualquer outra
 
-**1. Não existe projeto do U5 neste repositório.** O que está aqui é um projeto
-STM32CubeIDE para **STM32H743**: o `.ioc`, os *linker scripts*
-(`STM32H743ZITX_*.ld`), `Drivers/STM32H7xx_HAL_Driver` e todo o `Core/Src`
-(`ltdc.c`, `fmc.c`, `dma2d.c`, `stm32h7xx_it.c`…). Abrir e mandar compilar não
-produz binário para o U5, e **isso não é defeito do código** — é que o projeto do
-alvo nunca foi criado.
+**1. O projeto do U5 existe e compila: está em `U5/`.** Foi montado em
+21/08/2026 e **linka** — `make` produz `build/MDCAP_U5.elf`, `.bin` e `.hex`.
+Instruções em `U5/LEIA-ME.md`.
+
+O projeto **STM32H743** continua na raiz (`MDCAP_FW.ioc`, `STM32H743ZITX_*.ld`,
+`Drivers/STM32H7xx_HAL_Driver`, `Core/Src`) e **não** deve ser usado como ponto
+de partida: é outro chip e não linka desde 11/08. Os dois convivem porque
+compartilham `Core/Application`, que é a aplicação de verdade.
+
+> ⚠️ **Linkar não é funcionar.** Nunca foi gravado: não há placa aqui. O que se
+> pode afirmar é que o binário é coerente — entry em flash, primeira palavra do
+> `.bin` igual ao topo da RAM (`0x202F0000`) e a segunda igual ao
+> `Reset_Handler`. O que aparece na tela na primeira gravação é desconhecido.
 
 **2. O firmware do H743 não linka desde 11/08/2026**, e isso é deliberado: a
 placa H7 saiu do projeto. Não gaste tempo tentando fazê-lo linkar. O simulador Qt
-é que é a plataforma de desenvolvimento hoje, e ele compila e roda.
+continua sendo onde o comportamento se verifica — 534 casos e 35 capturas.
 
 O que **existe** e é aproveitável: a camada de aplicação inteira — telas,
 máquina de estados do exame, alarmes, persistência, cálculo, internacionalização
@@ -198,19 +205,21 @@ Marcos pequenos, e cada um com um critério que se vê. **O erro caro aqui é mi
 "o aparelho funcionando"**: qualquer tropeço vira "não funciona" e ninguém sabe
 onde parou.
 
-| # | Marco | Como saber que passou |
-|---|---|---|
-| 1 | Projeto CubeMX para o U5G9ZJ, LED piscando | o LED do kit pisca |
-| 2 | LTDC + painel, cor sólida no *framebuffer* | a tela inteira acende na cor escrita |
-| 3 | LVGL sobre esse *framebuffer*, **uma tela estática** | um `lv_label` aparece |
-| 4 | GT911 ligado ao `lv_indev` | um botão do LVGL responde ao dedo |
-| 5 | Fontes: `tt_font_init()` e os ícones | texto acentuado e ícones sem caixa vazia |
-| 6 | Aplicação: `splash` e as 15 telas | o percurso do simulador se repete no kit |
-| 7 | RTC → `appNowEpoch()` | um exame gravado tem a data certa |
-| 8 | `examBackend_t` na Octo-SPI | gravar, listar, reabrir e apagar exame |
+| # | Marco | Como saber que passou | Estado |
+|---|---|---|---|
+| 0 | Projeto que compila e linka | `make` produz o `.elf` | ✅ **feito em 21/08** |
+| 1 | Grava e arranca | o LED verde do kit acende | ⬜ |
+| 2 | Painel: alguma coisa na tela | deixa de estar preta | ⬜ |
+| 3 | LVGL desenhando | a tela inicial da aplicação aparece | ⬜ |
+| 4 | GT911 respondendo | um botão reage ao dedo | ⬜ |
+| 5 | Fontes e ícones | texto acentuado, e nenhum ícone em caixa vazia | ⬜ |
+| 6 | Percurso completo | o caminho do simulador se repete no kit | ⬜ |
+| 7 | RTC → `appNowEpoch()` | um exame gravado tem a data certa | ⬜ |
+| 8 | `examBackend_t` na Octo-SPI | gravar, listar, reabrir e apagar exame | ⬜ |
 
-**Até o marco 3 não se aprende nada sobre esta aplicação** — é o kit e o LVGL.
-Vale usar um exemplo da ST como ponto de partida em vez do nosso código.
+O marco 0 já não é o trabalho de ninguém: `U5/` compila hoje. **Comece pelo 1**,
+e não pule para o 6 — se o alvo for "o aparelho funcionando", qualquer tropeço
+vira "não funciona" e ninguém sabe onde parou.
 
 ⚠️ **No marco 5, atenção à fonte.** Os ícones da interface são caracteres
 Unicode **fundidos dentro da fonte**, em Latin Extended-A (`ICON_CLOCK` é
@@ -226,8 +235,11 @@ Ubuntu Regular recortada, com 50 glifos daquela faixa substituídos por ícones.
 headers do STM32CubeU5, em segundos, sem abrir o CubeIDE:
 
 ```bash
-CUBEU5=/c/Users/voce/STM32Cube/Repository/STM32Cube_FW_U5_V1.x.y ./check-arm-u5.sh
+CUBEU5=U5 ./check-arm-u5.sh
 ```
+
+Desde 21/08 o pacote está **dentro do repositório**, em `U5/Drivers/` — então
+`CUBEU5=U5` basta e ninguém precisa baixar nada.
 
 Ele monta sozinho as duas peças que o CubeMX geraria e que ainda não existem: o
 `stm32u5xx_hal_conf.h` (a partir do `_template` do próprio pacote) e um
@@ -257,9 +269,9 @@ O `check-arm.sh` (sem sufixo) continua apontando para o H743 e para o
 `cortex-m7`. Mantido porque o histórico do projeto se apoia nele; **para o U5, é
 o outro.**
 
-**Hoje o `check-arm-u5.sh` sai com 3**, e são os três arquivos dos símbolos de
-placa da seção 2 — não é surpresa, é a lista de trabalho. Quando o projeto do
-CubeIDE existir e nomear os pinos, tem de ir a zero.
+**Os três arquivos que ele acusava foram resolvidos** pelo `U5/Core/Inc/main.h`
+e pelo `board_shim.c`, que nomeiam os símbolos de placa. A verificação que vale
+hoje é mais forte que a de sintaxe: **`make` em `U5/` linka**.
 
 ---
 

@@ -909,13 +909,24 @@
 
 #endif /*LV_USE_SYSMON*/
 
-/* Hardware acceleration DMA2D — só existe no STM32H7, desligado no simulador Qt */
-#ifdef QT_SIM
-    #define LV_USE_DRAW_DMA2D 0
-    #define LV_USE_DMA2D 0
-#else
+/* Aceleracao por DMA2D.
+ *
+ * Ligada so no STM32H7. Nao basta "nao ser o simulador": o driver do LVGL
+ * inclui um header de HAL, e o padrao dele e "stm32h7xx_hal.h" cravado
+ * (lv_conf_internal.h). Com a condicao antiga (#ifdef QT_SIM ... #else ligado),
+ * qualquer outro alvo tentava incluir o header do H7 e o build parava.
+ *
+ * O STM32U5G9 TEM aceleracao -- Chrom-ART e a NeoChrom VG --, e liga-la e ganho
+ * real. Mas e passo posterior ao primeiro quadro na tela: para acender aqui,
+ * defina LV_DRAW_DMA2D_HAL_INCLUDE como "stm32u5xx_hal.h" antes de ligar o
+ * LV_USE_DRAW_DMA2D, e confira que o pixel sai certo ANTES de comemorar
+ * desempenho. Ver PORTE_U5.md. */
+#if defined(STM32H743xx) || defined(STM32H7xx)
     #define LV_USE_DRAW_DMA2D 1
     #define LV_USE_DMA2D 1
+#else
+    #define LV_USE_DRAW_DMA2D 0
+    #define LV_USE_DMA2D 0
 #endif
 
 /* ---------------------------------------------------------------------------

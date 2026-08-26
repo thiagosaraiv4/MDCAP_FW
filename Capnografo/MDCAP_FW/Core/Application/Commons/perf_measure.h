@@ -7,7 +7,14 @@
 #define PERF_MEASURE_H
 
 #ifndef QT_SIM
-#include "stm32h7xx_hal.h"
+/* A HAL vem de -DMCU=..., como em commons.hpp, e nao cravada numa familia:
+ * com "stm32h7xx_hal.h" escrito aqui, este header sozinho impedia a
+ * instrumentacao de compilar para qualquer outro alvo. */
+#define PERF_CONCAT(a, b)   a##b
+#define PERF_TARGET(_HAL)   PERF_CONCAT(_HAL, _hal.h)
+#define PERF_XSTR(x)        #x
+#define PERF_HAL_PATH(NAME) PERF_XSTR(NAME)
+#include PERF_HAL_PATH(PERF_TARGET(MCU))
 #else
 #include <time.h>
 #endif
@@ -36,7 +43,13 @@ extern perf_metrics_t g_perf;
  */
 static inline void perf_init(void)
 {
+    /* ARMv8-M (Cortex-M33) renomeou CoreDebug para DCB. Sem esta guarda o
+     * header compila no M7 e nao no M33, e o erro aparece longe daqui. */
+#ifdef CoreDebug
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
+#else
+    DCB->DEMCR |= DCB_DEMCR_TRCENA_Msk;
+#endif
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
 }
 

@@ -34,7 +34,9 @@ AS       = $(GCC_PATH)/$(PREFIX)gcc$(EXE) -x assembler-with-cpp
 CP       = $(GCC_PATH)/$(PREFIX)objcopy$(EXE)
 SZ       = $(GCC_PATH)/$(PREFIX)size$(EXE)
 
-APP = ../Core/Application
+# A aplicacao vive no outro diretorio, e nao aqui: e a MESMA arvore que o
+# simulador Qt compila. Duas copias divergiriam na primeira correcao.
+APP = ../MDCAP_FW/Core/Application
 
 # ---------------------------------------------------------------- fontes
 C_SOURCES  = $(wildcard Core/Src/*.c)

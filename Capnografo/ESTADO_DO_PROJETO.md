@@ -30,10 +30,10 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > vale **só para esse caminho**, no simulador. As demais telas continuam
 > verificadas apenas por captura e injeção de evento.
 
-> 🟢 **Existe projeto para o U5 desde 21/08/2026**, em `MDCAP_FW/U5/`, e ele
+> 🟢 **Existe projeto para o U5 desde 21/08/2026**, em `MDCAP_U5/` — **irmão** do `MDCAP_FW`, não dentro dele —, e ele
 > **linka**: 433 KB de flash (11% de 4 MB) e 2.078 KB de RAM (69% de 3.008 KB,
 > com os dois *framebuffers* dentro do chip). **Nunca foi gravado** — não há
-> placa aqui. Ver `MDCAP_FW/PORTE_U5.md` e `MDCAP_FW/U5/LEIA-ME.md`.
+> placa aqui. Ver `MDCAP_FW/PORTE_U5.md` e `MDCAP_U5/LEIA-ME.md`.
 >
 > ⚠️ **O H743 saiu de cena em 11/08/2026.** Não há mais placa para gravar. Não
 > gaste tempo fazendo o firmware do H7 linkar, medindo FPS nele ou
@@ -211,7 +211,7 @@ deles têm partes que são **história**, não estado corrente.
 |---|---|---|
 | **`ESTADO_DO_PROJETO.md`** (este) | "em que pé está tudo, agora" | toda sessão que mexer no projeto |
 | `MDCAP_FW/PORTE_U5.md` | "o que quem for gravar no U5G9J-DK2 precisa saber" | **vai junto com o código, quando ele for enviado** |
-| `MDCAP_FW/U5/LEIA-ME.md` | "como compilar e gravar no kit" | quando o build ou a gravação mudarem |
+| `MDCAP_U5/LEIA-ME.md` | "como compilar e gravar no kit" | quando o build ou a gravação mudarem |
 | `RELATORIO_SW_FW.md` | "o que foi entregue contra a proposta" | a cada emissão para o cliente |
 | `ESPEC_INTERFACE_MAG4.md` | "o que o firmware precisa receber do sensor" | **para enviar e voltar preenchido** |
 | `MIGRACAO_LVGL9_CONTEXTO.md` | "como a migração do LVGL foi feita e por quê" | congelado; só correções de rumo |

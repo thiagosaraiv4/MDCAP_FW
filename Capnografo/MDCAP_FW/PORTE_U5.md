@@ -11,9 +11,10 @@
 
 ## 0. As duas coisas que precisam ser ditas antes de qualquer outra
 
-**1. O projeto do U5 existe e compila: está em `U5/`.** Foi montado em
+**1. O projeto do U5 existe e compila: está em `MDCAP_U5/`,** na raiz do
+repositório, **irmão** do `MDCAP_FW` e não dentro dele. Foi montado em
 21/08/2026 e **linka** — `make` produz `build/MDCAP_U5.elf`, `.bin` e `.hex`.
-Instruções em `U5/LEIA-ME.md`.
+Instruções em `MDCAP_U5/LEIA-ME.md`.
 
 O projeto **STM32H743** continua na raiz (`MDCAP_FW.ioc`, `STM32H743ZITX_*.ld`,
 `Drivers/STM32H7xx_HAL_Driver`, `Core/Src`) e **não** deve ser usado como ponto
@@ -235,11 +236,11 @@ Ubuntu Regular recortada, com 50 glifos daquela faixa substituídos por ícones.
 headers do STM32CubeU5, em segundos, sem abrir o CubeIDE:
 
 ```bash
-CUBEU5=U5 ./check-arm-u5.sh
+CUBEU5=../MDCAP_U5 ./check-arm-u5.sh
 ```
 
-Desde 21/08 o pacote está **dentro do repositório**, em `U5/Drivers/` — então
-`CUBEU5=U5` basta e ninguém precisa baixar nada.
+Desde 21/08 o pacote está **dentro do repositório**, em `MDCAP_U5/Drivers/` —
+então esse caminho basta e ninguém precisa baixar nada.
 
 Ele monta sozinho as duas peças que o CubeMX geraria e que ainda não existem: o
 `stm32u5xx_hal_conf.h` (a partir do `_template` do próprio pacote) e um
@@ -269,9 +270,9 @@ O `check-arm.sh` (sem sufixo) continua apontando para o H743 e para o
 `cortex-m7`. Mantido porque o histórico do projeto se apoia nele; **para o U5, é
 o outro.**
 
-**Os três arquivos que ele acusava foram resolvidos** pelo `U5/Core/Inc/main.h`
+**Os três arquivos que ele acusava foram resolvidos** pelo `MDCAP_U5/Core/Inc/main.h`
 e pelo `board_shim.c`, que nomeiam os símbolos de placa. A verificação que vale
-hoje é mais forte que a de sintaxe: **`make` em `U5/` linka**.
+hoje é mais forte que a de sintaxe: **`make` em `MDCAP_U5/` linka**.
 
 ---
 

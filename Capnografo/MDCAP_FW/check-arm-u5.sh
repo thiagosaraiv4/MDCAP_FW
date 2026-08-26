@@ -85,7 +85,7 @@ sed 's/stm32u5xx_hal_conf_template.h/stm32u5xx_hal_conf.h/' "$TEMPLATE" \
 # Desde 21/08/2026 existe o main.h de verdade do U5, em U5/Core/Inc. Usamos
 # AQUELE: conferir contra um main.h inventado aqui responderia sobre um projeto
 # que nao e o que vai ser gravado.
-PROJINC="U5/Core/Inc"
+PROJINC="../MDCAP_U5/Core/Inc"
 if [ ! -f "$PROJINC/main.h" ]; then
     echo "nao encontrei $PROJINC/main.h -- o projeto do U5 sumiu do repositorio?"
     exit 2
@@ -95,7 +95,7 @@ INC="-I$PROJINC -ICore/Application/App -ICore/Application/Commons"
 INC="$INC -ICore/Application/Fonts -ICore/Application/Library"
 INC="$INC -ICore/Application/Library/lvgl -ICore/Application/Devices"
 INC="$INC -ICore/Application/Drivers"
-INC="$INC -IU5/Drivers/BSP/STM32U5G9J-DK2 -IU5/Drivers/BSP/Components"
+INC="$INC -I../MDCAP_U5/Drivers/BSP/STM32U5G9J-DK2 -I../MDCAP_U5/Drivers/BSP/Components"
 INC="$INC -I$CONFDIR -I$HALINC -I$DEVINC -I$CORINC"
 
 # MCU=stm32u5xx nao e enfeite: commons.hpp monta o include da HAL com

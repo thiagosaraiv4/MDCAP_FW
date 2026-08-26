@@ -14,8 +14,12 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 
 | | Onde | Para que serve |
 |---|---|---|
-| **`MDCAP_U5`** | `MDCAP_FW/U5/` | **ESTE.** STM32U5G9J-DK2. Compila e linka. |
-| `MDCAP_FW_H743_LEGADO` | raiz do `MDCAP_FW/` | STM32H743. Saiu do projeto em 11/08/2026 e **nao linka**. Historico. |
+| **`MDCAP_U5`** | `MDCAP_U5/` (raiz do repositorio) | **ESTE.** STM32U5G9J-DK2. Compila e linka. |
+| `MDCAP_FW_H743_LEGADO` | `MDCAP_FW/` | STM32H743. Saiu do projeto em 11/08/2026 e **nao linka**. Historico. |
+
+> Os dois sao **irmaos**, e nao um dentro do outro. Enquanto o U5 morava em
+> `MDCAP_FW/U5`, o Eclipse o mostrava como *subpasta* do projeto do H743 e nao
+> havia como importa-lo — ele nao lida com projeto aninhado dentro de outro.
 
 Se o log do build mostrar `stm32h7xx`, `-mcpu=cortex-m7` ou `STM32H743xx`, **voce
 esta no projeto errado** — feche e abra o `MDCAP_U5`.
@@ -25,17 +29,17 @@ esta no projeto errado** — feche e abra o `MDCAP_U5`.
 Pela linha de comando:
 
 ```bash
-cd MDCAP_FW/U5
+cd MDCAP_U5
 make -j8
 ```
 
 Ou pelo **STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
-Workspace* e aponte para `MDCAP_FW/U5`. O projeto aparece como **MDCAP_U5** e o
+Workspace* e aponte para `MDCAP_U5`. O projeto aparece com esse nome e o
 botao Build chama este mesmo `make`.
 
 > Se a importacao nao pegar (versoes do CubeIDE variam, e isto **nao foi testado
 > numa IDE** — nao ha como abri-la aqui), use *File -> Import -> C/C++ ->
-> Existing Code as Makefile Project*, aponte para `MDCAP_FW/U5` e escolha o
+> Existing Code as Makefile Project*, aponte para `MDCAP_U5` e escolha o
 > toolchain **MCU ARM GCC**. O resultado e o mesmo: quem compila e o Makefile.
 
 Sai em `build/`: `MDCAP_U5.elf`, `.bin`, `.hex` e o `.map`.
@@ -196,7 +200,7 @@ U5/
 ```
 
 **A camada de aplicação não é copiada para cá.** O `Makefile` a compila de
-`../Core/Application`, que é a mesma árvore que o simulador Qt usa. Duas cópias
+`../MDCAP_FW/Core/Application`, que é a mesma árvore que o simulador Qt usa. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
 há 534 casos automáticos e 35 capturas.
 

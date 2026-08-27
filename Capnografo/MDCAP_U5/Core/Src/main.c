@@ -121,9 +121,25 @@ int main(void)
         lv_indev_set_read_cb(indev_keypad, keypad_read);
     }
 
+#if MDCAP_DEMO
+    /* Antes do main_app(): o appInit() ja le os ajustes e a calibracao
+     * gravados, e sem backend instalado ele leria "nada" e cairia no padrao de
+     * fabrica -- depois disso, instalar nao adianta mais. */
+    demoInstallBackends();
+#endif
+
     main_app();
 
+#if MDCAP_DEMO
+    /* Depois do main_app(): semear passa pelo examFlow, que precisa da
+     * aplicacao de pe. */
+    demoSeedExams();
+#endif
+
     while(1) {
+#if MDCAP_DEMO
+        demoPumpSensors();
+#endif
         uint32_t t = perf_start();
         uint32_t idle_ms = lv_timer_handler();
         g_perf.render_us = perf_stop_us(t);

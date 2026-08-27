@@ -32,6 +32,12 @@ Se o log do build mostrar `stm32h7xx`, `-mcpu=cortex-m7` ou `STM32H743xx`, **voc
 esta no projeto errado** — feche e abra o `MDCAP_U5`. **Esta e a regra que vale**,
 porque ela olha para o que o build faz e nao para como o projeto se chama.
 
+> ## 👉 Vai gravar pela primeira vez? Leia [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md)
+>
+> Uma pagina so: o que olhar e em que ordem, o que ja se sabe que nao funciona
+> (e por isso nao e defeito), e o que reportar. **Metade do que parece defeito
+> na primeira gravacao e ausencia conhecida.**
+
 ## Compilar
 
 Pela linha de comando:

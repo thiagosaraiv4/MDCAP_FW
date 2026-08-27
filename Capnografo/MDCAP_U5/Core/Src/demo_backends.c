@@ -1,0 +1,360 @@
+/**
+ * @file demo_backends.c
+ * @brief Firmware de DEMONSTRACAO: dados sinteticos e memoria volatil.
+ *
+ * ============================================================================
+ * ISTO NAO E O PRODUTO. E o firmware da PRIMEIRA GRAVACAO.
+ * ============================================================================
+ *
+ * Existe por uma razao so: sem ele, o aparelho grava, acende a tela e mostra
+ * uma interface VAZIA. Nao ha MAG4 para dar gas, e nao ha meio de armazenamento
+ * para os exames -- entao a lista de exames fica vazia, a tela de resultado nao
+ * abre, os graficos nao tem ponto e o enlace de sensores cai em alarme tecnico
+ * em poucos segundos. Tudo isso e comportamento CORRETO diante da ausencia, e
+ * mesmo assim torna impossivel julgar a interface no painel de verdade.
+ *
+ * O que ele instala:
+ *
+ *   SENSORES     Mesma cenografia do simulador, byte a byte a mesma conta.
+ *                Adulto ventilado tipico com deriva lenta. NAO e modelo
+ *                fisiologico -- e cenografia para avaliar a interface.
+ *
+ *   AJUSTES      Persistencia em RAM. Sobrevive a navegacao, NAO sobrevive ao
+ *   CALIBRACAO   reinicio. E de proposito: o produto vai gravar em flash ou na
+ *   ALARMES      Octo-SPI, e fingir que ja grava esconderia o trabalho que
+ *                falta.
+ *
+ *   EXAMES       Piscina em RAM. Quatro exames de ate 48 KB, que dao cerca de
+ *                1.100 amostras cada -- ~3 h a 10 s. Some no reinicio.
+ *
+ * COMO DESLIGAR:  make DEMO=0
+ *
+ * E o que ele NAO resolve, porque nao da: alarme sonoro (o kit nao tem buzzer),
+ * bateria, carga, brilho por PWM e exportacao para pendrive.
+ */
+
+#include "main.h"
+
+#if MDCAP_DEMO
+
+#include <string.h>
+
+#include <app.h>
+#include <sensors.h>
+#include <examStore.h>
+#include <examFlow.h>
+#include <settingsStore.h>
+#include <calStore.h>
+#include <alarmStore.h>
+#include <gui/guiNav.h>
+#include <gui/calHome.h>
+
+/* ==========================================================================
+ * Sensores sinteticos
+ *
+ * A conta e a MESMA do simulador (QtLvgl/sim_stubs.cpp), de proposito: se a
+ * curva no painel nao parecer a do simulador, a diferenca esta no desenho ou no
+ * painel, e nao no dado. Duas cenografias diferentes tirariam essa conclusao.
+ * ========================================================================== */
+
+static uint32_t demoSeq;
+
+static void demoSensorInit(void)
+{
+    demoSeq = 0u;
+}
+
+static bool demoSensorPoll(sensorReading_t * out)
+{
+    uint32_t k = ++demoSeq;
+
+    /* lv_trigo_sin devolve -32767..32767 para um angulo em graus; dividindo
+     * pela amplitude cheia temos -1..1, e dai a oscilacao em torno da linha de
+     * base. */
+    float osc    = (float)lv_trigo_sin((int16_t)((k * 3u) % 360u)) / 32767.0f;
+    float wobble = (float)((k * 37u) % 100u) / 100.0f - 0.5f;
+
+    /* NAO preenche RQ nem REE: eles sao derivados de VO2 e VCO2 pela camada de
+     * sensores, como sera com o MAG4. Calcula-los aqui faria o aparelho
+     * exercitar um caminho que ele nao tem. */
+    out->VO2   = 250.0f + 15.0f * osc + wobble * 4.0f;
+    out->VCO2  = out->VO2 * 0.85f + wobble * 3.0f;
+    out->FiO2  = 40.0f + wobble * 0.6f;
+    out->FeO2  = 34.5f + wobble * 0.5f;
+    out->FeCO2 = 4.2f + wobble * 0.2f;
+    out->VT    = (uint16_t)(480.0f + wobble * 20.0f);
+    out->VE    = 7.8f + wobble * 0.4f;
+    out->FR    = (uint16_t)(16u + (k % 3u));
+    out->seq   = k;
+    out->fault = false;
+    return true;
+}
+
+static const sensorBackend_t demoSensorBackend = {
+    demoSensorInit, demoSensorPoll, NULL,
+};
+
+/* ==========================================================================
+ * Ajustes, calibracao e limites de alarme: um bloco de RAM cada
+ *
+ * As tres interfaces sao identicas (load/save de um bloco opaco), entao uma
+ * macro gera as tres. O tamanho e generoso e conferido na escrita: gravar mais
+ * do que cabe RECUSA em vez de estourar o vizinho -- e um defeito que so
+ * apareceria muito depois, como dado trocado.
+ * ========================================================================== */
+
+#define DEMO_BLOB_MAX 256u
+
+#define DEMO_BLOB_BACKEND(nome)                                               \
+    static uint8_t  nome##Buf[DEMO_BLOB_MAX];                                 \
+    static uint32_t nome##Len;                                                \
+    static bool nome##Load(void * buf, uint32_t size)                         \
+    {                                                                         \
+        if(nome##Len == 0u || size != nome##Len) return false;                \
+        memcpy(buf, nome##Buf, size);                                         \
+        return true;                                                          \
+    }                                                                         \
+    static bool nome##Save(const void * buf, uint32_t size)                   \
+    {                                                                         \
+        if(size > DEMO_BLOB_MAX) return false;                                \
+        memcpy(nome##Buf, buf, size);                                         \
+        nome##Len = size;                                                     \
+        return true;                                                          \
+    }
+
+DEMO_BLOB_BACKEND(demoSettings)
+DEMO_BLOB_BACKEND(demoCal)
+DEMO_BLOB_BACKEND(demoAlarm)
+
+static const settingsBackend_t demoSettingsBackend = { demoSettingsLoad, demoSettingsSave };
+static const calBackend_t      demoCalBackend      = { demoCalLoad,      demoCalSave      };
+static const alarmBackend_t    demoAlarmBackend    = { demoAlarmLoad,    demoAlarmSave    };
+
+/* ==========================================================================
+ * Exames: piscina em RAM
+ *
+ * Quatro por 48 KB. Um exame e o cabecalho de 104 bytes mais amostras de 44,
+ * entao 48 KB dao ~1.100 amostras -- cerca de 3 h a 10 s de intervalo. Chega
+ * para a lista ter varias linhas, o resultado abrir e os graficos terem ponto
+ * em todas as janelas, que e o que se quer ver no painel.
+ *
+ * 192 KB de .bss, contra ~919 KB livres depois dos dois framebuffers e do pool
+ * do LVGL. Cabe com folga.
+ * ========================================================================== */
+
+#define DEMO_EXAM_MAX   4u
+/* 48 KB e nao 32: o exame semeado tem 720 amostras de 44 bytes = 31.680,
+ * mais o cabecalho de 104 -- so 1 KB abaixo de 32.768. Uma nota de evento
+ * a mais e o exame passaria a ser recusado pela metade, e o sintoma seria
+ * um grafico que termina antes da hora. */
+#define DEMO_EXAM_BYTES (48u * 1024u)
+
+typedef struct {
+    uint32_t id;                       /**< 0 = vaga livre */
+    uint32_t len;
+    uint8_t  data[DEMO_EXAM_BYTES];
+} demoExam_t;
+
+static demoExam_t demoExams[DEMO_EXAM_MAX];
+static uint32_t   demoNextId = 1u;
+
+static demoExam_t * demoFind(uint32_t id)
+{
+    if(id == 0u) return NULL;
+    for(uint32_t i = 0u; i < DEMO_EXAM_MAX; i++)
+        if(demoExams[i].id == id) return &demoExams[i];
+    return NULL;
+}
+
+static bool demoExamInit(void)
+{
+    memset(demoExams, 0, sizeof(demoExams));
+    demoNextId = 1u;
+    return true;
+}
+
+/* Piscina cheia recicla o MAIS ANTIGO, e nao recusa.
+ *
+ * Recusar deixaria o aparelho parado depois do quarto exame, e quem estivesse
+ * avaliando a interface leria isso como travamento. O id cresce sempre, entao o
+ * mais antigo e o de menor id vivo. */
+static uint32_t demoExamCreate(void)
+{
+    demoExam_t * vaga = NULL;
+    for(uint32_t i = 0u; i < DEMO_EXAM_MAX; i++) {
+        if(demoExams[i].id == 0u) { vaga = &demoExams[i]; break; }
+        if(vaga == NULL || demoExams[i].id < vaga->id) vaga = &demoExams[i];
+    }
+    if(vaga == NULL) return 0u;
+
+    vaga->id  = demoNextId++;
+    vaga->len = 0u;
+    return vaga->id;
+}
+
+static bool demoExamWrite(uint32_t id, uint32_t offset, const void * data, uint32_t len)
+{
+    demoExam_t * e = demoFind(id);
+    if(e == NULL) return false;
+    /* A soma em 64 bits porque offset+len de valores grandes daria a volta em
+     * 32 e passaria na comparacao, escrevendo fora da piscina. */
+    if((uint64_t)offset + len > DEMO_EXAM_BYTES) return false;
+
+    memcpy(e->data + offset, data, len);
+    if(offset + len > e->len) e->len = offset + len;
+    return true;
+}
+
+static bool demoExamRead(uint32_t id, uint32_t offset, void * data, uint32_t len)
+{
+    demoExam_t * e = demoFind(id);
+    if(e == NULL) return false;
+    if((uint64_t)offset + len > e->len) return false;
+
+    memcpy(data, e->data + offset, len);
+    return true;
+}
+
+static uint32_t demoExamSize(uint32_t id)
+{
+    demoExam_t * e = demoFind(id);
+    return e ? e->len : 0u;
+}
+
+static uint32_t demoExamCount(void)
+{
+    uint32_t n = 0u;
+    for(uint32_t i = 0u; i < DEMO_EXAM_MAX; i++)
+        if(demoExams[i].id != 0u) n++;
+    return n;
+}
+
+/* Do MAIS RECENTE para o mais antigo, pulando os `skip` primeiros -- e o que a
+ * tela de exames espera, e e o que a paginacao dela usa. */
+static uint32_t demoExamList(uint32_t * ids, uint32_t max, uint32_t skip)
+{
+    uint32_t ordenados[DEMO_EXAM_MAX];
+    uint32_t n = 0u;
+
+    for(uint32_t i = 0u; i < DEMO_EXAM_MAX; i++)
+        if(demoExams[i].id != 0u) ordenados[n++] = demoExams[i].id;
+
+    /* Insercao: sao quatro elementos. */
+    for(uint32_t i = 1u; i < n; i++) {
+        uint32_t v = ordenados[i], j = i;
+        while(j > 0u && ordenados[j - 1u] < v) { ordenados[j] = ordenados[j - 1u]; j--; }
+        ordenados[j] = v;
+    }
+
+    if(skip >= n) return 0u;
+    uint32_t k = 0u;
+    for(uint32_t i = skip; i < n && k < max; i++) ids[k++] = ordenados[i];
+    return k;
+}
+
+static bool demoExamRemove(uint32_t id)
+{
+    demoExam_t * e = demoFind(id);
+    if(e == NULL) return false;
+    e->id  = 0u;
+    e->len = 0u;
+    return true;
+}
+
+/* Exportacao CSV: recusa, e a tela ja sabe dizer isso.
+ *
+ * Nao ha pendrive no kit -- nem porta USB A, que e item de hardware ainda nao
+ * feito. Devolver `false` faz a tela mostrar "Falha ao exportar - verifique o
+ * pendrive", que e a mensagem certa para a situacao. Fingir sucesso seria pior:
+ * o operador acharia que exportou. */
+static bool demoExportOpen(const char * path)              { (void)path; return false; }
+static bool demoExportWrite(const char * text, uint32_t n) { (void)text; (void)n; return false; }
+static bool demoExportClose(void)                          { return false; }
+
+static const examBackend_t demoExamBackend = {
+    demoExamInit, demoExamCreate, demoExamWrite, demoExamRead, demoExamSize,
+    demoExamList, demoExamCount, demoExamRemove,
+    demoExportOpen, demoExportWrite, demoExportClose,
+};
+
+/* ==========================================================================
+ * Instalacao e bombeamento
+ * ========================================================================== */
+
+void demoInstallBackends(void)
+{
+    sensorsSetBackend(&demoSensorBackend);
+    settingsStoreInstall(&demoSettingsBackend);
+    calStoreInstall(&demoCalBackend);
+    alarmStoreInstall(&demoAlarmBackend);
+    examStoreSetBackend(&demoExamBackend);
+    examStoreInit();
+}
+
+/* Bomba a camada de sensores.
+ *
+ * No produto quem chama sensorsTick() e a chegada de quadro da serial do MAG4.
+ * Aqui e o laco principal, a cada 500 ms medidos pelo HAL_GetTick -- e nao a
+ * cada volta, que dependeria da velocidade do desenho e faria a "frequencia
+ * respiratoria" mudar conforme a tela aberta. */
+void demoPumpSensors(void)
+{
+    static uint32_t ultimo;
+    uint32_t agora = HAL_GetTick();
+
+    if(ultimo == 0u) ultimo = agora;
+    if((uint32_t)(agora - ultimo) < 500u) return;
+
+    ultimo += 500u;
+    sensorsTick(500u);
+}
+
+/* Grava dois exames antes de mostrar a tela.
+ *
+ * Sem isto a lista de exames abre vazia, a tela de resultado nao tem o que
+ * abrir e os graficos de tendencia nao tem ponto -- tres telas que ficariam
+ * impossiveis de avaliar no painel.
+ *
+ * Passa pelo examFlow, e nao escrevendo no examStore direto: e o MESMO caminho
+ * que o operador percorre, entao o que aparecer na tela e o que apareceria de
+ * verdade. Semear por baixo mostraria uma tela que o aparelho nao produz.
+ *
+ * Um pontual curto e um continuo longo, para a lista mostrar a distincao que a
+ * coluna de tipo existe para dar. */
+void demoSeedExams(void)
+{
+    examFlowAbort();
+
+    mdcap.monitor.examType = EXAM_CONTINUOUS;
+    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 3 - demo");
+    examFlowEnterMonitoring();
+    if(examFlowStartRecording()) {
+        for(uint32_t i = 0u; i < 720u; i++) examFlowTick(10000u);  /* 2 h */
+        examFlowFinish();
+    }
+
+    mdcap.monitor.examType = EXAM_SPOT;
+    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 7 - demo");
+    examFlowEnterMonitoring();
+    if(examFlowStartRecording()) {
+        for(uint32_t i = 0u; i < 150u; i++) examFlowTick(10000u);  /* 25 min */
+        examFlowFinish();
+    }
+
+    examFlowAbort();
+    mdcap.patient.name[0] = '\0';
+    mdcap.monitor.examType = EXAM_SPOT;
+
+    /* VOLTA PARA A TELA INICIAL, e isto nao e cosmetico.
+     *
+     * examFlowEnterMonitoring() NAVEGA -- ele chama loadCalorimeterScreen() la
+     * dentro. Sem esta linha o aparelho ligaria ja DENTRO da monitoracao, com
+     * um exame recem-abortado, e quem ligasse pela primeira vez veria a tela
+     * errada sem nenhuma pista do motivo.
+     *
+     * guiEnterRoot e nao guiEnter: a semeadura empilhou navegacao, e o botao
+     * Voltar da tela inicial levaria de volta ao calorimetro. */
+    guiEnterRoot(loadCalHomeScreen);
+}
+
+#endif /* MDCAP_DEMO */

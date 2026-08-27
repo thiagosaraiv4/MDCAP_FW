@@ -40,6 +40,15 @@ extern UART_HandleTypeDef huart4;
 extern UART_HandleTypeDef huart7;
 extern RTC_HandleTypeDef  hrtc;
 
+#if MDCAP_DEMO
+/* Firmware de DEMONSTRACAO -- ver Core/Src/demo_backends.c. Dados sinteticos e
+ * memoria volatil, para a primeira gravacao nao mostrar uma interface vazia.
+ * Desliga com: make DEMO=0 */
+void demoInstallBackends(void);
+void demoSeedExams(void);
+void demoPumpSensors(void);
+#endif
+
 #if LV_USE_NEMA_GFX
 /* O NeoChrom. A cola do LVGL declara este mesmo nome por conta propria; aqui
  * ele existe para stm32u5xx_it.c poder passar o handle aos tratadores. */

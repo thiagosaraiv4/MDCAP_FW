@@ -119,7 +119,24 @@ MCUOPTS = $(CPU) -mthumb $(FPU) $(FLOAT)
 
 # MCU=stm32u5xx nao e enfeite: commons.hpp monta o include da HAL com
 # HAL_PATH(TARGET(MCU)). Sem valor, -DMCU vira 1 e ele procura "1_hal.h".
-DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE
+# --- Firmware de DEMONSTRACAO -----------------------------------------------
+#
+# LIGADO por padrao, e isto e uma escolha consciente: hoje NAO EXISTE outro
+# firmware util para gravar. Sem MAG4 nao ha gas, e sem meio de armazenamento
+# nao ha exame -- com DEMO=0 o aparelho acende a tela e mostra uma interface
+# vazia, com alarme tecnico de enlace caido em poucos segundos. Correto diante
+# da ausencia, e inutil para avaliar a interface no painel.
+#
+# O que ele instala esta em Core/Src/demo_backends.c: sensores sinteticos (a
+# mesma conta do simulador) e persistencia em RAM, que some no reinicio.
+#
+#     make DEMO=0        firmware sem cenografia nenhuma
+#
+# ⚠ NAO E O PRODUTO. Quando existir o driver do MAG4 e o backend da Octo-SPI,
+# o padrao aqui vira 0 e este bloco sai.
+DEMO ?= 1
+
+DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO)
 
 INCLUDES  = -ICore/Inc
 INCLUDES += -IDrivers/STM32U5xx_HAL_Driver/Inc

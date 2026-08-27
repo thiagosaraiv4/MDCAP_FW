@@ -15,6 +15,7 @@
 | o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
 | botão **Build** do STM32CubeIDE 2.2.0 | **0 errors, 0 warnings** em 9,4 s; mesmo tamanho do build por linha de comando (26/08) |
 | **NeoChrom VG ligado** no firmware do U5 | linka — 468 KB de flash (11,1%), 2.089 KB de RAM (69,4%); 96 símbolos `nema_` no binário (26/08) |
+| **Firmware de demonstração** (`DEMO=1`) | linka — 470 KB de flash (11,5%), 2.282 KB de RAM (75,9%); dados sintéticos e persistência em RAM (26/08) |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -700,6 +701,82 @@ dentro dele**.
 `check-arm.sh` do H7 sem erros; simulador **534/534** e **35/35** telas em pt, en
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
+
+### Um .elf que dá para gravar e avaliar (26/08/2026)
+
+O pedido foi direto: *"quero gerar um `.elf` que grave, a tela apareça, dê para
+tocar nela, ver todas as telas e rode algum dado aleatório igual fazemos no
+simulador"*. Faltava a última parte, e ela não é detalhe.
+
+#### Por que sem isso a gravação não valeria a viagem
+
+O simulador fornece **cinco peças** que o U5 não tem — `examStore_sim`,
+`settingsStore_sim`, `calStore_sim`, `alarmStore_sim` e o `sim_stubs` dos
+sensores. No U5 **nenhum backend era registrado**. Todo acesso é guardado
+(`if(be && be->...)`), então **não travava — degradava**, e o resultado era:
+
+* lista de exames **vazia**, tela de resultado que **não abre**, gráficos **sem
+  ponto** — três telas impossíveis de avaliar;
+* **alarme técnico de enlace caído** em poucos segundos, porque não chega dado
+  de sensor nenhum.
+
+Tudo isso é comportamento **correto** diante da ausência. E inútil para julgar a
+interface no painel.
+
+#### O que entrou
+
+`MDCAP_U5/Core/Src/demo_backends.c`, inteiro dentro de `#if MDCAP_DEMO`, com
+`make DEMO=0` para desligar:
+
+| | |
+|---|---|
+| Sensores sintéticos | **A mesma conta do simulador**, byte a byte |
+| Ajustes, calibração, alarmes | Persistência em RAM — sobrevive à navegação, some no reinício |
+| Exames | Piscina em RAM: 4 × 48 KB (~3 h cada) |
+| Semeadura | 2 exames no arranque: um contínuo de 2 h e um pontual de 25 min |
+
+**A conta dos sensores é copiada de propósito.** Se a curva no painel não
+parecer a do simulador, a diferença está no desenho ou no painel — não no dado.
+Duas cenografias diferentes tirariam essa conclusão.
+
+**A semeadura passa pelo `examFlow`**, o mesmo caminho do operador, e não
+escrevendo no `examStore` por baixo. Semear por baixo mostraria uma tela que o
+aparelho não produz.
+
+#### Três coisas que quase passaram
+
+* **A piscina estava a 1 KB de estourar.** O exame semeado tem 720 amostras de
+  44 bytes = 31.680, mais 104 de cabeçalho, contra 32 KB. Uma nota de evento a
+  mais e o exame seria recusado pela metade — e o sintoma seria **um gráfico que
+  termina antes da hora**, que ninguém associaria a tamanho de buffer. Passou
+  para 48 KB.
+* **`examFlowEnterMonitoring()` NAVEGA.** Ele chama `loadCalorimeterScreen()` lá
+  dentro. Sem corrigir, o aparelho ligaria **já dentro da monitoração**, com um
+  exame recém-abortado, e quem ligasse pela primeira vez veria a tela errada sem
+  nenhuma pista. Entrou um `guiEnterRoot(loadCalHomeScreen)` no fim — `Root` e
+  não `Enter`, porque a semeadura empilhou navegação e o Voltar da tela inicial
+  levaria de volta ao calorímetro.
+* **Exportar CSV devolve `false`.** Não há pendrive nem porta USB A. Recusar faz
+  a tela mostrar *"Falha ao exportar — verifique o pendrive"*, que é a mensagem
+  certa. Fingir sucesso seria pior: o operador acharia que exportou.
+
+#### E a página que faltava
+
+`MDCAP_U5/PRIMEIRA-GRAVACAO.md`: o que olhar **em que ordem** (uma falha no passo
+2 parece falha no passo 5), o que já se sabe que não funciona — buzzer, bateria,
+brilho, gás, persistência, exportação —, e o que reportar. **A foto do último
+passo que deu certo e a do passo seguinte** valem mais que qualquer descrição.
+
+> A comparação com o projeto oficial da LVGL para o mesmo kit rendeu duas
+> coisas: o nosso *linker script* está **certo** (a contiguidade dos 3.008 KB
+> confirmada por fonte independente), e eles chamam
+> `HAL_SYSCFG_DisableSRAMCached()`, que nós não chamamos. Ninguém liga a DCACHE2
+> aqui, então não deve morder — mas é o **suspeito nº 1** se a imagem vier com
+> lixo, e está escrito na página.
+
+**Verificação:** linka com 470 KB de flash (11,5%) e 2.282 KB de RAM (75,9%);
+símbolos do demo presentes no binário; tabela de vetores coerente. **Nada foi
+gravado** — o kit não chegou.
 
 ### O NeoChrom ligou, e a biblioteca estava debaixo do nariz (26/08/2026)
 

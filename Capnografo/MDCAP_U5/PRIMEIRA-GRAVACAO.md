@@ -112,7 +112,41 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 Isto importa. Olhando tudo de uma vez, uma falha no passo 2 parece falha no
 passo 5, e se perde o dia procurando no lugar errado.
 
-### Primeiro: **o LED vermelho está piscando?**
+### Antes de tudo: **leia o marcador de arranque**
+
+O firmware escreve numa variável, antes de cada etapa, em que ponto está. Ela
+responde de uma vez a pergunta que "a tela não acendeu" não responde: **até onde
+o firmware chegou?**
+
+**Pelo STM32CubeIDE** (é o caminho melhor — dá a linha do fonte):
+
+1. **Debug** (F11), depois **Resume** (F8)
+2. Esperar uns 5 segundos e clicar em **Suspend**
+3. Olhar a aba **Call Stack** — o nome no topo é onde parou. Se for
+   `Error_Handler`, a pilha mostra logo abaixo quem chamou
+4. Reforço: *Window → Show View → **Live Expressions***, e adicionar `g_bootStep`
+
+**Ou pela linha de comando**, sem depurador (o endereço sai do
+`build/MDCAP_U5.map`, símbolo `g_bootStep`, e **muda a cada compilação**):
+
+```bash
+STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
+```
+
+| `g_bootStep` | Onde parou |
+|---|---|
+| **1** | **clock** — HSE ou PLL |
+| **2** | cache |
+| **3** | GPIO, temporizadores, **RTC (o LSE)** |
+| **4** | **LCD** — `BSP_LCD_InitEx`, PLL3 do LTDC |
+| **5** | toque GT911 |
+| **6** | LVGL e fontes |
+| **7** | montando a aplicação |
+| **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
+
+---
+
+### E: **o LED vermelho está piscando?**
 
 Essa é a pergunta zero, e ela vale mais que todas as outras.
 

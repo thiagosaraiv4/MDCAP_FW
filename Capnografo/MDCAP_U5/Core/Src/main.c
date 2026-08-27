@@ -34,6 +34,9 @@ void BoardShim_Gpu2dInit(void);
  */
 #define FB_PIXELS  (MY_DISP_HOR_RES * MY_DISP_VER_RES)
 
+/* O marcador de arranque. Ver bootStep_t em main.h. */
+volatile uint32_t g_bootStep;
+
 static uint16_t FB1[FB_PIXELS] __attribute__((aligned(32)));
 static uint16_t FB2[FB_PIXELS] __attribute__((aligned(32)));
 
@@ -51,12 +54,28 @@ void BoardShim_RtcInit(void);
 int main(void)
 {
     HAL_Init();
+
+    /* OS LEDs ANTES DO CLOCK, e o marcador de progresso.
+     *
+     * A versao anterior inicializava os LEDs depois do SystemClock_Config --
+     * entao uma falha NO CLOCK caia no Error_Handler com o LED ainda morto, e
+     * "o LED nao pisca" ficava ambiguo entre "nao chegou no Error_Handler" e
+     * "chegou, mas antes do LED existir". Justamente o passo que hoje mais
+     * suspeitamos.
+     *
+     * Da para fazer isto aqui: o GPIO funciona no MSI de arranque (4 MHz) e o
+     * BSP_LED_Init liga o clock do proprio GPIO. */
+    BSP_LED_Init(LED_GREEN);
+    BSP_LED_Init(LED_RED);
+
+    g_bootStep = BOOT_CLOCK;
     SystemClock_Config();
 
     /* Cache de instrucao. No H743 as caches ficaram DESLIGADAS por causa de
      * falhas pretas na tela -- disputa de banda com a SDRAM. Aqui nao ha SDRAM:
      * o framebuffer e interno, e o exemplo da propria ST para este kit liga a
      * ICACHE. Se aparecer artefato na tela, este e o primeiro suspeito. */
+    g_bootStep = BOOT_CACHE;
     HAL_ICACHE_Enable();
 
     /* A SRAM interna fica FORA da DCACHE2, e isto e explicito de proposito.
@@ -81,6 +100,7 @@ int main(void)
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     HAL_SYSCFG_DisableSRAMCached();
 
+    g_bootStep = BOOT_SHIM;
     BoardShim_GpioInit();
     BoardShim_TimersInit();
     BoardShim_RtcInit();
@@ -95,11 +115,9 @@ int main(void)
      *
      * Inicializar cedo custa nada e transforma "nao funcionou" em "parou antes
      * do LCD". Achado por revisao independente em 26/08/2026. */
-    BSP_LED_Init(LED_GREEN);
-    BSP_LED_Init(LED_RED);
-
     /* Painel em RGB565: e o formato que o lv_conf.h declara
      * (LV_COLOR_DEPTH 16) e o que os framebuffers acima reservam. */
+    g_bootStep = BOOT_LCD;
     if(BSP_LCD_InitEx(0, LCD_ORIENTATION_LANDSCAPE, LCD_PIXEL_FORMAT_RGB565,
                       MY_DISP_HOR_RES, MY_DISP_VER_RES) != BSP_ERROR_NONE) {
         Error_Handler();
@@ -109,6 +127,7 @@ int main(void)
     BSP_LCD_SetBrightness(0, 100);
 
     {
+        g_bootStep = BOOT_TOUCH;
         TS_Init_t ts = {0};
         ts.Width       = MY_DISP_HOR_RES;
         ts.Height      = MY_DISP_VER_RES;
@@ -127,6 +146,7 @@ int main(void)
     BoardShim_Gpu2dInit();
 #endif
 
+    g_bootStep = BOOT_LVGL;
     perf_init();
     lv_init();
     lv_tick_set_cb(HAL_GetTick);
@@ -161,6 +181,7 @@ int main(void)
     demoInstallBackends();
 #endif
 
+    g_bootStep = BOOT_APP;
     main_app();
 
 #if MDCAP_DEMO
@@ -168,6 +189,8 @@ int main(void)
      * aplicacao de pe. */
     demoSeedExams();
 #endif
+
+    g_bootStep = BOOT_RODANDO;
 
     while(1) {
 #if MDCAP_DEMO

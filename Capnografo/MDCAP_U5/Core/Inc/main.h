@@ -27,6 +27,39 @@ void Error_Handler(void);
 
 extern lv_indev_t * indev_keypad;
 
+/* ---------------------------------------------------------------------------
+ * MARCADOR DE ARRANQUE
+ *
+ * Uma variavel so, escrita antes de cada etapa que pode travar. Existe para
+ * responder, num kit com a tela apagada, a unica pergunta que importa: ATE ONDE
+ * O FIRMWARE CHEGOU?
+ *
+ * Le-se pelo ST-LINK, com o alvo parado ou rodando, sem depurador:
+ *
+ *     STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
+ *
+ * O endereco sai do mapa de link (build/MDCAP_U5.map, simbolo g_bootStep) e
+ * muda a cada compilacao -- por isso ele e informado junto com o binario.
+ *
+ * Sem isto, "a tela nao acendeu" cobre sete etapas diferentes e o diagnostico
+ * vira adivinhacao. Com isto, vira um numero.
+ * ------------------------------------------------------------------------- */
+typedef enum {
+    BOOT_INICIO   = 0,   /**< valor apos o zeramento do .bss */
+    BOOT_CLOCK    = 1,   /**< entrando em SystemClock_Config (HSE, PLL) */
+    BOOT_CACHE    = 2,   /**< clock OK; ligando ICACHE e SRAMCACHED */
+    BOOT_SHIM     = 3,   /**< GPIO, temporizadores e RTC da placa */
+    BOOT_LCD      = 4,   /**< entrando em BSP_LCD_InitEx -- PLL3 do LTDC */
+    BOOT_TOUCH    = 5,   /**< LCD OK; inicializando o toque GT911 */
+    BOOT_LVGL     = 6,   /**< toque resolvido; lv_init e fontes */
+    BOOT_APP      = 7,   /**< LVGL OK; montando a aplicacao */
+    BOOT_RODANDO  = 8    /**< entrou no laco principal */
+} bootStep_t;
+
+/* volatile: o valor tem de estar na memoria quando o ST-LINK o ler, e nao num
+ * registrador que o otimizador achou suficiente. */
+extern volatile uint32_t g_bootStep;
+
 /* --- perifericos que a aplicacao referencia -------------------------------
  *
  * Definidos em board_shim.c. LEIA aquele arquivo antes de confiar neles: no

@@ -11,11 +11,12 @@
 | Instrumento | Resultado |
 |---|---|
 | `MDCAP_NAVTEST` | **547/547**, código 0 |
-| `make` em `MDCAP_U5` | **linka** — 433 KB de flash (11%), 2.078 KB de RAM (69%) |
+| `make` em `MDCAP_U5` | **linka** — 470 KB de flash (11,5%), 2.410 KB de RAM (80,1%) |
 | o mesmo `make` **com o `PATH` da IDE** | **linka**, código 0 — sem Git e sem MSYS no caminho (26/08) |
 | botão **Build** do STM32CubeIDE 2.2.0 | **0 errors, 0 warnings** em 9,4 s; mesmo tamanho do build por linha de comando (26/08) |
 | **NeoChrom VG ligado** no firmware do U5 | linka — 468 KB de flash (11,1%), 2.089 KB de RAM (69,4%); 96 símbolos `nema_` no binário (26/08) |
-| **Firmware de demonstração** (`DEMO=1`) | linka — 470 KB de flash (11,5%), 2.282 KB de RAM (75,9%); dados sintéticos e persistência em RAM (26/08) |
+| **Firmware de demonstração** (`DEMO=1`) | linka — 470 KB de flash (11,5%), **2.410 KB de RAM (80,1%)**; dados sintéticos e persistência em RAM (26/08) |
+| **Revisão independente** (Fable 5) | 6 achados, o primeiro fatal (o HSE do LCD); todos corrigidos e reconferidos por mim (26/08) |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -37,7 +38,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > verificadas apenas por captura e injeção de evento.
 
 > 🟢 **Existe projeto para o U5 desde 21/08/2026**, em `MDCAP_U5/` — **irmão** do `MDCAP_FW`, não dentro dele —, e ele
-> **linka**: 433 KB de flash (11% de 4 MB) e 2.078 KB de RAM (69% de 3.008 KB,
+> **linka**: 470 KB de flash (11,5% de 4 MB) e 2.410 KB de RAM (80,1% de 3.008 KB,
 > com os dois *framebuffers* dentro do chip). **Nunca foi gravado** — não há
 > placa aqui. Ver `MDCAP_FW/PORTE_U5.md` e `MDCAP_U5/LEIA-ME.md`.
 >
@@ -595,6 +596,9 @@ coerência de cache.
 | Flash | **433 KB** | 4 MB | 11% |
 | RAM | **2.078 KB** | 3.008 KB | 69% |
 
+> Números de 21/08, do firmware sem NeoChrom e sem modo de demonstração. O de
+> hoje está em 470 KB e 2.410 KB — ver a tabela no topo.
+
 A RAM é quase toda de duas coisas conhecidas: dois *framebuffers* de 768 KB e o
 pool do LVGL de 512 KB.
 
@@ -1021,7 +1025,7 @@ passo que deu certo e a do passo seguinte** valem mais que qualquer descrição.
 > aqui, então não deve morder — mas é o **suspeito nº 1** se a imagem vier com
 > lixo, e está escrito na página.
 
-**Verificação:** linka com 470 KB de flash (11,5%) e 2.282 KB de RAM (75,9%);
+**Verificação:** linka com 470 KB de flash (11,5%) e 2.410 KB de RAM (80,1%);
 símbolos do demo presentes no binário; tabela de vetores coerente. **Nada foi
 gravado** — o kit não chegou.
 

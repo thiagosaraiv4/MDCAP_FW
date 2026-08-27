@@ -50,7 +50,7 @@ STM32_Programmer_CLI -c port=SWD -ob displ
 | O que olhar | Valor que precisamos | Se estiver diferente |
 |---|---|---|
 | **TZEN** | **0** (TrustZone desligada) | Com `TZEN=1` **toda a SRAM é segura após o reset** (DS14102, §3.5.2) e o nosso firmware, que é não-seguro, não roda. Pode ter ficado assim se alguém gravou um exemplo de TrustZone antes |
-| **ECC da SRAM3** | **desligada** | Ligada, a SRAM3 cai de **832 para 768 Kbytes** — o datasheet dá "3026-Kbyte RAM" com ECC off contra "2962-Kbyte" com ECC on. O nosso *linker script* declara os **3.008 Kbytes contínuos**, e o `.bss` de 2,3 MB passa da SRAM3: com ECC ligada, parte dos dados cairia num buraco inacessível |
+| **ECC da SRAM3** | **desligada** | Ligada, a SRAM3 cai de **832 para 768 Kbytes** — o datasheet dá "3026-Kbyte RAM" com ECC off contra "2962-Kbyte" com ECC on. O nosso *linker script* declara os **3.008 Kbytes contínuos**, e o `.bss` de 2,4 MB passa da SRAM3: com ECC ligada, parte dos dados cairia num buraco inacessível |
 
 Os dois são **verificáveis em 30 segundos** e explicam falhas que, sem essa
 checagem, pareceriam defeito do nosso código.
@@ -77,7 +77,7 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 | | |
 |---|---|
 | Flash | 470 KB de 4 MB (**11,5 %**) |
-| RAM | 2.282 KB de 3.008 KB (**75,9 %**) |
+| RAM | 2.410 KB de 3.008 KB (**80,1 %**) |
 
 ---
 
@@ -86,15 +86,34 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 Isto importa. Olhando tudo de uma vez, uma falha no passo 2 parece falha no
 passo 5, e se perde o dia procurando no lugar errado.
 
+### Primeiro: **o LED vermelho está piscando?**
+
+Essa é a pergunta zero, e ela vale mais que todas as outras.
+
+| LED vermelho | O que significa |
+|---|---|
+| **Piscando** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
+| **Apagado** | O firmware passou da inicialização — siga a tabela |
+
+Piscar só o processador vivo consegue fazer. Se ele pisca, **a placa não está
+morta** — e isso já elimina metade das hipóteses.
+
 | # | O que deve acontecer | Se não acontecer, olhe primeiro |
 |---|---|---|
-| 1 | **A tela acende** (mesmo que preta) | `BSP_LCD_InitEx`; clock a 160 MHz; `PWR_SMPS_SUPPLY` |
-| 2 | **Aparece a tela inicial**, com o cartão de estado | `.bss` de 2,3 MB, os dois *framebuffers*, `_estack` |
+| 1 | **A tela acende** (mesmo que preta) | **o HSE**, antes de tudo: o clock de pixel do LCD sai do **PLL3 a partir do HSE**, e não do MSI que move o sistema. Depois: `BSP_LCD_InitEx`, faixa de tensão 1, `PWR_SMPS_SUPPLY` |
+| 2 | **Aparece a tela inicial**, com o cartão de estado | `.bss` de 2,4 MB, os dois *framebuffers*, `_estack` |
 | 3 | **A imagem é estável** — sem lixo, sem faixas, sem rasgo | ⚠️ ver a seção 4 |
-| 4 | **O LED verde está APAGADO** | LED aceso = `BSP_TS_Init` falhou → é o **toque**, não a tela |
+| 4 | **O LED verde está APAGADO** | LED verde aceso = `BSP_TS_Init` falhou → é o **toque**, não a tela |
 | 5 | **O toque responde** e a navegação anda | GT911, pelo I²C do BSP |
 | 6 | **Os números se mexem sozinhos** na monitoração | os sensores sintéticos; ver seção 3 |
 | 7 | **A lista de exames tem 2 linhas**, um Contínuo e um Pontual | a semeadura do demo |
+
+> **Por que o HSE encabeça o passo 1.** Numa revisão independente de 26/08/2026
+> descobriu-se que o firmware **não ligava o HSE** — e o BSP do kit monta o PLL3
+> do LTDC a partir dele. A tela não acendia de jeito nenhum. Está corrigido, mas
+> a linha fica aqui porque **a versão anterior desta tabela mandava olhar "clock
+> a 160 MHz e `PWR_SMPS_SUPPLY`", e os dois estavam certos**: a causa não estava
+> na lista. Um roteiro de diagnóstico também erra, e este errou.
 
 Vale **fotografar cada passo**, mesmo os que derem certo. Uma foto do passo 2 é
 o que permite dizer depois se um defeito do passo 5 já estava ali.

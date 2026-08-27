@@ -28,8 +28,8 @@ entregável como "Relatório de testes de HW e FW":
 > este relatório afirma foi verificado em **simulador executando em PC**.
 
 O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 **existe
-um projeto de firmware para o STM32U5G9J-DK2 que compila e linka** — 433 KB de
-flash e 2.078 KB de RAM —, e desde 26/08 ele compila também pelo botão *Build*
+um projeto de firmware para o STM32U5G9J-DK2 que compila e linka** — 470 KB de
+flash e 2.410 KB de RAM —, e desde 26/08 ele compila também pelo botão *Build*
 do STM32CubeIDE. Isso fecha uma pendência de **construção**, não de verificação:
 
 > **Linkar não é funcionar. O binário nunca foi gravado**, porque não há kit. O
@@ -493,6 +493,9 @@ estética:
 | 26/08 | **Lista de exames distingue contínuo de pontual**, e a duração troca de unidade | SW06 | 7 casos novos, os 7 vistos falhando sob mutação |
 | 26/08 | **NeoChrom VG (GPU2D) ligado** no firmware do U5 | — (viabiliza HW06) | binário: 96 símbolos `nema_`, `GPU2D_IRQHandler` real |
 | 26/08 | Aviso de licença da **NemaGFX / Think Silicon** na tela de Licenças | SW06 | 2 casos novos |
+| 26/08 | **Firmware de demonstração** para o U5: sensores sintéticos e persistência em RAM | — | sem ele a primeira gravação mostraria interface vazia |
+| 26/08 | Erratas de silício (**ES0595 rev 4**) conferidas item a item; **duas contornadas** | FW04 | contorno do RTC exigido pela própria errata |
+| 26/08 | **Revisão independente** por outro modelo: 6 achados, o primeiro **fatal** | — | ver abaixo |
 
 > A linha do gráfico vazio merece nota: **eu corrigi uma causa e declarei
 > encerrado**. Foi o operador, com uma segunda leva de fotos, quem mostrou que
@@ -826,7 +829,7 @@ STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 |---|---|
 | Projeto | `MDCAP_U5/`, irmão do `MDCAP_FW` — Makefile, HAL do CubeU5 1.9.0, BSP oficial do DK2 |
 | Compila | `make` e o botão *Build* do STM32CubeIDE 2.2.0 (0 erros, 0 avisos, 9,4 s) |
-| Ocupação | **433 KB** de flash (11% de 4 MB) e **2.078 KB** de RAM (69% de 3.008 KB) |
+| Ocupação | **470 KB** de flash (11,5% de 4 MB) e **2.410 KB** de RAM (80,1% de 3.008 KB) |
 | Aceleração | **NeoChrom VG (GPU2D) ligado** desde 26/08; ele substitui o Chrom-ART, que sai para não haver dois donos do mesmo pixel |
 | Aplicação | **não é copiada** — o Makefile compila `MDCAP_FW/Core/Application`, a mesma árvore do simulador |
 
@@ -1094,6 +1097,22 @@ flash e +10.736 de RAM.
 > 🔴 **Sem medição no alvo.** Nada foi gravado. O ganho é estruturalmente
 > provável e pode ser invisível se o tempo de quadro já estiver folgado. Há
 > chave para comparar (`make LV_NEMA=0`) quando houver kit.
+
+**Sobre a revisão independente de 26/08/2026.** O projeto do U5 foi submetido a
+uma revisão feita por **outro modelo, em sessão sem memória do trabalho
+revisado**, com instrução explícita de tratar a documentação como afirmação a
+conferir. Ela encontrou **seis defeitos**, e o primeiro **impediria a primeira
+gravação de funcionar**: o firmware não ligava o oscilador externo (HSE), do qual
+o BSP do kit deriva o clock de pixel do LCD — a tela não acenderia em hipótese
+alguma. Os outros cinco vão de "toda falha precoce era invisível" (o LED de erro
+nunca fora inicializado) a erros de aritmética na documentação.
+
+> Isto é registrado porque é **método, não anedota**: os seis defeitos têm a
+> mesma assinatura — *verificar bem uma metade e dar a outra por consequência*.
+> Nenhum apareceria em compilação, e todos passaram pelas 547 verificações
+> automáticas sem serem tocados. **Revisão por quem não escreveu o código é o
+> único instrumento que pega esse padrão.** Recomenda-se repeti-la antes de cada
+> marco de integração, e não só quando alguém lembrar.
 
 > ⚠️ **A NemaGFX é binário proprietário da Think Silicon.** O aviso entrou na
 > tela de Licenças, mas o `.a` não vem acompanhado de arquivo de licença;

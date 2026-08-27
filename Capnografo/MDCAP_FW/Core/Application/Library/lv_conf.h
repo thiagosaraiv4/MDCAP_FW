@@ -918,13 +918,15 @@
  *
  * O U5G9 tem DOIS aceleradores:
  *
- *   Chrom-ART (DMA2D)  preenchimento, copia e mistura de retangulos. LIGADO
- *                      aqui: e ganho imediato e o driver do LVGL so precisa
- *                      saber qual header de HAL incluir.
+ *   Chrom-ART (DMA2D)  preenchimento, copia e mistura de retangulos. Nao e uma
+ *                      GPU: e um DMA com conversao de formato e mistura alfa.
+ *                      DESLIGADO desde 26/08/2026 -- o NeoChrom o substitui, e
+ *                      os dois nao convivem (ver o bloco abaixo).
  *
- *   NeoChrom VG        GPU 2,5D com vetorial e texturizacao. Preparado abaixo,
- *                      mas depende de biblioteca que NAO esta no repositorio --
- *                      ver o bloco do NeoChrom.
+ *   NeoChrom VG        A GPU de verdade, dirigida por listas de comando.
+ *                      LIGADA desde 26/08/2026. Aceita nove tipos de tarefa de
+ *                      desenho contra os dois do DMA2D -- entre elas TEXTO,
+ *                      BORDA e LINHA, que e o corpo desta interface.
  * ------------------------------------------------------------------------- */
 
 #ifdef QT_SIM

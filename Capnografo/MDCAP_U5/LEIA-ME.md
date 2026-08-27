@@ -111,8 +111,11 @@ Medido em 21/08/2026, com `-Os`:
 
 | | Ocupado | Disponível | |
 |---|---|---|---|
-| Flash | **433 KB** | 4 MB | 11% |
-| RAM | **2.078 KB** | 3.008 KB | 69% |
+| Flash | **470 KB** | 4 MB | 11,5% |
+| RAM | **2.410 KB** | 3.008 KB | 80,1% |
+
+> Com `DEMO=1`, que e o padrao. A piscina de exames em RAM do modo de
+> demonstracao responde por 320 KB desse total.
 
 A RAM é quase toda de duas coisas conhecidas: **dois framebuffers de 768 KB** e
 o **pool do LVGL de 512 KB**. Sobram ~930 KB para pilha e crescimento.
@@ -175,8 +178,12 @@ por registrador: ele consome **listas de comando** montadas pela NemaGFX.
 
 E esta interface tem **139 rotulos, 100 bordas e 80 cantos arredondados** — o
 grosso do desenho era exatamente o que o Chrom-ART deixava para o processador.
-As fontes sao **4 bpp**, que cai direto no caminho acelerado (`NEMA_A4`): nenhuma
-fonte precisou ser regerada. E nao ha sombra em lugar nenhum, entao nao ha
+Os glifos caem direto no caminho acelerado, sem regerar fonte nenhuma. ⚠️ Uma
+correcao: a versao anterior deste texto dizia "as fontes sao 4 bpp
+(`NEMA_A4`)" -- errado. A fonte `tt_font.c` e 4 bpp, mas **o motor principal de
+texto e o stb_truetype**, que emite **A8**. O desenho do NemaGFX aceita os dois
+(`NEMA_A4` e `NEMA_A8`), entao a conclusao continua valendo -- mas descrevia a
+fonte errada. E nao ha sombra em lugar nenhum, entao nao ha
 retorno silencioso ao software por causa disso.
 
 **Onde a biblioteca estava.** Em 21/08 este arquivo afirmava que ela nao existia,
@@ -207,6 +214,10 @@ So o que serve ao M33 entrou; M55 e M7 seriam megabytes inuteis:
 |---|---|---|---|
 | *text* | 445.436 | **466.876** | +21.440 (+4,8%) |
 | `.bss` | 2.128.624 | **2.139.360** | +10.736 |
+
+> Estes numeros sao da medida do NeoChrom isolada. O firmware **de hoje**, com
+> o modo de demonstracao ligado, esta em **470 KB de flash e 2.410 KB de RAM
+> (80,1%)** -- ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
 
 Os +10.736 de RAM batem com o previsto: a cola da ST reserva
 `NEMAGFX_MEM_POOL_SIZE`, que **sem vetorial** e 10.240 bytes, mais o *ring

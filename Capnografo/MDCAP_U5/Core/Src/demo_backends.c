@@ -27,7 +27,10 @@
  *   EXAMES       Piscina em RAM. Quatro exames de ate 80 KB, que dao 1.487
  *                amostras cada -- ~4 h a 10 s. Some no reinicio.
  *
- * COMO DESLIGAR:  make DEMO=0
+ * COMO DESLIGAR:  make clean && make DEMO=0
+ *                 (o `clean` NAO e opcional: a flag so vive em CFLAGS e nao
+ *                  e pre-requisito de nada -- sem limpar, nada recompila e
+ *                  voce grava o binario anterior, com a cenografia dentro)
  *
  * E o que ele NAO resolve, porque nao da: alarme sonoro (o kit nao tem buzzer),
  * bateria, carga, brilho por PWM e exportacao para pendrive.

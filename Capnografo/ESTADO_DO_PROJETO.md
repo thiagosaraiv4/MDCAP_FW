@@ -1,12 +1,54 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **21/08/2026**
+> Última atualização: **27/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
+## ⏳ ONDE ESTAMOS AGORA — 27/08/2026, fim do dia
+
+**Existe hardware, e alguém está gravando nele.** Isto muda o modo de trabalho:
+pela primeira vez há um caminho para saber se as coisas funcionam de verdade, e
+pela primeira vez há alguém do outro lado esperando resposta.
+
+| | |
+|---|---|
+| **O kit** | STM32U5G9J-DK2, na mão do **Ricardo**. Não está aqui |
+| **O que já se provou** | O firmware de teste **dele** roda → placa, boot, jumpers, alimentação e gravação estão **bons** |
+| **O que se provou do nosso** | Grava até o fim. A tela ficava apagada |
+| **A causa, encontrada hoje** | O `beep()` do *splash* desligava o **retroiluminador**: no kit o TIM3 é o PWM da luz do painel, no produto é o buzzer, e o `HAL_TIM_PWM_Stop` do U5 para o **contador inteiro** |
+| **Estado da correção** | Feita, compilada, empacotada e **enviada**. ⚠️ **AINDA NÃO GRAVADA** |
+
+### 🔴 A pergunta aberta, e é uma só
+
+**A tela acende com o binário corrigido?**
+
+* **Se acender** — o porte está vivo. O próximo assunto passa a ser o que se vê
+  na tela: aparência com o NeoChrom, toque, e as decisões de produto que estavam
+  paradas.
+* **Se não acender** — pedir o **`g_bootStep`** (endereço `0x201C77A0` no
+  binário atual) ou o **Call Stack**. O valor **8** significa "rodando", e aí o
+  problema é o painel, não o arranque. Ver `MDCAP_U5/PRIMEIRA-GRAVACAO.md`.
+
+> **O que NÃO fazer:** continuar levantando hipóteses sobre o arranque. Hoje o
+> dia inteiro mostrou que hipótese sem medida custa caro — e agora existe medida
+> disponível. **Peça o número antes de teorizar.**
+
+### O que mudou hoje, em uma linha cada
+
+| | |
+|---|---|
+| **NeoChrom VG ligado** | a biblioteca NemaGFX estava **dentro do LVGL** o tempo todo; eu procurei no fornecedor errado |
+| **Firmware de demonstração** | sensores sintéticos e persistência em RAM, senão a primeira gravação mostraria interface vazia |
+| **Revisão independente** (outro modelo) | **6 achados**, o primeiro fatal: o HSE do LCD nunca era ligado |
+| **Erratas ES0595** | duas se aplicam: leitura do RTC (contornada) e o PC13/LSE (sem contorno — **não apertar o botão de usuário**) |
+| **UM3223 lido** | LD6 é do ST-LINK e não nosso; PD0/PD1 são **LCD_B4/B5** e não pinos livres; SW1 é a chave de boot |
+| **TIM3** | o defeito que apagava a tela |
+
+---
+
 ## Leia isto primeiro
 
-### Estado verificado em 19/08/2026
+### Estado verificado em 27/08/2026
 
 | Instrumento | Resultado |
 |---|---|
@@ -17,6 +59,10 @@
 | **NeoChrom VG ligado** no firmware do U5 | linka — 468 KB de flash (11,1%), 2.089 KB de RAM (69,4%); 96 símbolos `nema_` no binário (26/08) |
 | **Firmware de demonstração** (`DEMO=1`) | linka — 470 KB de flash (11,5%), **2.410 KB de RAM (80,1%)**; dados sintéticos e persistência em RAM (26/08) |
 | **Revisão independente** (Fable 5) | 6 achados, o primeiro fatal (o HSE do LCD); todos corrigidos e reconferidos por mim (26/08) |
+| **Gravação num kit de verdade** | ✅ **grava até o fim** — confirmado pelo Ricardo em 27/08 |
+| Firmware de teste de terceiro no mesmo kit | ✅ **roda** — prova que placa, boot, jumpers e alimentação estão bons (27/08) |
+| 🔴 **A tela acende?** | **NÃO SABEMOS.** Apagava por causa do TIM3; corrigido em 27/08 e **ainda não gravado** |
+| Zip de entrega | extraído em diretório limpo, **compila e o `.bin` sai idêntico** ao do repositório |
 | `check-arm-u5.sh` | sem erros para **cortex-m33** |
 | `MDCAP_SHOTS` | **35/35** telas, código 0 |
 | `MDCAP_LANG` × `MDCAP_SHOTS` | 35/35 em **pt, en e es**, código 0 |
@@ -320,6 +366,7 @@ aberto.
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
 | 10 | ✅ **Lista de exames não distingue contínuo de pontual** | **fechado em 26/08** — a linha diz o tipo, e a duração troca de unidade em vez de somar minutos até 5.760 — ver a seção do dia | — |
 | 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
+| 12 | 🟡 **A tela do kit acende?** | correção do TIM3 feita em 27/08, empacotada e enviada — **não gravada ainda** | o Ricardo grava; se não acender, pedir o `g_bootStep` antes de teorizar |
 
 #### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
 

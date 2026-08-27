@@ -24,8 +24,17 @@ Isto precisa ficar dito antes de tudo o mais, porque o cronograma nomeia o
 entregável como "Relatório de testes de HW e FW":
 
 > **Nenhum teste em hardware foi realizado.** A placa do calorímetro não foi
-> fabricada e o kit de desenvolvimento do STM32U5 ainda não chegou. Tudo o que
-> este relatório afirma foi verificado em **simulador executando em PC**.
+> fabricada. Tudo o que este relatório afirma sobre comportamento foi verificado
+> em **simulador executando em PC**.
+
+**Isso mudou parcialmente em 27/08/2026, e a distinção importa.** Um kit de
+desenvolvimento STM32U5G9J-DK2 passou a existir — não aqui, mas nas mãos de um
+terceiro que grava e reporta. O firmware **grava até o fim**, e um defeito real
+foi encontrado e corrigido por esse caminho (§3.4). Mas:
+
+> **Ainda não há teste de comportamento em hardware.** O que existe é um canal de
+> gravação e observação remota, com atraso e sem instrumentação. Nenhuma
+> afirmação funcional deste relatório se apoia nele.
 
 O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 **existe
 um projeto de firmware para o STM32U5G9J-DK2 que compila e linka** — 470 KB de
@@ -496,6 +505,9 @@ estética:
 | 26/08 | **Firmware de demonstração** para o U5: sensores sintéticos e persistência em RAM | — | sem ele a primeira gravação mostraria interface vazia |
 | 26/08 | Erratas de silício (**ES0595 rev 4**) conferidas item a item; **duas contornadas** | FW04 | contorno do RTC exigido pela própria errata |
 | 26/08 | **Revisão independente** por outro modelo: 6 achados, o primeiro **fatal** | — | ver abaixo |
+| 27/08 | **Primeira gravação num kit real.** Grava até o fim; a tela ficava apagada | — | reportado por terceiro com o hardware |
+| 27/08 | **Defeito encontrado: o `beep()` desligava o retroiluminador** — TIM3 é o buzzer no produto e o PWM da luz no kit | FW03 | corrigido; guarda por placa, não por MCU |
+| 27/08 | Manual da placa (**UM3223**) lido: `PD0`/`PD1` eram pinos do LCD tratados como livres | — | corrigido |
 
 > A linha do gráfico vazio merece nota: **eu corrigi uma causa e declarei
 > encerrado**. Foi o operador, com uma segunda leva de fotos, quem mostrou que
@@ -777,7 +789,10 @@ observar** — entre eles chamadas à biblioteca gráfica a partir de contexto d
 interrupção, que podem corromper memória. Estão registrados com arquivo e linha
 no documento de estado do projeto, com ordem de correção sugerida.
 
-**6.1 Nenhum teste em hardware.** Não há placa nem kit de desenvolvimento. A
+**6.1 Nenhum teste em hardware.** Não há placa do produto. Desde 27/08/2026 há
+um kit de desenvolvimento acessível por terceiro, que grava e reporta — o que
+permitiu encontrar um defeito real (§3.4), mas **não** substitui ensaio: não há
+instrumentação, medição nem repetibilidade. A
 consequência prática é que o desempenho gráfico, o consumo, a integridade da
 SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.
 

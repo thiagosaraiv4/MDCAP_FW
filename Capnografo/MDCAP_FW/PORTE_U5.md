@@ -7,6 +7,34 @@
 > Escrito em 21/08/2026. Fatos do kit conferidos no *data brief* DB5075 e no BSP
 > oficial da ST (`STMicroelectronics/stm32u5g9j-dk2-bsp`), não de memória.
 
+> ## ⚠️ ATUALIZADO EM 27/08/2026 — muita coisa mudou desde que isto foi escrito
+>
+> **Quem vai gravar não deve começar por aqui.** O documento operacional é
+> [`../MDCAP_U5/PRIMEIRA-GRAVACAO.md`](../MDCAP_U5/PRIMEIRA-GRAVACAO.md): ele tem
+> as conferidas físicas, o marcador de arranque e a lista do que já se sabe que
+> não funciona. Este arquivo continua valendo para o **porte** — a arquitetura,
+> o que é portável e o que é dívida.
+>
+> O que aconteceu entre 21 e 27/08:
+>
+> * **NeoChrom VG ligado** (a biblioteca estava dentro do LVGL, não no pacote da
+>   ST) e o Chrom-ART saiu — os dois não convivem;
+> * **firmware de demonstração** com sensores sintéticos e persistência em RAM;
+> * **revisão independente** achou 6 defeitos, o primeiro fatal (o HSE do LCD
+>   nunca era ligado);
+> * **erratas conferidas** (ES0595): o contorno da leitura do RTC entrou, e o
+>   PC13 não tem contorno — **não apertar o botão de usuário**;
+> * **o kit foi gravado de verdade** e um defeito real apareceu: o `beep()`
+>   desligava o retroiluminador, porque no kit o **TIM3 é o PWM da luz do
+>   painel** e no produto é o buzzer.
+>
+> 🔴 **A lição que mais afeta este documento:** ele lista onze símbolos de placa
+> como "dívidas anotadas", dando a entender que mexer neles é inofensivo. **Não
+> é.** *"Este periférico não existe aqui"* e *"este periférico está livre aqui"*
+> são afirmações diferentes — o kit não tem buzzer, mas o TIM3 estava segurando
+> a luz do painel. Antes de usar qualquer handle do `board_shim.c`, pergunte
+> **o que o kit faz com aquele periférico**.
+
 ---
 
 ## 0. As duas coisas que precisam ser ditas antes de qualquer outra

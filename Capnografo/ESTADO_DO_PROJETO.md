@@ -702,6 +702,60 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### As folhas de dados confirmaram uma coisa e revelaram duas (26/08/2026)
+
+Lidos o datasheet do MCU (**DS14102 rev 5**) e o *data brief* do kit
+(**DB5075**), para revisar o que a primeira gravação precisa.
+
+#### Confirmado — e isso vale por si
+
+O *linker script* declara **3.008 KB contíguos**, e agora isso tem **duas fontes
+independentes**: o §3.5.2 do datasheet (SRAM1 768 + SRAM2 64 + SRAM3 832 +
+SRAM5 832 + SRAM6 512) e o *linker* do projeto oficial da LVGL para este mesmo
+kit, que divide em duas regiões mas termina no **mesmo** `0x202F0000`. A SRAM4
+(16 KB) fica de fora corretamente: é a memória do LPBAM, separada.
+
+Também conferidos: **Range 1 vale para 110 < f ≤ 160 MHz** — a nossa
+`SCALE1` a 160 MHz está certa — e o boot com `TZEN=0` e BOOT0 baixo cai em
+`0x08000000`, o padrão da ST.
+
+#### 🔴 Dois *option bytes* podem impedir o arranque, e ninguém tinha olhado
+
+| | |
+|---|---|
+| **`TZEN=1`** | *"When the TrustZone security is enabled, all SRAMs are secure after reset"* (§3.5.2). O nosso firmware é **não-seguro**: não roda. Pode ter ficado assim se alguém gravou um exemplo de TrustZone na placa antes |
+| **ECC da SRAM3 ligada** | A SRAM3 cai de **832 para 768 KB** — o datasheet dá *"3026-Kbyte RAM"* com ECC off contra *"2962-Kbyte"* com ECC on. O nosso mapa assume os 832, e o `.bss` de 2,3 MB **passa da SRAM3**: parte dos dados cairia num buraco inacessível |
+
+Os dois se verificam em trinta segundos, **antes de gravar**:
+
+```
+STM32_Programmer_CLI -c port=SWD -ob displ
+```
+
+Sem essa checagem, qualquer um dos dois daria uma falha que pareceria defeito do
+nosso código — e o tempo iria todo para o lugar errado.
+
+#### E três coisas do kit que não são sobre firmware
+
+* **A placa sai de fábrica com a demonstração da ST gravada** (DB5075 §2.3).
+  Ligar e ver essa demonstração rodar **antes** de gravar é um teste de placa
+  grátis — e é **porta de mão única**, porque o nosso `.elf` a apaga. Depois
+  disso não há como distinguir "placa boa" de "firmware ruim" sem uma segunda
+  placa.
+* **São duas placas**: `MB1918` (principal) e `MB1860` (**filha, do LCD**).
+  Filha solta = tela apagada, indistinguível de firmware que não arranca.
+* **São dois conectores USB Type-C**, ST-LINK e *User*. No errado, o gravador
+  nem aparece.
+
+#### A dúvida da ICACHE em 1 via, respondida
+
+Eu tinha anotado como "talvez errata". Não é: as tabelas de consumo da ST
+(tabela 38 e seguintes) são medidas com *"ICACHE ON in 1-way, prefetch ON"* — é
+a **configuração de caracterização** da ST, que é o que o CubeMX gera. O padrão
+do silício é `ICACHE_2WAYS`, que é onde ficamos, e costuma ter melhor taxa de
+acerto. **Escolha de desempenho, sem medida dos dois lados** — e medir depende do
+kit. Nenhum dos dois projetos liga o *prefetch*.
+
 ### Um .elf que dá para gravar e avaliar (26/08/2026)
 
 O pedido foi direto: *"quero gerar um `.elf` que grave, a tela apareça, dê para

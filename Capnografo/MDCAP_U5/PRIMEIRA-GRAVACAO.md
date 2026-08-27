@@ -11,6 +11,52 @@ defeito aqui é ausência conhecida, e está listada.
 
 ---
 
+## 0. Antes de gravar — **cinco minutos que podem poupar um dia**
+
+### 0.1 Ligue o kit ANTES de gravar. Isto só dá para fazer uma vez.
+
+A placa sai de fábrica com a **demonstração da ST gravada na flash** (DB5075,
+seção 2.3). Ligue o cabo e veja essa demonstração rodar **antes de gravar
+qualquer coisa**.
+
+> É uma porta de mão única: o nosso `.elf` apaga a demonstração da ST. Depois
+> disso não há mais como distinguir "a placa está boa" de "o nosso firmware está
+> ruim" sem uma segunda placa.
+
+Se a demonstração da ST **não** rodar, o problema é a placa, o cabo ou a
+alimentação — e não faz sentido gravar nada ainda.
+
+### 0.2 A placa são DUAS placas
+
+| | |
+|---|---|
+| **MB1918** | placa principal, com o MCU |
+| **MB1860** | **placa filha do LCD** |
+
+Se a placa filha estiver solta ou mal encaixada, **a tela não acende** — e isso
+é indistinguível de firmware que não arranca. Confira o encaixe antes.
+
+### 0.3 São DOIS conectores USB Type-C
+
+Um é **ST-LINK** e o outro é **User USB**. No conector errado o gravador
+simplesmente não aparece. O que serve para gravar é o **ST-LINK**.
+
+### 0.4 Leia os *option bytes* — dois deles podem impedir o arranque
+
+```bash
+STM32_Programmer_CLI -c port=SWD -ob displ
+```
+
+| O que olhar | Valor que precisamos | Se estiver diferente |
+|---|---|---|
+| **TZEN** | **0** (TrustZone desligada) | Com `TZEN=1` **toda a SRAM é segura após o reset** (DS14102, §3.5.2) e o nosso firmware, que é não-seguro, não roda. Pode ter ficado assim se alguém gravou um exemplo de TrustZone antes |
+| **ECC da SRAM3** | **desligada** | Ligada, a SRAM3 cai de **832 para 768 Kbytes** — o datasheet dá "3026-Kbyte RAM" com ECC off contra "2962-Kbyte" com ECC on. O nosso *linker script* declara os **3.008 Kbytes contínuos**, e o `.bss` de 2,3 MB passa da SRAM3: com ECC ligada, parte dos dados cairia num buraco inacessível |
+
+Os dois são **verificáveis em 30 segundos** e explicam falhas que, sem essa
+checagem, pareceriam defeito do nosso código.
+
+---
+
 ## 1. Gravar
 
 Precisa do cabo USB-C no conector **STLINK** do kit (não o outro). O gravador
@@ -100,8 +146,15 @@ ligar a DCACHE2 para a Octo-SPI, que é o uso legítimo dela, o *framebuffer*
 continua coerente sem depender de ninguém lembrar.
 
 Ainda assim, se a imagem vier com **lixo, faixas ou congelada**, o cache é o
-primeiro lugar a olhar. O segundo é a `ICACHE`: o projeto de referência configura
-`ICACHE_1WAY` antes de ligar, e nós ligamos com o padrão (2 vias).
+primeiro lugar a olhar.
+
+> **Sobre a `ICACHE` em 1 via**, que o projeto de referência configura e nós não:
+> a resposta está no próprio datasheet. As tabelas de consumo da ST (DS14102,
+> tabela 38 e seguintes) são medidas com *"ICACHE ON in 1-way, prefetch ON"* —
+> é a **configuração de caracterização** da ST, e é o que o CubeMX gera. **Não é
+> errata e não é requisito**: `ICACHE_2WAYS` é o padrão do silício e costuma ter
+> melhor taxa de acerto. Ficamos no padrão. É escolha de desempenho, sem medida
+> dos dois lados — e medir depende do kit.
 
 ---
 

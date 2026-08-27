@@ -29,6 +29,20 @@ _Min_Stack_Size = 0x2000;   /* 8 KB: o LVGL desenha com recursao rasa mas larga 
 MEMORY
 {
   FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 4096K
+  /* 3.008K = SRAM1 768 + SRAM2 64 + SRAM3 832 + SRAM5 832 + SRAM6 512.
+   *
+   * CONFERIDO EM DUAS FONTES INDEPENDENTES, em 26/08/2026:
+   *   - datasheet DS14102 §3.5.2, que da os cinco tamanhos;
+   *   - o linker script do projeto oficial da LVGL para este mesmo kit, que
+   *     divide em duas regioes mas termina no MESMO 0x202F0000.
+   * A SRAM4 (16K) fica de fora de proposito: e a memoria do LPBAM, separada.
+   *
+   * ⚠ ISTO DEPENDE DE A ECC DA SRAM3 ESTAR DESLIGADA. Com ela ligada a SRAM3
+   * cai de 832 para 768K -- o datasheet da "3026-Kbyte RAM" com ECC off contra
+   * "2962-Kbyte" com ECC on --, e o mapa ganha um buraco no meio. O .bss passa
+   * da SRAM3, entao parte dos dados cairia em regiao inacessivel. Conferir com:
+   *     STM32_Programmer_CLI -c port=SWD -ob displ
+   */
   RAM   (xrw) : ORIGIN = 0x20000000, LENGTH = 3008K
 }
 

@@ -156,6 +156,16 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
 
+> ✅ **Um defeito desta família já foi encontrado e corrigido em 27/08/2026**, e
+> vale conhecer porque ele engana: no kit, o **TIM3 é o PWM do retroiluminador**
+> (canal 4, PE6); no produto, o mesmo TIM3 é o **buzzer** (canal 2). O
+> `HAL_TIM_PWM_Stop` do U5 desliga o **contador inteiro**, não só o canal — então
+> o `beep(false)` do *splash* **apagava a luz do painel** em milissegundos.
+>
+> O firmware ficava **vivo, desenhando no escuro**, e o sintoma era idêntico a
+> "não arrancou". Se algum dia a tela voltar a apagar com o `g_bootStep` em 8,
+> **procure quem mexeu no TIM3** antes de qualquer outra coisa.
+
 ---
 
 ### E: **o LED vermelho está piscando?**

@@ -494,7 +494,38 @@ void main_app(void)
 
 void beep(bool en)
 {
-#ifndef QT_SIM
+#if defined(QT_SIM)
+    (void)en;   /* nao ha periferico no simulador */
+
+#elif defined(MDCAP_BOARD_DK2)
+    /* NO KIT DE DESENVOLVIMENTO, O TIM3 E O RETROILUMINADOR DO LCD.
+     *
+     * Isto apagava a tela. Nao "nao tocava o alarme": APAGAVA A TELA.
+     *
+     * No kit STM32U5G9J-DK2 o BSP da ST usa o TIM3 canal 4 (pino PE6) para o
+     * PWM do retroiluminador -- LCD_TIMx em stm32u5g9j_discovery_lcd.h. O
+     * buzzer do produto usa o MESMO TIM3, no canal 2.
+     *
+     * E o HAL_TIM_PWM_Stop da HAL do U5 chama __HAL_TIM_DISABLE(htim)
+     * INCONDICIONALMENTE -- ele nao verifica se ainda ha outro canal ativo.
+     * Parar o canal 2 para o CONTADOR INTEIRO, e com ele o canal 4.
+     *
+     * O splash chama beep(true) no primeiro tique e beep(false) no seguinte.
+     * Resultado no aparelho: o retroiluminador acendia e morria em
+     * milissegundos, antes de qualquer um ver a tela. O sintoma era "gravou e a
+     * tela nao acende", e o firmware estava vivo o tempo todo, desenhando no
+     * escuro.
+     *
+     * O kit nao tem buzzer, entao nao ha o que emitir aqui. Nao mexer no TIM3 e
+     * a resposta certa, e nao um remendo.
+     *
+     * ⚠ ESTE GUARDA E POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto
+     * tambem sera STM32U5, e la o TIM3 E o buzzer -- guardar por STM32U5G9xx
+     * calaria o alarme do produto. Quem criar o projeto da placa definitiva NAO
+     * deve definir MDCAP_BOARD_DK2. */
+    (void)en;
+
+#else
     if(en)
     {
         HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_2);

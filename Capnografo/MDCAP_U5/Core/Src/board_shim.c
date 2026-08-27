@@ -39,6 +39,14 @@
  */
 #include "main.h"
 
+/* ⚠ TIM3 NAO E LIVRE NESTE KIT: e o PWM do RETROILUMINADOR do LCD (canal 4,
+ * pino PE6 -- ver LCD_TIMx no BSP). O produto usa o mesmo TIM3 no canal 2
+ * para o buzzer, e essa colisao JA APAGOU A TELA uma vez: o
+ * HAL_TIM_PWM_Stop da HAL do U5 desliga o CONTADOR INTEIRO, nao so o canal.
+ *
+ * Por isso o beep() nao toca no TIM3 quando MDCAP_BOARD_DK2 esta definido.
+ * Quem for usar este handle para qualquer coisa: no kit, mexer nele apaga a
+ * tela. */
 TIM_HandleTypeDef  htim3;
 TIM_HandleTypeDef  htim15;
 I2C_HandleTypeDef  hi2c1;

@@ -706,6 +706,79 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### A tela apagada era o BUZZER desligando o retroiluminador (27/08/2026)
+
+Achado por leitura, depois que o Ricardo estabeleceu o fato decisivo: **o firmware
+de teste dele rodou, o nosso gravou até o fim e a tela ficou apagada.** Isso
+eliminou a placa inteira — boot, jumpers, alimentação, gravação — e cercou o
+defeito no nosso código.
+
+#### O mecanismo
+
+| | |
+|---|---|
+| No **kit**, o BSP da ST usa **TIM3, canal 4, pino PE6** para o **PWM do retroiluminador** (`LCD_TIMx`) |
+| No **produto**, o mesmo **TIM3, canal 2** é o **buzzer** |
+| E o `HAL_TIM_PWM_Stop` da HAL do U5 chama **`__HAL_TIM_DISABLE(htim)` incondicionalmente** — não verifica se há outro canal ativo |
+
+A sequência no aparelho:
+
+1. o LCD inicializa e o retroiluminador **acende**;
+2. `main_app()` cria o *splash*;
+3. primeiro tique do *splash* → `beep(true)`;
+4. tique seguinte → `beep(false)` → `HAL_TIM_PWM_Stop(&htim3, CH2)` → **para o
+   contador inteiro** → o canal 4 morre junto → **retroiluminador desliga**.
+
+Em milissegundos. Ninguém chegou a ver a tela acender.
+
+> **O firmware estava vivo o tempo todo, desenhando no escuro.** O `g_bootStep`
+> teria dito **8** — "chegou ao laço principal" —, e é por isso que aquele
+> marcador valia mais que qualquer hipótese minha: ele teria apontado para o
+> painel em vez de para o arranque, que é onde eu estava procurando.
+
+#### Por que passou por tudo
+
+* **Não aparece em compilação nem em link** — são dois usos legítimos do mesmo
+  periférico, em canais diferentes.
+* **O simulador não vê**: `beep()` inteiro está sob `#ifndef QT_SIM`. As 547
+  verificações não tocam em timer nenhum.
+* **E o `board_shim.c` chamava o `htim3` de "dívida anotada"** — o comentário
+  dizia *"o alarme não soa no kit"*, tratando o handle como inofensivo. Não era:
+  mexer nele **apagava a tela**.
+
+> A forma geral, e é a lição mais dura do porte: **"este periférico não existe
+> aqui" e "este periférico é livre aqui" são afirmações diferentes**, e eu tratei
+> a primeira como se fosse a segunda. O kit não tem buzzer — mas o TIM3 não está
+> ocioso: está segurando a luz do painel. Um símbolo de dívida não é um símbolo
+> inerte.
+
+#### A correção, e por que o guarda é por PLACA
+
+`beep()` não toca mais no TIM3 quando `MDCAP_BOARD_DK2` está definido. O kit não
+tem buzzer, então não há o que emitir — não mexer é a resposta certa, não um
+remendo.
+
+⚠️ **O guarda é por placa, não por microcontrolador.** A placa do produto também
+será STM32U5, e nela o TIM3 **é** o buzzer: guardar por `STM32U5G9xx` calaria o
+alarme do produto. Quem criar o projeto da placa definitiva **não define**
+`MDCAP_BOARD_DK2`. Está escrito nos três lugares — no `beep()`, no `Makefile` e
+ao lado da declaração do `htim3`.
+
+#### Os outros seis periféricos do shim, conferidos
+
+Depois deste, varri o resto pela mesma pergunta — *o kit usa isto para outra
+coisa?*
+
+| | |
+|---|---|
+| `TIM15` | ✅ livre no kit |
+| `hi2c1`, `hi2c4` | ✅ o toque do kit usa **I2C2** — instâncias diferentes |
+| `huart4`, `huart7` | ✅ o `COM1` do BSP é UART4, mas a função de console está desligada; os handles ficam zerados e a HAL recusa cedo |
+| `hrtc` | ✅ real, e é nosso |
+| `hgpu2d` | ✅ nosso |
+
+**TIM3 era o único que estava ligado e em uso pelos dois lados.**
+
 ### O UM3223 chegou, e desmentiu uma leitura (27/08/2026)
 
 O manual da placa era, desde ontem, **o documento que ninguém tinha lido** — e a

@@ -59,6 +59,28 @@ int main(void)
      * ICACHE. Se aparecer artefato na tela, este e o primeiro suspeito. */
     HAL_ICACHE_Enable();
 
+    /* A SRAM interna fica FORA da DCACHE2, e isto e explicito de proposito.
+     *
+     * O U5 nao tem cache L1 de dados no nucleo: tem tres controladores
+     * separados -- ICACHE (codigo), DCACHE1 (memorias externas) e DCACHE2, que
+     * pode cachear a SRAM INTERNA. Os nossos dois framebuffers sao SRAM
+     * interna, e quem os LE e o LTDC, um mestre de barramento que NAO passa
+     * pela DCACHE2. Cacheados, as escritas ficariam no cache e o painel
+     * mostraria memoria velha.
+     *
+     * E nao da para cachear so o resto: SYSCFG_CFGR1_SRAMCACHED e UM BIT SO,
+     * global para a SRAM inteira. Ou tudo, ou nada -- e com o framebuffer
+     * dentro, e nada.
+     *
+     * Chamamos em vez de confiar no valor de reset: assim, no dia em que
+     * alguem ligar a DCACHE2 para a Octo-SPI (que e o uso legitimo dela), o
+     * framebuffer continua coerente sem depender de ninguem lembrar disto. E o
+     * projeto oficial da LVGL para este mesmo kit faz igual.
+     *
+     * Custo: duas instrucoes no arranque. */
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    HAL_SYSCFG_DisableSRAMCached();
+
     BoardShim_GpioInit();
     BoardShim_TimersInit();
     BoardShim_RtcInit();

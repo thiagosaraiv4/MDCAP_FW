@@ -77,14 +77,31 @@ não escrevendo por baixo: o que aparecer na tela é o que apareceria de verdade
 
 ## 4. Se a imagem vier corrompida
 
-**Suspeito nº 1: cache.** O projeto oficial da LVGL para este mesmo kit chama
-`HAL_SYSCFG_DisableSRAMCached()`, que tira a SRAM interna da **DCACHE2** — e o
-nosso *framebuffer* é SRAM interna, escrita pela GPU e lida pelo LTDC.
+**O cache já está resolvido, e vale entender por quê** — porque a pergunta
+"não é melhor ligar os caches?" é razoável e a resposta é *depende de qual*.
 
-Conferido: **ninguém liga a DCACHE2 no nosso build**, nem o nosso código nem o
-BSP, então em princípio não morde. Mas se aparecer **lixo, faixas ou imagem
-congelada**, é o primeiro lugar a olhar. O segundo é a `ICACHE`: eles configuram
-`ICACHE_1WAY` antes de ligar, e nós ligamos direto.
+O U5 **não tem cache L1 de dados no núcleo**. Tem três controladores separados:
+
+| | O que cobre | Aqui |
+|---|---|---|
+| **ICACHE** | busca de instrução (flash interna) | ✅ **ligado** — ganho puro, código é só leitura, não há coerência a manter |
+| **DCACHE1** | memórias **externas** (Octo-SPI) | ⬜ desligado — hoje não usamos a Octo-SPI para nada |
+| **DCACHE2** | pode cachear a **SRAM interna** | ⬜ desligado, e **de propósito** |
+
+Os dois *framebuffers* são SRAM interna, e quem os **lê é o LTDC** — um mestre de
+barramento que **não passa** pela DCACHE2. Cacheados, as escritas ficariam no
+cache e o painel mostraria memória velha.
+
+E não dá para cachear só o resto: `SYSCFG_CFGR1_SRAMCACHED` é **um bit só**,
+global para a SRAM inteira. Ou tudo, ou nada — e com o *framebuffer* dentro, é
+nada. Por isso o `main.c` chama `HAL_SYSCFG_DisableSRAMCached()`
+**explicitamente**, em vez de confiar no valor de reset: no dia em que alguém
+ligar a DCACHE2 para a Octo-SPI, que é o uso legítimo dela, o *framebuffer*
+continua coerente sem depender de ninguém lembrar.
+
+Ainda assim, se a imagem vier com **lixo, faixas ou congelada**, o cache é o
+primeiro lugar a olhar. O segundo é a `ICACHE`: o projeto de referência configura
+`ICACHE_1WAY` antes de ligar, e nós ligamos com o padrão (2 vias).
 
 ---
 

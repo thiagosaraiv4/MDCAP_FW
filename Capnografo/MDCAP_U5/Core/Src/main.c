@@ -85,7 +85,18 @@ int main(void)
     BoardShim_TimersInit();
     BoardShim_RtcInit();
 
+    /* OS DOIS LEDs, e ANTES de qualquer coisa que possa falhar.
+     *
+     * O LED_RED e o unico sinal de vida que o Error_Handler tem, e ele estava
+     * sendo aceso SEM NUNCA TER SIDO INICIALIZADO -- o pino ficava no modo de
+     * reset e o LED nao acendia. Toda falha antes do LCD (clock, LSE, painel)
+     * dava exatamente a mesma cara: placa escura e muda, indistinguivel de
+     * placa defeituosa.
+     *
+     * Inicializar cedo custa nada e transforma "nao funcionou" em "parou antes
+     * do LCD". Achado por revisao independente em 26/08/2026. */
     BSP_LED_Init(LED_GREEN);
+    BSP_LED_Init(LED_RED);
 
     /* Painel em RGB565: e o formato que o lv_conf.h declara
      * (LV_COLOR_DEPTH 16) e o que os framebuffers acima reservam. */
@@ -190,6 +201,28 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
     LV_UNUSED(area);
 
     if(lv_display_flush_is_last(disp)) {
+        /* OS TRES PASSOS, e a ordem e o ponto.
+         *
+         * O BSP guarda um estado `ReloadEnable`, e e ELE que decide o que o
+         * SetLayerAddress faz por baixo:
+         *
+         *   ReloadEnable == 1  ->  HAL_LTDC_SetAddress          (IMEDIATO)
+         *   ReloadEnable == 0  ->  HAL_LTDC_SetAddress_NoReload (espera)
+         *
+         * A versao anterior daqui chamava SetLayerAddress com o estado em 1 --
+         * o padrao desde o InitEx -- e SO DEPOIS pedia o recarregamento no
+         * apagamento vertical. Ou seja: fazia exatamente o recarregamento
+         * imediato que o comentario dizia evitar, trocando o framebuffer no
+         * meio da varredura, e o Reload seguinte ja nao tinha o que recarregar.
+         * Sintoma: rasgo ocasional na imagem -- e a pagina de gravacao mandava
+         * procurar em CACHE, que e o lugar errado.
+         *
+         * O Reload(NONE) tem de vir A CADA QUADRO: o Reload(VBR) do fim
+         * re-arma o ReloadEnable em 1, entao desarmar uma vez so nao resolve.
+         *
+         * Achado por revisao independente em 26/08/2026, lendo o BSP em vez de
+         * supor o que a API faz. */
+        BSP_LCD_Reload(0, BSP_LCD_RELOAD_NONE);
         BSP_LCD_SetLayerAddress(0, 0, (uint32_t)px_map);
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);
     }
@@ -253,7 +286,24 @@ void SystemClock_Config(void)
     HAL_PWREx_ConfigSupply(PWR_SMPS_SUPPLY);
     __HAL_RCC_PWR_CLK_DISABLE();
 
-    osc.OscillatorType = RCC_OSCILLATORTYPE_MSI;
+    /* O HSE TEM DE SER LIGADO, mesmo o SYSCLK saindo do MSI.
+     *
+     * Nao e redundancia: quem consome o HSE e o LCD. O BSP do kit configura o
+     * PLL3, que gera o clock de pixel do LTDC, com
+     * `PLL3Source = RCC_PLLSOURCE_HSE` -- em MX_LTDC_ClockConfig, que e __weak
+     * e que NAO sobrepomos (conferido no ELF: o simbolo linkado e o `W` do
+     * BSP). Com o HSE desligado, RCCEx_PLL3_Config espera PLL3RDY por 2 ms,
+     * estoura, BSP_LCD_InitEx devolve BSP_ERROR_PERIPH_FAILURE e o arranque
+     * morre no Error_Handler -- TELA APAGADA, sem nenhum sinal.
+     *
+     * Como isto entrou: o SystemClock_Config foi copiado do exemplo da ST, que
+     * usa HSE como fonte de TUDO. Ao trocar a fonte do SYSCLK para o MSI, saiu
+     * junto a unica linha que ligava o HSE -- e o SystemInit zera HSEON no
+     * arranque. O SYSCLK a 160 MHz continuava certo, e foi essa metade certa
+     * que escondeu a outra. Achado por revisao independente em 26/08/2026;
+     * nenhuma compilacao pegaria isto. */
+    osc.OscillatorType = RCC_OSCILLATORTYPE_MSI | RCC_OSCILLATORTYPE_HSE;
+    osc.HSEState            = RCC_HSE_ON;   /* 16 MHz no kit; ver HSE_VALUE */
     osc.MSIState            = RCC_MSI_ON;
     osc.MSIClockRange       = RCC_MSIRANGE_4;
     osc.MSICalibrationValue = RCC_MSICALIBRATION_DEFAULT;
@@ -293,8 +343,20 @@ void SystemClock_Config(void)
 void Error_Handler(void)
 {
     __disable_irq();
-    BSP_LED_On(LED_RED);
-    while(1) { }
+
+    /* PISCA, nao acende fixo.
+     *
+     * LED aceso fixo se confunde com pino preso ou com estado de reset. Pisca
+     * so o processador vivo consegue fazer, entao quem olhar sabe que o
+     * firmware ARRANCOU e parou aqui -- e nao que a placa nunca ligou.
+     *
+     * Laco de espera contado e nao HAL_Delay: as interrupcoes estao
+     * desabilitadas acima, e o HAL_Delay espera o SysTick, que nao vai chegar.
+     * Seria um travamento dentro do tratador de travamento. */
+    for(;;) {
+        BSP_LED_Toggle(LED_RED);
+        for(volatile uint32_t i = 0; i < 4000000u; i++) { __NOP(); }
+    }
 }
 
 #ifdef USE_FULL_ASSERT

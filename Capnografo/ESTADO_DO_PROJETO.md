@@ -702,6 +702,124 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### A revisão independente achou o sexto caso, e ele era fatal (26/08/2026)
+
+O operador perguntou se outro modelo garantiria o que eu não posso. **Não
+garante** — a lacuna é de hardware, e nenhum modelo grava numa placa que não
+está conectada. Mas ele mandou mesmo assim uma revisão **independente**
+(Fable 5, sessão nova, sem memória do meu raciocínio), com o pedido explícito de
+tratar os meus `.md` e comentários como **afirmações a conferir** e de procurar
+o *sexto* caso do padrão "conferi metade e dei por completo".
+
+**Achou.** E era o único que impediria a primeira gravação de funcionar.
+
+#### 🔴 O HSE nunca era ligado — e o clock de pixel do LCD nasce dele
+
+O `SystemClock_Config` configurava **só o MSI**. O `SystemInit` zera `HSEON` no
+arranque, e ninguém mais o ligava. Só que quem gera o clock do painel é o
+`MX_LTDC_ClockConfig` do BSP, que monta o PLL3 com
+`PLL3Source = RCC_PLLSOURCE_HSE` — e é `__weak`, e **nós não o sobrepomos**.
+
+Conferido por mim, não aceito de palavra: o binário linkou a `weak` do BSP
+(`W MX_LTDC_ClockConfig` em `0x080059fe`). Com o HSE desligado, o
+`RCCEx_PLL3_Config` espera `PLL3RDY` por 2 ms, estoura, `BSP_LCD_InitEx` devolve
+`BSP_ERROR_PERIPH_FAILURE` e o arranque morre no `Error_Handler`.
+
+**Como entrou:** copiei o `SystemClock_Config` do exemplo da ST, que usa HSE como
+fonte de tudo. Ao trocar a fonte do SYSCLK para o MSI, saiu junto **a única linha
+que ligava o HSE** — que o BSP consome para outra coisa. O SYSCLK a 160 MHz
+continuava certo, e foi essa metade certa que escondeu a outra. **Exatamente o
+padrão dos cinco anteriores.**
+
+E o roteiro de gravação mandava olhar, no passo 1, "clock a 160 MHz e
+`PWR_SMPS_SUPPLY`" — **os dois estavam certos**. A causa não estava na lista.
+
+#### 🔴 E toda falha precoce era invisível
+
+O `Error_Handler` acendia o `LED_RED` **sem que ele jamais tivesse sido
+inicializado**: o pino ficava no modo de reset e o LED não acendia. Somado ao
+achado acima, a primeira gravação falharia **sem nenhum sinal** — indistinguível
+de placa defeituosa, que é justamente a ambiguidade que a seção 0.1 do roteiro
+existe para evitar.
+
+Agora os dois LEDs são inicializados antes de qualquer coisa que possa falhar, e
+o `Error_Handler` **pisca** em vez de acender: LED fixo se confunde com pino
+preso, piscar só o processador vivo faz.
+
+#### Os exames semeados nasciam vazios
+
+A semeadura rodava **antes** do primeiro `sensorsTick`. Naquele instante o
+`sensorsInit` já declarara o enlace caído e o `mdcap.sensorData` estava zerado:
+as 870 amostras iam gravadas com VO2 = 0 e VE = 0, **todas marcadas como
+suspeitas**. A lista teria as duas linhas — *passando no roteiro* — e o resultado
+e os gráficos abririam vazios. Quem avaliasse reportaria "exame corrompido".
+
+O simulador não mostra isso porque os cenários anteriores da esteira já bombearam
+os sensores. **É defeito de integração, e nenhum dos 547 casos o vê.**
+
+#### A conta da piscina estava errada por 16 KB
+
+Eu tinha escrito, com convicção, "104 de cabeçalho mais 720 amostras de 44 =
+31.784, um KB abaixo de 32 KB". Faltava a metade que importa: na **versão 2 do
+formato** as notas ficam numa **área fixa antes das amostras** —
+`EXAM_NOTE_MAX` (256) × `sizeof(examNote_t)` (64) = **16.384 bytes**.
+
+| | |
+|---|---|
+| Início real das amostras | 104 + 16.384 = **16.488** |
+| Exame de 720 amostras | **48.168 bytes** |
+
+Contra os 32 KB da primeira versão não havia 1 KB de folga: havia **15 KB de
+estouro**, e o exame teria sido truncado em ~370 amostras. Os 48 KB que eu pus
+por precaução salvaram **por acidente**, deixando 22 amostras de folga. Agora são
+80 KB, com a conta escrita ao lado.
+
+#### O rasgo que mandava procurar em cache
+
+O `flush_cb` chamava `BSP_LCD_SetLayerAddress` com o `ReloadEnable` do BSP em 1
+— o padrão — e o BSP, nesse estado, usa `HAL_LTDC_SetAddress`, que recarrega
+**imediatamente**. Ou seja: fazia exatamente o recarregamento no meio da
+varredura que o meu próprio comentário dizia evitar, e o `Reload(VBR)` seguinte
+já não tinha o que recarregar.
+
+Conferido no BSP, linha por linha. A correção precisa dos **três** passos por
+quadro, porque `Reload(VBR)` re-arma o `ReloadEnable` em 1.
+
+> Eu raciocinei sobre o que a API **deveria** fazer, e não sobre o que ela faz. O
+> BSP foi tratado como caixa confiável para pinos e toque — corretamente — mas
+> também para **semântica**, e aí ele mordeu duas vezes: este e o PLL3 do HSE.
+
+#### Outras afirmações que não se sustentaram
+
+* O número da errata do LSE/PC13 é **§2.2.1**, não §2.2.3.
+* A lista de "periféricos que este firmware não usa" incluía o **I²C**, que **é
+  usado** (o toque). As duas erratas de I²C são inócuas aqui — mas a conclusão
+  certa vinha de premissa errada.
+* `make DEMO=0` **sem `make clean` grava o binário anterior**: a flag só vive em
+  `CFLAGS` e não é pré-requisito de nada.
+* "As fontes são 4 bpp" descreve a fonte errada: o motor principal é o
+  stb_truetype, que emite **A8**. Continua acelerado, mas a frase estava errada.
+
+#### O que a revisão confirmou
+
+Mapa de RAM, ausência de erratas no caminho gráfico, a ABI da NemaGFX, os vetores
+do GPU2D, o contorno do RTC e a troca DMA2D→NeoChrom **sobreviveram**.
+
+#### E o que ela também não pôde ver
+
+O **UM3223 continua não lido** — agora por dois. É ele que diz para onde vão
+PD0/PD1 nos conectores de expansão (o BSP os usa como **dados do LTDC**, e o
+`main.h` os chama de "pinos livres"), e resolve uma contradição sobre a fiação do
+console. E os *option bytes* que o roteiro manda conferir são dois; `nSWBOOT0`,
+`nBOOT0` e `BOOT_LOCK` saem no mesmo comando e dão o mesmo sintoma de "gravou,
+verificou, não roda".
+
+> **A lição de forma.** Cinco erros meus hoje tiveram a mesma assinatura, e o
+> sexto também: **verificar bem uma metade e dar a outra por consequência**. Não
+> foi falta de ferramenta — foi falta de alguém sem investimento na minha
+> conclusão. Revisão independente não é cerimônia; é o único instrumento que
+> pega esse padrão, porque quem o comete não o enxerga por definição.
+
 ### A errata trouxe um defeito real e uma mina enterrada (26/08/2026)
 
 Eu **não tinha visto** a errata — só o datasheet e o *data brief*. O operador

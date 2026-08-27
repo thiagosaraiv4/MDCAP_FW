@@ -104,13 +104,18 @@ o que permite dizer depois se um defeito do passo 5 já estava ali.
 ## 3. O que o firmware de demonstração faz
 
 Está em [`Core/Src/demo_backends.c`](Core/Src/demo_backends.c), inteiro dentro de
-`#if MDCAP_DEMO`. Para gravar sem ele: `make DEMO=0`.
+`#if MDCAP_DEMO`. Para gravar sem ele: **`make clean && make DEMO=0`**.
+
+> ⚠️ O `make clean` **não é opcional**. A flag só vive em `CFLAGS`, e mudar
+> variável de linha de comando não altera pré-requisito nenhum: sem limpar,
+> nada recompila e você grava o **binário anterior**, com a cenografia
+> dentro — e conclui que “o `DEMO=0` não funciona”.
 
 | | O que instala |
 |---|---|
 | **Sensores** | Valores plausíveis de adulto ventilado, com deriva lenta. **A mesma conta do simulador**, de propósito: se a curva no painel não parecer a do simulador, a diferença está no desenho, não no dado |
 | **Ajustes, calibração, alarmes** | Persistência **em RAM** — sobrevive à navegação, **some no reinício** |
-| **Exames** | Piscina em RAM: 4 exames de até 48 KB (~3 h cada). Somem no reinício |
+| **Exames** | Piscina em RAM: 4 exames de até 80 KB (1.487 amostras, ~4 h cada). Somem no reinício |
 | **Semeadura** | Dois exames gravados no arranque — um contínuo de 2 h e um pontual de 25 min — para a lista, o resultado e os gráficos terem o que mostrar |
 
 A semeadura passa pelo **mesmo caminho que o operador percorre** (`examFlow`), e
@@ -145,8 +150,9 @@ nada. Por isso o `main.c` chama `HAL_SYSCFG_DisableSRAMCached()`
 ligar a DCACHE2 para a Octo-SPI, que é o uso legítimo dela, o *framebuffer*
 continua coerente sem depender de ninguém lembrar.
 
-Ainda assim, se a imagem vier com **lixo, faixas ou congelada**, o cache é o
-primeiro lugar a olhar.
+Ainda assim, se a imagem vier com **lixo ou faixas**, o cache é um dos lugares a
+olhar. **Rasgo horizontal na imagem em movimento é outra coisa** — é o
+recarregamento do LTDC, no `flush_cb`, e não o cache.
 
 > **Sobre a `ICACHE` em 1 via**, que o projeto de referência configura e nós não:
 > a resposta está no próprio datasheet. As tabelas de consumo da ST (DS14102,
@@ -160,7 +166,7 @@ primeiro lugar a olhar.
 
 ## 4-bis. ⚠️ Não aperte o botão de usuário
 
-O botão de usuário do kit está no **PC13**. A errata **ES0595 rev 4, §2.2.3**
+O botão de usuário do kit está no **PC13**. A errata **ES0595 rev 4, §2.2.1**
 diz que, em encapsulamento **LQFP** — e este kit é LQFP144 —, *"the LSE crystal
 oscillator clock frequency can be incorrect when PC13 is toggling in input or
 output"*. **Contorno: nenhum.** A errata só manda evitar.
@@ -202,8 +208,13 @@ Conferidas contra a **ES0595 rev 4** em 26/08/2026, item a item:
 | **Spurious MSI PLL unlock** | ✅ não se aplica — não usamos o MSI em modo PLL |
 | **LTDC, GPU2D, DMA2D, GFXMMU, ICACHE, DCACHE** | ✅ **nenhuma errata** — o caminho gráfico inteiro está limpo |
 
-As demais da folha são de periféricos que este firmware não usa: OCTOSPI, HSPI,
-ADC, DSI, SPI, LPTIM, UCPD, FMC, VREFBUF e SAES.
+| **I2C** (2 erratas) | ⚠️ **é usado** — o toque GT911 fala pelo I²C do BSP. As duas foram lidas e são inócuas aqui: o *kernel clock* a 160 MHz fica muito acima dos mínimos de `tSU;DAT`, e o BERR espúrio não afeta a transferência em modo controlador |
+
+As demais são de periféricos que este firmware não usa: OCTOSPI, HSPI, ADC, DSI,
+SPI, LPTIM, UCPD, FMC, VREFBUF, SAES, FDCAN, USART/LPUART e IWDG.
+
+> A versão anterior desta lista dizia que o I²C não era usado. Era falso — e a
+> conclusão certa (inócuo) tinha vindo de premissa errada.
 
 O [`Core/Src/board_shim.c`](Core/Src/board_shim.c) tem **onze símbolos de placa
 que são dívidas anotadas**, não implementações. Vale ler antes de qualquer

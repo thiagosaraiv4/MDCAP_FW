@@ -153,7 +153,7 @@ void BoardShim_RtcInit(void)
      *
      * ⚠ NAO MEXA NO PC13 ENQUANTO O LSE ESTIVER EM USO.
      *
-     * Errata ES0595 rev 4, 2.2.3: em encapsulamento LQFP -- e este kit e
+     * Errata ES0595 rev 4, 2.2.1: em encapsulamento LQFP -- e este kit e
      * LQFP144 --, "the LSE crystal oscillator clock frequency can be incorrect
      * when PC13 is toggling in input or output". CONTORNO: NENHUM. A errata so
      * diz para evitar.

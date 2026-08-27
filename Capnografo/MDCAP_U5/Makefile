@@ -130,7 +130,13 @@ MCUOPTS = $(CPU) -mthumb $(FPU) $(FLOAT)
 # O que ele instala esta em Core/Src/demo_backends.c: sensores sinteticos (a
 # mesma conta do simulador) e persistencia em RAM, que some no reinicio.
 #
-#     make DEMO=0        firmware sem cenografia nenhuma
+#     make clean && make DEMO=0        firmware sem cenografia nenhuma
+#
+# ⚠ O `make clean` NAO e opcional. A flag so vive em CFLAGS, e mudar variavel
+# de linha de comando nao altera pre-requisito nenhum: sem limpar, nada
+# recompila, nem o link roda, e voce grava o BINARIO ANTERIOR -- com a
+# cenografia dentro -- concluindo que "o DEMO=0 nao funciona". Vale igual para
+# LV_NEMA. Achado por revisao independente em 26/08/2026.
 #
 # ⚠ NAO E O PRODUTO. Quando existir o driver do MAG4 e o backend da Octo-SPI,
 # o padrao aqui vira 0 e este bloco sai.

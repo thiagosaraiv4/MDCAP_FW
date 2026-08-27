@@ -24,8 +24,8 @@
  *   ALARMES      Octo-SPI, e fingir que ja grava esconderia o trabalho que
  *                falta.
  *
- *   EXAMES       Piscina em RAM. Quatro exames de ate 48 KB, que dao cerca de
- *                1.100 amostras cada -- ~3 h a 10 s. Some no reinicio.
+ *   EXAMES       Piscina em RAM. Quatro exames de ate 80 KB, que dao 1.487
+ *                amostras cada -- ~4 h a 10 s. Some no reinicio.
  *
  * COMO DESLIGAR:  make DEMO=0
  *
@@ -133,21 +133,43 @@ static const alarmBackend_t    demoAlarmBackend    = { demoAlarmLoad,    demoAla
 /* ==========================================================================
  * Exames: piscina em RAM
  *
- * Quatro por 48 KB. Um exame e o cabecalho de 104 bytes mais amostras de 44,
- * entao 48 KB dao ~1.100 amostras -- cerca de 3 h a 10 s de intervalo. Chega
+ * Quatro por 80 KB -- a conta esta logo abaixo, e ela NAO e so cabecalho mais
+ * amostras. Dao 1.487 amostras cada, cerca de 4 h a 10 s de intervalo: chega
  * para a lista ter varias linhas, o resultado abrir e os graficos terem ponto
  * em todas as janelas, que e o que se quer ver no painel.
  *
- * 192 KB de .bss, contra ~919 KB livres depois dos dois framebuffers e do pool
- * do LVGL. Cabe com folga.
+ * 320 KB de .bss, contra ~919 KB livres depois dos dois framebuffers e do pool
+ * do LVGL. Cabe.
  * ========================================================================== */
 
 #define DEMO_EXAM_MAX   4u
-/* 48 KB e nao 32: o exame semeado tem 720 amostras de 44 bytes = 31.680,
- * mais o cabecalho de 104 -- so 1 KB abaixo de 32.768. Uma nota de evento
- * a mais e o exame passaria a ser recusado pela metade, e o sintoma seria
- * um grafico que termina antes da hora. */
-#define DEMO_EXAM_BYTES (48u * 1024u)
+/* 80 KB, e a conta AGORA esta certa.
+ *
+ * Eu tinha calculado "104 de cabecalho + 720 amostras de 44 = 31.784, um KB
+ * abaixo de 32 KB". Faltava a metade que importa: na VERSAO 2 do formato as
+ * notas ficam numa AREA FIXA ANTES das amostras -- EXAM_NOTE_MAX (256) vezes
+ * sizeof(examNote_t) (64) = 16.384 bytes (ver samplesOffset em examStore.c).
+ *
+ * A conta de verdade:
+ *
+ *     inicio das amostras = 104 + 16.384          = 16.488
+ *     exame de 720 amostras = 16.488 + 720 x 44   = 48.168
+ *
+ * Ou seja: contra os 32 KB da primeira versao disto nao havia 1 KB de folga --
+ * havia 15 KB de ESTOURO, e o exame teria sido truncado em ~370 amostras com
+ * ALARM_TECH_STORAGE_FAIL. Os 48 KB que eu pus por precaucao salvaram por
+ * acidente, deixando 984 bytes -- 22 amostras -- de folga.
+ *
+ * Com 80 KB cabem 1.487 amostras, cerca de 4 h a 10 s, com folga de verdade.
+ * Custo: 4 x 80 KB = 320 KB de .bss.
+ *
+ * Achado por revisao independente em 26/08/2026. Nenhuma compilacao pegaria:
+ * o estouro e recusado em tempo de execucao pelo demoExamWrite, e o sintoma
+ * seria um grafico que termina antes da hora.
+ *
+ * ⚠ QUEM MUDAR A DURACAO DA SEMEADURA refaz esta conta -- e ela comeca nos
+ * 16.488, nao no cabecalho. */
+#define DEMO_EXAM_BYTES (80u * 1024u)
 
 typedef struct {
     uint32_t id;                       /**< 0 = vaga livre */
@@ -325,11 +347,28 @@ void demoSeedExams(void)
 {
     examFlowAbort();
 
+    /* OS SENSORES ANTES DE GRAVAR, e cada amostra com um quadro novo.
+     *
+     * Sem isto a semeadura grava 870 amostras de ZERO: no instante em que ela
+     * roda, sensorsInit ja declarou ALARM_TECH_SENSOR_LINK e mdcap.sensorData
+     * ainda esta zerado. Todas as amostras sairiam marcadas como suspeitas
+     * (VE < 1.0 => EXAM_WHY_NO_FLOW), e a lista teria duas linhas -- passando
+     * no roteiro -- com o resultado e os graficos VAZIOS ao abrir. Quem
+     * avaliasse reportaria "exame corrompido" e cacaria no examStore.
+     *
+     * O simulador nao mostra isso porque os cenarios anteriores da esteira ja
+     * bombearam os sensores antes; e defeito de INTEGRACAO, que nenhum dos 547
+     * casos ve. Achado por revisao independente em 26/08/2026.
+     *
+     * Alguns quadros antes de comecar, para o enlace subir e o alarme tecnico
+     * cair -- senao a primeira amostra ainda nasceria suspeita. */
+    for(uint32_t i = 0u; i < 5u; i++) sensorsTick(500u);
+
     mdcap.monitor.examType = EXAM_CONTINUOUS;
     lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 3 - demo");
     examFlowEnterMonitoring();
     if(examFlowStartRecording()) {
-        for(uint32_t i = 0u; i < 720u; i++) examFlowTick(10000u);  /* 2 h */
+        for(uint32_t i = 0u; i < 720u; i++) { sensorsTick(10000u); examFlowTick(10000u); }  /* 2 h */
         examFlowFinish();
     }
 
@@ -337,7 +376,7 @@ void demoSeedExams(void)
     lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 7 - demo");
     examFlowEnterMonitoring();
     if(examFlowStartRecording()) {
-        for(uint32_t i = 0u; i < 150u; i++) examFlowTick(10000u);  /* 25 min */
+        for(uint32_t i = 0u; i < 150u; i++) { sensorsTick(10000u); examFlowTick(10000u); }  /* 25 min */
         examFlowFinish();
     }
 

@@ -702,6 +702,81 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### A errata trouxe um defeito real e uma mina enterrada (26/08/2026)
+
+Eu **não tinha visto** a errata — só o datasheet e o *data brief*. O operador
+achou a **ES0595 rev 4** e mandou. Foi conferida item a item contra o que este
+firmware realmente usa.
+
+#### O caminho gráfico está limpo, e isso fecha uma dúvida
+
+**Zero erratas** para `LTDC`, `GPU2D`, `DMA2D`, `GFXMMU`, `ICACHE` e `DCACHE`.
+Isso também mata de vez a hipótese que eu tinha levantado sobre a `ICACHE` em
+1 via ser errata: **não é** — é a configuração de caracterização da ST, como o
+datasheet já indicava.
+
+#### 🔴 Um defeito de verdade: a leitura do calendário do RTC
+
+*"RTC calendar read may return transient incorrect value when BYPSHAD = 0"* — os
+registradores de calendário podem ser copiados para os registradores sombra bem
+no meio de uma transição, e a leitura sai errada por um ciclo do relógio do RTC.
+
+O nosso RTC rodava com **`BYPSHAD = 0`**, exatamente a condição, e o
+`Rtc.hpp::get_time()` lia **uma vez só**. O contorno da ST tem **duas metades**,
+e ele é explícito que precisa das duas:
+
+1. ligar o `BYPSHAD` — entrou no `board_shim.c` do U5;
+2. **ler duas vezes e comparar** até duas leituras seguidas baterem — entrou no
+   `Rtc.hpp`, com teto de três tentativas para um RTC parado não travar a tela
+   dentro de um *getter*.
+
+> **A probabilidade é baixa; o estrago não é.** Esse calendário carimba a data
+> do **exame** e o relógio da barra de status. Uma hora errada num exame **não
+> tem como ser detectada depois** — o número é plausível.
+
+#### 🔴 E uma mina: o botão de usuário do kit fica no PC13
+
+*"On LQFP packages, the LSE crystal oscillator clock frequency can be incorrect
+when PC13 is toggling in input or output"* (§2.2.3). **Contorno: nenhum.** A
+errata só manda evitar.
+
+O kit é **LQFP144**. Nós usamos **LSE** como fonte do RTC. E o `BUTTON_USER_PIN`
+do BSP é `GPIO_PIN_13` no `GPIOC` — **é o mesmo pino**.
+
+Hoje estamos salvos por acidente feliz: nunca chamamos `BSP_PB_Init`, e o
+`RTC_OUT` está desabilitado (`RTC_OUT1` também sai no PC13). Mas isso é
+exatamente o tipo de coisa que a próxima pessoa desfaz sem saber — **usar o
+botão para navegar é a primeira ideia de qualquer um num kit de
+desenvolvimento**, e o sintoma seria **hora de exame errada**, que ninguém liga
+ao botão.
+
+Por isso o aviso ficou **dentro do `board_shim.c`, ao lado da inicialização do
+LSE**, e não só aqui.
+
+#### As outras, verificadas e descartadas com motivo
+
+| | |
+|---|---|
+| *Full JTAG without NJTRST* | não se aplica — gravamos por **SWD** |
+| *HardFault on wake-up from Stop in debug* | não se aplica — usamos **Standby**, não Stop |
+| *Spurious MSI PLL unlock* | não se aplica — não usamos o MSI em **modo PLL** |
+| *Too low MSI after Standby/Stop 3* | aplica-se de leve: 25 % por até 200 µs, só precisão |
+| *Parasitic tamper com depurador* | precisa de queda para VBAT; na bancada, não ocorre |
+
+O resto da folha é de periféricos que este firmware não usa: OCTOSPI, HSPI, ADC,
+DSI, SPI, LPTIM, UCPD, FMC, VREFBUF e SAES.
+
+#### A forma geral
+
+Eu tinha lido **datasheet e data brief** e dado o levantamento por completo. A
+errata é um terceiro documento, e é onde mora o que não está em nenhum dos dois
+— **por definição**: ela lista o que o silício faz de diferente do que está
+escrito. Ler os dois primeiros e parar é o mesmo erro de forma que procurar a
+NemaGFX no fornecedor errado: **cobrir bem uma fonte não é cobrir o assunto.**
+
+**Verificação:** simulador **547/547** e código 0 — o `Rtc.hpp` é compartilhado e
+o simulador o compila; `MDCAP_U5` linka (470.396 de *text*).
+
 ### As folhas de dados confirmaram uma coisa e revelaram duas (26/08/2026)
 
 Lidos o datasheet do MCU (**DS14102 rev 5**) e o *data brief* do kit

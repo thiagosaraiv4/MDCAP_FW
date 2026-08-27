@@ -158,6 +158,24 @@ primeiro lugar a olhar.
 
 ---
 
+## 4-bis. ⚠️ Não aperte o botão de usuário
+
+O botão de usuário do kit está no **PC13**. A errata **ES0595 rev 4, §2.2.3**
+diz que, em encapsulamento **LQFP** — e este kit é LQFP144 —, *"the LSE crystal
+oscillator clock frequency can be incorrect when PC13 is toggling in input or
+output"*. **Contorno: nenhum.** A errata só manda evitar.
+
+E o LSE é a fonte do nosso RTC, que carimba **a hora dos exames**.
+
+Por isso o firmware **não inicializa o botão** (`BSP_PB_Init` não é chamado em
+lugar nenhum) e mantém `RTC_OUTPUT_DISABLE` — `RTC_OUT1` também sai no PC13.
+
+> Quem for usar o botão para navegar — que é a primeira ideia de qualquer um num
+> kit — vai fazer o relógio derivar, e o sintoma será **hora de exame errada**.
+> Ninguém liga uma coisa na outra.
+
+---
+
 ## 5. O que já se sabe que **não** funciona — não reportar como defeito
 
 | | Por quê |
@@ -169,6 +187,23 @@ primeiro lugar a olhar.
 | **Nada sobrevive ao reinício** | A persistência é em RAM |
 | **Exportar CSV falha** | Não há porta USB A nem pendrive. A tela mostra a mensagem certa |
 | **A aparência difere do simulador** | O NeoChrom desenha bordas e texto com antisserrilhado próprio; ver [LEIA-ME.md](LEIA-ME.md) |
+
+### Erratas de silício que já estão contornadas
+
+Conferidas contra a **ES0595 rev 4** em 26/08/2026, item a item:
+
+| Errata | Situação |
+|---|---|
+| **RTC calendar read may return transient incorrect value (BYPSHAD=0)** | ✅ contornada — `BYPSHAD` ligado **e** dupla leitura com comparação. A errata exige as duas |
+| **LSE disturbed by transitions on PC13** | ⚠️ **sem contorno possível** — ver a seção 4-bis |
+| **Full JTAG without NJTRST** | ✅ não se aplica — gravamos por **SWD** |
+| **Too low MSI frequency after Standby/Stop 3** | ⚠️ até 25 % mais baixa por até 200 µs após sair de Standby. Só afeta precisão, e o kit não tem bateria para exercitar isso |
+| **HardFault on wake-up from Stop in debug** | ✅ não se aplica — não usamos Stop, e sim Standby |
+| **Spurious MSI PLL unlock** | ✅ não se aplica — não usamos o MSI em modo PLL |
+| **LTDC, GPU2D, DMA2D, GFXMMU, ICACHE, DCACHE** | ✅ **nenhuma errata** — o caminho gráfico inteiro está limpo |
+
+As demais da folha são de periféricos que este firmware não usa: OCTOSPI, HSPI,
+ADC, DSI, SPI, LPTIM, UCPD, FMC, VREFBUF e SAES.
 
 O [`Core/Src/board_shim.c`](Core/Src/board_shim.c) tem **onze símbolos de placa
 que são dívidas anotadas**, não implementações. Vale ler antes de qualquer

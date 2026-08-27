@@ -41,15 +41,52 @@ public:
         return true;
     }
 
-    // Obtém o tempo atual do RTC
+    /* Obtem o tempo atual do RTC.
+     *
+     * LE DUAS VEZES E COMPARA, ate duas leituras seguidas baterem. Nao e
+     * paranoia: e o contorno que a errata ES0595 rev 4 do U5F/U5G manda aplicar
+     * -- "RTC calendar read may return transient incorrect value". Os
+     * registradores de calendario podem ser copiados para os registradores
+     * sombra bem no meio de uma transicao, e a leitura sai errada por um ciclo
+     * do relogio do RTC.
+     *
+     * A probabilidade e baixa. O estrago nao e: aqui o calendario carimba a
+     * data do EXAME e o relogio da barra de status. Um exame com hora errada
+     * nao tem como ser detectado depois -- o numero e plausivel.
+     *
+     * O outro lado do contorno e o BYPSHAD, ligado no board_shim do U5. A
+     * errata pede os dois: o bit sozinho nao resolve, e a dupla leitura sem o
+     * bit tambem nao.
+     *
+     * O laco tem teto. Sem ele, um RTC parado (sem LSE) daria duas leituras
+     * sempre iguais -- ou sempre diferentes, se o hardware nao responder --, e
+     * a tela travaria dentro de um getter. Estourando o teto devolve a ultima
+     * leitura, que e o que o codigo fazia antes desta correcao. */
     struct tm get_time() {
         RTC_TimeTypeDef sTime = {};
         RTC_DateTypeDef sDate = {};
         struct tm time_tm = {};
 
-        // Obter a data e hora do RTC
+        /* A ORDEM IMPORTA e nao pode ser trocada: ler TR trava os
+         * registradores sombra, e ler DR os destrava. Invertendo, a data pode
+         * vir de um instante e a hora de outro. */
         HAL_RTC_GetTime(hrtc_, &sTime, RTC_FORMAT_BIN);
         HAL_RTC_GetDate(hrtc_, &sDate, RTC_FORMAT_BIN);
+
+        for(int tentativa = 0; tentativa < 3; tentativa++) {
+            RTC_TimeTypeDef t2 = {};
+            RTC_DateTypeDef d2 = {};
+            HAL_RTC_GetTime(hrtc_, &t2, RTC_FORMAT_BIN);
+            HAL_RTC_GetDate(hrtc_, &d2, RTC_FORMAT_BIN);
+
+            if(t2.Seconds == sTime.Seconds && t2.Minutes == sTime.Minutes &&
+               t2.Hours   == sTime.Hours   && d2.Date    == sDate.Date    &&
+               d2.Month   == sDate.Month   && d2.Year    == sDate.Year) {
+                break;      /* duas leituras seguidas iguais: vale */
+            }
+            sTime = t2;
+            sDate = d2;
+        }
 
         // Preencher a estrutura tm com os valores do RTC
         time_tm.tm_sec = sTime.Seconds;

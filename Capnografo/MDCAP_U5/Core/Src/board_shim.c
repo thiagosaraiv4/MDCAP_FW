@@ -149,7 +149,24 @@ void BoardShim_RtcInit(void)
 {
     RCC_PeriphCLKInitTypeDef pclk = {0};
 
-    /* LSE do kit como fonte do RTC. */
+    /* LSE do kit como fonte do RTC.
+     *
+     * ⚠ NAO MEXA NO PC13 ENQUANTO O LSE ESTIVER EM USO.
+     *
+     * Errata ES0595 rev 4, 2.2.3: em encapsulamento LQFP -- e este kit e
+     * LQFP144 --, "the LSE crystal oscillator clock frequency can be incorrect
+     * when PC13 is toggling in input or output". CONTORNO: NENHUM. A errata so
+     * diz para evitar.
+     *
+     * E o PC13 e justamente o BOTAO DE USUARIO do kit
+     * (BUTTON_USER_PIN = GPIO_PIN_13, BUTTON_USER_GPIO_PORT = GPIOC, no BSP).
+     * Por isso NAO chamamos BSP_PB_Init em lugar nenhum, e por isso o RTC_OUT
+     * fica desabilitado (RTC_OUTPUT_DISABLE, logo abaixo): RTC_OUT1 sai no
+     * PC13.
+     *
+     * Quem for usar o botao para navegar -- que e a primeira ideia de qualquer
+     * um num kit de desenvolvimento -- vai fazer o relogio do RTC derivar, e o
+     * sintoma sera a HORA DOS EXAMES errada. Ninguem liga uma coisa na outra. */
     HAL_PWR_EnableBkUpAccess();
     __HAL_RCC_LSEDRIVE_CONFIG(RCC_LSEDRIVE_LOW);
 
@@ -175,5 +192,22 @@ void BoardShim_RtcInit(void)
     hrtc.Init.OutPutPolarity = RTC_OUTPUT_POLARITY_HIGH;
     hrtc.Init.OutPutType     = RTC_OUTPUT_TYPE_OPENDRAIN;
     hrtc.Init.OutPutPullUp   = RTC_OUTPUT_PULLUP_NONE;
+    /* BYPSHAD: le o calendario direto, sem passar pelos registradores sombra.
+     *
+     * E metade do contorno que a errata ES0595 rev 4 manda aplicar -- "RTC
+     * calendar read may return transient incorrect value when BYPSHAD = 0". Os
+     * registradores de calendario podem ser copiados para o sombra bem no meio
+     * de uma transicao, e a leitura sai errada por um ciclo do relogio do RTC.
+     *
+     * A outra metade e a DUPLA LEITURA com comparacao, que esta no
+     * Application/Drivers/Rtc/Rtc.hpp. A errata pede as duas: o bit sozinho nao
+     * resolve, e a dupla leitura sem o bit tambem nao.
+     *
+     * Aqui isso carimba a data do EXAME. Uma hora errada num exame nao tem como
+     * ser detectada depois -- o numero e plausivel. */
+    hrtc.Init.BinMode        = RTC_BINARY_NONE;
     if(HAL_RTC_Init(&hrtc) != HAL_OK) Error_Handler();
+
+    /* Depois do Init: a HAL destrava a escrita do RTC_CR la dentro. */
+    if(HAL_RTCEx_EnableBypassShadow(&hrtc) != HAL_OK) Error_Handler();
 }

@@ -94,7 +94,13 @@ void BoardShim_Gpu2dInit(void);
 #define PRH_EN_GPIO_Port   GPIOD
 /* ⚠ PD0 e PD1 NAO sao pinos livres: o UM3223 diz que sao LCD_B4 e LCD_B5,
  * bits do canal azul do painel. Os defines ficam porque a aplicacao os usa,
- * mas o board_shim NAO os configura mais -- ver o comentario la. */
+ * mas o board_shim NAO os configura mais -- ver o comentario la.
+ *
+ * SE ALGUM DIA ALGUEM PRECISAR DE GPIO DE VERDADE NESTE KIT -- para instrumentar
+ * um sinal com osciloscopio, por exemplo --, os pinos livres estao no conector
+ * CN1, rotulado "Spare GPIO" na propria serigrafia da MB1918C: PG15, PG12, PG10,
+ * PG9, PF2, PE3, PE1, PD5, PC12, PC11, PC10, PC0, PB8 e PB7. Esses sim estao
+ * disponiveis; PD0 e PD1 nunca estiveram. */
 #define PRH_EN_Pin         GPIO_PIN_0
 #define LTDC_EN_GPIO_Port  GPIOD
 #define LTDC_EN_Pin        GPIO_PIN_1

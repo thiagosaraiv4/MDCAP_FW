@@ -55,7 +55,7 @@ Esta é a armadilha que não aparece em lugar nenhum do código, e o sintoma é
 
 | Jumper | Posição | Para quê |
 |---|---|---|
-| **JP1** | **[1-2]** | seleciona os 5 V vindos do **STLINK-V3EC** |
+| **JP1** | **[1-2]** | seleciona os 5 V vindos do **STLINK-V3EC**. A serigrafia marca as três opções: **`STLK`**, `EXT` e `USB` — tem de estar em **`STLK`** |
 | **JP4** | **ON** | fecha o circuito de `VDD_MCU`. Ele existe para **medir corrente**, e quem mediu pode ter deixado aberto — **com ele aberto o microcontrolador simplesmente não é alimentado** |
 
 > ℹ️ **Não confunda o LD5 com os LEDs do firmware.** O **LD5** é verde e indica
@@ -75,9 +75,14 @@ brief, mas quem tiver o PDF vale confirmar antes de mexer no hardware.*
 | Posição 1 `[1-3]` | roda o **bootloader** do sistema — a gravação funciona e **o nosso código nunca executa** |
 
 Na posição 1 o sintoma é **exatamente** "gravou e a tela não acendeu", e nem a
-demonstração de fábrica da ST roda. É uma chave física; conferir leva 5 segundos.
+demonstração de fábrica da ST roda.
 
-*UM3223 §7.8.*
+> ✅ **Não precisa do manual para conferir: está escrito na placa.** A serigrafia
+> ao lado do `SW1` traz **`Internal Flash`** e **`Bootloader`**, e o `BOOT0`
+> logo abaixo. É só olhar para qual lado a chave aponta — tem de ser
+> **`Internal Flash`**.
+
+*UM3223 §7.8; serigrafia da MB1918C.*
 
 ### 0.4 Leia os *option bytes* — dois deles podem impedir o arranque
 

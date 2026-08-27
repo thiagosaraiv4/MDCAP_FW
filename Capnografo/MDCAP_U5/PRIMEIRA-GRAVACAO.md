@@ -36,10 +36,36 @@ alimentação — e não faz sentido gravar nada ainda.
 Se a placa filha estiver solta ou mal encaixada, **a tela não acende** — e isso
 é indistinguível de firmware que não arranca. Confira o encaixe antes.
 
-### 0.3 São DOIS conectores USB Type-C
+### 0.3 Alimentação e conectores: **um cabo só, no lugar certo**
 
-Um é **ST-LINK** e o outro é **User USB**. No conector errado o gravador
-simplesmente não aparece. O que serve para gravar é o **ST-LINK**.
+São **dois conectores USB Type-C**, e eles não são intercambiáveis:
+
+| Conector | O que é | Serve para alimentar? |
+|---|---|---|
+| **CN8 — STLINK-V3EC** | gravador, depurador e porta serial virtual | ✅ **sim — é este que se usa** |
+| **CN2 — USB da aplicação** | a porta USB do próprio STM32, **modo *sink* apenas** | recebe 5 V, mas não é o caminho normal |
+
+**Um cabo USB (Type-A ou Type-C) no CN8 faz tudo**: alimenta a placa, grava e dá
+o console. Não precisa de fonte externa nem de sonda.
+
+### 0.3-bis ⚠️ Dois jumpers precisam estar certos, ou a placa não liga
+
+Esta é a armadilha que não aparece em lugar nenhum do código, e o sintoma é
+**placa completamente morta** — idêntico a firmware que não arranca:
+
+| Jumper | Posição | Para quê |
+|---|---|---|
+| **JP1** | **[1-2]** | seleciona os 5 V vindos do **STLINK-V3EC** |
+| **JP4** | **ON** | fecha o circuito de `VDD_MCU`. Ele existe para **medir corrente**, e quem mediu pode ter deixado aberto — **com ele aberto o microcontrolador simplesmente não é alimentado** |
+
+> ℹ️ **Não confunda o LD5 com os LEDs do firmware.** O **LD5** é verde e indica
+> apenas que o **CN2** está recebendo energia de um *host* USB — não tem relação
+> com o nosso código. Os LEDs que este roteiro cita (verde e vermelho) são os
+> **LEDs de usuário**, acionados pelo firmware.
+
+*Fonte: UM3223, o manual do usuário da placa. ⚠️ Obtido por busca, não lido
+integralmente — os números de jumper e conector conferem entre si e com o data
+brief, mas quem tiver o PDF vale confirmar antes de mexer no hardware.*
 
 ### 0.4 Leia os *option bytes* — dois deles podem impedir o arranque
 

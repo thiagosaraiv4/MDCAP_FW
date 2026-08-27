@@ -706,6 +706,75 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### O UM3223 chegou, e desmentiu uma leitura (27/08/2026)
+
+O manual da placa era, desde ontem, **o documento que ninguém tinha lido** — e a
+seção anterior o registrava como o buraco conhecido. Quem o mandou foi o próprio
+Ricardo, que está com o kit na mão. Ele fechou quatro pendências de uma vez.
+
+#### 🔴 O LED que ele viu piscando não era o nosso
+
+Perguntado se o LED vermelho piscava, o retorno foi *"led6 sim"*. Eu já tinha
+marcado a resposta como ambígua e pedido confirmação; o manual resolve:
+
+| LED | O que é | Nosso? |
+|---|---|---|
+| **`LD2`** | vermelho, no **`PD2`** | ✅ |
+| **`LD3`** | verde, no **`PD4`** | ✅ |
+| `LD6` | **energia do ST-LINK** | ❌ |
+| `LD7` | **comunicação do ST-LINK** | ❌ pisca ao gravar |
+
+**`LD6` é o LED de energia do ST-LINK.** A observação não dizia nada sobre o
+firmware. Se eu tivesse aceitado, teria concluído "o firmware arrancou e chegou
+ao `Error_Handler`" e ido investigar o LCD — a partir de um dado que não
+existia.
+
+> A forma, e ela já apareceu hoje: **a resposta certa para a pergunta errada.**
+> "O LED vermelho pisca?" pressupõe que quem responde e quem pergunta olham o
+> mesmo LED. Numa placa com seis, dois deles do gravador e um deles piscando
+> justamente durante a gravação, essa premissa não se sustenta sozinha.
+
+#### 🔴 E existe uma chave física que ninguém checou
+
+`SW1` seleciona o BOOT0 (§7.8):
+
+* **posição 0 `[2-1]`** — roda a flash interna, padrão de fábrica;
+* **posição 1 `[1-3]`** — roda o **bootloader**, e o nosso código nunca executa.
+
+Na posição 1 o sintoma é **exatamente** o que está acontecendo: grava certo, tela
+apagada. Nem a demonstração da ST rodaria. Entrou na seção 0 do roteiro.
+
+`JP3` é o header do `STLK_NRST`: aberto, o ST-LINK não consegue dar reset no
+alvo — candidato ao "agora dá erro" que apareceu depois.
+
+#### ✅ E a pergunta do PD0/PD1, aberta desde ontem, tem resposta — e era ruim
+
+A revisão independente tinha marcado como suspeita e o UM3223 confirma:
+
+```
+PD0 = LCD_B4        PD1 = LCD_B5
+```
+
+**Bits 4 e 5 do canal azul do painel.** O `main.h` os chamava de "pinos livres do
+kit" e o `board_shim.c` os configurava como saída para o `PRH_EN` e o `LTDC_EN`,
+que são sinais do **produto**, não do kit.
+
+Só não deu problema por **acidente de ordem**: o shim roda antes do
+`BSP_LCD_InitEx`, que reconfigura os dois como função alternativa do LTDC. Quem
+invertesse a ordem — coisa que ninguém suspeitaria ser perigosa — roubaria dois
+bits de azul, e o sintoma seria **cor errada na tela inteira**, sem nenhuma pista
+apontando para "habilitar a bomba de perfusão".
+
+Corrigido: o shim não configura mais esses pinos. As escritas da aplicação
+continuam existindo e caem no vazio, que é o que se quer de um sinal que **esta
+placa não tem**.
+
+> Quem levantou isso foi o **Ricardo**, perguntando se eu tinha "roteado os pinos
+> certinho no CubeIDE ou pegado um demo e jogado a UI dentro". A resposta honesta
+> é que não há `.ioc`: a pinagem vem do **BSP oficial da ST para o DK2**, o que é
+> defensável — e os **dois únicos pinos que eu configurava por fora eram
+> justamente os errados.** A desconfiança dele estava calibrada.
+
 ### A revisão independente achou o sexto caso, e ele era fatal (26/08/2026)
 
 O operador perguntou se outro modelo garantiria o que eu não posso. **Não

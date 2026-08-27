@@ -67,6 +67,18 @@ Esta é a armadilha que não aparece em lugar nenhum do código, e o sintoma é
 integralmente — os números de jumper e conector conferem entre si e com o data
 brief, mas quem tiver o PDF vale confirmar antes de mexer no hardware.*
 
+### 0.3-ter ⚠️ A chave **SW1** (BOOT0) — grava certo e o código não roda
+
+| SW1 | O que acontece |
+|---|---|
+| **Posição 0 `[2-1]`** | o código roda da **flash interna** — ✅ **é o que precisamos** (padrão de fábrica) |
+| Posição 1 `[1-3]` | roda o **bootloader** do sistema — a gravação funciona e **o nosso código nunca executa** |
+
+Na posição 1 o sintoma é **exatamente** "gravou e a tela não acendeu", e nem a
+demonstração de fábrica da ST roda. É uma chave física; conferir leva 5 segundos.
+
+*UM3223 §7.8.*
+
 ### 0.4 Leia os *option bytes* — dois deles podem impedir o arranque
 
 ```bash
@@ -150,13 +162,28 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 
 Essa é a pergunta zero, e ela vale mais que todas as outras.
 
-| LED vermelho | O que significa |
+> ⚠️ **É o `LD2`, e mais nenhum.** A placa tem seis LEDs e só dois são nossos.
+> Olhar o errado leva a conclusão errada — já aconteceu aqui.
+
+| LED | O que é | Nosso? |
+|---|---|---|
+| **`LD2`** | **vermelho, no `PD2`** | ✅ **é este** |
+| **`LD3`** | **verde, no `PD4`** | ✅ nosso |
+| `LD1` | verde, indica os 5 V presentes | ❌ hardware |
+| `LD5` | verde, indica *host* USB no CN2 | ❌ hardware |
+| `LD6` | **energia do ST-LINK** | ❌ nada a ver com o firmware |
+| `LD7` | **comunicação do ST-LINK** — pisca ao gravar | ❌ **falso positivo clássico** |
+
+*UM3223 §7.9.*
+
+| `LD2` vermelho | O que significa |
 |---|---|
 | **Piscando** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
 | **Apagado** | O firmware passou da inicialização — siga a tabela |
 
-Piscar só o processador vivo consegue fazer. Se ele pisca, **a placa não está
-morta** — e isso já elimina metade das hipóteses.
+Piscar só o processador vivo consegue fazer. **E tem de continuar piscando depois
+que o gravador termina** — o `LD7` também pisca, mas só durante a comunicação com
+o PC.
 
 | # | O que deve acontecer | Se não acontecer, olhe primeiro |
 |---|---|---|

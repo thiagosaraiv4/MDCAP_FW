@@ -90,15 +90,32 @@ void BoardShim_Gpu2dInit(void)
  */
 void BoardShim_GpioInit(void)
 {
-    GPIO_InitTypeDef g = {0};
-
+    /* NAO configuramos mais PD0 e PD1 como saida. Eles NAO SAO PINOS LIVRES.
+     *
+     * O UM3223 (tabela de pinagem do conector do painel) diz o que eles sao de
+     * verdade neste kit:
+     *
+     *     PD0 = LCD_B4      PD1 = LCD_B5
+     *
+     * Ou seja, bits 4 e 5 do canal AZUL do barramento de dados do LCD. O
+     * comentario que estava aqui os chamava de "pinos livres do kit", o que era
+     * simplesmente falso -- escrito antes de alguem ler o manual da placa.
+     *
+     * Ate agora nao deu problema por ACIDENTE DE ORDEM: este init roda antes do
+     * BSP_LCD_InitEx, que reconfigura os dois como funcao alternativa do LTDC e
+     * apaga o que fizemos. Quem invertesse a ordem -- coisa que ninguem
+     * suspeitaria ser perigosa -- roubaria dois bits de azul do painel, e o
+     * sintoma seria cor errada na tela inteira, sem nenhuma pista apontando
+     * para "habilitar a bomba de perfusao".
+     *
+     * As escritas da aplicacao em PRH_EN e LTDC_EN continuam existindo e
+     * continuam inofensivas: com o pino em modo de funcao alternativa, o
+     * registrador de saida e ignorado pelo hardware. Elas caem no vazio, que e
+     * exatamente o que se quer de um sinal que ESTA PLACA NAO TEM.
+     *
+     * O clock do GPIOD continua ligado aqui porque os LEDs de usuario tambem
+     * vivem nele (LD2 = PD2, LD3 = PD4, pelo UM3223). */
     __HAL_RCC_GPIOD_CLK_ENABLE();
-
-    g.Pin   = PRH_EN_Pin | LTDC_EN_Pin;
-    g.Mode  = GPIO_MODE_OUTPUT_PP;
-    g.Pull  = GPIO_NOPULL;
-    g.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(GPIOD, &g);
 }
 
 /**

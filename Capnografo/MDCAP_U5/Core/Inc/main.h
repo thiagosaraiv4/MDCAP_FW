@@ -60,6 +60,30 @@ typedef enum {
  * registrador que o otimizador achou suficiente. */
 extern volatile uint32_t g_bootStep;
 
+/* --- E SE ELE CAIU? -------------------------------------------------------
+ *
+ * O g_bootStep acima diz ATE ONDE o arranque foi. Nao diz se o firmware
+ * MORREU depois -- e uma falha de memoria depois do LCD deixa exatamente a
+ * mesma cara que "nao desenhou": tela preta, retroiluminador aceso, silencio.
+ *
+ * Os seis tratadores de falha do Cortex-M eram `while(1) { }` mudos. Agora
+ * carimbam aqui e piscam os DOIS LEDs em alternancia -- padrao que nao se
+ * confunde com o Error_Handler, que pisca so o vermelho.
+ *
+ * Achado por revisao independente em 28/08/2026: sem isto, uma classe inteira
+ * de defeitos se disfarcava de "a tela nao ligou". */
+typedef enum {
+    FALTA_NENHUMA    = 0,   /**< nao caiu */
+    FALTA_HARD       = 1,   /**< HardFault -- o caso comum: ponteiro invalido */
+    FALTA_MEM        = 2,   /**< MemManage -- MPU */
+    FALTA_BARRAMENTO = 3,   /**< BusFault -- periferico sem clock, endereco morto */
+    FALTA_USO        = 4,   /**< UsageFault -- instrucao/alinhamento */
+    FALTA_SEGURA     = 5,   /**< SecureFault -- TrustZone */
+    FALTA_NMI        = 6    /**< NMI */
+} falta_t;
+
+extern volatile uint32_t g_falta;
+
 /* --- perifericos que a aplicacao referencia -------------------------------
  *
  * Definidos em board_shim.c. LEIA aquele arquivo antes de confiar neles: no

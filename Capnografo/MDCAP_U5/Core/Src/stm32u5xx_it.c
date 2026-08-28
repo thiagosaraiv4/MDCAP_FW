@@ -11,17 +11,56 @@
  */
 #include "main.h"
 #include "stm32u5xx_it.h"
+/* Os LEDs: e por eles que FaltaFatal avisa que o firmware caiu. */
+#include "stm32u5g9j_discovery.h"
 #include <lvgl.h>
 #if LV_USE_DRAW_DMA2D
 #include "src/draw/dma2d/lv_draw_dma2d.h"
 #endif
 
-void NMI_Handler(void)         { while(1) { } }
-void HardFault_Handler(void)   { while(1) { } }
-void MemManage_Handler(void)   { while(1) { } }
-void BusFault_Handler(void)    { while(1) { } }
-void UsageFault_Handler(void)  { while(1) { } }
-void SecureFault_Handler(void) { while(1) { } }
+/**
+ * O firmware CAIU -- e agora isso da para ver do outro lado da bancada.
+ *
+ * Os seis tratadores abaixo eram `while(1) { }` mudos. O problema nao era o
+ * laco: era que uma falha de memoria DEPOIS do LCD produz exatamente o mesmo
+ * quadro que "o LVGL ainda nao desenhou" -- tela preta, retroiluminador aceso,
+ * nenhum LED, nenhuma mensagem. Foi por esse cano que o defeito do toque
+ * (Ts_Drv nulo, corrigido em 28/08) ia se disfarcar de "nao arrancou".
+ *
+ * O padrao e ALTERNADO, vermelho e verde revezando, e isso e proposital: o
+ * Error_Handler pisca SO O VERMELHO. Quem olha a placa distingue
+ * "parou numa checagem de inicializacao" de "caiu por falha de memoria" sem
+ * ferramenta nenhuma. E g_falta diz qual dos seis foi.
+ *
+ * Para o detalhe, nao precisa de firmware: os registradores de falha do
+ * Cortex-M ficam em endereco FIXO de arquitetura e o ST-LINK le direto --
+ * CFSR em 0xE000ED28, HFSR em 0xE000ED2C. Nao gastamos codigo com o que o
+ * silicio ja guarda.
+ *
+ * Laco contado e nao HAL_Delay, pelo mesmo motivo do Error_Handler: as
+ * interrupcoes estao desligadas e o SysTick nao vai chegar.
+ */
+static void FaltaFatal(uint32_t codigo)
+{
+    g_falta = codigo;
+    __disable_irq();
+
+    for(;;) {
+        BSP_LED_On(LED_RED);
+        BSP_LED_Off(LED_GREEN);
+        for(volatile uint32_t i = 0; i < 2000000u; i++) { __NOP(); }
+        BSP_LED_Off(LED_RED);
+        BSP_LED_On(LED_GREEN);
+        for(volatile uint32_t i = 0; i < 2000000u; i++) { __NOP(); }
+    }
+}
+
+void NMI_Handler(void)         { FaltaFatal(FALTA_NMI); }
+void HardFault_Handler(void)   { FaltaFatal(FALTA_HARD); }
+void MemManage_Handler(void)   { FaltaFatal(FALTA_MEM); }
+void BusFault_Handler(void)    { FaltaFatal(FALTA_BARRAMENTO); }
+void UsageFault_Handler(void)  { FaltaFatal(FALTA_USO); }
+void SecureFault_Handler(void) { FaltaFatal(FALTA_SEGURA); }
 void DebugMon_Handler(void)    { }
 void SVC_Handler(void)         { }
 void PendSV_Handler(void)      { }

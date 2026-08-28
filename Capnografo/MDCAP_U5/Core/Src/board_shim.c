@@ -78,6 +78,23 @@ GPU2D_HandleTypeDef hgpu2d;
 void BoardShim_Gpu2dInit(void)
 {
     __HAL_RCC_GPU2D_CLK_ENABLE();
+
+    /* O par que a ST declara e que so estava ligado pela metade.
+     *
+     * Do proprio stm32u5xx_hal_rcc.h, no comentario do
+     * __HAL_RCC_DCACHE2_CLK_ENABLE: "This clock should be enabled only when
+     * GPU2D is in use, because DCACHE2 operates in conjunction with GPU2D."
+     * Ligavamos o GPU2D e deixavamos a outra metade desligada.
+     *
+     * Nao muda a decisao de coerencia: a SRAM continua FORA do cache
+     * (SRAMCACHED=0, ver main.c) e a DCACHE2 em si continua desabilitada. Isto
+     * liga o CLOCK do bloco, nao o cache. Custo: um bit. Beneficio: sai da
+     * lista de acoplamentos nao testados -- e o Cube 1.9.0 nao traz UM exemplo
+     * de GPU2D para comparar, entao aqui a documentacao da ST e tudo que ha.
+     *
+     * Apontado por revisao independente em 28/08/2026. */
+    __HAL_RCC_DCACHE2_CLK_ENABLE();
+
     hgpu2d.Instance = GPU2D;
     if(HAL_GPU2D_Init(&hgpu2d) != HAL_OK) Error_Handler();
 
@@ -171,12 +188,35 @@ void BoardShim_TimersInit(void)
 }
 
 /**
- * RTC. Este nao e faz-de-conta.
+ * RTC. Este nao e faz-de-conta -- mas TAMBEM NAO TEM PODER DE VETO SOBRE A TELA.
  *
  * A aplicacao data os exames por appNowEpoch(), que le o RTC. Sem RTC valido o
  * arquivo nasce com data errada e o CSV sai mentindo -- e o simulador nao ve
  * isso, porque la a data vem do PC.
- */
+ *
+ * ⚠ ATE 28/08/2026 AS CINCO CHECAGENS ABAIXO CHAMAVAM Error_Handler().
+ *
+ * Isso era um defeito de ARQUITETURA, nao de codigo: esta funcao roda ANTES do
+ * BSP_LCD_InitEx. Um relogio que nao parte -- e o timeout do LSE e de 5000 ms,
+ * LSE_STARTUP_TIMEOUT no stm32u5xx_hal_conf.h -- desligava as interrupcoes e o
+ * painel NUNCA era inicializado. Custo do relogio errado: datas erradas.
+ * Custo do veto: aparelho inteiro escuro. Trocavamos o barato pelo caro.
+ *
+ * E o risco nao e teorico. O cristal existe (X1, 32,768 kHz, UM3223 secao
+ * 7.6.1), mas NENHUM projeto da ST para o STM32U5G9J-DK2 no Cube 1.9.0 usa o
+ * LSE: no exemplo PWR_LPMODE_RTC a ST trocou o LSE por LSI justamente nesta
+ * placa, e o README diz "LSE (when available on board)". E o unico oscilador
+ * da cadeia que nem o fabricante exercita aqui.
+ *
+ * Agora: falhou, o RTC fica AUSENTE e o arranque continua. hrtc.Instance volta
+ * a NULL, e e ESSE ponteiro que o Rtc.hpp testa para nao tocar em registrador
+ * de periferico com o clock RTCAPB desligado. As duas metades andam juntas --
+ * mexer numa sem a outra troca uma tela apagada por uma queda de barramento.
+ *
+ * A degradacao ja e exercitada: o stub do simulador tem Rtc::failing(), que
+ * reproduz o dominio de backup perdido e faz appNowEpoch() devolver 0.
+ *
+ * Achado por revisao independente em 28/08/2026. */
 void BoardShim_RtcInit(void)
 {
     RCC_PeriphCLKInitTypeDef pclk = {0};
@@ -199,6 +239,24 @@ void BoardShim_RtcInit(void)
      * Quem for usar o botao para navegar -- que e a primeira ideia de qualquer
      * um num kit de desenvolvimento -- vai fazer o relogio do RTC derivar, e o
      * sintoma sera a HORA DOS EXAMES errada. Ninguem liga uma coisa na outra. */
+    /* O CLOCK DO PWR PRIMEIRO -- sem ele as duas linhas seguintes NAO FAZEM
+     * NADA, e nao dao erro nenhum.
+     *
+     * HAL_PWR_EnableBkUpAccess() e um SET_BIT(PWR->DBPR, ...) sem guarda de
+     * clock, e o SystemClock_Config termina com __HAL_RCC_PWR_CLK_DISABLE().
+     * A escrita caia no vazio; e o BDCR, protegido pelo DBP que ficava zerado,
+     * engolia calado o LSEDRIVE logo abaixo.
+     *
+     * Hoje isso nao quebra nada, porque RCC_LSEDRIVE_LOW vale 0x00000000 -- o
+     * proprio valor de reset. Conferido no stm32u5xx_hal_rcc.h:597. Mas
+     * significa que o UNICO parametro ajustavel para fazer o LSE partir nao
+     * podia ser ajustado onde estava. E a ST usa MEDIUMHIGH nesta familia de
+     * placas.
+     *
+     * Nao subimos o drive hoje: e mudanca de comportamento em caminho nao
+     * exercitado, na vespera de uma gravacao. Fica ANOTADO, com a linha ja
+     * funcionando para quem tiver a placa na mao. */
+    __HAL_RCC_PWR_CLK_ENABLE();
     HAL_PWR_EnableBkUpAccess();
     __HAL_RCC_LSEDRIVE_CONFIG(RCC_LSEDRIVE_LOW);
 
@@ -206,11 +264,11 @@ void BoardShim_RtcInit(void)
     osc.OscillatorType = RCC_OSCILLATORTYPE_LSE;
     osc.LSEState       = RCC_LSE_ON;
     osc.PLL.PLLState   = RCC_PLL_NONE;
-    if(HAL_RCC_OscConfig(&osc) != HAL_OK) Error_Handler();
+    if(HAL_RCC_OscConfig(&osc) != HAL_OK) { hrtc.Instance = NULL; return; }
 
     pclk.PeriphClockSelection = RCC_PERIPHCLK_RTC;
     pclk.RTCClockSelection    = RCC_RTCCLKSOURCE_LSE;
-    if(HAL_RCCEx_PeriphCLKConfig(&pclk) != HAL_OK) Error_Handler();
+    if(HAL_RCCEx_PeriphCLKConfig(&pclk) != HAL_OK) { hrtc.Instance = NULL; return; }
 
     __HAL_RCC_RTC_ENABLE();
     __HAL_RCC_RTCAPB_CLK_ENABLE();
@@ -238,8 +296,8 @@ void BoardShim_RtcInit(void)
      * Aqui isso carimba a data do EXAME. Uma hora errada num exame nao tem como
      * ser detectada depois -- o numero e plausivel. */
     hrtc.Init.BinMode        = RTC_BINARY_NONE;
-    if(HAL_RTC_Init(&hrtc) != HAL_OK) Error_Handler();
+    if(HAL_RTC_Init(&hrtc) != HAL_OK) { hrtc.Instance = NULL; return; }
 
     /* Depois do Init: a HAL destrava a escrita do RTC_CR la dentro. */
-    if(HAL_RTCEx_EnableBypassShadow(&hrtc) != HAL_OK) Error_Handler();
+    if(HAL_RTCEx_EnableBypassShadow(&hrtc) != HAL_OK) { hrtc.Instance = NULL; return; }
 }

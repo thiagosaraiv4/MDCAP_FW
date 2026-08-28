@@ -16,8 +16,29 @@ class Rtc {
 public:
 	Rtc(RTC_HandleTypeDef *hrtc) : hrtc_(hrtc) {}
 
+    /* O RTC EXISTE?
+     *
+     * Desde 28/08/2026 o BoardShim_RtcInit do U5 pode DESISTIR e deixar o
+     * arranque seguir -- um relogio que nao parte nao pode mais impedir a tela
+     * de acender. Quando ele desiste, deixa hrtc.Instance em NULL.
+     *
+     * Este teste nao e enfeite. HAL_RTC_GetTime faz UNUSED(hrtc) e le RTC->TR
+     * pelo ENDERECO FIXO do periferico -- conferido no
+     * stm32u5xx_hal_rtc.c. Ou seja: o ponteiro nulo nao protege nada sozinho,
+     * a HAL leria o registrador de qualquer jeito, e com o clock RTCAPB
+     * desligado. Quem tem de barrar a leitura e este `if`, aqui.
+     *
+     * Sem hora valida, get_time() devolve a struct ZERADA -- ano 1900 --, que
+     * e exatamente o que o RTC entrega quando perde o dominio de backup.
+     * civilToEpoch() recusa, appNowEpoch() devolve 0 e a aplicacao ja sabe
+     * lidar com isso: e o caminho que o Rtc::failing() do simulador exercita.
+     * Nao inventamos um estado novo; reusamos um que ja tem teste. */
+    bool disponivel() const { return hrtc_ != nullptr && hrtc_->Instance != nullptr; }
+
     // Configura o RTC com uma estrutura tm
     bool set_time(const struct tm &time_tm) {
+        if (!disponivel()) return false;
+
         RTC_TimeTypeDef sTime = {};
         RTC_DateTypeDef sDate = {};
 
@@ -67,6 +88,10 @@ public:
         RTC_DateTypeDef sDate = {};
         struct tm time_tm = {};
 
+        /* Ver disponivel(): sem RTC a struct sai zerada, e nao tocamos no
+         * periferico. */
+        if (!disponivel()) return time_tm;
+
         /* A ORDEM IMPORTA e nao pode ser trocada: ler TR trava os
          * registradores sombra, e ler DR os destrava. Invertendo, a data pode
          * vir de um instante e a hora de outro. */
@@ -103,6 +128,8 @@ public:
 
     // Configura o alarme do RTC
     bool set_alarm(const struct tm &alarm_tm) {
+        if (!disponivel()) return false;
+
         RTC_AlarmTypeDef sAlarm = {};
 
         sAlarm.AlarmTime.Hours = alarm_tm.tm_hour;
@@ -122,6 +149,8 @@ public:
     struct tm get_alarm() {
         RTC_AlarmTypeDef sAlarm = {};
         struct tm alarm_tm = {};
+
+        if (!disponivel()) return alarm_tm;
 
         // Obter o alarme do RTC
         HAL_RTC_GetAlarm(hrtc_, &sAlarm, RTC_ALARM_A, RTC_FORMAT_BIN);

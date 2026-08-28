@@ -42,6 +42,9 @@ void BoardShim_Gpu2dInit(void);
 /* O marcador de arranque. Ver bootStep_t em main.h. */
 volatile uint32_t g_bootStep;
 
+/* O marcador de QUEDA. Ver falta_t em main.h. Zero enquanto o firmware vive. */
+volatile uint32_t g_falta;
+
 /* O toque respondeu na inicializacao?
  *
  * Existe porque o BSP_TS_GetState do BSP faz `Ts_Drv->GetState(...)` SEM GUARDA
@@ -102,8 +105,20 @@ int main(void)
      * separados -- ICACHE (codigo), DCACHE1 (memorias externas) e DCACHE2, que
      * pode cachear a SRAM INTERNA. Os nossos dois framebuffers sao SRAM
      * interna, e quem os LE e o LTDC, um mestre de barramento que NAO passa
-     * pela DCACHE2. Cacheados, as escritas ficariam no cache e o painel
-     * mostraria memoria velha.
+     * pela DCACHE2.
+     *
+     * ⚠ QUEM ESCREVE E A GPU, NAO O PROCESSADOR. Este comentario dizia, ate
+     * 28/08/2026, que "as escritas ficariam no cache" pensando no CPU -- e
+     * isso esta ERRADO: o Cortex-M33 deste chip nao tem cache de dados nenhum
+     * para a SRAM interna, entao escrita de CPU no framebuffer nunca esteve em
+     * risco. Quem a DCACHE2 serve e o GPU2D; a propria HAL diz que ela "opera
+     * em conjunto com o GPU2D". O risco real e: com o NeoChrom desenhando,
+     * SRAMCACHED=1 mais DCACHE2 ligada deixaria as escritas DA GPU no cache
+     * enquanto o LTDC le a SRAM velha.
+     *
+     * A conclusao nao muda -- SRAM fora do cache. O MOTIVO muda, e o motivo e
+     * o que a proxima pessoa vai usar para decidir. Corrigido apos revisao
+     * independente.
      *
      * E nao da para cachear so o resto: SYSCFG_CFGR1_SRAMCACHED e UM BIT SO,
      * global para a SRAM inteira. Ou tudo, ou nada -- e com o framebuffer

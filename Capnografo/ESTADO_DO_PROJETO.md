@@ -1,10 +1,10 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **27/08/2026**
+> Última atualização: **28/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
-## ⏳ ONDE ESTAMOS AGORA — 27/08/2026, fim do dia
+## ⏳ ONDE ESTAMOS AGORA — 28/08/2026, madrugada
 
 **Existe hardware, e alguém está gravando nele.** Isto muda o modo de trabalho:
 pela primeira vez há um caminho para saber se as coisas funcionam de verdade, e
@@ -15,35 +15,80 @@ pela primeira vez há alguém do outro lado esperando resposta.
 | **O kit** | STM32U5G9J-DK2, na mão do **Ricardo**. Não está aqui |
 | **O que já se provou** | O firmware de teste **dele** roda → placa, boot, jumpers, alimentação e gravação estão **bons** |
 | **O que se provou do nosso** | Grava até o fim. A tela ficava apagada |
-| **A causa, encontrada hoje** | `demoSeedExams()` rodava **antes** do primeiro `lv_timer_handler()`, navegava para uma tela ainda não construída e travava num `LV_ASSERT_NULL` — `while(1)` com a tela **preta e iluminada** |
-| ⚠️ **A causa que eu tinha anunciado antes** | o TIM3 do buzzer. **Refutada** por revisão independente: a macro `__HAL_TIM_DISABLE` é condicional, e o `beep()` nem chegava a ser chamado |
-| **Estado da correção** | Feita e compilada. ⚠️ **AINDA NÃO GRAVADA** |
+| **Estado** | Cinco defeitos corrigidos em duas noites. ⚠️ **NENHUM AINDA GRAVADO** |
 
 ### 🔴 A pergunta aberta, e é uma só
 
-**A tela acende com o binário corrigido?**
+**A tela acende?** Tudo o mais está subordinado a isso.
 
-* **Se acender** — o porte está vivo. O próximo assunto passa a ser o que se vê
-  na tela: aparência com o NeoChrom, toque, e as decisões de produto que estavam
-  paradas.
-* **Se não acender** — pedir o **`g_bootStep`** (endereço `0x201C77A0` no
-  binário atual) ou o **Call Stack**. O valor **8** significa "rodando", e aí o
-  problema é o painel, não o arranque. Ver `MDCAP_U5/PRIMEIRA-GRAVACAO.md`.
+O pacote de gravação está em `~/OneDrive/Área de Trabalho/Capnografo/u5-amanha/`,
+com o `LEIA.md` que a pessoa na bancada deve seguir. **Grave o `1` primeiro.**
 
-> **O que NÃO fazer:** continuar levantando hipóteses sobre o arranque. Hoje o
-> dia inteiro mostrou que hipótese sem medida custa caro — e agora existe medida
+> **O que NÃO fazer:** continuar levantando hipóteses sobre o arranque. Duas
+> noites mostraram que hipótese sem medida custa caro — e agora existe medida
 > disponível. **Peça o número antes de teorizar.**
 
-### O que mudou hoje, em uma linha cada
+### A ordem de gravação mudou, e o motivo importa
+
+Até 27/08 o primeiro binário a gravar tinha **a GPU NeoChrom ligada**. Agora o
+primeiro tem a GPU **desligada**, e isso veio da segunda revisão independente.
+
+O NeoChrom não desenha nada diferente — mesma imagem, só mais rápido. Em troca é
+o único trecho da cadeia que **nunca rodou em silício** e cuja falha é uma
+**espera sem teto**: `nema_wait_irq_cl` é `while(last_cl_id < cl_id)` chamando
+`lv_thread_sync_wait`, que com `LV_USE_OS == LV_OS_NONE` **retorna na hora**.
+Sem contador, sem saída, dependendo de uma interrupção chegar. Se ela não vier:
+tela **preta com a luz acesa**, congelada — a mesma cara do defeito de ontem.
+
+Agravantes, todos conferidos: o retorno de `nema_init()` é **descartado** pelo
+LVGL, e `nema_init` devolve `-1` se o registrador `0x1EC` não trouxer
+`0x86362000`; há três `LV_ASSERT` → `while(1)` dentro do `lv_init`; e o Cube
+1.9.0 **não traz um único exemplo de GPU2D** para comparar.
+
+**Isto não é uma acusação ao NeoChrom.** É que ele é a variável não testada, e
+num dia de uma tentativa a variável não testada sai da equação.
+
+### Os cinco defeitos, e como cada um foi achado
+
+| | Defeito | Sintoma | Achado por |
+|---|---|---|---|
+| 1 | HSE do LCD nunca era ligado | tela apagada, sem luz | 1ª revisão (26/08) |
+| 2 | `demoSeedExams()` antes do primeiro `lv_timer_handler()` → `LV_ASSERT_NULL` | preta **com luz** | 2ª revisão (27/08) |
+| 3 | `BSP_TS_GetState` desreferencia `Ts_Drv` nulo se o GT911 não responder | preta **com luz** (HardFault) | 3ª revisão (28/08) |
+| 4 | **RTC/LSE fatal, e antes do LCD** | apagada **sem luz**, ~5 s | 4ª revisão (28/08) |
+| 5 | Tratadores de falha mudos (`while(1)`) — **amplificava todos os outros** | preta **com luz** | 4ª revisão (28/08) |
+
+⚠️ **Uma hipótese minha foi refutada:** eu anunciei o TIM3 do buzzer como causa,
+em três arquivos e num binário entregue. A macro `__HAL_TIM_DISABLE` é
+**condicional** — eu li o ponto de chamada e não a macro. Reconferido em 28/08:
+a refutação se sustenta.
+
+### O que mudou nesta madrugada
 
 | | |
 |---|---|
-| **NeoChrom VG ligado** | a biblioteca NemaGFX estava **dentro do LVGL** o tempo todo; eu procurei no fornecedor errado |
-| **Firmware de demonstração** | sensores sintéticos e persistência em RAM, senão a primeira gravação mostraria interface vazia |
-| **Revisão independente** (outro modelo) | **6 achados**, o primeiro fatal: o HSE do LCD nunca era ligado |
-| **Erratas ES0595** | duas se aplicam: leitura do RTC (contornada) e o PC13/LSE (sem contorno — **não apertar o botão de usuário**) |
-| **UM3223 lido** | LD6 é do ST-LINK e não nosso; PD0/PD1 são **LCD_B4/B5** e não pinos livres; SW1 é a chave de boot |
-| **TIM3** | o defeito que apagava a tela |
+| **RTC deixou de ter poder de veto** | falhou, fica ausente e o arranque **continua**; `hrtc.Instance` volta a `NULL` e o `Rtc.hpp` testa isso antes de tocar no periférico |
+| **Duas linhas do LSE eram inertes** | `HAL_PWR_EnableBkUpAccess()` escrevia com o clock do PWR **desligado**, e o `LSEDRIVE` caía num BDCR protegido. Hoje era inócuo (`RCC_LSEDRIVE_LOW` = 0), mas o único parâmetro ajustável não podia ser ajustado |
+| **Quedas agora se veem** | os seis tratadores piscam **vermelho e verde alternando**; `Error_Handler` continua só vermelho. `g_falta` diz qual foi |
+| **Clock da DCACHE2** | a ST diz que ela "opera em conjunto com o GPU2D"; ligávamos só metade do par |
+| **Comentário de coerência corrigido** | dizia que as escritas **do CPU** ficariam no cache — o M33 não tem cache de dados para SRAM interna. Quem a DCACHE2 serve é a **GPU**. A conclusão não muda; o motivo sim |
+
+### O que a 4ª revisão conferiu e estava certo
+
+Vale registrar, para ninguém refazer: `SystemClock_Config` é idêntico ao
+exemplo da ST (HSE incluso); os nove arquivos do BSP são **byte a byte** iguais
+aos do Cube 1.9.0; `MX_LTDC_ClockConfig` é a `__weak` do BSP e não está
+sobreposta; os vetores 118/132/133 apontam para os tratadores reais; a sequência
+de três passos do `flush_cb` está correta; os dois framebuffers estão alinhados
+a 32 e não se sobrepõem; os 3008 KB do linker batem com o script da própria ST
+para o DK2; e a **ES0595 não tem nenhum item sobre LTDC, GPU2D, DCACHE ou
+GFXMMU**.
+
+### O que só a placa responde
+
+A interrupção do GPU2D chega? O registrador `0x1EC` devolve `0x86362000`? O
+GPU2D precisa do clock da DCACHE2 para transacionar? O LSE parte com drive
+`LOW`? Nenhuma dessas tem resposta sem silício — e o RM0456 não está aqui.
 
 ---
 
@@ -826,6 +871,10 @@ Ficam anotadas para depois que a tela acender.
 > `0x201C77A0` para `0x201C77A4`. Isso invalida qualquer instrução antiga, e é o
 > tipo de detalhe que queima a manhã de quem está com a placa. **Cada binário tem
 > o seu endereço, e eles estão no `LEIA.md` que vai junto.**
+>
+> **E mudou de novo na madrugada de 28/08**, com o `g_falta` entrando no `.bss`.
+> Os dois valores acima são história; os que valem estão no `LEIA.md`. Isto já
+> aconteceu duas vezes: **nunca copie endereço de mensagem antiga.**
 
 ### O TIM3 não era a causa, e a segunda revisão provou (27/08/2026, noite)
 

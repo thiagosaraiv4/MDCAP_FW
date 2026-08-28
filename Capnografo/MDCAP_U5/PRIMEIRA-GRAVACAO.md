@@ -107,20 +107,47 @@ está embarcado na placa; não é preciso sonda.
 
 ```bash
 cd MDCAP_U5
-make -j8
+make clean && make -j8 LV_NEMA=0
 make flash
 ```
+
+> ### ⚠️ Na PRIMEIRA gravação, compile com `LV_NEMA=0`
+>
+> O NeoChrom **não desenha nada diferente** — a mesma imagem, só mais rápido. Em
+> troca, é o único trecho da cadeia que **nunca rodou em silício**, e a falha
+> dele é uma **espera sem teto**: `nema_wait_irq_cl` é
+> `while(last_cl_id < cl_id)` chamando `lv_thread_sync_wait`, que com
+> `LV_USE_OS == LV_OS_NONE` **retorna imediatamente**. Sem contador e sem saída,
+> dependendo de uma interrupção chegar. Se ela não vier, a tela fica **preta com
+> a luz acesa** — a mesma cara do defeito de 27/08.
+>
+> Some a isso: o LVGL **descarta o retorno** de `nema_init()`, que devolve `-1`
+> se o registrador `0x1EC` não trouxer `0x86362000`; há três `LV_ASSERT` →
+> `while(1)` dentro do `lv_init`; e o Cube 1.9.0 **não traz um único exemplo de
+> GPU2D** para comparar.
+>
+> Acenda a tela primeiro. Ligue a GPU depois, com linha de base conhecida — aí
+> vira um experimento de 60 segundos em vez de uma variável a mais.
+>
+> ⚠️ **O `make clean` não é opcional**: a bandeira só vive em `CFLAGS` e sem
+> limpar sobra objeto antigo com o NeoChrom dentro.
 
 Ou pelo **STM32CubeIDE**: *File → Import → General → Existing Projects into
 Workspace*, apontar para `MDCAP_U5`, e o botão **Build**. Se o Build reclamar,
 veja a tabela no [LEIA-ME.md](LEIA-ME.md).
 
+> ⚠️ **O botão Build dá o CONTRÁRIO do que está recomendado acima.** O padrão do
+> Makefile é `LV_NEMA=1`, com o NeoChrom **ligado** — é a configuração pretendida
+> do produto, e por isso ela continua sendo o padrão. Para a primeira gravação,
+> use a linha de comando com `LV_NEMA=0`, ou edite a linha `LV_NEMA ?= 1` do
+> Makefile antes de compilar pela IDE.
+
 O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 
-| | |
-|---|---|
-| Flash | 470 KB de 4 MB (**11,5 %**) |
-| RAM | 2.410 KB de 3.008 KB (**80,1 %**) |
+| | `LV_NEMA=0` | com NeoChrom |
+|---|---|---|
+| Flash | 449 KB de 4 MB (**11,0 %**) | 470 KB (**11,5 %**) |
+| RAM | 2.400 KB de 3.008 KB (**79,8 %**) | 2.410 KB (**80,1 %**) |
 
 ---
 
@@ -160,6 +187,42 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **6** | LVGL e fontes |
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
+
+> ⚠️ **O `3` deixou de ser fatal em 28/08/2026.** Antes, um LSE que não partisse
+> chamava `Error_Handler` e o painel **nunca** era inicializado — cinco segundos
+> de espera e a placa apagava para sempre. Agora o RTC fica **ausente** e o
+> arranque continua. Ver a seção 5.
+
+### E o outro número: **o firmware caiu?**
+
+O `g_bootStep` diz até onde o arranque **foi**. Não diz se o firmware **morreu
+depois** — e uma falha de memória depois do LCD produz exatamente o mesmo quadro
+que "ainda não desenhou": preta, iluminada, calada.
+
+Por isso existe o `g_falta`, escrito pelos seis tratadores de falha do
+processador (símbolo `g_falta` no `.map`, **também muda a cada compilação**):
+
+| `g_falta` | O que foi |
+|---|---|
+| **0** | não caiu |
+| **1** | **HardFault** — o caso comum: ponteiro inválido |
+| **2** | MemManage (MPU) |
+| **3** | BusFault — periférico sem clock, endereço morto |
+| **4** | UsageFault — instrução ou alinhamento |
+| **5** | SecureFault (TrustZone) |
+| **6** | NMI |
+
+O detalhe não precisa de firmware: os registradores de falha do Cortex-M ficam
+em **endereço fixo de arquitetura** e o ST-LINK lê direto.
+
+```bash
+STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 0xE000ED28 1   # CFSR
+STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 0xE000ED2C 1   # HFSR
+```
+
+> **Por que isto entrou.** Os seis tratadores eram `while(1) { }` mudos. Foi por
+> esse cano que o defeito do toque (`Ts_Drv` nulo) ia se disfarçar de "não
+> arrancou" — e teria custado outra manhã. Achado pela 4ª revisão independente.
 
 > ## ✅ O defeito da tela apagada, encontrado em 27/08/2026 — e ele dava **7**
 >
@@ -206,10 +269,16 @@ Essa é a pergunta zero, e ela vale mais que todas as outras.
 
 *UM3223 §7.9.*
 
-| `LD2` vermelho | O que significa |
+| O que os LEDs fazem | O que significa |
 |---|---|
-| **Piscando** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
-| **Apagado** | O firmware passou da inicialização — siga a tabela |
+| **`LD2` vermelho piscando, sozinho** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
+| **`LD2` e `LD3` ALTERNANDO** | O firmware **caiu** — falha de memória. Leia o `g_falta` |
+| **`LD3` verde aceso FIXO** | O toque não respondeu. A tela funciona assim mesmo |
+| **Nenhum** | O firmware passou da inicialização — siga a tabela |
+
+⚠️ **Fixo e piscando não são a mesma coisa.** Verde parado = só o toque falhou.
+Verde revezando com o vermelho = queda. Confundir os dois manda o diagnóstico
+para o lado errado.
 
 Piscar só o processador vivo consegue fazer. **E tem de continuar piscando depois
 que o gravador termina** — o `LD7` também pisca, mas só durante a comunicação com
@@ -329,6 +398,29 @@ lugar nenhum) e mantém `RTC_OUTPUT_DISABLE` — `RTC_OUT1` também sai no PC13.
 | **Nada sobrevive ao reinício** | A persistência é em RAM |
 | **Exportar CSV falha** | Não há porta USB A nem pendrive. A tela mostra a mensagem certa |
 | **A aparência difere do simulador** | O NeoChrom desenha bordas e texto com antisserrilhado próprio; ver [LEIA-ME.md](LEIA-ME.md) |
+| **Datas de exame erradas, ou 1970** | O relógio de 32 kHz pode não partir. **Isto é degradação proposital** — ver abaixo |
+
+#### O relógio não impede mais a tela de acender
+
+Até 28/08/2026 `BoardShim_RtcInit()` chamava `Error_Handler()` em cinco pontos, e
+ela roda **antes** do `BSP_LCD_InitEx`. Um LSE que não partisse gastava os 5.000
+ms do `LSE_STARTUP_TIMEOUT`, desligava as interrupções e **o painel nunca era
+inicializado**. Trocávamos "datas erradas" por "aparelho escuro".
+
+O risco não era teórico: o cristal existe (**X1**, 32,768 kHz, UM3223 §7.6.1),
+mas **nenhum projeto da ST para o STM32U5G9J-DK2 no Cube 1.9.0 usa o LSE**. No
+exemplo `PWR_LPMODE_RTC` a própria ST trocou o LSE por LSI justamente nesta
+placa, e o README diz *"LSE (when available on board)"*.
+
+Agora, falhando, o RTC fica **ausente**: `hrtc.Instance` volta a `NULL` e o
+`Rtc.hpp` testa isso antes de tocar no periférico — o que também evita ler
+registrador com o clock `RTCAPB` desligado. `appNowEpoch()` devolve `0`, que é o
+mesmo caminho que o simulador já exercita por `Rtc::failing()`.
+
+> **A correção estrutural, para depois:** o RTC não deveria ser inicializado
+> antes do LCD. Um relógio que carimba exame não pode ter poder de veto sobre a
+> tela. E o `LSEDRIVE` merece subir para `MEDIUMHIGH`, como a ST faz — com a
+> placa na mão, não na véspera de uma gravação.
 
 ### Erratas de silício que já estão contornadas
 

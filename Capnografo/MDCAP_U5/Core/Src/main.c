@@ -42,6 +42,19 @@ void BoardShim_Gpu2dInit(void);
 /* O marcador de arranque. Ver bootStep_t em main.h. */
 volatile uint32_t g_bootStep;
 
+/* O toque respondeu na inicializacao?
+ *
+ * Existe porque o BSP_TS_GetState do BSP faz `Ts_Drv->GetState(...)` SEM GUARDA
+ * DE NULO, e o Ts_Drv so e atribuido se o GT911 responder no I2C. Toleramos a
+ * falha do toque -- ver tela ja e o primeiro marco --, mas sem esta bandeira a
+ * tolerancia era mentira: o primeiro lv_timer_handler() chamaria o callback do
+ * toque, desreferenciaria nulo e cairia em HardFault.
+ *
+ * O sintoma seria tela PRETA com o retroiluminador aceso: exatamente o mesmo de
+ * outro defeito corrigido horas antes, e por isso especialmente cruel de
+ * diagnosticar. Achado por revisao independente em 28/08/2026. */
+static bool s_toqueOk;
+
 static uint16_t FB1[FB_PIXELS] __attribute__((aligned(32)));
 static uint16_t FB2[FB_PIXELS] __attribute__((aligned(32)));
 
@@ -138,7 +151,8 @@ int main(void)
         ts.Height      = MY_DISP_VER_RES;
         ts.Orientation = TS_SWAP_NONE;
         ts.Accuracy    = 0;
-        if(BSP_TS_Init(0, &ts) != BSP_ERROR_NONE) {
+        s_toqueOk = (BSP_TS_Init(0, &ts) == BSP_ERROR_NONE);
+        if(!s_toqueOk) {
             /* Sem toque a tela ainda aparece, e ver a tela ja e o primeiro
              * marco. Nao aborta o arranque por causa disto. */
             BSP_LED_On(LED_GREEN);
@@ -294,6 +308,13 @@ static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
 {
     LV_UNUSED(indev);
     static int32_t ultimoX = 0, ultimoY = 0;
+
+    /* Sem toque inicializado, NAO chame o BSP: ele desreferencia um ponteiro
+     * que so existe se o GT911 tiver respondido. Ver s_toqueOk, la em cima. */
+    if(!s_toqueOk) {
+        data->state = LV_INDEV_STATE_RELEASED;
+        return;
+    }
 
     TS_State_t st = {0};
     if(BSP_TS_GetState(0, &st) == BSP_ERROR_NONE && st.TouchDetected) {

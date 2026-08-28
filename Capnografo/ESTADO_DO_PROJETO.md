@@ -754,6 +754,79 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
+### Terceira revisão: a tolerância a falha de toque era mentira (28/08/2026)
+
+Revisão noturna, com alvo estreito: *"a correção da semeadura funciona mesmo?"*.
+Ela confirmou que sim — e achou **três outras coisas**, uma delas capaz de
+reproduzir exatamente o mesmo sintoma que acabáramos de corrigir.
+
+#### 🔴 Falha de toque derrubava o firmware
+
+`BSP_TS_GetState` faz `Ts_Drv->GetState(...)` **sem guarda de nulo**, e o
+`Ts_Drv` só é atribuído se o GT911 responder no I²C (`stm32u5g9j_discovery_ts.c`:
+`static TS_Drv_t * Ts_Drv = NULL;` e a atribuição só depois do `ReadID`).
+
+O nosso `main.c` **tolerava** a falha do toque — acendia o LED verde e seguia,
+com o comentário *"sem toque a tela ainda aparece, e ver a tela já é o primeiro
+marco"*. **A tolerância era mentira:** o primeiro `lv_timer_handler()` chamaria o
+*callback* do toque, desreferenciaria nulo e cairia em HardFault.
+
+> Sintoma: **tela preta com o retroiluminador aceso** — idêntico ao defeito da
+> semeadura, corrigido horas antes. E agora mais provável, porque o laço de
+> espera que eu acrescentei chama `lv_timer_handler()` mais cedo e em sequência
+> apertada.
+
+Corrigido com uma bandeira `s_toqueOk` e três linhas no *callback*. Agora a
+tolerância é real: sem toque, o aparelho mostra a tela e não responde ao dedo.
+
+#### 🟠 O aparelho ligaria na tela errada
+
+**`guiEnterRoot()` não navega.** Ele só zera a profundidade e anota qual é a
+raiz. Todo o resto do código o usa **em par** com uma chamada de carregamento —
+`guiEnterRoot(loadCalHomeScreen); loadCalHomeScreen();`. A minha semeadura usava
+só a primeira metade, e o comentário afirmava que ela voltava para a tela
+inicial.
+
+O efeito: o aparelho ligaria direto na **monitoração** — para onde o
+`examFlowEnterMonitoring` navegou — com o exame abortado, e o botão "Iniciar
+gravação" recusaria com *"falha ao gravar"*. Uma linha.
+
+#### 🟡 E uma razão escrita que era falsa
+
+`sensorsInit()` **nunca era chamada** no firmware: só o simulador a chamava, e no
+ELF o símbolo nem existia. Benigno hoje — o que ela zera já está zerado no
+`.bss` —, mas é ela quem chama `be->init()`, e no dia do MAG4 é ali que a porta
+serial seria aberta. Passou a ser chamada.
+
+O comentário dos cinco tiques de aquecimento dizia que *"o `sensorsInit` já
+declarou `ALARM_TECH_SENSOR_LINK`"*. A conclusão (os tiques são necessários)
+continua valendo; a razão escrita, não.
+
+#### O que a revisão confirmou
+
+A correção do laço **está certa e está no binário**: `wd_splashPage` só volta a
+`NULL` depois de `initDone`, que só vira verdadeiro depois das quinze `*Init()`
+— incluindo a que cria o `calTimer`. E ela **refez a conta da piscina de
+exames** (48.168 de 81.920), a mesma que eu tinha errado por 16 KB. Percorreu os
+demais ramos da semeadura sem achar outro ponteiro nulo.
+
+#### Duas ressalvas deixadas em aberto DE PROPÓSITO
+
+* O teto de 15 s protege contra lentidão, **não** contra um `LV_ASSERT` dentro de
+  uma das telas — nesse caso o laço trava dentro do `lv_timer_handler()` e a
+  condição nunca é reavaliada.
+* Se o teto estourar, não há rastro distinguível: o `g_bootStep` vai para 8 nos
+  dois casos, e "lista vazia" ficaria indistinguível de "o `examStore` quebrou".
+
+São melhorias reais. **Não foram feitas** porque mexer no marcador na véspera da
+gravação troca um risco conhecido por um desconhecido — e amanhã é uma tentativa.
+Ficam anotadas para depois que a tela acender.
+
+> ⚠️ **O endereço do `g_bootStep` mudou** com a bandeira do toque: de
+> `0x201C77A0` para `0x201C77A4`. Isso invalida qualquer instrução antiga, e é o
+> tipo de detalhe que queima a manhã de quem está com a placa. **Cada binário tem
+> o seu endereço, e eles estão no `LEIA.md` que vai junto.**
+
 ### O TIM3 não era a causa, e a segunda revisão provou (27/08/2026, noite)
 
 Uma segunda revisão independente — outro modelo, sessão nova, com o alvo estreito

@@ -309,6 +309,13 @@ static const examBackend_t demoExamBackend = {
 void demoInstallBackends(void)
 {
     sensorsSetBackend(&demoSensorBackend);
+    /* sensorsInit() nao era chamada em lugar nenhum do firmware -- so o
+     * simulador a chamava, e no ELF o simbolo nem existia. Hoje e inofensivo (o
+     * que ela zera ja esta zerado no .bss), mas ela e quem chama be->init(), e
+     * no dia em que o backend for o MAG4 de verdade e ai que a porta serial vai
+     * ser aberta. Melhor a chamada existir antes de passar a importar.
+     * Achado por revisao independente em 28/08/2026. */
+    sensorsInit();
     settingsStoreInstall(&demoSettingsBackend);
     calStoreInstall(&demoCalBackend);
     alarmStoreInstall(&demoAlarmBackend);
@@ -352,9 +359,14 @@ void demoSeedExams(void)
 
     /* OS SENSORES ANTES DE GRAVAR, e cada amostra com um quadro novo.
      *
-     * Sem isto a semeadura grava 870 amostras de ZERO: no instante em que ela
-     * roda, sensorsInit ja declarou ALARM_TECH_SENSOR_LINK e mdcap.sensorData
-     * ainda esta zerado. Todas as amostras sairiam marcadas como suspeitas
+     * Sem isto a semeadura grava 870 amostras de ZERO, porque mdcap.sensorData
+     * so e preenchido pelo sensorsTick -- e nenhum rodou ainda.
+     *
+     * (A versao anterior deste comentario dizia que "sensorsInit ja declarou
+     * ALARM_TECH_SENSOR_LINK". E falso NESTA PLACA: o sensorsInit nao chega a
+     * ser chamado -- conferido no ELF, o simbolo nem existe --, e quem liga e
+     * desliga aquele alarme e o proprio sensorsTick. A conclusao continua
+     * valendo; a razao escrita nao valia.) Todas as amostras sairiam marcadas como suspeitas
      * (VE < 1.0 => EXAM_WHY_NO_FLOW), e a lista teria duas linhas -- passando
      * no roteiro -- com o resultado e os graficos VAZIOS ao abrir. Quem
      * avaliasse reportaria "exame corrompido" e cacaria no examStore.
@@ -394,9 +406,24 @@ void demoSeedExams(void)
      * um exame recem-abortado, e quem ligasse pela primeira vez veria a tela
      * errada sem nenhuma pista do motivo.
      *
-     * guiEnterRoot e nao guiEnter: a semeadura empilhou navegacao, e o botao
-     * Voltar da tela inicial levaria de volta ao calorimetro. */
+     * SAO DUAS CHAMADAS, e nao uma. O guiEnterRoot NAO NAVEGA -- ele so zera a
+     * profundidade e anota qual e a raiz (ver guiNav.c). Quem troca a tela e o
+     * loadCalHomeScreen(). Todo o resto do codigo usa o par; esta funcao usava
+     * so a primeira metade, e o comentario aqui afirmava que ela voltava para a
+     * tela inicial. NAO VOLTAVA.
+     *
+     * O efeito: o aparelho ligava direto na tela de MONITORACAO, porque foi
+     * para la que o examFlowEnterMonitoring navegou -- e com o exame abortado,
+     * entao o botao "Iniciar gravacao" recusava com "falha ao gravar". Pessima
+     * primeira tela, e nada obvio para quem visse.
+     *
+     * O guiEnterRoot vem antes por causa da pilha: a semeadura empilhou
+     * navegacao, e sem zerar a profundidade o botao Voltar da tela inicial
+     * levaria de volta ao calorimetro.
+     *
+     * Achado por revisao independente em 28/08/2026. */
     guiEnterRoot(loadCalHomeScreen);
+    loadCalHomeScreen();
 }
 
 #endif /* MDCAP_DEMO */

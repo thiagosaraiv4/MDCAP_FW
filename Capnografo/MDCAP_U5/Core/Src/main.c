@@ -45,6 +45,15 @@ volatile uint32_t g_bootStep;
 /* O marcador de QUEDA. Ver falta_t em main.h. Zero enquanto o firmware vive. */
 volatile uint32_t g_falta;
 
+/* Erros da GPU2D. Ver HAL_GPU2D_ErrorCallback em board_shim.c.
+ *
+ * ⚠ SO EXISTE NO BINARIO COM NeoChrom. Declarado aqui sem #if, mas quem o
+ * escreve e a callback de erro, que e compilada sob #if LV_USE_NEMA_GFX --
+ * entao com LV_NEMA=0 ninguem o referencia e o --gc-sections o descarta.
+ * Conferido com `nm` nos quatro ELF: presente so no binario 3. Nao procure o
+ * simbolo nos outros. */
+volatile uint32_t g_gpu2dErro;
+
 /* O toque respondeu na inicializacao?
  *
  * Existe porque o BSP_TS_GetState do BSP faz `Ts_Drv->GetState(...)` SEM GUARDA
@@ -537,10 +546,33 @@ void Error_Handler(void)
      *
      * Laco de espera contado e nao HAL_Delay: as interrupcoes estao
      * desabilitadas acima, e o HAL_Delay espera o SysTick, que nao vai chegar.
-     * Seria um travamento dentro do tratador de travamento. */
+     * Seria um travamento dentro do tratador de travamento.
+     *
+     * ⚠ A CONTAGEM SAI DO CLOCK, e ate 28/08/2026 era a constante 4.000.000.
+     *
+     * O corpo compila em ~11 ciclos, entao 4 milhoes davam ~275 ms a 160 MHz --
+     * certo. Mas as DUAS primeiras chamadas a este handler no arranque
+     * (HAL_RCC_OscConfig e HAL_RCC_ClockConfig, logo abaixo) acontecem com o
+     * SYSCLK ainda no MSI de 4 MHz: 4 milhoes viravam ~11 SEGUNDOS aceso e
+     * ~11 apagado.
+     *
+     * Quem olhasse a placa por tres segundos via LED VERMELHO ACESO FIXO --
+     * que a pagina de gravacao nao tinha na tabela e que se confunde com pino
+     * preso ou com o verde fixo do toque. E logo no passo do clock, que e o
+     * mais provavel de falhar ali.
+     *
+     * SystemCoreClock serve porque o HAL_RCC_ClockConfig so o atualiza DEPOIS
+     * de ter sucesso (stm32u5xx_hal_rcc.c:1598): falhando, ele ainda guarda a
+     * frequencia real, que e a que interessa aqui. Comeca em 4000000
+     * (system_stm32u5xx.c:167).
+     *
+     * Achado por revisao independente em 28/08/2026. */
+    uint32_t voltas = SystemCoreClock / 44u;   /* ~250 ms em qualquer clock */
+    if(voltas < 1000u) voltas = 1000u;
+
     for(;;) {
         BSP_LED_Toggle(LED_RED);
-        for(volatile uint32_t i = 0; i < 4000000u; i++) { __NOP(); }
+        for(volatile uint32_t i = 0; i < voltas; i++) { __NOP(); }
     }
 }
 

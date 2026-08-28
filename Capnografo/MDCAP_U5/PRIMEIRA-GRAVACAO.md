@@ -146,8 +146,26 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 
 | | `LV_NEMA=0` | com NeoChrom |
 |---|---|---|
-| Flash | 449 KB de 4 MB (**11,0 %**) | 470 KB (**11,5 %**) |
+| Flash | 447 KB de 4 MB (**10,9 %**) | 471 KB (**11,5 %**) |
 | RAM | 2.400 KB de 3.008 KB (**79,8 %**) | 2.410 KB (**80,1 %**) |
+
+> ### `LV_NEMA=0` só virou software puro em 28/08/2026
+>
+> Até então **não era**. O `#undef LV_USE_DRAW_DMA2D` que tira o Chrom-ART de
+> cena mora **dentro** do `#if LV_USE_NEMA_GFX` do `lv_conf.h` — então com
+> `LV_NEMA=0` aquele bloco não roda e o **DMA2D ficava ligado**, justamente nos
+> binários que esta página chamava de "sem GPU".
+>
+> Conferido no binário, não no raciocínio: os ELF com `LV_NEMA=0` tinham **10**
+> símbolos `lv_draw_dma2d_*` e o ELF com NeoChrom tinha **zero** — invertido em
+> relação ao que os nomes prometiam.
+>
+> Isso importava porque o `lv_draw_dma2d` também espera o fim da transferência
+> por **sondagem sem teto**, dentro do `lv_refr` — o mesmo modo de falha que
+> motivou a existência do `LV_NEMA=0`. **A bissecção não tinha degrau de
+> software puro.** Agora tem: zero símbolos de acelerador nos quatro binários.
+>
+> *Achado por revisão independente.*
 
 ---
 
@@ -171,7 +189,7 @@ make clean && make -j8 DIAG=1 DEMO=0 LV_NEMA=0
 ```
 
 Ele para logo depois do `BSP_LCD_SetBrightness` e não inicializa mais nada.
-Que é mesmo só isso está provado no binário: **18 KB** de código contra 449 KB
+Que é mesmo só isso está provado no binário: **18 KB** de código contra 447 KB
 do normal, **zero** símbolos `lv_`, sem `main_app`, sem `BSP_TS_Init` — o
 compilador prova que a função não retorna e o linker descarta o resto.
 
@@ -184,14 +202,24 @@ compilador prova que a função não retorna e o linker descarta o resto.
 | **barras paradas** | o LTDC varre, mas o recarregamento não acontece |
 | **nada, com luz** | LTDC ou painel |
 | **nada, sem luz** | retroiluminador: `PE6`/TIM3 canal 4, ou `PE4`/`DISP_EN` |
-| **cores trocadas** | formato de pixel ou mapeamento de canal (`PD0`/`PD1` são `LCD_B4`/`B5`) |
+| **cores trocadas** | formato de pixel, ou o chicote do painel — **não** `PD0`/`PD1` (ver abaixo) |
 
 A inversão é o ponto: barras **paradas** e barras **alternando** são
 diagnósticos diferentes. Alternar exercita o mesmo caminho de três passos do
 desenho real — `Reload(NONE)` → `SetLayerAddress` → `Reload(VBR)`.
 
-`g_diagTrocas` conta as trocas e é legível por SWD: se ele aumenta com a tela
-preta, o processador está vivo e o problema é do painel para lá.
+`g_diagTrocas` é legível por SWD, mas conta **voltas do laço**, não trocas
+bem-sucedidas: os retornos do `BSP_LCD_Reload` são descartados, então ele sobe
+igual se o recarregamento estiver falhando. Se ele aumenta com a tela preta,
+está provado que o `HAL_Delay` volta — ou seja, que o SysTick está vivo. Nada
+além disso.
+
+> **`PD0`/`PD1` não trocam cor, e esta página mandava procurar lá.** São
+> `LCD_B4` e `LCD_B5` — dois bits do meio do barramento **azul**. Em RGB565 o
+> LTDC expande `blue[4:0]` para `B[7:3]`, então perder B4 e B5 leva o azul cheio
+> de `0xF8` para `0xC8`: um azul **mais fraco**, jamais uma cor trocada. Além
+> disso, neste caminho ninguém os rouba — o `LTDC_MspInit` os põe em AF8.
+> Corrigido em 28/08/2026 após revisão independente.
 
 > **Se o `DIAG=1` não acender, pare de mexer no software.** Passa a ser medição:
 > `PE6` (PWM do retroiluminador, AF2, que o BSP arranca a 50%) e `PE4`
@@ -333,6 +361,7 @@ Essa é a pergunta zero, e ela vale mais que todas as outras.
 |---|---|
 | **`LD2` vermelho piscando, sozinho** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
 | **`LD2` e `LD3` ALTERNANDO** | O firmware **caiu** — falha de memória. Leia o `g_falta` |
+| **`LD2` e `LD3` ACESOS FIXOS** | só no `DIAG=1`: parou dentro de um `HAL_Delay` — **o SysTick morreu** |
 | **`LD3` verde aceso FIXO** | O toque não respondeu. A tela funciona assim mesmo |
 | **Nenhum** | O firmware passou da inicialização — siga a tabela |
 

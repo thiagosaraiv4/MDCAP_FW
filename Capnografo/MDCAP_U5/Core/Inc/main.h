@@ -85,6 +85,14 @@ typedef enum {
 
 extern volatile uint32_t g_falta;
 
+/* Quantas vezes a GPU2D reclamou de erro.
+ *
+ * Zero e o esperado. Diferente de zero com a tela congelada quer dizer que o
+ * NeoChrom falhou -- ver HAL_GPU2D_ErrorCallback em board_shim.c, que ate
+ * 28/08/2026 era um `for(;;)` dentro da propria interrupcao. So existe nos
+ * binarios com a GPU ligada. */
+extern volatile uint32_t g_gpu2dErro;
+
 /* --- perifericos que a aplicacao referencia -------------------------------
  *
  * Definidos em board_shim.c. LEIA aquele arquivo antes de confiar neles: no

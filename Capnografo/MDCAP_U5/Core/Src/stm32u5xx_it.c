@@ -45,13 +45,20 @@ static void FaltaFatal(uint32_t codigo)
     g_falta = codigo;
     __disable_irq();
 
+    /* Contagem derivada do clock pelo mesmo motivo do Error_Handler: constante
+     * fixa dava ~5 s por meia-onda se a queda acontecesse antes de o clock
+     * subir, e "alternando devagar" vira "aceso fixo" para quem olha de
+     * relance. */
+    uint32_t voltas = SystemCoreClock / 88u;   /* ~125 ms em qualquer clock */
+    if(voltas < 1000u) voltas = 1000u;
+
     for(;;) {
         BSP_LED_On(LED_RED);
         BSP_LED_Off(LED_GREEN);
-        for(volatile uint32_t i = 0; i < 2000000u; i++) { __NOP(); }
+        for(volatile uint32_t i = 0; i < voltas; i++) { __NOP(); }
         BSP_LED_Off(LED_RED);
         BSP_LED_On(LED_GREEN);
-        for(volatile uint32_t i = 0; i < 2000000u; i++) { __NOP(); }
+        for(volatile uint32_t i = 0; i < voltas; i++) { __NOP(); }
     }
 }
 

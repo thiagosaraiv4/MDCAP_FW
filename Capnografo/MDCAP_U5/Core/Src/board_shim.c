@@ -113,6 +113,45 @@ void BoardShim_Gpu2dInit(void)
     HAL_NVIC_SetPriority(GPU2D_ER_IRQn, 5, 0);
     HAL_NVIC_EnableIRQ(GPU2D_ER_IRQn);
 }
+
+/**
+ * ERRO DA GPU -- e a versao da HAL era um `for(;;)` DENTRO DA INTERRUPCAO.
+ *
+ * `HAL_GPU2D_ErrorCallback` e declarada __weak no stm32u5xx_hal_gpu2d.c com o
+ * corpo `{ for (;;) { } }`. Ninguem a sobrepunha, e nos habilitamos a
+ * GPU2D_ER_IRQn logo acima com prioridade 5 -- melhor que o SysTick, que roda
+ * em 15.
+ *
+ * Preso la dentro, tres coisas aconteciam ao mesmo tempo:
+ *   1. HAL_IncTick nunca mais roda -> uwTick congela -> TODO HAL_Delay e todo
+ *      timeout da HAL viram espera eterna;
+ *   2. o HAL_GPU2D_ER_IRQHandler nao limpa bandeira nenhuma, entao a fonte
+ *      nunca e desasserida e a interrupcao reentra para sempre;
+ *   3. o laco principal nunca mais chama lv_timer_handler.
+ *
+ * Resultado na bancada: tela preta com a luz acesa, NENHUM LED -- nao passa
+ * pelo Error_Handler (so vermelho) nem pelo FaltaFatal (alternando) --, e
+ * g_falta continua ZERO. Ou seja, cai na linha "nada" da tabela de triagem e
+ * manda procurar no lugar errado.
+ *
+ * O que fazemos agora: carimba, DESARMA a interrupcao para nao reentrar, e
+ * VOLTA. O SysTick sobrevive, os LEDs continuam obedecendo e o estado fica
+ * legivel por SWD.
+ *
+ * ⚠ ISTO NAO CONSERTA A GPU. Se a lista de comandos nao terminar, o
+ * nema_wait_irq_cl continua girando sem teto -- mas agora em modo thread, com
+ * g_gpu2dErro != 0 dizendo por que. Trocamos travamento mudo dentro de ISR por
+ * travamento diagnosticavel fora dela.
+ *
+ * Achado por revisao independente em 28/08/2026, conferido no opcode:
+ * HAL_GPU2D_ErrorCallback compilava para `e7fe` -- desvio para si mesmo.
+ */
+void HAL_GPU2D_ErrorCallback(GPU2D_HandleTypeDef * hgpu2d_)
+{
+    (void)hgpu2d_;
+    g_gpu2dErro++;
+    HAL_NVIC_DisableIRQ(GPU2D_ER_IRQn);
+}
 #endif /* LV_USE_NEMA_GFX */
 
 /**

@@ -934,8 +934,36 @@
     #define LV_USE_DRAW_DMA2D 0
     #define LV_USE_DMA2D      0
 #else
-    #define LV_USE_DRAW_DMA2D 1
-    #define LV_USE_DMA2D      1
+    /* DESLIGADO NO ALVO -- e ate 28/08/2026 este numero era 1, contradizendo o
+     * comentario logo acima.
+     *
+     * O #undef que apaga o DMA2D quando o NeoChrom entra fica DENTRO do
+     * `#if LV_USE_NEMA_GFX`, la embaixo. Entao com `make LV_NEMA=0` aquele
+     * bloco nao roda e o DMA2D FICAVA LIGADO -- justamente nos binarios que a
+     * pagina de gravacao chama de "sem GPU" e "software puro".
+     *
+     * Conferido no binario, nao no raciocinio: os ELF com LV_NEMA=0 tinham 10
+     * simbolos `lv_draw_dma2d_*` e o ELF com NeoChrom tinha ZERO. Estava
+     * invertido em relacao ao que os nomes dos arquivos prometiam.
+     *
+     * Por que isso importa: `lv_draw_dma2d` espera o fim da transferencia por
+     * SONDAGEM SEM TETO -- `while(DMA2D->CR & DMA2D_CR_START)`, dentro do
+     * `lv_refr` --, que e o MESMO modo de falha que motivou a existencia do
+     * `LV_NEMA=0`. A bisseccao nao tinha degrau de software puro; agora tem.
+     *
+     * ⚠ O GUARDA E POR FAMILIA, e nao global: este lv_conf.h tambem serve o
+     * projeto do H743, onde o Chrom-ART e o acelerador legitimo e nao ha
+     * NeoChrom para substitui-lo. Desligar ali seria mudanca de comportamento
+     * num alvo que nao esta em questao.
+     *
+     * Achado por revisao independente em 28/08/2026. */
+    #if defined(STM32U5G9xx)
+        #define LV_USE_DRAW_DMA2D 0
+        #define LV_USE_DMA2D      0
+    #else
+        #define LV_USE_DRAW_DMA2D 1
+        #define LV_USE_DMA2D      1
+    #endif
 
     /* O header de HAL do driver de DMA2D do LVGL.
      *

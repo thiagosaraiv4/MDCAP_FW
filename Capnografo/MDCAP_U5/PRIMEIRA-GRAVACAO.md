@@ -144,6 +144,19 @@ veja a tabela no [LEIA-ME.md](LEIA-ME.md).
 
 O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 
+> **Os três formatos, e qual mandar.** Em 28/08/2026 o pacote saía só com `.elf`
+> — e quem estava com a placa pediu `.bin`, porque a ferramenta dele queria
+> isso. Agora vão os três, e a diferença importa:
+>
+> | | |
+> |---|---|
+> | **`.hex`** | **é o que se manda por padrão.** Carrega o endereço dentro: abrir e gravar |
+> | `.elf` | equivalente para gravar, e ainda traz os símbolos para o depurador |
+> | `.bin` | imagem crua, **sem endereço** — exige digitar `0x08000000` na hora. Errar isso grava no lugar errado |
+>
+> Conferido nos arquivos entregues: o `.bin` é byte a byte a imagem do `.elf`, e
+> o `.hex` abre com `:020000040800`, que é o endereço-base `0x08000000`.
+
 | | `LV_NEMA=0` | com NeoChrom |
 |---|---|---|
 | Flash | 447 KB de 4 MB (**10,9 %**) | 471 KB (**11,5 %**) |

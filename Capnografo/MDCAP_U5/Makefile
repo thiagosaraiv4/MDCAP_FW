@@ -148,7 +148,7 @@ DEMO ?= 1
 # perifericos: no kit o TIM3 e o retroiluminador do LCD, no produto e o
 # buzzer. Guardar por STM32U5G9xx calaria o alarme do produto, que tambem
 # sera U5. Quem criar o projeto da placa definitiva NAO define isto.
-DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO) -DMDCAP_BOARD_DK2=1
+DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO) -DMDCAP_BOARD_DK2=1 $(NEMA_DEFS)
 
 INCLUDES  = -ICore/Inc
 INCLUDES += -IDrivers/STM32U5xx_HAL_Driver/Inc
@@ -196,8 +196,14 @@ NEMA_DIR  ?= $(APP)/Library/lvgl/libs/nema_gfx
 LV_NEMA   ?= 1
 ifneq ($(LV_NEMA),0)
   NEMA_LDLIBS := -L$(NEMA_DIR)/lib/core/cortex_m33_NemaPVG/gcc -lnemagfx-float-abi-hard
+  NEMA_DEFS   :=
 else
+  # UM flag so desliga os DOIS lados: o -D apaga o LV_USE_NEMA_GFX no lv_conf.h
+  # (que passou a respeitar MDCAP_NO_NEMA) e aqui some o -l da biblioteca.
+  # Antes eram duas edicoes em arquivos diferentes, e esquecer uma dava erro de
+  # link confuso ou cola compilada sem biblioteca.
   NEMA_LDLIBS :=
+  NEMA_DEFS   := -DMDCAP_NO_NEMA=1
 endif
 
 OPT = -Os -g3

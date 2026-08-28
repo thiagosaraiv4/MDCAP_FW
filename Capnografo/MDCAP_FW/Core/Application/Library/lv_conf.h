@@ -990,6 +990,19 @@
     /* O simulador desenha por software num PC: nao ha GPU2D, e a biblioteca e
      * um .a de Cortex-M33. Ligar aqui quebraria o build do simulador. */
     #define LV_USE_NEMA_GFX 0
+#elif defined(MDCAP_NO_NEMA)
+    /* Escape para desligar o NeoChrom SEM editar este arquivo.
+     *
+     * Antes, desligar exigia mexer em DOIS lugares -- este define e o LV_NEMA do
+     * Makefile --, e o proprio Makefile avisava "sao os dois lados". Aviso nao e
+     * protecao: quem esquecesse um dos dois compilava a cola do NeoChrom sem a
+     * biblioteca, ou linkava a biblioteca sem a cola.
+     *
+     * Agora um flag so faz as duas coisas:  make LV_NEMA=0
+     *
+     * Existe para isolar o NeoChrom numa gravacao: ele nunca rodou em silicio, e
+     * se a tela acender sem ele e nao com ele, a causa esta cercada. */
+    #define LV_USE_NEMA_GFX 0
 #else
     #define LV_USE_NEMA_GFX 1
 #endif

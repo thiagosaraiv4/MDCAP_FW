@@ -105,6 +105,25 @@ checagem, pareceriam defeito do nosso código.
 Precisa do cabo USB-C no conector **STLINK** do kit (não o outro). O gravador
 está embarcado na placa; não é preciso sonda.
 
+> ### Dá para gravar **sem compilar** — e às vezes é o que se quer
+>
+> Em 28/08/2026 quem estava com a placa não conseguiu compilar, e a gravação
+> parou junto. Não precisava: um `.hex` pronto se grava direto.
+>
+> E não é preciso instalar o STM32CubeProgrammer avulso — **ele já vem dentro do
+> CubeIDE** (conferido: `STM32CubeProgrammer v2.23.0`), em
+> `plugins/com.st.stm32cube.ide.mcu.externaltools.cubeprogrammer.win32_*/tools/bin/STM32_Programmer_CLI.exe`.
+> O sufixo de versão muda a cada CubeIDE; para achar na máquina do outro:
+>
+> ```bash
+> dir /s /b "C:\ST\STM32_Programmer_CLI.exe"
+> ```
+>
+> Pela janela do CubeIDE também dá, sem compilar: importar o projeto, criar uma
+> *Run Configuration* de **STM32 C/C++ Application**, apontar o campo
+> "C/C++ Application" para o `.elf` já pronto e **desmarcar a compilação antes
+> de rodar**.
+
 ```bash
 cd MDCAP_U5
 make clean && make -j8 LV_NEMA=0

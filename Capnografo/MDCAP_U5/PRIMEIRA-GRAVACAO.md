@@ -161,15 +161,30 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
 
-> ✅ **Um defeito desta família já foi encontrado e corrigido em 27/08/2026**, e
-> vale conhecer porque ele engana: no kit, o **TIM3 é o PWM do retroiluminador**
-> (canal 4, PE6); no produto, o mesmo TIM3 é o **buzzer** (canal 2). O
-> `HAL_TIM_PWM_Stop` do U5 desliga o **contador inteiro**, não só o canal — então
-> o `beep(false)` do *splash* **apagava a luz do painel** em milissegundos.
+> ## ✅ O defeito da tela apagada, encontrado em 27/08/2026 — e ele dava **7**
 >
-> O firmware ficava **vivo, desenhando no escuro**, e o sintoma era idêntico a
-> "não arrancou". Se algum dia a tela voltar a apagar com o `g_bootStep` em 8,
-> **procure quem mexeu no TIM3** antes de qualquer outra coisa.
+> **A semeadura dos exames de demonstração rodava antes de a interface existir.**
+>
+> O `main_app()` **não monta as telas**: ele cria o *splash* e um timer, e as
+> quinze telas são construídas **uma por tique** desse timer — ou seja, só dentro
+> do `lv_timer_handler()`. O `demoSeedExams()` era chamado **antes** disso,
+> navegava para a tela do calorímetro e fazia `lv_timer_resume(calTimer)` com o
+> `calTimer` ainda nulo. `LV_ASSERT_NULL` → `while(1)`.
+>
+> **Trava sem falta, sem log e sem piscar o LED.** O LTDC fica ligado, o
+> retroiluminador aceso e o *framebuffer* zerado: **tela preta e iluminada**,
+> indistinguível de "não arrancou". Conferido até o opcode — `cbnz r0` seguido de
+> um salto para si mesmo, dentro do `lv_timer_resume`.
+>
+> **Corrigido:** a semeadura espera o *splash* sumir, com teto de 15 s.
+>
+> ⚠️ **Uma hipótese anterior foi REFUTADA, e vale saber para não voltar a ela:**
+> eu tinha anunciado que o `beep()` do *splash* apagava a luz, porque no kit o
+> TIM3 é o PWM do retroiluminador e no produto é o buzzer. O mecanismo é falso —
+> a macro `__HAL_TIM_DISABLE` **é condicional** e só para o contador se todos os
+> canais estiverem desligados, e o canal 4 do BSP fica ligado. Além disso, o
+> `beep()` nem chegava a ser chamado. O guarda do TIM3 permanece como
+> **precaução** (compartilhar o timer continua ruim), não como correção.
 
 ---
 

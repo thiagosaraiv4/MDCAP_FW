@@ -15,8 +15,9 @@ pela primeira vez há alguém do outro lado esperando resposta.
 | **O kit** | STM32U5G9J-DK2, na mão do **Ricardo**. Não está aqui |
 | **O que já se provou** | O firmware de teste **dele** roda → placa, boot, jumpers, alimentação e gravação estão **bons** |
 | **O que se provou do nosso** | Grava até o fim. A tela ficava apagada |
-| **A causa, encontrada hoje** | O `beep()` do *splash* desligava o **retroiluminador**: no kit o TIM3 é o PWM da luz do painel, no produto é o buzzer, e o `HAL_TIM_PWM_Stop` do U5 para o **contador inteiro** |
-| **Estado da correção** | Feita, compilada, empacotada e **enviada**. ⚠️ **AINDA NÃO GRAVADA** |
+| **A causa, encontrada hoje** | `demoSeedExams()` rodava **antes** do primeiro `lv_timer_handler()`, navegava para uma tela ainda não construída e travava num `LV_ASSERT_NULL` — `while(1)` com a tela **preta e iluminada** |
+| ⚠️ **A causa que eu tinha anunciado antes** | o TIM3 do buzzer. **Refutada** por revisão independente: a macro `__HAL_TIM_DISABLE` é condicional, e o `beep()` nem chegava a ser chamado |
+| **Estado da correção** | Feita e compilada. ⚠️ **AINDA NÃO GRAVADA** |
 
 ### 🔴 A pergunta aberta, e é uma só
 
@@ -753,7 +754,90 @@ dentro dele**.
 e es — as três mudanças na camada compartilhada (`perf_measure.h`, `lv_conf.h`,
 `power.c`) foram verificadas contra ele.
 
-### A tela apagada era o BUZZER desligando o retroiluminador (27/08/2026)
+### O TIM3 não era a causa, e a segunda revisão provou (27/08/2026, noite)
+
+Uma segunda revisão independente — outro modelo, sessão nova, com o alvo estreito
+*"o que MAIS pode deixar a tela apagada?"* — **derrubou o meu diagnóstico do
+TIM3 e achou o defeito de verdade.** As duas coisas importam.
+
+#### 🔴 O que eu afirmei, e por que estava errado
+
+Eu escrevi, em três arquivos, que o `HAL_TIM_PWM_Stop` chama
+`__HAL_TIM_DISABLE()` **incondicionalmente** e que por isso parar o buzzer
+parava o contador e apagava a luz do painel.
+
+**A chamada é incondicional. A macro não é.**
+
+```c
+#define __HAL_TIM_DISABLE(__HANDLE__)   do { if ((...->Instance->CCER & TIM_CCER_CCxE_MASK) == 0UL) {          if ((...->CCER & TIM_CCER_CCxNE_MASK) == 0UL) {            (...)->Instance->CR1 &= ~(TIM_CR1_CEN); } } } while(0)
+```
+
+Ela testa o `CCER` e só limpa o `CEN` se **todos** os canais estiverem
+desligados — e o canal 4, que o BSP inicia para o retroiluminador, fica ligado. A
+própria ST comenta isso ao lado da máscara.
+
+> **Eu li a chamada e não li a macro.** Verifiquei o local da chamada e tratei o
+> que ela chama como sabido. É a mesma forma dos outros erros do dia — conferir
+> uma metade e dar a outra por consequência —, agora aplicada a uma linha de
+> código em vez de a um documento.
+
+#### 🔴 O defeito real, provado até o opcode
+
+`main.c` chamava `demoSeedExams()` **antes** do primeiro `lv_timer_handler()`. E:
+
+1. `main_app()` **não monta as telas**. Ele cria o *splash* e um timer; as quinze
+   telas são construídas **uma por tique** desse timer — ou seja, só dentro do
+   `lv_timer_handler()`, que ainda não rodou.
+2. A semeadura chama `examFlowEnterMonitoring()`, que **navega** para o
+   calorímetro, que faz `lv_timer_resume(calTimer)`.
+3. `calTimer` só nasce em `calorimeterInit()`, chamada pelo *splash*. **Nulo.**
+4. `LV_USE_ASSERT_NULL` é 1 e o `LV_ASSERT_HANDLER` deste projeto é `while(1);`.
+
+No binário que estava para ser gravado:
+
+```
+0803eb9c <lv_timer_resume>:
+  cbnz r0, +4          ; ponteiro nulo?
+  b.n  803eb9e         ; salta para si mesmo -- LACO INFINITO
+```
+
+**Trava sem falta, sem log e sem piscar o LED.** O LTDC está ligado, o
+retroiluminador aceso, e o *framebuffer* zerado nunca recebe um pixel: tela
+**preta e iluminada**, indistinguível de "não arrancou". O `g_bootStep` teria
+dito **7**.
+
+E o argumento que fecha: no binário entregue, **o `beep()` nunca chega a ser
+chamado** — ele só roda de dentro do `SplashTask`, que só roda do
+`lv_timer_handler()`, que o firmware nunca alcança. A minha hipótese exigia um
+caminho que o binário não percorre.
+
+#### A correção
+
+A semeadura passou a esperar o *splash* sumir — e ele só some quando as telas
+estão todas construídas — com teto de 15 s. Estourando, segue sem semear: o
+aparelho fica usável com a lista vazia, **melhor entregar menos do que não
+entregar**.
+
+O guarda do TIM3 **fica**, mas com o comentário corrigido e com o motivo certo:
+não é correção de defeito, é precaução. Compartilhar o TIM3 entre buzzer e luz do
+painel continua ruim — mudar período ou prescaler para gerar um tom mexeria no
+PWM do retroiluminador — e o kit não tem buzzer, então não há nada a perder.
+
+#### Por que isto passou por tudo, de novo
+
+`main.c` e `demo_backends.c` são **código só do alvo**. O simulador tem a sua
+própria inicialização e nunca executa essa ordem; as 547 verificações não a
+tocam. É a terceira vez no porte que o defeito mora exatamente na costura entre a
+aplicação compartilhada e o arranque do aparelho — o lugar que nenhum dos dois
+lados testa.
+
+> **E o que isso diz sobre o método:** duas revisões independentes, dois defeitos
+> fatais, **nenhum dos dois achado por mim**. Não é falta de ferramenta nem de
+> cuidado: é que quem escreve o código não consegue ver o que assumiu ao
+> escrevê-lo. Revisão independente antes de cada gravação deixou de ser
+> recomendação e passou a ser parte do procedimento.
+
+### ~~A tela apagada era o BUZZER desligando o retroiluminador~~ — REFUTADO (27/08/2026)
 
 Achado por leitura, depois que o Ricardo estabeleceu o fato decisivo: **o firmware
 de teste dele rodou, o nosso gravou até o fim e a tela ficou apagada.** Isso

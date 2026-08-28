@@ -500,7 +500,26 @@ void beep(bool en)
 #elif defined(MDCAP_BOARD_DK2)
     /* NO KIT DE DESENVOLVIMENTO, O TIM3 E O RETROILUMINADOR DO LCD.
      *
-     * Isto apagava a tela. Nao "nao tocava o alarme": APAGAVA A TELA.
+     * ⚠ CORRECAO DE 27/08/2026, e a honestidade importa aqui: eu escrevi que
+     * isto APAGAVA A TELA. NAO APAGAVA. Uma revisao independente derrubou o
+     * diagnostico, e ela estava certa.
+     *
+     * O que eu tinha afirmado: "HAL_TIM_PWM_Stop chama __HAL_TIM_DISABLE
+     * INCONDICIONALMENTE, entao parar o canal 2 para o contador inteiro e leva
+     * o canal 4 junto". A CHAMADA e incondicional; A MACRO NAO E. Ela testa o
+     * CCER e so limpa o CEN se TODOS os canais estiverem desligados -- e o
+     * canal 4, que o BSP inicia para o retroiluminador, fica ligado. Eu li a
+     * chamada e nao li a macro.
+     *
+     * O defeito real da tela apagada era outro, e estava no main.c: a semeadura
+     * dos exames rodava antes de o splash montar as telas e travava num
+     * LV_ASSERT_NULL.
+     *
+     * ENTAO POR QUE ESTE GUARDA FICA? Porque compartilhar o TIM3 entre o buzzer
+     * e a luz do painel continua sendo uma ma ideia, ainda que hoje nao quebre:
+     * qualquer mudanca de periodo ou de prescaler para gerar um tom mexeria no
+     * PWM do retroiluminador. E o kit nao tem buzzer, entao nao ha nada a
+     * perder. E precaucao consciente, e nao mais a correcao de um defeito.
      *
      * No kit STM32U5G9J-DK2 o BSP da ST usa o TIM3 canal 4 (pino PE6) para o
      * PWM do retroiluminador -- LCD_TIMx em stm32u5g9j_discovery_lcd.h. O

@@ -18,6 +18,11 @@
 #include "stm32u5g9j_discovery_lcd.h"
 #include "stm32u5g9j_discovery_ts.h"
 #include <app.h>
+#if MDCAP_DEMO
+/* wd_splashPage: e por ele que main() sabe que o splash acabou de montar
+ * as telas -- ver o comentario da semeadura, abaixo. */
+#include <gui/splash.h>
+#endif
 #include <perf_measure.h>
 #if LV_USE_NEMA_GFX
 void BoardShim_Gpu2dInit(void);
@@ -185,9 +190,41 @@ int main(void)
     main_app();
 
 #if MDCAP_DEMO
-    /* Depois do main_app(): semear passa pelo examFlow, que precisa da
-     * aplicacao de pe. */
-    demoSeedExams();
+    /* A SEMEADURA SO DEPOIS QUE O SPLASH TERMINAR DE MONTAR AS TELAS.
+     *
+     * Aqui estava a chamada direta a demoSeedExams(), e ela TRAVAVA O APARELHO
+     * antes do primeiro quadro. O motivo:
+     *
+     *   main_app() NAO monta as telas. Ele cria o splash e um timer do LVGL, e
+     *   as quinze telas sao construidas UMA POR TIQUE desse timer -- ou seja,
+     *   so acontecem dentro de lv_timer_handler(), que ainda nao rodou.
+     *
+     *   A semeadura chama examFlowEnterMonitoring(), que NAVEGA para a tela do
+     *   calorimetro, que faz lv_timer_resume(calTimer). E o calTimer so nasce
+     *   em calorimeterInit(), chamada pelo splash. Nulo, portanto.
+     *
+     *   lv_timer_resume(NULL) cai em LV_ASSERT_NULL, e o LV_ASSERT_HANDLER
+     *   deste projeto e `while(1);`. Trava sem falta, sem log e SEM PISCAR O
+     *   LED -- a tela fica PRETA com o retroiluminador ACESO, indistinguivel de
+     *   "nao arrancou".
+     *
+     * Achado por revisao independente em 27/08/2026, conferido ate o opcode:
+     * `cbnz r0` seguido de `b.n` para si mesmo, dentro de lv_timer_resume.
+     *
+     * A correcao e rodar o laco do LVGL ate o splash sumir -- e ele so some
+     * quando as telas estao todas construidas -- e semear so entao.
+     *
+     * O teto existe porque um splash que nunca termine nao pode virar
+     * travamento aqui: estourando, segue sem semear, e o aparelho fica usavel
+     * com a lista de exames vazia. Melhor entregar menos do que nao entregar. */
+    {
+        uint32_t limite = HAL_GetTick() + 15000u;
+        while(wd_splashPage != NULL && HAL_GetTick() < limite) {
+            lv_timer_handler();
+            HAL_Delay(5);
+        }
+        if(wd_splashPage == NULL) demoSeedExams();
+    }
 #endif
 
     g_bootStep = BOOT_RODANDO;

@@ -51,6 +51,25 @@ endif
 CUBE_PLUGINS := $(wildcard C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins)
 GCC_ACHADO   := $(lastword $(sort $(wildcard $(addsuffix /com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32*.win32*/tools/bin,$(CUBE_PLUGINS)))))
 GCC_PATH ?= $(GCC_ACHADO)
+
+# ACHOU NADA? Fala agora, e diz o que fazer.
+#
+# Sem esta guarda o build segue e morre em `/arm-none-eabi-gcc.exe: not found`
+# com `Error 127` -- e "Error 127" parece erro de compilacao para quem nao
+# conhece. A procura acima olha so em C:/ST/STM32CubeIDE*, que e o lugar
+# padrao; quem instalou noutro disco, ou noutra versao, cai aqui.
+#
+# O `clean` fica de fora de proposito: apagar nao precisa de compilador, e
+# travar o clean deixa a arvore suja sem saida.
+ifeq ($(strip $(GCC_PATH)),)
+  ifneq ($(MAKECMDGOALS),clean)
+    $(error Nao achei o arm-none-eabi em C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins/. \
+Passe o caminho na mao, por exemplo: \
+make GCC_PATH=D:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/bin \
+-- e o diretorio que contem arm-none-eabi-gcc.exe)
+  endif
+endif
+
 PREFIX   = arm-none-eabi-
 
 # No Windows os binarios tem .exe e o make nao completa sozinho: sem isto o

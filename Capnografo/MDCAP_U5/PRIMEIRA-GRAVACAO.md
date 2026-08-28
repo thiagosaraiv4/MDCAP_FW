@@ -218,7 +218,13 @@ o firmware chegou?**
 **Pelo STM32CubeIDE** (é o caminho melhor — dá a linha do fonte):
 
 1. **Debug** (F11), depois **Resume** (F8)
-2. Esperar uns 5 segundos e clicar em **Suspend**
+2. Esperar **10 segundos** e clicar em **Suspend**
+
+   > Eram 5, e 5 não bastam. O arranque pode gastar **até 6 segundos** antes
+   > de a luz acender: ~1 s zerando 2,4 MB de `.bss` a 4 MHz, mais os 5.000 ms
+   > do `LSE_STARTUP_TIMEOUT` **se o cristal de 32 kHz não partir** — e o RTC
+   > é inicializado antes do LCD. Suspender cedo demais mostra o arranque no
+   > meio e faz parecer travamento onde há espera.
 3. Olhar a aba **Call Stack** — o nome no topo é onde parou. Se for
    `Error_Handler`, a pilha mostra logo abaixo quem chamou
 4. Reforço: *Window → Show View → **Live Expressions***, e adicionar `g_bootStep`

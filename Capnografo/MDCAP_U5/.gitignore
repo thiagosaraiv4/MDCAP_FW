@@ -7,3 +7,9 @@ build/
 # o corrompe sem erro nenhum. Ja aconteceu por outro caminho em 19/08/2026.
 .settings/*
 !.settings/org.eclipse.core.resources.prefs
+
+# Configuracoes de Run/Debug do Eclipse: sao da MAQUINA de quem abriu, nao do
+# projeto. Duas delas entraram sem querer em 28/08/2026 por um `git add -A`, e
+# ambas tinham fPerformBuild=true -- ou seja, mandavam COMPILAR antes de gravar,
+# que e exatamente o que estamos tentando evitar para quem so quer gravar.
+*.launch

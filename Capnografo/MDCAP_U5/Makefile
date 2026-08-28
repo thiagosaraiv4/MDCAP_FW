@@ -148,7 +148,7 @@ DEMO ?= 1
 # perifericos: no kit o TIM3 e o retroiluminador do LCD, no produto e o
 # buzzer. Guardar por STM32U5G9xx calaria o alarme do produto, que tambem
 # sera U5. Quem criar o projeto da placa definitiva NAO define isto.
-DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO) -DMDCAP_BOARD_DK2=1 $(NEMA_DEFS)
+DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO) -DMDCAP_BOARD_DK2=1 $(NEMA_DEFS) $(DIAG_DEFS)
 
 INCLUDES  = -ICore/Inc
 INCLUDES += -IDrivers/STM32U5xx_HAL_Driver/Inc
@@ -204,6 +204,35 @@ else
   # link confuso ou cola compilada sem biblioteca.
   NEMA_LDLIBS :=
   NEMA_DEFS   := -DMDCAP_NO_NEMA=1
+endif
+
+# DIAG=1 -- LCD PURO. O firmware para logo depois do painel subir.
+#
+# Existe porque "a tela nao acendeu" cobre duas cadeias inteiras que dao o
+# mesmo sintoma: a FISICA (PLL3, LTDC, PE4/DISP_EN, PE6/backlight, painel) e a
+# de SOFTWARE (LVGL, fontes, GPU, aplicacao). Nenhum binario normal separa as
+# duas, porque todos sobem o LVGL antes de desenhar o primeiro pixel.
+#
+# Com DIAG=1, depois do BSP_LCD_SetBrightness NAO se inicializa mais NADA --
+# sem toque, sem GPU, sem lv_init, sem aplicacao. O firmware pinta os dois
+# framebuffers na mao e fica alternando entre eles.
+#
+#     make clean && make DIAG=1
+#
+# O que a tela mostrar responde de uma vez:
+#   barras alternando  -> a cadeia fisica INTEIRA funciona, inclusive o
+#                         recarregamento que o flush_cb usa. O defeito e depois.
+#   barras paradas     -> LTDC varre, mas o recarregamento nao acontece
+#   nada, com luz      -> LTDC ou painel
+#   nada, sem luz      -> retroiluminador: PE6/TIM3 canal 4, ou PE4/DISP_EN
+#   cores trocadas     -> formato de pixel ou mapeamento de canal (PD0/PD1)
+#
+# Proposto por revisao externa em 28/08/2026. E o teste que faltava.
+DIAG ?= 0
+ifneq ($(DIAG),0)
+  DIAG_DEFS := -DMDCAP_DIAG_LCD=1
+else
+  DIAG_DEFS :=
 endif
 
 OPT = -Os -g3

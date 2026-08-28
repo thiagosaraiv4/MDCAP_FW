@@ -53,7 +53,8 @@ typedef enum {
     BOOT_TOUCH    = 5,   /**< LCD OK; inicializando o toque GT911 */
     BOOT_LVGL     = 6,   /**< toque resolvido; lv_init e fontes */
     BOOT_APP      = 7,   /**< LVGL OK; montando a aplicacao */
-    BOOT_RODANDO  = 8    /**< entrou no laco principal */
+    BOOT_RODANDO  = 8,   /**< entrou no laco principal */
+    BOOT_DIAG     = 9    /**< firmware de LCD PURO (make DIAG=1) -- nunca sai daqui */
 } bootStep_t;
 
 /* volatile: o valor tem de estar na memoria quando o ST-LINK o ler, e nao num

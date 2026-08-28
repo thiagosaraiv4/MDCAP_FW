@@ -64,6 +64,87 @@ static uint16_t FB2[FB_PIXELS] __attribute__((aligned(32)));
 static lv_display_t * lv_display_driver;
 
 void SystemClock_Config(void);
+#if MDCAP_DIAG_LCD
+/**
+ * LCD PURO -- o teste que separa a cadeia fisica da cadeia de software.
+ *
+ * "A tela nao acendeu" cobre duas cadeias inteiras que dao EXATAMENTE o mesmo
+ * quadro preto:
+ *
+ *   fisica:   HSE -> PLL3 -> LTDC -> PE4 (DISP_EN) -> PE6 (retroiluminador)
+ *   software: lv_init -> fontes -> GPU -> aplicacao -> primeiro flush_cb
+ *
+ * Nenhum binario normal separa as duas, porque todos sobem o LVGL antes de
+ * escrever o primeiro pixel. Este escreve no framebuffer NA MAO, sem LVGL,
+ * sem toque, sem GPU e sem aplicacao.
+ *
+ * TRES perguntas de uma vez, e por isso as barras se INVERTEM:
+ *
+ *   1. o LTDC varre a memoria?      -- as barras aparecem
+ *   2. o recarregamento funciona?   -- elas se invertem a cada segundo, pelo
+ *                                      MESMO caminho de tres passos do
+ *                                      flush_cb: Reload(NONE) ->
+ *                                      SetLayerAddress -> Reload(VBR)
+ *   3. o formato de pixel esta certo? -- a ordem vermelho/verde/azul/branco
+ *                                      confere. Cor trocada aponta mapeamento
+ *                                      de canal (e o PD0/PD1 sao LCD_B4/B5)
+ *
+ * Barras PARADAS sao um diagnostico proprio, e util: o LTDC varre, mas o
+ * recarregamento nao acontece -- e o recarregamento e exatamente o que o
+ * flush_cb faz a cada quadro.
+ *
+ * Os LEDs piscam OS DOIS JUNTOS, que e um quarto padrao: sozinho e vermelho =
+ * Error_Handler; alternando = queda; verde fixo = toque. Juntos = diagnostico
+ * vivo. Assim, painel morto e processador morto se distinguem sem ferramenta.
+ *
+ * Proposto por revisao externa em 28/08/2026.
+ */
+volatile uint32_t g_diagTrocas;   /**< conta as trocas; leia por SWD */
+
+static void diagPintaBarras(uint16_t * fb, int invertido)
+{
+    /* RGB565 */
+    static const uint16_t cor[4] = { 0xF800u, 0x07E0u, 0x001Fu, 0xFFFFu };
+
+    for(int y = 0; y < MY_DISP_VER_RES; y++) {
+        int faixa = (y * 4) / MY_DISP_VER_RES;
+        if(invertido) faixa = 3 - faixa;
+
+        uint16_t   c     = cor[faixa];
+        uint16_t * linha = fb + (uint32_t)y * MY_DISP_HOR_RES;
+        for(int x = 0; x < MY_DISP_HOR_RES; x++) linha[x] = c;
+    }
+}
+
+static void diagLcdPuro(void)
+{
+    /* O FB1 ja e o que o LTDC esta varrendo (SetLayerAddress la em cima), e
+     * ele esta zerado -- preto. Pintar aqui ja deve fazer as barras
+     * aparecerem, ANTES de qualquer recarregamento: isso sozinho ja prova que
+     * o LTDC le a SRAM. */
+    diagPintaBarras(FB1, 0);
+    diagPintaBarras(FB2, 1);
+
+    uint16_t * proximo = FB2;
+
+    for(;;) {
+        BSP_LED_On(LED_RED);
+        BSP_LED_On(LED_GREEN);
+        HAL_Delay(500);
+
+        BSP_LCD_Reload(0, BSP_LCD_RELOAD_NONE);
+        BSP_LCD_SetLayerAddress(0, 0, (uint32_t)proximo);
+        BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);
+        proximo = (proximo == FB1) ? FB2 : FB1;
+        g_diagTrocas++;
+
+        BSP_LED_Off(LED_RED);
+        BSP_LED_Off(LED_GREEN);
+        HAL_Delay(500);
+    }
+}
+#endif /* MDCAP_DIAG_LCD */
+
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
 static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
@@ -158,6 +239,14 @@ int main(void)
     BSP_LCD_SetLayerAddress(0, 0, (uint32_t)FB1);
     BSP_LCD_DisplayOn(0);
     BSP_LCD_SetBrightness(0, 100);
+
+#if MDCAP_DIAG_LCD
+    /* PARA AQUI, DE PROPOSITO. Ver diagLcdPuro() acima: nada mais e
+     * inicializado, e o que a tela mostrar isola a cadeia fisica da de
+     * software. Nao retorna. */
+    g_bootStep = BOOT_DIAG;
+    diagLcdPuro();
+#endif
 
     {
         g_bootStep = BOOT_TOUCH;

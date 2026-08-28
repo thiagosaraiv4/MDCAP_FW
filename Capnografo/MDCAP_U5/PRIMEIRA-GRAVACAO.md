@@ -151,6 +151,59 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 
 ---
 
+## 1-bis. **Antes de tudo: `make DIAG=1`** — o LCD puro
+
+> Se a tela não acende, **este é o primeiro binário a gravar**, não o normal.
+
+"A tela não acendeu" cobre **duas cadeias inteiras** que produzem exatamente o
+mesmo quadro preto:
+
+| | |
+|---|---|
+| **física** | HSE → PLL3 → LTDC → `PE4` (`DISP_EN`) → `PE6` (retroiluminador) |
+| **software** | `lv_init` → fontes → GPU → aplicação → primeiro `flush_cb` |
+
+**Nenhum binário normal separa as duas**, porque todos sobem o LVGL antes de
+escrever o primeiro pixel. Este escreve no *framebuffer* na mão.
+
+```bash
+make clean && make -j8 DIAG=1 DEMO=0 LV_NEMA=0
+```
+
+Ele para logo depois do `BSP_LCD_SetBrightness` e não inicializa mais nada.
+Que é mesmo só isso está provado no binário: **18 KB** de código contra 449 KB
+do normal, **zero** símbolos `lv_`, sem `main_app`, sem `BSP_TS_Init` — o
+compilador prova que a função não retorna e o linker descarta o resto.
+
+**Espera-se:** quatro barras horizontais — vermelho, verde, azul, branco — que
+**se invertem a cada segundo**, com os dois LEDs piscando juntos.
+
+| O que aparece | O que está provado |
+|---|---|
+| **barras alternando** | a cadeia física inteira funciona, **inclusive o recarregamento que o `flush_cb` usa**. O defeito está no software |
+| **barras paradas** | o LTDC varre, mas o recarregamento não acontece |
+| **nada, com luz** | LTDC ou painel |
+| **nada, sem luz** | retroiluminador: `PE6`/TIM3 canal 4, ou `PE4`/`DISP_EN` |
+| **cores trocadas** | formato de pixel ou mapeamento de canal (`PD0`/`PD1` são `LCD_B4`/`B5`) |
+
+A inversão é o ponto: barras **paradas** e barras **alternando** são
+diagnósticos diferentes. Alternar exercita o mesmo caminho de três passos do
+desenho real — `Reload(NONE)` → `SetLayerAddress` → `Reload(VBR)`.
+
+`g_diagTrocas` conta as trocas e é legível por SWD: se ele aumenta com a tela
+preta, o processador está vivo e o problema é do painel para lá.
+
+> **Se o `DIAG=1` não acender, pare de mexer no software.** Passa a ser medição:
+> `PE6` (PWM do retroiluminador, AF2, que o BSP arranca a 50%) e `PE4`
+> (`LCD_DISP_EN`, que o BSP põe em HIGH duas vezes). Sem PWM em `PE6` não há
+> luz, e nada mais importa; sem `PE4` a tela fica apagada **mesmo com o LTDC
+> funcionando**.
+
+*Proposto por revisão externa em 28/08/2026. É o teste que faltava — todos os
+binários anteriores misturavam as duas cadeias.*
+
+---
+
 ## 2. O que olhar, **nesta ordem**
 
 Isto importa. Olhando tudo de uma vez, uma falha no passo 2 parece falha no
@@ -187,6 +240,7 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **6** | LVGL e fontes |
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
+| **9** | **no diagnóstico de LCD puro** (`make DIAG=1`) — é onde ele fica para sempre, de propósito |
 
 > ⚠️ **O `3` deixou de ser fatal em 28/08/2026.** Antes, um LSE que não partisse
 > chamava `Error_Handler` e o painel **nunca** era inicializado — cinco segundos

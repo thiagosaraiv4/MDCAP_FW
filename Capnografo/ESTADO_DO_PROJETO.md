@@ -22,7 +22,30 @@ pela primeira vez há alguém do outro lado esperando resposta.
 **A tela acende?** Tudo o mais está subordinado a isso.
 
 O pacote de gravação está em `~/OneDrive/Área de Trabalho/Capnografo/u5-amanha/`,
-com o `LEIA.md` que a pessoa na bancada deve seguir. **Grave o `1` primeiro.**
+com o `LEIA.md` que a pessoa na bancada deve seguir. **Grave o `0` primeiro.**
+
+### O binário `0` — e por que ele muda a natureza da pergunta
+
+Revisão externa apontou o que faltava: *"a tela não acendeu"* cobre **duas
+cadeias inteiras** que dão o mesmo quadro preto — a física (HSE → PLL3 → LTDC →
+`PE4` → `PE6`) e a de software (`lv_init` → fontes → GPU → aplicação →
+`flush_cb`). **Nenhum binário anterior separava as duas**, porque todos subiam o
+LVGL antes do primeiro pixel.
+
+`make DIAG=1` para logo depois do `BSP_LCD_SetBrightness` e pinta o
+*framebuffer* na mão: quatro barras que se invertem a cada segundo. A inversão
+não é enfeite — ela exercita o mesmo `Reload(NONE)` → `SetLayerAddress` →
+`Reload(VBR)` do `flush_cb`, então "barras paradas" e "barras alternando" são
+diagnósticos diferentes.
+
+O próprio binário prova o isolamento: **18 KB** contra 449 KB, zero símbolos
+`lv_`, sem `main_app`. O compilador prova que a função não retorna e o linker
+descarta todo o resto.
+
+> ⚠️ **Cuidado com a palavra "corrigido".** Os seis defeitos são reais e estão
+> corrigidos. Que algum deles fosse *a causa* da tela apagada continua sendo
+> **hipótese** — foram achados lendo código, não medindo placa. A crítica veio
+> de fora e é justa; o `LEIA-PRIMEIRO.txt` do pacote agora diz isso na abertura.
 
 > **O que NÃO fazer:** continuar levantando hipóteses sobre o arranque. Duas
 > noites mostraram que hipótese sem medida custa caro — e agora existe medida

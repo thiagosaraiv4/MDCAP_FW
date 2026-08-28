@@ -176,6 +176,31 @@ void BoardShim_TimersInit(void)
     oc.OCFastMode = TIM_OCFAST_DISABLE;
     if(HAL_TIM_PWM_ConfigChannel(&htim15, &oc, TIM_CHANNEL_1) != HAL_OK) Error_Handler();
 
+#if defined(MDCAP_BOARD_DK2)
+    /* NO KIT, O TIM3 E DO BSP -- e nao nosso.
+     *
+     * Aqui o TIM3 canal 4 (PE6) e o PWM do RETROILUMINADOR do painel, e quem o
+     * configura e o TIMx_PWM_Init de dentro do BSP_LCD_InitEx, com PSC=27 e
+     * ARR=199. Este bloco configurava o mesmo periferico com PSC=0 e ARR=999,
+     * poucos microssegundos antes -- para o BSP sobrescrever tudo em seguida.
+     *
+     * Nao era defeito: o BSP chama HAL_TIM_PWM_DeInit antes de reconfigurar, e
+     * a ordem (TimersInit -> BSP_LCD_InitEx) garantia que o BSP vencesse. Mas
+     * era uma inicializacao duplicada do periferico que controla a LUZ DA
+     * TELA, sustentada apenas pela ordem das chamadas -- exatamente o tipo de
+     * dependencia invisivel que quebra quando alguem reordena o arranque.
+     *
+     * ⚠ E NAO DA PARA APAGAR OS DOIS. O htim15 e usado de verdade: o
+     * main_app() chama HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1) fora do
+     * simulador, e com o handle sem Instance isso e desreferencia de ponteiro
+     * nulo -- HardFault. Ja o htim3, no kit, nao e tocado por ninguem: o
+     * beep() e no-op sob MDCAP_BOARD_DK2, porque a placa nao tem buzzer.
+     *
+     * ⚠ GUARDA POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto tambem
+     * sera U5, e la o TIM3 E o buzzer e PRECISA desta configuracao.
+     *
+     * Apontado por revisao externa em 28/08/2026. */
+#else
     __HAL_RCC_TIM3_CLK_ENABLE();
     htim3.Instance           = TIM3;
     htim3.Init.Prescaler     = 0;
@@ -185,6 +210,7 @@ void BoardShim_TimersInit(void)
     htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
     if(HAL_TIM_PWM_Init(&htim3) != HAL_OK) Error_Handler();
     if(HAL_TIM_PWM_ConfigChannel(&htim3, &oc, TIM_CHANNEL_2) != HAL_OK) Error_Handler();
+#endif /* MDCAP_BOARD_DK2 */
 }
 
 /**

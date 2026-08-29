@@ -2,6 +2,7 @@
 #include <mainwindow.h>
 
 #include <app.h>
+#include "mag.h"
 #include <civilTime.h>
 #include <Rtc/Rtc.hpp>
 #include <perf_measure.h>
@@ -919,6 +920,108 @@ static void civilReject(const char * what, int y, int mo, int d,
     /* Alem de recusar, nao pode escrever em out: quem ignorar o retorno tem de
      * ficar com o valor que ja tinha, e nao com lixo pela metade. */
     navLog << QString("%1 recusa %2").arg(ok ? "  ok " : "FALHA", what);
+}
+
+/* ------------------------------------------------------------------------
+ * Protocolo do MAG I
+ *
+ * O que estes casos guardam nao e "o modulo compila": e a SEQUENCIA DE BYTES,
+ * que e a unica coisa que o analisador do outro lado do fio enxerga. Um byte
+ * trocado aqui so apareceria com o MAG na bancada, e ai custaria uma viagem.
+ *
+ * O transporte de teste guarda tudo o que sairia pela serial, e os casos
+ * conferem byte a byte -- inclusive o CR, que o documento exige no fim de
+ * cada mensagem e que e o tipo de coisa que se esquece.
+ * ---------------------------------------------------------------------- */
+static QByteArray magSaida;
+
+static bool magTransporteDeTeste(const uint8_t * dados, uint16_t n)
+{
+    magSaida.append(reinterpret_cast<const char *>(dados), n);
+    return true;
+}
+
+static void runMagTests(void)
+{
+    magSetTransport(magTransporteDeTeste);
+    magReset();
+    magSaida.clear();
+
+    navCheck("o MAG comeca ocioso", magEstado() == MAG_OCIOSO);
+
+    /* --- autocalibracao --- */
+    navCheck("autocal e aceita quando ocioso", magAutoCal());
+    navCheck("autocal manda dois bytes", magSaida.size() == 2);
+    navCheck("autocal manda o comando do documento",
+             (uint8_t)magSaida.at(0) == MAG_CMD_AUTOCAL);
+    navCheck("e termina em CR, como o protocolo exige",
+             (uint8_t)magSaida.at(1) == MAG_EOM);
+    navCheck("durante a autocal o estado e CALIBRANDO",
+             magEstado() == MAG_CALIBRANDO);
+
+    /* --- a espera de 40 s e uma REGRA, nao uma recomendacao --- */
+    navCheck("exame e RECUSADO antes de a calibracao terminar",
+             !magIniciaExame());
+    magSaida.clear();
+    magTick(39000);
+    navCheck("faltando 1 s ainda recusa", !magIniciaExame());
+    navCheck("e nada foi enviado nas recusas", magSaida.isEmpty());
+    navCheck("ainda calibrando a 1 s do fim", magEstado() == MAG_CALIBRANDO);
+    navCheck("e o tempo que falta bate", magFaltaCalibracaoMs() == 1000u);
+
+    magTick(1000);
+    navCheck("terminados os 40 s, fica PRONTO", magEstado() == MAG_PRONTO);
+    navCheck("e nao falta mais tempo", magFaltaCalibracaoMs() == 0u);
+
+    /* Um tique grande demais nao pode dar a volta no unsigned. */
+    magReset();
+    magAutoCal();
+    magTick(999999u);
+    navCheck("tique maior que a espera nao estoura", magEstado() == MAG_PRONTO);
+
+    /* --- exame --- */
+    magSaida.clear();
+    navCheck("com a calibracao pronta, o exame comeca", magIniciaExame());
+    navCheck("iniciar exame manda o comando do documento",
+             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == MAG_CMD_EXAM_START);
+    navCheck("iniciar exame tambem termina em CR",
+             (uint8_t)magSaida.at(1) == MAG_EOM);
+    navCheck("em exame, o estado diz isso", magEstado() == MAG_EM_EXAME);
+
+    magSaida.clear();
+    navCheck("pedir amostra vale durante o exame", magPedeAmostra());
+    navCheck("e usa o comando de amostragem",
+             (uint8_t)magSaida.at(0) == MAG_CMD_SAMPLE);
+
+    navCheck("recalibrar no meio do exame e recusado", !magAutoCal());
+
+    magSaida.clear();
+    navCheck("encerrar exame e aceito", magEncerraExame());
+    navCheck("encerrar manda o comando do documento",
+             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == MAG_CMD_EXAM_END);
+
+    /* Volta para PRONTO e nao para OCIOSO: dois exames seguidos nao devem
+     * custar 40 s de espera cada. */
+    navCheck("depois de encerrar continua calibrado", magEstado() == MAG_PRONTO);
+    navCheck("segundo exame comeca sem recalibrar", magIniciaExame());
+    magEncerraExame();
+
+    navCheck("encerrar duas vezes nao vale", !magEncerraExame());
+    navCheck("pedir amostra fora do exame nao vale", !magPedeAmostra());
+
+    /* --- sem transporte o fluxo continua andando ---
+     *
+     * E o caso do kit de avaliacao enquanto nao houver o conversor no CN1:
+     * ninguem escuta, e ainda assim o aparelho tem de poder calibrar e
+     * examinar. */
+    magSetTransport(nullptr);
+    magReset();
+    navCheck("sem transporte, autocal ainda e aceita", magAutoCal());
+    magTick(MAG_AUTOCAL_MS);
+    navCheck("sem transporte, o exame ainda comeca", magIniciaExame());
+
+    magSetTransport(nullptr);
+    magReset();
 }
 
 static void runCivilTimeTests()
@@ -4388,6 +4491,8 @@ static void runNavTest()
     navCheck("referencia de CO2 fora da faixa e recusada", !calFactorsSetRefCO2(0.1f));
 
     calFactorsRestoreDefaults();
+
+    runMagTests();
 
     runCivilTimeTests();
 

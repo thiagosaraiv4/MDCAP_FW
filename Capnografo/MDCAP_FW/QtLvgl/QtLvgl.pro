@@ -82,6 +82,7 @@ SOURCES += \
     ../Core/Application/App/patientArchive.c \
     ../Core/Application/App/audio.c \
     ../Core/Application/App/sensors.c \
+    ../Core/Application/App/mag.c \
     ../Core/Application/App/i18n.c \
     ../Core/Application/App/examStore.c \
     ../Core/Application/App/examFlow.c \

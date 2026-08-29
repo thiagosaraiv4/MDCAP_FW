@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include "mag.h"
 #include "examFlow.h"
 #include "examStore.h"
 #include "gui/calorimeter.h"
@@ -134,6 +135,16 @@ void examFlowCalibrationPassed(void)
 
 bool examFlowStartRecording(void)
 {
+    /* Avisa o MAG que o exame comeca.
+     *
+     * EMITE, NAO BLOQUEIA -- de proposito, e por ora. magIniciaExame() recusa
+     * se a autocalibracao nao terminou, e essa recusa e a regra certa quando
+     * houver um MAG de verdade do outro lado. Mas transformar isso em veto
+     * hoje travaria o aparelho que ja funciona, por causa de um modulo que
+     * ninguem ligou ainda. O retorno e descartado ate a decisao ser tomada
+     * com o analisador na bancada. */
+    (void)magIniciaExame();
+
     /* FINISHED tambem inicia: depois de salvar um exame, o passo natural e
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
@@ -222,6 +233,8 @@ void examFlowAbort(void)
 
 uint32_t examFlowFinish(void)
 {
+    (void)magEncerraExame();   /* ver a nota em examFlowStartRecording */
+
     if(state != EXAM_RECORDING) return 0;
 
     /* Falhar aqui e pior do que parece: e nesta escrita que o cabecalho recebe

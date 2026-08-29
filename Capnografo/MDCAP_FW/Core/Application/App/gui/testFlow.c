@@ -4,6 +4,7 @@
  */
 
 #include "app.h"
+#include "mag.h"
 #include <time.h>
 #include "i18n.h"
 #include "mdiTheme.h"
@@ -892,6 +893,10 @@ static void calRunTick(lv_timer_t * t)
  */
 static void calRestart(void)
 {
+    /* Manda o AUTOCAL para o MAG junto com o reinicio da tela. Enquanto nao
+     * houver serial ligada isto so anda a maquina de estado -- ver mag.h. */
+    (void)magAutoCal();
+
     for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
     calStep = 0;
     calOutcomeRecorded = false;

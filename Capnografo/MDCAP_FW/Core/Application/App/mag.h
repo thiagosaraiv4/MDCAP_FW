@@ -124,6 +124,15 @@ bool magPedeAmostra(void);
  */
 void magTick(uint32_t dtMs);
 
+/**
+ * Quantas mensagens o transporte NAO conseguiu entregar.
+ *
+ * O estado anda mesmo quando o envio falha -- ver enviaCmd. Este contador e o
+ * unico jeito de saber que ninguem estava escutando: com o CDC registrado e o
+ * cabo fora, ele sobe a cada comando. Zero significa que tudo saiu.
+ */
+uint32_t magFalhasEnvio(void);
+
 /** Quanto falta da autocalibracao, em ms. Zero quando nao esta calibrando. */
 uint32_t magFaltaCalibracaoMs(void);
 

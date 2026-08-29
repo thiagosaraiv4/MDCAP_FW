@@ -935,6 +935,9 @@ static void civilReject(const char * what, int y, int mo, int d,
  * ---------------------------------------------------------------------- */
 static QByteArray magSaida;
 
+/* Transporte que sempre recusa: reproduz o CDC com o cabo fora. */
+static bool magTransporteQueFalha(const uint8_t *, uint16_t) { return false; }
+
 static bool magTransporteDeTeste(const uint8_t * dados, uint16_t n)
 {
     magSaida.append(reinterpret_cast<const char *>(dados), n);
@@ -1020,8 +1023,36 @@ static void runMagTests(void)
     magTick(MAG_AUTOCAL_MS);
     navCheck("sem transporte, o exame ainda comeca", magIniciaExame());
 
+    /* --- TRANSPORTE QUE FALHA NAO PODE CONGELAR A MAQUINA ---
+     *
+     * Este e o caso normal da bancada: o CDC registrado e o cabo FORA. Ate
+     * 29/08/2026 o enviaCmd devolvia o resultado do transporte e quem chamava
+     * desistia da transicao -- entao o aparelho parava de calibrar e de
+     * examinar sem dizer nada, e so quando o USB entrou.
+     *
+     * Os casos acima nao pegavam: o transporte de teste sempre devolve true, e
+     * o caso "sem transporte" usa nullptr, que e outro caminho. Faltava
+     * justamente o do meio.
+     *
+     * Apontado por revisao independente. */
+    magSetTransport(magTransporteQueFalha);
+    magReset();
+    navCheck("com transporte falhando, autocal ainda e aceita", magAutoCal());
+    navCheck("e o estado ANDA mesmo sem ninguem ouvir",
+             magEstado() == MAG_CALIBRANDO);
+    magTick(MAG_AUTOCAL_MS);
+    navCheck("os 40 s terminam do mesmo jeito", magEstado() == MAG_PRONTO);
+    navCheck("e o exame comeca", magIniciaExame());
+    navCheck("estado de exame alcancado", magEstado() == MAG_EM_EXAME);
+
+    /* O que a falha NAO pode fazer e passar despercebida. */
+    navCheck("as falhas de envio foram contadas", magFalhasEnvio() == 2u);
+    navCheck("encerrar tambem anda", magEncerraExame());
+    navCheck("e conta a terceira falha", magFalhasEnvio() == 3u);
+
     magSetTransport(nullptr);
     magReset();
+    navCheck("magReset zera o contador de falhas", magFalhasEnvio() == 0u);
 }
 
 static void runCivilTimeTests()

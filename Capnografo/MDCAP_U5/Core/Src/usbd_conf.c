@@ -83,10 +83,23 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef * hpcd)
 
     HAL_SYSCFG_EnableOTGPHY(SYSCFG_OTG_HS_PHY_ENABLE);
 
-    /* Prioridade 7: pior que a do GPU2D (5) e melhor que a do SysTick (15).
-     * Nao pode ser melhor que a do GPU2D -- uma tempestade de interrupcao do
-     * USB atrasaria o desenho; e nao pode ser pior que a do SysTick, senao o
-     * proprio HAL_Delay dentro da pilha nao andaria. */
+    /* Prioridade 7. No Cortex-M o numero MENOR e mais urgente, entao isto fica
+     * entre o GPU2D (5, mais urgente) e o SysTick (15, menos urgente).
+     *
+     * ⚠ O COMENTARIO ANTERIOR AQUI ESTAVA INVERTIDO. Ele dizia que a
+     * prioridade nao podia ser "pior que a do SysTick, senao o HAL_Delay
+     * dentro da pilha nao andaria" -- e a verdade e o contrario: com 7 o
+     * SysTick NAO preempta esta interrupcao, entao um HAL_Delay chamado de
+     * dentro dela giraria para sempre, com a tela acesa e o desenho parado.
+     *
+     * Hoje nao trava porque nenhum HAL_Delay e alcancavel a partir da ISR --
+     * os da HAL de USB estao todos no HAL_PCD_Init, que roda em modo thread.
+     * Mas quem lesse o comentario antigo e acrescentasse um travaria o
+     * aparelho, achando que estava seguindo a regra.
+     *
+     * A regra de verdade: NADA que bloqueie pode ser chamado daqui.
+     *
+     * Achado por revisao independente. */
     HAL_NVIC_SetPriority(OTG_HS_IRQn, 7, 0);
     HAL_NVIC_EnableIRQ(OTG_HS_IRQn);
 }
@@ -189,11 +202,29 @@ USBD_StatusTypeDef USBD_LL_Init(USBD_HandleTypeDef * pdev)
 
     if(HAL_PCD_Init(&hpcd_USB_OTG_HS) != HAL_OK) return USBD_FAIL;
 
-    /* Reparticao da FIFO, em palavras de 32 bits. A soma tem de caber no que o
-     * periferico tem; sobrar e desperdicio, faltar corrompe transferencia. */
+    /* Reparticao da FIFO, em palavras de 32 bits.
+     *
+     * 512 + 128 + 372 + 2 = 1014, e o USB_OTG_HS deste chip tem 1024 palavras.
+     *
+     * ⚠ A TERCEIRA LINHA FALTAVA ate 29/08/2026, e a falta era uma armadilha
+     * armada. O CDC_CMD_EP e 0x82 -- endpoint IN numero 2, portanto DIEPTXF[1]
+     * --, e o usbd_cdc.c ABRE esse endpoint. O USB_DevInit zera todos os
+     * DIEPTXF, entao sem esta linha ele ficava com endereco 0 e profundidade 0,
+     * sobreposto a RxFIFO.
+     *
+     * Nao quebrava nada HOJE porque a pilha classica nunca transmite pelo
+     * CMD_EP. Mas no dia em que alguem mandar um SERIAL_STATE -- avisar o
+     * computador que a porta abriu, que e o uso natural desse endpoint -- a
+     * escrita cairia em cima da RxFIFO. O exemplo da ST para esta placa
+     * configura as tres.
+     *
+     * CDC_CMD_PACKET_SIZE e 8 bytes = 2 palavras.
+     *
+     * Achado por revisao independente. */
     HAL_PCDEx_SetRxFiFo(&hpcd_USB_OTG_HS, 0x200);
     HAL_PCDEx_SetTxFiFo(&hpcd_USB_OTG_HS, 0, 0x80);
     HAL_PCDEx_SetTxFiFo(&hpcd_USB_OTG_HS, 1, 0x174);
+    HAL_PCDEx_SetTxFiFo(&hpcd_USB_OTG_HS, 2, 0x02);
 
     return USBD_OK;
 }

@@ -442,8 +442,21 @@ Isso quebrava a garantia escrita na página de gravação: **o tamanho do binár
 é a única medida que ele oferece do próprio isolamento.** A correção foi
 explícita — `#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD`.
 
-*A forma geral:* **"não é chamado" não é o mesmo que "não é linkado"**, quando o
-símbolo é fraco. E quem descobre isso é o `nm`, não o raciocínio.
+> ⚠️ **A explicação acima estava errada, e a correção importa.** O
+> `--gc-sections` **descarta** sim uma seção que resolve símbolo fraco, desde que
+> nada alcançável a referencie. O que mantinha a pilha viva era outra coisa: a
+> `.isr_vector` é `KEEP` no *linker script*, e o startup referencia
+> `OTG_HS_IRQHandler`. Com o tratador definido, a tabela de vetores puxava o
+> `HAL_PCD_IRQHandler` → as callbacks `__weak` da HAL → as fortes da nossa cola →
+> a pilha inteira.
+>
+> **Portanto a guarda que sustenta tudo é a do `stm32u5xx_it.c`**; guardar os
+> outros três não bastaria. Corrigido após revisão independente.
+
+*A forma geral, essa sim:* **a tabela de vetores é uma raiz de alcance que o
+`KEEP` torna imune ao `--gc-sections`.** Definir um tratador de interrupção
+arrasta para o binário tudo o que ele alcança, mesmo que nada o chame. E quem
+descobre isso é o `nm`, não o raciocínio.
 
 **F. Buffer não inicializado + retorno descartado = a tela mostra a pilha.**
 `BQ27441::readWord` declarava `uint8_t data[2];`, ignorava o retorno do I²C e

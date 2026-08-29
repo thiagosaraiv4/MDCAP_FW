@@ -16,6 +16,7 @@
 static magTransporte_t s_tx;
 static magEstado_t     s_estado;
 static uint32_t        s_faltaMs;
+static uint32_t        s_falhasEnvio;
 
 /**
  * Uma mensagem e um byte de comando mais o CR.
@@ -28,12 +29,23 @@ static bool enviaCmd(uint8_t cmd)
 {
     const uint8_t msg[2] = { cmd, MAG_EOM };
 
-    /* Sem transporte, o modulo AINDA anda de estado. E de proposito: permite
-     * exercitar o fluxo inteiro sem nenhuma serial ligada, que e a situacao
-     * do kit de avaliacao enquanto nao houver o conversor no CN1. */
-    if(!s_tx) return true;
+    /* ENVIA SE PUDER, MAS O ESTADO ANDA DE QUALQUER JEITO.
+     *
+     * Ate 29/08/2026 esta funcao devolvia o resultado do transporte, e quem
+     * chamava desistia da transicao quando ele falhava. Com o CDC registrado e
+     * o cabo desligado -- que e o caso normal na bancada -- isso CONGELAVA a
+     * maquina: nenhum comando saia, nenhum estado mudava, e o fluxo de exame
+     * parava sem dizer nada. Antes do USB o modulo nao tinha transporte, o
+     * envio era um no-op bem-sucedido, e ninguem tinha notado a diferenca.
+     *
+     * A maquina de estado modela a NOSSA intencao, nao o fio. "Pedi
+     * calibracao" continua verdade mesmo que ninguem tenha ouvido. Quem quiser
+     * saber se alguem ouviu le magFalhasEnvio().
+     *
+     * Achado por revisao independente. */
+    if(s_tx && !s_tx(msg, sizeof(msg))) s_falhasEnvio++;
 
-    return s_tx(msg, sizeof(msg));
+    return true;
 }
 
 void magSetTransport(magTransporte_t tx)
@@ -43,9 +55,12 @@ void magSetTransport(magTransporte_t tx)
 
 void magReset(void)
 {
-    s_estado  = MAG_OCIOSO;
-    s_faltaMs = 0;
+    s_estado      = MAG_OCIOSO;
+    s_faltaMs     = 0;
+    s_falhasEnvio = 0;
 }
+
+uint32_t magFalhasEnvio(void) { return s_falhasEnvio; }
 
 magEstado_t magEstado(void) { return s_estado; }
 

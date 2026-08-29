@@ -21,6 +21,7 @@
 #include "usbd_cdc_if.h"
 #endif
 #include <app.h>
+#include <mag.h>
 #if MDCAP_DEMO
 /* wd_splashPage: e por ele que main() sabe que o splash acabou de montar
  * as telas -- ver o comentario da semeadura, abaixo. */
@@ -317,15 +318,23 @@ int main(void)
 #endif
 
 #if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
-    /* A porta serial virtual da CN2 -- ANDAIME DO KIT, e por isso vem DEPOIS de
-     * tudo que desenha.
+    /* A porta serial virtual da CN2 -- ANDAIME DO KIT.
+     *
+     * Vem depois do PAINEL (BSP_LCD_DisplayOn e brilho ja rodaram), mas ANTES
+     * do main_app(), que e quem monta as telas. A diferenca importa: se
+     * travasse aqui, a tela ficaria ACESA E PRETA, que e exatamente o sintoma
+     * que custou a semana. O comentario anterior dizia "depois de tudo que
+     * desenha", o que nao e verdade e daria falsa tranquilidade.
+     *
+     * E o marcador ficaria em 6 (BOOT_LVGL), nao em 7: o g_bootStep = BOOT_APP
+     * so e escrito na linha seguinte. Conferido no opcode. O comentario
+     * anterior dizia 7, e quem lesse 6 na placa procuraria no lv_init.
      *
      * Falha em silencio de proposito (ver usbCdcInit): se o USB nao subir, o
      * aparelho continua medindo e desenhando. Apagar a tela por causa de uma
      * porta de bancada seria repetir o erro que o RTC cometia ate 28/08.
      *
-     * Nao ha g_bootStep proprio: se travasse aqui, o marcador ficaria em 7 e a
-     * tela ja estaria desenhada -- distinguivel do resto. */
+     * Os dois erros acima foram achados por revisao independente. */
     usbCdcInit();
 #endif
 
@@ -372,10 +381,33 @@ int main(void)
 
     g_bootStep = BOOT_RODANDO;
 
+    uint32_t magAnterior = HAL_GetTick();
+
     while(1) {
 #if MDCAP_DEMO
         demoPumpSensors();
 #endif
+        /* O RELOGIO DO MAG ANDA AQUI, e nao dentro do sensorsTick.
+         *
+         * Ele estava pendurado no sensorsTick ate 29/08/2026 -- e o sensorsTick
+         * so e chamado pelo demoPumpSensors, que vive sob #if MDCAP_DEMO. No
+         * build DEMO=0, que e o que vai para o PRODUTO, o magTick simplesmente
+         * nao existia: conferido com nm, ausente do binario 2 enquanto o
+         * magAutoCal estava la. A calibracao comecaria e os 40 s nunca
+         * terminariam, e nenhum exame poderia comecar.
+         *
+         * Pendurar relogio de produto dentro de andaime de demonstracao foi o
+         * erro. Aqui e o unico laco que roda nos dois casos.
+         *
+         * Diferenca de tiques e nao valor fixo: o laco gira em ritmo variavel,
+         * conforme o LVGL tenha ou nao o que desenhar. Subtracao sem sinal
+         * atravessa o estouro de 49 dias corretamente. */
+        {
+            uint32_t agora = HAL_GetTick();
+            magTick(agora - magAnterior);
+            magAnterior = agora;
+        }
+
         uint32_t t = perf_start();
         uint32_t idle_ms = lv_timer_handler();
         g_perf.render_us = perf_stop_us(t);

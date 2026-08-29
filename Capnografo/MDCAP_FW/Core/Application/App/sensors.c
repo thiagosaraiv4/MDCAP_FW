@@ -4,7 +4,6 @@
  */
 
 #include "app.h"
-#include "mag.h"
 #include "sensors.h"
 #include "alarms.h"
 #include "gui/calorimeter.h"
@@ -74,10 +73,6 @@ static void apply(const sensorReading_t * r)
 
 void sensorsTick(uint32_t dtMs)
 {
-    /* O relogio do MAG anda no mesmo tique dos sensores: e o unico laco que
-     * ja roda com dt conhecido nos dois alvos. Sem isto a espera de 40 s da
-     * autocalibracao nunca terminaria. */
-    magTick(dtMs);
 
     sensorReading_t r;
 

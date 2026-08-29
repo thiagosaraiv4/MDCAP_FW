@@ -135,19 +135,22 @@ void examFlowCalibrationPassed(void)
 
 bool examFlowStartRecording(void)
 {
-    /* Avisa o MAG que o exame comeca.
-     *
-     * EMITE, NAO BLOQUEIA -- de proposito, e por ora. magIniciaExame() recusa
-     * se a autocalibracao nao terminou, e essa recusa e a regra certa quando
-     * houver um MAG de verdade do outro lado. Mas transformar isso em veto
-     * hoje travaria o aparelho que ja funciona, por causa de um modulo que
-     * ninguem ligou ainda. O retorno e descartado ate a decisao ser tomada
-     * com o analisador na bancada. */
-    (void)magIniciaExame();
-
     /* FINISHED tambem inicia: depois de salvar um exame, o passo natural e
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
+
+    /* Avisa o MAG que o exame comeca -- DEPOIS da guarda acima, e isso importa.
+     *
+     * Ate 29/08/2026 esta chamada era a PRIMEIRA linha da funcao: o comando
+     * saia, a guarda recusava logo abaixo, e o analisador ficava iniciado
+     * enquanto a tela mostrava "falha ao gravar". Pior, o mag ficava em
+     * EM_EXAME sem que ninguem fosse chamar examFlowFinish para tira-lo.
+     *
+     * EMITE, NAO BLOQUEIA: magIniciaExame() recusa se a autocalibracao nao
+     * terminou, e essa recusa e a regra certa quando houver MAG de verdade --
+     * mas virar veto hoje travaria um aparelho que funciona por causa de um
+     * modulo que ninguem ligou. A decisao fica para a bancada. */
+    (void)magIniciaExame();
 
     /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
      *
@@ -222,6 +225,18 @@ bool examFlowMarkerNote(const char * text)
 
 void examFlowAbort(void)
 {
+    /* ABORTAR TAMBEM ENCERRA NO MAG.
+     *
+     * Faltava ate 29/08/2026, e a consequencia era pegajosa: as unicas saidas
+     * de MAG_EM_EXAME sao um ENCERRA bem-sucedido e o magReset, e o magReset
+     * nao e chamado por ninguem no firmware (conferido: o simbolo nem entra no
+     * binario). Abortar deixava o modulo em exame PARA SEMPRE -- e dali o
+     * "Calibrar de novo" era recusado, o exame seguinte era recusado, e nada
+     * disso aparecia, porque os tres retornos sao descartados. So reiniciando.
+     *
+     * Achado por revisao independente. */
+    (void)magEncerraExame();
+
     if(state == EXAM_RECORDING) examStoreAbort();
 
     state = EXAM_IDLE;

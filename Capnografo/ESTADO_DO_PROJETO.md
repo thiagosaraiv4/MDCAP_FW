@@ -4,52 +4,63 @@
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
-## ⏳ ONDE ESTAMOS AGORA — 28/08/2026, madrugada
+## 🎉 A TELA LIGOU — 28/08/2026, 22:40
 
-**Existe hardware, e alguém está gravando nele.** Isto muda o modo de trabalho:
-pela primeira vez há um caminho para saber se as coisas funcionam de verdade, e
-pela primeira vez há alguém do outro lado esperando resposta.
+**O porte está vivo.** O binário `1` (`DEMO=1 LV_NEMA=0`) foi gravado no
+STM32U5G9J-DK2 e **arrancou de primeira**, sem ajuste nenhum na bancada.
+
+A foto mostra a tela de cadastro de paciente com dados digitados — nome, data de
+nascimento, peso, altura, e o botão *Espontâneo* selecionado. Isso prova, de uma
+vez, muito mais do que "a tela acende":
 
 | | |
 |---|---|
-| **O kit** | STM32U5G9J-DK2, na mão do **Ricardo**. Não está aqui |
-| **O que já se provou** | O firmware de teste **dele** roda → placa, boot, jumpers, alimentação e gravação estão **bons** |
-| **O que se provou do nosso** | Grava até o fim. A tela ficava apagada |
-| **Estado** | Cinco defeitos corrigidos em duas noites. ⚠️ **NENHUM AINDA GRAVADO** |
+| **cadeia física** | HSE → PLL3 → LTDC → `PE4` → `PE6` → painel, tudo funcionando |
+| **LVGL** | desenha, com fontes acentuadas corretas (*Espontâneo*, *respiração*, *máscara*) |
+| **toque** | o GT911 responde — alguém navegou até essa tela e digitou nela |
+| **aplicação** | `testFlow` rodando, teclado numérico, seleção de modo |
+| **desenho por software** | este binário não tem NeoChrom nem Chrom-ART |
 
-### 🔴 A pergunta aberta, e é uma só
+> Quem gravou não foi o Ricardo, e sim o pai do Thiago, em casa, seguindo o
+> `COMECE-AQUI.txt` e clicando no `GRAVAR-1-PRIMEIRO.bat`. *"Só fiz isto, e já
+> saiu funcionando."*
 
-**A tela acende?** Tudo o mais está subordinado a isso.
+### O que a foto revela além disso
 
-O pacote de gravação está em `~/OneDrive/Área de Trabalho/Capnografo/u5-amanha/`,
-com o `LEIA.md` que a pessoa na bancada deve seguir. **Grave o `0` primeiro.**
+**`01-01-2000 00:06:24` na barra de estado.** O relógio está **correndo** — seis
+minutos de ligado. Ou seja:
 
-### O binário `0` — e por que ele muda a natureza da pergunta
+* **o LSE PARTE nesta placa.** Toda a preocupação da madrugada — o cristal que
+  nenhum projeto da ST usa no DK2, o RTC degradável, o susto da SRAM6 — não se
+  materializou. O cristal funciona;
+* **o RTC nunca foi acertado.** `sDate.Year = 0` → `tm_year = 100` → ano 2000.
+  É exatamente o terceiro estado que a revisão da camada de aplicação previu
+  (item B3), e significa que **a data dos exames sai errada** até alguém acertar
+  o relógio pela tela de ajustes.
 
-Revisão externa apontou o que faltava: *"a tela não acendeu"* cobre **duas
-cadeias inteiras** que dão o mesmo quadro preto — a física (HSE → PLL3 → LTDC →
-`PE4` → `PE6`) e a de software (`lv_init` → fontes → GPU → aplicação →
-`flush_cb`). **Nenhum binário anterior separava as duas**, porque todos subiam o
-LVGL antes do primeiro pixel.
+### ⚠️ O que NÃO sabemos, e é honesto dizer
 
-`make DIAG=1` para logo depois do `BSP_LCD_SetBrightness` e pinta o
-*framebuffer* na mão: quatro barras que se invertem a cada segundo. A inversão
-não é enfeite — ela exercita o mesmo `Reload(NONE)` → `SetLayerAddress` →
-`Reload(VBR)` do `flush_cb`, então "barras paradas" e "barras alternando" são
-diagnósticos diferentes.
+**Não sabemos qual das seis correções fez a diferença** — nem se foi alguma
+delas. O binário `1` carrega todas juntas, mais os dois aceleradores
+desligados. Pode ter sido o HSE, a semeadura, o toque, o DMA2D, ou uma
+combinação.
 
-O próprio binário prova o isolamento: **18 KB** contra 449 KB, zero símbolos
-`lv_`, sem `main_app`. O compilador prova que a função não retorna e o linker
-descarta todo o resto.
+O experimento que responde parte disso é barato e está pronto: **gravar o
+binário `3`** (com NeoChrom). Se ele também acender, o acelerador nunca foi o
+problema — e aí sabemos que a causa estava na aplicação ou no clock.
 
-> ⚠️ **Cuidado com a palavra "corrigido".** Os seis defeitos são reais e estão
-> corrigidos. Que algum deles fosse *a causa* da tela apagada continua sendo
-> **hipótese** — foram achados lendo código, não medindo placa. A crítica veio
-> de fora e é justa; o `LEIA-PRIMEIRO.txt` do pacote agora diz isso na abertura.
+### O que fica em aberto
 
-> **O que NÃO fazer:** continuar levantando hipóteses sobre o arranque. Duas
-> noites mostraram que hipótese sem medida custa caro — e agora existe medida
-> disponível. **Peça o número antes de teorizar.**
+| | |
+|---|---|
+| 🟢 **binário 3** | o experimento do NeoChrom, agora com linha de base conhecida |
+| 🟡 **acertar o relógio** | pela tela de ajustes; sem isso todo exame nasce em 2000 |
+| 🟡 **bateria** | a revisão achou que `BatteryStats()` lê pilha não inicializada e pinta lixo na barra — conferir na tela |
+| 🟡 **itens 3, 5, 6, 9 e 11** | continuam como estavam; o 11 (nome da fonte, UFL) é o único com risco legal |
+
+---
+
+## Histórico — como estava antes de acender (28/08, madrugada)
 
 ### A ordem de gravação mudou, e o motivo importa
 

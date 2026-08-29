@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **28/08/2026**
+> Última atualização: **29/08/2026**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -57,6 +57,93 @@ problema — e aí sabemos que a causa estava na aplicação ou no clock.
 | 🟡 **acertar o relógio** | pela tela de ajustes; sem isso todo exame nasce em 2000 |
 | 🟡 **bateria** | a revisão achou que `BatteryStats()` lê pilha não inicializada e pinta lixo na barra — conferir na tela |
 | 🟡 **itens 3, 5, 6, 9 e 11** | continuam como estavam; o 11 (nome da fonte, UFL) é o único com risco legal |
+
+---
+
+## 📌 O que existe agora — ferramentas e verificação (29/08/2026)
+
+Esta seção descreve o **estado atual das ferramentas**. Se você é uma sessão
+nova, é daqui que sai o que dá para usar sem reinventar.
+
+### Os quatro binários, e a escada de bissecção
+
+Todos saem do mesmo fonte, com bandeiras diferentes do `make`:
+
+| # | bandeiras | para quê |
+|---|---|---|
+| **0** | `DIAG=1 DEMO=0 LV_NEMA=0` | **LCD puro** — para depois do `BSP_LCD_SetBrightness` e pinta quatro barras que se invertem. Sem LVGL (zero símbolos `lv_`), 18 KB. Separa a cadeia física da de software |
+| **1** | `DEMO=1 LV_NEMA=0` | **o aparelho** — software puro. **É o que funcionou em 28/08** |
+| **2** | `DEMO=0 LV_NEMA=0` | sem dados de demonstração |
+| **3** | `DEMO=1 LV_NEMA=1` | com o NeoChrom |
+
+⚠️ **Nenhum dos quatro tem acelerador além do declarado.** Até 28/08 os binários
+"sem GPU" tinham o **Chrom-ART ligado** — o `#undef LV_USE_DRAW_DMA2D` mora
+dentro do `#if LV_USE_NEMA_GFX`, então com `LV_NEMA=0` ele não rodava. Conferido
+no binário: 10 símbolos `lv_draw_dma2d_*` onde não devia haver nenhum. Corrigido
+com guarda por família (`STM32U5G9xx`), para não desligar o Chrom-ART do H743,
+onde ele é o acelerador legítimo.
+
+### Marcadores legíveis por SWD
+
+| símbolo | o que diz |
+|---|---|
+| `g_bootStep` | até onde o arranque foi (1 clock … 8 rodando, 9 no diagnóstico) |
+| `g_falta` | 0 = não caiu; 1 HardFault, 2 MemManage, 3 BusFault, 4 UsageFault, 5 SecureFault, 6 NMI |
+| `g_gpu2dErro` | quantas vezes a GPU reclamou. **Só existe no binário 3** — o `--gc-sections` o descarta onde não há GPU |
+| `g_diagTrocas` | só no binário 0. **Conta voltas do laço, não trocas** — prova que o SysTick vive, nada mais |
+
+⚠️ **Os endereços mudam a cada compilação, e já mudaram três vezes.** Nunca
+copie de mensagem antiga. Eles saem do `.map`, e o empacotador **aborta** se um
+endereço do texto não existir no ELF, ou vice-versa.
+
+### Os LEDs dizem cinco coisas
+
+| | |
+|---|---|
+| os dois piscando **juntos** | binário 0 rodando, normal |
+| os dois **acesos fixos** | só no 0: parou dentro de um `HAL_Delay` — SysTick morto |
+| só o vermelho piscando | `Error_Handler` |
+| vermelho e verde **alternando** | o firmware **caiu** — leia `g_falta` |
+| verde **fixo**, sozinho | o toque não respondeu; a tela funciona assim mesmo |
+
+O ritmo do pisca sai do `SystemCoreClock`. Com a constante fixa que havia antes,
+uma falha **antes** do clock subir piscava a cada ~11 s — na prática, aceso fixo.
+
+### O pacote de gravação
+
+Um zip só: `MDCAP_U5-COMPLETO.zip`, com projeto + binários + instruções.
+
+* **três formatos por binário**: `.hex` (recomendado, carrega o endereço),
+  `.elf` (idem, e traz símbolos para o depurador) e `.bin` (**sem endereço** —
+  exige digitar `0x08000000`);
+* **quatro `GRAVAR-*.bat`**: duplo clique, acham o `STM32_Programmer_CLI.exe`
+  dentro do CubeIDE sozinhos, imprimem a versão dele e traduzem o resultado.
+  Gerador versionado em `MDCAP_U5/Docs/gera-bats-de-gravacao.py`;
+* **`COMECE-AQUI.txt`** (uma página, para quem não é da área) e
+  **`LEIA-PRIMEIRO.txt`** (o completo). **Uma fonte só** — o `LEIA.md` da pasta
+  virou ponteiro depois de divergir do `.txt` em três pontos ao mesmo tempo.
+
+> **Não precisa compilar para gravar.** Foi o que travou em 28/08. O gravador
+> vem dentro do CubeIDE (`STM32CubeProgrammer v2.23.0`), em
+> `plugins/...cubeprogrammer.win32_*/tools/bin/`.
+
+### O `.ioc` de referência — `MDCAP_U5/Docs/ioc-referencia/`
+
+Existe porque perguntaram três vezes se os pinos estavam certos.
+
+* **34 pinos**, com o mapeamento tirado de `db/mcu/STM32U5G9ZJTxQ.xml`, a base do
+  próprio CubeMX — não escrito à mão;
+* **validado executando**: o CubeMX foi rodado em modo linha de comando, carregou
+  o arquivo e exportou o pinout (`OK`). O CSV com as posições no LQFP144 está na
+  pasta, e o `MAPA-DE-PINOS.md` é gerado dele;
+* confirmou por fonte independente que `PD0` = `LTDC_B4` e `PD1` = `LTDC_B5`;
+* ⚠️ **fica em subpasta de propósito** — o CubeMX gera na pasta do próprio
+  `.ioc`, então um "Generate Code" cria um projeto descartável ali e **não**
+  encosta em `Core/Src/main.c`.
+
+> **Os projetos da própria ST para o DK2 também não têm o LCD no `.ioc`.** Todos
+> declaram `board=custom` e nenhum configura o LTDC. Nesta placa o painel é
+> território do BSP.
 
 ---
 
@@ -208,6 +295,57 @@ estão fechados. O relatório está em `RELATORIO_SW_FW.md`.
 > **por onde o dado sai**. As três dimensionam a memória externa; ver 5-bis.
 
 ### As armadilhas que já pegaram mais de uma vez
+
+> **Cinco novas entraram em 28-29/08/2026**, quando o firmware finalmente rodou
+> em hardware. Estão numeradas de A a E, antes das antigas, porque são as mais
+> recentes e nenhuma delas apareceria em revisão de leitura.
+
+**A. `#undef` dentro de outro `#if` — a bandeira que não desliga o que promete.**
+O `#undef LV_USE_DRAW_DMA2D` mora dentro do `#if LV_USE_NEMA_GFX`. Com
+`LV_NEMA=0` aquele bloco não roda, e o **DMA2D ficava ligado** justamente nos
+binários chamados "sem GPU" e "software puro". O comentário noventa linhas acima
+dizia "DESLIGADO desde 26/08"; o código dizia o contrário.
+
+*A forma geral:* **bandeira de compilação se confere no BINÁRIO, não no fonte.**
+`arm-none-eabi-nm` e conte símbolos. Aqui foram 10 `lv_draw_dma2d_*` onde não
+devia haver nenhum — e o binário "com GPU" era o único sem eles.
+
+**B. Campo novo em struct compartilhada → o stub do simulador tem de seguir.**
+`app.cpp` e `app.h` são compilados pelos dois alvos; `powerManager.cpp` **só pelo
+firmware**. Ao acrescentar `batt.valido`, sem pôr `valido = true` no
+`sim_stubs.cpp` o simulador cairia no ramo "sem medidor" e mostraria `--%` para
+sempre. *Toda vez que um campo nasce de um lado, procure o stub do outro.*
+
+**C. `.bat`, script de shell e afins se testam EXECUTANDO.** Os `GRAVAR-*.bat`
+tiveram dois defeitos — um circunflexo a mais em `2^^>nul` e parênteses dentro do
+bloco `if/else`, que o `cmd` rejeita. **Nenhum dos dois apareceria em revisão de
+leitura**, e os dois quebravam o arquivo inteiro. Rodar custou trinta segundos.
+
+**D. Duas cópias do mesmo documento divergem — sempre.** O `LEIA.md` da pasta de
+entrega e o `LEIA-PRIMEIRO.txt` do zip diziam a mesma coisa. Numa única passada
+de conferência apareceram **três divergências**: qual binário gravar primeiro,
+quanto esperar, e a tabela de LEDs. Nenhuma das duas estava obviamente errada.
+O `LEIA.md` virou ponteiro. *Fonte única, ou nenhuma.*
+
+**E. `git add -A` traz o que a IDE deixou para trás.** Dois arquivos `.launch` do
+Eclipse entraram em dois commits sem ninguém notar. Além de serem da máquina de
+quem abriu a IDE, ambos tinham `fPerformBuild=true` — mandavam **compilar antes
+de gravar**, exatamente o que estávamos tentando evitar. *Olhe o `git status`
+antes do `add`, e ponha no `.gitignore` o que a ferramenta gera.*
+
+**F. Buffer não inicializado + retorno descartado = a tela mostra a pilha.**
+`BQ27441::readWord` declarava `uint8_t data[2];`, ignorava o retorno do I²C e
+devolvia o vetor. Sem o medidor no barramento a HAL retorna `HAL_BUSY` **sem
+tocar no vetor** — e resto de pilha ia para a barra de estado uma vez por
+segundo. Eram **quatro** funções no mesmo arquivo com o padrão, enquanto a
+vizinha `readControlWord` sempre fez certo.
+
+*E o corolário:* **corrigir a leitura sozinho deixaria pior.** Tudo zerado, a
+barra passaria a anunciar "0% com bateria crítica" — emergência inventada num
+aparelho sem bateria. Precisou de um critério físico (tensão 0 mV = medidor
+mudo, porque bateria vazia ainda dá ~3000 mV) para separar *sem medida* de
+*medida ruim*.
+
 
 **0. Caso que FABRICA o efeito em vez de criar a causa.** Pegou três vezes em
 19/08/2026, e a terceira só apareceu como **instabilidade**, não como falha.

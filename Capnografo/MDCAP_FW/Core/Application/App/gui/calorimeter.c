@@ -613,7 +613,27 @@ static void noteApplyTexts(void)
 static void buildNotePanel(void)
 {
     wd_note = lv_obj_create(wd_calorimeterPage);
-    lv_obj_set_size(wd_note, 720, 176);
+    /* 184 e nao 176, e o preenchimento 10 e nao 14 — as duas medidas foram
+     * CORRIGIDAS em 29/08/2026 depois de uso real na placa: "os botoes Sem
+     * nota e Anotar estao invadindo um pouco o espaco da escrita".
+     *
+     * Estava invadindo por DOIS PIXELS, e a conta explica o "um pouco":
+     *
+     *   util = 176 - 2*14 (pad) - 2*2 (borda) = 144
+     *   o campo ocupa    50..98
+     *   os botoes, alinhados ao rodape, 144-48 = 96..144
+     *
+     * O campo e os botoes foram posicionados um por cima e outro por baixo,
+     * sem ninguem conferir se as duas contas se encontravam. Com 184/10 a
+     * util vira 160, os botoes caem em 112..160 e sobram 14 px de folga.
+     *
+     * O mesmo erro tinha um irmao na horizontal: a util era 688 e o campo tem
+     * 690 — dois pixels para fora, do outro lado. Com pad 10 a util vira 696.
+     *
+     * ⚠ O TETO CONTINUA SENDO O TECLADO. O painel comeca por volta de y=52 e o
+     * teclado em 480-232=248: com 184 ele termina em 236, doze pixels acima.
+     * Nao cresca mais sem mexer no teclado junto. */
+    lv_obj_set_size(wd_note, 720, 184);
     /* Encostado abaixo da barra de status, e nao centralizado: com o teclado
      * ocupando 232 px embaixo, o centro da tela ficaria atras dele.
      *
@@ -628,7 +648,7 @@ static void buildNotePanel(void)
     lv_obj_set_style_border_color(wd_note, COL_OK, 0);
     lv_obj_set_style_border_width(wd_note, 2, 0);
     lv_obj_set_style_radius(wd_note, 8, 0);
-    lv_obj_set_style_pad_all(wd_note, 14, 0);
+    lv_obj_set_style_pad_all(wd_note, 10, 0);   /* ver a conta no set_size */
     lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
 
     lb_noteTitle = lv_label_create(wd_note);
@@ -687,6 +707,22 @@ static void buildNotePanel(void)
     lv_obj_set_style_border_width(kb_note, 1, LV_PART_ITEMS);
     lv_keyboard_set_textarea(kb_note, NULL);
     lv_obj_add_flag(kb_note, LV_OBJ_FLAG_HIDDEN);
+
+    /* O ✓ DO TECLADO PRECISA DE DONO.
+     *
+     * Reportado em uso real na placa, em 29/08/2026: "ao adicionar o nome dado
+     * a Nota do evento, o botao check nao funciona". Nao funcionava mesmo — o
+     * kb_note nao tinha manipulador de evento NENHUM.
+     *
+     * O teclado do LVGL trata o ✓ mandando LV_EVENT_READY para si mesmo, e o
+     * ✗ mandando LV_EVENT_CANCEL. Sem ninguem escutando, apertar ✓ nao fazia
+     * nada e o operador ficava com a nota digitada e sem jeito de guardar,
+     * exceto achando o botao "Anotar" atras do teclado.
+     *
+     * A tela de cadastro sempre ligou esses dois eventos; esta ficou de fora.
+     * ✓ salva, que e o que qualquer um espera dele. */
+    lv_obj_add_event_cb(kb_note, noteSaveEvent, LV_EVENT_READY,  NULL);
+    lv_obj_add_event_cb(kb_note, noteSkipEvent, LV_EVENT_CANCEL, NULL);
 
     noteApplyTexts();
 }

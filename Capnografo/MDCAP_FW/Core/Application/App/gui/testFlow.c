@@ -105,6 +105,10 @@ static lv_obj_t * lb_fHeight;
 static lv_obj_t * lb_fSex;
 static lv_obj_t * lb_continue;
 static lv_obj_t * bt_calBack;
+/* "Calibrar de novo" — declarado aqui, e nao junto do bt_start la embaixo,
+ * porque testFlowTranslateWidgets() escreve o rotulo dele e roda antes. */
+static lv_obj_t * bt_calRedo;
+static lv_obj_t * lb_calRedo;
 /* Sobe para junto dos demais: testFlowTranslateWidgets() fica antes da secao
  * da calibracao e precisa alcanca-lo. */
 static lv_obj_t * bt_start;
@@ -721,6 +725,7 @@ void testFlowTranslateWidgets(void)
     lv_label_set_text(lv_obj_get_child(bt_continue, 0),  TXT(STR_CONTINUE));
     lv_label_set_text(lv_obj_get_child(bt_calBack, 0),   TXT(STR_BACK));
     lv_label_set_text(lv_obj_get_child(bt_start, 0),     TXT(STR_START_TEST));
+    lv_label_set_text(lb_calRedo,                       TXT(STR_CAL_REDO));
     lv_label_set_text(lv_obj_get_child(bt_search, 0),    TXT(STR_SEARCH_PATIENT));
 
     /* O dropdown de sexo se reescreve por inteiro: as tres opcoes sao uma
@@ -874,6 +879,41 @@ static void calRunTick(lv_timer_t * t)
     calStep++;
 }
 
+/**
+ * Recomeca a calibracao do zero.
+ *
+ * Extraido do loadCalibrationScreen em 29/08/2026, quando a tela ganhou o botao
+ * "Calibrar de novo" — antes so havia um jeito de recalibrar, que era sair da
+ * tela e voltar, e ninguem descobre isso sozinho.
+ *
+ * calOutcomeRecorded volta a false de proposito: sem isso a nova corrida nao
+ * carimbaria o desfecho, e o registro de calibracao continuaria mostrando a
+ * hora da anterior.
+ */
+static void calRestart(void)
+{
+    for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
+    calStep = 0;
+    calOutcomeRecorded = false;
+    lv_timer_reset(calRunTimer);
+    lv_timer_resume(calRunTimer);
+}
+
+/**
+ * Pedido por quem usou o aparelho: "adicionar a possibilidade de calibrar
+ * novamente apos a primeira calibracao" (29/08/2026).
+ *
+ * Faz sentido clinico: o operador pode ter corrigido uma conexao, trocado a
+ * linha de amostragem ou simplesmente querer confirmar antes de comecar um
+ * exame que dura uma hora.
+ */
+static void calRedoEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    calRestart();
+    refreshCalibration();
+}
+
 static void calBackEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -931,6 +971,12 @@ static void refreshCalibration(void)
      * instrucao, o que a linha de status ja diz de forma acionavel. */
     if(ready || fail > 0) lv_obj_add_flag(lb_calNote, LV_OBJ_FLAG_HIDDEN);
     else                  lv_obj_remove_flag(lb_calNote, LV_OBJ_FLAG_HIDDEN);
+
+    /* "Calibrar de novo" so existe depois que a corrida TERMINOU, aprovada ou
+     * reprovada. Durante o andamento ele nao teria o que reiniciar, e um botao
+     * que aparece e some no meio de uma sequencia automatica vira ruido. */
+    if(ready || fail > 0) lv_obj_remove_flag(bt_calRedo, LV_OBJ_FLAG_HIDDEN);
+    else                  lv_obj_add_flag(bt_calRedo, LV_OBJ_FLAG_HIDDEN);
 
     if(fail > 0) {
         lv_label_set_text(lb_overall, TXT(STR_CAL_FAILED));
@@ -1033,6 +1079,15 @@ void calibrationInit(void)
     calRunTimer = lv_timer_create(calRunTick, 900, NULL);
     lv_timer_pause(calRunTimer);
 
+    /* Entre "Voltar" (24..184) e "Iniciar teste" (556..776), com folga dos dois.
+     * Secundario de proposito: recalibrar e uma acao de correcao, nao o
+     * caminho normal — o botao primario da tela continua sendo o que segue. */
+    bt_calRedo = makeButton(wd_calibrationPage, "", false, 200,
+                            LV_ALIGN_BOTTOM_LEFT, 200, -24);
+    lb_calRedo = lv_obj_get_child(bt_calRedo, 0);
+    lv_obj_add_event_cb(bt_calRedo, calRedoEvent, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_flag(bt_calRedo, LV_OBJ_FLAG_HIDDEN);
+
     bt_start = makeButton(wd_calibrationPage, "", true,
                           220, LV_ALIGN_BOTTOM_RIGHT, -24, -24);
     lb_start = lv_obj_get_child(bt_start, 0);
@@ -1106,11 +1161,7 @@ void loadCalibrationScreen(void)
 {
     /* Recomeca do zero a cada entrada: reaproveitar o resultado anterior
      * deixaria passar um teste com sensor que ja nao esta conectado. */
-    for(uint8_t i = 0; i < SENSOR_COUNT; i++) sensorRow[i].status = CAL_PENDING;
-    calStep = 0;
-    calOutcomeRecorded = false;
-    lv_timer_reset(calRunTimer);
-    lv_timer_resume(calRunTimer);
+    calRestart();
 
     guiShowPage(wd_calibrationPage);
     refreshCalibration();

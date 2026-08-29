@@ -139,6 +139,8 @@ static const strLang_t str[STR_COUNT] = {
     [STR_CAL_FAIL]    = {"Falha", "Failed", "Fallo"},
     [STR_CAL_IN_PROGRESS] = {"Calibração em andamento", "Calibration in progress",
                              "Calibración en curso"},
+    [STR_CAL_REDO]   = {"Calibrar de novo", "Calibrate again",
+                        "Calibrar de nuevo"},
     [STR_CAL_PASSED] = {"Calibração aprovada", "Calibration passed",
                         "Calibración aprobada"},
     [STR_CAL_FAILED] = {"Calibração reprovada - verifique as conexões",

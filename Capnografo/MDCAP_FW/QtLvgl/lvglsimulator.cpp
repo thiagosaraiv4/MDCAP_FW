@@ -1701,6 +1701,7 @@ static void runNavTest()
     navCheck("o campo abre vazio, nao com a nota anterior",
              QString::fromUtf8(lv_textarea_get_text(calorimeterNoteTextarea())).isEmpty());
 
+
     /* NOTA ANTES da amostra: o texto fica pendente e so se prende quando a
      * amostra marcada e gravada. */
     lv_textarea_set_text(calorimeterNoteTextarea(), "extubacao; paciente agitado");
@@ -1727,6 +1728,36 @@ static void runNavTest()
     examFlowTick(10000);
     navCheck("terceiro marcador, sem nota", examFlowMarkerCount() == 3);
     navCheck("marcador sem nota nao inventa registro", examStoreNoteCount() == 2);
+
+    /* O painel precisa estar aberto para o caso abaixo; o marcador acima ja
+     * existe, entao aqui so se reabre a nota dele. */
+    lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
+
+    /* --- O ✓ DO TECLADO TEM DE SALVAR ---
+     *
+     * Reportado em uso real na placa, em 29/08/2026: "ao adicionar o nome dado
+     * a Nota do evento, o botao check nao funciona". Nao funcionava mesmo — o
+     * teclado da nota nao tinha manipulador de evento NENHUM, entao o ✓
+     * mandava LV_EVENT_READY para o vazio.
+     *
+     * Os casos acima nao pegavam porque chamam examFlowMarkerNote() DIRETO,
+     * pulando a interface: testam a regra, nao o caminho do dedo. Este entra
+     * pelo teclado, que e por onde o operador entra. */
+    lv_textarea_set_text(calorimeterNoteTextarea(), "confirmado pelo teclado");
+    {
+        uint16_t antes = examStoreNoteCount();
+        lv_obj_send_event(calorimeterNoteKeyboard(), LV_EVENT_READY, NULL);
+        /* O tique e obrigatorio: o marcador recem-criado ainda esta PENDENTE, e
+         * a nota so entra no arquivo quando a amostra marcada e gravada — e o
+         * mesmo caminho que o caso "antes da amostra a nota ainda nao esta no
+         * arquivo" documenta acima. Sem o tique, este caso reprovaria com a
+         * correcao presente, culpando o codigo certo. */
+        examFlowTick(10000);
+        navCheck("o check do teclado salva a nota",
+                 examStoreNoteCount() == antes + 1);
+    }
+    navCheck("e fecha o painel depois de salvar",
+             lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
 
     {
         uint32_t id = examFlowFinish();

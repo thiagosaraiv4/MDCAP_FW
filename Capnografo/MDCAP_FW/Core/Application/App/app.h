@@ -348,6 +348,18 @@ typedef struct
         int power;               /**< Read average power draw (mW). */
         int health;              /**< Read state-of-health (%). */
         bool Charging;           /**< Charging status flag. */
+        /**
+         * O medidor respondeu?
+         *
+         * Falso quando nao ha BQ27441 no barramento -- que e o caso do kit de
+         * avaliacao. Existe porque, sem ele, "0%" seria indistinguivel de
+         * bateria descarregada: o aparelho anunciaria emergencia onde nao ha
+         * nem bateria. Com ele, a barra mostra "--%" e esconde o icone.
+         *
+         * Criterio: tensao igual a zero. Bateria descarregada de verdade
+         * ainda reporta uns 3000 mV; 0 mV e o medidor mudo.
+         */
+        bool valido;
     } batt;
 
     bool powerOn;

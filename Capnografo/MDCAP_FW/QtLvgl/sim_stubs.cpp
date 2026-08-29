@@ -152,4 +152,13 @@ void BatteryStats()
     mdcap.batt.capacity     = 1672;
     mdcap.batt.power        = -975;
     mdcap.batt.health       = 98;
+
+    /* O simulador TEM medidor de bateria, por definicao: os numeros acima sao
+     * a cenografia. Sem esta linha o app.cpp -- que e compartilhado -- cairia
+     * no ramo "sem medidor" e o simulador mostraria "--%" para sempre.
+     *
+     * Este stub existe justamente porque o powerManager.cpp real NAO e
+     * compilado aqui; entao todo campo novo daquele lado precisa aparecer
+     * deste. Acrescentado em 29/08/2026 junto com batt.valido. */
+    mdcap.batt.valido       = true;
 }

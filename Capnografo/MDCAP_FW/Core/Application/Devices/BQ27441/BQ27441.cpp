@@ -527,8 +527,16 @@ bool BQ27441::softReset(void)
 // Read a 16-bit command word from the BQ27441-G1A
 uint16_t BQ27441::readWord(uint16_t subAddress)
 {
-	uint8_t data[2];
-	i2cReadBytes(subAddress, data, 2);
+	/* INICIALIZADO, e o retorno CONFERIDO. Ate 29/08/2026 este vetor era
+	 * declarado sem valor e o retorno de i2cReadBytes era descartado -- entao,
+	 * com o medidor ausente ou mudo, a funcao devolvia RESTO DE PILHA.
+	 *
+	 * Nao era teorico: no kit de avaliacao nao ha BQ27441 nem hi2c4
+	 * inicializado, a HAL devolve HAL_BUSY sem tocar no vetor, e a barra de
+	 * estado passava a mostrar corrente e carga inventadas -- uma vez por
+	 * segundo. O readControlWord, trinta linhas abaixo, sempre fez certo. */
+	uint8_t data[2] = {0, 0};
+	if(i2cReadBytes(subAddress, data, 2) == 0) return 0;
 	return ((uint16_t) data[1] << 8) | data[0];
 }
 
@@ -589,17 +597,17 @@ bool BQ27441::blockDataOffset(uint8_t offset)
 // Read the current checksum using BlockDataCheckSum()
 uint8_t BQ27441::blockDataChecksum(void)
 {
-	uint8_t csum;
-	i2cReadBytes(BQ27441_EXTENDED_CHECKSUM, &csum, 1);
+	uint8_t csum = 0;
+	if(i2cReadBytes(BQ27441_EXTENDED_CHECKSUM, &csum, 1) == 0) return 0;
 	return csum;
 }
 
 // Use BlockData() to read a byte from the loaded extended data
 uint8_t BQ27441::readBlockData(uint8_t offset)
 {
-	uint8_t ret;
+	uint8_t ret = 0;
 	uint8_t address = offset + BQ27441_EXTENDED_BLOCKDATA;
-	i2cReadBytes(address, &ret, 1);
+	if(i2cReadBytes(address, &ret, 1) == 0) return 0;
 	return ret;
 }
 
@@ -614,8 +622,9 @@ bool BQ27441::writeBlockData(uint8_t offset, uint8_t data)
 // checksum based on the values.
 uint8_t BQ27441::computeBlockChecksum(void)
 {
-	uint8_t data[32];
-	i2cReadBytes(BQ27441_EXTENDED_BLOCKDATA, data, 32);
+	/* 32 bytes de pilha, pelo mesmo motivo do readWord. */
+	uint8_t data[32] = {0};
+	if(i2cReadBytes(BQ27441_EXTENDED_BLOCKDATA, data, 32) == 0) return 0;
 
 	uint8_t csum = 0;
 	for (int i=0; i<32; i++)

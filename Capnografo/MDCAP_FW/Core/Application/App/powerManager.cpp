@@ -24,9 +24,31 @@ void BatteryStats()
 {
 
 
+	/* A TENSAO PRIMEIRO, e ela decide se o resto vale.
+	 *
+	 * Bateria descarregada de verdade ainda reporta uns 3000 mV -- abaixo
+	 * disso o aparelho ja teria desligado. Zero volt nao e bateria vazia: e
+	 * medidor que nao respondeu. No kit de avaliacao nao ha BQ27441 nenhum, e
+	 * o hi2c4 nem chega a ser inicializado.
+	 *
+	 * Sem esta guarda, os sete valores abaixo iam para a barra de estado como
+	 * se fossem medidas. */
+	mdcap.batt.volts = batteryGauge.voltage();
+	mdcap.batt.valido = (mdcap.batt.volts != 0);
+
+	if(!mdcap.batt.valido)
+	{
+		mdcap.batt.soc = 0;
+		mdcap.batt.current = 0;
+		mdcap.batt.fullCapacity = 0;
+		mdcap.batt.capacity = 0;
+		mdcap.batt.power = 0;
+		mdcap.batt.health = 0;
+		return;
+	}
+
 	// Read battery stats from the BQ27441-G1A
 	mdcap.batt.soc = batteryGauge.soc();  // Read state-of-charge (%)
-	mdcap.batt.volts = batteryGauge.voltage(); // Read battery voltage (mV)
 	mdcap.batt.current = batteryGauge.current(AVG); // Read average current (mA)
 	mdcap.batt.fullCapacity = batteryGauge.capacity(FULL); // Read full capacity (mAh)
 	mdcap.batt.capacity = batteryGauge.capacity(REMAIN); // Read remaining capacity (mAh)

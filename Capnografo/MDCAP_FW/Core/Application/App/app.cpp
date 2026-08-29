@@ -188,24 +188,46 @@ void appTask(lv_timer_t * timer)
 
     BatteryStats();
 
-    if(mdcap.batt.current > 0)
+    /* SEM MEDIDOR, NAO SE INVENTA NUMERO.
+     *
+     * No kit de avaliacao nao ha BQ27441. Ate 29/08/2026 a barra mostrava o
+     * icone de CARREGANDO com "--%" ao lado -- porque `current` vinha de
+     * memoria nao inicializada e calhava de ser positivo, e a porcentagem so
+     * era escrita no ramo de baixo. Depois de corrigir a leitura, tudo viraria
+     * zero e a barra passaria a anunciar "0%" com icone de bateria critica:
+     * emergencia inventada num aparelho que nem bateria tem.
+     *
+     * Entao: sem medidor, "--%" e o icone escondido. Nao ha icone de "sem
+     * bateria" na fonte, e esconder diz a verdade melhor do que qualquer um
+     * dos cinco que existem. */
+    if(!mdcap.batt.valido)
     {
-        lv_label_set_text(ic_battery, ICON_BAT_CHARGE);
+        lv_label_set_text(lb_battPct, "--%");
+        lv_obj_add_flag(ic_battery, LV_OBJ_FLAG_HIDDEN);
     }
     else
     {
+        lv_obj_clear_flag(ic_battery, LV_OBJ_FLAG_HIDDEN);
+
         /* Porcentagem ao lado do icone: quatro niveis de bateria nao dizem se
          * ha quinze minutos ou duas horas de exame pela frente, e exame de
-         * calorimetria dura de trinta minutos a uma hora. */
+         * calorimetria dura de trinta minutos a uma hora.
+         *
+         * Fora do if de carregamento de proposito: antes ela so era atualizada
+         * quando NAO estava carregando, entao durante a carga o numero
+         * congelava no ultimo valor -- ou no "--%" do arranque, que foi o que
+         * apareceu na primeira gravacao. */
         lv_label_set_text_fmt(lb_battPct, "%u%%", (unsigned)mdcap.batt.soc);
 
-        if(mdcap.batt.soc >= 80)
+        if(mdcap.batt.current > 0)
+            lv_label_set_text(ic_battery, ICON_BAT_CHARGE);
+        else if(mdcap.batt.soc >= 80)
             lv_label_set_text(ic_battery, ICON_BAT4);
         else if(mdcap.batt.soc < 20)
             lv_label_set_text(ic_battery, ICON_BAT1);
         else if(mdcap.batt.soc < 50)
             lv_label_set_text(ic_battery, ICON_BAT2);
-        else if(mdcap.batt.soc < 80)
+        else
             lv_label_set_text(ic_battery, ICON_BAT3);
     }
 }

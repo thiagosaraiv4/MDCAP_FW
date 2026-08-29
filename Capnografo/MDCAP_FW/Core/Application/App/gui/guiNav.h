@@ -70,6 +70,15 @@ void guiSlideIn(lv_obj_t * obj, int32_t dist);
 /** Desce o widget `dist` px e o esconde ao terminar. */
 void guiSlideOut(lv_obj_t * obj, int32_t dist);
 
+/**
+ * Cancela um deslize de saida em curso, sem mexer no HIDDEN.
+ *
+ * Para quando o widget recebe um novo motivo de existir no meio do fecho — o
+ * caso real e o teclado do cadastro, que sumia ao trocar de campo. Ver o
+ * comentario no guiNav.c.
+ */
+void guiSlideAbortOut(lv_obj_t * obj);
+
 void guiEnter(guiLoader_t self);
 
 /** Como guiEnter, mas zera a pilha: esta tela e a raiz da navegacao. */

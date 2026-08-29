@@ -40,6 +40,38 @@ static void slideOutDone(lv_anim_t * a)
     lv_obj_set_style_translate_y(o, 0, 0);
 }
 
+/**
+ * Cancela um deslize de SAIDA em curso, deixando o widget onde estava.
+ *
+ * Existe por causa de um defeito achado em uso real, em 29/08/2026: pular de um
+ * campo para outro no cadastro fazia o TECLADO SUMIR no meio da digitacao.
+ *
+ * A sequencia era esta, e nenhuma das duas partes estava errada sozinha:
+ *
+ *   1. DEFOCUSED no campo antigo  -> guiSlideOut comeca a animacao. O HIDDEN
+ *      ainda NAO foi posto: quem o poe e o slideOutDone, no fim do deslize.
+ *   2. FOCUSED no campo novo      -> o teste `has_flag(HIDDEN)` da FALSO,
+ *      entao o guiSlideIn nao e chamado.
+ *   3. a animacao termina         -> slideOutDone poe HIDDEN e o teclado some,
+ *      com o campo novo em foco e o operador digitando.
+ *
+ * Era por isso que apertar "check" antes de trocar de campo contornava: o
+ * READY fechava o teclado ate o fim, e ai o HIDDEN ja estava posto quando o
+ * proximo campo pedia o teclado de volta.
+ *
+ * Nao anima de volta, e de proposito: o dedo ja esta no campo novo, e devolver
+ * o teclado em 200 ms faria o operador esperar por um movimento que nao diz
+ * nada — ele nunca chegou a sair.
+ *
+ * NAO mexe no HIDDEN. Cancelar a animacao impede o slideOutDone de rodar, que
+ * e justamente o que se quer.
+ */
+void guiSlideAbortOut(lv_obj_t * obj)
+{
+    lv_anim_delete(obj, slideExec);
+    lv_obj_set_style_translate_y(obj, 0, 0);
+}
+
 void guiSlideIn(lv_obj_t * obj, int32_t dist)
 {
     /* Cancela um deslize em curso antes de comecar outro: trocar de campo com

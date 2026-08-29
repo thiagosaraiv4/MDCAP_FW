@@ -2849,6 +2849,41 @@ static void runNavTest()
         navCheck("escondido, o deslocamento volta a zero",
                  lv_obj_get_style_translate_y(teclado, LV_PART_MAIN) == 0);
 
+        /* --- TROCAR DE CAMPO NAO PODE FECHAR O TECLADO ---
+         *
+         * Defeito achado em USO REAL na placa, em 29/08/2026: o teclado sumia
+         * no meio da digitacao ao pular de um campo para outro, e so nao sumia
+         * se o operador apertasse "check" a cada campo.
+         *
+         * Os casos acima nao pegavam porque testam foco e desfoco ISOLADOS. O
+         * defeito so aparece na SEQUENCIA que o LVGL usa de verdade — desfoca o
+         * antigo, depois foca o novo:
+         *
+         *   DEFOCUSED  -> guiSlideOut comeca a animacao; o HIDDEN ainda nao
+         *                 foi posto, quem o poe e o fim do deslize
+         *   FOCUSED    -> `if(has_flag(HIDDEN))` da FALSO, e ninguem chamava
+         *                 o guiSlideIn
+         *   fim da anim-> o teclado some, com o campo novo em foco
+         *
+         * Por isso o settleAnims() depois da troca e a parte que importa: sem
+         * ele o caso passaria mesmo com o defeito. */
+        lv_obj_send_event(nasc, LV_EVENT_FOCUSED, NULL);
+        settleAnims();
+        navCheck("antes de trocar de campo o teclado esta aberto",
+                 !lv_obj_has_flag(teclado, LV_OBJ_FLAG_HIDDEN));
+
+        lv_obj_send_event(nasc, LV_EVENT_DEFOCUSED, NULL);
+        lv_obj_send_event(patientWeightField(), LV_EVENT_FOCUSED, NULL);
+        settleAnims();
+        navCheck("trocar de campo NAO fecha o teclado",
+                 !lv_obj_has_flag(teclado, LV_OBJ_FLAG_HIDDEN));
+        navCheck("e ele fica assentado, nao a meio caminho",
+                 lv_obj_get_style_translate_y(teclado, LV_PART_MAIN) == 0);
+
+        /* Fecha para nao deixar estado para o proximo caso. */
+        lv_obj_send_event(patientWeightField(), LV_EVENT_DEFOCUSED, NULL);
+        settleAnims();
+
         /* Sair COM o teclado aberto e voltar. Nunca pode reabrir o cadastro
          * pelo meio, nem com o teclado ainda por cima — enquanto ele estiver
          * la, "Continuar", "Buscar paciente" e o seletor de sexo ficam sob

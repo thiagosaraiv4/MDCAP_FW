@@ -238,8 +238,21 @@ static void kbEvent(lv_event_t * e)
         lv_keyboard_set_mode(kb, mode);
         /* Desliza SO quando estava escondido. Pular de Peso para Altura com o
          * teclado ja em cima o faria descer e subir de novo a cada campo — o
-         * movimento deixaria de dizer "chegou algo" e viraria tique. */
+         * movimento deixaria de dizer "chegou algo" e viraria tique.
+         *
+         * ⚠ E HA UM TERCEIRO CASO, que faltava e sumia com o teclado.
+         *
+         * Trocar de campo dispara DEFOCUSED no antigo antes de FOCUSED no
+         * novo, e o DEFOCUSED ja comecou um guiSlideOut. Nesse instante o
+         * teclado NAO esta escondido — o HIDDEN so e posto quando a animacao
+         * termina —, entao o `if` acima dava falso, ninguem chamava o
+         * guiSlideIn, e o deslize seguia ate esconder o teclado COM O CAMPO
+         * NOVO EM FOCO. Era isso que fazia o teclado sumir no meio da
+         * digitacao, e por isso apertar "check" antes contornava.
+         *
+         * Achado em uso real na placa, em 29/08/2026. */
         if(lv_obj_has_flag(kb, LV_OBJ_FLAG_HIDDEN)) guiSlideIn(kb, KB_H);
+        else                                        guiSlideAbortOut(kb);
         lv_obj_move_foreground(kb);
 
         /* SOBE a tela o tanto que falta para o campo escapar do teclado.

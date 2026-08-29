@@ -60,6 +60,41 @@ problema — e aí sabemos que a causa estava na aplicação ou no clock.
 
 ---
 
+## ⏸️ Decidido e ADIADO: o projeto vai se chamar HM_BL
+
+Em 28/08/2026 veio a instrução: *"não chama mais de MDCAP, é HM_BL este
+projeto"*. **A decisão está tomada; a execução foi adiada de propósito.**
+
+**Por que não foi feito na hora:** a tela tinha acendido pela primeira vez
+naquela mesma noite. Renomear no dia seguinte confundiria a causa de qualquer
+problema no teste do binário 3 — não se saberia se foi a GPU ou o rename. Trocar
+uma coisa que funciona por uma que talvez funcione, no dia seguinte ao primeiro
+sucesso, é mau negócio.
+
+**O tamanho, medido em 29/08** — não é um `find/replace`:
+
+| | |
+|---|---|
+| pastas | 2 (`MDCAP_FW`, `MDCAP_U5`) |
+| arquivos com MDCAP no nome | 8, incluindo `.ioc` e o `.PrjPCB` do Altium |
+| fontes que citam | 46 |
+| documentos | 10 |
+| **usos da global `mdcap.`** | **439** |
+| macros | 10 famílias: `MDCAP_DEMO`, `MDCAP_BOARD_DK2`, `MDCAP_DIAG_LCD`, `MDCAP_NAVTEST`, `MDCAP_EXAMS`, `MDCAP_SHOTS`, `MDCAP_PERF`, `MDCAP_LANG`, `MDCAP_NO_NEMA`, `MDCAP_U5` |
+| repositório | `github.com/thiagosaraiv4/MDCAP_FW.git` |
+
+**O plano, em duas etapas separadas de propósito:**
+
+1. **O que é visível de fora** — repositório, pastas, nome nos documentos e no
+   pacote de gravação. É isto que atende ao pedido.
+2. **O que é interno** — as macros e a global `mdcap`. Não muda nada para
+   ninguém de fora, e é onde mora o risco de compilação.
+
+**Antes de começar:** confirmar o que **HM_BL** significa. Isso decide se o nome
+entra também nos textos de tela e no relatório, ou apenas nos arquivos.
+
+---
+
 ## 📌 O que existe agora — ferramentas e verificação (29/08/2026)
 
 Esta seção descreve o **estado atual das ferramentas**. Se você é uma sessão

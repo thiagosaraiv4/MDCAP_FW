@@ -446,7 +446,7 @@ aberto.
 | 9 | **Fadiga de alarme no contínuo** | levantada em 18/08 no mapa do modo contínuo; nada implementado | decisão clínica: o que silencia, por quanto tempo, e o que **nunca** silencia |
 | 10 | ✅ **Lista de exames não distingue contínuo de pontual** | **fechado em 26/08** — a linha diz o tipo, e a duração troca de unidade em vez de somar minutos até 5.760 — ver a seção do dia | — |
 | 11 | 🔴 **Nome da fonte modificada** | descoberto em 21/08 ao conferir contra a Ubuntu oficial: a fonte embutida é uma *Modified Version* (recortada, com 50 glifos trocados por ícones) mas continua se chamando `Ubuntu Regular` | a UFL exige renomear — 2(b) inteiramente, ou 2(c) com acréscimo tipo `Ubuntu derivative X`. Escolher qual, e regravar a tabela `name` + `gl_system_font.c` |
-| 12 | 🟡 **A tela do kit acende?** | correção do TIM3 feita em 27/08, empacotada e enviada — **não gravada ainda** | o Ricardo grava; se não acender, pedir o `g_bootStep` antes de teorizar |
+| 12 | ✅ **A tela do kit acende — SIM** | gravado em **28/08/2026, 22:40**: o binário `1` (`DEMO=1 LV_NEMA=0`) arrancou de primeira. Tela, toque, LVGL com acentos e a aplicação rodando — tudo por desenho de **software** | **FECHADO.** Não se sabe qual das seis correções resolveu: o binário carrega todas juntas. O binário `3` (NeoChrom) responde parte disso |
 
 #### 1. Epoch — FECHADO em 14/08/2026, e dois passos foram cancelados
 

@@ -24,15 +24,19 @@ import io, os
 
 D = 'C:/Users/thiag/OneDrive/\u00c1rea de Trabalho/Capnografo/u5-amanha'
 
+# A quarta coluna diz se o binario sobe a porta serial da CN2. O binario de
+# DIAGNOSTICO nao sobe -- ele e de proposito o menor firmware possivel --, e
+# anunciar uma porta que nao vai existir mandaria a pessoa procurar defeito
+# onde nao ha.
 ALVOS = [
     ('GRAVAR-1-PRIMEIRO.bat',  '1-COMECE-AQUI-app-completo-sem-gpu',
-     'O APARELHO COMPLETO  (grave este primeiro)'),
+     'O APARELHO COMPLETO  (grave este primeiro)', True),
     ('GRAVAR-0-DIAGNOSTICO.bat', '0-DIAGNOSTICO-LCD-puro',
-     'DIAGNOSTICO DA TELA  (so se o 1 nao acender)'),
+     'DIAGNOSTICO DA TELA  (so se o 1 nao acender)', False),
     ('GRAVAR-2-SEM-DADOS.bat', '2-VIDEO-PURO-sem-app-sem-gpu',
-     'SEM DADOS, SEM GPU  (so se pedirem)'),
+     'SEM DADOS, SEM GPU  (so se pedirem)', True),
     ('GRAVAR-3-COM-GPU.bat',   '3-EXPERIMENTO-app-completo-com-gpu',
-     'COM A GPU  (so depois que o 1 funcionar)'),
+     'COM A GPU  (so depois que o 1 funcionar)', True),
 ]
 
 RAIZES = [
@@ -128,7 +132,7 @@ if "%ERRO%"=="0" (
   echo   antes de a tela acender. Isso e normal.
   echo.
   echo   Depois, mande UMA FOTO da tela -- acendendo ou nao -- e
-  echo   diga se ela esta PRETA MAS ILUMINADA ou APAGADA DE VERDADE.
+  echo   diga se ela esta PRETA MAS ILUMINADA ou APAGADA DE VERDADE.BLOCOUSB
 ) else (
   echo   NAO GRAVOU. Codigo de erro: %ERRO%
   echo.
@@ -144,8 +148,17 @@ pause
 
 buscas = ''.join(BUSCA.format(raiz=r) for r in RAIZES)
 
-for nome, alvo, titulo in ALVOS:
+USB = '''
+  echo.
+  echo   NOVIDADE: ligando um segundo cabo USB-C no conector CN2
+  echo   - o de gravar e o CN8 -, deve aparecer uma PORTA SERIAL
+  echo   nova no computador. Isso nunca foi testado na placa; se
+  echo   nao aparecer, nao atrapalha nada e o aparelho funciona
+  echo   igual. So avise.'''
+
+for nome, alvo, titulo, temUsb in ALVOS:
     txt = (MODELO.replace('BUSCAS', buscas)
+                 .replace('BLOCOUSB', USB if temUsb else '')
                  .replace('TITULO', titulo)
                  .replace('ALVO', alvo))
     io.open(os.path.join(D, nome), 'w', encoding='cp850', newline='\r\n').write(txt)

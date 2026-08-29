@@ -110,6 +110,18 @@ C_SOURCES += $(filter-out %_template.c, $(wildcard Drivers/STM32U5xx_HAL_Driver/
 C_SOURCES += $(wildcard Drivers/BSP/STM32U5G9J-DK2/*.c)
 C_SOURCES += $(wildcard Drivers/BSP/Components/*/*.c)
 
+# Pilha USB Device da ST -- ANDAIME DO KIT.
+#
+# Nao e da placa do produto: la o MAG entra por serial e a CN2 nao existe. Os
+# arquivos de cola em Core/Src (usbd_conf, usbd_desc, usbd_cdc_if) sao todos
+# guardados por MDCAP_BOARD_DK2 e compilam para nada fora do kit -- estes aqui
+# sao da ST e ficam sempre, mas sem ninguem os chamar o --gc-sections os tira.
+#
+# Veio do pacote do H7 1.11.2, porque a ST NAO empacota a pilha classica para o
+# U5: la so ha a USBX, que exige o ThreadX. Ver o cabecalho de usbd_conf.h.
+C_SOURCES += $(wildcard Middlewares/ST/STM32_USB_Device_Library/Core/Src/*.c)
+C_SOURCES += $(wildcard Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/*.c)
+
 # Aplicacao: a mesma arvore do simulador.
 C_SOURCES += $(call rwildcard,$(APP)/App,*.c)
 C_SOURCES += $(wildcard $(APP)/Fonts/*.c)
@@ -175,6 +187,8 @@ INCLUDES += -IDrivers/CMSIS/Device/ST/STM32U5xx/Include
 INCLUDES += -IDrivers/CMSIS/Include
 INCLUDES += -IDrivers/BSP/STM32U5G9J-DK2
 INCLUDES += -IDrivers/BSP/Components
+INCLUDES += -IMiddlewares/ST/STM32_USB_Device_Library/Core/Inc
+INCLUDES += -IMiddlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc
 INCLUDES += -I$(APP)/App -I$(APP)/Commons -I$(APP)/Fonts
 INCLUDES += -I$(APP)/Library -I$(APP)/Library/lvgl
 INCLUDES += -I$(APP)/Devices -I$(APP)/Drivers

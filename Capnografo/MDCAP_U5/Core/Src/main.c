@@ -17,6 +17,9 @@
 #include "stm32u5g9j_discovery.h"
 #include "stm32u5g9j_discovery_lcd.h"
 #include "stm32u5g9j_discovery_ts.h"
+#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#include "usbd_cdc_if.h"
+#endif
 #include <app.h>
 #if MDCAP_DEMO
 /* wd_splashPage: e por ele que main() sabe que o splash acabou de montar
@@ -311,6 +314,19 @@ int main(void)
      * gravados, e sem backend instalado ele leria "nada" e cairia no padrao de
      * fabrica -- depois disso, instalar nao adianta mais. */
     demoInstallBackends();
+#endif
+
+#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+    /* A porta serial virtual da CN2 -- ANDAIME DO KIT, e por isso vem DEPOIS de
+     * tudo que desenha.
+     *
+     * Falha em silencio de proposito (ver usbCdcInit): se o USB nao subir, o
+     * aparelho continua medindo e desenhando. Apagar a tela por causa de uma
+     * porta de bancada seria repetir o erro que o RTC cometia ate 28/08.
+     *
+     * Nao ha g_bootStep proprio: se travasse aqui, o marcador ficaria em 7 e a
+     * tela ja estaria desenhada -- distinguivel do resto. */
+    usbCdcInit();
 #endif
 
     g_bootStep = BOOT_APP;

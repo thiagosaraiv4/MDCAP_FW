@@ -108,6 +108,22 @@ void GPU2D_ER_IRQHandler(void)
 }
 #endif /* LV_USE_NEMA_GFX */
 
+#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+/**
+ * USB da CN2 -- andaime do kit.
+ *
+ * Sem este tratador o vetor cai no Default_Handler, que e um while(1): o
+ * aparelho travaria no primeiro pacote que o computador mandasse, sem log e
+ * sem LED. E o mesmo alcapao do DMA2D e do GPU2D, e ja custou explicacao duas
+ * vezes neste arquivo.
+ */
+void OTG_HS_IRQHandler(void)
+{
+    extern PCD_HandleTypeDef hpcd_USB_OTG_HS;
+    HAL_PCD_IRQHandler(&hpcd_USB_OTG_HS);
+}
+#endif
+
 void DMA2D_IRQHandler(void)
 {
     /* Limpa a bandeira de fim de transferencia antes de avisar o LVGL: deixar a

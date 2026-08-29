@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **29/08/2026**
+> Última atualização: **29/08/2026** (noite)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -57,6 +57,70 @@ problema — e aí sabemos que a causa estava na aplicação ou no clock.
 | 🟡 **acertar o relógio** | pela tela de ajustes; sem isso todo exame nasce em 2000 |
 | 🟡 **bateria** | a revisão achou que `BatteryStats()` lê pilha não inicializada e pinta lixo na barra — conferir na tela |
 | 🟡 **itens 3, 5, 6, 9 e 11** | continuam como estavam; o 11 (nome da fonte, UFL) é o único com risco legal |
+
+---
+
+## 🔌 O MAG e a porta CN2 — o que entrou em 29/08, à noite
+
+### A separação que passou a valer: produto × kit
+
+Foi criada a etiqueta **`v0.1-produto-tela-viva`** (commit `d4f4741`) para marcar
+o ponto mais avançado rumo ao **produto**: tela, toque, LVGL, fluxo de exame
+completo, protocolo do MAG e a lista do primeiro teste de uso. **Nada disso
+depende do kit.**
+
+Tudo o que veio depois é **andaime do kit** e nasce guardado por
+`MDCAP_BOARD_DK2` — guarda por **placa**, não por microcontrolador, porque a
+placa definitiva também será U5. Se o andaime der errado, é dessa etiqueta que
+se volta.
+
+### O protocolo do MAG I — `App/mag.c`
+
+Máquina de estado `OCIOSO → CALIBRANDO → PRONTO → EM_EXAME`, com o CR
+obrigatório no fim de cada mensagem. Ligado em três pontos: a tela de
+calibração manda AUTOCAL, o início da gravação manda INICIA EXAME, o fim manda
+ENCERRA. O relógio anda no `sensorsTick`.
+
+**Emite, mas não bloqueia.** `magIniciaExame()` recusa enquanto a
+autocalibração não terminou — a regra certa quando houver MAG de verdade —, mas
+o retorno é descartado por ora: virar veto hoje travaria um aparelho que
+funciona por causa de um módulo que ninguém ligou.
+
+> 🔴 **Conflito não resolvido, e está escrito no `mag.h`.** O documento diz
+> `AUTOCAL=0xE2`, `INICIA=0xEA`, `ENCERRA=0xED`. Por mensagem veio
+> *"0xC1, 0xCB, 0xCF"* — que caem na faixa de **estado**, não na de comando, e o
+> próprio documento define `0xC1` como "RASP PRONTA". Ficou o que está escrito.
+> Se a mensagem estiver certa, são **três linhas, e só no `mag.h`**.
+
+### As três portas, e por que a CN2 ganhou
+
+| porta | pinos | serve? |
+|---|---|---|
+| serial virtual do ST-LINK | UART4 em `PD1`/`PD0` | ❌ são `LCD_B4`/`LCD_B5` — conflita com o painel |
+| CN1 (pinos livres) | UART4 em `PC10`/`PC11` | ✅ funciona, precisa de conversor USB-serial |
+| **CN2 (USB da aplicação)** | `PA11`/`PA12` | ✅ **livre**, não conflita com nada |
+
+⚠️ **Não confunda as duas primeiras.** A resposta "essa porta não dá" foi dada
+uma vez sobre a serial do ST-LINK e interpretada como se fosse sobre a CN2. São
+coisas diferentes.
+
+### A pilha USB, e por que a clássica
+
+Para o U5 a ST **só publica a USBX**, e o exemplo CDC do próprio DK2 traz
+`app_threadx.h` — exige um RTOS. A biblioteca **clássica** não vem no pacote do
+U5, mas vem no do **H7 1.11.2**; ela é independente de família, e o que muda é
+a cola sobre `HAL_PCD`, que a HAL do U5 tem.
+
+A sequência de ligar o USB no U5G9 (clock do PHY pelo HSE, `VDDUSB`,
+`EnableUSBHSTranceiverSupply`, `EnableOTGPHY`) saiu do `HAL_PCD_MspInit` do
+exemplo `Ux_Device_CDC_ACM` da própria ST para esta placa.
+
+> ⚠️ **`VID/PID` são os de exemplo da ST** (`0483:5740`), para o Windows
+> carregar o driver CDC sem instalar nada. **Não pode ir para o produto** —
+> equipamento médico que se apresenta com o identificador de outro fabricante é
+> problema de rastreio. Está escrito no `usbd_desc.c`.
+
+**Nada disso foi testado em silício.** USB só se prova com o cabo na CN2.
 
 ---
 
@@ -367,6 +431,19 @@ Eclipse entraram em dois commits sem ninguém notar. Além de serem da máquina 
 quem abriu a IDE, ambos tinham `fPerformBuild=true` — mandavam **compilar antes
 de gravar**, exatamente o que estávamos tentando evitar. *Olhe o `git status`
 antes do `add`, e ponha no `.gitignore` o que a ferramenta gera.*
+
+**G. `--gc-sections` NÃO descarta seção que resolve símbolo fraco.** Com a
+pilha USB dentro, o binário de **diagnóstico** — que nunca chama o USB — foi de
+18.824 para 25.020 bytes e ganhou 33 símbolos `USBD_`. O motivo: a cola
+sobrepõe `HAL_PCD_MspInit` e as callbacks, que são `__weak` na HAL, e o linker
+mantém a seção que as resolve.
+
+Isso quebrava a garantia escrita na página de gravação: **o tamanho do binário 0
+é a única medida que ele oferece do próprio isolamento.** A correção foi
+explícita — `#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD`.
+
+*A forma geral:* **"não é chamado" não é o mesmo que "não é linkado"**, quando o
+símbolo é fraco. E quem descobre isso é o `nm`, não o raciocínio.
 
 **F. Buffer não inicializado + retorno descartado = a tela mostra a pilha.**
 `BQ27441::readWord` declarava `uint8_t data[2];`, ignorava o retorno do I²C e

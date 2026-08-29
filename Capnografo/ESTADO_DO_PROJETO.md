@@ -92,6 +92,29 @@ funciona por causa de um módulo que ninguém ligou.
 > próprio documento define `0xC1` como "RASP PRONTA". Ficou o que está escrito.
 > Se a mensagem estiver certa, são **três linhas, e só no `mag.h`**.
 
+### Oito defeitos achados por revisão, e dois quebravam o build do PRODUTO
+
+Revisão independente do que entrou em 29/08 à noite. Vale registrar porque
+**dois deles não apareceriam no kit** — só na placa definitiva.
+
+| | defeito | consequência |
+|---|---|---|
+| 🔴 | **`magTick` pendurado no `sensorsTick`**, que só é chamado sob `#if MDCAP_DEMO` | com `DEMO=0` — o build do **produto** — o relógio não entra no binário. A calibração começa e os 40 s **nunca terminam** |
+| 🔴 | **transporte que falha congelava a máquina** | com o CDC registrado e o cabo fora — o caso normal da bancada — nenhum estado mudava, e o fluxo parava sem dizer nada |
+| 🟠 | INICIA EXAME saía **antes** da guarda de gravação | a tela dizia "falha ao gravar" e o analisador já tinha sido mandado começar |
+| 🟠 | `examFlowAbort` não mandava ENCERRA | MAG preso em `EM_EXAME` **para sempre** — recalibrar e próximo exame recusados, em silêncio. Só reiniciando |
+| 🟡 | FIFO do `CDC_CMD_EP` nunca configurada | sobreposta à de recepção; armadilha armada para quem mandar `SERIAL_STATE` |
+| 🟡 | dois comentários meus **errados** | a regra da prioridade estava invertida, e o `g_bootStep` do `usbCdcInit` dizia 7 quando é 6 |
+
+**A lição que fica:** *pendurar relógio de produto dentro de andaime de
+demonstração*. O `magTick` foi para o laço principal, que roda nos dois builds.
+Vale procurar o mesmo padrão em qualquer coisa nova que dependa de tempo.
+
+Dívida registrada e **não** corrigida: `magPedeAmostra` (`0xEB`) nunca é
+emitido — só faz sentido com o MAG real respondendo —, e uma corrida em
+`DIEPEMPMSK` entre thread e ISR, herdada da HAL da ST, que precisa de placa
+para reproduzir.
+
 ### As três portas, e por que a CN2 ganhou
 
 | porta | pinos | serve? |

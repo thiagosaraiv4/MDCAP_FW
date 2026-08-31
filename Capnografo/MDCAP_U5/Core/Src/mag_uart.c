@@ -30,6 +30,21 @@
  * O terra NAO e opcional: sem referencia comum os dois lados nao concordam
  * sobre o que e zero e o que e um.
  *
+ * ─── e se o parceiro for de 5 V: os dois sentidos NAO sao iguais ───────────
+ *
+ * ELE -> NOS  seguro. FT_ha aguenta min(VDD+3,6 ; 5,5) = 5,5 V, e o resistor
+ *             interno ja esta desligado, que era a condicao (p.156, nota 5).
+ *
+ * NOS -> ELE  pode ficar MUDO, mas nao danifica. Nosso VOH e VDDIOx - 0,4
+ *             (p.238), ou seja 2,9 V no pior caso. Entrada TTL, que decide em
+ *             2,0 V, escuta. Entrada CMOS de 5 V decide em 0,7*5 = 3,5 V e
+ *             NAO escuta. Se a MAG nao reagir aos comandos e o fio estiver
+ *             certo, e isto -- e a cura e um 74HCT alimentado com 5 V, que tem
+ *             limiar TTL na entrada e entrega 5 V na saida.
+ *
+ * Vale lembrar que o ATxmega e familia de 1,6 a 3,6 V: ele NAO produz 5 V. Se
+ * a medida der 5 V, ha um buffer no meio ou a ponta esta no pino errado.
+ *
  * A serial do ST-LINK nao serve para isto: ela e UART4 tambem, mas em PD1/PD0,
  * que sao LCD_B4/LCD_B5. Ligar as duas coisas e escolher entre a tela e a
  * serial. Ja PA11/PA12, da CN2, sao TT -- "3.6V-tolerant" --, e por isso o USB

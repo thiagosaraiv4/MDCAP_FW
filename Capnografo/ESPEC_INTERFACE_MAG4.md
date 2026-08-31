@@ -250,11 +250,36 @@ O que não está decidido é quem os produz.
 Registrado aqui porque afeta o mesmo trabalho, e a recomendação já foi enviada
 antes sem retorno.
 
-**6.1 RS-232 direto entre o Nordic e o STM32U5, sem FTDI.**
+**6.1 Serial direta entre o MAG e o STM32U5, sem FTDI.**
 
 - [x] **Confirmado de viva voz em 31/08/2026** — "o dev kit tem saída RX TX,
       pode usar aquela para comunicar com o MAG"
 - [ ] Haverá FTDI no caminho
+
+> ⚠️ **O alvo é a MAG ANTIGA, de `ATxmega` — não a do Nordic.** Este item foi
+> escrito supondo o Nordic; a unidade que se quer usar é a anterior. Muda a
+> pergunta elétrica, e para melhor: o `ATxmega` é uma família de **1,6 a
+> 3,6 V**, então a UART dele já sai no nível que os nossos pinos aceitam
+> direto. *(Confirmar o `VDD` daquela placa mesmo assim.)*
+
+**Como o MAG está montado, pelo que se sabe em 31/08:** um **CI de RS-232**
+levando a conversa até a tela de outro equipamento, e um **FTDI** para
+depuração. São três lugares de onde tirar a mesma serial, e eles não são
+equivalentes:
+
+| onde encostar | nível | serve? |
+|---|---|---|
+| **UART do `ATxmega`, antes do CI** | ≤ 3,6 V | ✅ **é o certo** — fio direto ao CN1, sem peça nenhuma |
+| saída do CI de RS-232 | ±5 a ±15 V | ⚠️ só **com MAX3232** no meio; sem ele, mata o pino |
+| o FTDI | USB | ❌ ver o parágrafo abaixo |
+
+> Há um motivo **além** do elétrico para preferir a UART do `ATxmega`: se o
+> RS-232 já conversa com a tela do outro equipamento, entrar nessa mesma linha
+> é dividir barramento — dois falantes, colisão, e defeito que só aparece de
+> vez em quando. Uma UART dedicada evita isso inteiro.
+
+🔴 **A pergunta que resta:** dá para expor uma UART do `ATxmega` em 3,3 V,
+antes do CI de RS-232?
 
 > ✅ **Feito do nosso lado.** UART4 em `PC10`/`PC11`, em
 > `MDCAP_U5/Core/Src/mag_uart.c`. Compila e o transporte troca — conferido no

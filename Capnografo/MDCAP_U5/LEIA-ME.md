@@ -158,7 +158,9 @@ cola sobre `HAL_PCD`, e a HAL do U5 tem o driver.
 
 A nossa parte são três arquivos em `Core/Src`: `usbd_conf.c` (a cola),
 `usbd_desc.c` (descritores) e `usbd_cdc_if.c` (a interface e o transporte do
-MAG). **Nada disso foi testado em silício.**
+MAG). **A CN2 foi provada na placa em 29/08/2026** — a porta COM apareceu
+sozinha e os comandos saíram por ela, capturados no RealTerm. O que continua
+sem prova é a **UART4 do CN1**, que é por onde o MAG vai falar de verdade.
 
 ---
 

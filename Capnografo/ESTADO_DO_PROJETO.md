@@ -1,8 +1,81 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **29/08/2026** (noite)
+> Última atualização: **31/08/2026** (tarde)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+## 🗓️ A data que o relógio aceitava e ninguém tinha pedido (31/08/2026)
+
+**Achado pela suíte**, não por alguém olhando a tela: o caso *"ajustar o mês
+chega ao relógio no mês certo"* ficou vermelho (592 ok / 1 falha). Passava nos
+dias anteriores — e é aí que está o interesse: **a falha dependia do dia do
+mês.** Só aparecia nos dias 29, 30 e 31.
+
+### O defeito
+
+`general.c` lia dia, mês e ano de **três seletores independentes**, montava um
+`struct tm` e entregava a `mktime()`. E `mktime()` **normaliza** data impossível
+em vez de recusar: 31 de setembro vira 1º de outubro.
+
+O seletor de dia oferecia `01..31` **sempre**, sem olhar o mês. Então não era só
+dos dias 29-31: dava para escolher **31 de fevereiro em qualquer dia do ano**, e
+o relógio ia para 2 ou 3 de março. O seletor continuava mostrando 31 enquanto o
+RTC guardava outra coisa.
+
+> Aqui isso não é cosmético. É um calorímetro indireto, e **o exame é carimbado
+> com essa data** — data errada em silêncio é exame datado errado no arquivo do
+> paciente. Some com a lista do paciente ou aparece na ordem errada, e nada na
+> tela dá pista do porquê.
+
+### A escolha: impedir, não corrigir depois
+
+Três saídas estavam na mesa — encolher o seletor, prender (*clamp*) o dia na
+hora de gravar, ou recusar e avisar. Ficou a primeira:
+
+**a lista de dias encolhe junto com o mês** — e com o ano, por causa do
+fevereiro bissexto. A data impossível não chega a existir na tela, então o que
+o operador lê é o que o RTC recebe. As outras duas deixariam a tela e o relógio
+discordando, ou exigiriam um caminho de mensagem de erro que esta tela não tem.
+
+O *clamp* entrou **também**, no manipulador, como cinto e suspensório: se algum
+caminho futuro esquecer de chamar `syncDayRollerToMonth()`, o pior caso passa a
+ser o último dia do mês certo, e não o mês seguinte.
+
+Uma armadilha de ordem, que custa caro se for esquecida: no `syncRollersToClock`
+o **mês e o ano vêm antes do dia**, e a lista é refeita antes de escolher o dia.
+`lv_roller_set_selected` prende ao último índice existente — escolher o dia numa
+lista curta demais o perderia calado (31 numa lista de 28 vira 28).
+
+### O teste que estava para ficar verde sozinho
+
+O caso original só falhava nos dias 29-31. **Amanhã ele voltaria ao verde sem
+nada ter sido corrigido** — o tipo de teste que dá confiança em vez de
+segurança. Entrou um caso que **força** a data: 31 de janeiro, troca para
+fevereiro, confere que a lista encolheu para 28, que a tela mostra 28 e que o
+RTC recebeu fevereiro; depois vai para 2028 e confere que fevereiro volta a
+oferecer 29, e que 29/02/2028 chega ao relógio intacto.
+
+**Controle negativo feito, e é o que dá valor ao caso:** com o defeito
+restaurado de propósito, 6 verificações ficam vermelhas e o código de saída é 1.
+Sem essa conferência não haveria como distinguir "o teste pega o defeito" de "o
+teste passa junto".
+
+### Como foi verificado
+
+| | |
+|---|---|
+| simulador Qt | `602 ok / 0 falhas`, código de saída **0** (eram 593 casos; 9 novos) |
+| defeito restaurado | **6 falhas**, saída **1** — o caso novo pega o defeito |
+| firmware U5 | `make` limpo, `general.c` recompilado sem aviso, `.elf` linkado (464 796 B de texto) |
+
+Nada disso passou por **hardware** — o `general.c` é do produto e compila no
+alvo, mas ninguém girou o seletor no DK2. O que está provado é o modelo e o
+caminho até o RTC, não o toque.
+
+Três arquivos mexidos: `gui/general.c`, `gui/general.h` e `lvglsimulator.cpp`.
+**Não encosta no MAG**, que já estava commitado e fechado.
+
+---
 
 ## 🎉 A TELA LIGOU — 28/08/2026, 22:40
 
@@ -206,7 +279,21 @@ exemplo `Ux_Device_CDC_ACM` da própria ST para esta placa.
 > equipamento médico que se apresenta com o identificador de outro fabricante é
 > problema de rastreio. Está escrito no `usbd_desc.c`.
 
-**Nada disso foi testado em silício.** USB só se prova com o cabo na CN2.
+### ✅ E em 29/08 a CN2 foi provada na placa
+
+Captura do RealTerm, com o binário entregue no sábado: a porta COM **apareceu
+sozinha**, e por ela saíram `E2 CR`, `E2 CR`, `EA CR`, `ED CR` — calibra,
+calibra de novo, inicia exame, encerra. Que é exatamente a nossa máquina de
+estados, com os bytes daquele binário (o do documento, antes da troca de 31/08).
+
+O que isso prova, e é bastante: a pilha USB clássica do H7 **funciona no U5**,
+o CDC enumera sem driver, a cola sobre `HAL_PCD` está certa, e o módulo do MAG
+dirige o transporte de verdade. Nada disso era mais que argumento até sábado.
+
+> ⚠️ **A captura não diz nada sobre quais bytes o MAG espera.** Ela mostra o
+> *nosso* firmware falando, não o analisador ouvindo. Os bytes válidos
+> continuam sendo `0xC1`/`0xCB`/`0xCF`, decididos em 31/08 — a coincidência de
+> a foto trazer os antigos é só a idade do binário.
 
 ---
 

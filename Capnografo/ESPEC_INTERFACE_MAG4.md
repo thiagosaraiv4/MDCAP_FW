@@ -34,19 +34,28 @@ Os comandos que o firmware emite hoje: `0xE2` autocalibração, `0xEA` inicia
 exame, `0xED` encerra. Mais `0xEB`, pedir amostragem contínua, implementado mas
 ainda não usado — só faz sentido com o analisador respondendo.
 
-### 🔴 O conflito, que precisa de uma resposta
+### ✅ O conflito, resolvido em 31/08/2026
 
-O documento diz `0xE2` / `0xEA` / `0xED`. **Por mensagem, em 29/08, veio outra
-coisa:** *"pra calibrar envia 0xC1 → aguarda 40seg e depois pra iniciar exame
-0xCB e pra encerrar 0xCF"*.
+O documento dizia `0xE2` / `0xEA` / `0xED`. Por mensagem vieram outros. Quem
+conhece o módulo decidiu, e a decisão inclui o documento:
 
-Os dois não podem estar certos: `0xC1`, `0xCB` e `0xCF` caem na faixa de
-**estado**, não na de comando, e o próprio documento define `0xC1` como
-*"RASP PRONTA"*.
+> *"comandos são só 3 — `0xC1` inicia calibração e aguarda 40 seg, `0xCB` inicia
+> exame, `0xCF` finaliza exame. Só isto. Vamos arrumar assim **até arrumarem o
+> documento do protocolo**."*
 
-**Ficou o que está escrito**, porque documento se confere e memória não. Se a
-mensagem estiver certa, são **três linhas no `mag.h`** — nenhum outro arquivo
-repete esses números.
+Ou seja: **o documento está errado e será corrigido.** Valem os três, e só eles.
+Já estão no `mag.h`, e os testes passaram a guardar o valor com literal — antes
+comparavam a constante contra ela mesma, o que mantinha tudo verde a qualquer
+troca de `#define`.
+
+> ⚠️ **A estranheza fica registrada de propósito**, porque é ela que explica por
+> que o documento vai mudar: `0xC1` cai na faixa que o próprio documento chama
+> de **estado** (`0xC0`–`0xCA`) e lá significa *"RASP PRONTA"*; e `0xCB`/`0xCF`
+> não caem em faixa nenhuma dele — ficam no vão entre `0xCA` e `0xD0`. Quem
+> ler só o documento vai achar que o firmware está errado. Não está.
+
+**`0xEB` (amostragem contínua) não está entre os três** e segue sem ser
+emitido. Se o MAG mandar dados sozinho, o comando não precisa existir.
 
 ### O que ainda falta, e é o assunto original deste documento
 
@@ -269,14 +278,14 @@ antes sem retorno.
 > ocupa o único controlador USB OTG, que precisamos livre para o pendrive de
 > exportação de exames.
 
-**6.2 Parâmetros da serial** — 🔴 **agora bloqueia**
+**6.2 Parâmetros da serial** — ✅ **respondido em 31/08/2026**
 
-Velocidade: __________ bps · Paridade: ______ · Bits de parada: ______
+Velocidade: **115200** bps · Paridade: **nenhuma** · Bits de parada: **1**
+· Controle de fluxo: **nenhum**
 
-> Enquanto não vier, o firmware está em **9600 8N1**, que é chute: é o que se
-> usa em analisador de gás antigo, e combina com um protocolo de byte + CR sem
-> soma de verificação. Errar não danifica nada — dá lixo nos dois sentidos — e
-> é **uma linha** (`MDCAP_MAG_BAUD`). Mas até vir, nada vai funcionar no fio.
+> Veio com foto da tela do terminal: *"Port: 4 115200 8N1 Non"*. Já está no
+> firmware (`MDCAP_MAG_BAUD`), e o `Non` corresponde ao `UART_HWCONTROL_NONE`
+> que já estava configurado.
 
 **6.3 Isolamento galvânico** na linha serial entre os módulos, exigido pela
 IEC 60601-1 conforme a topologia de alimentação.

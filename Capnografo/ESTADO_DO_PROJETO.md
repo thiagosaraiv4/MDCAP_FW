@@ -159,9 +159,28 @@ Quem registra por último vence, e o `main` chama `magUartInit()` depois de
 > impossível. Agora o Makefile aborta com a correção escrita. Confira a
 > variante no binário: `nm | grep -c nema_` tem de dar **0** no build sem GPU.
 
-> 🔴 **A velocidade ainda é chute.** `MDCAP_MAG_BAUD` está em 9600 8N1 porque o
-> item 6.2 da ESPEC nunca voltou respondido. Errar isso não queima nada — dá
-> lixo nos dois sentidos — e é **uma linha** para corrigir.
+> ✅ **Velocidade resolvida em 31/08: `115200 8N1`, sem controle de fluxo.**
+> Veio com foto da tela do terminal — *"Port: 4 115200 8N1 Non"*. Era chute de
+> 9600 por algumas horas; fecha o item 6.2 da ESPEC, em branco desde que foi
+> enviado.
+
+> ✅ **E os bytes de comando também, no mesmo dia.** Valem `0xC1` calibra,
+> `0xCB` inicia exame, `0xCF` encerra — **e só esses três**. Quem conhece o
+> módulo decidiu: *"vamos arrumar assim até arrumarem o documento do
+> protocolo"*, ou seja o documento está errado e será corrigido.
+>
+> ⚠️ **Não "conserte" isso de volta para a faixa `0xE0`.** Os números parecem
+> errados a quem só leu o documento: `0xC1` cai na faixa que ele chama de
+> ESTADO e lá significa "RASP PRONTA", e `0xCB`/`0xCF` não caem em faixa
+> nenhuma dele — ficam no vão entre `0xCA` e `0xD0`. Essa estranheza é a razão
+> de o documento ir ser corrigido, não erro de transcrição nosso.
+
+> 🟢 **Os testes deixaram de olhar só o modelo.** Eles comparavam
+> `magSaida.at(0) == MAG_CMD_AUTOCAL` — a constante contra ela mesma: mexer no
+> `#define` mantinha tudo verde, provando que o byte chegou ao transporte e
+> nunca **qual** byte. Enquanto o valor estava em disputa isso era o certo;
+> decidido o valor, o teste passou a guardá-lo, com literal e um caso separado
+> para a própria constante.
 
 ### A pilha USB, e por que a clássica
 

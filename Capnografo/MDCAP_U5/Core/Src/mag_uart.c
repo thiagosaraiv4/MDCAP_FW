@@ -117,8 +117,22 @@ void magUartInit(void)
 
     gpio.Pin       = GPIO_PIN_10 | GPIO_PIN_11;
     gpio.Mode      = GPIO_MODE_AF_PP;
-    gpio.Pull      = GPIO_PULLUP;   /* linha em repouso alta, como manda a serial:
-                                     * sem isto, cabo solto = ruido = quadros falsos */
+    /* ⚠ SEM RESISTOR INTERNO, e isto e imposicao do datasheet, nao gosto.
+     *
+     * DS14102 Rev 5, p.156, Tabela 30, nota 5: "To sustain a voltage higher
+     * than 4 V, the internal pull-up/pull-down resistors must be disabled."
+     *
+     * Estes pinos sao FT_ha e aguentam min(VDD+3,6 ; 5,5) = 5,5 V com VDD de
+     * 3,3 V -- ou seja, um parceiro de 5 V e legal. Mas SO com o resistor
+     * interno desligado. Aqui estava GPIO_PULLUP, e isso tornava o firmware
+     * calado-e-fora-da-especificacao se alguem ligasse um MAG de 5 V.
+     *
+     * O que se perde: com o cabo solto o RX flutua e pega ruido, o que acende
+     * os sinalizadores de erro do receptor. Hoje isso nao custa nada porque
+     * NINGUEM LE o RX. Quando a leitura existir, e com o nivel do parceiro ja
+     * medido, o certo e um resistor EXTERNO de 10k para 3,3 V no conector --
+     * que segura a linha sem prender a tensao de entrada a 4 V. */
+    gpio.Pull      = GPIO_NOPULL;
     gpio.Speed     = GPIO_SPEED_FREQ_LOW;
     gpio.Alternate = GPIO_AF8_UART4;
     HAL_GPIO_Init(GPIOC, &gpio);

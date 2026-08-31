@@ -243,8 +243,25 @@ antes sem retorno.
 
 **6.1 RS-232 direto entre o Nordic e o STM32U5, sem FTDI.**
 
-- [ ] Confirmado
+- [x] **Confirmado de viva voz em 31/08/2026** — "o dev kit tem saída RX TX,
+      pode usar aquela para comunicar com o MAG"
 - [ ] Haverá FTDI no caminho
+
+> ✅ **Feito do nosso lado.** UART4 em `PC10`/`PC11`, em
+> `MDCAP_U5/Core/Src/mag_uart.c`. Compila e o transporte troca — conferido no
+> opcode —, mas **nunca foi ligado num MAG**.
+>
+> 🔴 **Falta uma resposta para o fio não morrer.** "RS-232" nomeia duas coisas
+> diferentes, e a escolha errada queima o pino:
+>
+> | o que sai do MAG | o que fazer |
+> |---|---|
+> | serial no nível do microcontrolador (3,3 V, ou 5 V) | **liga fio a fio** — os pinos são 5V-tolerantes |
+> | RS-232 de verdade (±5 a ±15 V, num DB9) | **tem de haver um MAX3232 no meio** |
+>
+> O kit **não** tem transceptor — o data brief diz *"VDD at 3.3 V only"*. Em
+> RS-232 de verdade a tensão negativa polariza o diodo de substrato: não é
+> "talvez funcione", é dano. **Qual dos dois é?**
 
 > O FTDI existia para falar com PC. Entre dois microcontroladores, ele
 > transforma UART em USB e de volta em UART, sem ganho. Pior: **o driver *host*
@@ -252,9 +269,14 @@ antes sem retorno.
 > ocupa o único controlador USB OTG, que precisamos livre para o pendrive de
 > exportação de exames.
 
-**6.2 Parâmetros da serial**
+**6.2 Parâmetros da serial** — 🔴 **agora bloqueia**
 
 Velocidade: __________ bps · Paridade: ______ · Bits de parada: ______
+
+> Enquanto não vier, o firmware está em **9600 8N1**, que é chute: é o que se
+> usa em analisador de gás antigo, e combina com um protocolo de byte + CR sem
+> soma de verificação. Errar não danifica nada — dá lixo nos dois sentidos — e
+> é **uma linha** (`MDCAP_MAG_BAUD`). Mas até vir, nada vai funcionar no fio.
 
 **6.3 Isolamento galvânico** na linha serial entre os módulos, exigido pela
 IEC 60601-1 conforme a topologia de alimentação.

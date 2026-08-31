@@ -43,7 +43,7 @@ São **dois conectores USB Type-C**, e eles não são intercambiáveis:
 | Conector | O que é | Serve para alimentar? |
 |---|---|---|
 | **CN8 — STLINK-V3EC** | gravador, depurador e porta serial virtual | ✅ **sim — é este que se usa** |
-| **CN2 — USB da aplicação** | a porta USB do próprio STM32. **Desde 29/08 sobe uma porta serial virtual** — ver a seção 1 | recebe 5 V, mas não é o caminho de gravar |
+| **CN2 — USB da aplicação** | a porta USB do próprio STM32. Sobe uma porta serial virtual, que **desde 31/08 espelha** o que vai ao MAG pelo fio — ver a seção 1 | recebe 5 V, mas não é o caminho de gravar |
 
 **Um cabo USB (Type-A ou Type-C) no CN8 faz tudo**: alimenta a placa, grava e dá
 o console. Não precisa de fonte externa nem de sonda.
@@ -187,8 +187,24 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 > pelo **CN2** — o outro USB-C, o que **não** é o de gravar. Ligando um cabo
 > ali, o computador reconhece uma porta COM sem instalar driver.
 >
-> É por ela que saem os comandos do analisador de gases: `0xE2` ao calibrar,
+> Por ela se veem os comandos do analisador de gases: `0xE2` ao calibrar,
 > `0xEA` ao iniciar exame, `0xED` ao encerrar, cada um seguido de `0x0D`.
+>
+> **Desde 31/08 ela é ESPELHO, não o caminho principal.** O Ricardo pediu que a
+> conversa com o MAG fosse pelos pinos de RX/TX, e ele tem razão: o aparelho
+> final fala por fio, e a USB era andaime de bancada. O fio agora é **UART4 em
+> `PC10`/`PC11`**, e tudo o que sai por ele é repetido na CN2 — senão o tráfego
+> ficaria invisível para quem não tem conversor USB-serial. **Para quem grava,
+> nada muda**: a porta COM continua aparecendo e mostrando o mesmo.
+>
+> 🔴 **Para quem for ligar o fio no MAG, muda tudo — leia antes de encostar.**
+> Os pinos `PC10`/`PC11` são 5V-tolerantes (datasheet, p.105 e p.124), e o kit
+> **não tem transceptor**: o data brief diz *"VDD at 3.3 V only"*. Isso quer
+> dizer que aceitam um parceiro de 3,3 V ou 5 V ligado direto — e que **não**
+> aceitam RS-232 de verdade, de ±5 a ±15 V, que mata o pino. Se a saída do MAG
+> for um DB9 de RS-232, **tem de entrar um MAX3232 no meio**. E a velocidade
+> ainda é chute (9600 8N1): sem a resposta do item 6.2 da especificação, não vai
+> funcionar no fio, embora não danifique nada.
 >
 > **O binário de diagnóstico não tem isso** — ele continua sendo o menor
 > firmware possível.

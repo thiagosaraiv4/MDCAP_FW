@@ -227,6 +227,14 @@ INCLUDES += -I$(APP)/Devices -I$(APP)/Drivers
 # parece biblioteca faltando e era ordem de atribuicao no Makefile.
 NEMA_DIR  ?= $(APP)/Library/lvgl/libs/nema_gfx
 LV_NEMA   ?= 1
+
+# A variavel se chama LV_NEMA. Quem escrever `make NEMA=0` recebe o CONTRARIO
+# do que pediu -- o make aceita variavel desconhecida calado, LV_NEMA fica no
+# padrao 1, e sai um binario COM NeoChrom chamado "sem GPU". Aconteceu em
+# 31/08/2026, e so apareceu porque os binarios 1 e 3 deram o mesmo tamanho.
+ifdef NEMA
+  $(error a variavel e LV_NEMA, nao NEMA -- use "make LV_NEMA=$(NEMA)")
+endif
 ifneq ($(LV_NEMA),0)
   NEMA_LDLIBS := -L$(NEMA_DIR)/lib/core/cortex_m33_NemaPVG/gcc -lnemagfx-float-abi-hard
   NEMA_DEFS   :=

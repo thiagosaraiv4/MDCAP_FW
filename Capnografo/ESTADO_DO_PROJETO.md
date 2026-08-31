@@ -115,17 +115,53 @@ emitido — só faz sentido com o MAG real respondendo —, e uma corrida em
 `DIEPEMPMSK` entre thread e ISR, herdada da HAL da ST, que precisa de placa
 para reproduzir.
 
-### As três portas, e por que a CN2 ganhou
+### As três portas — e a virada de 31/08: o fio ganhou da CN2
 
 | porta | pinos | serve? |
 |---|---|---|
 | serial virtual do ST-LINK | UART4 em `PD1`/`PD0` | ❌ são `LCD_B4`/`LCD_B5` — conflita com o painel |
-| CN1 (pinos livres) | UART4 em `PC10`/`PC11` | ✅ funciona, precisa de conversor USB-serial |
-| **CN2 (USB da aplicação)** | `PA11`/`PA12` | ✅ **livre**, não conflita com nada |
+| **pinos livres** | **UART4 em `PC10`/`PC11`** | ✅ **é o transporte desde 31/08** |
+| CN2 (USB da aplicação) | `PA11`/`PA12` | ✅ livre — virou **espelho**, não transporte |
 
-⚠️ **Não confunda as duas primeiras.** A resposta "essa porta não dá" foi dada
-uma vez sobre a serial do ST-LINK e interpretada como se fosse sobre a CN2. São
-coisas diferentes.
+⚠️ **Não confunda a primeira com as outras.** A resposta "essa porta não dá" foi
+dada uma vez sobre a serial do ST-LINK e interpretada como se fosse sobre a CN2.
+São coisas diferentes.
+
+**Em 31/08 o Ricardo pediu os pinos em vez da USB, e ele tem razão**: o produto
+fala com o analisador por fio. A CN2 era andaime de bancada. O transporte passou
+para `Core/Src/mag_uart.c`, e a CN2 continua subindo — o envio pelo fio
+**espelha** nela, senão o tráfego ficaria invisível sem um conversor USB-serial.
+Quem registra por último vence, e o `main` chama `magUartInit()` depois de
+`usbCdcInit()` de propósito.
+
+#### Por que `PC10`/`PC11`, conferido e não suposto
+
+| fato | onde | fonte |
+|---|---|---|
+| `PC10` = `UART4_TX`, `PC11` = `UART4_RX` (AF8) | DS14102 Rev 5, p.144 | datasheet |
+| ambos são `FT_ha`, e `FT` = "5V-tolerant I/O" | p.105 e p.124–125 | datasheet |
+| o painel **não** os usa — o LTDC fica em `PC6`–`PC9` | `LTDC_MspInit` | o próprio BSP |
+| `PA11`/`PA12` (a CN2) são `TT` = "3.6V-tolerant" | p.123 | datasheet |
+
+> 🔴 **5 V tolerante NÃO é RS-232 tolerante — e é aqui que a palavra engana.**
+> O kit não tem transceptor: o data brief diz *"VDD at 3.3 V only"*. Os pinos
+> aguentam um parceiro de 5 V ligado direto; **não** aguentam RS-232 de verdade
+> (±5 a ±15 V, lógica invertida), em que a tensão negativa polariza o diodo de
+> substrato e mata o pino. Se o MAG entregar RS-232 num DB9, **tem de haver um
+> MAX3232 no meio**. Se entregar no nível do próprio microcontrolador — 3,3 V,
+> que é o que "direto do Nordic" quer dizer —, liga fio a fio.
+
+> ⚠️ **Armadilha achada no caminho: `make NEMA=0` compila COM a GPU.** A
+> variável se chama **`LV_NEMA`**. O `make` aceita variável desconhecida sem
+> reclamar, então o flag errado deixa o padrão valendo e produz um binário
+> *com* NeoChrom chamado "sem GPU" — compila, linka, roda, e o nome mente. Só
+> apareceu porque os binários 1 e 3 saíram com o **mesmo tamanho**, o que é
+> impossível. Agora o Makefile aborta com a correção escrita. Confira a
+> variante no binário: `nm | grep -c nema_` tem de dar **0** no build sem GPU.
+
+> 🔴 **A velocidade ainda é chute.** `MDCAP_MAG_BAUD` está em 9600 8N1 porque o
+> item 6.2 da ESPEC nunca voltou respondido. Errar isso não queima nada — dá
+> lixo nos dois sentidos — e é **uma linha** para corrigir.
 
 ### A pilha USB, e por que a clássica
 

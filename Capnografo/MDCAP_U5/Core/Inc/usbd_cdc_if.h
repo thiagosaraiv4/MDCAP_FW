@@ -17,4 +17,10 @@ void usbCdcInit(void);
 /** Ha computador do outro lado com a porta aberta? */
 bool usbCdcPronto(void);
 
+/* Envia pela porta virtual. Deixou de ser estatico para o transporte serial
+ * poder ESPELHAR nela o que manda ao MAG: com o analisador ligado nos pinos,
+ * o trafego seria invisivel sem um conversor USB-serial na bancada. Assinatura
+ * igual a magTransporte_t de proposito -- ainda serve de transporte sozinha. */
+bool usbCdcEnvia(const uint8_t * dados, uint16_t n);
+
 #endif /* USBD_CDC_IF_H_ */

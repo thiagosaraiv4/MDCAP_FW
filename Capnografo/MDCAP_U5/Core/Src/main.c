@@ -19,6 +19,7 @@
 #include "stm32u5g9j_discovery_ts.h"
 #if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
 #include "usbd_cdc_if.h"
+#include "mag_uart.h"
 #endif
 #include <app.h>
 #include <mag.h>
@@ -336,6 +337,12 @@ int main(void)
      *
      * Os dois erros acima foram achados por revisao independente. */
     usbCdcInit();
+
+    /* DEPOIS do USB, de proposito: os dois chamam magSetTransport(), e o
+     * ULTIMO vence. O fio que vai ao analisador tem de vencer a porta de
+     * bancada -- e o transporte serial ainda ESPELHA na CN2 o que manda, entao
+     * nao se perde a observabilidade que a porta virtual dava. */
+    magUartInit();
 #endif
 
     g_bootStep = BOOT_APP;

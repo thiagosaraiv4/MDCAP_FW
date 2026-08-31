@@ -57,7 +57,7 @@ bool usbCdcPronto(void)
  * Devolve false quando nao ha porta aberta -- e o modulo trata isso como falha
  * de envio, que e a verdade: ninguem recebeu.
  */
-static bool magPelaUsb(const uint8_t * dados, uint16_t n)
+bool usbCdcEnvia(const uint8_t * dados, uint16_t n)
 {
     USBD_CDC_HandleTypeDef * cdc;
 
@@ -135,7 +135,7 @@ void usbCdcInit(void)
     if(USBD_CDC_RegisterInterface(&s_usbd, &MDCAP_CDC_fops) != USBD_OK) return;
     if(USBD_Start(&s_usbd) != USBD_OK)                                 return;
 
-    magSetTransport(magPelaUsb);
+    magSetTransport(usbCdcEnvia);
 }
 
 #endif /* MDCAP_BOARD_DK2 */

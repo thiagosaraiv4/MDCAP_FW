@@ -36,18 +36,19 @@ foi encontrado e corrigido por esse caminho (§3.4). Mas:
 > gravação e observação remota, com atraso e sem instrumentação. Nenhuma
 > afirmação funcional deste relatório se apoia nele.
 
-O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 **existe
-um projeto de firmware para o STM32U5G9J-DK2 que compila e linka** — 470 KB de
-flash e 2.410 KB de RAM —, e desde 26/08 ele compila também pelo botão *Build*
-do STM32CubeIDE. Isso fecha uma pendência de **construção**, não de verificação:
+O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 existe um
+projeto de firmware para o **STM32U5G9J-DK2** — 471 KB de flash e 2.415 KB de
+RAM —, e em **28/08/2026, 22h40, ele foi gravado e a placa ligou**: a tela
+acendeu com a interface do aparelho, respondendo ao toque.
 
-> **Linkar não é funcionar. O binário nunca foi gravado**, porque não há kit. O
-> que se sabe dele é que o tamanho cabe e que a tabela de vetores é coerente.
-> Nada do que este relatório afirma sobre comportamento vem do alvo.
+> **Ligar não é medir.** O que a tela mostra são dados sintéticos — não há
+> sensor, não há gás, e nenhum número exibido veio de uma medição. O que a
+> gravação verificou foi a **cadeia de vídeo e de toque**; o resto do
+> comportamento sobre hardware continua sem verificação.
 
 As consequências disso estão detalhadas na seção 6. Em resumo: a lógica da
-aplicação está verificada; o comportamento sobre hardware real não está, e não
-pode estar até existir hardware.
+aplicação está verificada por teste, a cadeia gráfica está verificada na placa,
+e a cadeia de medição não está — e não pode estar até existir sensor.
 
 ---
 
@@ -173,6 +174,24 @@ pré-cadastro.
 **SW03.** A tela e a máquina de estados estão completas; a progressão dos
 sensores é cenografia temporizada enquanto não há MAG4. Quando houver, quem
 chama `calibrationSetStatus()` é o driver e o temporizador sai.
+
+> **Atualização de 29/08/2026 — a primeira camada do protocolo existe.** O
+> documento do MAG I chegou e virou `App/mag.c`: máquina de estado
+> `OCIOSO → CALIBRANDO → PRONTO → EM_EXAME`, com os comandos `0xE2` (autocal),
+> `0xEA` (inicia) e `0xED` (encerra), cada um terminado em CR. A espera de 40 s
+> da autocalibração é **regra**, não recomendação: iniciar exame é recusado
+> antes disso, porque começar com o analisador aquecendo produz número que
+> parece medida. Testado byte a byte no simulador.
+>
+> A tela de calibração já manda o AUTOCAL, e o "Calibrar de novo" (novo em
+> 29/08, pedido no primeiro teste de uso) o remanda.
+>
+> 🔴 **Pendência que precisa de resposta:** o documento diz `0xE2`/`0xEA`/`0xED`,
+> mas por mensagem veio `0xC1`/`0xCB`/`0xCF` — que caem na faixa de *estado*, não
+> na de comando. Ficou o que está escrito. Ver `ESPEC_INTERFACE_MAG4.md`.
+>
+> O que o protocolo **não** resolve é o assunto original daquele documento: se
+> os dados vêm calculados ou crus.
 
 **A calibração vence.** Desde 19/08 a condição é derivada — o aparelho compara o
 relógio com a data da última calibração e levanta o alarme técnico sozinho. Não
@@ -516,8 +535,9 @@ estética:
 
 #### O que continua **não** verificado
 
-Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz — e
-vale inclusive para o projeto do U5, que **compila e nunca foi gravado**.
+Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz. O
+projeto do U5 **já roda na placa desde 28/08**, mas isso não alcança esta seção:
+o que a gravação verificou foi vídeo e toque, não a lógica discutida aqui.
 
 ---
 
@@ -835,7 +855,7 @@ Os contadores de uso continuam sem persistir; não têm formato definido.
 > Ao contrário de 09/08, o que falta aqui **não é software**. Trocar o backend
 > é o único ponto de contato, e ele está isolado por construção.
 
-**6.4 O projeto do alvo passou a existir, e o binário continua sem ser gravado.**
+**6.4 O projeto do alvo passou a existir, foi gravado, e a placa ligou.**
 Na emissão anterior este item dizia que não havia projeto de compilação para o
 STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 **Isso deixou de valer em 21/08/2026.**
@@ -844,14 +864,21 @@ STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 |---|---|
 | Projeto | `MDCAP_U5/`, irmão do `MDCAP_FW` — Makefile, HAL do CubeU5 1.9.0, BSP oficial do DK2 |
 | Compila | `make` e o botão *Build* do STM32CubeIDE 2.2.0 (0 erros, 0 avisos, 9,4 s) |
-| Ocupação | **470 KB** de flash (11,5% de 4 MB) e **2.410 KB** de RAM (80,1% de 3.008 KB) |
+| Ocupação | **471 KB** de flash (11,5% de 4 MB) e **2.415 KB** de RAM (80,3% de 3.008 KB) |
 | Aceleração | **NeoChrom VG (GPU2D) ligado** desde 26/08; ele substitui o Chrom-ART, que sai para não haver dois donos do mesmo pixel |
 | Aplicação | **não é copiada** — o Makefile compila `MDCAP_FW/Core/Application`, a mesma árvore do simulador |
 
-**O que isso NÃO significa.** O binário **nunca foi gravado**: não há kit. Foi
-verificado que ele linka, que cabe, e que a tabela de vetores é coerente — pilha
-no topo da RAM e *reset handler* em flash. Nenhuma afirmação de comportamento
-deste relatório vem do alvo.
+**Em 28/08/2026, 22h40, a placa ligou.** O binário 1 — aplicação completa, sem
+GPU — foi gravado no DK2 e a tela acendeu com a interface do aparelho, tocável.
+Em 29/08 o binário 3, com o NeoChrom ligado, também rodou. Esta é a primeira vez
+que uma afirmação de comportamento deste relatório vem do **alvo**, e não do
+simulador.
+
+**O que isso ainda NÃO significa.** *Ligar* não é *medir*. O que a placa mostra
+são dados sintéticos: não há sensor, não há gás, e nenhum número na tela veio de
+uma medição. O que passou a estar verificado é a cadeia de vídeo — relógio,
+LTDC, DMA2D/GPU2D, cache, MPU e toque —, que antes era só argumento. Continua
+sem verificação tudo o que depende de hardware que o kit não tem.
 
 E o projeto já carrega **dívidas anotadas**, não implementações: onze símbolos de
 placa vivem em `MDCAP_U5/Core/Src/board_shim.c` porque o kit não tem o hardware

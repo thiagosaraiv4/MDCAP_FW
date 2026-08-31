@@ -12,6 +12,51 @@
 
 ---
 
+## ⚠️ ATUALIZAÇÃO DE 29/08/2026 — o protocolo chegou, e há um conflito
+
+**O documento "Protocolo da Comunicação MAG I" foi recebido**, e uma primeira
+camada já está implementada em `MDCAP_FW/Core/Application/App/mag.c`, testada
+byte a byte (29 casos no simulador). O que está abaixo continua valendo como
+pergunta de **conteúdo** — o protocolo diz como conversar, não o que os números
+significam.
+
+### O que o protocolo define
+
+| grupo | nós (RASP) | ele (MAG) |
+|---|---|---|
+| reconhecimento | `0xA0`–`0xA2` | `0xB0`–`0xB2` |
+| estado | `0xC0`–`0xCA` | `0xD0`–`0xDA` |
+| comandos | `0xE0`–`0xEF` | `0xF0`–`0xFF` |
+
+Toda mensagem termina em **CR (`0x0D`)**.
+
+Os comandos que o firmware emite hoje: `0xE2` autocalibração, `0xEA` inicia
+exame, `0xED` encerra. Mais `0xEB`, pedir amostragem contínua, implementado mas
+ainda não usado — só faz sentido com o analisador respondendo.
+
+### 🔴 O conflito, que precisa de uma resposta
+
+O documento diz `0xE2` / `0xEA` / `0xED`. **Por mensagem, em 29/08, veio outra
+coisa:** *"pra calibrar envia 0xC1 → aguarda 40seg e depois pra iniciar exame
+0xCB e pra encerrar 0xCF"*.
+
+Os dois não podem estar certos: `0xC1`, `0xCB` e `0xCF` caem na faixa de
+**estado**, não na de comando, e o próprio documento define `0xC1` como
+*"RASP PRONTA"*.
+
+**Ficou o que está escrito**, porque documento se confere e memória não. Se a
+mensagem estiver certa, são **três linhas no `mag.h`** — nenhum outro arquivo
+repete esses números.
+
+### O que ainda falta, e é o assunto original deste documento
+
+O protocolo resolve o **transporte**. Continua em aberto o que as tabelas de
+dados trazem — VO2/VCO2 calculados, ou sinal cru para integrar aqui. É a
+pergunta das seções seguintes, e ela **não foi respondida** pelo documento
+recebido.
+
+---
+
 ## Por que este documento existe
 
 O firmware da IHM está pronto para consumir dados de sensor **desde 09/08/2026**,

@@ -1010,15 +1010,15 @@ coerência de cache.
 | RAM | **2.078 KB** | 3.008 KB | 69% |
 
 > Números de 21/08, do firmware sem NeoChrom e sem modo de demonstração. O de
-> hoje está em 470 KB e 2.410 KB — ver a tabela no topo.
+> hoje está em 471 KB e 2.415 KB — ver a tabela no topo.
 
 A RAM é quase toda de duas coisas conhecidas: dois *framebuffers* de 768 KB e o
 pool do LVGL de 512 KB.
 
 O binário é coerente — conferido, não suposto: *entry* em flash, primeira palavra
 do `.bin` igual ao topo da RAM (`0x202F0000`, exatamente `ORIGIN+LENGTH` do
-*linker script*) e a segunda igual ao `Reset_Handler`. **Linkar não é funcionar:
-nunca foi gravado.**
+*linker script*) e a segunda igual ao `Reset_Handler`. **Desde 28/08/2026 isso
+deixou de ser só argumento: o binário foi gravado e a placa ligou.**
 
 > ⚠️ **O `MDCAP_U5` é IRMÃO do `MDCAP_FW`, não filho.** Nasceu como
 > `MDCAP_FW/U5` e o Eclipse o mostrava como *subpasta* — **ele não lida com

@@ -1,7 +1,8 @@
 # Firmware para o STM32U5G9J-DK2
 
-Projeto do alvo novo. **Compila e linka** — o binário existe. O que ele *faz* na
-placa ninguém viu ainda, porque nunca foi gravado.
+Projeto do alvo novo. **Compila, linka e roda na placa** — em 28/08/2026 ele foi
+gravado no DK2 e a tela acendeu com a interface, respondendo ao toque. O que
+ainda ninguem viu e ele *medindo*: os numeros da tela sao sinteticos.
 
 Antes de mexer, leia `../PORTE_U5.md`: ele explica o que veio de onde, o que
 ainda é dívida, e o que não deve ser herdado do H743.
@@ -46,6 +47,19 @@ Pela linha de comando:
 cd MDCAP_U5
 make -j8
 ```
+
+### As bandeiras, e as quatro combinações que se usam
+
+| | o que sai |
+|---|---|
+| `make` | o aparelho com **NeoChrom** — é o padrão, e a configuração pretendida do produto |
+| `make LV_NEMA=0` | o aparelho por **software puro**. **Foi este que acendeu a tela em 28/08** |
+| `make DEMO=0 LV_NEMA=0` | sem os dados de demonstração |
+| `make DIAG=1 DEMO=0 LV_NEMA=0` | **LCD puro** — para depois do painel subir e pinta barras na mão. 18 KB, sem LVGL |
+
+> ⚠️ **O `make clean` não é opcional ao trocar de bandeira.** Elas só vivem em
+> `CFLAGS`, e mudar variável na linha de comando não invalida pré-requisito
+> nenhum: sem limpar, nada recompila e você grava o binário anterior.
 
 Ou pelo **STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
 Workspace* e aponte para `MDCAP_U5`. O projeto aparece com esse nome e o
@@ -107,21 +121,44 @@ instalador avulso, aponte para ele: `make flash PROG=/caminho/STM32_Programmer_C
 
 ## Tamanho
 
-Medido em 21/08/2026, com `-Os`:
+Medido em 29/08/2026, com `-Os`:
 
-| | Ocupado | Disponível | |
-|---|---|---|---|
-| Flash | **470 KB** | 4 MB | 11,5% |
-| RAM | **2.410 KB** | 3.008 KB | 80,1% |
+| binário | Flash | RAM |
+|---|---|---|
+| `DIAG=1 DEMO=0 LV_NEMA=0` — LCD puro | **18 KB** | 1.511 KB |
+| `LV_NEMA=0` — software puro | **447 KB** | 2.403 KB |
+| `DEMO=0 LV_NEMA=0` | 445 KB | 2.083 KB |
+| padrão, com NeoChrom | **470 KB** | 2.414 KB |
 
-> Com `DEMO=1`, que e o padrao. A piscina de exames em RAM do modo de
-> demonstracao responde por 320 KB desse total.
+> Com `DEMO=1` a piscina de exames em RAM responde por 320 KB do total. Os
+> binários do kit incluem a pilha USB CDC (~10 KB de flash) — ver abaixo.
 
 A RAM é quase toda de duas coisas conhecidas: **dois framebuffers de 768 KB** e
 o **pool do LVGL de 512 KB**. Sobram ~930 KB para pilha e crescimento.
 
 > No H743 os framebuffers moravam em SDRAM externa. Aqui cabem dentro do chip —
 > é o que dispensa o FMC e tudo que vinha com ele.
+
+---
+
+## A pilha USB, e por que ela está aqui
+
+`Middlewares/ST/STM32_USB_Device_Library/` sobe uma **porta serial virtual pela
+CN2** — o conector USB da aplicação, não o de gravar.
+
+⚠️ **É andaime do kit.** A placa do produto não tem essa porta: lá o MAG entra
+por serial de verdade. Tudo está guardado por
+`#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD`, e a segunda condição existe
+porque o binário de diagnóstico precisa continuar sendo o menor possível.
+
+A biblioteca veio do pacote do **H7 1.11.2**, não do U5: para o U5 a ST só
+publica a **USBX**, que exige o ThreadX — um RTOS debaixo de um LVGL bare-metal
+seria troca de arquitetura. A clássica é independente de família; o que muda é a
+cola sobre `HAL_PCD`, e a HAL do U5 tem o driver.
+
+A nossa parte são três arquivos em `Core/Src`: `usbd_conf.c` (a cola),
+`usbd_desc.c` (descritores) e `usbd_cdc_if.c` (a interface e o transporte do
+MAG). **Nada disso foi testado em silício.**
 
 ---
 
@@ -216,8 +253,8 @@ So o que serve ao M33 entrou; M55 e M7 seriam megabytes inuteis:
 | `.bss` | 2.128.624 | **2.139.360** | +10.736 |
 
 > Estes numeros sao da medida do NeoChrom isolada. O firmware **de hoje**, com
-> o modo de demonstracao ligado, esta em **470 KB de flash e 2.410 KB de RAM
-> (80,1%)** -- ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
+> o modo de demonstracao ligado, esta em **471 KB de flash e 2.415 KB de RAM
+> (80,3%)** -- ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
 
 Os +10.736 de RAM batem com o previsto: a cola da ST reserva
 `NEMAGFX_MEM_POOL_SIZE`, que **sem vetorial** e 10.240 bytes, mais o *ring

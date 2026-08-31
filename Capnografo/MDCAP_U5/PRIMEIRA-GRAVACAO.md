@@ -43,7 +43,7 @@ São **dois conectores USB Type-C**, e eles não são intercambiáveis:
 | Conector | O que é | Serve para alimentar? |
 |---|---|---|
 | **CN8 — STLINK-V3EC** | gravador, depurador e porta serial virtual | ✅ **sim — é este que se usa** |
-| **CN2 — USB da aplicação** | a porta USB do próprio STM32, **modo *sink* apenas** | recebe 5 V, mas não é o caminho normal |
+| **CN2 — USB da aplicação** | a porta USB do próprio STM32. **Desde 29/08 sobe uma porta serial virtual** — ver a seção 1 | recebe 5 V, mas não é o caminho de gravar |
 
 **Um cabo USB (Type-A ou Type-C) no CN8 faz tudo**: alimenta a placa, grava e dá
 o console. Não precisa de fonte externa nem de sonda.
@@ -179,7 +179,30 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 | | `LV_NEMA=0` | com NeoChrom |
 |---|---|---|
 | Flash | 447 KB de 4 MB (**10,9 %**) | 471 KB (**11,5 %**) |
-| RAM | 2.400 KB de 3.008 KB (**79,8 %**) | 2.410 KB (**80,1 %**) |
+| RAM | 2.403 KB de 3.008 KB (**79,9 %**) | 2.414 KB (**80,3 %**) |
+
+> ### 🔌 Uma porta serial aparece na CN2
+>
+> Desde 29/08/2026 os binários com aplicação sobem uma **porta serial virtual**
+> pelo **CN2** — o outro USB-C, o que **não** é o de gravar. Ligando um cabo
+> ali, o computador reconhece uma porta COM sem instalar driver.
+>
+> É por ela que saem os comandos do analisador de gases: `0xE2` ao calibrar,
+> `0xEA` ao iniciar exame, `0xED` ao encerrar, cada um seguido de `0x0D`.
+>
+> **O binário de diagnóstico não tem isso** — ele continua sendo o menor
+> firmware possível.
+>
+> E dá para ver o estado do protocolo **sem terminal nenhum**, por SWD: o
+> símbolo `s_estado` (0 parado, 1 calibrando, 2 pronto, 3 em exame) e
+> `s_falhasEnvio`, que sobe quando ninguém está escutando — com o cabo fora, ele
+> subir é o **esperado**, e é a prova de que o aparelho tentou falar. Os
+> endereços vão no `LEIA-PRIMEIRO.txt` de cada pacote, porque mudam a cada
+> compilação.
+>
+> ⚠️ **Nada disso foi provado em silício.** Se a porta não aparecer, não é
+> defeito de quem está gravando, e **não atrapalha nada** — o aparelho funciona
+> igual.
 
 > ### `LV_NEMA=0` só virou software puro em 28/08/2026
 >

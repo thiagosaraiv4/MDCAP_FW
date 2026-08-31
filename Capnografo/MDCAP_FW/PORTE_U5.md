@@ -7,6 +7,31 @@
 > Escrito em 21/08/2026. Fatos do kit conferidos no *data brief* DB5075 e no BSP
 > oficial da ST (`STMicroelectronics/stm32u5g9j-dk2-bsp`), não de memória.
 
+> ## 🎉 ATUALIZADO EM 29/08/2026 — **O PORTE ESTÁ VIVO**
+>
+> Em **28/08/2026, às 22:40**, o firmware arrancou de primeira no
+> STM32U5G9J-DK2: tela, toque, LVGL com acentos e a aplicação inteira, por
+> desenho de **software**. No dia seguinte o NeoChrom também rodou — a GPU nunca
+> foi o problema.
+>
+> A pergunta que este documento abria — *"a tela acende?"* — está **respondida**.
+> O que se sabe hoje e não se sabia:
+>
+> * o **LSE parte** nesta placa (o relógio corre; só nunca foi acertado, e por
+>   isso a data nasce em 2000);
+> * a cadeia de vídeo inteira funciona — HSE, PLL3, LTDC, `PE4`, `PE6`;
+> * **não se sabe qual das seis correções resolveu.** O binário carrega todas.
+>
+> Entraram depois disso, e são **andaime do kit**, guardados por
+> `MDCAP_BOARD_DK2`: o protocolo do **MAG I** (`App/mag.c`) e uma **porta serial
+> virtual pela CN2** (pilha USB CDC clássica, trazida do pacote do H7 porque a
+> ST só publica a USBX para o U5). Nenhum dos dois foi testado em silício.
+>
+> O ponto do **produto** está na etiqueta `v0.1-produto-tela-viva`.
+>
+> Continua valendo: **quem vai gravar não começa por aqui**, e sim pelo
+> [`../MDCAP_U5/PRIMEIRA-GRAVACAO.md`](../MDCAP_U5/PRIMEIRA-GRAVACAO.md).
+
 > ## ⚠️ ATUALIZADO EM 27/08/2026 — muita coisa mudou desde que isto foi escrito
 >
 > **Quem vai gravar não deve começar por aqui.** O documento operacional é

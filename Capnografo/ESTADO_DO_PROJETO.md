@@ -120,7 +120,7 @@ para reproduzir.
 | porta | pinos | serve? |
 |---|---|---|
 | serial virtual do ST-LINK | UART4 em `PD1`/`PD0` | ❌ são `LCD_B4`/`LCD_B5` — conflita com o painel |
-| **pinos livres** | **UART4 em `PC10`/`PC11`** | ✅ **é o transporte desde 31/08** |
+| **CN1, pinos 16 e 18** | **UART4 em `PC10`/`PC11`** | ✅ **é o transporte desde 31/08** |
 | CN2 (USB da aplicação) | `PA11`/`PA12` | ✅ livre — virou **espelho**, não transporte |
 
 ⚠️ **Não confunda a primeira com as outras.** A resposta "essa porta não dá" foi
@@ -142,6 +142,14 @@ Quem registra por último vence, e o `main` chama `magUartInit()` depois de
 | ambos são `FT_ha`, e `FT` = "5V-tolerant I/O" | p.105 e p.124–125 | datasheet |
 | o painel **não** os usa — o LTDC fica em `PC6`–`PC9` | `LTDC_MspInit` | o próprio BSP |
 | `PA11`/`PA12` (a CN2) são `TT` = "3.6V-tolerant" | p.123 | datasheet |
+| saem no **CN1** pinos **16** (`PC10`) e **18** (`PC11`), listados como *"Spare GPIOs"* | UM3223 Rev 2, Tab. 12 | manual da placa |
+| **todos os pinos ímpares do CN1 são `GND`** — os vizinhos 15 e 17 servem | idem | manual da placa |
+
+> ⚠️ **São os pinos PARES, e isso é fácil de ler errado.** A coluna do meio da
+> Tabela 12 é uma célula **mesclada** de `GND` que atravessa as 20 linhas. Lida
+> de corrido, ela empurra cada sinal uma linha para cima e dá 15/17 — que são
+> terra. Conferido pela coordenada da coluna, não pela ordem do texto; eu
+> mesmo errei primeiro por essa exata razão.
 
 > 🔴 **5 V tolerante NÃO é RS-232 tolerante — e é aqui que a palavra engana.**
 > O kit não tem transceptor: o data brief diz *"VDD at 3.3 V only"*. Os pinos

@@ -12,6 +12,24 @@
  *   os dois sao FT_ha, e a legenda de FT e "5V-tolerant I/O"  -- p.105, p.124
  *   o painel NAO os usa: o LTDC fica em PC6..PC9   -- LTDC_MspInit, no BSP
  *
+ * ─── ONDE ENCOSTAR O FIO, pelo manual da placa UM3223 Rev 2, Tabela 12 ─────
+ *
+ * Saem no CN1, a barra SAMTEC TSW-120-07-G-D de 2,54 mm que o manual chama de
+ * "general extension connector". O manual os lista como "Spare GPIOs", sem
+ * funcao secundaria e sem uso -- livres de fabrica, nao livres por sorte.
+ *
+ *   CN1 pino 16 = PC10 = TX  (sai daqui, entra no RX do MAG)
+ *   CN1 pino 18 = PC11 = RX  (entra aqui, sai do TX do MAG)
+ *   CN1 pinos IMPARES = GND, todos. Os vizinhos 15 e 17 servem.
+ *
+ * ⚠ Sao os pinos PARES. A coluna do meio da tabela e uma celula MESCLADA de
+ * GND que atravessa as 20 linhas, e lida de corrido ela empurra cada sinal uma
+ * linha para cima -- da 15 e 17, que sao terra. Conferido pela coordenada x da
+ * coluna, nao pela ordem do texto.
+ *
+ * O terra NAO e opcional: sem referencia comum os dois lados nao concordam
+ * sobre o que e zero e o que e um.
+ *
  * A serial do ST-LINK nao serve para isto: ela e UART4 tambem, mas em PD1/PD0,
  * que sao LCD_B4/LCD_B5. Ligar as duas coisas e escolher entre a tela e a
  * serial. Ja PA11/PA12, da CN2, sao TT -- "3.6V-tolerant" --, e por isso o USB

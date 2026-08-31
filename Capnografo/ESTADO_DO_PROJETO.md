@@ -279,6 +279,29 @@ exemplo `Ux_Device_CDC_ACM` da própria ST para esta placa.
 > equipamento médico que se apresenta com o identificador de outro fabricante é
 > problema de rastreio. Está escrito no `usbd_desc.c`.
 
+### 🔴 A CN2 **nunca** vai hospedar um pendrive — e isso não é falta de adaptador
+
+Conferido no UM3223 Rev 2 (p.19, Tabela 8), porque a diferença custa uma tarde:
+
+> *"can support a custom USB application (**Sink mode only**)"*
+
+Da CN2 chegam ao STM32 **só `PA11` (D−) e `PA12` (D+)**. O `VBUS` não passa
+perto de pino do microcontrolador, e não há chave de carga para a placa
+**fornecer** os 5 V. Host USB tem de alimentar o dispositivo; esta porta só
+recebe. O `LD5` verde inclusive acende *"when powered by a USB Host"* — ela
+nasceu para ser o dispositivo.
+
+Onde os `.md` dizem "não há porta USB A nem pendrive", isso lê como conector
+faltando. **Não é.** Um adaptador USB-C→A não resolve, e quem comprar um vai
+perder a tarde.
+
+> 💡 **Mas o objetivo tem outro caminho, e ele inverte o sentido.** Exportar
+> exame não precisa de pendrive: precisa que o dado chegue ao computador. Com
+> a CN2 em modo **MSC** (armazenamento em massa) a placa aparece como um disco,
+> e o PC **copia dela** — mesmo resultado, sem host, e usando a flash Octo-SPI
+> que a placa já tem. No **produto**, se o pendrive continuar sendo requisito,
+> aí sim é preciso prever chave de carga de `VBUS` na eletrônica.
+
 ### ✅ E em 29/08 a CN2 foi provada na placa
 
 Captura do RealTerm, com o binário entregue no sábado: a porta COM **apareceu

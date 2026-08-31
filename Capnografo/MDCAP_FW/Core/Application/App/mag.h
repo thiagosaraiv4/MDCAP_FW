@@ -40,30 +40,42 @@ extern "C" {
 
 /* --- comandos que NOS enviamos (RASP -> MAG) ------------------------------
  *
- * ⚠ ESTES VALORES ESTAO EM CONFLITO COM O QUE FOI DITO DE VIVA VOZ.
+ * ✅ RESOLVIDO EM 31/08/2026. Valem os TRES abaixo, e so eles.
  *
- * O documento "Protocolo da Comunicacao MAG I" diz o que esta abaixo. Mas em
- * 29/08/2026 veio, por mensagem: "pra calibrar envia 0xC1 -> aguarda 40seg e
- * depois pra iniciar exame 0xCB e pra encerrar 0xCF".
+ * Havia conflito entre o documento e o que veio por mensagem. Quem conhece o
+ * modulo decidiu: "comandos sao so 3 ... vamos arrumar assim ate arrumarem o
+ * documento do protocolo". Ou seja, o documento esta ERRADO e sera corrigido;
+ * ate la a fonte da verdade e esta.
  *
- * Os dois nao podem estar certos: 0xC1, 0xCB e 0xCF caem na faixa de ESTADO
- * (0xC0..0xCA no documento), nao na de comando, e o proprio documento define
- * 0xC1 como "RASP PRONTA".
- *
- * Ficou o que esta ESCRITO, porque documento se confere e memoria nao. Se a
- * mensagem estiver certa, sao tres linhas para mudar -- e so aqui. Nenhum
- * outro arquivo repete estes numeros, de proposito.
+ * ⚠ NAO "CONSERTE" ISTO DE VOLTA PARA A FAIXA 0xE0. Os numeros abaixo parecem
+ * errados a quem so leu o documento -- 0xC1 esta na faixa que ele chama de
+ * ESTADO (0xC0..0xCA) e la significa "RASP PRONTA", e 0xCB e 0xCF nem caem em
+ * faixa nenhuma dele, ficam no vao entre 0xCA e 0xD0. Essa estranheza esta
+ * anotada de proposito: ela e a razao pela qual o documento vai ser corrigido,
+ * nao um erro de transcricao daqui.
  */
-#define MAG_CMD_AUTOTESTE      0xE0u  /**< inicia autoteste                  */
-#define MAG_CMD_AUTOTESTE_DAT  0xE1u  /**< pede o resultado do autoteste     */
-#define MAG_CMD_AUTOCAL        0xE2u  /**< inicia autocalibracao             */
-#define MAG_CMD_AUTOCAL_DAT    0xE3u  /**< pede o resultado da autocalibracao*/
-#define MAG_CMD_GAS_CAL        0xE4u  /**< inicia calibracao de gas          */
-#define MAG_CMD_FLOW_CAL       0xE6u  /**< inicia calibracao de fluxo        */
-#define MAG_CMD_HEADER         0xE8u  /**< informa o cabecalho do exame      */
-#define MAG_CMD_EXAM_START     0xEAu  /**< INICIA EXAME                      */
-#define MAG_CMD_SAMPLE         0xEBu  /**< pede amostragem continua          */
-#define MAG_CMD_EXAM_END       0xEDu  /**< ENCERRA EXAME                     */
+#define MAG_CMD_AUTOCAL        0xC1u  /**< INICIA CALIBRACAO, e aguarda 40 s */
+#define MAG_CMD_EXAM_START     0xCBu  /**< INICIA EXAME                      */
+#define MAG_CMD_EXAM_END       0xCFu  /**< FINALIZA EXAME                    */
+
+/* --- o que o DOCUMENTO diz, guardado para a hora em que ele for corrigido --
+ *
+ * Nada aqui e emitido. Fica porque, quando a versao nova do protocolo chegar,
+ * o trabalho vai ser conferir estes contra aqueles -- e sem este registro a
+ * comparacao viraria memoria de novo.
+ *
+ *   0xE0 autoteste        0xE1 resultado do autoteste
+ *   0xE2 autocalibracao   0xE3 resultado da autocalibracao
+ *   0xE4 calibracao de gas
+ *   0xE6 calibracao de fluxo
+ *   0xE8 cabecalho do exame
+ *   0xEA inicia exame     0xEB amostragem continua     0xED encerra exame
+ */
+
+/* Amostragem continua. NAO esta entre os tres acordados -- "comandos sao so 3"
+ * --, entao segue com o numero do documento e continua sem ser emitido. Se o
+ * MAG mandar dados sozinho, este comando nao precisa existir. */
+#define MAG_CMD_SAMPLE         0xEBu  /**< pede amostragem continua (inativo) */
 
 /** Fim de mensagem. O documento e explicito: tudo e seguido de CR. */
 #define MAG_EOM                0x0Du

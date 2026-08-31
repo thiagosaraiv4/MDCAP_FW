@@ -38,18 +38,15 @@
 #include "mag.h"
 
 /**
- * ⚠ CHUTE, E O UNICO DESTE ARQUIVO.
+ * ✅ INFORMADO EM 31/08/2026, com foto da tela do terminal: "Port: 4 115200
+ * 8N1 Non". Ou seja 115200 bps, 8 bits, sem paridade, 1 bit de parada, e
+ * "Non" = sem controle de fluxo -- que e o que UART_HWCONTROL_NONE faz abaixo.
  *
- * O item 6.2 de ESPEC_INTERFACE_MAG4.md ("Velocidade: ____ bps") foi enviado e
- * nunca voltou respondido. 9600 8N1 e o que se usa em analisador de gas antigo,
- * e o protocolo -- byte de comando mais CR, sem soma de verificacao -- combina
- * com isso. Mas e chute.
- *
- * Errar aqui NAO queima nada: da lixo nos dois sentidos, e so. E uma linha para
- * corrigir, e o resto deste arquivo nao muda.
+ * Antes daqui isto era chute (9600). Nao e mais: fecha o item 6.2 de
+ * ESPEC_INTERFACE_MAG4.md, que estava em branco desde que foi enviado.
  */
 #ifndef MDCAP_MAG_BAUD
-#define MDCAP_MAG_BAUD 9600u
+#define MDCAP_MAG_BAUD 115200u
 #endif
 
 static UART_HandleTypeDef s_uart;
@@ -58,8 +55,9 @@ static bool               s_pronta;
 /**
  * O transporte que o modulo do MAG passa a usar.
  *
- * Bloqueia de proposito. Uma mensagem tem DOIS bytes; a 9600 bps isso e 2,1 ms,
- * e comando de MAG e raro -- inicio de calibracao, inicio e fim de exame. Trocar
+ * Bloqueia de proposito. Uma mensagem tem DOIS bytes; a 115200 bps isso e
+ * 0,17 ms -- um centesimo de quadro --, e comando de MAG e raro de todo modo:
+ * inicio de calibracao, inicio e fim de exame. Trocar
  * isso por interrupcao ou DMA compraria um problema de concorrencia (a HAL ja
  * nos deu um, o DIEPEMPMSK do USB) para economizar um quadro que ninguem ve.
  *

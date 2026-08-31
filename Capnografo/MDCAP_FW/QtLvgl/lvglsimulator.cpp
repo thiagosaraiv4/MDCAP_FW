@@ -955,10 +955,20 @@ static void runMagTests(void)
     /* --- autocalibracao --- */
     navCheck("autocal e aceita quando ocioso", magAutoCal());
     navCheck("autocal manda dois bytes", magSaida.size() == 2);
-    navCheck("autocal manda o comando do documento",
-             (uint8_t)magSaida.at(0) == MAG_CMD_AUTOCAL);
+    /* ⚠ O LITERAL E DE PROPOSITO, e nao repeticao da constante.
+     *
+     * Comparar magSaida.at(0) com MAG_CMD_AUTOCAL confere a CONSTANTE CONTRA
+     * ELA MESMA: mexe no #define e o caso continua verde, provando so que o
+     * byte chegou ao transporte -- nunca QUAL byte. Ate 31/08 isso era o certo
+     * a fazer, porque o valor estava em disputa entre o documento e a mensagem.
+     * Deixou de estar: quem conhece o modulo fechou em 0xC1/0xCB/0xCF. Com o
+     * valor decidido, o teste passa a guardar o valor. */
+    navCheck("autocal manda 0xC1, o byte acordado em 31/08",
+             (uint8_t)magSaida.at(0) == 0xC1u);
+    navCheck("e a constante nao foi trocada por baixo",
+             MAG_CMD_AUTOCAL == 0xC1u);
     navCheck("e termina em CR, como o protocolo exige",
-             (uint8_t)magSaida.at(1) == MAG_EOM);
+             (uint8_t)magSaida.at(1) == 0x0Du);
     navCheck("durante a autocal o estado e CALIBRANDO",
              magEstado() == MAG_CALIBRANDO);
 
@@ -985,8 +995,10 @@ static void runMagTests(void)
     /* --- exame --- */
     magSaida.clear();
     navCheck("com a calibracao pronta, o exame comeca", magIniciaExame());
-    navCheck("iniciar exame manda o comando do documento",
-             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == MAG_CMD_EXAM_START);
+    navCheck("iniciar exame manda 0xCB, o byte acordado",
+             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == 0xCBu);
+    navCheck("e a constante de inicio nao foi trocada",
+             MAG_CMD_EXAM_START == 0xCBu);
     navCheck("iniciar exame tambem termina em CR",
              (uint8_t)magSaida.at(1) == MAG_EOM);
     navCheck("em exame, o estado diz isso", magEstado() == MAG_EM_EXAME);
@@ -1000,8 +1012,10 @@ static void runMagTests(void)
 
     magSaida.clear();
     navCheck("encerrar exame e aceito", magEncerraExame());
-    navCheck("encerrar manda o comando do documento",
-             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == MAG_CMD_EXAM_END);
+    navCheck("encerrar manda 0xCF, o byte acordado",
+             magSaida.size() == 2 && (uint8_t)magSaida.at(0) == 0xCFu);
+    navCheck("e a constante de encerrar nao foi trocada",
+             MAG_CMD_EXAM_END == 0xCFu);
 
     /* Volta para PRONTO e nao para OCIOSO: dois exames seguidos nao devem
      * custar 40 s de espera cada. */

@@ -289,32 +289,104 @@ CubeIDE ou o projeto para um caminho sem espaco.
 
 
 ----------------------------------------------------------------
-6. GRAVAR E RODAR PELA IDE
+6. GRAVAR E RODAR PELA IDE   -- passo a passo
 ----------------------------------------------------------------
 
-    Cabo USB-C no CN8 (o conector do ST-LINK, nao o outro)
-    Chavinha SW1 em "Internal Flash", NAO em "Bootloader"
+PASSO 0, E ELE E O QUE MAIS ECONOMIZA TEMPO
 
-    Run > Run Configurations...
-    duplo clique em "STM32 C/C++ Application"  (cria uma nova)
+Se voce ja tinha importado o projeto de um pacote ANTERIOR a
+01/09/2026, REIMPORTE antes de qualquer coisa. O CubeIDE guarda
+o .cproject em cache, e vai continuar dando o erro antigo por
+mais que o arquivo novo esteja no disco.
 
-    aba Main:
+  botao direito no projeto > Delete
+  >>> DESMARQUE "Delete project contents on disk" <<<
+  depois File > Import de novo, do pacote novo
+
+Sem isso, os passos abaixo repetem o mesmo erro.
+
+
+PASSO 1  A PLACA
+
+  Cabo USB-C no CN8 -- o conector do ST-LINK, nao o outro.
+  Um cabo so ja alimenta e grava.
+
+  Chavinha SW1 em "Internal Flash", NAO em "Bootloader".
+  Na posicao errada grava certo e o programa nunca roda.
+
+  Confira dois LEDs: LD6 e alimentacao do ST-LINK, LD7 e
+  comunicacao. LD6 apagado = problema de cabo ou porta, e nao
+  de configuracao. Nao adianta mexer na IDE.
+
+
+PASSO 2  ABRIR A CONFIGURACAO
+
+  Run > Run Configurations...
+
+  Na lista da esquerda, em "STM32 C/C++ Application", deve
+  aparecer MDCAP_U5 -- ela vem no pacote. Clique nela.
+
+  Se NAO aparecer, de duplo clique em "STM32 C/C++ Application"
+  para criar uma, e preencha a aba Main:
+      Project:            MDCAP_U5
       C/C++ Application:  build/MDCAP_U5.elf
-      Em "Build (if required) before launching", marque
-      "Disable auto build"        <-- IMPORTANTE
 
-    Run
 
->>> "Disable auto build" evita que a IDE tente recompilar na
-    hora de gravar. Se o build estiver com o problema do passo 3,
-    sem essa marcacao voce nao consegue nem gravar um binario
-    que ja esta pronto.
+PASSO 3  ABA DEBUGGER
 
-Para depurar com breakpoint, o mesmo, mas em Debug
-Configurations. Os simbolos estao no .elf.
+  Debug probe .......... ST-LINK (ST-LINK GDB server)
+  Interface ............ SWD
+  Frequency ............ automatico, deixe como esta
+  Access port .......... 0
 
-DEPOIS DE GRAVAR: a placa pode levar ate 10 segundos ate a tela
-acender. E normal.
+  Board ................ STM32U5G9J-DK2
+  Device ............... STM32U5G9ZJTx
+
+  >>> ESCOLHA PELA PLACA, e o Device se preenche sozinho. E o
+      caminho com menos chance de errar. A peca de verdade e a
+      STM32U5G9ZJT6Q, em LQFP144; na lista do CubeIDE o sufixo
+      final vira "x".
+
+  Deixe desmarcado "Shared ST-LINK".
+
+
+PASSO 4  RODAR
+
+  Apply, depois Run.
+
+  O esperado: compila (ja provado), grava, e a placa reinicia.
+  A tela pode levar ate 10 segundos para acender. E normal.
+
+
+SE NAO CONECTAR
+
+  "No STM32 target found" ou "ST-LINK not connected"
+      -> cabo no CN8? LD6 aceso? outro programa segurando o
+         ST-LINK (RealTerm, CubeProgrammer aberto)? So um
+         programa por vez fala com ele.
+
+  Conecta e falha ao gravar
+      -> na aba Debugger, marque "Connect under reset" e tente
+         de novo. Este firmware comeca a desenhar assim que
+         liga, e em alguns casos isso atrapalha a conexao
+         normal.
+
+  "requires the selected build configuration to use the MCU ARM
+  GCC toolchain"
+      -> e o erro que o pacote de 01/09 corrigiu. Se aparecer,
+         voce esta com o projeto antigo em cache: volte ao
+         PASSO 0.
+
+
+NAO PRECISA DA IDE PARA GRAVAR
+
+  Vale lembrar: os .bat em binarios-prontos/ gravam com duplo
+  clique, sem IDE, sem configuracao e sem compilar. Se o
+  objetivo do momento e so ver rodando, aquele caminho ja
+  funciona e ja foi usado com sucesso.
+
+  A IDE importa para DEPURAR -- breakpoint, ver variavel, Live
+  Expressions. Para isso use Debug em vez de Run.
 
 
 ----------------------------------------------------------------

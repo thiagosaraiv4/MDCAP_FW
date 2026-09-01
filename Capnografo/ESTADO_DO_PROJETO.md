@@ -1,8 +1,66 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **31/08/2026** (tarde)
+> Última atualização: **31/08/2026** (noite)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 🔌 ONDE PARAMOS — 31/08/2026, noite
+
+**O MAG deixou de falar por USB e passou a falar por fio.** É a mudança do dia,
+e ela move o projeto na direção do produto: a CN2 era andaime de bancada, e o
+aparelho final conversa com o analisador por cobre.
+
+### O que ficou decidido, e por quem
+
+| pergunta | resposta | de onde veio |
+|---|---|---|
+| por onde falar | **UART4, CN1 pinos 16 e 18**, terra em qualquer ímpar | Ricardo, 31/08 |
+| velocidade | **115200 8N1**, sem controle de fluxo | foto do RealTerm |
+| bytes de comando | **`0xC1`** calibra · **`0xCB`** inicia · **`0xCF`** encerra | "comandos são só 3 … até arrumarem o documento" |
+| o MAG responde? | **sim, manda dados** — formato ainda desconhecido | 31/08, 22h04 |
+| qual MAG | a **antiga, de `ATxmega128A4U`** — não a do Nordic | 31/08 |
+| tem UART antes do RS-232? | **tem** — então nada de MAX3232, é fio direto | 31/08, 21h18 |
+
+### O que entrou no firmware
+
+- `MDCAP_U5/Core/Src/mag_uart.c` — UART4, e a **captura crua** do que chega:
+  ISR de recepção, anel de 1024, três contadores legíveis por SWD. Não
+  interpreta nada de propósito.
+- A CN2 continua subindo, mas virou **espelho**: repete o que sai pelo fio.
+- A **tela de calibração passou a durar 40 s**, derivada de `MAG_AUTOCAL_MS`.
+  Antes levava 5,4 s e anunciava "aprovada" com o analisador aquecendo — quem
+  apertasse "Iniciar teste" ali começava um exame com o `0xCB` nunca saindo.
+
+### 🔴 O que a próxima sessão precisa saber antes de mexer
+
+1. **A UART4 nunca rodou em silício.** Compila, e o byte certo sai — conferido
+   no opcode e na tabela de vetores —, mas nenhum fio foi ligado. A CN2 **já
+   foi** provada (29/08, RealTerm).
+2. **O formato dos dados chega em 01/09.** É o que destrava escrever o
+   interpretador. Até lá, a captura crua existe para o formato virar **medida**,
+   não leitura de documento — o mesmo documento errou os três comandos.
+3. **Onde plugar o parser** está escrito em `MDCAP_U5/Docs/UART-DO-MAG-COMO-USAR.txt`,
+   seção 10: em `mag.c`, não no `mag_uart.c`, porque `mag.c` compila no
+   simulador e aí dá para testar sem placa.
+4. **Não confie nos bytes de resposta do documento** (`0xF2`, `0xF3`, `0xFB`,
+   `0xFE`) sem conferir na captura.
+
+### Entregue ao Ricardo em 31/08, à noite
+
+`MDCAP_U5-COMPLETO.zip`, 23,8 MB: projeto inteiro, os quatro binários em
+`.elf`/`.bin`/`.hex`, os `.bat`, o `.ioc` com a UART4 **validado pelo CubeMX**,
+e três textos — `COMECE-AQUI`, `LEIA-PRIMEIRO` e o novo
+`UART-DO-MAG-COMO-USAR`, este último escrito para eles trabalharem um dia
+inteiro sem poder perguntar nada.
+
+> ⚠️ **Os textos de entrega agora são versionados** (`MDCAP_U5/Docs/`). Não
+> eram, e por isso a varredura de afirmações vencidas que passou pelos `.md`
+> não os alcançou: o `LEIA-PRIMEIRO` foi para o pacote ainda **abrindo com "a
+> tela fica apagada"**, três dias depois de ela acender. Um `grep` no
+> repositório agora encontra os três.
+
 
 ## 🗓️ A data que o relógio aceitava e ninguém tinha pedido (31/08/2026)
 

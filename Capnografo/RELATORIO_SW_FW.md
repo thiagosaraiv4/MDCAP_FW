@@ -7,8 +7,9 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 26/08/2026 (1ª emissão 09/08/2026) |
-| **Repositório** | `MDCAP_FW`, branch `main` |
+| **Data** | 31/08/2026 (1ª emissão 09/08/2026; anteriores em 26/08 e 27/08) |
+| **Repositório** | `MDCAP_FW` e `MDCAP_U5`, branch `main` |
+| **Nesta emissão** | o firmware **rodou no alvo** (28/08) e ganhou a **interface serial com o analisador** (FW08) |
 
 ---
 
@@ -78,7 +79,7 @@ MDCAP_U5/                      projeto de firmware do STM32U5G9J-DK2
 > importá-lo**. Quem "organizar" isso movendo de volta reintroduz o problema.
 
 O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 547 verificações, e o roteiro de captura de 23 para 35
+lógica passou de 286 para 603 verificações, e o roteiro de captura de 23 para 35
 telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
@@ -444,6 +445,37 @@ ensaio com hardware** — estão em 7.3.
 marcas de estado estacionário e de amostra suspeita gravadas junto de cada
 amostra.
 
+**FW08 — a interface serial com o analisador de gases (29 a 31/08/2026).**
+Item novo nesta emissão, e o primeiro que atravessa a fronteira do aparelho.
+
+| camada | onde | o que faz |
+|---|---|---|
+| protocolo | `App/mag.c`, `mag.h` | máquina de quatro estados, os três comandos, a regra dos 40 s. Independente de placa: compila no firmware **e** no simulador, e é por isso que tem teste |
+| transporte | `MDCAP_U5/Core/Src/mag_uart.c` | UART4 em `PC10`/`PC11` (CN1, pinos 16 e 18), 115200 8N1 |
+| observação | `usbd_cdc_if.c` + a CN2 | porta serial virtual que **espelha** o tráfego, para o fio não ficar invisível na bancada |
+
+O transporte é registrado por ponteiro de função (`magSetTransport`), e foi essa
+costura que permitiu trocar USB por serial em 31/08 sem tocar no protocolo.
+
+Três comandos, dois bytes cada, terminados em CR: **`0xC1`** inicia calibração,
+**`0xCB`** inicia exame, **`0xCF`** encerra. Emitidos, respectivamente, ao abrir
+a tela de calibração (e no botão *Calibrar de novo*), ao iniciar o exame, e ao
+finalizar **ou abortar** — abortar sem avisar deixaria o analisador em exame
+indefinidamente.
+
+**A recepção captura sem interpretar, de propósito.** O analisador manda dados,
+mas o formato ainda não foi informado, e o documento do protocolo já se mostrou
+errado nos comandos. Escrever interpretador sobre ele seria construir sobre
+areia. Então uma interrupção recolhe cada byte num anel de 1024 — por
+interrupção e não por sondagem, porque a 115200 chega um byte a cada 87 µs
+enquanto o laço gráfico passa dezenas de milissegundos entre voltas — e três
+contadores (`recebidos`, `perdidos`, `erros`) ficam legíveis por SWD. Quando o
+formato chegar, ele vira **medida** e não leitura de documento.
+
+> **Não foi ligado a um analisador.** Compila, o byte correto sai (conferido no
+> código gerado) e a interrupção está na tabela de vetores (entrada 80). A porta
+> virtual da CN2 **foi** provada em silício; a UART do CN1 não.
+
 ---
 
 ### 3.3 Trabalho executado após a 1ª emissão (10/08 a 18/08/2026)
@@ -560,7 +592,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
-**547 verificações** (eram 286 em 10/08, 362 em 17/08 e 534 em 19/08): destinos de navegação,
+**603 verificações** (eram 286 em 10/08, 362 em 17/08, 534 em 19/08 e 547 em 27/08): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -595,7 +627,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 |---|---|---|---|---|
 | Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | **35/35, código 0** |
 | Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | **35/35 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **547/547, código 0** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **603/603, código 0** |
 | Toque alcançável | 3 botões | 25 telas | 35 telas | **35 telas, 0 inalcançável** |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** |
 | Compilação para o alvo | — | — | **não havia projeto** | **`MDCAP_U5` linka**; *Build* do CubeIDE 0 erros |
@@ -792,12 +824,36 @@ foi confirmado por oito execuções consecutivas.
 
 ---
 
+**5.9 Dois defeitos de integração achados em 31/08, e nenhum apareceria em
+compilação.**
+
+*A tela dizia "calibração aprovada" antes do analisador estar pronto.* O
+temporizador da tela era de 900 ms fixos — seis passos, 5,4 s — contra os 40 s
+que o analisador leva. Quem apertasse *Iniciar teste* naquela janela começava
+um exame **do lado do aparelho** enquanto o comando `0xCB` nunca saía, porque a
+recusa da camada do MAG é descartada. Tela e analisador divergindo em silêncio,
+que num aparelho de medida é o pior desfecho. A tela passou a derivar a duração
+de `MAG_AUTOCAL_MS`, com arredondamento para cima, de modo que ela **termina
+depois** do analisador — nunca antes.
+
+*A data pulava de mês.* Achado pela própria suíte, e só visível nos dias 29 a
+31: o ajuste lia dia, mês e ano de três seletores independentes e entregava a
+`mktime()`, que **normaliza** data impossível em vez de recusar. 31 de setembro
+virava 1º de outubro, e o seletor continuava mostrando 31. Como o exame é
+carimbado com essa data, o efeito seria exame datado errado no arquivo do
+paciente. Corrigido impedindo em vez de corrigindo depois: o seletor de dia
+encolhe conforme o mês.
+
+---
+
+---
+
 ## 6. Limitações conhecidas
 
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 547
+**6.0 A verificação automática não alcança a camada de firmware.** As 603
 verificações e as 35 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
@@ -809,12 +865,23 @@ observar** — entre eles chamadas à biblioteca gráfica a partir de contexto d
 interrupção, que podem corromper memória. Estão registrados com arquivo e linha
 no documento de estado do projeto, com ordem de correção sugerida.
 
-**6.1 Nenhum teste em hardware.** Não há placa do produto. Desde 27/08/2026 há
-um kit de desenvolvimento acessível por terceiro, que grava e reporta — o que
-permitiu encontrar um defeito real (§3.4), mas **não** substitui ensaio: não há
-instrumentação, medição nem repetibilidade. A
-consequência prática é que o desempenho gráfico, o consumo, a integridade da
-SDRAM, o tempo real do laço e o alarme audível **não foram medidos no alvo**.
+**6.1 O alvo passou a existir, mas ensaio continua não havendo.** Não há placa
+do **produto**. Desde 27/08/2026 há um kit de desenvolvimento acessível por
+terceiro, e em **28/08 o firmware rodou nele**: a tela acendeu e respondeu ao
+toque; em 29/08 a GPU e a porta serial virtual também.
+
+Isso mudou a fronteira do que se sabe, e é preciso ser exato sobre quanto:
+
+| verificado no alvo | continua sem verificação |
+|---|---|
+| relógio, LTDC, DMA2D/GPU2D, cache, MPU, toque | consumo, tempo real do laço, integridade da memória externa |
+| a porta serial virtual da CN2, com tráfego | a UART do CN1 — nunca teve fio ligado |
+| que o binário arranca e sustenta a interface | **qualquer medição**: não há sensor nem gás |
+
+**Ligar não é medir, e o kit não é o produto.** Não há instrumentação nem
+repetibilidade, os números na tela são sintéticos, e o alarme audível continua
+sem alto-falante no kit. O que a gravação encerrou foi a dúvida sobre a cadeia
+de vídeo; o resto da lista permanece.
 
 **6.2 A coordenada de toque é exercitada apenas em parte.** O teste de
 navegação dispara eventos nos botões reais (`lv_obj_send_event`) em boa parte
@@ -969,7 +1036,7 @@ revisor recebe texto legível e pode gastar a atenção no conteúdo.
 | Item | Depende de | Impacto |
 |---|---|---|
 | FW02 energia | CIs de carga e chaveamento da placa nova | Módulo herdado, não adaptado |
-| FW06 parser RS-232 | **Protocolo do MAG4** | Camada pronta, sem tradutor de quadro |
+| FW06 parser da serial | **Formato dos dados do MAG** — prometido para 01/09/2026 | Transporte pronto e recepção capturando; falta o tradutor de quadro |
 | Limiares de alarme | Planilha de ERU / equipe clínica | Mecanismo pronto **e agora persistente**; os valores é que são sugestão |
 | Quem pode calibrar | Definição de produto | Operador ou só serviço autorizado. Muda a tela, não o formato gravado |
 | Backend FatFS | Definição do meio de armazenamento | Exportação testada só em disco de PC |
@@ -986,6 +1053,26 @@ está junto dos sensores.
 
 **Esta é a pendência de maior impacto do projeto** e convém resolvê-la por
 definição escrita antes do início da integração.
+
+> 🔄 **Atualização de 31/08/2026.** O *transporte* dessa integração deixou de
+> ser pendência: pinos, velocidade e comandos estão definidos e implementados
+> (FW08). O que continua aberto é exatamente a pergunta acima — **quais dados
+> descem pelo fio**, calculados ou crus. O formato foi prometido para 01/09.
+>
+> Enquanto ele não chega, o firmware **captura sem interpretar**: quando a
+> descrição chegar, ela poderá ser conferida contra o que o analisador
+> realmente manda, em vez de aceita como está. Essa precaução não é gratuita —
+> o mesmo documento de protocolo trazia os comandos `0xE2`/`0xEA`/`0xED`, e os
+> corretos são `0xC1`/`0xCB`/`0xCF`.
+
+**Alimentação USB do kit — decidido por hardware, e vale para o produto.** A
+CN2 do DK2 é *Sink only* (UM3223, p.19): ela nunca hospedará um pendrive, e
+adaptador não resolve. A exportação de exames em pendrive, como está escrita
+na proposta, **exige host USB** — e host precisa fornecer `VBUS`. Se o
+requisito permanecer, a eletrônica do produto precisa prever **chave de carga
+de `VBUS`**; não é ajuste de firmware. A alternativa que dispensa isso é a
+placa se apresentar como disco (MSC) e o computador copiar dela: mesmo
+resultado, sem host.
 
 **Licença da fonte Ubuntu — texto resolvido em 21/08/2026** (ver 8.2). O texto
 oficial da UFL 1.0 está na tela de Licenças, íntegro e verificado.
@@ -1151,7 +1238,7 @@ nunca fora inicializado) a erros de aritmética na documentação.
 
 > Isto é registrado porque é **método, não anedota**: os seis defeitos têm a
 > mesma assinatura — *verificar bem uma metade e dar a outra por consequência*.
-> Nenhum apareceria em compilação, e todos passaram pelas 547 verificações
+> Nenhum apareceria em compilação, e todos passaram pelas verificações da época
 > automáticas sem serem tocados. **Revisão por quem não escreveu o código é o
 > único instrumento que pega esse padrão.** Recomenda-se repeti-la antes de cada
 > marco de integração, e não só quando alguém lembrar.
@@ -1170,7 +1257,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **547
+de calendário, persistência de configuração e desenho das telas — **603
 verificações automáticas e 35 capturas em três idiomas**, todas passando. Eram
 286 e 23 na 1ª emissão e 534 e 35 na 2ª; o que foi feito entre elas está nas
 seções 3.3 e 3.4.

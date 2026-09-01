@@ -37,6 +37,18 @@
      carregar, e um .cproject que nao carrega impede o CubeIDE de abrir o
      projeto inteiro. Pego pela validacao logo depois de escrever. -->
      <toolChain id="org.eclipse.cdt.build.core.prefbase.toolchain.1" name="MCU ARM GCC" resourceTypeBasedDiscovery="false" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.toolchain.exe.debug">
+<!-- Opcoes de dispositivo exigidas pelo lancador de Debug e Run da ST.
+     Sem elas ele recusa com "STM32 target device not found for selected
+     build configuration", mesmo com a toolchain ja declarada acima.
+     Nao afetam a compilacao: quem compila e o Makefile, que ja passa
+     mcpu, mfpu e mfloat-abi por conta propria. Servem para a IDE saber
+     QUAL CHIP gravar. Identificadores copiados do .cproject do MDCAP_FW,
+     gerado pelo proprio CubeIDE, e o valor da FPU conferido nos plugins. -->
+<option id="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_mcu.1000000" name="MCU" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_mcu" useByScannerDiscovery="false" value="STM32U5G9ZJTx" valueType="string"/>
+<option id="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_cpuid.1000001" name="CPU" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_cpuid" useByScannerDiscovery="false" value="0" valueType="string"/>
+<option id="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_coreid.1000002" name="Core" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.target_coreid" useByScannerDiscovery="false" value="0" valueType="string"/>
+<option id="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.fpu.1000003" name="FPU" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.fpu" useByScannerDiscovery="false" value="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.fpu.value.fpv5-sp-d16" valueType="enumerated"/>
+<option id="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.floatabi.1000004" name="Float ABI" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.floatabi" useByScannerDiscovery="false" value="com.st.stm32cube.ide.mcu.gnu.managedbuild.option.floatabi.value.hard" valueType="enumerated"/>
 							<targetPlatform binaryParser="org.eclipse.cdt.core.ELF" id="org.eclipse.cdt.build.core.prefbase.toolchain.1.1" name=""/>
 							<builder arguments="/c &quot;${workspace_loc:/MDCAP_U5}\build-cubeide.bat&quot; -j8" command="cmd" id="org.eclipse.cdt.build.core.settings.default.builder.1" keepEnvironmentInBuildfile="false" managedBuildOn="false" name="Gnu Make Builder" superClass="org.eclipse.cdt.build.core.settings.default.builder"/>
 							<tool id="org.eclipse.cdt.build.core.settings.holder.libs.1" name="holder for library settings" superClass="org.eclipse.cdt.build.core.settings.holder.libs"/>

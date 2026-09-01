@@ -17,22 +17,25 @@
 			<storageModule moduleId="cdtBuildSystem" version="4.0.0">
 				<configuration artifactName="MDCAP_U5" buildProperties="" description="Compila pelo Makefile deste diretorio" id="0.1234567890" name="Default" parent="org.eclipse.cdt.build.core.prefbase.cfg">
 					<folderInfo id="0.1234567890." name="/" resourcePath="">
-						<!-- ⚠ superClass e a toolchain da ST, e nao a generica de Makefile project.
+						<!-- ATENCAO: superClass e a toolchain da ST, e nao a generica de Makefile.
 
-     Isto NAO converte o projeto para build gerenciado: managedBuildOn continua
-     false, quem compila continua sendo o Makefile deste diretorio, e o .elf sai
+     Isto NAO converte o projeto para build gerenciado. O managedBuildOn segue
+     false, quem compila segue sendo o Makefile deste diretorio, e o .elf sai
      com o mesmo tamanho. A declaracao existe por UM motivo: o lancador de
-     Debug/Run da ST RECUSA configuracao cujo build nao declare a toolchain
-     dela, com a mensagem
+     Debug e Run da ST RECUSA configuracao cujo build nao declare a toolchain
+     dele, com a mensagem "This launch configuration requires the selected
+     build configuration to use the MCU ARM GCC toolchain", que apareceu em
+     01/09/2026 ao apertar Run.
 
-         "This launch configuration requires the selected build configuration
-          to use the MCU ARM GCC toolchain."
+     Trocar a superClass satisfaz a checagem sem tocar em como se compila.
+     Conferido rodando o build headless depois da troca: 0 errors, o involucro
+     build cubeide no log, nenhum makefile gerado pela IDE, e 488276 bytes de
+     texto, igual ao de antes.
 
-     que foi o que apareceu em 01/09/2026 ao apertar Run. Trocar a superClass
-     satisfaz a checagem sem tocar em como se compila -- conferido rodando o
-     build headless depois da troca: 0 errors, o involucro build-cubeide.bat
-     no log, nenhum makefile gerado pela IDE, e 488276 bytes de texto, igual
-     ao de antes. -->
+     E CUIDADO AO EDITAR ESTA NOTA: dois hifens seguidos sao ilegais dentro de
+     comentario XML. A primeira versao dela tinha varios, o arquivo parou de
+     carregar, e um .cproject que nao carrega impede o CubeIDE de abrir o
+     projeto inteiro. Pego pela validacao logo depois de escrever. -->
      <toolChain id="org.eclipse.cdt.build.core.prefbase.toolchain.1" name="MCU ARM GCC" resourceTypeBasedDiscovery="false" superClass="com.st.stm32cube.ide.mcu.gnu.managedbuild.toolchain.exe.debug">
 							<targetPlatform binaryParser="org.eclipse.cdt.core.ELF" id="org.eclipse.cdt.build.core.prefbase.toolchain.1.1" name=""/>
 							<builder arguments="/c &quot;${workspace_loc:/MDCAP_U5}\build-cubeide.bat&quot; -j8" command="cmd" id="org.eclipse.cdt.build.core.settings.default.builder.1" keepEnvironmentInBuildfile="false" managedBuildOn="false" name="Gnu Make Builder" superClass="org.eclipse.cdt.build.core.settings.default.builder"/>

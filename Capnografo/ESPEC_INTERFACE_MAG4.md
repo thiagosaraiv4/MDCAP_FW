@@ -296,12 +296,29 @@ GND         ──────   CN1 pino 15   (ou qualquer ímpar)
 **1,6 a 3,6 V**, e o sufixo `U` é de USB, que exige 3,0–3,6 V — logo aquela
 placa opera em 3,3 V. As margens sobram:
 
-| sentido | quem entrega | quem precisa | folga |
+| sentido | quem entrega (mín. garantido) | quem exige | folga |
 |---|---|---|---|
-| nós → MAG | `VDDIOx − 0,4` = **2,9 V** mín. | XMEGA lê alto a partir de 0,7×3,3 = **2,31 V** | ✅ |
-| MAG → nós | ~3,0 V (`VCC − 0,3`) | nosso limiar fica perto de 2 V | ✅ |
+| **nós → MAG** | `VDDIOx − 0,4` = **2,9 V** (DS14102 T.94) | XMEGA `VIH` = **2,0 V**, limiar LVTTL (DS40002166A T.36-7) | **900 mV** ✅ |
+| **MAG → nós** | XMEGA `VOH` = **2,4 V** a 2 mA (mesma tabela) | STM32 `VIH` = 0,7 × 3,3 = **2,31 V** (T.95) | **90 mV** ⚠️ |
 
-Nenhum dos dois é marginal, ao contrário do caso de 5 V que se temia.
+> ⚠️ **A folga de volta é fina no papel — 90 mV — e vale saber disso antes de
+> perder tempo procurando defeito no software.** Na prática ela é bem maior:
+> os 2,4 V do XMEGA são garantidos **drenando 2 mA**, e uma linha de UART
+> entregando a uma entrada CMOS drena microampères. Sem carga o próprio
+> documento dá `0,94 × VCC` típico, isto é ~3,1 V, o que devolve ~800 mV de
+> folga real.
+>
+> O `VIH` do STM32 também tem um valor **caracterizado** mais folgado —
+> `0,5 × VDDIOx + 0,2` = 1,85 V — mas ele carrega a nota *"not tested in
+> production"*. Para dimensionar, vale o garantido.
+>
+> **Consequência prática: não muda nada agora.** Mas se aparecer recepção
+> intermitente, é aqui que se olha primeiro — e a causa provável seria carga
+> extra no pino do XMEGA (LED, divisor, cabo longo), não o firmware.
+
+> 📏 **A 115200, o cabo importa mais que esses milivolts.** Fio curto e o par
+> com o terra junto. Se precisar de distância, aí sim volta a conversa do
+> RS-232 — que existe justamente para isso.
 
 **O que a MAG precisa configurar:** `115200`, 8 bits, sem paridade, 1 stop, sem
 controle de fluxo. Igual ao nosso — já está no firmware.

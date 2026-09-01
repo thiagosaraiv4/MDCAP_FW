@@ -164,14 +164,22 @@ SE ELE NAO ACHAR. A mensagem diz o que fazer, e ha duas saidas:
      campo "Build command" ponha o caminho completo do seu
      make.exe seguido de -j8.
 
->>> O QUE NAO FOI TESTADO AQUI: o clique no botao Build dentro
-    do CubeIDE. Nao ha CubeIDE nesta maquina para automatizar
-    isso. O que FOI testado, e passou, foi o comando exato que a
-    IDE monta -- cmd /c "<projeto>\build-cubeide.bat" -j8 all --
-    rodado inclusive de FORA da pasta do projeto, que e o caso
-    pior. Se o botao Build falhar mesmo assim, a saida (b) acima
-    reproduz o comportamento antigo, e a saida A do passo 5
-    compila sem a IDE.
+>>> ISTO FOI TESTADO NO PROPRIO CubeIDE, e nao deduzido.
+
+    Em 01/09/2026 o zip foi extraido numa pasta limpa e o
+    proprio STM32CubeIDE 2.2.0 importou e compilou, em modo
+    headless -- que e o mesmo build do botao, sem a janela:
+
+        Build Finished. 0 errors, 7 warnings.
+        codigo de saida 0
+
+    O log mostra a IDE chamando o involucro e ele achando o make
+    sozinho. E o .elf que a IDE produziu tem 488276 bytes de
+    texto, o MESMO numero do build por linha de comando.
+
+    Os 7 avisos que restam sao de codigo preexistente -- const
+    em stbtt, variaveis nao usadas, segmento RWX. Nao sao novos
+    e nao impedem nada.
 
 
 ----------------------------------------------------------------
@@ -234,6 +242,15 @@ a flag direto.
            Passe o seu na mao, acrescentando no Build command:
              GCC_PATH=C:/seu/caminho/gnu-tools-for-stm32.../tools/bin
            E o diretorio que contem arm-none-eabi-gcc.exe.
+
+"Build Failed. 8 errors" -- com o .elf gerado ao lado
+        -> ACONTECIA ate 01/09/2026, e ja esta corrigido. Se
+           voce pegou um pacote anterior a essa data, e falso:
+           eram os oito stubs da libnosys (_close, _write...),
+           cada um precedido de uma linha "in function" que o
+           analisador do CDT classifica como erro. `grep error:`
+           no log dava zero e o binario estava certo. A correcao
+           foi definir os stubs em Core/Src/syscalls.c.
 
 "Error 127"
         -> quase sempre e o compilador nao encontrado, e nao

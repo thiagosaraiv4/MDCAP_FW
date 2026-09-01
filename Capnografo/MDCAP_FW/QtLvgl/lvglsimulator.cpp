@@ -933,6 +933,20 @@ static void civilReject(const char * what, int y, int mo, int d,
  * conferem byte a byte -- inclusive o CR, que o documento exige no fim de
  * cada mensagem e que e o tipo de coisa que se esquece.
  * ---------------------------------------------------------------------- */
+/* Adiantamento do relogio, so para teste. Definido AQUI, antes do primeiro
+ * uso, e nao junto do tick_get_cb la embaixo -- em C++ a ordem importa.
+ *
+ * O tempo do LVGL no simulador sai de um QElapsedTimer, isto e, do relogio de
+ * verdade; por isso lv_tick_inc() nao move nada aqui. Enquanto a tela de
+ * calibracao levava 5,4 s dava para esperar de verdade. Agora ela leva 40 s,
+ * porque acompanha o MAG, e esperar isso numa suite de 600 casos e inviavel.
+ *
+ * Adiantar NAO e pular para o fim: um temporizador do LVGL dispara UMA vez por
+ * chamada de lv_timer_handler(), nao uma por periodo vencido. Saltar 40 s de
+ * uma vez faria a calibracao andar um passo so. Por isso salta-se de periodo
+ * em periodo. */
+static qint64 s_tickSalto = 0;
+
 static QByteArray magSaida;
 
 /* Transporte que sempre recusa: reproduz o CDC com o cabo fora. */
@@ -969,6 +983,15 @@ static void runMagTests(void)
              MAG_CMD_AUTOCAL == 0xC1u);
     navCheck("e termina em CR, como o protocolo exige",
              (uint8_t)magSaida.at(1) == 0x0Du);
+    /* ⚠ A REGRA, e nao a formula: a tela nao pode dizer "aprovada" antes de o
+     * MAG estar pronto. Ate 31/08 a tela levava 5,4 s contra 40 s do MAG, e
+     * quem apertasse "Iniciar teste" naquela janela comecava um exame do nosso
+     * lado com o 0xCB nunca saindo -- a recusa de magIniciaExame() e
+     * descartada de proposito. Compara DURACAO com DURACAO; nao repete a
+     * divisao, senao conferiria a conta contra ela mesma. */
+    navCheck("a tela de calibracao nao termina antes do MAG",
+             testFlowCalDuracaoMs() >= MAG_AUTOCAL_MS);
+
     navCheck("durante a autocal o estado e CALIBRANDO",
              magEstado() == MAG_CALIBRANDO);
 
@@ -1500,11 +1523,17 @@ static void runNavTest()
      * passa no relogio. Sem o sleep, quarenta chamadas seguidas levam
      * microssegundos, o timer nunca corre e calStep fica em zero — a
      * verificacao seguinte passava sozinha e nao provava nada. */
-    QElapsedTimer wait;
-    wait.start();
-    while(calibrationDebugStep() < 6 && wait.elapsed() < 10000) {
+    /* Adianta o relogio de periodo em periodo, em vez de dormir 40 s.
+     *
+     * O limite de voltas e o dobro dos passos: se a tela precisar de mais que
+     * isso, alguma coisa mudou e o caso tem de FALHAR em vez de rodar para
+     * sempre. E o salto por passo sai de testFlowCalDuracaoMs(), nao de um
+     * numero escrito aqui -- senao mudar a duracao quebraria o teste por um
+     * motivo que nada tem a ver com o defeito que ele guarda. */
+    const qint64 porPasso = (qint64)(testFlowCalDuracaoMs() / 6u) + 1;
+    for(int volta = 0; volta < 12 && calibrationDebugStep() < 6; volta++) {
+        s_tickSalto += porPasso;
         lv_timer_handler();
-        QThread::msleep(20);
     }
     navCheck("1a calibracao progride ate o fim", calibrationDebugStep() == 6);
 
@@ -4632,7 +4661,7 @@ lv_indev_t * indev_keypad;
 
 static uint32_t tick_get_cb(void)
 {
-    return (uint32_t)s_tick.elapsed();
+    return (uint32_t)(s_tick.elapsed() + s_tickSalto);
 }
 
 void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)

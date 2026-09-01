@@ -48,7 +48,28 @@ endif
 # Achando nada, o valor fica vazio e o build para em "arm-none-eabi-gcc nao
 # encontrado" -- que ao menos diz o que falta. Nesse caso, passe na mao:
 #     make GCC_PATH=C:/caminho/para/gnu-tools/bin
-CUBE_PLUGINS := $(wildcard C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins)
+# Procura em TODOS os lugares onde a ST costuma instalar, e nao so no C:/ST.
+# Em 01/09/2026 o Ricardo nao conseguiu compilar na maquina dele, e este e um
+# dos dois motivos: aqui so se olhava o caminho padrao. O outro esta no
+# .cproject, e nao da para resolver por curinga -- ver Docs/COMPILAR-NO-CUBEIDE.txt.
+#
+# %LOCALAPPDATA%/Programs entra porque o CubeMX mora la nesta maquina, e a ST
+# usa esse caminho quando se instala sem direito de administrador.
+# ⚠ SO CAMINHOS SEM ESPACO, e isso e escolha e nao esquecimento.
+#
+# "C:/Program Files/..." nao entra porque nao funcionaria: $(wildcard) ate acha
+# se o padrao for escrito literalmente, mas o resultado VOLTA COM O ESPACO e o
+# make o parte em duas palavras na etapa seguinte -- e o compilador acabaria
+# invocado pela metade do caminho. Suportar isso exigiria citar o caminho em
+# todos os comandos de compilacao, o que mexe num build que funciona.
+#
+# Listar um caminho que nunca casa seria pior que nao listar: faria o proximo
+# leitor pensar que o caso esta coberto. Quem instalar num diretorio com espaco
+# usa a saida documentada abaixo -- make GCC_PATH=... -- e a mensagem de erro
+# diz isso.
+CUBE_RAIZES := C:/ST D:/ST E:/ST                $(subst \,/,$(LOCALAPPDATA))/Programs                $(subst \,/,$(USERPROFILE))/ST
+CUBE_PLUGINS := $(wildcard $(addsuffix /STM32CubeIDE*/STM32CubeIDE/plugins,$(CUBE_RAIZES)))
+CUBE_PLUGINS += $(wildcard $(addsuffix /STM32CubeIDE*/plugins,$(CUBE_RAIZES)))
 GCC_ACHADO   := $(lastword $(sort $(wildcard $(addsuffix /com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32*.win32*/tools/bin,$(CUBE_PLUGINS)))))
 GCC_PATH ?= $(GCC_ACHADO)
 
@@ -63,7 +84,7 @@ GCC_PATH ?= $(GCC_ACHADO)
 # travar o clean deixa a arvore suja sem saida.
 ifeq ($(strip $(GCC_PATH)),)
   ifneq ($(MAKECMDGOALS),clean)
-    $(error Nao achei o arm-none-eabi em C:/ST/STM32CubeIDE*/STM32CubeIDE/plugins/. \
+    $(error Nao achei o arm-none-eabi. Procurei em C:/ST, D:/ST, E:/ST, %LOCALAPPDATA%/Programs e %USERPROFILE%/ST (caminhos sem espaco). \
 Passe o caminho na mao, por exemplo: \
 make GCC_PATH=D:/ST/STM32CubeIDE_2.2.0/STM32CubeIDE/plugins/com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.14.3.rel1.win32_1.0.100.202602081740/tools/bin \
 -- e o diretorio que contem arm-none-eabi-gcc.exe)

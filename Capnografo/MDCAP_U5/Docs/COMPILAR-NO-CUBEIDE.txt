@@ -1,0 +1,309 @@
+================================================================
+   COMPILAR E RODAR NO STM32CubeIDE
+   Passo a passo, do zero
+   01/09/2026
+================================================================
+
+Escrito porque "tento compilar no STM32CubeIDE e nao roda" tem
+DUAS causas conhecidas, e as duas dao mensagem que nao diz o que
+falta. Estao no passo 3 e no passo 5.
+
+Se voce so quer GRAVAR e ver funcionando, nao precisa de nada
+disto: os binarios prontos estao em binarios-prontos/ e o
+COMECE-AQUI.txt explica. Isto aqui e para ALTERAR o firmware.
+
+
+----------------------------------------------------------------
+0. QUE PLATAFORMA E ESTA
+----------------------------------------------------------------
+
+Antes dos passos, porque muda o que voce espera encontrar.
+
+  Alvo ........... STM32U5G9ZJT6Q, na placa STM32U5G9J-DK2
+  Compilador ..... arm-none-eabi-gcc, o que ja vem dentro do
+                   STM32CubeIDE. Nao instale nada.
+  Interface ...... LVGL 9
+  Build .......... um MAKEFILE, escrito a mao
+
+>>> ESTE NAO E UM PROJETO GERADO PELO CubeMX.
+
+Quem manda no build e o arquivo MDCAP_U5/Makefile. O CubeIDE
+entra como "Makefile Project with Existing Code" -- ele so
+aperta o botao e mostra os erros. Isso e proposital: o Makefile
+e legivel, entra no controle de versao como texto, e compila
+tambem sem IDE nenhuma.
+
+CONSEQUENCIA PRATICA, e e a que mais surpreende:
+
+  Ha um .ioc em MDCAP_U5/Docs/ioc-referencia/, e ele abre no
+  CubeMX mostrando a pinagem certa. Mas ele NAO GERA O FIRMWARE.
+  Apertar "Generate Code" nao muda nada do que roda, e pode
+  SOBRESCREVER arquivo escrito a mao. Ele existe para LER.
+
+  Quem configura o hardware de verdade e o BSP oficial da ST
+  mais os .c de Core/Src.
+
+DUAS PASTAS, IRMAS, e as duas sao necessarias:
+
+  MDCAP_U5/    o projeto do alvo: HAL, BSP, Makefile, main.c
+  MDCAP_FW/    a APLICACAO (Core/Application): telas, protocolo,
+               logica. Compartilhada com o simulador de PC.
+
+O MDCAP_U5 aponta para a aplicacao por caminho RELATIVO
+(../MDCAP_FW/Core/Application). Elas tem de continuar lado a
+lado. Isso importa no passo 2.
+
+>>> E IGNORE O MDCAP_FW_H743_LEGADO, se aparecer. E de outro
+    microcontrolador, nao linka desde 11/08/2026 de proposito, e
+    nao deve ser importado.
+
+
+----------------------------------------------------------------
+1. DESCOMPACTAR
+----------------------------------------------------------------
+
+Descompacte o zip inteiro num caminho CURTO e SEM ESPACO nem
+acento. Por exemplo:
+
+    C:\dev\metabolix\
+
+Ficando assim:
+
+    C:\dev\metabolix\projeto\MDCAP_U5\
+    C:\dev\metabolix\projeto\MDCAP_FW\
+
+>>> Caminho longo importa: ha arquivos com caminho de 120
+    caracteres dentro do pacote, e o limite classico do Windows
+    e 260. Descompactar em "Downloads\...\Nova pasta (2)\" ja
+    estourou isso antes.
+
+>>> Espaco no caminho tambem importa. O Makefile procura o
+    compilador por curinga, e caminho com espaco quebra a busca.
+    Se voce PRECISA usar um caminho com espaco, veja o passo 5,
+    saida B.
+
+
+----------------------------------------------------------------
+2. IMPORTAR NO CubeIDE   <-- aqui erra a maioria
+----------------------------------------------------------------
+
+    File > Import... > General > Existing Projects into Workspace
+    > Next
+    Select root directory:  C:\dev\metabolix\projeto\MDCAP_U5
+    (aparece o projeto "MDCAP_U5" marcado)
+
+>>> NAO MARQUE "Copy projects into workspace". <<<
+
+Esta e a causa numero um. O MDCAP_U5 alcanca a aplicacao por
+caminho relativo, subindo um nivel para achar o MDCAP_FW. Se
+voce mandar copiar para o workspace, so o MDCAP_U5 e copiado, o
+MDCAP_FW fica para tras, e o build morre com centenas de
+"No such file or directory" em arquivos que existem.
+
+    > Finish
+
+Se aparecer erro de "nested projects" ou o projeto nao listar:
+confira que voce apontou para a pasta MDCAP_U5, e nao para a
+pasta projeto/ que contem as duas.
+
+
+----------------------------------------------------------------
+3. AJUSTAR O CAMINHO DO make   <-- a segunda causa
+----------------------------------------------------------------
+
+O projeto vem com o caminho do make gravado, e ele TRAZ A VERSAO
+DO PLUGIN dentro:
+
+    ${eclipse_home}/plugins/com.st.stm32cube.ide.mcu.externaltools.
+    make.win32_2.2.200.202604021615/tools/bin/make.exe
+
+Isso funciona na maquina onde foi feito. Se o SEU CubeIDE for
+outra versao, essa pasta nao existe e o build falha -- com uma
+mensagem sobre "make" que nao menciona versao nenhuma.
+
+>>> POR QUE NAO E SO USAR "make": o PATH que a IDE oferece ao
+    build NAO TEM make. Ja foi tentado em 26/08/2026, e a
+    mensagem foi "Program 'make' not found in PATH". Por isso o
+    caminho completo.
+
+COMO CORRIGIR, uma vez so:
+
+  a) Ache o make.exe do SEU CubeIDE. Ele esta em:
+         <onde o CubeIDE esta instalado>\plugins\
+         com.st.stm32cube.ide.mcu.externaltools.make.win32_<versao>\
+         tools\bin\make.exe
+     Se nao souber onde o CubeIDE esta: Help > About > Installation
+     Details > Configuration, e procure por "make.win32".
+
+  b) Clique com o botao direito no projeto > Properties
+     > C/C++ Build  (o item pai, nao o "Settings" filho)
+     > aba "Builder Settings"
+     > desmarque "Use default build command"
+     > no campo "Build command", cole o caminho completo do seu
+       make.exe, entre aspas se tiver espaco, seguido de -j8
+
+     Exemplo:
+       "C:\ST\STM32CubeIDE_2.3.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.3.0.202612345678\tools\bin\make.exe" -j8
+
+  c) Apply and Close.
+
+>>> DICA: se preferir nao mexer em nada, pule para o passo 5,
+    saida A -- compilar pela linha de comando funciona sem
+    ajuste nenhum, porque ali o Makefile acha tudo sozinho.
+
+
+----------------------------------------------------------------
+4. COMPILAR
+----------------------------------------------------------------
+
+    Project > Build Project   (ou Ctrl+B)
+
+O esperado: 0 errors, 0 warnings, e no fim do console uma linha
+de tamanhos. SEM FLAG NENHUMA o build e o COM GPU, e da:
+
+    text    data     bss     dec     hex  filename
+  488348     676 2473144 2962168  2d32f8  build/MDCAP_U5.elf
+
+Com LV_NEMA=0, que e a variante que sabemos funcionar na placa,
+da 465036 -- numero diferente, e isso e o esperado, nao defeito.
+(Medidos aqui em 01/09/2026; podem variar alguns bytes com outra
+versao de compilador.)
+
+O binario sai em MDCAP_U5/build/MDCAP_U5.elf, .bin e .hex.
+
+VARIANTES. O firmware tem quatro configuracoes, e a diferenca
+entra por flag do make. Para trocar, acrescente a flag no mesmo
+campo "Build command" do passo 3:
+
+    (nada)               aplicacao completa, COM a GPU NeoChrom
+    LV_NEMA=0            aplicacao completa, sem GPU  <- a que
+                         sabemos que funciona na placa
+    LV_NEMA=0 DEMO=0     sem dados sinteticos
+    DIAG=1               so barras coloridas, sem interface e
+                         sem serial. Diagnostico de tela.
+
+>>> A VARIAVEL E "LV_NEMA", COM O LV_. Escrever "NEMA=0" compila
+    COM a GPU e nao avisa -- o make aceita variavel desconhecida
+    calado, e o binario sai com nome de "sem GPU". O Makefile
+    agora aborta se voce digitar NEMA=, com a correcao escrita.
+
+>>> SEMPRE "Project > Clean" AO TROCAR DE FLAG. O make nao
+    percebe mudanca de -D, e voce recebe o binario anterior com
+    nome novo. Isso ja enganou aqui.
+
+
+----------------------------------------------------------------
+5. SE O BUILD FALHAR - as mensagens e o que cada uma quer dizer
+----------------------------------------------------------------
+
+"Program 'make' not found in PATH"
+   ou "Error launching external scanner info generator"
+        -> passo 3. O caminho do make esta errado para a sua
+           versao do CubeIDE.
+
+"Nao achei o arm-none-eabi. Procurei em C:/ST, D:/ST, ..."
+        -> o Makefile procurou o compilador e nao achou. Ele
+           olha em C:/ST, D:/ST, E:/ST, %LOCALAPPDATA%\Programs
+           e %USERPROFILE%\ST -- todos SEM espaco no caminho.
+           Passe o seu na mao, acrescentando no Build command:
+             GCC_PATH=C:/seu/caminho/gnu-tools-for-stm32.../tools/bin
+           E o diretorio que contem arm-none-eabi-gcc.exe.
+
+"Error 127"
+        -> quase sempre e o compilador nao encontrado, e nao
+           erro de compilacao. Mesma correcao da linha acima.
+
+Centenas de "No such file or directory" em arquivos que existem
+        -> passo 2: voce marcou "Copy projects into workspace",
+           e o MDCAP_FW ficou para tras. Delete o projeto do
+           workspace (sem apagar do disco) e importe de novo.
+
+"make: *** No targets specified and no makefile found"
+        -> o projeto foi importado apontando para a pasta errada.
+           Tem de ser a pasta MDCAP_U5, que contem o Makefile.
+
+Build "passa" mas o .elf nao muda de tamanho
+        -> faltou Clean depois de trocar a flag. Ver passo 4.
+
+--- SAIDA A: COMPILAR SEM A IDE, que sempre funciona ----------
+
+Abra um terminal na pasta MDCAP_U5 e rode o make que vem no
+CubeIDE, pelo caminho completo:
+
+    "C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.200.202604021615\tools\bin\make.exe" LV_NEMA=0 -j8
+
+Aqui o Makefile acha o compilador sozinho, deriva o shell do
+proprio make, e nao depende de PATH nenhum. Se a IDE der
+trabalho, este caminho compila igual e produz o mesmo binario.
+
+--- SAIDA B: caminho com espaco -------------------------------
+
+Se o projeto ou o CubeIDE estiverem num caminho com espaco, a
+busca automatica do compilador nao vai funcionar (o make parte o
+caminho no espaco). Passe GCC_PATH na mao, como acima, com o
+caminho em barra normal: C:/Program... nao vai servir -- mova o
+CubeIDE ou o projeto para um caminho sem espaco.
+
+
+----------------------------------------------------------------
+6. GRAVAR E RODAR PELA IDE
+----------------------------------------------------------------
+
+    Cabo USB-C no CN8 (o conector do ST-LINK, nao o outro)
+    Chavinha SW1 em "Internal Flash", NAO em "Bootloader"
+
+    Run > Run Configurations...
+    duplo clique em "STM32 C/C++ Application"  (cria uma nova)
+
+    aba Main:
+      C/C++ Application:  build/MDCAP_U5.elf
+      Em "Build (if required) before launching", marque
+      "Disable auto build"        <-- IMPORTANTE
+
+    Run
+
+>>> "Disable auto build" evita que a IDE tente recompilar na
+    hora de gravar. Se o build estiver com o problema do passo 3,
+    sem essa marcacao voce nao consegue nem gravar um binario
+    que ja esta pronto.
+
+Para depurar com breakpoint, o mesmo, mas em Debug
+Configurations. Os simbolos estao no .elf.
+
+DEPOIS DE GRAVAR: a placa pode levar ate 10 segundos ate a tela
+acender. E normal.
+
+
+----------------------------------------------------------------
+7. ONDE MEXER PARA CADA COISA
+----------------------------------------------------------------
+
+  A CONVERSA COM O ANALISADOR DE GAS
+    protocolo, bytes, a regra dos 40 s
+        MDCAP_FW/Core/Application/App/mag.h  e  mag.c
+    a serial em si: pinos, velocidade, recepcao
+        MDCAP_U5/Core/Src/mag_uart.c
+    -> detalhe completo em Docs/UART-DO-MAG-COMO-USAR.txt
+
+  AS TELAS
+        MDCAP_FW/Core/Application/App/gui/*.c
+    calibracao em testFlow.c, exame em calorimeter.c,
+    lista de exames em examList.c
+
+  O FLUXO DO EXAME
+        MDCAP_FW/Core/Application/App/examFlow.c
+
+  ARRANQUE, RELOGIO, CACHE, MPU, USB
+        MDCAP_U5/Core/Src/main.c e board_shim.c
+
+>>> Tudo em MDCAP_FW/Core/Application compila TAMBEM no
+    simulador de PC, e ha 603 verificacoes automaticas rodando
+    por la. Se voce mexer no protocolo ou na logica, da para
+    testar sem placa. O que esta em MDCAP_U5/Core/Src e so alvo.
+
+
+================================================================
+   Duvida que este texto nao cobrir: o Thiago volta as 20h.
+   Se o build falhar, mande a MENSAGEM INTEIRA do console, nao
+   so a ultima linha -- a causa costuma estar acima do erro.
+================================================================

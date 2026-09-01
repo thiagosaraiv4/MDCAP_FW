@@ -278,8 +278,38 @@ equivalentes:
 > é dividir barramento — dois falantes, colisão, e defeito que só aparece de
 > vez em quando. Uma UART dedicada evita isso inteiro.
 
-🔴 **A pergunta que resta:** dá para expor uma UART do `ATxmega` em 3,3 V,
-antes do CI de RS-232?
+### ✅ Respondido em 31/08/2026, 21h18 — e resolve o item inteiro
+
+> *"Na MAG tem como acessar UART antes do RS-232?"* — **"Tem sim."**
+> E o microcontrolador é o **`ATxmega128A4U`**.
+
+Com isso **cai o MAX3232**, cai o risco de queimar pino, e cai o problema de
+dividir barramento com a tela do outro equipamento. É fio direto:
+
+```
+ATxmega TX  ──────>  CN1 pino 18   (PC11, nosso RX)
+ATxmega RX  <──────  CN1 pino 16   (PC10, nosso TX)
+GND         ──────   CN1 pino 15   (ou qualquer ímpar)
+```
+
+**Por que é seguro, com margem dos dois lados.** O `ATxmega128A4U` é família de
+**1,6 a 3,6 V**, e o sufixo `U` é de USB, que exige 3,0–3,6 V — logo aquela
+placa opera em 3,3 V. As margens sobram:
+
+| sentido | quem entrega | quem precisa | folga |
+|---|---|---|---|
+| nós → MAG | `VDDIOx − 0,4` = **2,9 V** mín. | XMEGA lê alto a partir de 0,7×3,3 = **2,31 V** | ✅ |
+| MAG → nós | ~3,0 V (`VCC − 0,3`) | nosso limiar fica perto de 2 V | ✅ |
+
+Nenhum dos dois é marginal, ao contrário do caso de 5 V que se temia.
+
+**O que a MAG precisa configurar:** `115200`, 8 bits, sem paridade, 1 stop, sem
+controle de fluxo. Igual ao nosso — já está no firmware.
+
+> ⚠️ **Uma conferência de dez segundos antes de ligar**, porque ela também
+> confirma que a ponta está no pino certo: medir o TX do `ATxmega` em repouso
+> contra o terra. Tem de dar **≈ 3,3 V**. Se der 5 V há buffer no meio; se der
+> negativo, é o lado do RS-232 e não a UART; se der 0 V, é outro pino.
 
 > ✅ **Feito do nosso lado.** UART4 em `PC10`/`PC11`, em
 > `MDCAP_U5/Core/Src/mag_uart.c`. Compila e o transporte troca — conferido no

@@ -24,11 +24,17 @@ defeitos encontrados e corrigidos, e as pendências com suas causas.
 Isto precisa ficar dito antes de tudo o mais, porque o cronograma nomeia o
 entregável como "Relatório de testes de HW e FW":
 
-> **Nenhum teste em hardware foi realizado.** A placa do calorímetro não foi
-> fabricada. Tudo o que este relatório afirma sobre comportamento foi verificado
-> em **simulador executando em PC**.
+> **A placa do calorímetro não foi fabricada**, e nenhum ensaio de hardware
+> foi realizado. Quase tudo o que este relatório afirma sobre comportamento foi
+> verificado em **simulador executando em PC**.
+>
+> **A exceção, desde 28/08/2026:** o firmware roda num **kit de
+> desenvolvimento** — a tela acende, responde ao toque, a GPU desenha e a porta
+> serial transporta. Isso encerrou a dúvida sobre a cadeia de vídeo. Não
+> encerra nenhuma outra: **ligar não é medir**, os números exibidos são
+> sintéticos, e o kit não é o produto. A fronteira exata está em §6.1.
 
-**Isso mudou parcialmente em 27/08/2026, e a distinção importa.** Um kit de
+**A distinção importa, e começou em 27/08/2026.** Um kit de
 desenvolvimento STM32U5G9J-DK2 passou a existir — não aqui, mas nas mãos de um
 terceiro que grava e reporta. O firmware **grava até o fim**, e um defeito real
 foi encontrado e corrigido por esse caminho (§3.4). Mas:

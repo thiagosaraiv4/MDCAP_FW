@@ -604,16 +604,16 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > verificadas apenas por captura e injeção de evento.
 
 > 🟢 **Existe projeto para o U5 desde 21/08/2026**, em `MDCAP_U5/` — **irmão** do `MDCAP_FW`, não dentro dele —, e ele
-> **linka**: 470 KB de flash (11,5% de 4 MB) e 2.410 KB de RAM (80,1% de 3.008 KB,
-> com os dois *framebuffers* dentro do chip). **Nunca foi gravado** — não há
-> placa aqui. Ver `MDCAP_FW/PORTE_U5.md` e `MDCAP_U5/LEIA-ME.md`.
+> **linka e RODA NA PLACA** desde 28/08/2026 — 471 KB de flash (11,5% de 4 MB)
+> e 2.415 KB de RAM (80,3% de 3.008 KB, com os dois *framebuffers* dentro do
+> chip). Ver `MDCAP_FW/PORTE_U5.md` e `MDCAP_U5/LEIA-ME.md`.
 >
 > ⚠️ **O H743 saiu de cena em 11/08/2026.** Não há mais placa para gravar. Não
 > gaste tempo fazendo o firmware do H7 linkar, medindo FPS nele ou
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 547 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 603 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
@@ -1499,7 +1499,7 @@ PWM do retroiluminador — e o kit não tem buzzer, então não há nada a perde
 #### Por que isto passou por tudo, de novo
 
 `main.c` e `demo_backends.c` são **código só do alvo**. O simulador tem a sua
-própria inicialização e nunca executa essa ordem; as 547 verificações não a
+própria inicialização e nunca executa essa ordem; as verificações do simulador não a
 tocam. É a terceira vez no porte que o defeito mora exatamente na costura entre a
 aplicação compartilhada e o arranque do aparelho — o lugar que nenhum dos dois
 lados testa.

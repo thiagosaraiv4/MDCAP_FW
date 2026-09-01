@@ -74,10 +74,13 @@ O projeto **STM32H743** continua na raiz (`MDCAP_FW.ioc`, `STM32H743ZITX_*.ld`,
 de partida: é outro chip e não linka desde 11/08. Os dois convivem porque
 compartilham `Core/Application`, que é a aplicação de verdade.
 
-> ⚠️ **Linkar não é funcionar.** Nunca foi gravado: não há placa aqui. O que se
-> pode afirmar é que o binário é coerente — entry em flash, primeira palavra do
-> `.bin` igual ao topo da RAM (`0x202F0000`) e a segunda igual ao
-> `Reset_Handler`. O que aparece na tela na primeira gravação é desconhecido.
+> ✅ **Gravado e funcionando desde 28/08/2026, 22h40.** A tela acende com a
+> interface e responde ao toque; em 29/08 a versão com NeoChrom também rodou.
+> Este aviso dizia *"linkar não é funcionar, nunca foi gravado"* — valia até
+> 28/08.
+>
+> O que **continua** valendo: ligar não é medir. Os números na tela são
+> sintéticos, não há sensor nem gás, e o kit não é a placa do produto.
 
 **2. O firmware do H743 não linka desde 11/08/2026**, e isso é deliberado: a
 placa H7 saiu do projeto. Não gaste tempo tentando fazê-lo linkar. O simulador Qt

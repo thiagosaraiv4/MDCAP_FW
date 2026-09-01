@@ -1,0 +1,531 @@
+﻿================================================================
+   A SERIAL DO MAG NO STM32U5G9J-DK2
+   Como ligar, como ver, e onde mexer
+   31/08/2026
+================================================================
+
+Escrito para voces trabalharem sem depender de mim: eu so volto
+ao projeto as 20h de 01/09. Entao esta tudo aqui, inclusive o
+que normalmente eu diria por mensagem.
+
+Se ler so uma coisa, leia o quadro abaixo.
+
+  +----------------------------------------------------------+
+  |  CN1 pino 16 = TX   (sai do kit, vai ao RX do MAG)       |
+  |  CN1 pino 18 = RX   (entra no kit, vem do TX do MAG)     |
+  |  CN1 qualquer IMPAR = GND                                |
+  |                                                          |
+  |  115200 bps, 8 bits, sem paridade, 1 stop, sem fluxo     |
+  |                                                          |
+  |  NAO precisa ligar nada na CN2 para a UART funcionar.    |
+  |                                                          |
+  |  So ligue direto se a saida do MAG for 3,3 V. Se for     |
+  |  RS-232 de verdade, QUEIMA. Meca antes - secao 3.        |
+  +----------------------------------------------------------+
+
+
+----------------------------------------------------------------
+INDICE
+----------------------------------------------------------------
+
+  1. Onde ficam os pinos, fisicamente
+  2. Alimentacao - o que precisa estar ligado
+  3. O nivel de tensao, e o unico jeito de queimar a placa
+  4. Parametros da serial
+  5. O que o firmware MANDA, e em que momento
+  6. O que o firmware FAZ com o que recebe
+  7. Onde estao os arquivos
+  8. Como compilar
+  9. Como ver o que esta acontecendo - tres jeitos
+ 10. Quando voces souberem o formato: onde plugar o parser
+ 11. Armadilhas que ja custaram tempo aqui
+ 12. O que NUNCA foi testado
+
+
+----------------------------------------------------------------
+1. ONDE FICAM OS PINOS, FISICAMENTE
+----------------------------------------------------------------
+
+O conector e o CN1 - a barra de pinos de 2,54 mm, duas fileiras,
+40 pinos. O manual da placa (UM3223 Rev 2, Tabela 12) chama de
+"general extension connector" e lista PC10 e PC11 como
+"Spare GPIOs", sem funcao secundaria e sem uso.
+
+Livres de fabrica, nao livres por sorte.
+
+    CN1 pino 16  =  PC10  =  UART4_TX
+    CN1 pino 18  =  PC11  =  UART4_RX
+    CN1 pinos 1,3,5,...,39  =  GND (a coluna impar INTEIRA)
+    CN1 pinos 2, 4, 6 e 40  =  VDD (3,3 V)
+
+>>> SAO OS PINOS PARES, E ISSO E FACIL DE LER ERRADO.
+
+A coluna do meio da Tabela 12 e uma celula MESCLADA de GND que
+atravessa as 20 linhas. Lida de corrido, ela empurra cada sinal
+uma linha para cima e da 15 e 17 - que sao TERRA. Eu mesmo errei
+assim na primeira leitura. So a posicao da coluna desfaz.
+
+O terra NAO e opcional. Sem referencia comum os dois lados nao
+concordam sobre o que e zero e o que e um. Os pinos 15 e 17
+ficam do lado do 16 e do 18, entao e conveniente.
+
+Ligacao CRUZADA, sempre:
+
+    MAG TX  ---------->  CN1 pino 18   (PC11, nosso RX)
+    MAG RX  <----------  CN1 pino 16   (PC10, nosso TX)
+    MAG GND ----------   CN1 pino 15   (ou qualquer impar)
+
+Ligar TX no TX nao queima nada, mas fica mudo - e mudo e mais
+dificil de diagnosticar que queimado.
+
+
+----------------------------------------------------------------
+2. ALIMENTACAO - O QUE PRECISA ESTAR LIGADO
+----------------------------------------------------------------
+
+>>> A UART NAO PRECISA DA CN2. Nao precisa de nada na CN2.
+
+A placa e alimentada e gravada pelo MESMO cabo, no CN8 (o
+conector do ST-LINK). O jumper JP1 escolhe de onde vem os 5 V, e
+o padrao de fabrica e "5V_STLK", ou seja, do proprio ST-LINK.
+Um cabo USB-C no CN8 e suficiente para tudo.
+
+Entao, para trabalhar com a UART, o minimo e:
+
+    1 cabo USB-C no CN8   ->  alimenta e grava
+    3 fios no CN1         ->  TX, RX e GND
+
+A CN2 e OPCIONAL, e serve para UMA coisa: ver o trafego. Ligando
+um segundo cabo USB-C ali, aparece uma porta COM no computador,
+e nela sai tudo - o que o kit manda E o que o MAG responde. Sem
+ela o aparelho funciona igual, so nao da para espiar por
+terminal (mas ainda da por SWD - secao 9).
+
+Chavinha SW1: tem de estar em "Internal Flash", nao em
+"Bootloader". Na posicao errada grava certo e o programa nunca
+roda, o que parece defeito de software e nao e.
+
+
+----------------------------------------------------------------
+3. O NIVEL DE TENSAO, E O UNICO JEITO DE QUEIMAR A PLACA
+----------------------------------------------------------------
+
+Esta e a unica parte deste documento que pode custar hardware.
+
+PC10 e PC11 sao pinos "FT" - o datasheet do STM32U5G9
+(DS14102 Rev 5, p.105) define FT como "5V-tolerant I/O", e a
+tabela de maximos absolutos (p.156) da VIN ate
+min(VDD + 3,6 ; 5,5) = 5,5 V com VDD de 3,3 V.
+
+Ou seja: 3,3 V liga direto. 5 V tambem aguenta.
+
+>>> MAS RS-232 DE VERDADE NAO. Ele e BIPOLAR: de -5 a -15 V num
+    sentido e de +5 a +15 V no outro. A tensao NEGATIVA polariza
+    o diodo de substrato e mata o pino, as vezes o chip. O kit
+    NAO tem transceptor - o proprio data brief diz "VDD at
+    3.3 V only".
+
+TESTE DE 30 SEGUNDOS, sem risco nenhum, que tambem confirma que
+a ponta esta no pino certo:
+
+    Multimetro em tensao continua (DC V)
+    Ponta preta    -> GND do MAG
+    Ponta vermelha -> pino TX do MAG
+    MAG ligado. NADA conectado ao kit ainda.
+
+    ~ +3,3 V   UART comum. Liga direto.        <- o esperado
+    ~ +5 V     UART de 5 V. Aguenta, mas leia o paragrafo
+               abaixo antes.
+    NEGATIVO   RS-232 de verdade. NAO LIGUE. Precisa de um
+               MAX3232 no meio.
+    0 V        pino errado, ou porta desligada.
+
+Em repouso a linha de transmissao fica no nivel "1". Em RS-232 o
+"1" e NEGATIVO - e por isso o teste e decisivo.
+
+SE DER 5 V, uma ressalva no OUTRO sentido: nos entregamos no
+minimo 2,9 V (VDDIOx - 0,4). Uma entrada TTL decide em 2,0 V e
+escuta bem; uma entrada CMOS de 5 V decide em 3,5 V e NAO
+escuta. Se o MAG nao reagir aos comandos com o fio certo, e
+isso - e a cura e um 74HCT alimentado com 5 V, que tem limiar
+TTL na entrada e entrega 5 V na saida. Nada queima nesse caso;
+so fica mudo.
+
+SE FOR MESMO O ATxmega128A4U: ele e familia de 1,6 a 3,6 V e o
+sufixo U e de USB, que exige 3,0-3,6 V. Entao aquela placa opera
+em 3,3 V e a UART dele sai em 3,3 V - fio direto, sem peca
+nenhuma. E o caso bom, e o mais provavel.
+
+>>> LEMBRETE: se o sinal vier DEPOIS do CI de RS-232, e RS-232.
+    Se vier direto dos pinos do ATxmega, e 3,3 V. Peguem antes
+    do CI. Alem de dispensar conversor, evita dividir a linha
+    com a tela do outro equipamento, que ja usa aquele RS-232 -
+    dois falantes no mesmo barramento dao defeito intermitente,
+    que e o pior de achar.
+
+
+----------------------------------------------------------------
+4. PARAMETROS DA SERIAL
+----------------------------------------------------------------
+
+    Velocidade ....... 115200 bps
+    Bits de dados .... 8
+    Paridade ......... nenhuma
+    Bits de parada ... 1
+    Controle de fluxo. nenhum
+
+Esses vieram de voces em 31/08, pela foto do RealTerm
+("Port: 4 115200 8N1 Non"), e ja estao no firmware.
+
+Para mudar, e UMA linha:
+
+    MDCAP_U5/Core/Src/mag_uart.c
+    #define MDCAP_MAG_BAUD 115200u
+
+Errar a velocidade nao danifica nada - da lixo nos dois
+sentidos, e so.
+
+
+----------------------------------------------------------------
+5. O QUE O FIRMWARE MANDA, E EM QUE MOMENTO
+----------------------------------------------------------------
+
+Tres comandos, dois bytes cada: o comando e o CR (0x0D).
+
+    0xC1 0x0D   ao INICIAR A CALIBRACAO
+                Disparado quando a tela de calibracao abre, e
+                de novo no botao "Calibrar de novo".
+
+    0xCB 0x0D   ao INICIAR O EXAME
+                Disparado no botao "Iniciar teste".
+
+    0xCF 0x0D   ao ENCERRAR O EXAME
+                Disparado ao finalizar E ao abortar. Abortar
+                tambem manda, de proposito: sem isso o modulo
+                ficaria "em exame" para sempre e recusaria tudo
+                depois.
+
+>>> ESTES BYTES MUDARAM EM 31/08. Eram 0xE2 / 0xEA / 0xED, que e
+    o que o documento "Protocolo da Comunicacao MAG I" diz. A
+    correcao veio de voces: "comandos sao so 3 ... vamos arrumar
+    assim ate arrumarem o documento do protocolo".
+
+    Se aparecer captura antiga com E2, e binario velho, nao
+    defeito. Os binarios desta entrega mandam C1/CB/CF -
+    conferido no codigo gerado, nao so no fonte.
+
+A REGRA DOS 40 SEGUNDOS: depois do 0xC1 o firmware segura 40 s
+antes de deixar o exame comecar, e a TELA DE CALIBRACAO agora
+dura esses mesmos 40 s. Antes ela levava 5, e quem apertasse
+"Iniciar teste" naquela janela comecava um exame do nosso lado
+com o 0xCB nunca saindo. Se voces mudarem o tempo, mudem em um
+lugar so:
+
+    MDCAP_FW/Core/Application/App/mag.h
+    #define MAG_AUTOCAL_MS 40000u
+
+A tela acompanha sozinha - ela divide esse valor pelos seis
+passos, arredondando para cima.
+
+O que NAO e emitido: 0xEB (amostragem continua). Nao esta entre
+os tres acordados. Se o MAG mandar dados sozinho, esse comando
+nao precisa existir.
+
+
+----------------------------------------------------------------
+6. O QUE O FIRMWARE FAZ COM O QUE RECEBE
+----------------------------------------------------------------
+
+Hoje: CAPTURA, MOSTRA, e NAO INTERPRETA.
+
+Isso e deliberado. Ninguem aqui sabe ainda o formato dos dados,
+e o documento do protocolo ja errou os comandos - escrever um
+parser em cima dele seria construir sobre areia. Entao o
+firmware guarda o que chega e mostra, para o formato virar
+MEDIDA em vez de leitura de documento.
+
+Como funciona:
+
+  - Uma interrupcao (UART4_IRQHandler) le cada byte assim que
+    chega e poe num anel de 1024 bytes. Por interrupcao e nao
+    por sondagem: a 115200 chega um byte a cada 87 us, e o laco
+    principal com a interface desenhando passa dezenas de
+    milissegundos entre voltas. Sondando, perderia centenas.
+
+  - O laco principal chama magUartDrena(), que leva o conteudo
+    para a porta COM da CN2.
+
+  - Tres contadores dizem a verdade sobre a captura:
+        recebidos  quantos bytes entraram
+        perdidos   o anel encheu (ninguem estava drenando)
+        erros      atropelo ou quadro malformado
+
+Com a CN2 ligada, tudo aparece no terminal. Os bytes C1, CB e CF
+sao nossos; o resto e do MAG.
+
+Sem a CN2, o anel enche e para - e por SWD da para ler os
+PRIMEIROS 1024 bytes que o MAG mandou. Para descobrir formato,
+os primeiros bytes valem mais que os ultimos, e foi por isso que
+se escolheu descartar o novo e nao o velho quando enche.
+
+
+----------------------------------------------------------------
+7. ONDE ESTAO OS ARQUIVOS
+----------------------------------------------------------------
+
+Dentro do zip, tudo abaixo de projeto/.
+
+O PROTOCOLO - bytes, estados, a regra dos 40 s:
+
+    MDCAP_FW/Core/Application/App/mag.h
+    MDCAP_FW/Core/Application/App/mag.c
+
+    Independente de placa. Compila no firmware e no simulador.
+    E aqui que se mexe em o QUE se fala.
+
+A SERIAL - pinos, velocidade, interrupcao, captura:
+
+    MDCAP_U5/Core/Src/mag_uart.c     <- o principal
+    MDCAP_U5/Core/Inc/mag_uart.h
+
+    Especifico do DK2. E aqui que se mexe em COMO se fala.
+
+QUEM CHAMA O QUE, se precisarem seguir o fluxo:
+
+    App/gui/testFlow.c    a tela de calibracao, chama magAutoCal
+    App/examFlow.c        inicio e fim do exame
+
+A PORTA VIRTUAL DA CN2 (opcional, so para observar):
+
+    MDCAP_U5/Core/Src/usbd_cdc_if.c
+    MDCAP_U5/Core/Src/usbd_conf.c
+    MDCAP_U5/Core/Src/usbd_desc.c
+
+O .ioc DE REFERENCIA:
+
+    MDCAP_U5/Docs/ioc-referencia/MDCAP_U5_REFERENCIA.ioc
+
+    >>> ATENCAO: o firmware do DK2 NAO e gerado a partir dele.
+        Ele e referencia de LEITURA - abre no CubeMX e mostra a
+        pinagem desenhada, inclusive a UART4 em PC10/PC11.
+        Apertar "Generate Code" NAO muda o firmware, e pode
+        sobrescrever arquivo escrito a mao. Quem configura o
+        hardware de verdade e o BSP da ST mais os .c acima.
+
+FERRAMENTA DE BANCADA:
+
+    MDCAP_U5/Docs/ponte-serial.py
+
+    Liga duas portas COM uma na outra pelo PC. Serve se voces
+    quiserem exercitar o protocolo pelo FTDI do MAG antes de
+    passar fio, sem soldar nada. Precisa de "pip install
+    pyserial".
+
+
+----------------------------------------------------------------
+8. COMO COMPILAR
+----------------------------------------------------------------
+
+Nao e obrigatorio: os quatro binarios prontos estao em
+binarios-prontos/, em .elf, .bin e .hex.
+
+Se quiserem compilar, o Makefile esta em MDCAP_U5/. A toolchain
+vem dentro do STM32CubeIDE - nao precisa instalar mais nada -
+mas nao esta no PATH. Nesta maquina fica em:
+
+  C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\
+    com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.
+    14.3.rel1.win32_1.0.100.202602081740\tools\bin
+  e o make em ...externaltools.make.win32_2.2.200.202604021615\
+    tools\bin
+
+Combinacoes uteis:
+
+    make LV_NEMA=0            aplicacao completa, sem GPU
+                              (e o binario 1, o que sabemos
+                              que funciona na placa)
+    make LV_NEMA=1            com o NeoChrom ligado (binario 3)
+    make LV_NEMA=0 DEMO=0     sem dados sinteticos (binario 2)
+    make DIAG=1               so barras coloridas na tela,
+                              sem interface, sem serial
+
+>>> ARMADILHA: a variavel se chama LV_NEMA, com o LV_. Escrever
+    "make NEMA=0" compila COM a GPU e nao avisa - o make aceita
+    variavel desconhecida calado. O Makefile agora aborta se
+    voces digitarem NEMA=, com a correcao escrita na mensagem.
+
+>>> E SEMPRE "make clean" ENTRE VARIANTES. O make nao percebe
+    mudanca de -D, e voce recebe o binario anterior com nome
+    novo.
+
+
+----------------------------------------------------------------
+9. COMO VER O QUE ESTA ACONTECENDO - TRES JEITOS
+----------------------------------------------------------------
+
+A) TERMINAL NA CN2 - o mais confortavel
+
+   Segundo cabo USB-C no CN2. Aparece uma porta COM sem
+   instalar driver. Abra em qualquer terminal (o RealTerm
+   serve) e veja, na mesma janela, o que o kit manda e o que o
+   MAG responde.
+
+   Isto FUNCIONA - foi visto em 29/08. Nao e promessa.
+
+   Dica: no RealTerm, a aba Display em "Hex + Ascii" mostra os
+   bytes crus, que e o que interessa aqui.
+
+B) CONTADORES POR SWD - quando nao houver cabo na CN2
+
+   Com o STM32_Programmer_CLI, sem parar o processador:
+
+     STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <end> 1
+
+   Enderecos, para o binario 1 desta entrega
+   (MUDAM A CADA COMPILACAO - se recompilarem, peguem no
+    build/MDCAP_U5.map):
+
+     recebidos ........ 0x200507F0
+     perdidos ......... 0x200507EE
+     erros ............ 0x200507EC
+     estado do MAG .... 0x201CF458
+     falhas de envio .. 0x201CF450
+
+   Como ler:
+
+     recebidos > 0    O MAG ESTA FALANDO, e o fio e a velocidade
+                      estao certos. E a primeira coisa a olhar,
+                      e a que responde a pergunta que mais
+                      importa.
+     recebidos = 0    ninguem chegou. Confira o cruzamento
+                      TX/RX, o terra, e se o MAG esta mandando.
+     erros > 0        atropelo ou quadro malformado. Se vier
+                      junto com lixo no terminal, desconfie da
+                      VELOCIDADE, nao do fio.
+     perdidos > 0     o anel encheu. Normal sem cabo na CN2.
+     estado           0 parado  1 calibrando  2 pronto
+                      3 em exame
+
+   O LEIA-PRIMEIRO.txt traz os enderecos dos outros binarios.
+
+C) O ANEL INTEIRO POR SWD - para pegar os primeiros bytes
+
+   O anel s_anel[1024] fica logo antes desses contadores. Sem
+   cabo na CN2 ele guarda os PRIMEIROS 1024 bytes que o MAG
+   mandou desde o arranque. Da para despejar com -r32 e um
+   tamanho maior, ou pelo Memory Browser do STM32CubeProgrammer.
+
+
+----------------------------------------------------------------
+10. QUANDO SOUBEREM O FORMATO: ONDE PLUGAR O PARSER
+----------------------------------------------------------------
+
+O ponto de entrada e um so, e esta preparado.
+
+Em MDCAP_U5/Core/Src/mag_uart.c, a funcao magUartDrena() tira os
+bytes do anel e manda para a CN2. E ali que entra a chamada para
+o parser - depois de espelhar, para nao perder a observabilidade
+que ja existe:
+
+    void magUartDrena(void)
+    {
+        ...
+        if(usbCdcEnvia(lote, n)) s_le = le;
+
+        /* AQUI: entregar 'lote' com 'n' bytes ao interpretador */
+    }
+
+Recomendacao de onde por a logica: em mag.c, nao aqui. O
+mag_uart.c e cola de placa - ele sabe de pino, clock e
+interrupcao. O mag.c e o protocolo, e compila TAMBEM no
+simulador, o que quer dizer que voces conseguem escrever teste
+para o parser sem placa nenhuma. Ha 603 casos rodando hoje por
+esse caminho.
+
+O molde ja existe do lado do envio: magSetTransport() registra
+quem transmite. O simetrico seria algo como magRecebe(dados, n)
+em mag.c, chamado do ponto acima.
+
+Duas coisas que a gente aprendeu aqui e que valem para o parser:
+
+  - NAO confie nos bytes de resposta do documento (0xF2, 0xF3,
+    0xFB, 0xFE) sem conferir na captura. O mesmo documento
+    errou os tres comandos.
+
+  - Ao escrever teste, compare com o VALOR e nao com a
+    constante. Nossos testes faziam
+        recebido == MAG_CMD_AUTOCAL
+    o que confere a constante contra ela mesma e fica verde a
+    qualquer troca de #define. Hoje eles comparam com 0xC1
+    literal, mais um caso separado guardando a constante.
+
+
+----------------------------------------------------------------
+11. ARMADILHAS QUE JA CUSTARAM TEMPO AQUI
+----------------------------------------------------------------
+
+  - CN1: os sinais estao nos pinos PARES. A leitura corrida da
+    tabela do manual da 15 e 17, que sao TERRA.
+
+  - "make NEMA=0" compila COM a GPU. A variavel e LV_NEMA.
+
+  - Sem "make clean" entre variantes, sai o binario anterior
+    com nome novo.
+
+  - A serial virtual do ST-LINK (no CN8) usa PD0 e PD1, que sao
+    LCD_B4 e LCD_B5 - duas das 24 linhas de cor do painel. Nao
+    da para usar aquela porta sem sacrificar a tela. Se
+    alguem sugerir "usa a VCP do ST-LINK", e por isso que nao.
+
+  - A CN2 e "Sink only": ela NUNCA vai hospedar um pendrive ou
+    o FTDI do MAG, e um adaptador USB-C para A nao resolve.
+    Ela so pode ser dispositivo.
+
+  - Cabo direto entre a CN2 e o FTDI do MAG nao conversa: USB
+    precisa de um host e de um dispositivo, e ali seriam dois
+    dispositivos. Se quiserem esse caminho, e com o PC no meio
+    (ponte-serial.py).
+
+  - A 115200, o comprimento do cabo pesa mais que os
+    milivolts de margem. Fio curto, terra correndo junto do
+    sinal.
+
+
+----------------------------------------------------------------
+12. O QUE NUNCA FOI TESTADO
+----------------------------------------------------------------
+
+Sendo direto, porque a diferenca importa:
+
+  JA FOI PROVADO NA PLACA
+    - a tela acende e responde ao toque (28/08)
+    - o NeoChrom roda (29/08)
+    - a porta serial virtual da CN2 aparece e transporta os
+      comandos (29/08, visto no RealTerm)
+
+  NUNCA RODOU EM SILICIO
+    - a UART4 no CN1. Compila, e eu conferi no codigo gerado
+      que a interrupcao esta na tabela de vetores e que os
+      bytes certos saem - mas NENHUM fio foi ligado.
+    - a captura de recepcao, pelo mesmo motivo.
+    - qualquer coisa contra um MAG de verdade.
+
+  Se a UART nao funcionar de primeira, o contador "recebidos"
+  da secao 9 separa as duas metades do problema: se ele subir,
+  o fio e a velocidade estao certos e o defeito e nosso, do
+  lado do software. Se ficar em zero, e fio, velocidade ou
+  cruzamento.
+
+  Um passo intermediario que economiza tempo: antes de ligar no
+  MAG, ligue um conversor USB-TTL de 3,3 V (CP2102, CH340,
+  qualquer um) nos pinos 16, 18 e um impar, e abra um terminal
+  a 115200. Os C1, CB e CF tem de aparecer. Isso separa "a
+  nossa UART funciona?" de "a ligacao com o MAG esta certa?" -
+  duas perguntas que, juntas, sao dificeis de responder.
+
+
+================================================================
+   Duvidas que este texto nao cobrir: eu volto as 20h de 01/09.
+   O que estiver medido ate la (contadores, captura, fotos do
+   terminal) vale mais que descricao - manda que eu leio.
+================================================================

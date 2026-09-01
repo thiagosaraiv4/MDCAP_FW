@@ -8,8 +8,24 @@ build/
 .settings/*
 !.settings/org.eclipse.core.resources.prefs
 
-# Configuracoes de Run/Debug do Eclipse: sao da MAQUINA de quem abriu, nao do
-# projeto. Duas delas entraram sem querer em 28/08/2026 por um `git add -A`, e
-# ambas tinham fPerformBuild=true -- ou seja, mandavam COMPILAR antes de gravar,
-# que e exatamente o que estamos tentando evitar para quem so quer gravar.
+# Configuracoes de Run/Debug do Eclipse sao, por padrao, da MAQUINA de quem
+# abriu -- e nao do projeto. Duas entraram sem querer em 28/08/2026 por um
+# `git add -A`, trazendo caminho absoluto de outra maquina dentro.
 *.launch
+
+# ...MENOS esta, que e do projeto e foi feita para isso.
+#
+# Ela existe para o botao Run funcionar sem configuracao manual: sem nenhum
+# .launch, o CubeIDE nao sabe qual .elf gravar e a pessoa tem de criar a
+# configuracao a mao. Conferido antes de versionar -- nenhum caminho absoluto
+# dentro, e PROGRAM_NAME apontando para build/MDCAP_U5.elf, que era justamente
+# o campo VAZIO nas que entraram por engano.
+#
+# ⚠ E ela COMPILA antes de gravar (fPerformBuild=true), que e o oposto do que
+# esta regra dizia ate 01/09/2026. A razao mudou junto com o fato: enquanto o
+# build da IDE nao rodava, compilar antes de gravar impedia ate de gravar
+# binario pronto. Em 01/09 o build foi provado dentro do proprio CubeIDE
+# (0 errors, codigo de saida 0), entao compilar antes passou a ser o que um
+# desenvolvedor espera -- e evita o pior erro possivel, que e gravar o binario
+# anterior sem perceber depois de mexer no codigo.
+!MDCAP_U5.launch

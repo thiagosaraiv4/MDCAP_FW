@@ -73,13 +73,23 @@ gerado. São os pinos por onde o aparelho conversa com o analisador de gases.
 
 Pinos reais passaram de 34 para 36; periféricos, de 12 para 13.
 
-> ⚠️ **ESTA REVISÃO NÃO FOI CONFERIDA PELO CubeMX.** A primeira versão foi — o
-> CubeMX rodou em linha de comando e gerou o CSV que está nesta pasta. Nesta
-> máquina o CubeMX não está mais instalado, então a edição de hoje foi feita à
-> mão, seguindo o formato dos periféricos que já estavam no arquivo. Se ele
-> reclamar de alguma coisa ao abrir, é aqui que se olha primeiro — e o
-> `pinout-conferido-pelo-cubemx.csv` continua sendo o da versão anterior,
-> **sem** os dois pinos novos.
+> ✅ **CONFERIDO PELO CubeMX, como a primeira versão.** A edição foi feita à
+> mão — o CubeMX não estava no caminho onde procurei —, e por isso passou uma
+> hora marcada aqui como *não validada*. Com o caminho certo
+> (`%LOCALAPPDATA%\Programs\STM32CubeMX`), ele rodou em linha de comando,
+> carregou este arquivo e terminou com `OK`.
+>
+> E o que prova não é o `OK`: é o CSV que ele **gerou a partir do arquivo**,
+> onde os dois pinos aparecem com o periférico reconhecido e o rótulo junto —
+>
+> ```
+> "113","PC10","I/O","UART4_TX","MAG_TX"
+> "114","PC11","I/O","UART4_RX","MAG_RX"
+> ```
+>
+> Carregar só provaria que o formato não quebrou. O CSV prova que ele
+> **entendeu** a atribuição. O `pinout-conferido-pelo-cubemx.csv` nesta pasta
+> foi regenerado: 36 pinos com sinal, contra 34 da versão anterior.
 
 ## ⚠️ E o mais importante: o firmware do DK2 NÃO usa este `.ioc`
 

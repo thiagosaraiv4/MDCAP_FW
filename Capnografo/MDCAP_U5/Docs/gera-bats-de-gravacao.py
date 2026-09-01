@@ -148,13 +148,25 @@ pause
 
 buscas = ''.join(BUSCA.format(raiz=r) for r in RAIZES)
 
+# A mensagem mudou em 31/08. A porta da CN2 DEIXOU de ser promessa -- foi vista
+# funcionando em 29/08 no RealTerm --, e a calibracao passou a levar 40 s. Esta
+# segunda parte e a que mais importa avisar: sem aviso, quarenta segundos de
+# tela parada leem-se como travamento, e a pessoa desliga a placa no meio.
 USB = '''
   echo.
-  echo   NOVIDADE: ligando um segundo cabo USB-C no conector CN2
-  echo   - o de gravar e o CN8 -, deve aparecer uma PORTA SERIAL
-  echo   nova no computador. Isso nunca foi testado na placa; se
-  echo   nao aparecer, nao atrapalha nada e o aparelho funciona
-  echo   igual. So avise.'''
+  echo   ATENCAO, MUDOU: a CALIBRACAO agora leva 40 SEGUNDOS.
+  echo.
+  echo   Antes levava 5. Nao travou: e o tempo que o analisador de
+  echo   gas de verdade leva para aquecer, e a tela agora espera
+  echo   por ele. Conte 40 segundos antes de achar que parou.
+  echo.
+  echo   A porta serial da CN2 continua: ligue um segundo cabo
+  echo   USB-C ali - o de gravar e o CN8 - e aparece uma porta COM.
+  echo   Nela saem os comandos: C1 ao calibrar, CB ao iniciar o
+  echo   exame, CF ao encerrar. Isso ja foi visto funcionando.
+  echo.
+  echo   E ela agora tambem MOSTRA o que o analisador responder,
+  echo   quando houver um ligado nos pinos 16 e 18 do CN1.'''
 
 for nome, alvo, titulo, temUsb in ALVOS:
     txt = (MODELO.replace('BUSCAS', buscas)

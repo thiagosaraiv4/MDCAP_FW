@@ -82,6 +82,9 @@ void calibrationSetLastRecord(uint32_t epoch, bool passed);
 /** Atualiza o estado de um sensor e reavalia a liberacao do botao. */
 void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st);
 
+/* Duracao total da tela de calibracao. Ver a nota em testFlow.c. */
+uint32_t testFlowCalDuracaoMs(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -818,6 +818,23 @@ void loadPatientSetupScreen(void)
 
 #define SENSOR_COUNT 3
 
+/* ⚠ A TELA DE CALIBRACAO DURA O QUE O MAG LEVA, E O NUMERO NAO E REPETIDO.
+ *
+ * Ate 31/08/2026 o temporizador era de 900 ms fixos: seis passos, 5,4 s, e a
+ * tela anunciava "calibracao aprovada" com o analisador ainda aquecendo. Quem
+ * apertasse "Iniciar teste" ali ganhava um exame que comecava do NOSSO lado
+ * enquanto o 0xCB nunca saia -- magIniciaExame() recusa antes dos 40 s, e o
+ * retorno e descartado de proposito (ver examFlow.c). Divergencia silenciosa
+ * entre a tela e o analisador, que e o pior tipo num aparelho de medida.
+ *
+ * Agora sai de MAG_AUTOCAL_MS por divisao com arredondamento PARA CIMA: seis
+ * passos de 6667 ms dao 40002 ms, quatro milissegundos DEPOIS de o MAG ficar
+ * pronto. Para baixo daria 39996 e reabriria a janela, estreita mas real.
+ *
+ * Se o tempo do MAG mudar, esta tela acompanha sozinha. */
+#define CAL_PASSOS  ((uint32_t)SENSOR_COUNT * 2u)
+#define CAL_TICK_MS ((MAG_AUTOCAL_MS + CAL_PASSOS - 1u) / CAL_PASSOS)
+
 /* Identificadores, e nao as strings: o nome do sensor tem de acompanhar a
  * troca de idioma. Guardar o id em vez do texto tambem deixa um lugar so para
  * o nome — a tabela do i18n — em vez de dois que podem divergir. */
@@ -891,6 +908,19 @@ static void calRunTick(lv_timer_t * t)
  * carimbaria o desfecho, e o registro de calibracao continuaria mostrando a
  * hora da anterior.
  */
+/**
+ * Quanto tempo a tela de calibracao leva do inicio ao fim.
+ *
+ * Existe para o TESTE poder cobrar a regra: a tela nao pode terminar antes de
+ * o MAG ficar pronto. Sem um numero observavel, o caso teria de espiar um
+ * temporizador estatico -- ou pior, repetir a formula, e ai passaria verde
+ * conferindo a conta contra ela mesma.
+ */
+uint32_t testFlowCalDuracaoMs(void)
+{
+    return CAL_TICK_MS * CAL_PASSOS;
+}
+
 static void calRestart(void)
 {
     /* Manda o AUTOCAL para o MAG junto com o reinicio da tela. Enquanto nao
@@ -1081,7 +1111,7 @@ void calibrationInit(void)
                                        LV_ALIGN_BOTTOM_LEFT, 24, -24);
     lv_obj_add_event_cb(bt_calBack, calBackEvent, LV_EVENT_CLICKED, NULL);
 
-    calRunTimer = lv_timer_create(calRunTick, 900, NULL);
+    calRunTimer = lv_timer_create(calRunTick, CAL_TICK_MS, NULL);
     lv_timer_pause(calRunTimer);
 
     /* Entre "Voltar" (24..184) e "Iniciar teste" (556..776), com folga dos dois.

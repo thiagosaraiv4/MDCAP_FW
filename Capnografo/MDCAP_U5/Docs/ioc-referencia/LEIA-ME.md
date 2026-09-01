@@ -56,3 +56,47 @@ que sai o [`MAPA-DE-PINOS.md`](MAPA-DE-PINOS.md).
 
 > Base: `Projects/STM32U5G9J-DK2/Examples/GPIO/GPIO_IOToggle/GPIO_IOToggle.ioc`
 > do STM32Cube_FW_U5 1.9.0 — mesmo MCU (`STM32U5G9ZJTxQ`), mesmo SYSCLK.
+
+---
+
+## 🔄 Atualização de 31/08/2026 — a serial do MAG entrou
+
+O `.ioc` ganhou a **UART4 em `PC10`/`PC11`**, que não existia quando ele foi
+gerado. São os pinos por onde o aparelho conversa com o analisador de gases.
+
+| | |
+|---|---|
+| `PC10` | `UART4_TX`, rótulo `MAG_TX` — sai no **CN1 pino 16** |
+| `PC11` | `UART4_RX`, rótulo `MAG_RX` — sai no **CN1 pino 18** |
+| velocidade | `115200`, 8 bits, sem paridade, 1 stop, sem controle de fluxo |
+| terra | qualquer pino **ímpar** do CN1 |
+
+Pinos reais passaram de 34 para 36; periféricos, de 12 para 13.
+
+> ⚠️ **ESTA REVISÃO NÃO FOI CONFERIDA PELO CubeMX.** A primeira versão foi — o
+> CubeMX rodou em linha de comando e gerou o CSV que está nesta pasta. Nesta
+> máquina o CubeMX não está mais instalado, então a edição de hoje foi feita à
+> mão, seguindo o formato dos periféricos que já estavam no arquivo. Se ele
+> reclamar de alguma coisa ao abrir, é aqui que se olha primeiro — e o
+> `pinout-conferido-pelo-cubemx.csv` continua sendo o da versão anterior,
+> **sem** os dois pinos novos.
+
+## ⚠️ E o mais importante: o firmware do DK2 NÃO usa este `.ioc`
+
+Vale dizer com todas as letras, porque a expectativa natural é a oposta.
+
+Este arquivo é **referência para leitura** — serve para abrir no CubeMX e ver a
+pinagem desenhada. O firmware **não é gerado a partir dele**. Quem configura o
+hardware de verdade é:
+
+| o quê | onde vive |
+|---|---|
+| painel, toque, relógio, GPU | o **BSP oficial** da ST para o DK2 |
+| UART4 do MAG | `Core/Src/mag_uart.c`, escrito à mão |
+| USB CDC da CN2 | `Core/Src/usbd_conf.c` e vizinhos |
+| relógio, MPU, cache | `Core/Src/main.c` e `board_shim.c` |
+
+**Consequência prática:** mexer neste `.ioc` e apertar *Generate Code* **não
+muda o firmware** — e pior, pode sobrescrever arquivos escritos à mão. Para
+mudar o comportamento, edite o `.c`. O `.ioc` acompanha depois, para o desenho
+continuar batendo com a realidade.

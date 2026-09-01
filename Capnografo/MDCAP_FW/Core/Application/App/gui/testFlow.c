@@ -828,7 +828,7 @@ void loadPatientSetupScreen(void)
  * entre a tela e o analisador, que e o pior tipo num aparelho de medida.
  *
  * Agora sai de MAG_AUTOCAL_MS por divisao com arredondamento PARA CIMA: seis
- * passos de 6667 ms dao 40002 ms, quatro milissegundos DEPOIS de o MAG ficar
+ * passos de 6667 ms dao 40002 ms, DOIS milissegundos DEPOIS de o MAG ficar
  * pronto. Para baixo daria 39996 e reabriria a janela, estreita mas real.
  *
  * Se o tempo do MAG mudar, esta tela acompanha sozinha. */

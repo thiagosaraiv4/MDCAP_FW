@@ -85,6 +85,30 @@
 static UART_HandleTypeDef s_uart;
 static bool               s_pronta;
 
+/* ─── captura crua do que a MAG manda ──────────────────────────────────────
+ *
+ * "Entao a MAG pode mandar dados" -- foi o que veio em 31/08, e e tudo o que
+ * se sabe. QUAIS bytes, QUANDO e em QUE formato, ninguem sabe: o documento do
+ * protocolo ja errou os comandos, entao ler resposta nele seria construir
+ * sobre areia. Isto aqui NAO INTERPRETA NADA. Captura e mostra, para a
+ * pergunta virar medida -- do mesmo jeito que os comandos viraram.
+ *
+ * Por interrupcao, e nao por sondagem no laco: a 115200 chega um byte a cada
+ * 87 us, e o laco principal com o LVGL desenhando passa dezenas de
+ * milissegundos entre voltas. Sondando, perderia centenas de bytes. */
+#define MAG_RX_TAM 1024u              /* potencia de dois: o resto vira mascara */
+
+static volatile uint8_t  s_anel[MAG_RX_TAM];
+static volatile uint16_t s_escreve;   /* so a ISR mexe  */
+static volatile uint16_t s_le;        /* so o laco mexe */
+static volatile uint32_t s_rxTotal;   /* tudo que entrou, mesmo o descartado */
+static volatile uint16_t s_rxPerdidos;/* anel cheio */
+static volatile uint16_t s_rxErros;   /* ORE/FE/NE/PE */
+
+uint32_t magUartRecebidos(void) { return s_rxTotal;    }
+uint16_t magUartPerdidos(void)  { return s_rxPerdidos; }
+uint16_t magUartErrosRx(void)   { return s_rxErros;    }
+
 /**
  * O transporte que o modulo do MAG passa a usar.
  *
@@ -107,6 +131,78 @@ static bool magPelaSerial(const uint8_t * dados, uint16_t n)
     if(usbCdcPronto()) (void)usbCdcEnvia(dados, n);
 
     return ok;
+}
+
+/**
+ * Chega byte da MAG.
+ *
+ * Escreve direto no registrador, sem passar pela HAL: a maquina de estados de
+ * recepcao dela e feita para "receba N bytes e avise", e aqui a recepcao e
+ * continua e de tamanho desconhecido.
+ */
+void UART4_IRQHandler(void)
+{
+    uint32_t isr = UART4->ISR;
+
+    /* ⚠ LIMPAR OS ERROS PRIMEIRO, E ISTO NAO E ZELO.
+     *
+     * Com o ORE aceso o receptor PARA de entregar byte. Se ninguem apaga esse
+     * sinalizador, a captura morre calada depois do primeiro atropelo -- e o
+     * sintoma seria "a MAG parou de responder", que manda procurar defeito no
+     * lado errado do cabo. */
+    if(isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE))
+    {
+        UART4->ICR = USART_ICR_ORECF | USART_ICR_FECF
+                   | USART_ICR_NECF  | USART_ICR_PECF;
+        s_rxErros++;
+    }
+
+    if(isr & USART_ISR_RXNE_RXFNE)
+    {
+        uint8_t  b    = (uint8_t)UART4->RDR;   /* ler o RDR ja limpa o RXNE */
+        uint16_t prox = (uint16_t)((s_escreve + 1u) & (MAG_RX_TAM - 1u));
+
+        /* Cheio: descarta o NOVO, nao o velho. Sobrescrever o antigo obrigaria
+         * a mexer no indice de leitura aqui dentro, e ele e do laco -- dois
+         * donos no mesmo indice e corrida. E, para descobrir o protocolo, os
+         * PRIMEIROS bytes valem mais que os ultimos. */
+        if(prox == s_le) s_rxPerdidos++;
+        else { s_anel[s_escreve] = b; s_escreve = prox; }
+
+        s_rxTotal++;
+    }
+}
+
+/**
+ * Leva para a CN2 o que a MAG mandou. Chamar do laco principal.
+ *
+ * So avanca o indice de leitura SE o espelho aceitou. Avancar antes de
+ * conseguir mostrar apagaria justamente o que se quer ver.
+ *
+ * Sem porta virtual aberta nao drena nada: o anel enche, magUartPerdidos()
+ * passa a contar, e por SWD ainda se leem os PRIMEIROS 1024 bytes que a MAG
+ * mandou na vida -- que e o artefato util para descobrir o formato.
+ *
+ * ⚠ Se estiver rodando a ponte do PC (Docs/ponte-serial.py) COM o fio da UART
+ * ligado ao mesmo tempo, isto vira laco: o que a MAG mandar volta para ela
+ * pela ponte. Use um ou outro.
+ */
+void magUartDrena(void)
+{
+    uint8_t  lote[64];
+    uint16_t n = 0u;
+
+    if(!s_pronta || !usbCdcPronto()) return;
+
+    uint16_t le = s_le;
+    while(n < sizeof(lote) && le != s_escreve)
+    {
+        lote[n++] = s_anel[le];
+        le = (uint16_t)((le + 1u) & (MAG_RX_TAM - 1u));
+    }
+    if(n == 0u) return;
+
+    if(usbCdcEnvia(lote, n)) s_le = le;   /* so consome o que conseguiu mostrar */
 }
 
 /**
@@ -175,6 +271,13 @@ void magUartInit(void)
     s_uart.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
 
     if(HAL_UART_Init(&s_uart) != HAL_OK) return;
+
+    /* Prioridade 6: mais urgente que o USB (7), menos que a GPU2D (5). O USB
+     * tem FIFO e aguenta espera; a UART tem UM registrador de recepcao, e o
+     * byte perdido nao volta. Numero menor = mais urgente, no Cortex-M. */
+    HAL_NVIC_SetPriority(UART4_IRQn, 6, 0);
+    HAL_NVIC_EnableIRQ(UART4_IRQn);
+    __HAL_UART_ENABLE_IT(&s_uart, UART_IT_RXNE);
 
     s_pronta = true;
     magSetTransport(magPelaSerial);

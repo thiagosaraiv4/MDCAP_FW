@@ -415,6 +415,13 @@ int main(void)
             magAnterior = agora;
         }
 
+#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+        /* Mostra na CN2 o que a MAG mandou. A ISR captura; aqui so se drena,
+         * porque falar com o USB de dentro de uma interrupcao seria trocar um
+         * problema simples por um de concorrencia. */
+        magUartDrena();
+#endif
+
         uint32_t t = perf_start();
         uint32_t idle_ms = lv_timer_handler();
         g_perf.render_us = perf_stop_us(t);

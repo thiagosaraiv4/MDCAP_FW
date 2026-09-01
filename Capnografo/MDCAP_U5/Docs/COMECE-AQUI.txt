@@ -1,0 +1,199 @@
+﻿================================================================
+   COMECE POR AQUI  -  gravar pelo STM32CubeIDE
+================================================================
+
+>>> VOCE NAO PRECISA COMPILAR NADA. <<<
+
+Os arquivos prontos ja estao na pasta binarios-prontos/.
+Compilar e opcional, e foi justamente onde travou da outra vez.
+
+O detalhe todo esta no LEIA-PRIMEIRO.txt, ao lado. Este e o
+caminho curto.
+
+
+----------------------------------------------------------------
+1. LIGAR A PLACA
+----------------------------------------------------------------
+
+  - Cabo USB-C no conector STLINK (CN8), NAO no outro.
+    Um cabo so ja alimenta e grava.
+
+  - A chavinha SW1 tem de estar em "Internal Flash", nao em
+    "Bootloader". Esta escrito na propria placa, do lado dela.
+    Na posicao errada, grava certo e o programa nunca roda.
+
+
+----------------------------------------------------------------
+2. GRAVAR  -  clique duas vezes, e so
+----------------------------------------------------------------
+
+Dentro da pasta  binarios-prontos/  ha quatro arquivos que
+comecam com GRAVAR. Clique duas vezes neste:
+
+        GRAVAR-1-PRIMEIRO.bat
+
+Ele faz tudo sozinho: acha o gravador dentro do seu CubeIDE,
+grava, e escreve na tela se deu certo. Voce nao digita nada.
+
+Vai abrir uma janela preta que pede para apertar uma tecla, e
+depois mostra o resultado. Se aparecer:
+
+    GRAVOU. Agora CONTE ATE DEZ olhando a tela.
+        -> deu certo, va para o passo 3
+
+    NAO GRAVOU. Codigo de erro: ...
+        -> confira o cabo e a chavinha e tente de novo. Se
+           insistir, mande uma FOTO DA JANELA inteira
+
+>>> A janela nao fecha sozinha. Leia antes de fechar.
+
+Os outros tres .bat sao para depois, e o proprio nome diz
+quando usar cada um:
+
+    GRAVAR-0-DIAGNOSTICO.bat   so se o 1 nao acender (passo 7)
+    GRAVAR-2-SEM-DADOS.bat     so se pedirmos
+    GRAVAR-3-COM-GPU.bat       so depois que o 1 funcionar
+
+
+----------------------------------------------------------------
+2-bis. SE PREFERIR FAZER PELA JANELA DO CubeIDE
+----------------------------------------------------------------
+
+Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
+
+  1. File > Import > General > Existing Projects into Workspace
+     e aponte para a pasta  projeto/MDCAP_U5
+
+  2. Run > Run Configurations...
+     Duplo clique em "STM32 C/C++ Application" (cria uma nova)
+
+  3. Aba Main, campo "C/C++ Application:"
+     Aponte para binarios-prontos/
+     1-COMECE-AQUI-app-completo-sem-gpu.elf
+
+  4. Na mesma aba, em "Build (if required) before launching",
+     marque "Disable auto build".
+     E isso que evita o erro de compilacao.
+
+  5. Run
+
+>>> Se mesmo assim ele insistir em compilar e der erro, NAO
+    tente consertar. Copie a mensagem de erro inteira e mande
+    para nos. O .bat do passo 2 grava sem compilar.
+
+
+----------------------------------------------------------------
+3. QUAL ARQUIVO USAR
+----------------------------------------------------------------
+
+De cada binario ha TRES arquivos com o mesmo nome:
+
+    .hex   USE ESTE. Ja sabe onde se gravar.
+    .elf   serve igual, e e o que a janela do CubeIDE pede
+    .bin   so se pedirem. Ele NAO sabe o endereco, e voce tem
+           de digitar 0x08000000 na hora. Errar esse numero
+           grava no lugar errado.
+
+O primeiro a gravar e:
+
+    1-COMECE-AQUI-app-completo-sem-gpu
+
+
+----------------------------------------------------------------
+4. ESPERAR DEZ SEGUNDOS
+----------------------------------------------------------------
+
+Depois de gravar, a placa pode ficar ate 10 SEGUNDOS
+aparentemente morta antes de a tela acender. Isso e normal.
+
+Conte ate dez antes de achar que nao funcionou.
+
+
+----------------------------------------------------------------
+5. O QUE MANDAR DE VOLTA
+----------------------------------------------------------------
+
+Em qualquer caso, acendendo ou nao:
+
+  >>> UMA FOTO DA TELA. <<<
+
+E, junto, responda duas coisas:
+
+  a) a tela esta PRETA MAS ILUMINADA, ou APAGADA DE VERDADE?
+     (sao problemas diferentes, e a foto resolve)
+
+  b) algum LED esta piscando? Qual cor? Piscando ou aceso fixo?
+     Os que interessam sao o VERMELHO e o VERDE pequenos, perto
+     do meio da placa. Os LEDs que ficam perto do conector USB
+     sao do gravador e nao contam.
+
+
+----------------------------------------------------------------
+5-bis. ATENCAO: A CALIBRACAO AGORA LEVA 40 SEGUNDOS
+----------------------------------------------------------------
+
+Antes levava 5 segundos. NAO TRAVOU.
+
+Sao os 40 segundos que o analisador de gas de verdade leva para
+aquecer, e a tela passou a esperar por ele. Conte 40 antes de
+achar que parou.
+
+
+----------------------------------------------------------------
+5-ter. A PORTA SERIAL DA CN2
+----------------------------------------------------------------
+
+Os binarios 1, 2 e 3 criam uma PORTA SERIAL no computador.
+
+Para ver: ligue um SEGUNDO cabo USB-C no outro conector, o CN2
+(o de gravar e o CN8). O Windows reconhece sozinho, sem
+instalar nada.
+
+>>> ISTO JA FOI VISTO FUNCIONANDO, em 29/08. Se nao aparecer,
+    avise -- mas nao e mais a primeira vez.
+
+Abrindo um terminal nessa porta aparecem os comandos que o
+aparelho manda ao analisador de gases:
+
+    C1  ao calibrar
+    CB  ao iniciar exame
+    CF  ao encerrar
+
+Se voce tem foto antiga mostrando E2, EA e ED, era o binario
+anterior. Os numeros mudaram em 31/08, a pedido de quem conhece
+o modulo.
+
+>>> E se a porta nao aparecer, NAO ATRAPALHA EM NADA. O aparelho
+    funciona igual. E extra.
+
+
+----------------------------------------------------------------
+6. SE A TELA ACENDER E MOSTRAR O APARELHO
+----------------------------------------------------------------
+
+Acabou, deu certo. Pode tocar na tela e navegar.
+
+Coisas que NAO funcionam de proposito neste kit, e nao sao
+defeito: o alarme nao apita (nao tem buzzer), nada e salvo ao
+desligar, e nao ha gas de verdade - os numeros que se mexem sao
+simulados.
+
+
+----------------------------------------------------------------
+7. SE A TELA NAO ACENDER
+----------------------------------------------------------------
+
+Clique duas vezes no proximo:
+
+    GRAVAR-0-DIAGNOSTICO.bat
+
+Ele nao mostra o aparelho: mostra QUATRO FAIXAS COLORIDAS
+(vermelha, verde, azul e branca) que se invertem a cada segundo,
+com os dois LEDs piscando juntos.
+
+  - Se as faixas aparecerem, o problema e do programa e nao da
+    tela. Ja e uma resposta, e das boas.
+  - Se nao aparecer nada, pare por aqui e mande a foto. Nao
+    adianta gravar os outros dois.
+
+Foto nos dois casos.

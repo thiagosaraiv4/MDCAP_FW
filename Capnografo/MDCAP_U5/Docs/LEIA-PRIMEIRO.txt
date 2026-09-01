@@ -1,0 +1,737 @@
+﻿================================================================
+  METABOLIX M1 - PORTE PARA STM32U5G9J-DK2
+  Por que sao QUATRO .elf, o que cada um faz, e como recompilar
+================================================================
+
+Repositorio MDCAP_FW, branch main.
+
+
+----------------------------------------------------------------
+1. A SITUACAO, SEM MAQUIAGEM
+----------------------------------------------------------------
+
+A TELA ACENDE. Isso deixou de ser duvida em 28/08/2026, as
+22h40: o binario 1 foi gravado no DK2 e a interface apareceu,
+respondendo ao toque. Em 29/08 o binario 3, com a GPU ligada,
+tambem rodou. E na mesma data a porta serial da CN2 foi vista
+funcionando no RealTerm.
+
+>>> ESTE PARAGRAFO SUBSTITUI O QUE ESTAVA AQUI ATE 31/08, que
+    ainda dizia "o firmware grava ate o fim, mas a tela fica
+    apagada". Aquilo era verdade ate 28/08 e ficou para tras no
+    texto. Se voce leu uma versao anterior e ficou com a
+    impressao de que a placa nao liga, esqueca: liga.
+
+O que continua valendo daquela epoca e a DISCIPLINA, nao o
+diagnostico. Seis defeitos foram achados lendo codigo, e ate
+hoje nao se sabe qual deles segurava a tela - pode ter sido um,
+podem ter sido varios, e os outros eram defeitos latentes que
+ainda nao tinham aparecido. Ligar depois de corrigir seis coisas
+de uma vez nao diz qual era a causa.
+
+E LIGAR NAO E MEDIR. O que a tela mostra sao dados sinteticos:
+nao ha sensor, nao ha gas, e nenhum numero exibido veio de uma
+medicao. O que a gravacao provou foi a cadeia de VIDEO e de
+TOQUE. O resto continua sem prova - a lista completa do que
+nunca rodou em silicio esta no fim do UART-DO-MAG-COMO-USAR.txt.
+
+O binario 0 continua no pacote, mas mudou de papel: era o teste
+que faltava para descobrir por que a tela nao acendia, e virou
+o diagnostico de reserva - se um dia ela parar de acender, ele
+separa em trinta segundos o que e fisico do que e software.
+
+
+----------------------------------------------------------------
+2. OS QUATRO BINARIOS  (pasta binarios-prontos/)
+----------------------------------------------------------------
+
+DE CADA UM HA TRES ARQUIVOS, com o mesmo nome:
+
+    .hex   RECOMENDADO. Carrega o proprio endereco dentro.
+           Abrir e gravar, sem digitar nada.
+    .elf   equivalente ao .hex para gravar, e ainda traz os
+           simbolos para o depurador (Call Stack, Live
+           Expressions - ver secao 8).
+    .bin   imagem crua. NAO carrega endereco: na hora de gravar
+           e preciso digitar 0x08000000 a mao. Errar esse numero
+           grava no lugar errado e a placa nao arranca.
+           So use se a ferramenta exigir.
+
+Os tres saem da mesma compilacao e foram conferidos: o .bin e
+byte a byte a imagem do .elf, e o .hex comeca em 0x08000000
+(primeiro registro :020000040800).
+
+
+  1-COMECE-AQUI-app-completo-sem-gpu.elf
+      O aparelho INTEIRO: interface, toque, dados de
+      demonstracao. Desenho por SOFTWARE PURO.
+      >>> COMECE POR ESTE. Se acender, acabou. <<<
+
+      Em 28/08 descobriu-se que este binario e o 2 NAO eram
+      software puro: o Chrom-ART (DMA2D) tinha ficado ligado por
+      um #undef mal posicionado no lv_conf.h, e ele tambem espera
+      o fim da transferencia por sondagem SEM TETO. Conferido no
+      binario: 10 simbolos lv_draw_dma2d_* onde nao devia haver
+      nenhum. Corrigido - hoje sao ZERO nos quatro arquivos, e o
+      degrau de software puro finalmente existe.
+
+  0-DIAGNOSTICO-LCD-puro.elf
+      SO O PAINEL. Para logo depois de o LCD subir e nao
+      inicializa mais nada: sem LVGL, sem toque, sem GPU, sem
+      aplicacao. Pinta os framebuffers na mao.
+      >>> O SEGUNDO, se o 1 ficar escuro. <<<
+
+  2-VIDEO-PURO-sem-app-sem-gpu.elf
+      Sem dados de demonstracao e sem GPU.
+
+  3-EXPERIMENTO-app-completo-com-gpu.elf
+      O aparelho inteiro COM a GPU NeoChrom.
+
+
+A SEQUENCIA - e nao e fila de quatro, e bifurcacao
+----------------------------------------------------------------
+
+O 2 e o 3 sao ramos OPOSTOS. Voce nunca grava os dois.
+
+ANTES DA PRIMEIRA GRAVACAO - cinco minutos que poupam um dia:
+
+  - cabo USB-C no conector STLINK (CN8), nao no outro;
+  - chave SW1 em "Internal Flash", NAO em "Bootloader".
+    Esta escrito na serigrafia, ao lado dela. Errada, grava
+    certo e o codigo nao roda;
+  - conferir os option bytes:
+        STM32_Programmer_CLI -c port=SWD -ob displ
+    TZEN deve ser 0 (TrustZone ligada muda o mapa de memoria) e
+    a ECC da SRAM3 desligada (ligada, a RAM cai de 3008 para
+    2176 KB e o linker nao avisa).
+
+O comando de gravacao:
+
+    STM32_Programmer_CLI -c port=SWD -w <arquivo>.elf -v -rst
+
+Pelo CubeIDE, o mesmo se faz com o STM32CubeProgrammer, ou
+importando o projeto e usando Run/Debug.
+
+  1) GRAVE O 1. Espere 10 segundos (secao 9: pode levar 6 ate a
+     luz acender).
+
+     ACENDEU e mostra o aparelho?
+         ACABOU. O 3 vira experimento opcional de 60 segundos,
+         com linha de base conhecida. Nao precisa do 0 nem do 2.
+
+     FICOU ESCURO?
+         >>> NAO REGRAVE AINDA. Leia primeiro o g_bootStep e o
+             g_falta (secao 8) -- gravar o 0 por cima destroi
+             esses valores.
+
+  2) GRAVE O 0. Aqui a arvore abre:
+
+     barras alternando -> a cadeia de video INTEIRA funciona.
+                          O defeito esta no software. Va para o 2.
+     barras paradas    -> recarregamento de framebuffer. Pare,
+                          e analise nossa.
+     nada              -> nossa configuracao do LTDC, ou o
+                          painel/luz. PARE DE GRAVAR: medir PE6
+                          e PE4 (secao 4).
+
+  3) O 2, SO se o 0 acendeu e o 1 nao. Ele separa "a camada da
+     aplicacao" do "LVGL em si": se o 2 mostra a interface
+     vazia, o defeito esta acima do LVGL; se o 2 tambem fica
+     escuro, o LVGL nao chega ao flush_cb.
+
+  O 3 so existe no ramo do SUCESSO, depois que o 1 funcionou.
+
+Se o 0 nao acender, os binarios 2 e 3 sao INUTEIS - nenhum deles
+acende uma tela que o 0 nao acendeu. Ai nao e mais software.
+
+
+RESUMINDO OS RAMOS
+------------------
+
+    1 acende  ->  3 (opcional)          <- ramo do SUCESSO
+
+    1 escuro  ->  ler numeros  ->  0
+                  0 acende  ->  2       <- ramo do DIAGNOSTICO
+                  0 escuro  ->  osciloscopio,
+                                nao mais gravacao
+
+
+FOTO EM TODOS OS CASOS, acendendo ou nao.
+
+
+----------------------------------------------------------------
+3. O BINARIO 0 - O TESTE QUE FALTAVA
+----------------------------------------------------------------
+
+"A tela nao acendeu" cobre DUAS cadeias inteiras que produzem
+exatamente o mesmo quadro preto:
+
+  FISICA:   HSE -> PLL3 -> LTDC -> PE4 (DISP_EN) -> PE6 (luz)
+  SOFTWARE: lv_init -> fontes -> GPU -> aplicacao -> flush_cb
+
+Nenhum binario normal separa as duas, porque todos sobem o LVGL
+antes de escrever o primeiro pixel. O binario 0 escreve no
+framebuffer NA MAO.
+
+Que ele e mesmo so isso esta provado no proprio arquivo:
+18.960 bytes de codigo contra 465.036 do binario 1, ZERO
+simbolos do LVGL, sem main_app, sem BSP_TS_Init. O compilador
+provou que a funcao nunca retorna e o linker descartou todo o
+resto. (Numeros conferidos nos .elf desta entrega; os de antes
+eram 18.824 e 458.172, de compilacoes anteriores.)
+
+Hoje ele e diagnostico de RESERVA: a tela ja acende com o
+binario 1. Serve se algo regredir, e para separar as duas
+cadeias sem discussao.
+
+  RESSALVA HONESTA: "sem LVGL e sem aplicacao" NAO e o mesmo que
+  "sem nada". Os construtores globais de C++ da aplicacao rodam
+  ANTES de main(), pelo .init_array, e o linker nao pode
+  descarta-los. Um deles (BQ24295_IC) chega a chamar I2C. Hoje
+  isso e inofensivo e esta conferido no opcode - o handle esta
+  zerado, a HAL devolve HAL_BUSY na hora e nao toca em
+  registrador nenhum. Mas se voce rodar `nm` no arquivo e vir
+  SensorEtCO2, BQ24295_IC ou String, nao e engano: e isto.
+
+O QUE VOCE DEVE VER:
+
+  Quatro barras horizontais - VERMELHO, VERDE, AZUL, BRANCO -
+  e elas se INVERTEM a cada segundo. Os dois LEDs piscam juntos.
+
+O QUE CADA RESULTADO PROVA:
+
+  BARRAS ALTERNANDO
+      A cadeia fisica INTEIRA funciona: clock, PLL3, LTDC,
+      painel, retroiluminador, e ate o recarregamento de
+      framebuffer que o desenho real usa.
+      >>> O defeito esta no SOFTWARE. Va para o binario 1. <<<
+
+  BARRAS PARADAS
+      O LTDC varre a memoria, mas o recarregamento nao acontece.
+      E um diagnostico diferente de "alternando" - por isso as
+      barras se invertem, e nao ficam so vermelhas. A alternancia
+      usa o MESMO caminho de tres passos do desenho real:
+      Reload(NONE) -> SetLayerAddress -> Reload(VBR).
+
+  NADA, COM A LUZ ACESA
+      LTDC ou painel.
+
+  NADA, SEM LUZ
+      >>> LEIA O g_bootStep ANTES DE PEGAR O OSCILOSCOPIO. <<<
+      "Sem luz" tambem e o que se ve se o arranque parou ANTES do
+      LCD - g_bootStep 1 (clock) ou 3 (shim/RTC). So depois de
+      confirmar que ele chegou a 4 e que vale medir PE6 (PWM do
+      TIM3 canal 4) e PE4 (LCD_DISP_EN) - ver secao 4.
+
+  CORES TROCADAS
+      Formato de pixel, ou o chicote/FPC do painel.
+      NAO e PD0/PD1: eles sao LCD_B4 e LCD_B5, ou seja, dois bits
+      do meio do barramento AZUL. Perde-los escurece o azul de
+      0xF8 para 0xC8 - um azul um pouco mais fraco, JAMAIS uma
+      cor trocada. (Ate 28/08 este texto mandava procurar la, e
+      teria queimado uma manha.)
+
+Se os LEDs piscarem juntos e a tela ficar preta, o processador
+esta vivo e o problema e do painel para la.
+
+  Da para confirmar lendo g_diagTrocas (secao 8). Mas leia o que
+  ele significa DE VERDADE: ele conta VOLTAS DO LACO, nao trocas
+  bem-sucedidas. Os retornos do BSP_LCD_Reload sao descartados,
+  entao ele sobe igual se o recarregamento estiver falhando.
+  Ele prova que o HAL_Delay volta - ou seja, que o SysTick esta
+  vivo. Nada alem disso.
+
+>>> SE O BINARIO 0 NAO ACENDER, PARE. Nenhum dos outros consegue
+    acender uma tela que este nao acendeu. Passa a ser medicao de
+    bancada, nao software.
+
+
+----------------------------------------------------------------
+4. OS DOIS PINOS QUE VALE MEDIR
+----------------------------------------------------------------
+
+Se o binario 0 nao acender, sao estes dois, nesta ordem:
+
+  PE6  - PWM do retroiluminador, TIM3 canal 4, AF2.
+         O BSP_LCD_InitEx ja arranca o PWM a 50% (Pulse=100,
+         ARR=199) e depois o firmware sobe para 100%.
+         SEM PWM em PE6 = sem luz, e nada mais importa.
+
+  PE4  - LCD_DISP_EN. O BSP poe em HIGH dentro do InitEx, e o
+         BSP_LCD_DisplayOn poe de novo.
+         Se PE4 nao subir eletricamente, a tela fica apagada
+         MESMO COM O LTDC FUNCIONANDO.
+
+Observacao sobre o TIM3: nesta versao o firmware NAO CONFIGURA
+MAIS o TIM3 na placa de avaliacao. Ele configurava, poucos
+microssegundos antes de o BSP reconfigurar o mesmo periferico
+com valores diferentes. Nao era defeito (o BSP faz DeInit e
+vence), mas era inicializacao duplicada do timer que controla a
+LUZ DA TELA, sustentada so pela ordem das chamadas. Agora o BSP e
+o unico dono do TIM3 no kit. O TIM15 continua sendo inicializado
+por nos, porque a aplicacao o usa de verdade.
+
+
+----------------------------------------------------------------
+5. O QUE SE ESPERA VER NOS OUTROS
+----------------------------------------------------------------
+
+BINARIO 1: o splash, a tela inicial, o toque respondendo, os
+numeros se mexendo sozinhos na monitoracao, e a lista de exames
+com 2 linhas.
+
+BINARIO 2: a interface aparece VAZIA - sem linhas, sem numeros,
+com um alarme tecnico de sensor. ISSO E O CORRETO, nao e defeito.
+
+BINARIO 3: igual ao 1. Se congelar numa tela preta iluminada, a
+suspeita e a GPU - ver secao 6.
+
+
+----------------------------------------------------------------
+6. POR QUE A GPU FICOU POR ULTIMO
+----------------------------------------------------------------
+
+O NeoChrom nao desenha nada diferente - a mesma imagem, so mais
+rapido. Em troca, e o unico trecho da cadeia que NUNCA rodou em
+silicio, e a falha dele e uma espera sem teto:
+
+    nema_wait_irq_cl():  while(last_cl_id < cl_id) { ... }
+
+O que ele chama la dentro, com LV_USE_OS == LV_OS_NONE, RETORNA
+IMEDIATAMENTE. Sem contador, sem limite, sem saida. Se a
+interrupcao do GPU2D nao chegar, fica preso ali para sempre -
+tela PRETA com a luz ACESA, sem erro e sem log.
+
+Mais tres coisas conferidas no codigo:
+  - o LVGL DESCARTA o retorno de nema_init(), que devolve -1 se o
+    registrador 0x1EC nao trouxer 0x86362000;
+  - ha tres LV_ASSERT -> while(1) dentro do lv_init;
+  - o STM32Cube_FW_U5 1.9.0 nao traz UM exemplo de GPU2D.
+
+E havia uma armadilha pior, corrigida em 28/08: a HAL da ST
+declara HAL_GPU2D_ErrorCallback como `for(;;) { }` - um laco
+infinito DENTRO DA INTERRUPCAO de erro da GPU, que nos mesmos
+habilitamos com prioridade melhor que a do SysTick. Se a GPU
+reclamasse, o relogio do sistema parava, todo HAL_Delay virava
+espera eterna e a interrupcao reentrava para sempre: tela preta,
+luz acesa, NENHUM LED e g_falta ZERO. Cairia na linha "nada" da
+triagem e mandaria procurar no lugar errado.
+
+Agora ela carimba g_gpu2dErro (secao 8), desarma a interrupcao e
+VOLTA. Nao conserta a GPU - se a lista de comandos nao terminar,
+ainda trava -, mas trava de um jeito que da para ler.
+
+Isto NAO e acusacao ao NeoChrom. E que a variavel nao testada sai
+da equacao primeiro.
+
+
+----------------------------------------------------------------
+7. OS LEDS - CINCO ESTADOS DIFERENTES
+----------------------------------------------------------------
+
+  OS DOIS piscando JUNTOS  (~2 por segundo)
+      e o binario 0 rodando. Normal.
+
+  OS DOIS ACESOS FIXOS, sem piscar
+      so no binario 0: o laco parou dentro de um HAL_Delay, ou
+      seja O SysTick MORREU. Nao confunda com o verde fixo de
+      baixo - aqui os DOIS estao acesos.
+
+  LD2 vermelho piscando, SOZINHO
+      parou numa checagem de inicializacao (Error_Handler)
+
+  LD2 e LD3 ALTERNANDO (vermelho, verde, vermelho, verde)
+      o firmware CAIU - falha de memoria. Leia g_falta.
+
+  LD3 verde aceso FIXO, sozinho
+      o toque nao respondeu. A tela funciona assim mesmo
+
+ATENCAO: juntos-piscando, juntos-fixos, alternando e verde-fixo
+sao QUATRO coisas diferentes. Vale olhar duas vezes antes de
+concluir.
+
+  Nota: ate 28/08 havia um sexto estado nao documentado - o
+  Error_Handler usava contagem fixa e, se a falha acontecesse
+  ANTES de o clock subir (a 4 MHz), piscava a cada ~11 SEGUNDOS.
+  Na pratica: vermelho aceso fixo. Corrigido - a contagem agora
+  sai do SystemCoreClock e o ritmo e o mesmo em qualquer clock.
+
+O vermelho e o LD2 (PD2) e o verde e o LD3 (PD4). NAO sao o LD6
+nem o LD7, que pertencem ao ST-LINK e piscam durante a gravacao -
+esse e o falso positivo classico desta placa.
+
+
+----------------------------------------------------------------
+8. OS NUMEROS, SE PRECISAR
+----------------------------------------------------------------
+
+O firmware anota, antes de cada etapa, ate onde chegou. Ha dois
+jeitos de ler, e SE VOCE USA O CubeIDE O PRIMEIRO E MELHOR.
+
+
+--- A) PELO STM32CubeIDE - SEM PRECISAR DE ENDERECO ----------
+
+Os simbolos estao dentro do .elf. Voce digita o NOME da
+variavel e o depurador acha o endereco sozinho - imune ao erro
+de copiar endereco de mensagem antiga, que ja aconteceu aqui
+duas vezes.
+
+  1. Debug (F11)
+  2. Resume (F8)
+  3. ESPERAR 10 SEGUNDOS  (ver secao 9: pode levar 6 ate a luz)
+  4. Suspend
+
+  5. Window > Show View > Live Expressions
+     e adicionar:      g_bootStep
+                       g_falta
+     no binario 0:     g_diagTrocas   (sobe sozinho = laco vivo)
+
+E TEM COISA MELHOR QUE O NUMERO: a aba CALL STACK, depois do
+Suspend, mostra EM QUE FUNCAO ele parou, com a linha do fonte.
+Se estiver num while(1), o nome aparece ali, e a pilha logo
+abaixo diz quem chamou. O g_bootStep diz a etapa; o Call Stack
+diz a linha.
+
+  ATENCAO: o Debug do CubeIDE normalmente REGRAVA E RESETA o
+  alvo. Para o nosso caso tanto faz - a falha e deterministica e
+  ele para no mesmo lugar -, mas e uma execucao NOVA, nao o
+  estado anterior. Para espiar sem resetar:
+  Run > Debug Configurations > aba Startup, desmarcar o download
+  e por o reset em nenhum. Chato, e aqui provavelmente
+  desnecessario.
+
+
+--- B) PELA LINHA DE COMANDO, OU PELO CubeProgrammer ---------
+
+    STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 0x201772C8 1
+
+O mesmo da para fazer na interface grafica do STM32CubeProgrammer
+(aplicativo separado, instalado junto com o CubeIDE): conectar em
+Hot plug e digitar o endereco na aba de memoria.
+
+Por este caminho SIM precisa dos enderecos, e eles MUDAM A CADA
+COMPILACAO. Estes valem para os .elf da pasta binarios-prontos/.
+Recompilou, pegue os novos no build/MDCAP_U5.map.
+
+  binario 0:  g_bootStep 0x201772C8    g_falta 0x201772C4
+  binario 1:  g_bootStep 0x201C7CA8    g_falta 0x201C7CA4
+  binario 2:  g_bootStep 0x20177988    g_falta 0x20177984
+  binario 3:  g_bootStep 0x201C7CCC    g_falta 0x201C7CC8
+
+  binario 0:  g_diagTrocas  0x200002A0
+              conta VOLTAS DO LACO, nao trocas bem-sucedidas -
+              ver secao 3. Prova que o SysTick esta vivo.
+
+  g_gpu2dErro - quantas vezes a GPU reclamou de erro. ZERO e o
+              esperado. Diferente de zero com a tela congelada =
+              o NeoChrom falhou, e ai o binario 1 e o caminho.
+
+  binario 0:  0x201772C0
+  binario 3:  0x201C7CC4
+
+              (nos binarios 1 e 2 o simbolo nem e linkado. Ate
+              31/08 este texto dizia que so o 3 tinha; o 0 tem
+              tambem, porque o tratador de erro da GPU entra no
+              arranque de qualquer firmware.)
+
+
+--- O QUE OS NUMEROS QUEREM DIZER ---------------------------
+
+--- A PORTA SERIAL DA CN2, E O MAG ---------------------------
+
+Os binarios 1, 2 e 3 sobem uma PORTA SERIAL VIRTUAL pela CN2 --
+o outro conector USB-C, o que NAO e o de gravar.
+
+>>> ISTO FUNCIONA. Foi visto em 29/08/2026 no RealTerm: a porta
+    COM apareceu sozinha, sem driver, e os comandos sairam por
+    ela. Deixou de ser promessa.
+
+Abrindo um terminal nela aparecem os comandos que o aparelho
+manda para o analisador de gases:
+
+    ao calibrar        0xC1
+    ao iniciar exame   0xCB
+    ao encerrar exame  0xCF
+
+(cada um seguido de 0x0D, o fim de mensagem do protocolo)
+
+>>> ESTES BYTES MUDARAM EM 31/08. Eram 0xE2 / 0xEA / 0xED, que
+    e o que o documento do protocolo diz. Quem conhece o modulo
+    corrigiu: "comandos sao so 3 ... vamos arrumar assim ate
+    arrumarem o documento". Se voce tem captura antiga com E2,
+    e binario velho, nao defeito.
+
+O binario 0, o de diagnostico, NAO tem nada disso -- ele
+continua sendo o menor firmware possivel.
+
+
+--- ATENCAO: A CALIBRACAO AGORA LEVA 40 SEGUNDOS -------------
+
+Antes levava 5. NAO TRAVOU.
+
+Sao os 40 segundos que o analisador de gas leva para aquecer, e
+a tela passou a esperar por ele. Antes ela dizia "aprovada" aos
+5 s, e quem apertasse "Iniciar teste" ali comecava um exame do
+nosso lado com o comando 0xCB nunca saindo -- a tela e o
+analisador discordando em silencio, que num aparelho de medida
+e o pior tipo de defeito.
+
+Conte 40 segundos antes de achar que parou.
+
+
+--- E ONDE LIGAR O ANALISADOR DE VERDADE ---------------------
+
+Pelo conector CN1, a barra de pinos de 2,54 mm:
+
+    CN1 pino 16  =  PC10  =  TX   (sai daqui, vai ao RX dele)
+    CN1 pino 18  =  PC11  =  RX   (entra aqui, vem do TX dele)
+    CN1 impares  =  GND, todos    (o 15 e o 17 servem)
+
+    115200 bps, 8 bits, sem paridade, 1 stop, sem controle de
+    fluxo.
+
+>>> SAO OS PINOS PARES. A coluna do meio da tabela do manual e
+    uma celula mesclada de GND que atravessa as 20 linhas; lida
+    de corrido ela empurra cada sinal uma linha para cima e da
+    15 e 17, que sao TERRA.
+
+>>> E SO LIGUE DIRETO SE FOR UART DE 3,3 V. Se for RS-232 de
+    verdade -- tensao NEGATIVA em repouso -- precisa de um
+    MAX3232 no meio, senao queima a entrada. Meca antes.
+
+ISTO NUNCA FOI LIGADO NUM ANALISADOR. A CN2 ja foi provada; esta
+nao.
+
+
+--- LENDO O PROTOCOLO SEM TERMINAL NENHUM --------------------
+
+  binario 1:  estado 0x201CF458   falhas de envio 0x201CF450
+  binario 2:  estado 0x2017F138   falhas de envio 0x2017F130
+  binario 3:  estado 0x201CF480   falhas de envio 0x201CF478
+
+    STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 0x201CF458 1
+
+  estado:  0 parado   1 calibrando   2 pronto   3 em exame
+  falhas:  quantas mensagens ninguem recebeu. Com o cabo fora da
+           CN2 este numero SOBE -- e normal, e a prova de que o
+           aparelho tentou falar.
+
+
+--- E O QUE O ANALISADOR RESPONDEU ---------------------------
+
+Novo em 31/08. O aparelho agora GUARDA o que chega pela serial,
+sem interpretar -- porque ninguem sabe ainda o formato.
+
+  binario 1:  recebidos 0x200507F0  perdidos 0x200507EE  erros 0x200507EC
+  binario 2:  recebidos 0x200004BC  perdidos 0x200004BA  erros 0x200004B8
+  binario 3:  recebidos 0x200507FC  perdidos 0x200507FA  erros 0x200507F8
+
+  recebidos: quantos bytes chegaram. MAIOR QUE ZERO ja prova que
+             o fio e a velocidade estao certos - e a primeira
+             coisa a olhar.
+  perdidos:  o buffer encheu porque ninguem estava drenando.
+             Sobe quando nao ha cabo na CN2, e e esperado.
+  erros:     atropelo ou quadro malformado. Se subir junto com
+             lixo na tela, desconfie da VELOCIDADE, nao do fio.
+
+Com um cabo na CN2, tudo o que o analisador mandar aparece no
+terminal, junto com o que o aparelho manda. Os nossos sao os
+C1, CB e CF; o resto e dele.
+
+  (o binario 0 nao tem nada disto; ele nao fala com o MAG)
+
+
+g_bootStep - ate onde o arranque chegou:
+    3  GPIO, temporizadores e RTC
+    4  LCD (BSP_LCD_InitEx, onde mora o PLL3)
+    5  toque GT911
+    6  lv_init e fontes
+    7  montando a aplicacao
+    8  RODANDO
+    9  NO DIAGNOSTICO - onde o binario 0 fica para sempre
+
+g_falta - 0 significa que nao caiu. Qualquer outro valor e queda:
+    1 HardFault (o comum)   2 MemManage    3 BusFault
+    4 UsageFault            5 SecureFault  6 NMI
+
+Se g_falta nao for zero, o detalhe esta em endereco FIXO do
+processador, sem precisar de firmware:
+    -r32 0xE000ED28 1   (CFSR)
+    -r32 0xE000ED2C 1   (HFSR)
+
+
+----------------------------------------------------------------
+9. TRES COISAS QUE PARECEM DEFEITO E NAO SAO
+----------------------------------------------------------------
+
+1) ATE SEIS SEGUNDOS DE NADA depois do reset. Sao duas esperas
+   somadas, e nenhuma das duas e defeito:
+
+     ~1 s   o arranque zera 2,4 MB de RAM palavra por palavra,
+            com o relogio ainda a 4 MHz, antes de chamar main().
+            No binario 0 e bem mais rapido: 1,5 MB em vez de 2,4.
+
+     ~5 s   SE o cristal de 32 kHz nao partir. O relogio e
+            inicializado ANTES do LCD, e o timeout do LSE e de
+            5000 ms (LSE_STARTUP_TIMEOUT). Ele espera, desiste,
+            e SO ENTAO o painel e inicializado.
+
+   >>> CONTE ATE DEZ ANTES DE CONCLUIR QUE NAO LIGOU. Resetar,
+       olhar por dois segundos e dizer "apagada" e o erro mais
+       facil de cometer aqui - e o kit e justamente a placa em
+       que nenhum projeto da ST usa o LSE (ver secao 12).
+
+   Se voce cronometrar: luz acendendo depois de ~6 s e um dado
+   util, nao um defeito. Significa que o LSE nao partiu, e que o
+   resto do arranque foi ate o fim.
+
+2) A LUZ ACENDE SOZINHA no meio da inicializacao do LCD - ela
+   entra a 50% dentro do BSP_LCD_InitEx e so depois sobe para
+   100%. Consequencia util: LUZ ACESA JA SIGNIFICA QUE O LTDC
+   SUBIU, ou seja g_bootStep >= 4.
+
+3) "PRETA ILUMINADA" e "APAGADA DE VERDADE" sao diagnosticos
+   OPOSTOS. Preta com luz = o video funciona e falta desenhar.
+   Apagada sem luz = parou antes do LCD, ou e o painel.
+   UMA FOTO RESOLVE.
+
+
+----------------------------------------------------------------
+10. COMO RECOMPILAR - GERANDO OS MESMOS .elf
+----------------------------------------------------------------
+
+A camada de aplicacao NAO esta duplicada dentro do MDCAP_U5: o
+Makefile a busca em ../MDCAP_FW/Core/Application. Por isso o zip
+tem as DUAS pastas lado a lado. Mantenha assim:
+
+    <qualquer pasta>/
+        MDCAP_U5/
+        MDCAP_FW/Core/Application/
+
+>>> EXTRAIA PARA UM CAMINHO CURTO, tipo C:/dev. O Windows tem
+    limite de 260 caracteres por caminho e a arvore do LVGL e
+    funda.
+
+PELA LINHA DE COMANDO (foi assim que os .elf entregues sairam):
+
+    cd MDCAP_U5
+    make clean && make -j8 DIAG=1 DEMO=0 LV_NEMA=0  -> binario 0
+    make clean && make -j8 LV_NEMA=0                -> binario 1
+    make clean && make -j8 DEMO=0 LV_NEMA=0         -> binario 2
+    make clean && make -j8                          -> binario 3
+
+    O resultado sai em build/MDCAP_U5.elf (e .bin, .hex).
+
+>>> O "make clean" NAO E OPCIONAL. As bandeiras so vivem em
+    CFLAGS, e mudar variavel na linha de comando nao invalida
+    nenhum pre-requisito: sem limpar, nada recompila e voce grava
+    o binario ANTERIOR, concluindo que a bandeira nao funciona.
+
+PELO STM32CubeIDE:
+
+    File > Import > General > Existing Projects into Workspace
+    apontar para a pasta MDCAP_U5, e o botao Build.
+
+A NOTICIA BOA: este NAO e um projeto de build gerenciado. No
+.cproject esta managedBuildOn="false" - ou seja, o botao Build
+chama O MESMO Makefile, com "-j8". Nao existe uma segunda lista
+de flags escondida na IDE que possa divergir. Mesmas fontes,
+mesmas flags, mesmo compilador = mesmo binario.
+
+Mas ha TRES pegadinhas, e todas ja morderam:
+
+1) O BOTAO BUILD DA O BINARIO 3, NAO O RECOMENDADO.
+   Ele chama "make" sem argumento nenhum, entao valem os padroes
+   do Makefile: DEMO=1, LV_NEMA=1, DIAG=0 - o NeoChrom LIGADO.
+   E a configuracao pretendida do produto, e por isso continua
+   sendo o padrao.
+   Para gerar outro pela IDE, edite no Makefile as linhas
+   "DIAG ?= 0", "DEMO ?= 1" e "LV_NEMA ?= 1", e depois
+   Project > Clean antes de Build.
+
+2) O CAMINHO DO make.exe ESTA CRAVADO COM A VERSAO DO PLUGIN.
+   O .cproject aponta para
+   ${eclipse_home}/plugins/com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.200.202604021615/...
+   Se o seu CubeIDE nao for a mesma versao, essa pasta nao
+   existe e o Build falha na hora, antes de compilar nada.
+   CONSERTO: Project > Properties > C/C++ Build > Build command,
+   e trocar por "make" (ou pelo caminho do make.exe da SUA
+   instalacao).
+
+3) O COMPILADOR E PROCURADO SO EM C:/ST/STM32CubeIDE*.
+   O Makefile acha o arm-none-eabi sozinho por curinga, porque o
+   nome da pasta muda a cada versao - mas so olha nesse lugar.
+   Instalou noutro disco? O build para com uma mensagem dizendo
+   exatamente isso e mostrando como passar o caminho:
+       make GCC_PATH=D:/.../tools/bin
+   (antes disso ele morria com "Error 127", que parece erro de
+   compilacao e e "nao achei o compilador".)
+
+SOBRE "IDENTICO": mesma configuracao e mesmo comportamento, sim.
+Byte a byte so com o MESMO compilador - os .elf entregues sairam
+do arm-none-eabi-gcc 14.3.rel1, o que vem no STM32CubeIDE 2.2.0.
+Versao diferente gera codigo diferente, e OS ENDERECOS DA SECAO 8
+MUDAM.
+
+TAMANHOS ESPERADOS (para conferir que deu certo):
+
+    binario 0    text  18824   bss 1546952
+    binario 1    text 458172   bss 2461176
+    binario 2    text 456140   bss 2132688
+    binario 3    text 481484   bss 2471960
+
+
+----------------------------------------------------------------
+11. O QUE NAO FUNCIONA, DE PROPOSITO
+----------------------------------------------------------------
+
+Isto e um kit de avaliacao, nao o produto. Nao reportar como
+defeito:
+
+  - o alarme NAO emite som (o kit nao tem buzzer; o visual
+    funciona);
+  - nada sobrevive ao reinicio (a persistencia e em RAM);
+  - nao ha gas real (o protocolo do sensor MAG4 nao chegou; os
+    numeros sao cenografia);
+  - exportar CSV falha (nao ha porta USB A nem pendrive);
+  - datas de exame podem sair erradas (ver secao 12);
+  - a aparencia difere do simulador quando a GPU esta ligada.
+
+ATENCAO - NAO APERTE O BOTAO DE USUARIO. Ele esta no PC13, e a
+errata ES0595 da ST diz que mexer nesse pino perturba o cristal
+do relogio. NAO HA CONTORNO; a errata so manda evitar. O sintoma
+seria a HORA DOS EXAMES errada, que ninguem liga ao botao.
+
+
+----------------------------------------------------------------
+12. O QUE SO A PLACA RESPONDE
+----------------------------------------------------------------
+
+Anotado para nao virar hipotese:
+
+  - o PLL3 chega mesmo aos 25 MHz do painel?
+  - PE6 tem PWM? PE4 sobe? (secao 4)
+  - a interrupcao do GPU2D chega?
+  - o registrador 0x1EC devolve 0x86362000 neste chip?
+  - o GPU2D precisa do clock da DCACHE2 para transacionar?
+  - o LSE parte com drive LOW? O cristal X1 existe (UM3223 7.6.1),
+    mas NENHUM projeto da ST para esta placa usa o LSE - no
+    exemplo PWR_LPMODE_RTC a propria ST trocou para LSI. Se ele
+    nao partir, o relogio fica AUSENTE e o arranque CONTINUA: as
+    datas saem erradas, mas a tela acende.
+
+
+----------------------------------------------------------------
+13. O QUE REPORTAR
+----------------------------------------------------------------
+
+Na ordem de utilidade:
+
+  1. UMA FOTO da tela, e qual .elf estava gravado
+  2. no binario 0: as barras aparecem? alternam? as cores estao
+     na ordem vermelho/verde/azul/branco?
+  3. o que os LEDs estao fazendo (secao 7)
+  4. g_bootStep e g_falta (secao 8)
+
+Com isso da para dizer em qual das duas cadeias esta o defeito.
+Sem isso, "a tela nao acendeu" cobre nove etapas diferentes.

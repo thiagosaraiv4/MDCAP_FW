@@ -6,7 +6,15 @@
 
 Escrito porque "tento compilar no STM32CubeIDE e nao roda" tem
 DUAS causas conhecidas, e as duas dao mensagem que nao diz o que
-falta. Estao no passo 3 e no passo 5.
+falta.
+
+Uma delas -- o caminho do make preso a uma versao do CubeIDE --
+FOI RESOLVIDA em 01/09: o projeto agora procura o make sozinho.
+O passo 3 explica, e so importa se a busca falhar.
+
+A outra continua sendo com voce, e e o PASSO 2: nao marcar
+"Copy projects into workspace" na hora de importar. Se ler so
+uma coisa deste arquivo, leia aquilo.
 
 Se voce so quer GRAVAR e ver funcionando, nao precisa de nada
 disto: os binarios prontos estao em binarios-prontos/ e o
@@ -108,48 +116,62 @@ pasta projeto/ que contem as duas.
 
 
 ----------------------------------------------------------------
-3. AJUSTAR O CAMINHO DO make   <-- a segunda causa
+3. O CAMINHO DO make   -- resolvido, mas leia se falhar
 ----------------------------------------------------------------
 
-O projeto vem com o caminho do make gravado, e ele TRAZ A VERSAO
-DO PLUGIN dentro:
+Voce nao precisa fazer nada aqui. Esta secao explica o que
+acontece por baixo, e o que fazer se ainda assim falhar.
 
-    ${eclipse_home}/plugins/com.st.stm32cube.ide.mcu.externaltools.
-    make.win32_2.2.200.202604021615/tools/bin/make.exe
+O PROBLEMA QUE ERA. O .cproject precisa do CAMINHO COMPLETO do
+make: o PATH que a IDE oferece ao build nao tem make -- tentado
+em 26/08/2026, a mensagem foi "Program 'make' not found in
+PATH". So que o caminho completo traz a VERSAO DO PLUGIN dentro:
 
-Isso funciona na maquina onde foi feito. Se o SEU CubeIDE for
-outra versao, essa pasta nao existe e o build falha -- com uma
-mensagem sobre "make" que nao menciona versao nenhuma.
+    ...externaltools.make.win32_2.2.200.202604021615\...
 
->>> POR QUE NAO E SO USAR "make": o PATH que a IDE oferece ao
-    build NAO TEM make. Ja foi tentado em 26/08/2026, e a
-    mensagem foi "Program 'make' not found in PATH". Por isso o
-    caminho completo.
+Noutra versao do CubeIDE essa pasta nao existe, e o build falha
+com uma mensagem que nao menciona versao nenhuma. Foi o que
+aconteceu em 01/09/2026.
 
-COMO CORRIGIR, uma vez so:
+COMO ESTA AGORA. O projeto chama um arquivo que PROCURA o make:
 
-  a) Ache o make.exe do SEU CubeIDE. Ele esta em:
-         <onde o CubeIDE esta instalado>\plugins\
-         com.st.stm32cube.ide.mcu.externaltools.make.win32_<versao>\
-         tools\bin\make.exe
-     Se nao souber onde o CubeIDE esta: Help > About > Installation
-     Details > Configuration, e procure por "make.win32".
+    MDCAP_U5\build-cubeide.bat
 
-  b) Clique com o botao direito no projeto > Properties
-     > C/C++ Build  (o item pai, nao o "Settings" filho)
-     > aba "Builder Settings"
-     > desmarque "Use default build command"
-     > no campo "Build command", cole o caminho completo do seu
-       make.exe, entre aspas se tiver espaco, seguido de -j8
+Ele olha em C:\ST, D:\ST, E:\ST, %LOCALAPPDATA%\Programs,
+%USERPROFILE%\ST e Program Files; quando acha mais de um, fica
+com a versao maior. Antes de compilar, ele IMPRIME qual make
+escolheu:
 
-     Exemplo:
-       "C:\ST\STM32CubeIDE_2.3.0\STM32CubeIDE\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_2.3.0.202612345678\tools\bin\make.exe" -j8
+    [build-cubeide] make: C:\ST\STM32CubeIDE_...\make.exe
 
-  c) Apply and Close.
+>>> Essa linha e util: se der erro estranho depois, a primeira
+    pergunta e "qual make rodou", e a resposta ja esta na tela.
 
->>> DICA: se preferir nao mexer em nada, pule para o passo 5,
-    saida A -- compilar pela linha de comando funciona sem
-    ajuste nenhum, porque ali o Makefile acha tudo sozinho.
+SE ELE NAO ACHAR. A mensagem diz o que fazer, e ha duas saidas:
+
+  a) Crie um arquivo chamado MAKE.txt dentro de MDCAP_U5, com o
+     caminho completo do seu make.exe dentro, numa linha so.
+     Ele tem prioridade sobre a busca.
+
+     O make do CubeIDE fica em
+       <instalacao>\plugins\com.st.stm32cube.ide.mcu.externaltools.make.win32_<versao>\tools\bin\make.exe
+     Se nao souber onde o CubeIDE esta: Help > About >
+     Installation Details > Configuration, e procure "make.win32".
+
+  b) Ou volte ao caminho direto: botao direito no projeto >
+     Properties > C/C++ Build (o item pai) > aba "Builder
+     Settings" > desmarque "Use default build command" > no
+     campo "Build command" ponha o caminho completo do seu
+     make.exe seguido de -j8.
+
+>>> O QUE NAO FOI TESTADO AQUI: o clique no botao Build dentro
+    do CubeIDE. Nao ha CubeIDE nesta maquina para automatizar
+    isso. O que FOI testado, e passou, foi o comando exato que a
+    IDE monta -- cmd /c "<projeto>\build-cubeide.bat" -j8 all --
+    rodado inclusive de FORA da pasta do projeto, que e o caso
+    pior. Se o botao Build falhar mesmo assim, a saida (b) acima
+    reproduz o comportamento antigo, e a saida A do passo 5
+    compila sem a IDE.
 
 
 ----------------------------------------------------------------
@@ -172,8 +194,11 @@ versao de compilador.)
 O binario sai em MDCAP_U5/build/MDCAP_U5.elf, .bin e .hex.
 
 VARIANTES. O firmware tem quatro configuracoes, e a diferenca
-entra por flag do make. Para trocar, acrescente a flag no mesmo
-campo "Build command" do passo 3:
+entra por flag do make. Para trocar, acrescente a flag no campo
+Build command: botao direito no projeto > Properties > C/C++
+Build > aba "Builder Settings", no fim do que ja estiver la.
+Ou compile pela linha de comando (passo 5, saida A), que aceita
+a flag direto.
 
     (nada)               aplicacao completa, COM a GPU NeoChrom
     LV_NEMA=0            aplicacao completa, sem GPU  <- a que
@@ -198,8 +223,9 @@ campo "Build command" do passo 3:
 
 "Program 'make' not found in PATH"
    ou "Error launching external scanner info generator"
-        -> passo 3. O caminho do make esta errado para a sua
-           versao do CubeIDE.
+        -> passo 3. A busca automatica do make nao achou, ou
+           o Build command foi trocado a mao por um caminho que
+           nao existe nesta maquina.
 
 "Nao achei o arm-none-eabi. Procurei em C:/ST, D:/ST, ..."
         -> o Makefile procurou o compilador e nao achou. Ele

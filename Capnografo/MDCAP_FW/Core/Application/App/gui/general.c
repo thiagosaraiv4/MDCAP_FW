@@ -319,6 +319,78 @@ void screenGeneralInit()
     lv_group_add_obj(generalPageGroup, rl_year);
 }
 
+/* ---------------------------------------------------------------------------
+ * O seletor de dia tem de caber no mes escolhido
+ *
+ * cstr_day oferecia 01..31 SEMPRE, e o manipulador entregava os tres seletores
+ * a mktime(), que NORMALIZA data impossivel em vez de recusar: 31 de setembro
+ * virava 1o de outubro, e 31 de fevereiro virava 2 ou 3 de marco. O relogio ia
+ * parar em outra data enquanto o seletor continuava mostrando 31 — e aqui os
+ * exames sao carimbados com essa data, entao o exame nascia datado errado no
+ * arquivo do paciente, sem aviso nenhum.
+ *
+ * A escolha foi IMPEDIR em vez de corrigir depois: a lista de dias encolhe
+ * junto com o mes — e com o ano, por causa do fevereiro bissexto —, entao a
+ * data impossivel nao chega a existir na tela. O que o operador le e o que o
+ * RTC recebe.
+ * ------------------------------------------------------------------------- */
+
+/** @param mon0  mes 0-11, na convencao do tm_mon e do roller.
+ *  @param year4 ano com quatro digitos. */
+static int daysInMonth(int mon0, int year4)
+{
+    static const int dias[12] = { 31, 28, 31, 30, 31, 30,
+                                  31, 31, 30, 31, 30, 31 };
+
+    if(mon0 < 0 || mon0 > 11) return 31;   /* nao encolhe o que nao entende */
+
+    if(mon0 == 1) {   /* fevereiro: regra gregoriana inteira, e nao so o %4 */
+        bool bissexto = (year4 % 4 == 0)
+                     && ((year4 % 100 != 0) || (year4 % 400 == 0));
+        return bissexto ? 29 : 28;
+    }
+    return dias[mon0];
+}
+
+/** O ano que o seletor diz, ja em quatro digitos. */
+static int selectedYear4(void)
+{
+    return (int)lv_roller_get_selected(rl_year) + ROLLER_YEAR0;
+}
+
+/**
+ * Poe no rl_day so os dias que existem no mes e no ano selecionados.
+ *
+ * Chamada ao abrir a tela e a cada troca de mes ou de ano. Reescrever as
+ * opcoes ZERA a selecao — a mesma armadilha do rl_month na retraducao —, por
+ * isso guarda e repoe. E quando o dia selecionado nao cabe mais no mes novo
+ * (31 de janeiro -> fevereiro), ele fica no ULTIMO dia do mes: 28, e nao 1o
+ * de marco.
+ */
+static void syncDayRollerToMonth(void)
+{
+    const int nDias = daysInMonth((int)lv_roller_get_selected(rl_month),
+                                  selectedYear4());
+
+    uint32_t sel = lv_roller_get_selected(rl_day);   /* 0-based */
+
+    if((int)lv_roller_get_option_count(rl_day) != nDias) {
+        /* "01\n02\n...\n31": 31 entradas de dois digitos e 30
+         * separadores, 92 caracteres mais o NUL — exatamente 3 * 31. */
+        char opcoes[3 * 31];
+        int n = 0;
+
+        for(int d = 1; d <= nDias; d++)
+            n += lv_snprintf(opcoes + n, sizeof(opcoes) - n,
+                             (d == 1) ? "%02d" : "\n%02d", d);
+
+        lv_roller_set_options(rl_day, opcoes, LV_ROLLER_MODE_NORMAL);
+    }
+
+    if(sel >= (uint32_t)nDias) sel = (uint32_t)nDias - 1;
+    lv_roller_set_selected(rl_day, sel, LV_ANIM_OFF);
+}
+
 /**
  * @brief Event handler for handling events from user interface elements.
  *
@@ -370,6 +442,11 @@ void event_handler(lv_event_t *e)
     {
         // One of the rollers for time or date was changed
 
+        /* Trocar de mes — ou de ano, por causa de fevereiro — pode deixar o
+         * dia selecionado fora do mes novo. Encolhe a lista ANTES de ler o
+         * dia: ler primeiro e prender depois gravaria a data normalizada. */
+        if(obj == rl_month || obj == rl_year) syncDayRollerToMonth();
+
         /* Struct ZERADA. Antes era `struct tm new_time;` sem inicializar, e
          * mktime le tm_isdst: lixo de pilha ali desloca a hora em ate uma
          * hora, de forma intermitente. */
@@ -393,6 +470,16 @@ void event_handler(lv_event_t *e)
          * produzia o erro. */
         new_time.tm_mon  = (int)lv_roller_get_selected(rl_month);
         new_time.tm_year = (int)lv_roller_get_selected(rl_year) + (ROLLER_YEAR0 - 1900);
+
+        /* Cinto e suspensorio. O seletor ja nao oferece dia impossivel, mas
+         * mktime normaliza CALADO, e um caminho futuro que esqueca de chamar
+         * syncDayRollerToMonth() gravaria outro mes sem nenhum sinal. Preso
+         * aqui, o pior caso e o ultimo dia do mes certo. */
+        {
+            const int nDias = daysInMonth(new_time.tm_mon,
+                                          new_time.tm_year + 1900);
+            if(new_time.tm_mday > nDias) new_time.tm_mday = nDias;
+        }
 
         new_time.tm_isdst = -1;   /* deixa a biblioteca decidir */
 
@@ -422,7 +509,6 @@ static void syncRollersToClock(void)
     lv_roller_set_selected(rl_hour, (uint32_t)now.tm_hour, LV_ANIM_OFF);
     lv_roller_set_selected(rl_min,  (uint32_t)now.tm_min,  LV_ANIM_OFF);
     lv_roller_set_selected(rl_sec,  (uint32_t)now.tm_sec,  LV_ANIM_OFF);
-    lv_roller_set_selected(rl_day,  (uint32_t)(now.tm_mday - 1), LV_ANIM_OFF);
     lv_roller_set_selected(rl_month, (uint32_t)now.tm_mon, LV_ANIM_OFF);
 
     /* Ano fora da lista fica no extremo mais proximo em vez de estourar o
@@ -432,10 +518,18 @@ static void syncRollersToClock(void)
     if(idx < 0) idx = 0;
     if((uint32_t)idx >= nYears) idx = (int)nYears - 1;
     lv_roller_set_selected(rl_year, (uint32_t)idx, LV_ANIM_OFF);
+
+    /* Mes e ano ANTES do dia, e a lista de dias antes de escolher um: o
+     * tamanho dela depende dos dois, e set_selected prende ao ultimo indice
+     * que existe. Escolher o dia numa lista curta demais o perderia — 31 numa
+     * lista de 28 viraria 28, e a tela abriria mentindo sobre o RTC. */
+    syncDayRollerToMonth();
+    lv_roller_set_selected(rl_day, (uint32_t)(now.tm_mday - 1), LV_ANIM_OFF);
 }
 
 lv_obj_t * generalRollerHour(void)  { return rl_hour; }
 lv_obj_t * generalRollerMonth(void) { return rl_month; }
+lv_obj_t * generalRollerDay(void)   { return rl_day; }
 lv_obj_t * generalRollerYear(void)  { return rl_year; }
 lv_obj_t * generalHourFormatDropdown(void) { return cb_HourFormat; }
 

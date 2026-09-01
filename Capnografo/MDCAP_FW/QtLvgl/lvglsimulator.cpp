@@ -3867,6 +3867,66 @@ static void runNavTest()
         navCheck("ajustar o mes chega ao relogio no mes certo",
                  depois.tm_mon == mesAlvo);
 
+        /* 5. Data impossivel nao chega a existir na tela.
+         *
+         * O caso 4 acima so falha nos dias 29, 30 e 31: nos demais o dia
+         * corrente cabe em qualquer mes e mktime nao tem o que normalizar —
+         * ele ficava verde sozinho no dia seguinte, sem nada ter sido
+         * corrigido. Este FORCA a data, entao vale em qualquer dia do ano.
+         *
+         * O defeito: os tres seletores iam a mktime(), que normaliza data
+         * impossivel em silencio. 31 de janeiro + fevereiro virava 2 ou 3 de
+         * marco no RTC enquanto o seletor continuava mostrando 31 — e o exame
+         * herdava essa data errada no arquivo do paciente. */
+        {
+            struct tm jan31 = {};   /* {} e nao {0}: em C++ zera TODOS os campos */
+            jan31.tm_mday  = 31;
+            jan31.tm_mon   = 0;              /* janeiro */
+            jan31.tm_year  = 2026 - 1900;
+            jan31.tm_hour  = 12;
+            jan31.tm_isdst = -1;
+            updateDateTime(&jan31);
+
+            loadGeneralScreen();
+            navCheck("janeiro oferece 31 dias",
+                     lv_roller_get_option_count(generalRollerDay()) == 31);
+            navCheck("o seletor de dia abre em 31",
+                     lv_roller_get_selected(generalRollerDay()) == 30);
+
+            /* Trocar para fevereiro: a lista encolhe e o dia cai no ultimo. */
+            lv_roller_set_selected(generalRollerMonth(), 1, LV_ANIM_OFF);
+            lv_obj_send_event(generalRollerMonth(), LV_EVENT_VALUE_CHANGED, NULL);
+
+            navCheck("fevereiro de 2026 oferece 28 dias",
+                     lv_roller_get_option_count(generalRollerDay()) == 28);
+            navCheck("o dia 31 cai em 28 na tela",
+                     lv_roller_get_selected(generalRollerDay()) == 27);
+
+            appGetDateTime(&depois);
+            navCheck("31/jan -> fevereiro grava FEVEREIRO, e nao marco",
+                     depois.tm_mon == 1);
+            navCheck("31/jan -> fevereiro grava o dia 28",
+                     depois.tm_mday == 28);
+            navCheck("31/jan -> fevereiro nao mexe no ano",
+                     depois.tm_year + 1900 == 2026);
+
+            /* E cresce de volta: 2028 e bissexto, fevereiro tem 29. Sem
+             * refazer a lista na troca de ANO, 29/02 seria inalcancavel. */
+            lv_roller_set_selected(generalRollerYear(),
+                                   (uint32_t)(2028 - 2024), LV_ANIM_OFF);
+            lv_obj_send_event(generalRollerYear(), LV_EVENT_VALUE_CHANGED, NULL);
+            navCheck("fevereiro de 2028 oferece 29 dias",
+                     lv_roller_get_option_count(generalRollerDay()) == 29);
+
+            /* 29/02/2028 e data real: tem de chegar ao relogio intacta. */
+            lv_roller_set_selected(generalRollerDay(), 28, LV_ANIM_OFF);
+            lv_obj_send_event(generalRollerDay(), LV_EVENT_VALUE_CHANGED, NULL);
+            appGetDateTime(&depois);
+            navCheck("29 de fevereiro de 2028 chega ao relogio",
+                     depois.tm_mday == 29 && depois.tm_mon == 1
+                     && depois.tm_year + 1900 == 2028);
+        }
+
         /* Devolve o relogio ao host: o teste nao pode deixar o simulador com a
          * hora torta para as capturas seguintes. */
         struct tm volta = now;

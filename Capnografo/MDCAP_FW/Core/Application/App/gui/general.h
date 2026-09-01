@@ -34,6 +34,11 @@ void generalTranslateWidgets(void);
 lv_obj_t * generalRollerHour(void);
 lv_obj_t * generalRollerMonth(void);
 lv_obj_t * generalRollerYear(void);
+
+/** O seletor de DIA. O teste precisa ver quantas opcoes ele oferece: a
+ *  garantia nao e so que o RTC recebe data valida, e que a tela nunca chega a
+ *  oferecer uma invalida. */
+lv_obj_t * generalRollerDay(void);
 lv_obj_t * generalTitleLabel(void);
 
 /** O dropdown de formato de hora, para o teste conferir que ele reflete o

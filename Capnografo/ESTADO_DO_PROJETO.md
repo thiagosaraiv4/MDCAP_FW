@@ -31,20 +31,42 @@ gerenciada funcionando. A `passo-2-ok` continua existindo, um passo atrás.
 | passo 1, renomear | binário **idêntico** (488.276) e 603/603 |
 | passo 2, mover | 488.260, e os **16 bytes explicados**: a string `__FILE__` do path encurtou |
 | limpeza final | 488.260 inalterado; **MDCAP zero** em código, build e nome de arquivo |
-| **passo 3, build gerenciada** | **488.232**, `data` e `bss` idênticos, e os **28 bytes explicados símbolo a símbolo** |
+| **passo 3, build gerenciada** | **488.232**; os 28 bytes têm **duas** causas, não uma (ver abaixo) |
+| **revisão de 02/09** | dois revisores independentes; **4 defeitos meus** e 3 anteriores, todos corrigidos |
 | **as 4 variantes** | viraram configurações; cada uma **conferida pelo que recebeu**, não só por ter compilado |
 | **documentação** | seis arquivos varridos; zero `MDCAP_U5` na entrega |
 
 ### ✅ Passo 3, feito: o CubeIDE compila sem `make`
 
 `.cproject` é build gerenciada de verdade — o CDT gera o makefile a partir das
-opções. Debug e Release compilam limpas, dão o mesmo `.text`, e o resultado se
-repete em workspace novo.
+opções. Debug e Release dão o mesmo `.text` e **0 erros, 7 avisos** — este texto
+dizia "compilam limpas", que se lê como sem avisos. Os sete são preexistentes
+(`const` em `stbtt`, variáveis não usadas, um segmento RWX).
 
-Os **28 bytes** contra o Makefile são **uma flag só**: `-fno-use-cxa-atexit`.
-`__cxa_atexit` e `__aeabi_atexit` (38 B) somem, `_GLOBAL__sub_I_` encolhe de 180
-para 132, e aparecem dois `_GLOBAL__sub_D_` (40 B). São os destrutores de
-objetos globais, que num firmware que nunca retorna de `main` não rodam.
+Os **28 bytes** contra o Makefile têm **duas causas que quase se cancelam** — eu
+escrevi "uma flag só" até a revisão de 02/09 achar a segunda:
+
+| seção | Makefile | gerenciada | |
+|---|---|---|---|
+| `.text` | 380.712 | 380.668 | **−44** — `-fno-use-cxa-atexit` |
+| `.rodata` | 106.912 | 106.928 | **+16** — um `__FILE__` **absoluto** |
+
+E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −8 e
+`.fini_array` +8; `.bss` −4 e `._user_heap_stack` +4), não seção a seção.
+
+> 🔴 **PENDÊNCIA ABERTA: o binário da build gerenciada não é reprodutível.**
+> Ele embute `C:/dev/.../Aplicacao/Fonts/gl_true_type.c`, de um `assert`, porque
+> o CDT compila a pasta `Aplicacao` por caminho **absoluto** (ela é *linked
+> resource*). Noutro diretório o mesmo commit dá 488.224. O build do Makefile é
+> reprodutível: MD5 idêntico em duas pastas diferentes. Para equipamento médico
+> isso significa que o binário não é rastreável ao commit sozinho.
+>
+> **`-ffile-prefix-map` não resolve, e eu testei:** o `${ProjDirPath}` expande
+> certo, mas vira `.../HM_BL/..`, e o gcc casa prefixo por **texto**, não por
+> caminho normalizado — a flag nunca casa e vira no-op **silencioso**. Tirei em
+> vez de deixar uma correção de mentira. As duas saídas reais são `-DNDEBUG`
+> (muda comportamento: `assert` deixa de abortar) ou fazer a `Aplicacao` deixar
+> de ser *linked resource* (muda estrutura). Nenhuma é para decidir sozinho.
 
 As quatro variantes, com o que cada uma recebeu:
 
@@ -86,12 +108,52 @@ gerado (o Run gravaria binário velho, ou nenhum); e a exceção do `.gitignore`
 que salva o `.launch` nomeava `MDCAP_U5.launch` — só não quebrou porque o
 arquivo já está rastreado.
 
+> ⚠️ **O primeiro estava corrigido pela METADE quando escrevi isto**, e a revisão
+> de 02/09 achou a outra ocorrência: o `loadList`, quatro linhas acima do
+> `PROGRAM_NAME` no mesmo arquivo. Ver o bloco da revisão, abaixo.
+
+### 🔎 A revisão de 02/09, e o que ela achou em cima do meu trabalho
+
+Dois revisores independentes, escopos separados: build e entrega. Confirmaram o
+que mais me preocupava — **os dois builds compilam as mesmas 584 fontes**, zero
+diferença nas cinco configurações — e acharam sete defeitos.
+
+**Quatro eram meus, do passo 3, e dois eram silenciosos e no caminho principal:**
+
+| | |
+|---|---|
+| `.hex` e `.bin` **deixaram de existir** | a build gerenciada só fazia `.elf`, e o `.hex` é o formato que a entrega recomenda: os `.bat` de gravação **abortam** sem ele. Capacidade que sumiu calada |
+| o `.launch` apontava para `build/` **num segundo lugar** | corrigi o `PROGRAM_NAME` e não vi o `loadList`, 4 linhas acima — que é o atributo da ST, o que de fato vai para a flash. E `build/HM_BL.elf` **existe** e é outro binário |
+| trocar a variante ativa gravava a **errada** | `AUTO_ATTR=true` com `PROGRAM_NAME` literal: ativa `Sem-GPU`, compila `Sem-GPU`, grava `Debug`. E o `COMPILAR` afirmava o contrário |
+| linker script cravado no nome do projeto | importar com outro nome falhava **depois** de compilar 584 objetos |
+
+**Três eram anteriores:** faltava `-specs=nano.specs` na *compilação* do Makefile
+(estava só no `LDFLAGS`) — ele compilava contra o newlib completo e ligava contra
+`libc_nano`, com `struct _reent` de 288 bytes para o compilador e 76 na
+biblioteca; faltava `-fno-threadsafe-statics` na gerenciada; e o comentário do
+`.project` ainda dizia *"É um MAKEFILE PROJECT"*.
+
+> 💡 **A varredura de documentação de 02/09 olhou `.md` e `.txt` e não olhou
+> comentário de XML.** Mesmo padrão de "texto de entrega também envelhece", num
+> formato que eu não tinha na lista.
+
+**A lição de método:** eu registrei o defeito do `.launch` como resolvido tendo
+corrigido metade dele. Corrigir uma ocorrência e declarar o defeito fechado é o
+mesmo erro do `--` no `.cproject` e depois no `.project`: **a checagem tem de
+varrer o arquivo inteiro, não o trecho que acabei de escrever.**
+
+**Guarda nova:** `Docs/confere-fontes.py` compara os objetos dos dois builds e
+falha com código 1. Hoje 584 = 584, mas as duas listas são construídas por
+caminhos diferentes e a do CDT é uma fotografia — um upgrade do LVGL que
+acrescente um `.cpp` seria pego só por ela. Controle negativo feito: removi um
+`.o` e o script acusou.
+
 ### 🔴 Passo 4: o que falta
 
 1. **Apagar `MDCAP_FW/`** — o legado do H743. Cuidado: `PORTE_U5.md` mora lá, e
    o `LEIA-ME` do HM_BL aponta para ele em três lugares. Decidir se o documento
    vai junto ou se muda de casa **antes** de apagar.
-2. **Varrer o `MDCAP` que resta como registro histórico** — 102 menções neste
+2. **Varrer o `MDCAP` que resta como registro histórico** — **126** menções em 90 linhas deste
    ESTADO, e as datadas do `RELATORIO`. Critério usado até aqui: **linha datada
    de marco fica como está**; reescrever histórico num relatório de projeto
    médico é pior que nome velho.

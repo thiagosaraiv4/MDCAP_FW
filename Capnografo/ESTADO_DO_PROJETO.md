@@ -8,6 +8,72 @@
 
 ---
 
+## ✅ MIGRAÇÃO HM_BL: passos 1 e 2 FEITOS, o 3 pela metade (02/09/2026)
+
+### Onde os arquivos estão agora
+
+```
+HM_BL/       firmware   (era MDCAP_U5)          importa e compila no CubeIDE
+Aplicacao/   fontes     (era MDCAP_FW/Core/Application)
+Simulador/   603 testes (era MDCAP_FW/QtLvgl)
+MDCAP_FW/    só o legado do H743 — sai no passo 4
+```
+
+### Ponto de retorno
+
+`git reset --hard passo-2-ok` — marca criada no estado verificado. Os commits
+de limpeza vieram depois dela e também estão verificados.
+
+### O que já está provado
+
+| | |
+|---|---|
+| passo 1, renomear | binário **idêntico** (488.276) e 603/603 |
+| passo 2, mover | 488.260, e os **16 bytes explicados**: a string `__FILE__` do path encurtou |
+| limpeza final | 488.260 inalterado; **MDCAP zero** em código, build e nome de arquivo |
+| CubeIDE | importa, `Opening 'HM_BL'`, 0 errors, código 0 |
+
+### 🔴 Passo 3: o que falta, exatamente
+
+**Feito e versionado:** as exclusões, derivadas do build real (`Docs/deriva-exclusoes.py`)
+— **482 de 482 conferidos**, 7 pastas e 12 arquivos, em
+`Docs/hm-bl-molde/exclusoes-derivadas.txt`. E o molde do assistente, já
+corrigido para o `ZJTxQ` (a primeira cópia trazia o LQFP100).
+
+**Falta:** escrever no `.cproject` os defines, os 15 includes, o linker script,
+as bibliotecas e as `sourceEntries`; replicar para as quatro variantes; e
+verificar contra **488.260**.
+
+> ⚠️ **O identificador da opção de biblioteca do linker não foi confirmado** —
+> o projeto vazio do assistente não tem biblioteca, então ele não o escreveu.
+> Errar ali **falha alto** (`undefined reference to nema_cl_submit`), não em
+> silêncio. É iteração, não risco.
+
+### ⚠️ Três armadilhas que custaram caro nesta migração
+
+**`\b` não casa em `-DMDCAP_DEMO`.** O `D` do `-D` e o `M` são ambos caractere
+de palavra, então não há fronteira. O Makefile ficou intacto, o código passou a
+testar macro que ninguém definia, e **320 KB saíram do binário compilando sem um
+aviso**. Só a comparação de tamanho pegou.
+
+**`--` é ilegal dentro de comentário XML, e eu errei DUAS vezes no mesmo dia** —
+`.cproject` e depois `.project`. A segunda quebrou a importação no CubeIDE
+(*"project description file is corrupted"*), e nenhum teste pegaria: o Makefile
+não lê `.project`. A lição não é lembrar do hífen — é que **a checagem varre o
+arquivo inteiro, não o trecho recém-escrito**.
+
+**Substituir por `\bmdcap\b` acerta dentro de string.** `"/mdcap-exames"` virou
+`"/hmbl-exames"`, e o simulador passou a abrir numa pasta vazia — um teste de
+geometria falhou por *dado ausente*, não por código. Corrigido levando as duas
+pastas de dados junto (88 e 43 arquivos).
+
+> 💡 **O CubeIDE recria `.project` órfão.** Depois do `git mv`, uma pasta
+> `MDCAP_U5` reapareceu com um `.project` de 1 KB — a IDE tentando abrir o que
+> sumiu. Um `find` por MDCAP volta a acusar depois de qualquer importação que
+> aponte para caminho antigo.
+
+---
+
 ## 🏷️ DECIDIDO EM 01/09/2026: o projeto vira HM_BL, e "MDCAP" some por completo
 
 **HandyMet Beira de Leito.** Não é só trocar nome de pasta: o pedido é que o

@@ -64,28 +64,29 @@ e a cadeia de medição não está — e não pode estar até existir sensor.
 ### 2.1 Organização
 
 ```
-Core/Application/App/          lógica da aplicação — 11.802 linhas
+Aplicacao/App/                 lógica da aplicação — 11.802 linhas
     alarms.c     audio.c      sensors.c     calibration.c
     examFlow.c   examStore.c  examResults.c appDefaults.c
     settingsStore.c  calStore.c  alarmStore.c  patientArchive.c
     gui/         18 arquivos: 11 telas + navegação, ícones,
                  energia e o modelo de tela
-QtLvgl/                        simulador e instrumentos — 4.432 linhas
+Simulador/                     simulador e instrumentos — 4.432 linhas
 MDCAP_FW/tools/                ferramentas de verificação
-Core/Application/Library/lvgl/ SOUP
+Aplicacao/Library/lvgl/        SOUP
 
 HM_BL/                         projeto de firmware do STM32U5G9J-DK2
-    .cproject                  build gerenciada do CubeIDE, 4 configurações
+    .cproject                  build gerenciada do CubeIDE, 5 configurações
     Core/Src/board_shim.c      as dívidas anotadas do que o kit não tem
     Drivers/                   HAL do CubeU5 1.9.0 + BSP oficial do DK2
     Makefile                   conferência independente, não é mais o build
 ```
 
-> ⚠️ **`HM_BL` é IRMÃO de `Aplicacao`, não pai.** Nasceu com a aplicação dentro e teve de
-> sair: o Eclipse mostra projeto aninhado como subpasta e **não oferece
-> importá-lo**. Quem "organizar" isso movendo de volta reintroduz o problema.
+> ⚠️ **`HM_BL` é IRMÃO de `Aplicacao`, não filho nem pai.** O projeto do U5
+> nasceu *dentro* do projeto do H743 e teve de sair: o Eclipse mostra projeto
+> aninhado em projeto como subpasta e **não oferece importá-lo**. Quem
+> "organizar" isso movendo de volta reintroduz o problema.
 
-O crescimento de `QtLvgl/` é quase todo **instrumento**: o teste de navegação e
+O crescimento de `Simulador/` é quase todo **instrumento**: o teste de navegação e
 lógica passou de 286 para 603 verificações, e o roteiro de captura de 23 para 35
 telas. Não é código de produto.
 
@@ -127,7 +128,7 @@ mesmo padrão de tabela de funções:
 | `sensorBackend_t` (leitura de gases) | gerador | parser do quadro RS-232 |
 | `alarmsSetCondition()` (falha técnica) | chamada direta | chamada pelo driver |
 
-**Medição de acoplamento.** Dos arquivos de `Core/Application/App`, apenas três
+**Medição de acoplamento.** Dos arquivos de `Aplicacao/App`, apenas três
 referenciam a HAL: `app.cpp` (TIM3 e RTC), `gui/power.c` (GPIO) e
 `powerManager.cpp` (I²C). As 11 telas e os módulos `alarms`, `audio`,
 `sensors`, `examStore`, `examFlow` e `appDefaults` **não chamam HAL alguma** e
@@ -141,7 +142,7 @@ recompilam para Cortex-M33 sem edição.
 
 | Item | Estado | Arquivos |
 |---|---|---|
-| SW01 Simulador LVGL + Qt | ✅ | `QtLvgl/` |
+| SW01 Simulador LVGL + Qt | ✅ | `Simulador/` |
 | SW02 Cadastro de paciente | ✅ | `gui/testFlow.c`, `gui/calPatients.c`, `patientArchive.c` |
 | SW03 Calibração de sensores | ✅ tela | `gui/testFlow.c` |
 | SW04 Monitoramento | ✅ | `gui/calorimeter.c`, `gui/calCharts.c`, `gui/calResults.c`, `examResults.c` |
@@ -500,8 +501,8 @@ Nada aqui **acrescenta escopo**: são os mesmos SW01–SW06 e FW01–FW07, levad
 | 10-11/08 | Migração LVGL 9.2.2 → **9.5.0**, com o *backend* NemaGFX/NeoChrom | SW01 | captura comparada pixel a pixel |
 | 11/08 | **`time(NULL)` devolve −1 no firmware** — diagnosticado e confirmado | FW04 | seção 6-quater do ESTADO |
 | 11/08 | `civilTime.c`: aritmética de calendário pura, sem `mktime`/`TZ` | FW04 | 47.482 dias contra oráculo do host |
-| 14/08 | **Cobertura de idioma fechada** — ~30 textos fora da tabela | SW02-SW06 | `MDCAP_LANG` × captura, 3 idiomas |
-| 14/08 | `MDCAP_LANG`: escolher o idioma pela linha de comando | — | ferramenta de verificação |
+| 14/08 | **Cobertura de idioma fechada** — ~30 textos fora da tabela | SW02-SW06 | `HM_BL_LANG` × captura, 3 idiomas |
+| 14/08 | `HM_BL_LANG`: escolher o idioma pela linha de comando | — | ferramenta de verificação |
 | 14/08 | Percurso completo **por toque real**, CSV conferido campo a campo | FW07 | registro de 14/08 no ESTADO |
 | 14/08 | Intervalo de amostra passa a valer de ponta a ponta (10/30/60 s) | FW04 | congelado no início da gravação |
 | 14/08 | **Persistência dos ajustes de conforto** (`settingsStore.c`) | SW05 | fechar e reabrir; bloco corrompido recusado |
@@ -552,7 +553,7 @@ estética:
 
 | Data | O que foi feito | Item | Como se confere |
 |---|---|---|---|
-| 21/08 | **Pico de 138 ms no desenho: diagnosticado e descartado** — 94% era o caminho de vídeo do próprio simulador, que não existe no alvo | SW01 | `MDCAP_PERF`, medição antes e depois |
+| 21/08 | **Pico de 138 ms no desenho: diagnosticado e descartado** — 94% era o caminho de vídeo do próprio simulador, que não existe no alvo | SW01 | `HM_BL_PERF`, medição antes e depois |
 | 21/08 | **Licença da fonte Ubuntu (UFL 1.0) na tela de Licenças**, texto oficial verbatim | SW06 | `tools/ufl-verbatim.py` compara com o arquivo da Canonical |
 | 21/08 | Alarme deixa de escrever por cima do nome do paciente na barra de status | FW03 | reportado por foto; caso geométrico em pixels |
 | 21/08 | **Gráfico de tendência vazio** em 1 h/6 h/24 h/tudo — **duas causas independentes** | SW04 | caso que reproduz cada uma separadamente |
@@ -588,7 +589,7 @@ o que a gravação verificou foi vídeo e toque, não a lógica discutida aqui.
 
 Três, todos executáveis por linha de comando e com código de saída.
 
-**Captura de telas** — `MDCAP_SHOTS=<dir> ./QtLvgl.exe`
+**Captura de telas** — `HM_BL_SHOTS=<dir> ./QtLvgl.exe`
 Percorre as 35 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Continua em 800×480 mesmo com o simulador ampliado para 1080p: a
 ampliação é de exibição, e a captura é anterior a ela — são os pixels exatos que
@@ -600,7 +601,7 @@ arquivo que mostrou que o *pool* configurado estava a 88 % de ocupação com 83 
 de fragmentação, causa de um travamento intermitente que a suíte, executada uma
 única vez, não distinguia de ausência de falha.
 
-**Teste de navegação e lógica** — `MDCAP_NAVTEST=<arquivo> ./QtLvgl.exe`
+**Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
 **603 verificações** (eram 286 em 10/08, 362 em 17/08, 534 em 19/08 e 547 em 27/08): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
@@ -621,7 +622,9 @@ não prova que ele é alcançável — um botão coberto por outro continua resp
 ao evento enquanto o dedo nunca o atinge, e isso ocorreu.
 
 **Checagem de compilação ARM** — `./check-arm.sh`
-Compila `Core/Application` e `Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
+Compila `Aplicacao/` e `HM_BL/Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
+
+> ⚠️ **Os dois `check-arm*.sh` apontam para os caminhos ANTIGOS** (`Core/Application`, `../MDCAP_U5`) e por isso não rodam desde a migração de 01/09/2026. A linha "Checagem ARM: sem erros" da tabela de resultados é do último uso válido, e não é reproduzível hoje. Achado na revisão de 02/09; atualizar os scripts é item do passo 4.
 Existe porque o simulador usa MinGW, não vê os cabeçalhos da HAL e já aceitou
 como aviso o que o compilador ARM trata como erro. Também barra nomes de
 arquivo duplicados, que colidiriam num mesmo objeto e removeriam um fonte do
@@ -643,7 +646,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 
 > A linha da compilação para o alvo é a única que muda de natureza entre
 > emissões: as outras medem o simulador, e esta mede se existe binário para o
-> microcontrolador. **Ela diz que compila, não que funciona** — nada foi gravado.
+> microcontrolador. **Ela diz que compila, não que mede.** O firmware foi gravado e a tela acendeu em 28/08 (§6.4); o que nenhum ensaio mostrou é o aparelho *medindo*. O binário da build gerenciada, de 02/09, ainda não foi gravado.
 
 O percurso completo do equipamento — cadastro → calibração → monitoração →
 gravação → finalização → listagem → exportação — foi executado manualmente por
@@ -883,7 +886,7 @@ Isso mudou a fronteira do que se sabe, e é preciso ser exato sobre quanto:
 
 | verificado no alvo | continua sem verificação |
 |---|---|
-| relógio, LTDC, DMA2D/GPU2D, **cache de instrução**, toque | consumo, integridade da memória externa |
+| relógio, LTDC, GPU2D, **cache de instrução**, toque | consumo, integridade da memória externa |
 | que o **cache de dados e a MPU estão desligados** — lido do registrador, e coerente com o código | o ganho que ligá-los traria |
 | **a base de tempo, medida**: `HAL_GetTick` a 1 kHz, erro de 0,34 % em 60 s cronometrados (01/09) | a cadeia de medição — não há sensor nem gás |
 | `SystemCoreClock` = 160 MHz exatos, lido do alvo | |
@@ -956,7 +959,7 @@ simulador.
 **O que isso ainda NÃO significa.** *Ligar* não é *medir*. O que a placa mostra
 são dados sintéticos: não há sensor, não há gás, e nenhum número na tela veio de
 uma medição. O que passou a estar verificado é a cadeia de vídeo — relógio,
-LTDC, DMA2D/GPU2D, cache de instrução e toque —, que antes era só argumento.
+LTDC, GPU2D, cache de instrução e toque —, que antes era só argumento.
 Continua
 sem verificação tudo o que depende de hardware que o kit não tem.
 
@@ -1292,13 +1295,12 @@ SOUP (ver 2.2).
 ## 9. Reprodução da verificação
 
 ```bash
-# Simulador (Qt Creator: abrir QtLvgl/QtLvgl.pro)
-MDCAP_SHOTS=C:/dev/shots    ./QtLvgl.exe     # 20 PNGs + heap.csv, código 0
-MDCAP_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 286 verificações, código 0
-./check-arm.sh                                # sintaxe para o alvo ARM
+# Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
+HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 35 PNGs + heap.csv, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 603 verificações, código 0
 ```
 
-Para reproduzir a partir de um estado limpo, aponte `MDCAP_EXAMS` para um
+Para reproduzir a partir de um estado limpo, aponte `HM_BL_EXAMS` para um
 diretório vazio — é o modo de verificar que a suíte não depende de histórico
 acumulado na máquina.
 

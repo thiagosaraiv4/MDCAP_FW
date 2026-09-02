@@ -1,11 +1,11 @@
 ﻿================================================================
    A SERIAL DO MAG NO STM32U5G9J-DK2
    Como ligar, como ver, e onde mexer
-   31/08/2026
+   31/08/2026, revisto em 02/09/2026
 ================================================================
 
 Escrito para voces trabalharem sem depender de mim: eu so volto
-ao projeto as 20h de 01/09. Entao esta tudo aqui, inclusive o
+ao projeto no fim do dia. Entao esta tudo aqui, inclusive o
 que normalmente eu diria por mensagem.
 
 Se ler so uma coisa, leia o quadro abaixo.
@@ -526,7 +526,7 @@ Sendo direto, porque a diferenca importa:
 
 
 ================================================================
-   Duvidas que este texto nao cobrir: eu volto as 20h de 01/09.
+   Duvidas que este texto nao cobrir: eu volto no fim do dia.
    O que estiver medido ate la (contadores, captura, fotos do
    terminal) vale mais que descricao - manda que eu leio.
 ================================================================

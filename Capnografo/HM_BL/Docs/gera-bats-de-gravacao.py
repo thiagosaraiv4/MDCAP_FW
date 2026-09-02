@@ -22,7 +22,13 @@
 
 import io, os
 
-D = 'C:/Users/thiag/OneDrive/\u00c1rea de Trabalho/Capnografo/u5-amanha'
+# A pasta chama-se binarios-prontos porque e assim que os oito documentos de
+# entrega a chamam. Ate 02/09/2026 o gerador escrevia um nivel acima e a
+# pasta citada nao existia em lugar nenhum, inclusive na PRIMEIRA instrucao
+# que o cliente le. Os .hex tem de ser copiados para CA junto: os .bat
+# procuram o .hex ao lado deles.
+D = ('C:/Users/thiag/OneDrive/\u00c1rea de Trabalho/Capnografo/u5-amanha'
+     '/binarios-prontos')
 
 # A quarta coluna diz se o binario sobe a porta serial da CN2. O binario de
 # DIAGNOSTICO nao sobe -- ele e de proposito o menor firmware possivel --, e
@@ -167,6 +173,8 @@ USB = '''
   echo.
   echo   E ela agora tambem MOSTRA o que o analisador responder,
   echo   quando houver um ligado nos pinos 16 e 18 do CN1.'''
+
+os.makedirs(D, exist_ok=True)
 
 for nome, alvo, titulo, temUsb in ALVOS:
     txt = (MODELO.replace('BUSCAS', buscas)

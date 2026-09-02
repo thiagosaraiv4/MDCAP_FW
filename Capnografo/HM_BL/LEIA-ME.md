@@ -85,8 +85,9 @@ Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUB
 | `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Aplicacao/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — se a pasta `Aplicacao` não veio junto, é o caso acima |
 | `Program "make" not found in PATH`, `Error 127` | **projeto antigo em cache** | eram erros do *Makefile project* e não existem mais. Reimporte |
 
-**O botão *Build* foi apertado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0,
-em modo headless (o mesmo build do botão, sem a janela) e em workspace novo:
+**O build foi executado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0, em
+modo **headless**: o mesmo motor do botão *Build*, chamado por linha de comando,
+em workspace novo. Não é o gesto na janela, e ninguém o fez ainda:
 
 ```
 Build Finished. 0 errors, 7 warnings.
@@ -104,9 +105,24 @@ Sai em `Debug/`: `HM_BL.elf` e o `.map`.
 O kit tem **STLINK-V3EC embarcado**: um cabo USB-C no **CN8** e pronto, sem
 sonda externa.
 
-Pela IDE: clique no projeto `HM_BL`, depois **Run**. A configuração
-`HM_BL.launch` vem no pacote, já apontando para `Debug/HM_BL.elf`, e **compila
-antes de gravar** — então o Run grava a variante **ativa**.
+Pela IDE: clique no projeto `HM_BL`, depois **Run**. Vêm **quatro**
+configurações de Run no pacote, uma por variante, e cada uma compila a **sua**
+antes de gravar:
+
+| configuração de Run | grava |
+|---|---|
+| `HM_BL` | `Debug/HM_BL.elf` |
+| **`HM_BL-Sem-GPU`** | `Sem-GPU/HM_BL.elf` — **use esta na primeira gravação** |
+| `HM_BL-Sem-Demo` | `Sem-Demo/HM_BL.elf` |
+| `HM_BL-DIAG-LCD` | `DIAG-LCD/HM_BL.elf` |
+
+Escolher a configuração **ativa** no menu *Build Configurations* não muda o que
+o Run grava — quem manda é a configuração de Run escolhida.
+
+> ⚠️ **Até 02/09/2026 havia uma só, e era uma armadilha:** ela compilava a
+> variante ativa e gravava **sempre** `Debug/HM_BL.elf`. Com `Sem-GPU` ativa, o
+> console dizia Sem-GPU e a placa recebia Debug. Se você pegou um pacote
+> anterior, apague as configurações de Run antigas.
 
 > ⚠️ Clique no projeto **antes** de abrir *Run Configurations*. Sem isso o
 > Eclipse usa a primeira da lista, e em 01/09/2026 isso lançou a configuração do
@@ -127,15 +143,26 @@ Medido em 02/09/2026, nas quatro configurações, com `-Os`:
 | `Debug` — padrão, com NeoChrom | **488.232** | 2.473.144 |
 
 > Com os dados de demonstração ligados, a piscina de exames em RAM responde por
-> **328 KB** — é a diferença de `bss` entre `Debug` e `Sem-Demo`. Os binários do
+> **321 KB** (328.512 bytes) — é a diferença de `bss` entre `Debug` e
+> `Sem-Demo`. Os binários do
 > kit incluem a pilha USB CDC (~10 KB de flash) — ver abaixo.
 
-> 🔎 **A migração para a build gerenciada foi conferida contra o Makefile.** Ele
-> dava `488260` de texto; a build gerenciada dá `488232`. `data` e `bss` batem
-> exatamente, e os 28 bytes são **uma flag só**: a build gerenciada usa
-> `-fno-use-cxa-atexit`, então `__cxa_atexit` e `__aeabi_atexit` (38 bytes) somem
-> e aparecem dois `_GLOBAL__sub_D_` (40). São os destrutores de objetos globais,
-> que num firmware que nunca retorna de `main` não rodam de todo jeito.
+> 🔎 **A migração foi conferida contra o Makefile.** Ele dá `488260` de texto; a
+> build gerenciada dá `488232`. Os 28 bytes têm **duas causas que quase se
+> cancelam** — eu escrevi "uma flag só" até a revisão de 02/09 mostrar a segunda:
+>
+> | seção | Makefile | gerenciada | |
+> |---|---|---|---|
+> | `.text` | 380.712 | 380.668 | **−44** — `-fno-use-cxa-atexit`: `__cxa_atexit` e `__aeabi_atexit` (38 B) somem, e aparecem dois `_GLOBAL__sub_D_` (40 B) |
+> | `.rodata` | 106.912 | 106.928 | **+16** — um `__FILE__` **absoluto**, de um `assert` em `gl_true_type.c` |
+>
+> Os destrutores de objetos globais não rodam num firmware que nunca retorna de
+> `main`. Já o `+16` é uma pendência real: a build gerenciada embute o caminho de
+> onde o repositório foi clonado, então **não é reprodutível** — noutro diretório
+> dá 488.224. O build do Makefile é. Ver `ESTADO_DO_PROJETO.md`.
+>
+> `data` e `bss` batem no total, mas por compensação entre seções (`.data` −8 e
+> `.fini_array` +8; `.bss` −4 e `._user_heap_stack` +4), não seção a seção.
 
 A RAM é quase toda de duas coisas conhecidas: **dois framebuffers de 768 KB** e
 o **pool do LVGL de 512 KB**. Sobram ~930 KB para pilha e crescimento.
@@ -175,7 +202,9 @@ seção 5. Deste projeto, o que dá para afirmar é que ele **linka** e que o
 binário é coerente: entry em flash, primeira palavra do `.bin` igual ao topo da
 RAM (`0x202F0000`) e a segunda igual ao `Reset_Handler`.
 
-Nada além disso foi verificado — **não há placa aqui**.
+Nada além disso foi verificado. A placa **acendeu** em 28/08 e responde ao
+toque; o que continua sem prova é ela **medindo** — e, desde 02/09, também o
+binário da build gerenciada, que ainda não foi gravado em silício.
 
 ### O que já se sabe que não vai funcionar
 
@@ -196,7 +225,7 @@ nao esta aqui.**
 
 | Acelerador | Estado | |
 |---|---|---|
-| **Chrom-ART (DMA2D)** | ✅ **ligado** | Preenchimento, copia e mistura. Entrou em 21/08/2026 e esta no binario -- os objetos de `draw/dma2d` compilam 1.862 bytes de codigo. |
+| **Chrom-ART (DMA2D)** | ⬜ **desligado** | Entrou em 21/08/2026 e foi tirado depois: o `lv_conf.h` define `LV_USE_DRAW_DMA2D 0` sob `#if defined(STM32U5G9xx)`, **incondicionalmente** — não depende do NeoChrom. Conferido em 02/09: **zero** símbolos `lv_draw_dma2d` nos cinco `.elf`. Quem depurar a `Sem-GPU` procurando o DMA2D não o encontra, e é por isto. |
 | **NeoChrom VG (NemaGFX)** | ✅ **ligado** | A GPU de verdade. Entrou em 26/08/2026. Ver abaixo. |
 
 > ⚠️ **Os dois nao convivem, e isso e proposital.** Com o NeoChrom ligado, o
@@ -259,7 +288,7 @@ So o que serve ao M33 entrou; M55 e M7 seriam megabytes inuteis:
 | `.bss` | 2.128.624 | **2.139.360** | +10.736 |
 
 > Estes numeros sao da medida do NeoChrom isolada. O firmware **de hoje**, com
-> o modo de demonstracao ligado, esta em **471 KB de flash e 2.415 KB de RAM
+> o modo de demonstracao ligado, esta em **477 KB de flash e 2.416 KB de RAM
 > (80,3%)** -- ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
 
 Os +10.736 de RAM batem com o previsto: a cola da ST reserva
@@ -269,7 +298,7 @@ buffer* e o handle.
 > 🔴 **Nada foi medido no alvo, porque nada foi gravado.** O ganho e
 > estruturalmente provavel e **pode ser invisivel**: se o tempo de quadro ja
 > estiver folgado, acelerar nao muda o que alguem percebe. Para comparar quando
-> houver kit: `make LV_NEMA=0` **e** trocar `LV_USE_NEMA_GFX` para 0 no
+> houver kit: a configuração `Sem-GPU` **e** trocar `LV_USE_NEMA_GFX` para 0 no
 > `lv_conf.h` — sao os dois lados.
 
 #### Vetorial continua DESLIGADO, e e outra decisao

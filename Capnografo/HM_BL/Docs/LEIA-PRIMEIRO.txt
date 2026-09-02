@@ -174,11 +174,10 @@ antes de escrever o primeiro pixel. O binario 0 escreve no
 framebuffer NA MAO.
 
 Que ele e mesmo so isso esta provado no proprio arquivo:
-18.960 bytes de codigo contra 465.036 do binario 1, ZERO
+18.960 bytes de codigo contra 464.964 do binario 1, ZERO
 simbolos do LVGL, sem main_app, sem BSP_TS_Init. O compilador
 provou que a funcao nunca retorna e o linker descartou todo o
-resto. (Numeros conferidos nos .elf desta entrega; os de antes
-eram 18.824 e 458.172, de compilacoes anteriores.)
+resto. (Numeros medidos nos .elf desta entrega em 02/09/2026.)
 
 Hoje ele e diagnostico de RESERVA: a tela ja acende com o
 binario 1. Serve se algo regredir, e para separar as duas
@@ -682,15 +681,25 @@ medidos em 02/09/2026. Sao binarios DIFERENTES, das mesmas
 fontes; a diferenca esta explicada acima.
 
                     binarios-prontos/        CubeIDE
-    binario 0    text  18824  bss 1546952    18916 / 1546968
-    binario 1    text 458172  bss 2461176   464920 / 2462392
-    binario 2    text 456140  bss 2132688   486208 / 2144632
-    binario 3    text 481484  bss 2471960   488232 / 2473144
+    binario 0    text  18960  bss 1546984    18916 / 1546968
+    binario 1    text 464964  bss 2462360   464920 / 2462392
+    binario 2    text 462932  bss 2133872   486208 / 2144632
+    binario 3    text 488276  bss 2473144   488232 / 2473144
 
->>> As colunas nao batem, e nao e defeito: os binarios prontos
-    sao de 29/08 e o codigo andou desde entao -- entre outras
-    coisas, entrou a serial do MAG. Conferir contra a coluna da
-    direita so vale se voce recompilou HOJE.
+>>> A coluna da esquerda estava ERRADA nos quatro pares ate
+    02/09/2026, e dizia que os binarios eram de 29/08. Sao de
+    01/09. O que denunciou foi o proprio arquivo: os enderecos
+    da secao 8 conferem um a um com os .elf entregues, ou seja,
+    alguem atualizou os enderecos e esqueceu a tabela. Os
+    numeros acima foram MEDIDOS com arm-none-eabi-size.
+
+>>> As colunas ainda nao batem entre si, e isso nao e defeito.
+    Os binarios prontos sairam do Makefile; os da direita, da
+    build gerenciada. A diferenca do binario 2 e a maior porque
+    o Sem-Demo da build gerenciada tem os dados de demonstracao
+    fora so do bss, e o binario 2 do Makefile tambem tirava a
+    GPU. Conferir contra a coluna da direita so vale se voce
+    recompilou HOJE.
 
 
 ----------------------------------------------------------------

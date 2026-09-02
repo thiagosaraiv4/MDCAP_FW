@@ -125,10 +125,9 @@ está embarcado na placa; não é preciso sonda.
 > de rodar**.
 
 No **STM32CubeIDE**: importe o projeto (*File → Import → General → Existing
-Projects into Workspace*, apontando para `HM_BL`), escolha a variante e aperte
-**Run**.
-
-    Project → Build Configurations → Set Active → Sem-GPU
+Projects into Workspace*, apontando para `HM_BL`), e em *Run → Run
+Configurations…* escolha **`HM_BL-Sem-GPU`**. Ela compila a `Sem-GPU` e grava a
+`Sem-GPU` — não há como compilar uma variante e gravar outra.
 
 > ### ⚠️ Na PRIMEIRA gravação, use a configuração `Sem-GPU`
 >
@@ -173,10 +172,10 @@ O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
 > Conferido nos arquivos entregues: o `.bin` é byte a byte a imagem do `.elf`, e
 > o `.hex` abre com `:020000040800`, que é o endereço-base `0x08000000`.
 
-| | `LV_NEMA=0` | com NeoChrom |
+| | `Sem-GPU` | `Debug`, com NeoChrom |
 |---|---|---|
-| Flash | 447 KB de 4 MB (**10,9 %**) | 471 KB (**11,5 %**) |
-| RAM | 2.403 KB de 3.008 KB (**79,9 %**) | 2.414 KB (**80,3 %**) |
+| Flash | 455 KB de 4 MB (**11,1 %**) | 477 KB (**11,7 %**) |
+| RAM | 2.405 KB de 3.008 KB (**80,0 %**) | 2.416 KB (**80,3 %**) |
 
 > ### 🔌 Uma porta serial aparece na CN2
 >
@@ -184,8 +183,11 @@ O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
 > pelo **CN2** — o outro USB-C, o que **não** é o de gravar. Ligando um cabo
 > ali, o computador reconhece uma porta COM sem instalar driver.
 >
-> Por ela se veem os comandos do analisador de gases: `0xE2` ao calibrar,
-> `0xEA` ao iniciar exame, `0xED` ao encerrar, cada um seguido de `0x0D`.
+> Por ela se veem os comandos do analisador de gases: `0xC1` ao calibrar,
+> `0xCB` ao iniciar exame, `0xCF` ao encerrar, cada um seguido de `0x0D`.
+>
+> ⚠️ **Eram `0xE2`/`0xEA`/`0xED` até 31/08/2026.** Se a sua captura mostra os
+> antigos, o binário é velho — não é defeito do analisador.
 >
 > **Desde 31/08 ela é ESPELHO, não o caminho principal.** O Ricardo pediu que a
 > conversa com o MAG fosse pelos pinos de RX/TX, e ele tem razão: o aparelho
@@ -200,7 +202,8 @@ O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
 > dizer que aceitam um parceiro de 3,3 V ou 5 V ligado direto — e que **não**
 > aceitam RS-232 de verdade, de ±5 a ±15 V, que mata o pino. Se a saída do MAG
 > for um DB9 de RS-232, **tem de entrar um MAX3232 no meio**. E a velocidade
-> ainda é chute (9600 8N1): sem a resposta do item 6.2 da especificação, não vai
+> era chute até 31/08/2026, quando a foto do RealTerm fechou em **115200 8N1**
+> (`HM_BL_MAG_BAUD`, em `Core/Src/mag_uart.c`). Sem a resposta do item 6.2, não vai
 > funcionar no fio, embora não danifique nada.
 >
 > **O binário de diagnóstico não tem isso** — ele continua sendo o menor
@@ -252,13 +255,13 @@ mesmo quadro preto:
 **Nenhum binário normal separa as duas**, porque todos sobem o LVGL antes de
 escrever o primeiro pixel. Este escreve no *framebuffer* na mão.
 
-    Project → Build Configurations → Set Active → DIAG-LCD
+Em *Run → Run Configurations…*, escolha **`HM_BL-DIAG-LCD`**.
 
-e então **Run**. São 18.916 bytes de flash, contra 488.232 da `Debug` —
-se o tamanho não caiu, você não trocou de configuração.
+São 18.916 bytes de flash, contra 488.232 da `Debug` — se o tamanho não caiu,
+você gravou a configuração errada.
 
 Ele para logo depois do `BSP_LCD_SetBrightness` e não inicializa mais nada.
-Que é mesmo só isso está provado no binário: **18 KB** de código contra 447 KB
+Que é mesmo só isso está provado no binário: **18 KB** de código contra 455 KB
 do normal, **zero** símbolos `lv_`, sem `main_app`, sem `BSP_TS_Init` — o
 compilador prova que a função não retorna e o linker descarta o resto.
 
@@ -290,7 +293,7 @@ além disso.
 > disso, neste caminho ninguém os rouba — o `LTDC_MspInit` os põe em AF8.
 > Corrigido em 28/08/2026 após revisão independente.
 
-> **Se o `DIAG=1` não acender, pare de mexer no software.** Passa a ser medição:
+> **Se a `DIAG-LCD` não acender, pare de mexer no software.** Passa a ser medição:
 > `PE6` (PWM do retroiluminador, AF2, que o BSP arranca a 50%) e `PE4`
 > (`LCD_DISP_EN`, que o BSP põe em HIGH duas vezes). Sem PWM em `PE6` não há
 > luz, e nada mais importa; sem `PE4` a tela fica apagada **mesmo com o LTDC
@@ -431,7 +434,7 @@ Essa é a pergunta zero, e ela vale mais que todas as outras.
 |---|---|
 | **`LD2` vermelho piscando, sozinho** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
 | **`LD2` e `LD3` ALTERNANDO** | O firmware **caiu** — falha de memória. Leia o `g_falta` |
-| **`LD2` e `LD3` ACESOS FIXOS** | só no `DIAG=1`: parou dentro de um `HAL_Delay` — **o SysTick morreu** |
+| **`LD2` e `LD3` ACESOS FIXOS** | só na `DIAG-LCD`: parou dentro de um `HAL_Delay` — **o SysTick morreu** |
 | **`LD3` verde aceso FIXO** | O toque não respondeu. A tela funciona assim mesmo |
 | **Nenhum** | O firmware passou da inicialização — siga a tabela |
 
@@ -475,7 +478,7 @@ Está em [`Core/Src/demo_backends.c`](Core/Src/demo_backends.c), inteiro dentro 
 > **binário anterior** com a cenografia dentro — e concluir que “o `DEMO=0` não
 > funciona”. Com configurações separadas o risco sumiu: cada uma tem sua pasta.
 >
-> A conferência continua sendo o tamanho: a `Sem-Demo` tem **328 KB a menos de
+> A conferência continua sendo o tamanho: a `Sem-Demo` tem **321 KB a menos de
 > RAM** que a `Debug` (2.144.632 contra 2.473.144 de `bss`). Se não caiu, a
 > configuração ativa não é a que você pensa.
 

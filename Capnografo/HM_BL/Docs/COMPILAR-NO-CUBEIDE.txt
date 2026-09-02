@@ -135,22 +135,45 @@ O esperado, na configuracao Debug, que ja vem ativa:
     text    data     bss     dec     hex  filename
   488232     676 2473144 2962052  2d3284  Debug/HM_BL.elf
 
-O binario sai em HM_BL/Debug/HM_BL.elf.
+Saem tres arquivos em HM_BL/Debug/:  HM_BL.elf, HM_BL.hex e
+HM_BL.bin. O .hex e o que os .bat de gravacao usam.
+
+>>> O .hex e o .bin so voltaram em 02/09/2026. Entre a migracao e
+    a revisao daquele dia, a build gerenciada gerava SO o .elf, e
+    nenhum documento avisava -- os .bat de gravacao abortavam.
 
 Os 7 avisos que aparecem sao de codigo preexistente -- const em
 stbtt, variaveis nao usadas, um segmento RWX. Nao sao novos e
 nao impedem nada.
 
->>> CONFERIDO CONTRA O BUILD ANTIGO. O Makefile dava 488260 de
-    texto; a build gerenciada da 488232. data e bss batem
-    exatamente, e os 28 bytes de diferenca sao UMA flag so:
-    a build gerenciada usa -fno-use-cxa-atexit, entao os
-    destrutores de objetos globais sao registrados de outro
-    jeito. Num firmware que nunca retorna de main, nenhum deles
-    roda. E o padrao do assistente da ST.
+>>> CONFERIDO CONTRA O BUILD ANTIGO. O Makefile da 488260 de
+    texto; a build gerenciada da 488232. Os 28 bytes tem DUAS
+    causas, que quase se cancelam -- este texto dizia "uma flag
+    so" ate a revisao de 02/09 achar a segunda:
+
+      .text    380712 -> 380668   -44
+         -fno-use-cxa-atexit: __cxa_atexit e __aeabi_atexit
+         (38 bytes) somem, e aparecem dois _GLOBAL__sub_D_ (40).
+         Sao destrutores de objetos globais, que num firmware
+         que nunca retorna de main nao rodam. E o padrao da ST.
+
+      .rodata  106912 -> 106928   +16
+         um __FILE__ ABSOLUTO, vindo de um assert em
+         Aplicacao/Fonts/gl_true_type.c.
+
+    O +16 e uma pendencia, nao uma curiosidade: a build
+    gerenciada embute o caminho de onde o repositorio foi
+    clonado, entao o binario MUDA conforme a pasta -- noutro
+    diretorio da 488224. O build do Makefile nao muda. Para um
+    equipamento medico isso significa que o binario nao e
+    rastreavel ao commit sozinho.
+
+    data e bss batem no total, mas por compensacao entre secoes
+    (.data -8 e .fini_array +8; .bss -4 e ._user_heap_stack +4),
+    e nao secao a secao.
 
 
-AS QUATRO VARIANTES
+AS QUATRO VARIANTES, E A RELEASE
 
 Antes eram flags do make. Agora sao CONFIGURACOES, e trocar e
 menu, nao digitacao:
@@ -259,21 +282,34 @@ PASSO 2  ABRIR A CONFIGURACAO
 
   Run > Run Configurations...
 
-  Na lista da esquerda, em "STM32 C/C++ Application", deve
-  aparecer HM_BL -- ela vem no pacote. Clique nela.
+  Na lista da esquerda, em "STM32 C/C++ Application", ha QUATRO,
+  uma por variante. Elas vem no pacote:
 
-  Se NAO aparecer, de duplo clique em "STM32 C/C++ Application"
-  para criar uma, e preencha a aba Main:
+      HM_BL              grava Debug/HM_BL.elf
+      HM_BL-Sem-GPU      grava Sem-GPU/HM_BL.elf
+      HM_BL-Sem-Demo     grava Sem-Demo/HM_BL.elf
+      HM_BL-DIAG-LCD     grava DIAG-LCD/HM_BL.elf
+
+  >>> NA PRIMEIRA GRAVACAO, ESCOLHA A HM_BL-Sem-GPU. E a
+      variante que sabemos funcionar na placa; a GPU nunca rodou
+      em silicio. Ver PRIMEIRA-GRAVACAO.md.
+
+  Cada uma compila a SUA configuracao antes de gravar, entao nao
+  ha como compilar uma e gravar outra. Escolher a configuracao
+  ativa no menu Build Configurations NAO muda o que o Run grava
+  -- quem manda e a configuracao de Run que voce escolheu.
+
+  >>> ATE 02/09/2026 ERA DIFERENTE, E ERA UMA ARMADILHA. Havia
+      uma configuracao so, que compilava a ATIVA e gravava
+      sempre a Debug: o console dizia Sem-GPU e a placa recebia
+      Debug. Se voce pegou um pacote anterior, apague as
+      configuracoes de Run antigas antes de usar as novas.
+
+  Se NAO aparecerem, de duplo clique em "STM32 C/C++
+  Application" para criar uma, e preencha a aba Main:
       Project:            HM_BL
-      C/C++ Application:  Debug/HM_BL.elf
-
-  >>> O CAMINHO MUDOU EM 02/09. Era build/HM_BL.elf, do
-      Makefile. Se a sua configuracao ainda apontar para la,
-      o Run grava binario velho ou nenhum.
-
-  >>> E ELA COMPILA ANTES DE GRAVAR. Se voce trocou a variante
-      ativa, o Run grava a variante ATIVA, nao a que voce viu
-      por ultimo.
+      C/C++ Application:  <Configuracao>/HM_BL.elf
+  usando a MESMA pasta da configuracao que voce quer gravar.
 
 
 PASSO 3  ABA DEBUGGER
@@ -301,8 +337,10 @@ PASSO 4  RODAR
   O esperado: compila, grava, e a placa reinicia. A tela pode
   levar ate 10 segundos para acender. E normal.
 
-  >>> ISTO FOI FEITO NA PLACA EM 01/09/2026, e o log confirma
-      cada elo:
+  >>> ISTO FOI FEITO NA PLACA EM 01/09/2026, com o binario do
+      MAKEFILE -- a build gerenciada e de 02/09 e o .elf dela
+      ainda NAO foi gravado em silicio. O log confirma cada elo
+      da cadeia de gravacao, que nao mudou:
 
           Board       : STM32U5G9J-DK2
           Voltage     : 3.29V
@@ -312,7 +350,8 @@ PASSO 4  RODAR
           Download verified successfully
 
       A placa e detectada sozinha, sem escolher dispositivo em
-      lugar nenhum: as opcoes de MCU no .cproject bastam.
+      lugar nenhum: as opcoes de MCU no .cproject bastam. Essas
+      opcoes sao as mesmas antes e depois da migracao.
 
 
 SE NAO CONECTAR

@@ -66,11 +66,22 @@ Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
      (nao marque "Copy projects into workspace")
 
   2. Run > Run Configurations...
-     Duplo clique em "STM32 C/C++ Application" (cria uma nova)
+
+     O pacote traz QUATRO configuracoes prontas, uma por
+     variante. Elas COMPILAM antes de gravar, entao servem para
+     quem vai alterar o firmware -- nao para so gravar o binario
+     pronto.
+
+     Para gravar o .elf pronto SEM compilar, de duplo clique em
+     "STM32 C/C++ Application" para criar uma nova.
 
   3. Aba Main, campo "C/C++ Application:"
      Aponte para binarios-prontos/
      1-COMECE-AQUI-app-completo-sem-gpu.elf
+
+     E na aba Startup, DESMARQUE a compilacao antes de rodar --
+     senao a IDE compila o projeto e grava o binario dela, nao
+     o que voce apontou.
 
   4. Na mesma aba, em "Build (if required) before launching",
      marque "Disable auto build".

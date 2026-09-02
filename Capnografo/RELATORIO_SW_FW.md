@@ -75,7 +75,7 @@ MDCAP_FW/tools/                ferramentas de verificação
 Aplicacao/Library/lvgl/        SOUP
 
 HM_BL/                         projeto de firmware do STM32U5G9J-DK2
-    .cproject                  build gerenciada do CubeIDE, 5 configurações
+    .cproject                  build gerenciada do CubeIDE, 1 configuração
     Core/Src/board_shim.c      as dívidas anotadas do que o kit não tem
     Drivers/                   HAL do CubeU5 1.9.0 + BSP oficial do DK2
     Makefile                   conferência independente, não é mais o build
@@ -1341,7 +1341,7 @@ flash e +10.736 de RAM.
 
 > 🔴 **Sem medição no alvo.** Nada foi gravado. O ganho é estruturalmente
 > provável e pode ser invisível se o tempo de quadro já estiver folgado. Há
-> chave para comparar (a configuração `Sem-GPU`) quando houver kit.
+> chave para comparar (o binário 1, sem GPU) quando houver kit.
 
 **Sobre a revisão independente de 26/08/2026.** O projeto do U5 foi submetido a
 uma revisão feita por **outro modelo, em sessão sem memória do trabalho

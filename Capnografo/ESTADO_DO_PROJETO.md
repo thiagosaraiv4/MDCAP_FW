@@ -33,7 +33,7 @@ gerenciada funcionando. A `passo-2-ok` continua existindo, um passo atrás.
 | limpeza final | 488.260 inalterado; **MDCAP zero** em código, build e nome de arquivo |
 | **passo 3, build gerenciada** | **488.232**; os 28 bytes têm **duas** causas, não uma (ver abaixo) |
 | **revisão de 02/09** | dois revisores independentes; **4 defeitos meus** e 3 anteriores, todos corrigidos |
-| **as 4 variantes** | viraram configurações; cada uma **conferida pelo que recebeu**, não só por ter compilado |
+| **as 4 variantes** | viraram configurações, conferidas pelo que receberam — e em 02/09 **reduzidas a uma** (ver abaixo) |
 | **documentação** | seis arquivos varridos; zero `MDCAP_U5` na entrega |
 
 ### ✅ Passo 3, feito: o CubeIDE compila sem `make`
@@ -68,7 +68,27 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 > (muda comportamento: `assert` deixa de abortar) ou fazer a `Aplicacao` deixar
 > de ser *linked resource* (muda estrutura). Nenhuma é para decidir sozinho.
 
-As quatro variantes, com o que cada uma recebeu:
+> 🔻 **DECIDIDO EM 02/09/2026, DEPOIS DA REVISÃO: o projeto passa a ter UMA
+> configuração** — `Debug`, o aparelho completo **com a GPU NeoChrom**. Build,
+> Run, gravar, sem escolher variante. As outras quatro saíram do `.cproject`, e
+> os três `.launch` extras com elas.
+>
+> **O que isso custa, para não ser redescoberto:** a configuração que sobra é a
+> COM a GPU, e a GPU **nunca rodou em silício** — a falha dela é tela preta com
+> a luz acesa. Quem acendeu a tela no DK2 em 28/08 foi a versão **sem** GPU. E
+> saiu também o diagnóstico de LCD, o único binário que separa "o painel não
+> liga" de "o software travou antes de desenhar".
+>
+> **O que não se perde:** as quatro continuam no pacote como **binários
+> prontos**, com `.hex` e `.bat` para gravar por duplo clique. O que saiu foi
+> recompilá-las pela IDE. As configurações estão na marca `passo-3-revisado`, e
+> voltam com um `git checkout`.
+>
+> A documentação foi varrida: **zero menções** a configuração que não existe.
+> A primeira gravação passou a recomendar o binário 1 pronto em vez da
+> configuração `Sem-GPU`.
+
+As quatro variantes de então, com o que cada uma recebeu:
 
 | configuração | defines | biblioteca | text | bss |
 |---|---|---|---|---|

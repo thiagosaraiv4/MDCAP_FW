@@ -56,25 +56,30 @@ configurar antes.
 
 Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUBEIDE.txt).
 
-### As quatro variantes, que agora sao configuracoes
+### Uma configuração só
 
-*Project -> Build Configurations -> Set Active*
+Desde **02/09/2026** o projeto tem **uma** configuração, `Debug`: o aparelho
+completo, **com a GPU NeoChrom** — a configuração pretendida do produto. Não há
+variante para escolher nem menu para trocar.
 
-| configuracao | o que sai |
+> ⚠️ **A GPU nunca rodou em silício**, e a falha dela é tela preta com a luz
+> acesa. Quem acendeu a tela no DK2 em 28/08 foi a versão **sem** GPU. Ela
+> continua no pacote como **binário pronto 1** — grave-o antes de compilar o
+> seu. Ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
+
+**As quatro variantes continuam existindo, como binários prontos** em
+`binarios-prontos/`, com `.hex` para gravar por duplo clique:
+
+| binário | o que é |
 |---|---|
-| **`Debug`** | o aparelho com **NeoChrom** — é o padrão, e a configuração pretendida do produto. Vem ativa. |
-| `Sem-GPU` | o aparelho por **software puro**. **Foi este que acendeu a tela em 28/08** |
-| `Sem-Demo` | sem os dados de demonstração |
-| `DIAG-LCD` | **LCD puro** — barras na mão, sem LVGL. Para depois do painel subir |
+| 0 | diagnóstico de tela — 18 KB, barras na mão, sem LVGL |
+| 1 | o aparelho completo, **sem** a GPU — **foi este que acendeu a tela em 28/08** |
+| 2 | sem os dados de demonstração |
+| 3 | o aparelho completo, **com** a GPU — o mesmo que o *Build* produz hoje |
 
-> A `Release` existe porque o assistente da ST a cria. Ela produz o **mesmo**
-> binário da `Debug`: as duas usam `-Os`.
-
-> 💡 **O `clean` ao trocar de variante deixou de ser necessario.** Cada
-> configuracao escreve na sua propria pasta, entao nao ha binario anterior para
-> ser confundido com o novo. No Makefile as bandeiras so viviam em `CFLAGS`,
-> mudar variavel nao invalidava pre-requisito nenhum, e sem limpar voce gravava
-> o binario de antes. Isso ja enganou aqui.
+O que saiu foi **recompilá-las pela IDE**. Até 02/09 eram quatro configurações
+(mais a `Release` do assistente da ST, que dava imagem byte a byte idêntica à
+`Debug`); elas continuam na marca `passo-3-revisado` do repositório.
 
 ### Se o Build reclamar
 
@@ -105,24 +110,16 @@ Sai em `Debug/`: `HM_BL.elf` e o `.map`.
 O kit tem **STLINK-V3EC embarcado**: um cabo USB-C no **CN8** e pronto, sem
 sonda externa.
 
-Pela IDE: clique no projeto `HM_BL`, depois **Run**. Vêm **quatro**
-configurações de Run no pacote, uma por variante, e cada uma compila a **sua**
-antes de gravar:
+Pela IDE: clique no projeto `HM_BL`, depois **Run**. Vem **uma** configuração
+de Run no pacote, `HM_BL`, que compila a `Debug` e grava `Debug/HM_BL.elf`.
 
-| configuração de Run | grava |
-|---|---|
-| `HM_BL` | `Debug/HM_BL.elf` |
-| **`HM_BL-Sem-GPU`** | `Sem-GPU/HM_BL.elf` — **use esta na primeira gravação** |
-| `HM_BL-Sem-Demo` | `Sem-Demo/HM_BL.elf` |
-| `HM_BL-DIAG-LCD` | `DIAG-LCD/HM_BL.elf` |
+> ⚠️ **Na primeira gravação, não use o Run.** Ele grava a versão **com** a GPU.
+> Grave antes o **binário 1** de `binarios-prontos/`, por duplo clique no
+> `GRAVAR-1-PRIMEIRO.bat` — é a versão sem GPU, a que acendeu a tela.
 
-Escolher a configuração **ativa** no menu *Build Configurations* não muda o que
-o Run grava — quem manda é a configuração de Run escolhida.
-
-> ⚠️ **Até 02/09/2026 havia uma só, e era uma armadilha:** ela compilava a
-> variante ativa e gravava **sempre** `Debug/HM_BL.elf`. Com `Sem-GPU` ativa, o
-> console dizia Sem-GPU e a placa recebia Debug. Se você pegou um pacote
-> anterior, apague as configurações de Run antigas.
+> 💡 Se você pegou um pacote entre 01/09 e 02/09, **apague as configurações de
+> Run antigas**: houve uma versão que compilava a variante ativa e gravava
+> sempre a `Debug`, e outra com quatro configurações.
 
 > ⚠️ Clique no projeto **antes** de abrir *Run Configurations*. Sem isso o
 > Eclipse usa a primeira da lista, e em 01/09/2026 isso lançou a configuração do
@@ -135,16 +132,20 @@ Sem IDE nenhuma, os `.bat` em `binarios-prontos/` gravam com duplo clique.
 
 Medido em 02/09/2026, nas quatro configurações, com `-Os`:
 
-| configuração | Flash (`text`) | RAM (`bss`) |
+| | Flash (`text`) | RAM (`bss`) |
 |---|---|---|
-| `DIAG-LCD` — LCD puro | **18.916** | 1.546.968 |
-| `Sem-GPU` — software puro | **464.920** | 2.462.392 |
-| `Sem-Demo` | 486.208 | 2.144.632 |
-| `Debug` — padrão, com NeoChrom | **488.232** | 2.473.144 |
+| **`Debug`** — a configuração do projeto | **488.232** | 2.473.144 |
+| binário 0 — LCD puro | 18.960 | 1.546.984 |
+| binário 1 — sem GPU | 464.964 | 2.462.360 |
+| binário 2 — sem demonstração | 462.932 | 2.133.872 |
+
+A primeira linha é o que o *Build* produz; as outras três são os binários
+prontos, que saíram do Makefile em 01/09 e por isso não batem exatamente com o
+que a IDE geraria.
 
 > Com os dados de demonstração ligados, a piscina de exames em RAM responde por
 > **321 KB** (328.512 bytes) — é a diferença de `bss` entre `Debug` e
-> `Sem-Demo`. Os binários do
+> o binário 2. Os binários do
 > kit incluem a pilha USB CDC (~10 KB de flash) — ver abaixo.
 
 > 🔎 **A migração foi conferida contra o Makefile.** Ele dá `488260` de texto; a
@@ -225,7 +226,7 @@ nao esta aqui.**
 
 | Acelerador | Estado | |
 |---|---|---|
-| **Chrom-ART (DMA2D)** | ⬜ **desligado** | Entrou em 21/08/2026 e foi tirado depois: o `lv_conf.h` define `LV_USE_DRAW_DMA2D 0` sob `#if defined(STM32U5G9xx)`, **incondicionalmente** — não depende do NeoChrom. Conferido em 02/09: **zero** símbolos `lv_draw_dma2d` nos cinco `.elf`. Quem depurar a `Sem-GPU` procurando o DMA2D não o encontra, e é por isto. |
+| **Chrom-ART (DMA2D)** | ⬜ **desligado** | Entrou em 21/08/2026 e foi tirado depois: o `lv_conf.h` define `LV_USE_DRAW_DMA2D 0` sob `#if defined(STM32U5G9xx)`, **incondicionalmente** — não depende do NeoChrom. Conferido em 02/09: **zero** símbolos `lv_draw_dma2d` nos cinco `.elf`. Quem depurar a versão sem GPU procurando o DMA2D não o encontra, e é por isto. |
 | **NeoChrom VG (NemaGFX)** | ✅ **ligado** | A GPU de verdade. Entrou em 26/08/2026. Ver abaixo. |
 
 > ⚠️ **Os dois nao convivem, e isso e proposital.** Com o NeoChrom ligado, o
@@ -298,7 +299,7 @@ buffer* e o handle.
 > 🔴 **Nada foi medido no alvo, porque nada foi gravado.** O ganho e
 > estruturalmente provavel e **pode ser invisivel**: se o tempo de quadro ja
 > estiver folgado, acelerar nao muda o que alguem percebe. Para comparar quando
-> houver kit: a configuração `Sem-GPU` **e** trocar `LV_USE_NEMA_GFX` para 0 no
+> houver kit: o **binário 1** (sem GPU) **e** trocar `LV_USE_NEMA_GFX` para 0 no
 > `lv_conf.h` — sao os dois lados.
 
 #### Vetorial continua DESLIGADO, e e outra decisao

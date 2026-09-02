@@ -1,11 +1,9 @@
 build/
 
-# Saida das configuracoes da build gerenciada. Debug/ e Release/ ja saem pelo
-# .gitignore da raiz; estas tres sao as variantes que no Makefile eram flags
-# (DIAG=1, LV_NEMA=0, DEMO=0) e viraram configuracao em 02/09/2026.
-DIAG-LCD/
-Sem-GPU/
-Sem-Demo/
+# O projeto tem UMA configuracao desde 02/09/2026: Debug, com a GPU. A saida
+# dela, Debug/, ja sai pelo .gitignore da raiz. As tres linhas que havia aqui
+# eram das variantes DIAG-LCD, Sem-GPU e Sem-Demo, que sairam junto -- elas
+# continuam na marca passo-3-revisado.
 
 # .settings NAO entra aqui: org.eclipse.core.resources.prefs fixa a codificacao
 # do projeto em UTF-8, e isso protege os fontes. Sem ela o Eclipse usa a
@@ -36,6 +34,3 @@ Sem-Demo/
 # desenvolvedor espera -- e evita o pior erro possivel, que e gravar o binario
 # anterior sem perceber depois de mexer no codigo.
 !HM_BL.launch
-!HM_BL-Sem-GPU.launch
-!HM_BL-Sem-Demo.launch
-!HM_BL-DIAG-LCD.launch

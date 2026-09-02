@@ -336,18 +336,14 @@ instalar mais nada: o compilador vem dentro dele.
     apontar para a pasta HM_BL
     >>> NAO marque "Copy projects into workspace"
 
-    Project > Build Configurations > Set Active > <a variante>
     Project > Build Project   (Ctrl+B)
 
-    Sem-GPU    aplicacao completa, sem GPU. E o binario 1, o que
-               sabemos que funciona na placa
-    Debug      com o NeoChrom ligado (binario 3). Vem ativa
-    Sem-Demo   sem dados sinteticos (binario 2)
-    DIAG-LCD   so barras coloridas na tela, sem interface e sem
-               serial (binario 0)
+    Uma configuracao so, chamada Debug: a aplicacao completa com
+    o NeoChrom, que e o binario 3. Sai em Debug/HM_BL.elf, junto
+    com o .hex e o .bin.
 
-    O .elf sai na pasta da configuracao: Sem-GPU/HM_BL.elf,
-    Debug/HM_BL.elf, e assim por diante.
+    Os binarios 0, 1 e 2 continuam prontos em binarios-prontos/;
+    o que saiu foi recompila-los pela IDE.
 
 >>> ISTO MUDOU EM 02/09/2026, e desarmou duas armadilhas:
 
@@ -385,7 +381,7 @@ B) CONTADORES POR SWD - quando nao houver cabo na CN2
 
    Enderecos, para o binario 1 desta entrega
    (MUDAM A CADA COMPILACAO - se recompilarem, peguem no .map
-    da configuracao gravada, p.ex. Sem-GPU/HM_BL.map):
+    binario gravado; se compilou pela IDE, Debug/HM_BL.map):
 
      recebidos ........ 0x200507F0
      perdidos ......... 0x200507EE

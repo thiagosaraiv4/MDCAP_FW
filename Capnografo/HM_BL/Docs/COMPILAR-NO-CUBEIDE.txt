@@ -173,42 +173,35 @@ nao impedem nada.
     e nao secao a secao.
 
 
-AS QUATRO VARIANTES, E A RELEASE
+UMA CONFIGURACAO SO
 
-Antes eram flags do make. Agora sao CONFIGURACOES, e trocar e
-menu, nao digitacao:
+Desde 02/09/2026 o projeto tem UMA configuracao, chamada Debug:
+a aplicacao completa, COM a GPU NeoChrom. Nao ha variante para
+escolher, nao ha menu para trocar, e Build sempre produz a mesma
+coisa.
 
-    Project > Build Configurations > Set Active > ...
+    text     data       bss
+  488232      676   2473144      Debug/HM_BL.elf
 
-  Debug        aplicacao completa, COM a GPU NeoChrom.
-               E a que vem ativa.
-  Sem-GPU      aplicacao completa, sem a GPU. E a variante que
-               sabemos funcionar na placa.
-  Sem-Demo     sem os dados sinteticos de demonstracao.
-  DIAG-LCD     so barras coloridas, sem interface e sem serial.
-               Diagnostico de tela.
+>>> AS OUTRAS VARIANTES CONTINUAM NO PACOTE, so que como
+    BINARIO PRONTO, em binarios-prontos/, com .hex para gravar
+    por duplo clique. O que saiu foi recompila-las pela IDE:
 
-  (Release existe porque o assistente da ST a cria. Ela produz
-  o mesmo binario da Debug -- as duas usam -Os.)
+      binario 0   diagnostico de tela, 18 KB, sem LVGL
+      binario 1   aplicacao completa SEM a GPU
+      binario 2   sem os dados de demonstracao
+      binario 3   aplicacao completa COM a GPU (o mesmo que o
+                  Build produz hoje)
 
-Cada uma escreve na SUA pasta, com o mesmo nome de arquivo:
+    Se precisar recompilar uma delas, as configuracoes estao na
+    marca passo-3-revisado do repositorio.
 
-    Debug/HM_BL.elf      Sem-GPU/HM_BL.elf
-    Sem-Demo/HM_BL.elf   DIAG-LCD/HM_BL.elf
-
-Tamanhos medidos em 02/09/2026, para voce conferir que trocou
-mesmo de variante:
-
-                 text     data       bss
-    Debug      488232      676   2473144
-    DIAG-LCD    18916      120   1546968
-    Sem-GPU    464920      668   2462392
-    Sem-Demo   486208      676   2144632
-
->>> NAO PRECISA MAIS DE "Clean" AO TROCAR DE VARIANTE. Cada
-    configuracao tem pasta propria, entao nao ha binario
-    anterior para ser confundido com o novo. No Makefile
-    precisava, e isso ja enganou aqui.
+>>> E LEIA ISTO ANTES DE GRAVAR PELA IDE. A configuracao unica
+    e a COM a GPU NeoChrom, e a GPU NUNCA rodou em silicio: a
+    falha dela e tela preta com a luz acesa. Quem acendeu a tela
+    no DK2 em 28/08/2026 foi o binario 1, SEM a GPU. Na primeira
+    gravacao, grave o binario 1 pronto antes de compilar o seu.
+    Ver PRIMEIRA-GRAVACAO.md.
 
 
 ----------------------------------------------------------------
@@ -282,34 +275,19 @@ PASSO 2  ABRIR A CONFIGURACAO
 
   Run > Run Configurations...
 
-  Na lista da esquerda, em "STM32 C/C++ Application", ha QUATRO,
-  uma por variante. Elas vem no pacote:
+  Na lista da esquerda, em "STM32 C/C++ Application", aparece
+  HM_BL. Ela vem no pacote e grava Debug/HM_BL.elf, compilando
+  antes. E a unica: o projeto tem uma configuracao so.
 
-      HM_BL              grava Debug/HM_BL.elf
-      HM_BL-Sem-GPU      grava Sem-GPU/HM_BL.elf
-      HM_BL-Sem-Demo     grava Sem-Demo/HM_BL.elf
-      HM_BL-DIAG-LCD     grava DIAG-LCD/HM_BL.elf
+  >>> NA PRIMEIRA GRAVACAO, NAO USE ESTA. Ela grava a versao COM
+      a GPU NeoChrom, que nunca rodou em silicio. Grave antes o
+      binario 1 de binarios-prontos/, que e SEM a GPU e foi o
+      que acendeu a tela em 28/08. Ver PRIMEIRA-GRAVACAO.md.
 
-  >>> NA PRIMEIRA GRAVACAO, ESCOLHA A HM_BL-Sem-GPU. E a
-      variante que sabemos funcionar na placa; a GPU nunca rodou
-      em silicio. Ver PRIMEIRA-GRAVACAO.md.
-
-  Cada uma compila a SUA configuracao antes de gravar, entao nao
-  ha como compilar uma e gravar outra. Escolher a configuracao
-  ativa no menu Build Configurations NAO muda o que o Run grava
-  -- quem manda e a configuracao de Run que voce escolheu.
-
-  >>> ATE 02/09/2026 ERA DIFERENTE, E ERA UMA ARMADILHA. Havia
-      uma configuracao so, que compilava a ATIVA e gravava
-      sempre a Debug: o console dizia Sem-GPU e a placa recebia
-      Debug. Se voce pegou um pacote anterior, apague as
-      configuracoes de Run antigas antes de usar as novas.
-
-  Se NAO aparecerem, de duplo clique em "STM32 C/C++
-  Application" para criar uma, e preencha a aba Main:
+  Se NAO aparecer, de duplo clique em "STM32 C/C++ Application"
+  para criar uma, e preencha a aba Main:
       Project:            HM_BL
-      C/C++ Application:  <Configuracao>/HM_BL.elf
-  usando a MESMA pasta da configuracao que voce quer gravar.
+      C/C++ Application:  Debug/HM_BL.elf
 
 
 PASSO 3  ABA DEBUGGER

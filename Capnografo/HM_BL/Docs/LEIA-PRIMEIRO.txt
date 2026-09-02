@@ -411,7 +411,7 @@ Hot plug e digitar o endereco na aba de memoria.
 Por este caminho SIM precisa dos enderecos, e eles MUDAM A CADA
 COMPILACAO. Estes valem para os .elf da pasta binarios-prontos/.
 Recompilou, pegue os novos no .map da configuracao que voce
-gravou -- Debug/HM_BL.map, Sem-GPU/HM_BL.map, e assim por diante.
+gravou. Se compilou pela IDE, e Debug/HM_BL.map.
 
   binario 0:  g_bootStep 0x201772C8    g_falta 0x201772C4
   binario 1:  g_bootStep 0x201C7CA8    g_falta 0x201C7CA4
@@ -623,16 +623,18 @@ PELO STM32CubeIDE, que agora e o caminho unico:
         tras e o build morre com centenas de "No such file or
         directory" em arquivos que existem.
 
-    Project > Build Configurations > Set Active > <a variante>
     Project > Build Project   (Ctrl+B)
 
-    Debug      -> binario 3, o padrao, com a GPU NeoChrom
-    Sem-GPU    -> binario 1, software puro
-    Sem-Demo   -> binario 2, sem dados sinteticos
-    DIAG-LCD   -> binario 0, so barras, sem LVGL
+    O projeto tem UMA configuracao desde 02/09/2026, chamada
+    Debug: a aplicacao completa COM a GPU NeoChrom, que e o
+    binario 3. Nao ha variante para escolher.
 
-    Cada uma escreve na SUA pasta, com o mesmo nome de arquivo:
-    Debug/HM_BL.elf, Sem-GPU/HM_BL.elf, e assim por diante.
+    Saem tres arquivos em Debug/: HM_BL.elf, .hex e .bin.
+
+    Os binarios 0, 1 e 2 continuam no pacote, prontos, em
+    binarios-prontos/. O que saiu foi recompila-los pela IDE; as
+    configuracoes que os geravam estao na marca
+    passo-3-revisado do repositorio.
 
 >>> MUDOU EM 02/09/2026, E TIROU TRES PEGADINHAS DE UMA VEZ.
 
@@ -653,11 +655,14 @@ PELO STM32CubeIDE, que agora e o caminho unico:
        parece erro de compilacao e era "nao achei o compilador".
        Hoje quem escolhe o compilador e a propria IDE.
 
->>> O "make clean" AO TROCAR DE VARIANTE TAMBEM SUMIU. Cada
-    configuracao tem pasta propria, entao nao ha binario anterior
-    para ser confundido com o novo. No Makefile as bandeiras so
-    viviam em CFLAGS e esquecer o clean fazia voce gravar o
-    binario ANTERIOR, concluindo que a bandeira nao funciona.
+>>> O "make clean" AO TROCAR DE VARIANTE TAMBEM SUMIU, junto
+    com as variantes. No Makefile as bandeiras so viviam em
+    CFLAGS e esquecer o clean fazia voce gravar o binario
+    ANTERIOR, concluindo que a bandeira nao funciona.
+
+>>> A CONFIGURACAO UNICA E A COM A GPU, e a GPU nunca rodou em
+    silicio. Na primeira gravacao, grave o binario 1 pronto
+    (sem GPU), que foi o que acendeu a tela em 28/08.
 
 O Makefile continua no projeto, em HM_BL/Makefile, mas NAO e
 mais o build: ficou como conferencia independente. E comparando
@@ -696,9 +701,8 @@ fontes; a diferenca esta explicada acima.
 >>> As colunas ainda nao batem entre si, e isso nao e defeito.
     Os binarios prontos sairam do Makefile; os da direita, da
     build gerenciada. A diferenca do binario 2 e a maior porque
-    o Sem-Demo da build gerenciada tem os dados de demonstracao
-    fora so do bss, e o binario 2 do Makefile tambem tirava a
-    GPU. Conferir contra a coluna da direita so vale se voce
+    o binario 2 do Makefile tirava a GPU tambem, e a coluna da
+    direita nao. Conferir contra a coluna da direita so vale se voce
     recompilou HOJE.
 
 

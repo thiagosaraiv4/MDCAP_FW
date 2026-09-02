@@ -124,12 +124,16 @@ está embarcado na placa; não é preciso sonda.
 > "C/C++ Application" para o `.elf` já pronto e **desmarcar a compilação antes
 > de rodar**.
 
-No **STM32CubeIDE**: importe o projeto (*File → Import → General → Existing
-Projects into Workspace*, apontando para `HM_BL`), e em *Run → Run
-Configurations…* escolha **`HM_BL-Sem-GPU`**. Ela compila a `Sem-GPU` e grava a
-`Sem-GPU` — não há como compilar uma variante e gravar outra.
+### ⚠️ Na PRIMEIRA gravação, **não compile** — grave o binário 1 pronto
 
-> ### ⚠️ Na PRIMEIRA gravação, use a configuração `Sem-GPU`
+Duplo clique em `binarios-prontos/GRAVAR-1-PRIMEIRO.bat`. É o aparelho completo
+**sem** a GPU, e é o que acendeu a tela no DK2 em 28/08.
+
+**Não use o botão Run ainda.** Desde 02/09/2026 o projeto tem **uma**
+configuração, `Debug`, e ela é a versão **com** a GPU NeoChrom. Compilar e
+gravar por ela é o segundo passo, não o primeiro.
+
+> ### ⚠️ Por que não começar pela GPU
 >
 > O NeoChrom **não desenha nada diferente** — a mesma imagem, só mais rápido. Em
 > troca, é o único trecho da cadeia que **nunca rodou em silício**, e a falha
@@ -147,17 +151,17 @@ Configurations…* escolha **`HM_BL-Sem-GPU`**. Ela compila a `Sem-GPU` e grava 
 > Acenda a tela primeiro. Ligue a GPU depois, com linha de base conhecida — aí
 > vira um experimento de 60 segundos em vez de uma variável a mais.
 
-> 💡 **Isto ficou mais simples em 02/09/2026.** Enquanto o build era por
-> Makefile, o botão *Build* dava o **contrário** do recomendado aqui: o padrão
-> era `LV_NEMA=1`, com o NeoChrom ligado, e para seguir esta página era preciso
-> compilar por linha de comando ou editar o `Makefile`. Agora são configurações,
-> e trocar é o menu acima.
->
-> E o `clean` deixou de ser obrigatório ao trocar: cada configuração escreve na
-> **sua** pasta, então não há binário anterior para ser confundido com o novo.
+> 💡 **Depois que a tela acender com o binário 1**, aí sim: *Build* e *Run* no
+> projeto, que produzem e gravam a `Debug` — a versão com a GPU. Aí a GPU vira
+> um experimento de 60 segundos contra uma linha de base conhecida, que é o que
+> esta página inteira defende.
 
-O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
-(`Debug/`, `Sem-GPU/`, `Sem-Demo/`, `DIAG-LCD/`), sempre com o mesmo nome.
+O *Build* escreve em `Debug/HM_BL.elf`, e junto saem o `.hex` e o `.bin`.
+
+> 📦 **As outras variantes não se recompilam mais pela IDE.** O projeto tem uma
+> configuração só desde 02/09/2026. Elas continuam no pacote como binários
+> prontos (0 diagnóstico, 1 sem GPU, 2 sem demonstração, 3 com GPU), e as
+> configurações que as geravam estão na marca `passo-3-revisado`.
 
 > **Os três formatos, e qual mandar.** Em 28/08/2026 o pacote saía só com `.elf`
 > — e quem estava com a placa pediu `.bin`, porque a ferramenta dele queria
@@ -172,7 +176,7 @@ O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
 > Conferido nos arquivos entregues: o `.bin` é byte a byte a imagem do `.elf`, e
 > o `.hex` abre com `:020000040800`, que é o endereço-base `0x08000000`.
 
-| | `Sem-GPU` | `Debug`, com NeoChrom |
+| | binário 1, sem GPU | `Debug`, com NeoChrom |
 |---|---|---|
 | Flash | 455 KB de 4 MB (**11,1 %**) | 477 KB (**11,7 %**) |
 | RAM | 2.405 KB de 3.008 KB (**80,0 %**) | 2.416 KB (**80,3 %**) |
@@ -240,7 +244,7 @@ O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
 
 ---
 
-## 1-bis. **Antes de tudo: a configuração `DIAG-LCD`** — o LCD puro
+## 1-bis. **Antes de tudo: o binário 0** — o LCD puro
 
 > Se a tela não acende, **este é o primeiro binário a gravar**, não o normal.
 
@@ -255,10 +259,14 @@ mesmo quadro preto:
 **Nenhum binário normal separa as duas**, porque todos sobem o LVGL antes de
 escrever o primeiro pixel. Este escreve no *framebuffer* na mão.
 
-Em *Run → Run Configurations…*, escolha **`HM_BL-DIAG-LCD`**.
+Duplo clique em `binarios-prontos/GRAVAR-0-DIAGNOSTICO.bat`.
 
-São 18.916 bytes de flash, contra 488.232 da `Debug` — se o tamanho não caiu,
-você gravou a configuração errada.
+São 18.960 bytes de flash, contra 488.232 do que o *Build* produz — se o tamanho
+não caiu, você gravou o arquivo errado.
+
+> Este binário **não se recompila pela IDE** desde 02/09/2026: o projeto tem uma
+> configuração só. Ele vem pronto no pacote, que é o que importa aqui — se a
+> tela não acende, você não quer estar compilando.
 
 Ele para logo depois do `BSP_LCD_SetBrightness` e não inicializa mais nada.
 Que é mesmo só isso está provado no binário: **18 KB** de código contra 455 KB
@@ -293,7 +301,7 @@ além disso.
 > disso, neste caminho ninguém os rouba — o `LTDC_MspInit` os põe em AF8.
 > Corrigido em 28/08/2026 após revisão independente.
 
-> **Se a `DIAG-LCD` não acender, pare de mexer no software.** Passa a ser medição:
+> **Se o diagnóstico de LCD não acender, pare de mexer no software.** Passa a ser medição:
 > `PE6` (PWM do retroiluminador, AF2, que o BSP arranca a 50%) e `PE4`
 > (`LCD_DISP_EN`, que o BSP põe em HIGH duas vezes). Sem PWM em `PE6` não há
 > luz, e nada mais importa; sem `PE4` a tela fica apagada **mesmo com o LTDC
@@ -347,7 +355,7 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **6** | LVGL e fontes |
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
-| **9** | **no diagnóstico de LCD puro** (configuração `DIAG-LCD`) — é onde ele fica para sempre, de propósito |
+| **9** | **no diagnóstico de LCD puro** (binário 0) — é onde ele fica para sempre, de propósito |
 
 > ⚠️ **O `3` deixou de ser fatal em 28/08/2026.** Antes, um LSE que não partisse
 > chamava `Error_Handler` e o painel **nunca** era inicializado — cinco segundos
@@ -434,7 +442,7 @@ Essa é a pergunta zero, e ela vale mais que todas as outras.
 |---|---|
 | **`LD2` vermelho piscando, sozinho** | O firmware **arrancou e parou** num `Error_Handler`. A placa está boa; o problema é de configuração e está na tabela abaixo |
 | **`LD2` e `LD3` ALTERNANDO** | O firmware **caiu** — falha de memória. Leia o `g_falta` |
-| **`LD2` e `LD3` ACESOS FIXOS** | só na `DIAG-LCD`: parou dentro de um `HAL_Delay` — **o SysTick morreu** |
+| **`LD2` e `LD3` ACESOS FIXOS** | só no binário 0: parou dentro de um `HAL_Delay` — **o SysTick morreu** |
 | **`LD3` verde aceso FIXO** | O toque não respondeu. A tela funciona assim mesmo |
 | **Nenhum** | O firmware passou da inicialização — siga a tabela |
 
@@ -471,14 +479,14 @@ o que permite dizer depois se um defeito do passo 5 já estava ali.
 ## 3. O que o firmware de demonstração faz
 
 Está em [`Core/Src/demo_backends.c`](Core/Src/demo_backends.c), inteiro dentro de
-`#if HM_BL_DEMO`. Para gravar sem ele, troque para a configuração
-**`Sem-Demo`**.
+`#if HM_BL_DEMO`. Para gravar sem ele, use o **binário 2** de
+`binarios-prontos/`.
 
 > 💡 Até 01/09/2026 isso exigia `make clean`, e esquecer significava gravar o
 > **binário anterior** com a cenografia dentro — e concluir que “o `DEMO=0` não
 > funciona”. Com configurações separadas o risco sumiu: cada uma tem sua pasta.
 >
-> A conferência continua sendo o tamanho: a `Sem-Demo` tem **321 KB a menos de
+> A conferência continua sendo o tamanho: o binário 2 tem **321 KB a menos de
 > RAM** que a `Debug` (2.144.632 contra 2.473.144 de `bss`). Se não caiu, a
 > configuração ativa não é a que você pensa.
 

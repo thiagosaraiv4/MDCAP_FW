@@ -987,6 +987,32 @@ demais daquela faixa.
 **Cada tela nova consome orçamento de *heap*.** A conferência do `heap.csv`
 passou a fazer parte do procedimento de acrescentar tela.
 
+**E em 01/09/2026 o dimensionamento deixou de depender só do simulador.** O
+pool vive em `.bss`, ou seja **nasce zerado**; o que não for zero foi tocado
+pelo alocador. Baixando os 512 KB do alvo por SWD e medindo a densidade de
+bytes não-nulos:
+
+| região do pool | ocupação |
+|---|---|
+| 0 a 232 KB | **41 % a 52 % de bytes não-nulos** — uso denso e contínuo |
+| 232 a 240 KB | 15,8 % — a borda |
+| 240 a 504 KB | **0,0 %** — nunca tocado |
+| 504 KB | 0,1 % — o bloco sentinela do TLSF |
+
+**Marca d'água: ~240 KB de 512 KB. Sobram 272 KB, 53 % do pool.** E o número
+confirma a medida de simulador: 240 KB no alvo contra os 265 KB que o
+`lv_mem_monitor()` acusa nas vinte telas — coerente, porque o arranque constrói
+todas elas.
+
+> ⚠️ **A leitura ingênua daria o oposto.** "Último byte não-nulo" apontaria
+> 511 KB e diria que o pool está quase cheio — porque o TLSF mantém um bloco
+> sentinela no fim. É por isso que a medida é por **densidade em blocos**, e
+> não pelo último byte. Quem repetir a medição precisa saber disso.
+
+> **O que a marca d'água é, exatamente:** memória liberada continua suja, então
+> o que se mede é *até onde o alocador já foi*, não o uso corrente. Para
+> dimensionar pool, é justamente esse o número que interessa.
+
 Quanto ao código, a medição por arquivo (`size-arm.sh`, cortex-m7, `-Os`) dá
 123 KB de *flash* para a aplicação, 68 KB para as fontes e cerca de 322 KB para
 a biblioteca gráfica — **cerca de 513 KB dos 4 MB disponíveis, 12,5 %**. Cada

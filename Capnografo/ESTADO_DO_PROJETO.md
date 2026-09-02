@@ -78,6 +78,43 @@ E o laço, medido por delta: **163 voltas por segundo** — que bate com o teto 
 > ⚠️ E o tamanho no `STM32_Programmer_CLI` é em **bytes**, não em palavras:
 > `-r32 <end> 6` lê 6 bytes, não 6 valores. Custou uma leitura truncada.
 
+### 🧠 O heap do LVGL, medido no ALVO
+
+Marca d'água **~240 KB de 512 KB**. Sobram 272 KB, 53% do pool. Confirma a
+medida de simulador (265 KB nas vinte telas), e o arranque já constrói todas.
+
+Método, e ele importa: o pool nasce zerado por estar em `.bss`, então mede-se a
+**densidade de bytes não-nulos por bloco** — 41 a 52% até 232 KB, e zero
+absoluto de 240 KB em diante.
+
+> ⚠️ **"Último byte não-nulo" daria 511 KB e diria que o pool está cheio** — o
+> TLSF mantém um sentinela no fim. Seria o oposto da verdade. `Docs/analisa-heap.py`
+> guarda o método.
+
+### 📋 Estado da aplicação, decodificado
+
+`Docs/decodifica-mdcap.py`, sobre os 288 bytes da struct `mdcap`:
+
+| | |
+|---|---|
+| ajustes | pt · `dd/mm/aaaa` · 24 h · volume 50 · brilho 70 · amostra **10 s** · média 5 min |
+| paciente | vazio, sem gravação em curso |
+| bateria | `valido = false` — correto, não há BQ27441 no kit |
+| sensores | `REE 1704 kcal` · `RQ 0,85` · `VO2 242,5` · `FR 18` |
+
+O `RQ` de 0,85 é o valor de livro para dieta mista: **o gerador sintético está
+produzindo número clinicamente plausível**, e a aplicação o está consumindo.
+
+> ⚠️ **Dois enganos meus na decodificação, os dois pegos por conferência:**
+> chutei o enum de formato de hora invertido (`HH_12=0`, `HH_24=1` — o valor é
+> 24 h e eu ia reportar 12 h); e o `elapsedSec` **conta meios-segundos**, o que
+> está avisado num comentário do `calorimeter.c` e dobraria o número se ignorado.
+>
+> Os deslocamentos da struct **não** foram somados à mão: saíram do
+> `arm-none-eabi-gdb -ex "ptype /o system_t"` sobre o `.elf`, que é o layout que
+> o compilador gerou. Com buracos de alinhamento, somar campo a campo produz
+> resultado plausível e errado.
+
 ### ⚙️ Cache e MPU: lido do registrador, e corrige texto meu
 
 | registrador | lido | |

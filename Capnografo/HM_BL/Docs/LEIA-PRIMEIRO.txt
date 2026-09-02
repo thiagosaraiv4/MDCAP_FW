@@ -3,7 +3,7 @@
   Por que sao QUATRO .elf, o que cada um faz, e como recompilar
 ================================================================
 
-Repositorio MDCAP_FW, branch main.
+Repositorio Capnografo, branch main.
 
 
 ----------------------------------------------------------------
@@ -411,7 +411,8 @@ Hot plug e digitar o endereco na aba de memoria.
 
 Por este caminho SIM precisa dos enderecos, e eles MUDAM A CADA
 COMPILACAO. Estes valem para os .elf da pasta binarios-prontos/.
-Recompilou, pegue os novos no build/MDCAP_U5.map.
+Recompilou, pegue os novos no .map da configuracao que voce
+gravou -- Debug/HM_BL.map, Sem-GPU/HM_BL.map, e assim por diante.
 
   binario 0:  g_bootStep 0x201772C8    g_falta 0x201772C4
   binario 1:  g_bootStep 0x201C7CA8    g_falta 0x201C7CA4
@@ -600,72 +601,72 @@ processador, sem precisar de firmware:
 10. COMO RECOMPILAR - GERANDO OS MESMOS .elf
 ----------------------------------------------------------------
 
-A camada de aplicacao NAO esta duplicada dentro do MDCAP_U5: o
-Makefile a busca em ../MDCAP_FW/Core/Application. Por isso o zip
-tem as DUAS pastas lado a lado. Mantenha assim:
+A camada de aplicacao NAO esta duplicada dentro do HM_BL: o
+projeto a compila de ../Aplicacao. Por isso o zip tem as pastas
+lado a lado. Mantenha assim:
 
     <qualquer pasta>/
-        MDCAP_U5/
-        MDCAP_FW/Core/Application/
+        HM_BL/
+        Aplicacao/
+        Simulador/
 
 >>> EXTRAIA PARA UM CAMINHO CURTO, tipo C:/dev. O Windows tem
     limite de 260 caracteres por caminho e a arvore do LVGL e
     funda.
 
-PELA LINHA DE COMANDO (foi assim que os .elf entregues sairam):
-
-    cd MDCAP_U5
-    make clean && make -j8 DIAG=1 DEMO=0 LV_NEMA=0  -> binario 0
-    make clean && make -j8 LV_NEMA=0                -> binario 1
-    make clean && make -j8 DEMO=0 LV_NEMA=0         -> binario 2
-    make clean && make -j8                          -> binario 3
-
-    O resultado sai em build/MDCAP_U5.elf (e .bin, .hex).
-
->>> O "make clean" NAO E OPCIONAL. As bandeiras so vivem em
-    CFLAGS, e mudar variavel na linha de comando nao invalida
-    nenhum pre-requisito: sem limpar, nada recompila e voce grava
-    o binario ANTERIOR, concluindo que a bandeira nao funciona.
-
-PELO STM32CubeIDE:
+PELO STM32CubeIDE, que agora e o caminho unico:
 
     File > Import > General > Existing Projects into Workspace
-    apontar para a pasta MDCAP_U5, e o botao Build.
+    apontar para a pasta HM_BL
 
-A NOTICIA BOA: este NAO e um projeto de build gerenciado. No
-.cproject esta managedBuildOn="false" - ou seja, o botao Build
-chama O MESMO Makefile, com "-j8". Nao existe uma segunda lista
-de flags escondida na IDE que possa divergir. Mesmas fontes,
-mesmas flags, mesmo compilador = mesmo binario.
+    >>> NAO marque "Copy projects into workspace". A aplicacao e
+        alcancada por caminho relativo; copiando, ela fica para
+        tras e o build morre com centenas de "No such file or
+        directory" em arquivos que existem.
 
-Mas ha TRES pegadinhas, e todas ja morderam:
+    Project > Build Configurations > Set Active > <a variante>
+    Project > Build Project   (Ctrl+B)
 
-1) O BOTAO BUILD DA O BINARIO 3, NAO O RECOMENDADO.
-   Ele chama "make" sem argumento nenhum, entao valem os padroes
-   do Makefile: DEMO=1, LV_NEMA=1, DIAG=0 - o NeoChrom LIGADO.
-   E a configuracao pretendida do produto, e por isso continua
-   sendo o padrao.
-   Para gerar outro pela IDE, edite no Makefile as linhas
-   "DIAG ?= 0", "DEMO ?= 1" e "LV_NEMA ?= 1", e depois
-   Project > Clean antes de Build.
+    Debug      -> binario 3, o padrao, com a GPU NeoChrom
+    Sem-GPU    -> binario 1, software puro
+    Sem-Demo   -> binario 2, sem dados sinteticos
+    DIAG-LCD   -> binario 0, so barras, sem LVGL
 
-2) O CAMINHO DO make.exe ESTA CRAVADO COM A VERSAO DO PLUGIN.
-   O .cproject aponta para
-   ${eclipse_home}/plugins/com.st.stm32cube.ide.mcu.externaltools.make.win32_2.2.200.202604021615/...
-   Se o seu CubeIDE nao for a mesma versao, essa pasta nao
-   existe e o Build falha na hora, antes de compilar nada.
-   CONSERTO: Project > Properties > C/C++ Build > Build command,
-   e trocar por "make" (ou pelo caminho do make.exe da SUA
-   instalacao).
+    Cada uma escreve na SUA pasta, com o mesmo nome de arquivo:
+    Debug/HM_BL.elf, Sem-GPU/HM_BL.elf, e assim por diante.
 
-3) O COMPILADOR E PROCURADO SO EM C:/ST/STM32CubeIDE*.
-   O Makefile acha o arm-none-eabi sozinho por curinga, porque o
-   nome da pasta muda a cada versao - mas so olha nesse lugar.
-   Instalou noutro disco? O build para com uma mensagem dizendo
-   exatamente isso e mostrando como passar o caminho:
-       make GCC_PATH=D:/.../tools/bin
-   (antes disso ele morria com "Error 127", que parece erro de
-   compilacao e e "nao achei o compilador".)
+>>> MUDOU EM 02/09/2026, E TIROU TRES PEGADINHAS DE UMA VEZ.
+
+    Ate 01/09 este era um "Makefile project": o botao Build
+    chamava um Makefile escrito a mao. Funcionava, mas cobrava:
+
+    1) O BOTAO BUILD DAVA O BINARIO 3, NAO O RECOMENDADO, porque
+       chamava "make" sem argumento. Para gerar outro pela IDE
+       era preciso EDITAR o Makefile e dar Clean. Hoje e menu.
+
+    2) O CAMINHO DO make.exe VINHA CRAVADO COM A VERSAO DO
+       PLUGIN, e noutra versao do CubeIDE o Build falhava antes
+       de compilar nada. Hoje nao ha make: o CubeIDE gera o
+       makefile sozinho e usa o compilador que ele instalou.
+
+    3) O COMPILADOR ERA PROCURADO POR CURINGA em C:/ST e mais
+       algumas pastas, e fora dali morria com "Error 127" -- que
+       parece erro de compilacao e era "nao achei o compilador".
+       Hoje quem escolhe o compilador e a propria IDE.
+
+>>> O "make clean" AO TROCAR DE VARIANTE TAMBEM SUMIU. Cada
+    configuracao tem pasta propria, entao nao ha binario anterior
+    para ser confundido com o novo. No Makefile as bandeiras so
+    viviam em CFLAGS e esquecer o clean fazia voce gravar o
+    binario ANTERIOR, concluindo que a bandeira nao funciona.
+
+O Makefile continua no projeto, em HM_BL/Makefile, mas NAO e
+mais o build: ficou como conferencia independente. E comparando
+os dois binarios que se soube que a migracao nao mudou o que
+roda -- data e bss identicos, e 28 bytes de texto explicados por
+uma flag so (-fno-use-cxa-atexit, que muda como os destrutores
+de objetos globais sao registrados; num firmware que nunca
+retorna de main, nenhum deles roda).
 
 SOBRE "IDENTICO": mesma configuracao e mesmo comportamento, sim.
 Byte a byte so com o MESMO compilador - os .elf entregues sairam
@@ -673,12 +674,23 @@ do arm-none-eabi-gcc 14.3.rel1, o que vem no STM32CubeIDE 2.2.0.
 Versao diferente gera codigo diferente, e OS ENDERECOS DA SECAO 8
 MUDAM.
 
-TAMANHOS ESPERADOS (para conferir que deu certo):
+TAMANHOS ESPERADOS (para conferir que deu certo).
 
-    binario 0    text  18824   bss 1546952
-    binario 1    text 458172   bss 2461176
-    binario 2    text 456140   bss 2132688
-    binario 3    text 481484   bss 2471960
+Os da esquerda sao os dos .elf que estao em binarios-prontos/,
+gerados pelo Makefile. Os da direita sao os da build gerenciada,
+medidos em 02/09/2026. Sao binarios DIFERENTES, das mesmas
+fontes; a diferenca esta explicada acima.
+
+                    binarios-prontos/        CubeIDE
+    binario 0    text  18824  bss 1546952    18916 / 1546968
+    binario 1    text 458172  bss 2461176   464920 / 2462392
+    binario 2    text 456140  bss 2132688   486208 / 2144632
+    binario 3    text 481484  bss 2471960   488232 / 2473144
+
+>>> As colunas nao batem, e nao e defeito: os binarios prontos
+    sao de 29/08 e o codigo andou desde entao -- entre outras
+    coisas, entrou a serial do MAG. Conferir contra a coluna da
+    direita so vale se voce recompilou HOJE.
 
 
 ----------------------------------------------------------------

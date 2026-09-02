@@ -1211,7 +1211,7 @@ operador perceberia", a asserção está no lado errado.
 morreria logo depois, por um motivo que a mensagem não mencionava.
 
 Porque o `Makefile` varria a aplicação com `find`, e **o `PATH` da IDE não tem o
-`find` do Unix**. O que ele tem é `C:\Windows\system32ind.exe`, que existe
+`find` do Unix**. O que ele tem é `C:\Windows\system32\find.exe`, que existe
 desde o DOS e é o comando de **procurar texto dentro de arquivo**. Ele assume o
 lugar, lê `-name '*.c'` como o texto a procurar e responde *"Arquivo não
 encontrado - \*.c"*.

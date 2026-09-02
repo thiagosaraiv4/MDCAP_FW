@@ -180,7 +180,7 @@ Esses vieram de voces em 31/08, pela foto do RealTerm
 Para mudar, e UMA linha:
 
     HM_BL/Core/Src/mag_uart.c
-    #define MDCAP_MAG_BAUD 115200u
+    #define HM_BL_MAG_BAUD 115200u
 
 Errar a velocidade nao danifica nada - da lixo nos dois
 sentidos, e so.
@@ -221,7 +221,7 @@ dura esses mesmos 40 s. Antes ela levava 5, e quem apertasse
 com o 0xCB nunca saindo. Se voces mudarem o tempo, mudem em um
 lugar so:
 
-    MDCAP_FW/Core/Application/App/mag.h
+    Aplicacao/App/mag.h
     #define MAG_AUTOCAL_MS 40000u
 
 A tela acompanha sozinha - ela divide esse valor pelos seis
@@ -277,8 +277,8 @@ Dentro do zip, tudo abaixo de projeto/.
 
 O PROTOCOLO - bytes, estados, a regra dos 40 s:
 
-    MDCAP_FW/Core/Application/App/mag.h
-    MDCAP_FW/Core/Application/App/mag.c
+    Aplicacao/App/mag.h
+    Aplicacao/App/mag.c
 
     Independente de placa. Compila no firmware e no simulador.
     E aqui que se mexe em o QUE se fala.
@@ -329,34 +329,36 @@ FERRAMENTA DE BANCADA:
 Nao e obrigatorio: os quatro binarios prontos estao em
 binarios-prontos/, em .elf, .bin e .hex.
 
-Se quiserem compilar, o Makefile esta em MDCAP_U5/. A toolchain
-vem dentro do STM32CubeIDE - nao precisa instalar mais nada -
-mas nao esta no PATH. Nesta maquina fica em:
+Se quiserem compilar, e pelo STM32CubeIDE, e nao precisa
+instalar mais nada: o compilador vem dentro dele.
 
-  C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\
-    com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.
-    14.3.rel1.win32_1.0.100.202602081740\tools\bin
-  e o make em ...externaltools.make.win32_2.2.200.202604021615\
-    tools\bin
+    File > Import > General > Existing Projects into Workspace
+    apontar para a pasta HM_BL
+    >>> NAO marque "Copy projects into workspace"
 
-Combinacoes uteis:
+    Project > Build Configurations > Set Active > <a variante>
+    Project > Build Project   (Ctrl+B)
 
-    make LV_NEMA=0            aplicacao completa, sem GPU
-                              (e o binario 1, o que sabemos
-                              que funciona na placa)
-    make LV_NEMA=1            com o NeoChrom ligado (binario 3)
-    make LV_NEMA=0 DEMO=0     sem dados sinteticos (binario 2)
-    make DIAG=1               so barras coloridas na tela,
-                              sem interface, sem serial
+    Sem-GPU    aplicacao completa, sem GPU. E o binario 1, o que
+               sabemos que funciona na placa
+    Debug      com o NeoChrom ligado (binario 3). Vem ativa
+    Sem-Demo   sem dados sinteticos (binario 2)
+    DIAG-LCD   so barras coloridas na tela, sem interface e sem
+               serial (binario 0)
 
->>> ARMADILHA: a variavel se chama LV_NEMA, com o LV_. Escrever
-    "make NEMA=0" compila COM a GPU e nao avisa - o make aceita
-    variavel desconhecida calado. O Makefile agora aborta se
-    voces digitarem NEMA=, com a correcao escrita na mensagem.
+    O .elf sai na pasta da configuracao: Sem-GPU/HM_BL.elf,
+    Debug/HM_BL.elf, e assim por diante.
 
->>> E SEMPRE "make clean" ENTRE VARIANTES. O make nao percebe
-    mudanca de -D, e voce recebe o binario anterior com nome
-    novo.
+>>> ISTO MUDOU EM 02/09/2026, e desarmou duas armadilhas:
+
+    Antes a variante entrava por variavel do make, e escrever
+    "make NEMA=0" (sem o LV_) compilava COM a GPU sem avisar --
+    o make aceita variavel desconhecida calado. Hoje a variante
+    e um item de menu, e nao ha o que digitar errado.
+
+    E era preciso "make clean" entre variantes, porque o make
+    nao percebia mudanca de -D e devolvia o binario anterior com
+    nome novo. Hoje cada configuracao tem pasta propria.
 
 
 ----------------------------------------------------------------
@@ -382,8 +384,8 @@ B) CONTADORES POR SWD - quando nao houver cabo na CN2
      STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <end> 1
 
    Enderecos, para o binario 1 desta entrega
-   (MUDAM A CADA COMPILACAO - se recompilarem, peguem no
-    build/MDCAP_U5.map):
+   (MUDAM A CADA COMPILACAO - se recompilarem, peguem no .map
+    da configuracao gravada, p.ex. Sem-GPU/HM_BL.map):
 
      recebidos ........ 0x200507F0
      perdidos ......... 0x200507EE
@@ -467,10 +469,9 @@ Duas coisas que a gente aprendeu aqui e que valem para o parser:
   - CN1: os sinais estao nos pinos PARES. A leitura corrida da
     tabela do manual da 15 e 17, que sao TERRA.
 
-  - "make NEMA=0" compila COM a GPU. A variavel e LV_NEMA.
-
-  - Sem "make clean" entre variantes, sai o binario anterior
-    com nome novo.
+  - As duas armadilhas do make ("NEMA=0" sem o LV_, e trocar de
+    variante sem "clean") deixaram de existir em 02/09/2026: a
+    variante virou configuracao do CubeIDE, com pasta propria.
 
   - A serial virtual do ST-LINK (no CN8) usa PD0 e PD1, que sao
     LCD_B4 e LCD_B5 - duas das 24 linhas de cor do painel. Nao

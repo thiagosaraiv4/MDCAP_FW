@@ -4,7 +4,7 @@ Projeto do alvo novo. **Compila, linka e roda na placa** — em 28/08/2026 ele f
 gravado no DK2 e a tela acendeu com a interface, respondendo ao toque. O que
 ainda ninguem viu e ele *medindo*: os numeros da tela sao sinteticos.
 
-Antes de mexer, leia `../PORTE_U5.md`: ele explica o que veio de onde, o que
+Antes de mexer, leia `../MDCAP_FW/PORTE_U5.md`: ele explica o que veio de onde, o que
 ainda é dívida, e o que não deve ser herdado do H743.
 
 ---
@@ -15,7 +15,7 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 
 | | Onde | Para que serve |
 |---|---|---|
-| **`MDCAP_U5`** | `MDCAP_U5/` (raiz do repositorio) | **ESTE.** STM32U5G9J-DK2. Compila e linka. |
+| **`HM_BL`** | `HM_BL/` | **ESTE.** STM32U5G9J-DK2. Compila, linka e roda. |
 | `MDCAP_FW_H743_LEGADO` | `MDCAP_FW/` | STM32H743. Saiu do projeto em 11/08/2026 e **nao linka**. Historico. |
 
 > ⚠️ **Num workspace que ja importou o H743, ele continua aparecendo como
@@ -30,7 +30,7 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 > havia como importa-lo — ele nao lida com projeto aninhado dentro de outro.
 
 Se o log do build mostrar `stm32h7xx`, `-mcpu=cortex-m7` ou `STM32H743xx`, **voce
-esta no projeto errado** — feche e abra o `MDCAP_U5`. **Esta e a regra que vale**,
+esta no projeto errado** — feche e abra o `HM_BL`. **Esta e a regra que vale**,
 porque ela olha para o que o build faz e nao para como o projeto se chama.
 
 > ## 👉 Vai gravar pela primeira vez? Leia [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md)
@@ -41,97 +41,101 @@ porque ela olha para o que o build faz e nao para como o projeto se chama.
 
 ## Compilar
 
-Pela linha de comando:
+**No STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
+Workspace*, aponte para `HM_BL`, e aperte **Build** (Ctrl+B). Nao ha nada para
+configurar antes.
 
-```bash
-cd MDCAP_U5
-make -j8
-```
+> Desde **02/09/2026** este e um projeto de **build gerenciada**: quem gera o
+> makefile e o proprio CubeIDE, a partir das opcoes do projeto. Antes ele era um
+> *Makefile project*, e a IDE so apertava o botao.
 
-### As bandeiras, e as quatro combinações que se usam
+> ⚠️ **Nao marque "Copy projects into workspace".** A aplicacao e alcancada por
+> caminho relativo (`../../Aplicacao/...`); copiando, ela fica para tras e o
+> build morre com centenas de *"No such file or directory"* em arquivos que
+> existem. É o erro numero um de quem importa.
 
-| | o que sai |
+Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUBEIDE.txt).
+
+### As quatro variantes, que agora sao configuracoes
+
+*Project -> Build Configurations -> Set Active*
+
+| configuracao | o que sai |
 |---|---|
-| `make` | o aparelho com **NeoChrom** — é o padrão, e a configuração pretendida do produto |
-| `make LV_NEMA=0` | o aparelho por **software puro**. **Foi este que acendeu a tela em 28/08** |
-| `make DEMO=0 LV_NEMA=0` | sem os dados de demonstração |
-| `make DIAG=1 DEMO=0 LV_NEMA=0` | **LCD puro** — para depois do painel subir e pinta barras na mão. 18 KB, sem LVGL |
+| **`Debug`** | o aparelho com **NeoChrom** — é o padrão, e a configuração pretendida do produto. Vem ativa. |
+| `Sem-GPU` | o aparelho por **software puro**. **Foi este que acendeu a tela em 28/08** |
+| `Sem-Demo` | sem os dados de demonstração |
+| `DIAG-LCD` | **LCD puro** — barras na mão, sem LVGL. Para depois do painel subir |
 
-> ⚠️ **O `make clean` não é opcional ao trocar de bandeira.** Elas só vivem em
-> `CFLAGS`, e mudar variável na linha de comando não invalida pré-requisito
-> nenhum: sem limpar, nada recompila e você grava o binário anterior.
+> A `Release` existe porque o assistente da ST a cria. Ela produz o **mesmo**
+> binário da `Debug`: as duas usam `-Os`.
 
-Ou pelo **STM32CubeIDE**: *File -> Import -> General -> Existing Projects into
-Workspace* e aponte para `MDCAP_U5`. O projeto aparece com esse nome e o
-botao Build chama este mesmo `make`.
+> 💡 **O `clean` ao trocar de variante deixou de ser necessario.** Cada
+> configuracao escreve na sua propria pasta, entao nao ha binario anterior para
+> ser confundido com o novo. No Makefile as bandeiras so viviam em `CFLAGS`,
+> mudar variavel nao invalidava pre-requisito nenhum, e sem limpar voce gravava
+> o binario de antes. Isso ja enganou aqui.
 
 ### Se o Build reclamar
 
 | A IDE diz | O que é | Onde arrumar |
 |---|---|---|
-| `Build not configured correctly` | o `.cproject` não casou com o CDT desta máquina | apague `.project` e `.cproject` e refaça por *File → Import → C/C++ → **Existing Code as Makefile Project***, toolchain **MCU ARM GCC**. Quem compila continua sendo o Makefile. |
-| `Program "make" not found in PATH` | o `make` do CubeIDE **não está no `PATH`** — a IDE o embute num plugin e não o publica | já resolvido: o `.cproject` chama o `make` por `${eclipse_home}/plugins/...`. Se a sua versão do CubeIDE for outra, o nome do plugin muda — corrija em *Project Properties → C/C++ Build → **Build command*** |
+| centenas de `No such file or directory` | você marcou *Copy projects into workspace* e a pasta `Aplicacao` ficou para trás | *Delete* o projeto do workspace **sem** marcar *Delete project contents on disk*, e importe de novo |
+| `Cannot find the specified linker script` | o `STM32U5G9ZJTXQ_FLASH.ld` não está na raiz, ou o projeto não se chama `HM_BL` no workspace | a opção aponta para `${workspace_loc:/HM_BL/STM32U5G9ZJTXQ_FLASH.ld}` |
+| `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Aplicacao/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — se a pasta `Aplicacao` não veio junto, é o caso acima |
+| `Program "make" not found in PATH`, `Error 127` | **projeto antigo em cache** | eram erros do *Makefile project* e não existem mais. Reimporte |
 
-> ⚠️ **O `.cproject` é o único arquivo daqui com versão de plugin cravada.** Não
-> dá para usar curinga num XML do Eclipse. O `Makefile` **não** tem esse
-> problema: ele procura o compilador e o gravador sozinho (veja abaixo).
-
-**O botão *Build* foi apertado e funcionou** — 26/08/2026, STM32CubeIDE 2.2.0:
+**O botão *Build* foi apertado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0,
+em modo headless (o mesmo build do botão, sem a janela) e em workspace novo:
 
 ```
-"C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\...make.win32_.../make.exe" -j8 all
- 444972	    452	2128368	2573792	 2745e0	build/MDCAP_U5.elf
-Build Finished. 0 errors, 0 warnings. (took 9s.431ms)
+Build Finished. 0 errors, 7 warnings.
+   text	   data	    bss	    dec	    hex	filename
+ 488232	    676	2473144	2962052	 2d3284	Debug/HM_BL.elf
 ```
 
-O `${eclipse_home}` do `.cproject` resolveu sozinho, e o tamanho bate **byte a
-byte** com o do `make` na linha de comando. Importação, Build e ligação com o
-Makefile: os três verificados na IDE de verdade, e não só reproduzidos.
+Os 7 avisos são de código preexistente — `const` em `stbtt`, variáveis não
+usadas, um segmento RWX. Não são novos e não impedem nada.
 
-Sai em `build/`: `MDCAP_U5.elf`, `.bin`, `.hex` e o `.map`.
-
-Precisa só do **arm-none-eabi** e de um **make**, ambos já dentro do
-STM32CubeIDE. Se o caminho não bater (muda a cada versão do CubeIDE):
-
-```bash
-make GCC_PATH=C:/caminho/para/gnu-tools/bin
-```
-
-> **Não precisa mais ajustar caminho nenhum na mão.** O `Makefile` procura o
-> `arm-none-eabi` e o `STM32_Programmer_CLI` dentro de `C:/ST/STM32CubeIDE*/`
-> sozinho, com curinga, e pega a versão mais nova quando há duas instaladas. O
-> `GCC_PATH=` acima é só o escape para quando a instalação estiver fora dali.
->
-> O `make` que funciona aqui é o do CubeIDE
-> (`plugins/...externaltools.make.win32.../tools/bin`), e ele **traz junto o
-> `sh.exe`, o `mkdir` e o `rm`** de que as receitas precisam — o `Makefile` os
-> localiza a partir do próprio `make` que o invocou, então basta chamá-lo, esteja
-> ele no `PATH` ou não.
+Sai em `Debug/`: `HM_BL.elf` e o `.map`.
 
 ## Gravar
 
-O kit tem **STLINK-V3EC embarcado**: um cabo USB-C e pronto, sem sonda externa.
+O kit tem **STLINK-V3EC embarcado**: um cabo USB-C no **CN8** e pronto, sem
+sonda externa.
 
-```bash
-make flash
-```
+Pela IDE: clique no projeto `HM_BL`, depois **Run**. A configuração
+`HM_BL.launch` vem no pacote, já apontando para `Debug/HM_BL.elf`, e **compila
+antes de gravar** — então o Run grava a variante **ativa**.
 
-Usa o STM32CubeProgrammer que vem **dentro** do CubeIDE. Se você tiver o
-instalador avulso, aponte para ele: `make flash PROG=/caminho/STM32_Programmer_CLI.exe`.
+> ⚠️ Clique no projeto **antes** de abrir *Run Configurations*. Sem isso o
+> Eclipse usa a primeira da lista, e em 01/09/2026 isso lançou a configuração do
+> H743 legado — que aponta para sonda J-Link na porta 2331 e falha com
+> *"Connection timed out"*, parecendo problema de cabo. O ST-LINK usa a 61234.
+
+Sem IDE nenhuma, os `.bat` em `binarios-prontos/` gravam com duplo clique.
 
 ## Tamanho
 
-Medido em 29/08/2026, com `-Os`:
+Medido em 02/09/2026, nas quatro configurações, com `-Os`:
 
-| binário | Flash | RAM |
+| configuração | Flash (`text`) | RAM (`bss`) |
 |---|---|---|
-| `DIAG=1 DEMO=0 LV_NEMA=0` — LCD puro | **18 KB** | 1.511 KB |
-| `LV_NEMA=0` — software puro | **447 KB** | 2.403 KB |
-| `DEMO=0 LV_NEMA=0` | 445 KB | 2.083 KB |
-| padrão, com NeoChrom | **470 KB** | 2.414 KB |
+| `DIAG-LCD` — LCD puro | **18.916** | 1.546.968 |
+| `Sem-GPU` — software puro | **464.920** | 2.462.392 |
+| `Sem-Demo` | 486.208 | 2.144.632 |
+| `Debug` — padrão, com NeoChrom | **488.232** | 2.473.144 |
 
-> Com `DEMO=1` a piscina de exames em RAM responde por 320 KB do total. Os
-> binários do kit incluem a pilha USB CDC (~10 KB de flash) — ver abaixo.
+> Com os dados de demonstração ligados, a piscina de exames em RAM responde por
+> **328 KB** — é a diferença de `bss` entre `Debug` e `Sem-Demo`. Os binários do
+> kit incluem a pilha USB CDC (~10 KB de flash) — ver abaixo.
+
+> 🔎 **A migração para a build gerenciada foi conferida contra o Makefile.** Ele
+> dava `488260` de texto; a build gerenciada dá `488232`. `data` e `bss` batem
+> exatamente, e os 28 bytes são **uma flag só**: a build gerenciada usa
+> `-fno-use-cxa-atexit`, então `__cxa_atexit` e `__aeabi_atexit` (38 bytes) somem
+> e aparecem dois `_GLOBAL__sub_D_` (40). São os destrutores de objetos globais,
+> que num firmware que nunca retorna de `main` não rodam de todo jeito.
 
 A RAM é quase toda de duas coisas conhecidas: **dois framebuffers de 768 KB** e
 o **pool do LVGL de 512 KB**. Sobram ~930 KB para pilha e crescimento.
@@ -148,7 +152,7 @@ CN2** — o conector USB da aplicação, não o de gravar.
 
 ⚠️ **É andaime do kit.** A placa do produto não tem essa porta: lá o MAG entra
 por serial de verdade. Tudo está guardado por
-`#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD`, e a segunda condição existe
+`#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD`, e a segunda condição existe
 porque o binário de diagnóstico precisa continuar sendo o menor possível.
 
 A biblioteca veio do pacote do **H7 1.11.2**, não do U5: para o U5 a ST só
@@ -166,7 +170,7 @@ sem prova é a **UART4 do CN1**, que é por onde o MAG vai falar de verdade.
 
 ## O que esperar da primeira gravação
 
-**Não espere o aparelho funcionando.** Os marcos estão em `../PORTE_U5.md`,
+**Não espere o aparelho funcionando.** Os marcos estão em `../MDCAP_FW/PORTE_U5.md`,
 seção 5. Deste projeto, o que dá para afirmar é que ele **linka** e que o
 binário é coerente: entry em flash, primeira palavra do `.bin` igual ao topo da
 RAM (`0x202F0000`) e a segunda igual ao `Reset_Handler`.
@@ -183,7 +187,7 @@ Nada além disso foi verificado — **não há placa aqui**.
 * **Gases são simulados.** O protocolo do MAG4 não chegou; `App/sensors.c` gera
   o dado. O aparelho desenha curvas plausíveis **sem sensor nenhum ligado**.
 * **Exames não persistem.** Falta o `examBackend_t` para a Octo-SPI — o kit tem
-  1 Gbit soldado esperando. Ver `../PORTE_U5.md`, seção 3.4.
+  1 Gbit soldado esperando. Ver `../MDCAP_FW/PORTE_U5.md`, seção 3.4.
 
 ### Aceleracao grafica
 
@@ -328,18 +332,19 @@ ligada. Se aparecer artefato, desligue e compare.
 ## Como isto está organizado
 
 ```
-U5/
-  Makefile                  build e gravação
+HM_BL/
+  .cproject                 as opcoes da build gerenciada
+  Makefile                  conferencia independente, nao e mais o build
   STM32U5G9ZJTXQ_FLASH.ld   mapa de memória (conferido no CMSIS)
   Core/Inc, Core/Src        o que é escrito à mão para este alvo
   Core/Startup              startup da ST, sem modificação
   Drivers/                  HAL, CMSIS e BSP da ST, sem modificação
 ```
 
-**A camada de aplicação não é copiada para cá.** O `Makefile` a compila de
-`../MDCAP_FW/Core/Application`, que é a mesma árvore que o simulador Qt usa. Duas cópias
+**A camada de aplicação não é copiada para cá.** O projeto a compila de
+`../Aplicacao`, que é a mesma árvore que o simulador Qt usa. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
-há 534 casos automáticos e 35 capturas.
+há 603 casos automáticos e 35 capturas.
 
 ### O que é nosso, e por quê
 
@@ -352,13 +357,22 @@ há 534 casos automáticos e 35 capturas.
 | `Core/Inc/*_conf.h` | gerados dos `_template` da ST |
 | `STM32U5G9ZJTXQ_FLASH.ld` | RAM como **um bloco** de 3.008 KB (SRAM1+2+3+5+6 são contíguas) |
 
-### Por que Makefile e não projeto do CubeIDE
+### O `Makefile`, e por que ele continua aqui
 
-Porque o Makefile é legível, entra no controle de versão como texto e roda em
-qualquer máquina com o `arm-none-eabi` — inclusive numa integração contínua, sem
-IDE. Quem preferir o CubeIDE importa este diretório como *Makefile project*.
+**Ele não é mais o build.** Desde 02/09/2026 quem compila é o CubeIDE, e o
+`Makefile` ficou como **conferência independente**: é comparando os dois
+binários que se sabe que a migração não mudou o que roda — foi assim que os 28
+bytes de diferença viraram uma causa com nome em vez de um susto.
 
-Quatro armadilhas de Windows já estão resolvidas dentro dele. **Todas as quatro
+Ele também continua sendo o caminho que roda **sem IDE nenhuma**, numa
+integração contínua, com só o `arm-none-eabi` na máquina.
+
+> ⚠️ Se um dia os dois discordarem, a diferença é **informação, não defeito** —
+> confira os `-D` dos dois antes de concluir qualquer coisa. Em 31/08 um
+> `-DMDCAP_DEMO` que não casou com `\b` tirou 320 KB do binário sem um aviso, e
+> só a régua de tamanho pegou.
+
+Quatro armadilhas de Windows estão resolvidas dentro dele. **Todas as quatro
 dão uma mensagem que aponta para o lugar errado** — é por isso que cada uma tem
 o motivo escrito ao lado do remédio, no próprio `Makefile`:
 
@@ -368,7 +382,7 @@ o motivo escrito ao lado do remédio, no próprio `Makefile`:
   32 KB. O link vai por **arquivo de resposta**, escrito pelo próprio `make`.
 * **Lista de fontes vazia, sem erro nenhum** — a pior das quatro. O `Makefile`
   usava `find` para varrer a aplicação. O `PATH` da IDE **não tem o `find` do
-  Unix**, e o Windows tem um `C:\Windows\system32ind.exe` que é o comando de
+  Unix**, e o Windows tem um `C:\Windows\system32\find.exe` que é o comando de
   **procurar texto**: ele assume o lugar, lê `-name '*.c'` como texto a procurar,
   responde *"Arquivo não encontrado - \*.c"* e devolve **nada**. Não é um erro de
   "`find` não encontrado" — é um build que segue em frente sem fontes. Hoje a

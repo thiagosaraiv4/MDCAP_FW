@@ -8,7 +8,7 @@
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
 | **Data** | 31/08/2026 (1ª emissão 09/08/2026; anteriores em 26/08 e 27/08) |
-| **Repositório** | `MDCAP_FW` e `MDCAP_U5`, branch `main` |
+| **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware), `Aplicacao/` (lógica e telas), `Simulador/` (verificação) |
 | **Nesta emissão** | o firmware **rodou no alvo** (28/08) e ganhou a **interface serial com o analisador** (FW08) |
 
 ---
@@ -44,7 +44,7 @@ foi encontrado e corrigido por esse caminho (§3.4). Mas:
 > afirmação funcional deste relatório se apoia nele.
 
 O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 existe um
-projeto de firmware para o **STM32U5G9J-DK2** — 471 KB de flash e 2.415 KB de
+projeto de firmware para o **STM32U5G9J-DK2** — 477 KB de flash e 2.415 KB de
 RAM —, e em **28/08/2026, 22h40, ele foi gravado e a placa ligou**: a tela
 acendeu com a interface do aparelho, respondendo ao toque.
 
@@ -74,13 +74,14 @@ QtLvgl/                        simulador e instrumentos — 4.432 linhas
 MDCAP_FW/tools/                ferramentas de verificação
 Core/Application/Library/lvgl/ SOUP
 
-MDCAP_U5/                      projeto de firmware do STM32U5G9J-DK2
-    Makefile                   compila a aplicação de ../MDCAP_FW, sem copiar
+HM_BL/                         projeto de firmware do STM32U5G9J-DK2
+    .cproject                  build gerenciada do CubeIDE, 4 configurações
     Core/Src/board_shim.c      as dívidas anotadas do que o kit não tem
     Drivers/                   HAL do CubeU5 1.9.0 + BSP oficial do DK2
+    Makefile                   conferência independente, não é mais o build
 ```
 
-> ⚠️ **`MDCAP_U5` é IRMÃO de `MDCAP_FW`, não filho.** Nasceu dentro e teve de
+> ⚠️ **`HM_BL` é IRMÃO de `Aplicacao`, não pai.** Nasceu com a aplicação dentro e teve de
 > sair: o Eclipse mostra projeto aninhado como subpasta e **não oferece
 > importá-lo**. Quem "organizar" isso movendo de volta reintroduz o problema.
 
@@ -459,7 +460,7 @@ Item novo nesta emissão, e o primeiro que atravessa a fronteira do aparelho.
 | camada | onde | o que faz |
 |---|---|---|
 | protocolo | `App/mag.c`, `mag.h` | máquina de quatro estados, os três comandos, a regra dos 40 s. Independente de placa: compila no firmware **e** no simulador, e é por isso que tem teste |
-| transporte | `MDCAP_U5/Core/Src/mag_uart.c` | UART4 em `PC10`/`PC11` (CN1, pinos 16 e 18), 115200 8N1 |
+| transporte | `HM_BL/Core/Src/mag_uart.c` | UART4 em `PC10`/`PC11` (CN1, pinos 16 e 18), 115200 8N1 |
 | observação | `usbd_cdc_if.c` + a CN2 | porta serial virtual que **espelha** o tráfego, para o fio não ficar invisível na bancada |
 
 O transporte é registrado por ponteiro de função (`magSetTransport`), e foi essa
@@ -555,7 +556,7 @@ estética:
 | 21/08 | **Licença da fonte Ubuntu (UFL 1.0) na tela de Licenças**, texto oficial verbatim | SW06 | `tools/ufl-verbatim.py` compara com o arquivo da Canonical |
 | 21/08 | Alarme deixa de escrever por cima do nome do paciente na barra de status | FW03 | reportado por foto; caso geométrico em pixels |
 | 21/08 | **Gráfico de tendência vazio** em 1 h/6 h/24 h/tudo — **duas causas independentes** | SW04 | caso que reproduz cada uma separadamente |
-| 21/08 | **Projeto de firmware do STM32U5G9J-DK2**: compila e linka | — (viabiliza HW06) | `cd MDCAP_U5 && make`; ver 6.4 |
+| 21/08 | **Projeto de firmware do STM32U5G9J-DK2**: compila e linka | — (viabiliza HW06) | hoje: importar `HM_BL` no CubeIDE e *Build*; ver 6.4 |
 | 21/08 | **Chrom-ART (DMA2D) ligado** para o U5 | — | 1.862 bytes de código presentes no binário |
 | 26/08 | Botão *Build* do STM32CubeIDE compila o projeto do U5 | — | 0 erros, 0 avisos, 9,4 s |
 | 26/08 | **Lista de exames distingue contínuo de pontual**, e a duração troca de unidade | SW06 | 7 casos novos, os 7 vistos falhando sob mutação |
@@ -638,7 +639,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 | Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **603/603, código 0** |
 | Toque alcançável | 3 botões | 25 telas | 35 telas | **35 telas, 0 inalcançável** |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** |
-| Compilação para o alvo | — | — | **não havia projeto** | **`MDCAP_U5` linka**; *Build* do CubeIDE 0 erros |
+| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros |
 
 > A linha da compilação para o alvo é a única que muda de natureza entre
 > emissões: as outras medem o simulador, e esta mede se existe binário para o
@@ -940,11 +941,11 @@ STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 
 | | |
 |---|---|
-| Projeto | `MDCAP_U5/`, irmão do `MDCAP_FW` — Makefile, HAL do CubeU5 1.9.0, BSP oficial do DK2 |
-| Compila | `make` e o botão *Build* do STM32CubeIDE 2.2.0 (0 erros, 0 avisos, 9,4 s) |
-| Ocupação | **471 KB** de flash (11,5% de 4 MB) e **2.415 KB** de RAM (80,3% de 3.008 KB) |
+| Projeto | `HM_BL/`, irmão de `Aplicacao/` — HAL do CubeU5 1.9.0, BSP oficial do DK2 |
+| Compila | **build gerenciada do STM32CubeIDE 2.2.0**, botão *Build*, 0 erros. Desde 02/09/2026 não há `make` no caminho |
+| Ocupação | **477 KB** de flash (11,7% de 4 MB) e **2.415 KB** de RAM (80,3% de 3.008 KB) — medido em 02/09/2026 na configuração `Debug` |
 | Aceleração | **NeoChrom VG (GPU2D) ligado** desde 26/08; ele substitui o Chrom-ART, que sai para não haver dois donos do mesmo pixel |
-| Aplicação | **não é copiada** — o Makefile compila `MDCAP_FW/Core/Application`, a mesma árvore do simulador |
+| Aplicação | **não é copiada** — o projeto compila `Aplicacao/`, a mesma árvore do simulador |
 
 **Em 28/08/2026, 22h40, a placa ligou.** O binário 1 — aplicação completa, sem
 GPU — foi gravado no DK2 e a tela acendeu com a interface do aparelho, tocável.
@@ -960,7 +961,7 @@ Continua
 sem verificação tudo o que depende de hardware que o kit não tem.
 
 E o projeto já carrega **dívidas anotadas**, não implementações: onze símbolos de
-placa vivem em `MDCAP_U5/Core/Src/board_shim.c` porque o kit não tem o hardware
+placa vivem em `HM_BL/Core/Src/board_shim.c` porque o kit não tem o hardware
 do produto. O mais importante para quem for ensaiar: **o alarme sonoro não soa no
 kit** (não há *buzzer*), e num teste de alarme isso parece defeito e não é.
 
@@ -1267,7 +1268,7 @@ declara isso ao operador em vez de deixá-lo supor.
 | ThorVG | 0.15.3 | Renderização vetorial (embarcado no LVGL) |
 | stb_truetype | — | Motor de fontes TrueType |
 | STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
-| STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `MDCAP_U5` |
+| STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `HM_BL` |
 | BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911`, Octo-SPI `MX66UW1G45G` |
 | **NemaGFX** | v9.5.0 (do LVGL), Think Silicon | **Binário fechado** (`libnemagfx-float-abi-hard.a`, 299 KB) que dirige a GPU NeoChrom do U5G9. Linkado no firmware desde 26/08/2026; aviso na tela de Licenças |
 | Fonte Ubuntu | Regular 0.83 (Canonical), **modificada** | Fonte da interface, embutida no firmware como TTF. É subconjunto com 50 glifos do Latin Extended-A trocados por ícones. UFL 1.0 exibida na tela de Licenças desde 21/08/2026 |
@@ -1338,7 +1339,7 @@ flash e +10.736 de RAM.
 
 > 🔴 **Sem medição no alvo.** Nada foi gravado. O ganho é estruturalmente
 > provável e pode ser invisível se o tempo de quadro já estiver folgado. Há
-> chave para comparar (`make LV_NEMA=0`) quando houver kit.
+> chave para comparar (a configuração `Sem-GPU`) quando houver kit.
 
 **Sobre a revisão independente de 26/08/2026.** O projeto do U5 foi submetido a
 uma revisão feita por **outro modelo, em sessão sem memória do trabalho

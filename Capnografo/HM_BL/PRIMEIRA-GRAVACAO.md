@@ -124,13 +124,13 @@ está embarcado na placa; não é preciso sonda.
 > "C/C++ Application" para o `.elf` já pronto e **desmarcar a compilação antes
 > de rodar**.
 
-```bash
-cd MDCAP_U5
-make clean && make -j8 LV_NEMA=0
-make flash
-```
+No **STM32CubeIDE**: importe o projeto (*File → Import → General → Existing
+Projects into Workspace*, apontando para `HM_BL`), escolha a variante e aperte
+**Run**.
 
-> ### ⚠️ Na PRIMEIRA gravação, compile com `LV_NEMA=0`
+    Project → Build Configurations → Set Active → Sem-GPU
+
+> ### ⚠️ Na PRIMEIRA gravação, use a configuração `Sem-GPU`
 >
 > O NeoChrom **não desenha nada diferente** — a mesma imagem, só mais rápido. Em
 > troca, é o único trecho da cadeia que **nunca rodou em silício**, e a falha
@@ -147,21 +147,18 @@ make flash
 >
 > Acenda a tela primeiro. Ligue a GPU depois, com linha de base conhecida — aí
 > vira um experimento de 60 segundos em vez de uma variável a mais.
+
+> 💡 **Isto ficou mais simples em 02/09/2026.** Enquanto o build era por
+> Makefile, o botão *Build* dava o **contrário** do recomendado aqui: o padrão
+> era `LV_NEMA=1`, com o NeoChrom ligado, e para seguir esta página era preciso
+> compilar por linha de comando ou editar o `Makefile`. Agora são configurações,
+> e trocar é o menu acima.
 >
-> ⚠️ **O `make clean` não é opcional**: a bandeira só vive em `CFLAGS` e sem
-> limpar sobra objeto antigo com o NeoChrom dentro.
+> E o `clean` deixou de ser obrigatório ao trocar: cada configuração escreve na
+> **sua** pasta, então não há binário anterior para ser confundido com o novo.
 
-Ou pelo **STM32CubeIDE**: *File → Import → General → Existing Projects into
-Workspace*, apontar para `MDCAP_U5`, e o botão **Build**. Se o Build reclamar,
-veja a tabela no [LEIA-ME.md](LEIA-ME.md).
-
-> ⚠️ **O botão Build dá o CONTRÁRIO do que está recomendado acima.** O padrão do
-> Makefile é `LV_NEMA=1`, com o NeoChrom **ligado** — é a configuração pretendida
-> do produto, e por isso ela continua sendo o padrão. Para a primeira gravação,
-> use a linha de comando com `LV_NEMA=0`, ou edite a linha `LV_NEMA ?= 1` do
-> Makefile antes de compilar pela IDE.
-
-O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
+O arquivo sai em `Sem-GPU/HM_BL.elf` — e cada configuração no seu diretório
+(`Debug/`, `Sem-GPU/`, `Sem-Demo/`, `DIAG-LCD/`), sempre com o mesmo nome.
 
 > **Os três formatos, e qual mandar.** Em 28/08/2026 o pacote saía só com `.elf`
 > — e quem estava com a placa pediu `.bin`, porque a ferramenta dele queria
@@ -240,7 +237,7 @@ O arquivo sai em `build/MDCAP_U5.elf` (e `.bin`, `.hex`).
 
 ---
 
-## 1-bis. **Antes de tudo: `make DIAG=1`** — o LCD puro
+## 1-bis. **Antes de tudo: a configuração `DIAG-LCD`** — o LCD puro
 
 > Se a tela não acende, **este é o primeiro binário a gravar**, não o normal.
 
@@ -255,9 +252,10 @@ mesmo quadro preto:
 **Nenhum binário normal separa as duas**, porque todos sobem o LVGL antes de
 escrever o primeiro pixel. Este escreve no *framebuffer* na mão.
 
-```bash
-make clean && make -j8 DIAG=1 DEMO=0 LV_NEMA=0
-```
+    Project → Build Configurations → Set Active → DIAG-LCD
+
+e então **Run**. São 18.916 bytes de flash, contra 488.232 da `Debug` —
+se o tamanho não caiu, você não trocou de configuração.
 
 Ele para logo depois do `BSP_LCD_SetBrightness` e não inicializa mais nada.
 Que é mesmo só isso está provado no binário: **18 KB** de código contra 447 KB
@@ -329,7 +327,8 @@ o firmware chegou?**
 4. Reforço: *Window → Show View → **Live Expressions***, e adicionar `g_bootStep`
 
 **Ou pela linha de comando**, sem depurador (o endereço sai do
-`build/MDCAP_U5.map`, símbolo `g_bootStep`, e **muda a cada compilação**):
+`Debug/HM_BL.map` — ou o `.map` da configuração que você gravou —
+símbolo `g_bootStep`, e **muda a cada compilação**):
 
 ```bash
 STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
@@ -345,7 +344,7 @@ STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
 | **6** | LVGL e fontes |
 | **7** | montando a aplicação |
 | **8** | **chegou ao laço principal** — o arranque foi inteiro, e o problema é o painel ou o retroiluminador |
-| **9** | **no diagnóstico de LCD puro** (`make DIAG=1`) — é onde ele fica para sempre, de propósito |
+| **9** | **no diagnóstico de LCD puro** (configuração `DIAG-LCD`) — é onde ele fica para sempre, de propósito |
 
 > ⚠️ **O `3` deixou de ser fatal em 28/08/2026.** Antes, um LSE que não partisse
 > chamava `Error_Handler` e o painel **nunca** era inicializado — cinco segundos
@@ -469,12 +468,16 @@ o que permite dizer depois se um defeito do passo 5 já estava ali.
 ## 3. O que o firmware de demonstração faz
 
 Está em [`Core/Src/demo_backends.c`](Core/Src/demo_backends.c), inteiro dentro de
-`#if MDCAP_DEMO`. Para gravar sem ele: **`make clean && make DEMO=0`**.
+`#if HM_BL_DEMO`. Para gravar sem ele, troque para a configuração
+**`Sem-Demo`**.
 
-> ⚠️ O `make clean` **não é opcional**. A flag só vive em `CFLAGS`, e mudar
-> variável de linha de comando não altera pré-requisito nenhum: sem limpar,
-> nada recompila e você grava o **binário anterior**, com a cenografia
-> dentro — e conclui que “o `DEMO=0` não funciona”.
+> 💡 Até 01/09/2026 isso exigia `make clean`, e esquecer significava gravar o
+> **binário anterior** com a cenografia dentro — e concluir que “o `DEMO=0` não
+> funciona”. Com configurações separadas o risco sumiu: cada uma tem sua pasta.
+>
+> A conferência continua sendo o tamanho: a `Sem-Demo` tem **328 KB a menos de
+> RAM** que a `Debug` (2.144.632 contra 2.473.144 de `bss`). Se não caiu, a
+> configuração ativa não é a que você pensa.
 
 | | O que instala |
 |---|---|

@@ -62,7 +62,8 @@ quando usar cada um:
 Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
 
   1. File > Import > General > Existing Projects into Workspace
-     e aponte para a pasta  projeto/MDCAP_U5
+     e aponte para a pasta  projeto/HM_BL
+     (nao marque "Copy projects into workspace")
 
   2. Run > Run Configurations...
      Duplo clique em "STM32 C/C++ Application" (cria uma nova)

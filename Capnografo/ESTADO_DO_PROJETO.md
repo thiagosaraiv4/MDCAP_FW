@@ -8,6 +8,85 @@
 
 ---
 
+## 🚚 PRÓXIMA TAREFA: migrar para o HM_BL, e aposentar MDCAP_U5/MDCAP_FW
+
+Decidido em 01/09/2026. O projeto passa a se chamar **HM_BL** e a ser
+**gerenciado pelo CubeIDE** — sem Makefile. O assistente já gerou o esqueleto:
+
+    C:\Users\thiag\STM32CubeIDE\workspace_2.2.0\HM_BL
+    device STM32U5G9ZJTxQ, LQFP144, C, sem TrustZone, Executable
+
+Cópias do que ele gerou estão em `MDCAP_U5/Docs/hm-bl-molde/` — é o **molde com
+os identificadores certos**, escrito pela própria ferramenta. Era exatamente o
+que faltava para fazer isso sem adivinhar XML.
+
+### 🔴 Consertar ANTES de qualquer outra coisa
+
+O assistente deixou **dois arranques e quatro linker scripts**:
+
+    startup_stm32u5g9vjtxq.s   LQFP100  <- APAGAR
+    startup_stm32u5g9zjtxq.s   LQFP144  <- este é o nosso
+    STM32U5G9VJTXQ_{FLASH,RAM}.ld       <- APAGAR os dois
+    STM32U5G9ZJTXQ_{FLASH,RAM}.ld       <- FLASH é o nosso
+
+Com os dois arranques no build dá `Reset_Handler` duplicado. O chip do DK2 é
+`STM32U5G9ZJT6Q`, **LQFP144**.
+
+### O que a build gerenciada precisa reproduzir
+
+Sai do `MDCAP_U5/Makefile`, que continua sendo a fonte da verdade até a
+comparação fechar:
+
+| | |
+|---|---|
+| defines | `USE_HAL_DRIVER` `STM32U5G9xx` `MCU=stm32u5xx` `LV_LVGL_H_INCLUDE_SIMPLE` `MDCAP_DEMO=1` `MDCAP_BOARD_DK2=1` |
+| includes | 15 caminhos — ver `CFLAGS` do Makefile |
+| otimização | `-Os -g3 -Wall -ffunction-sections -fdata-sections -std=gnu11` |
+| linker | `-specs=nano.specs -specs=nosys.specs`, `--gc-sections`, script `STM32U5G9ZJTXQ_FLASH.ld` |
+| bibliotecas | `-lc -lm -lnosys` **e o NeoChrom**: `-lnemagfx-float-abi-hard` com `-L` em `Library/lvgl/libs/nema_gfx/lib/core/cortex_m33_NemaPVG/gcc` |
+
+> 💡 **O identificador da opção de biblioteca ainda não foi confirmado** — o
+> projeto vazio não tem biblioteca, então o assistente não o escreveu. Mas
+> **errar aqui falha ALTO**: dá `undefined reference to nema_cl_submit` no
+> link. Não é o caso silencioso que exigiria cautela.
+
+### As exclusões — é aqui que se erra calado
+
+    Drivers/STM32U5xx_HAL_Driver/Src/*_template.c
+    Application/Devices/**/FT5xx6/**          (o toque do H7, não o do DK2)
+    Application/Library/lvgl/src/drivers/**   (69 arquivos)
+    Application/Library/lvgl/{demos,examples} (341 arquivos; já não vão no zip)
+
+**Errar uma exclusão não dá erro** — compila e entra código que não devia.
+
+### As quatro variantes viram quatro configurações
+
+`LV_NEMA=0/1`, `DEMO=0/1`, `DIAG=1`. Hoje são flags de `make`; na build
+gerenciada viram *build configurations* com defines diferentes. **Não perder o
+DIAG**: é o diagnóstico que separa cadeia física de software.
+
+### A verificação que fecha, e sem ela não se apaga nada
+
+Compilar no HM_BL e comparar o `.elf` com o do Makefile:
+
+    sem flag (com GPU)   488.276 bytes de texto
+    LV_NEMA=0            465.036 bytes de texto
+
+Se bater, a conversão é fiel. **Se divergir muito, alguma exclusão está errada
+ou faltou fonte** — e é o único jeito de saber, porque os dois casos compilam.
+
+> ⚠️ **Só apagar `MDCAP_U5` e `MDCAP_FW` DEPOIS dessa comparação fechar.** Até
+> lá o Makefile é a referência. E o `MDCAP_FW/QtLvgl` (simulador, 603 testes)
+> **não** é afetado por esta migração: ele compila por `qmake` e continua
+> precisando de `Core/Application`.
+
+### O que NÃO migra
+
+`MDCAP_FW_H743_LEGADO` — outro microcontrolador, não linka desde 11/08 de
+propósito. Sai fora.
+
+---
+
 ## 📏 Medido na placa em 01/09/2026, por SWD e sem ver a tela
 
 Acesso remoto ao PC ligado no DK2, com **apenas o cabo do CN8**. Nenhum

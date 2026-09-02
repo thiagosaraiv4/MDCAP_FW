@@ -2,12 +2,17 @@
 <!--
 	Projeto do STM32CubeIDE para o STM32U5G9J-DK2.
 
-	E um MAKEFILE PROJECT, e nao um projeto gerenciado pelo CubeIDE: quem compila
-	e o Makefile deste diretorio, que e legivel, entra no controle de versao como
-	texto e roda tambem sem IDE nenhuma. O CubeIDE so aperta o botao.
+	E uma BUILD GERENCIADA do CubeIDE desde 02/09/2026: quem gera o makefile e o
+	proprio CDT, a partir das opcoes do .cproject. Ate 01/09 era um Makefile
+	project, e este comentario dizia o contrario ate a revisao de 02/09: a
+	varredura de documentacao daquele dia olhou os .md e os .txt, e nao os
+	comentarios de XML.
 
-	O buildSpec abaixo usa genmakebuilder + managedBuildNature, que e o que o CDT
-	gera para "Makefile Project with Existing Code". Com o antigo
+	O Makefile deste diretorio continua existindo, mas como CONFERENCIA
+	INDEPENDENTE: e comparando os dois binarios que se sabe que a migracao nao
+	mudou o que roda. O botao Build nao o chama.
+
+	O buildSpec abaixo usa genmakebuilder + managedBuildNature. Com o antigo
 	org.eclipse.cdt.core.cBuilder, o console responde "Build not configured
 	correctly", que nao diz o que falta.
 

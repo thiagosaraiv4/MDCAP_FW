@@ -299,9 +299,17 @@ endif
 
 OPT = -Os -g3
 
-CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
+# -specs=nano.specs TAMBEM na compilacao, nao so no link. Sem ele o compilador
+# usa os cabecalhos do newlib COMPLETO e o link junta a libc_nano: struct
+# _reent tem 288 bytes para o compilador e 76 na biblioteca. Hoje nao morde
+# (nenhum simbolo de dado difere entre os dois builds), mas e divergencia
+# armada, e sem isto os dois builds nao sao comparaveis. Achado na revisao
+# de 02/09/2026.
+NANO     = -specs=nano.specs
+
+CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) -Wall -fdata-sections -ffunction-sections
 CFLAGS  += -std=gnu11
-CXXFLAGS = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) -Wall -fdata-sections -ffunction-sections
+CXXFLAGS = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) -Wall -fdata-sections -ffunction-sections
 CXXFLAGS += -std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics
 ASFLAGS  = $(MCUOPTS) $(OPT) -Wall -fdata-sections -ffunction-sections
 

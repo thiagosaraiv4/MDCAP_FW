@@ -36,3 +36,6 @@ Sem-Demo/
 # desenvolvedor espera -- e evita o pior erro possivel, que e gravar o binario
 # anterior sem perceber depois de mexer no codigo.
 !HM_BL.launch
+!HM_BL-Sem-GPU.launch
+!HM_BL-Sem-Demo.launch
+!HM_BL-DIAG-LCD.launch

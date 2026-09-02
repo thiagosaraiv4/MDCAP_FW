@@ -1045,6 +1045,28 @@ código. Fica declarado como não resolvido.
 numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
 e o temporizador de alarme são criados antes da tela de abertura.
 
+**6.4-bis A camada do MAG foi exercitada no alvo (01/09/2026).** Era o último
+item de lógica coberto apenas por simulador.
+
+Escrevendo por SWD o tempo restante e o estado do módulo, e observando sem mais
+interferir: o contador desceu **29.682 ms em 30 s** cronometrados, e o estado
+passou sozinho a `MAG_PRONTO`. Ninguém escreveu esse valor final.
+
+Isso fecha o defeito corrigido em 31/08: o relógio do módulo estava pendurado
+numa função chamada só na compilação de demonstração, de modo que **no
+firmware do produto a calibração nunca terminaria**. A correção passou a
+chamada para o laço principal, e agora a correção está medida no alvo, não
+apenas testada no simulador.
+
+> ⚠️ **Precisão:** ~1 %. Duas medidas de tempo pelo mesmo relógio de base
+> divergiram em sinais opostos (+0,35 % e −1,1 %), o que é compatível com o
+> ruído do método — cada leitura remota leva um a dois segundos para
+> estabelecer conexão. O resultado sustenta o comportamento, não a exatidão.
+
+> **Foi a única operação invasiva de toda a campanha de medição.** Todo o resto
+> — desempenho, memória, relógio, configuração e a própria imagem da tela — foi
+> obtido por leitura, com o firmware rodando e sem interrupção.
+
 **6.5-bis Cache de dados e MPU estão desligados, e isso é coerente.** Lido dos
 registradores em 01/09/2026:
 

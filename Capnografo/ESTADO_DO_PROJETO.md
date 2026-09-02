@@ -78,6 +78,39 @@ E o laço, medido por delta: **163 voltas por segundo** — que bate com o teto 
 > ⚠️ E o tamanho no `STM32_Programmer_CLI` é em **bytes**, não em palavras:
 > `-r32 <end> 6` lê 6 bytes, não 6 valores. Custou uma leitura truncada.
 
+### ⏱️ A máquina de estados do MAG, exercitada no hardware
+
+**Este era o último item coberto só por simulador.** Escrevendo por SWD
+`s_faltaMs = 60000` (`0x201CF47C`) e depois `s_estado = 1` (`0x201CF480`) — nessa
+ordem, senão o `magTick` conclui na primeira volta:
+
+```
+1a leitura   34.673 ms restantes
+2a leitura    4.991 ms restantes   (30 s cronometrados pelo Windows)
+contou        29.682 ms            erro -1,1 %
+ao fim       s_estado = 2 = MAG_PRONTO
+```
+
+O módulo saiu de CALIBRANDO **sozinho**. Ninguém escreveu o 2: o `magTick`
+chegou lá.
+
+> **Prova o defeito corrigido em 31/08.** O `magTick` estava pendurado no
+> `sensorsTick`, chamado só sob `#if MDCAP_DEMO` — no build do **produto** o
+> relógio nunca chegava ao MAG e a calibração não terminava nunca. A correção
+> moveu a chamada para o laço principal, e até agora só havia teste de
+> simulador, onde eu mesmo chamo `magTick` à mão. Agora está medido na placa.
+
+> ⚠️ **O −1,1 % não está explicado, e fica assim.** O `uwTick` deu +0,35 % e
+> este deu −1,1 %; deveriam concordar, porque o `magTick` recebe diferenças de
+> `HAL_GetTick` sem perder tique. O mais provável é ruído do método — cada
+> comando leva 1 a 2 s para conectar, e o instante da leitura dentro dessa
+> janela varia. **A medida sustenta** que o contador anda para baixo, na ordem
+> certa, e chega ao fim. **Não sustenta** precisão melhor que ~1 %.
+
+> ✍️ **Isto ESCREVEU na memória de um aparelho rodando.** Duas variáveis
+> comuns, sem chamar função, e some ao reiniciar. Foi a única operação
+> invasiva do dia; todo o resto foi leitura.
+
 ### 🧠 O heap do LVGL, medido no ALVO
 
 Marca d'água **~240 KB de 512 KB**. Sobram 272 KB, 53% do pool. Confirma a

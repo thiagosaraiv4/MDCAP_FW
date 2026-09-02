@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **31/08/2026** (noite)
+> Última atualização: **02/09/2026** (madrugada)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -8,12 +8,12 @@
 
 ---
 
-## ✅ MIGRAÇÃO HM_BL: passos 1 e 2 FEITOS, o 3 pela metade (02/09/2026)
+## ✅ MIGRAÇÃO HM_BL: passos 1, 2 e 3 FEITOS. Falta o 4 (02/09/2026)
 
 ### Onde os arquivos estão agora
 
 ```
-HM_BL/       firmware   (era MDCAP_U5)          importa e compila no CubeIDE
+HM_BL/       firmware   (era MDCAP_U5)          build gerenciada do CubeIDE
 Aplicacao/   fontes     (era MDCAP_FW/Core/Application)
 Simulador/   603 testes (era MDCAP_FW/QtLvgl)
 MDCAP_FW/    só o legado do H743 — sai no passo 4
@@ -21,8 +21,8 @@ MDCAP_FW/    só o legado do H743 — sai no passo 4
 
 ### Ponto de retorno
 
-`git reset --hard passo-2-ok` — marca criada no estado verificado. Os commits
-de limpeza vieram depois dela e também estão verificados.
+`git reset --hard passo-3-ok` — marca no estado verificado, com a build
+gerenciada funcionando. A `passo-2-ok` continua existindo, um passo atrás.
 
 ### O que já está provado
 
@@ -31,25 +31,75 @@ de limpeza vieram depois dela e também estão verificados.
 | passo 1, renomear | binário **idêntico** (488.276) e 603/603 |
 | passo 2, mover | 488.260, e os **16 bytes explicados**: a string `__FILE__` do path encurtou |
 | limpeza final | 488.260 inalterado; **MDCAP zero** em código, build e nome de arquivo |
-| CubeIDE | importa, `Opening 'HM_BL'`, 0 errors, código 0 |
+| **passo 3, build gerenciada** | **488.232**, `data` e `bss` idênticos, e os **28 bytes explicados símbolo a símbolo** |
+| **as 4 variantes** | viraram configurações; cada uma **conferida pelo que recebeu**, não só por ter compilado |
+| **documentação** | seis arquivos varridos; zero `MDCAP_U5` na entrega |
 
-### 🔴 Passo 3: o que falta, exatamente
+### ✅ Passo 3, feito: o CubeIDE compila sem `make`
 
-**Feito e versionado:** as exclusões, derivadas do build real (`Docs/deriva-exclusoes.py`)
-— **482 de 482 conferidos**, 7 pastas e 12 arquivos, em
-`Docs/hm-bl-molde/exclusoes-derivadas.txt`. E o molde do assistente, já
-corrigido para o `ZJTxQ` (a primeira cópia trazia o LQFP100).
+`.cproject` é build gerenciada de verdade — o CDT gera o makefile a partir das
+opções. Debug e Release compilam limpas, dão o mesmo `.text`, e o resultado se
+repete em workspace novo.
 
-**Falta:** escrever no `.cproject` os defines, os 15 includes, o linker script,
-as bibliotecas e as `sourceEntries`; replicar para as quatro variantes; e
-verificar contra **488.260**.
+Os **28 bytes** contra o Makefile são **uma flag só**: `-fno-use-cxa-atexit`.
+`__cxa_atexit` e `__aeabi_atexit` (38 B) somem, `_GLOBAL__sub_I_` encolhe de 180
+para 132, e aparecem dois `_GLOBAL__sub_D_` (40 B). São os destrutores de
+objetos globais, que num firmware que nunca retorna de `main` não rodam.
 
-> ⚠️ **O identificador da opção de biblioteca do linker não foi confirmado** —
-> o projeto vazio do assistente não tem biblioteca, então ele não o escreveu.
-> Errar ali **falha alto** (`undefined reference to nema_cl_submit`), não em
-> silêncio. É iteração, não risco.
+As quatro variantes, com o que cada uma recebeu:
 
-### ⚠️ Três armadilhas que custaram caro nesta migração
+| configuração | defines | biblioteca | text | bss |
+|---|---|---|---|---|
+| `Debug` | `HM_BL_DEMO=1` | com nemagfx | 488.232 | 2.473.144 |
+| `DIAG-LCD` | `+ HM_BL_DIAG_LCD=1` | com | 18.916 | 1.546.968 |
+| `Sem-GPU` | `+ HM_BL_NO_NEMA=1` | **sem** | 464.920 | 2.462.392 |
+| `Sem-Demo` | `HM_BL_DEMO=0` | com | 486.208 | 2.144.632 |
+
+> Os 328 KB a menos de `bss` na `Sem-Demo` são os `demoExams` — os mesmos que em
+> 31/08 sumiram calados quando `\b` não casou em `-DMDCAP_DEMO`.
+
+### ⚠️ O que o passo 3 ensinou, e vale para o 4
+
+**Regex sobre XML me deu três defeitos no mesmo arquivo, e o terceiro só
+apareceu no link.** Escrevi só no `c.linker` (mas há fontes C++, então o CDT
+liga com `g++` e usa o `cpp.linker`); inventei o valor do enum de otimização
+(o real é `.value.os`, e sem ele a Debug ficava em `-O0`); e o `cpp.linker` do
+molde é **auto-fechado**, então `<tool[^>]*>` casou o `/>` inteiro e as opções
+foram inseridas **fora** do elemento — o CDT as descartou ao reescrever.
+
+> 💡 **O gerador final mexe na árvore XML, não no texto, e confere que cada
+> `option` é FILHA da `tool` certa antes de gravar.** Com `minidom` não existe
+> "dentro ou fora da tag": ou o nó é filho, ou não é.
+
+**Todo identificador saiu lido do plugin da ST**, não da memória:
+`plugins/com.st.stm32cube.ide.mcu.toolchain.arm-none_*.jar` → `plugin.xml`.
+
+**Clonar configuração do CDT: `<extension>` não é id de instância.** É ponto de
+extensão do Eclipse (`org.eclipse.cdt.core.ELF`, os *error parsers*). Renomeados
+junto com o resto, o CDT perde o parser de binário e o de erros **sem dizer
+nada**. E repetir o id da configuração *dentro do próprio* `cconfiguration` é
+normal — minha primeira checagem acusou isso como colisão.
+
+**Dois defeitos que build nenhuma pegaria**, os dois achados por leitura e não
+por compilar: o `HM_BL.launch` apontava para `build/HM_BL.elf`, que não é mais
+gerado (o Run gravaria binário velho, ou nenhum); e a exceção do `.gitignore`
+que salva o `.launch` nomeava `MDCAP_U5.launch` — só não quebrou porque o
+arquivo já está rastreado.
+
+### 🔴 Passo 4: o que falta
+
+1. **Apagar `MDCAP_FW/`** — o legado do H743. Cuidado: `PORTE_U5.md` mora lá, e
+   o `LEIA-ME` do HM_BL aponta para ele em três lugares. Decidir se o documento
+   vai junto ou se muda de casa **antes** de apagar.
+2. **Varrer o `MDCAP` que resta como registro histórico** — 102 menções neste
+   ESTADO, e as datadas do `RELATORIO`. Critério usado até aqui: **linha datada
+   de marco fica como está**; reescrever histórico num relatório de projeto
+   médico é pior que nome velho.
+3. Decidir o destino do `HM_BL/Makefile` e do `build-cubeide.bat`. O Makefile
+   hoje é a conferência independente — foi ele que deu a régua dos 28 bytes. O
+   `.bat` ficou sem uso: nada mais o chama.
+
+### ⚠️ Três armadilhas que custaram caro nos passos 1 e 2
 
 **`\b` não casa em `-DMDCAP_DEMO`.** O `D` do `-D` e o `M` são ambos caractere
 de palavra, então não há fronteira. O Makefile ficou intacto, o código passou a
@@ -71,7 +121,6 @@ pastas de dados junto (88 e 43 arquivos).
 > `MDCAP_U5` reapareceu com um `.project` de 1 KB — a IDE tentando abrir o que
 > sumiu. Um `find` por MDCAP volta a acusar depois de qualquer importação que
 > aponte para caminho antigo.
-
 ---
 
 ## 🏷️ DECIDIDO EM 01/09/2026: o projeto vira HM_BL, e "MDCAP" some por completo
@@ -83,8 +132,8 @@ projeto *seja ou pareça* todo novo, sem nenhum `MDCAP` em lugar nenhum.
 
 ```
 HM_BL/          firmware — o projeto gerenciado do CubeIDE
-Aplicacao/      telas, protocolo, lógica (hoje MDCAP_FW/Core/Application)
-Simulador/      o Qt com os 603 testes (hoje MDCAP_FW/QtLvgl)
+Aplicacao/      telas, protocolo, lógica (era MDCAP_FW/Core/Application)
+Simulador/      o Qt com os 603 testes (era MDCAP_FW/QtLvgl)
 ```
 
 **Por que irmãs, e não a aplicação dentro do HM_BL:** o simulador **não é

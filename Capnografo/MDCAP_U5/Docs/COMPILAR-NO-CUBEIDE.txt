@@ -321,6 +321,19 @@ PASSO 1  A PLACA
 
 PASSO 2  ABRIR A CONFIGURACAO
 
+  >>> CLIQUE NO PROJETO MDCAP_U5 NO PROJECT EXPLORER ANTES. <<<
+
+  Sem isso o Eclipse nao sabe a qual projeto a configuracao se
+  liga, e usa a primeira da lista. Em 01/09/2026 isso levou ao
+  lancamento da configuracao do H743 legado, que aponta para
+  sonda J-Link na porta 2331, e o sintoma foi
+
+      "Failed to execute MI command: target remote localhost:2331
+       Connection timed out"
+
+  que parece problema de cabo ou de sonda, e era projeto errado.
+  O ST-LINK usa a porta 61234, nao a 2331.
+
   Run > Run Configurations...
 
   Na lista da esquerda, em "STM32 C/C++ Application", deve
@@ -354,11 +367,30 @@ PASSO 4  RODAR
 
   Apply, depois Run.
 
-  O esperado: compila (ja provado), grava, e a placa reinicia.
-  A tela pode levar ate 10 segundos para acender. E normal.
+  O esperado: compila, grava, e a placa reinicia. A tela pode
+  levar ate 10 segundos para acender. E normal.
+
+  >>> ISTO FOI FEITO NA PLACA EM 01/09/2026, e o log confirma
+      cada elo:
+
+          Board       : STM32U5G9J-DK2
+          Voltage     : 3.29V
+          Device ID   : 0x476   Cortex-M33   4 MBytes
+          Connect mode: Under Reset
+          Size        : 477.57 KB   Address: 0x08000000
+          Download verified successfully
+
+      A placa e detectada sozinha, sem escolher dispositivo em
+      lugar nenhum: as opcoes de MCU no .cproject bastam.
 
 
 SE NAO CONECTAR
+
+  "target remote localhost:2331 -- Connection timed out"
+      -> projeto errado. A porta 2331 e de sonda J-Link; o
+         ST-LINK usa 61234. Voce lancou a configuracao do H743
+         legado. Clique no projeto MDCAP_U5 antes, e escolha a
+         configuracao MDCAP_U5.
 
   "No STM32 target found" ou "ST-LINK not connected"
       -> cabo no CN8? LD6 aceso? outro programa segurando o

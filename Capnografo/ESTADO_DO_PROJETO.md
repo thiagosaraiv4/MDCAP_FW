@@ -78,6 +78,25 @@ E o laço, medido por delta: **163 voltas por segundo** — que bate com o teto 
 > ⚠️ E o tamanho no `STM32_Programmer_CLI` é em **bytes**, não em palavras:
 > `-r32 <end> 6` lê 6 bytes, não 6 valores. Custou uma leitura truncada.
 
+### 🖼️ A tela foi VISTA, sem câmera
+
+`MDCAP_U5/Docs/capturas/2026-09-01-tela-inicial-por-swd.png` — baixada do
+framebuffer por SWD e convertida por `Docs/framebuffer-para-png.py`.
+
+Está correta: título, relógio, os três cartões com ícones, tipografia legível,
+cores do tema e o rodapé "Equipamento pronto". Nada cortado, nada com cor
+trocada. **Era a única pergunta que nenhum contador respondia**, e ela deixou
+de depender de alguém estar na frente do aparelho.
+
+> 🔎 **O relógio confirma o resto por caminho independente.** A tela mostrava
+> `00:47:58` = 2.878 s, e o `uwTick` na hora da captura dava ~2.900 s. RTC e
+> SysTick, hardwares diferentes, contando o mesmo tempo.
+
+> 🟡 **Mas a data é `01-01-2000`** — o padrão de RTC sem hora ajustada. Não é
+> defeito do que se viu hoje; é a placa nunca ter tido a hora acertada. A
+> consequência é real: **exame gravado agora sai datado de 2000** no arquivo do
+> paciente. Acertar é pela tela de ajustes.
+
 ### E uma tentativa que NÃO virou medida, registrada como tal
 
 A primeira tentativa foi contando 30 segundos de cabeça, e deu 46.923 ms.

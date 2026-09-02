@@ -4,7 +4,7 @@ Projeto do alvo novo. **Compila, linka e roda na placa** — em 28/08/2026 ele f
 gravado no DK2 e a tela acendeu com a interface, respondendo ao toque. O que
 ainda ninguem viu e ele *medindo*: os numeros da tela sao sinteticos.
 
-Antes de mexer, leia `../MDCAP_FW/PORTE_U5.md`: ele explica o que veio de onde, o que
+Antes de mexer, leia `Docs/PORTE_U5.md`: ele explica o que veio de onde, o que
 ainda é dívida, e o que não deve ser herdado do H743.
 
 ---
@@ -106,7 +106,7 @@ em workspace novo. Não é o gesto na janela, e ninguém o fez ainda:
 ```
 Build Finished. 0 errors, 7 warnings.
    text	   data	    bss	    dec	    hex	filename
- 488232	    676	2473144	2962052	 2d3284	Debug/HM_BL.elf
+ 488216	    676	2473144	2962036	 2d3274	Debug/HM_BL.elf
 ```
 
 Os 7 avisos são de código preexistente — `const` em `stbtt`, variáveis não
@@ -122,15 +122,18 @@ sonda externa.
 Pela IDE: clique no projeto `HM_BL`, depois **Run**. Vem **uma** configuração
 de Run no pacote, `HM_BL`, que compila a `Debug` e grava `Debug/HM_BL.elf`.
 
-> ⚠️ **Na primeira gravação, não use o Run.** Ele grava a versão **com** a GPU.
-> Grave antes o **binário 1** de `binarios-prontos/`, por duplo clique no
-> `GRAVAR-1-PRIMEIRO.bat` — é a versão sem GPU, a que acendeu a tela.
+> ✅ **É este o caminho:** *Build*, depois *Run*. A versão com GPU rodou na
+> placa em 29/08/2026 e foi reconfirmada por SWD em 01/09 (`g_gpu2dErro = 0`).
+>
+> Se a tela ficar **preta com a luz acesa**, aí sim grave o **binário 1** de
+> `binarios-prontos/` (duplo clique em `GRAVAR-1-PRIMEIRO.bat`): é a mesma
+> imagem por software puro, e serve de comparação.
 
 > 💡 Se você pegou um pacote entre 01/09 e 02/09, **apague as configurações de
 > Run antigas**: houve uma versão que compilava a variante ativa e gravava
 > sempre a `Debug`, e outra com quatro configurações.
 
-> ⚠️ Clique no projeto **antes** de abrir *Run Configurations*. Sem isso o
+> ⚠️ Clique no projeto **antes** de apertar *Run*. Sem isso o
 > Eclipse usa a primeira da lista, e em 01/09/2026 isso lançou a configuração do
 > H743 legado — que aponta para sonda J-Link na porta 2331 e falha com
 > *"Connection timed out"*, parecendo problema de cabo. O ST-LINK usa a 61234.
@@ -169,7 +172,7 @@ que a IDE geraria.
 > Os destrutores de objetos globais não rodam num firmware que nunca retorna de
 > `main`. Já o `+16` é uma pendência real: a build gerenciada embute o caminho de
 > onde o repositório foi clonado, então **não é reprodutível** — noutro diretório
-> dá 488.224. O build do Makefile é. Ver `ESTADO_DO_PROJETO.md`.
+> dá 488.224. O build do Makefile é. Está detalhado em `Docs/PORTE_U5.md` (o `ESTADO_DO_PROJETO.md` é interno e não vai no pacote).
 >
 > `data` e `bss` batem no total, mas por compensação entre seções (`.data` −8 e
 > `.fini_array` +8; `.bss` −4 e `._user_heap_stack` +4), não seção a seção.
@@ -207,7 +210,7 @@ sem prova é a **UART4 do CN1**, que é por onde o MAG vai falar de verdade.
 
 ## O que esperar da primeira gravação
 
-**Não espere o aparelho funcionando.** Os marcos estão em `../MDCAP_FW/PORTE_U5.md`,
+**Não espere o aparelho funcionando.** Os marcos estão em `Docs/PORTE_U5.md`,
 seção 5. Deste projeto, o que dá para afirmar é que ele **linka** e que o
 binário é coerente: entry em flash, primeira palavra do `.bin` igual ao topo da
 RAM (`0x202F0000`) e a segunda igual ao `Reset_Handler`.
@@ -226,7 +229,7 @@ binário da build gerenciada, que ainda não foi gravado em silício.
 * **Gases são simulados.** O protocolo do MAG4 não chegou; `App/sensors.c` gera
   o dado. O aparelho desenha curvas plausíveis **sem sensor nenhum ligado**.
 * **Exames não persistem.** Falta o `examBackend_t` para a Octo-SPI — o kit tem
-  1 Gbit soldado esperando. Ver `../MDCAP_FW/PORTE_U5.md`, seção 3.4.
+  1 Gbit soldado esperando. Ver `Docs/PORTE_U5.md`, seção 3.4.
 
 ### Aceleracao grafica
 

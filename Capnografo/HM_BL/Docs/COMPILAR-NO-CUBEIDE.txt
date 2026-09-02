@@ -68,25 +68,35 @@ outras). Elas tem de continuar irmas. Isso importa no passo 2.
 1. DESCOMPACTAR
 ----------------------------------------------------------------
 
-Descompacte o zip inteiro num caminho CURTO. Por exemplo:
+O zip traz UMA pasta, e dentro dela tres:
 
-    C:\dev\metabolix\
+    HM_BL-CubeIDE\HM_BL\              o projeto
+    HM_BL-CubeIDE\Aplicacao\          telas, protocolo, logica
+    HM_BL-CubeIDE\binarios-prontos\   firmware pronto, para gravar
+                                       sem IDE
 
-Ficando assim:
+>>> As duas primeiras tem de continuar IRMAS. O projeto alcanca
+    a aplicacao subindo um nivel; separar as duas quebra o
+    build. Nao e preciso mexer em nada: descompacte e pronto.
 
-    C:\dev\metabolix\projeto\HM_BL\
-    C:\dev\metabolix\projeto\Aplicacao\
-    C:\dev\metabolix\projeto\Simulador\
+>>> CAMINHO LONGO: ha folga, mas nao infinita. O maior caminho
+    dentro do pacote tem 96 caracteres, e o build cria ate 103.
+    O limite do Windows e 260, entao a pasta onde voce
+    descompactar pode ter ate cerca de 160 caracteres.
 
->>> Caminho longo importa: ha arquivos com caminho de 120
-    caracteres dentro do pacote, e o limite classico do Windows
-    e 260. Descompactar em "Downloads\...\Nova pasta (2)\" ja
-    estourou isso antes.
+    "C:\Users\fulano\Downloads\HM_BL-CubeIDE" gasta 50 e
+    deixa 110 de folga -- serve. So evite aninhar muitas pastas
+    com nome comprido.
+
+    O que estoura primeiro NAO e o build: e a EXTRACAO. Acima
+    de ~163 caracteres de pasta-raiz o descompactador do
+    Windows para no meio e deixa a arvore PELA METADE, com um
+    erro que e facil fechar sem ler. Se o projeto importar
+    faltando arquivo, e isso.
 
 >>> Espaco no caminho deixou de ser proibido: quem parava nele
     era a busca do compilador por curinga do Makefile, e ela
-    nao existe mais. Mas nao testei em caminho com espaco --
-    na duvida, continue sem.
+    nao existe mais.
 
 
 ----------------------------------------------------------------
@@ -95,7 +105,7 @@ Ficando assim:
 
     File > Import... > General > Existing Projects into Workspace
     > Next
-    Select root directory:  C:\dev\metabolix\projeto\HM_BL
+    Select root directory:  a pasta HM_BL de dentro do zip
     (aparece o projeto "HM_BL" marcado)
 
 >>> NAO MARQUE "Copy projects into workspace". <<<
@@ -109,8 +119,8 @@ Aplicacao fica para tras, e o build morre com centenas de
     > Finish
 
 Se aparecer erro de "nested projects" ou o projeto nao listar:
-confira que voce apontou para a pasta HM_BL, e nao para a pasta
-projeto/ que contem as tres.
+confira que voce apontou para a pasta HM_BL, e nao para a
+pasta que contem as tres.
 
 SE VOCE JA TINHA IMPORTADO UM PACOTE ANTERIOR A 02/09/2026,
 REIMPORTE. O CubeIDE guarda o .cproject em cache, e vai
@@ -133,7 +143,13 @@ E so isso. Nao ha nada para configurar antes.
 O esperado, na configuracao Debug, que ja vem ativa:
 
     text    data     bss     dec     hex  filename
-  488232     676 2473144 2962052  2d3284  Debug/HM_BL.elf
+  488216     676 2473144 2962036  2d3274  Debug/HM_BL.elf
+
+>>> O "text" varia alguns bytes conforme a PASTA em que voce
+    descompactou, e isso e esperado: um assert em
+    Aplicacao/Fonts/gl_true_type.c embute o caminho do arquivo
+    no binario, e caminho mais comprido ocupa mais. Conte com
+    488,2 KB e nao com o numero exato. data e bss nao mudam.
 
 Saem tres arquivos em HM_BL/Debug/:  HM_BL.elf, HM_BL.hex e
 HM_BL.bin. O .hex e o que os .bat de gravacao usam.
@@ -145,6 +161,14 @@ HM_BL.bin. O .hex e o que os .bat de gravacao usam.
 Os 7 avisos que aparecem sao de codigo preexistente -- const em
 stbtt, variaveis nao usadas, um segmento RWX. Nao sao novos e
 nao impedem nada.
+
+>>> "0 errors" SOZINHO NAO E PROVA DE QUE COMPILOU. Se o caminho
+    for longo demais, o CubeIDE nao consegue nem chamar o make e
+    ainda assim escreve "Build Finished. 0 errors" -- com o
+    tempo em milissegundos e nenhum arquivo gerado. A conferencia
+    e simples: o build leva mais de um minuto, e no fim tem de
+    existir Debug/HM_BL.elf. Se terminou em 5 segundos, nao
+    compilou nada.
 
 >>> CONFERIDO CONTRA O BUILD ANTIGO. O Makefile da 488260 de
     texto; a build gerenciada da 488232. Os 28 bytes tem DUAS
@@ -220,10 +244,14 @@ coisa.
 4. SE O BUILD FALHAR
 ----------------------------------------------------------------
 
-Centenas de "No such file or directory" em arquivos que existem
+"fatal error: lvgl.h: No such file or directory"
+   ou outro cabecalho que voce sabe que existe
         -> passo 2: voce marcou "Copy projects into workspace",
-           e a pasta Aplicacao ficou para tras. Delete o projeto
-           do workspace (sem apagar do disco) e importe de novo.
+           e a pasta Aplicacao ficou para tras. Sao so TRES
+           erros, e nenhum deles diz "Aplicacao" -- por isso
+           parece problema do LVGL e nao e. Delete o projeto do
+           workspace (sem apagar do disco) e importe de novo,
+           com a caixa DESMARCADA.
 
 "Cannot find the specified linker script"
         -> o STM32U5G9ZJTXQ_FLASH.ld nao esta na raiz do
@@ -420,7 +448,6 @@ os defines antes de concluir qualquer coisa.
 
 
 ================================================================
-   Duvida que este texto nao cobrir: o Thiago volta as 20h.
-   Se o build falhar, mande a MENSAGEM INTEIRA do console, nao
-   so a ultima linha -- a causa costuma estar acima do erro.
+   Se o build falhar, mande a MENSAGEM INTEIRA do console, e
+   nao so a ultima linha: a causa costuma estar acima do erro.
 ================================================================

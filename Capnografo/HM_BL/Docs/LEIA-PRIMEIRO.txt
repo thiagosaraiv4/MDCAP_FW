@@ -604,14 +604,17 @@ A camada de aplicacao NAO esta duplicada dentro do HM_BL: o
 projeto a compila de ../Aplicacao. Por isso o zip tem as pastas
 lado a lado. Mantenha assim:
 
-    <qualquer pasta>/
+    <a pasta do zip>/
         HM_BL/
         Aplicacao/
-        Simulador/
+        binarios-prontos/
 
->>> EXTRAIA PARA UM CAMINHO CURTO, tipo C:/dev. O Windows tem
-    limite de 260 caracteres por caminho e a arvore do LVGL e
-    funda.
+>>> CAMINHO: ha folga, mas nao infinita. O maior caminho dentro
+    do pacote tem 96 caracteres e o build cria ate 103; o limite
+    do Windows e 260. A pasta onde voce descompactar pode ter uns
+    160 caracteres. O que estoura primeiro nao e o build, e a
+    EXTRACAO: acima disso o descompactador para no meio e deixa a
+    arvore pela metade.
 
 PELO STM32CubeIDE, que agora e o caminho unico:
 
@@ -620,8 +623,10 @@ PELO STM32CubeIDE, que agora e o caminho unico:
 
     >>> NAO marque "Copy projects into workspace". A aplicacao e
         alcancada por caminho relativo; copiando, ela fica para
-        tras e o build morre com centenas de "No such file or
-        directory" em arquivos que existem.
+        tras e o build morre com TRES erros dizendo
+        "fatal error: lvgl.h: No such file or directory".
+        Nenhum deles cita a pasta Aplicacao, por isso parece
+        problema do LVGL e nao e.
 
     Project > Build Project   (Ctrl+B)
 

@@ -1,16 +1,24 @@
-# Build do firmware para o STM32U5G9J-DK2.
+# ESTE ARQUIVO NAO E O BUILD DO PROJETO.
 #
-# Makefile e nao projeto do CubeIDE de proposito: o Makefile e legivel, entra
-# no controle de versao como texto e roda em qualquer maquina com o
-# arm-none-eabi. O CubeIDE importa este diretorio depois, se alguem preferir.
+# Desde 02/09/2026 quem compila e o STM32CubeIDE (Project > Build Project).
+# O botao Build NAO chama este Makefile, e voce nao precisa dele para nada.
+#
+# Ele ficou como CONFERENCIA INDEPENDENTE: e comparando o binario dos dois
+# caminhos que se sabe que a migracao para a build gerenciada nao mudou o que
+# roda. Ate 01/09 ele ERA o build, e o cabecalho aqui dizia isso -- ficou para
+# tras ate a revisao de 02/09.
+#
+# Se voce e o cliente e abriu este arquivo por curiosidade: pode fechar. Para
+# compilar, importe a pasta no CubeIDE e aperte Build. Ver
+# Docs/COMPILAR-NO-CUBEIDE.txt.
 #
 #   make            compila e linka -> build/HM_BL.elf, .bin, .hex
 #   make size       quanto ocupou de flash e de RAM
 #   make flash      grava pelo STLINK-V3EC embarcado
 #   make clean
 #
-# A camada de aplicacao NAO e copiada: vem de ../Core/Application, a mesma que
-# o simulador compila. Duas copias divergiriam na primeira correcao.
+# A camada de aplicacao NAO e copiada: vem de ../Aplicacao, a mesma que o
+# simulador compila. Duas copias divergiriam na primeira correcao.
 
 TARGET  = HM_BL
 BUILD   = build

@@ -62,7 +62,7 @@ quando usar cada um:
 Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
 
   1. File > Import > General > Existing Projects into Workspace
-     e aponte para a pasta  projeto/HM_BL
+     e aponte para a pasta  HM_BL  de dentro do zip
      (nao marque "Copy projects into workspace")
 
   2. Run > Run Configurations...
@@ -98,7 +98,8 @@ Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
 3. QUAL ARQUIVO USAR
 ----------------------------------------------------------------
 
-De cada binario ha TRES arquivos com o mesmo nome:
+De cada binario ha o .hex e o .bin (e, do binario 1, tambem
+o .elf) com o mesmo nome:
 
     .hex   USE ESTE. Ja sabe onde se gravar.
     .elf   serve igual, e e o que a janela do CubeIDE pede

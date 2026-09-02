@@ -129,6 +129,13 @@ está embarcado na placa; não é preciso sonda.
 O projeto tem **uma** configuração, `Debug` — o aparelho completo com a GPU
 NeoChrom. Importe, Ctrl+B, Run.
 
+> ⚠️ **Ao importar, NÃO marque "Copy projects into workspace".** É o erro
+> número um, e o sintoma não denuncia a causa: o build para com **três** erros
+> dizendo `fatal error: lvgl.h: No such file or directory`. Não falta o LVGL —
+> faltou a pasta `Aplicacao`, que precisa continuar irmã da `HM_BL`. Se
+> acontecer, delete o projeto do workspace **sem** marcar *Delete project
+> contents on disk* e importe de novo.
+
 > ✅ **A GPU RODOU em silício.** Provada na placa em **29/08/2026**, e reconfirmada com números em 01/09: a placa foi lida por SWD com a
 > variante **com** NeoChrom gravada: `g_bootStep = 8` (arranque completo),
 > `g_falta = 0` (nenhum *HardFault*), **`g_gpu2dErro = 0`** — o NeoChrom não

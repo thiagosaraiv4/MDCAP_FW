@@ -2,7 +2,7 @@
  * @file sensors.h
  * @brief Entrada de dados dos sensores, atras de um backend trocavel (FW06).
  *
- * Ate aqui o gerador do simulador escrevia direto em mdcap.sensorData, e o
+ * Ate aqui o gerador do simulador escrevia direto em hmbl.sensorData, e o
  * driver do MAG4 teria de fazer o mesmo — dois escritores no mesmo destino,
  * sem ninguem responsavel por vigiar o enlace. Ja custou caro uma vez: o
  * monitor.c antigo tinha o proprio gerador e disputava esse campo com o do
@@ -10,7 +10,7 @@
  * mudado.
  *
  * Aqui a aplicacao passa a ter um dono unico da leitura. O backend so entrega
- * quadros; quem escreve em mdcap.sensorData, conta quadro perdido e decide que
+ * quadros; quem escreve em hmbl.sensorData, conta quadro perdido e decide que
  * o enlace caiu e esta camada.
  *
  * O MAG4 faz a leitura da parte de gases e conversa por RS-232. O backend do
@@ -77,7 +77,7 @@ typedef struct {
 void sensorsSetBackend(const sensorBackend_t * be);
 void sensorsInit(void);
 
-/** Puxa o que houver, atualiza mdcap.sensorData e vigia o enlace.
+/** Puxa o que houver, atualiza hmbl.sensorData e vigia o enlace.
  *  @param dtMs tempo desde a chamada anterior. */
 void sensorsTick(uint32_t dtMs);
 

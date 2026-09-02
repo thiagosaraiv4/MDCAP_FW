@@ -92,10 +92,10 @@ static void fillFromModel(alarmRecord_t * r)
         if(!calAlarmsEditableAt(i, &v, &lo, &hi)) continue;
 
         r->e[i].var   = (uint8_t)v;
-        r->e[i].min   = mdcap.settings.Alarms[v].min;
-        r->e[i].max   = mdcap.settings.Alarms[v].max;
-        r->e[i].flags = (uint8_t)((mdcap.settings.Alarms[v].minEnable ? FLAG_MIN : 0u) |
-                                  (mdcap.settings.Alarms[v].maxEnable ? FLAG_MAX : 0u));
+        r->e[i].min   = hmbl.settings.Alarms[v].min;
+        r->e[i].max   = hmbl.settings.Alarms[v].max;
+        r->e[i].flags = (uint8_t)((hmbl.settings.Alarms[v].minEnable ? FLAG_MIN : 0u) |
+                                  (hmbl.settings.Alarms[v].maxEnable ? FLAG_MAX : 0u));
     }
 
     r->crc = recordCrc(r);
@@ -172,10 +172,10 @@ alarmStoreResult_t alarmStoreLoad(void)
 
     for(uint32_t i = 0; i < r.count; i++) {
         sensor_t v = (sensor_t)r.e[i].var;
-        mdcap.settings.Alarms[v].min       = r.e[i].min;
-        mdcap.settings.Alarms[v].max       = r.e[i].max;
-        mdcap.settings.Alarms[v].minEnable = (r.e[i].flags & FLAG_MIN) != 0u;
-        mdcap.settings.Alarms[v].maxEnable = (r.e[i].flags & FLAG_MAX) != 0u;
+        hmbl.settings.Alarms[v].min       = r.e[i].min;
+        hmbl.settings.Alarms[v].max       = r.e[i].max;
+        hmbl.settings.Alarms[v].minEnable = (r.e[i].flags & FLAG_MIN) != 0u;
+        hmbl.settings.Alarms[v].maxEnable = (r.e[i].flags & FLAG_MAX) != 0u;
     }
 
     lastSaved  = r;

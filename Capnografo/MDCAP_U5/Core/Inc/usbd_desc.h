@@ -7,6 +7,6 @@
 
 #include "usbd_def.h"
 
-extern USBD_DescriptorsTypeDef MDCAP_Desc;
+extern USBD_DescriptorsTypeDef HM_BL_Desc;
 
 #endif /* USBD_DESC_H_ */

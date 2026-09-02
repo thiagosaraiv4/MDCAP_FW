@@ -67,10 +67,10 @@ private:
     /** Escreve fps/CPU/render na barra de titulo, uma vez por segundo. */
     void updateTitleStats();
 
-    /** Percorre as telas salvando PNGs; ativo so com MDCAP_SHOTS definido. */
+    /** Percorre as telas salvando PNGs; ativo so com HM_BL_SHOTS definido. */
     void captureStep();
 
-    /** Registra cada novo maximo de render; ativo so com MDCAP_PERF definido. */
+    /** Registra cada novo maximo de render; ativo so com HM_BL_PERF definido. */
     void perfReportMax();
 
     QElapsedTimer m_titleTimer;

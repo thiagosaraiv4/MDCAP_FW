@@ -19,12 +19,12 @@
  * "Iniciar gravacao" e o teclado — sairia por baixo, inalcancavel. Cai para o
  * maior fator que cabe, com folga para a barra de titulo.
  *
- * MDCAP_SCALE sobrescreve, para quem quiser 1x no desenvolvimento ou 3x numa
+ * HM_BL_SCALE sobrescreve, para quem quiser 1x no desenvolvimento ou 3x numa
  * tela 4K.
  */
 static double displayScaleFor(const QWidget * w)
 {
-    QByteArray env = qgetenv("MDCAP_SCALE");
+    QByteArray env = qgetenv("HM_BL_SCALE");
     if(!env.isEmpty()) {
         bool ok = false;
         double v = env.toDouble(&ok);

@@ -27,7 +27,7 @@
  * O tamanho do binario 0 e o que prova o isolamento dele, e esta escrito na
  * pagina de gravacao. Deixar crescer por causa de andaime tiraria o valor da
  * unica medida que aquele binario oferece. */
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
 
 #include "usbd_core.h"
 
@@ -303,4 +303,4 @@ uint32_t USBD_LL_GetRxDataSize(USBD_HandleTypeDef * pdev, uint8_t ep_addr)
     return HAL_PCD_EP_GetRxCount(pdev->pData, ep_addr);
 }
 
-#endif /* MDCAP_BOARD_DK2 */
+#endif /* HM_BL_BOARD_DK2 */

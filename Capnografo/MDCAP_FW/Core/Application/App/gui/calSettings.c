@@ -106,7 +106,7 @@ static void sampleEvent(lv_event_t * e)
     LV_UNUSED(e);
     uint32_t i = lv_dropdown_get_selected(dd_sample);
     if(i < sizeof(sampleOpts) / sizeof(sampleOpts[0]))
-        mdcap.settings.general.sampleIntervalS = sampleOpts[i];
+        hmbl.settings.general.sampleIntervalS = sampleOpts[i];
 }
 
 static void averageEvent(lv_event_t * e)
@@ -114,14 +114,14 @@ static void averageEvent(lv_event_t * e)
     LV_UNUSED(e);
     uint32_t i = lv_dropdown_get_selected(dd_average);
     if(i < sizeof(averageOpts) / sizeof(averageOpts[0]))
-        mdcap.settings.general.averageIntervalMin = averageOpts[i];
+        hmbl.settings.general.averageIntervalMin = averageOpts[i];
 }
 
 static void brightEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     int32_t v = lv_slider_get_value(sl_bright);
-    mdcap.settings.general.backLigth = (uint8_t)v;
+    hmbl.settings.general.backLigth = (uint8_t)v;
     lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), (int)v);
 }
 
@@ -129,7 +129,7 @@ static void volumeEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     int32_t v = lv_slider_get_value(sl_volume);
-    mdcap.settings.general.volume = (uint8_t)v;
+    hmbl.settings.general.volume = (uint8_t)v;
     lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME), (int)v);
 }
 
@@ -372,9 +372,9 @@ void calSettingsTranslateWidgets(void)
     lv_label_set_text(lb_back,      TXT(STR_BACK));
 
     lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS),
-                          mdcap.settings.general.backLigth);
+                          hmbl.settings.general.backLigth);
     lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME),
-                          mdcap.settings.general.volume);
+                          hmbl.settings.general.volume);
 }
 
 void loadCalSettingsScreen(void)
@@ -383,17 +383,17 @@ void loadCalSettingsScreen(void)
      * mostrando "10 s" enquanto a configuracao e 30, o operador acredita numa
      * coisa e o exame faz outra. */
     for(uint32_t i = 0; i < sizeof(sampleOpts) / sizeof(sampleOpts[0]); i++)
-        if(mdcap.settings.general.sampleIntervalS == sampleOpts[i])
+        if(hmbl.settings.general.sampleIntervalS == sampleOpts[i])
             lv_dropdown_set_selected(dd_sample, i);
 
     for(uint32_t i = 0; i < sizeof(averageOpts) / sizeof(averageOpts[0]); i++)
-        if(mdcap.settings.general.averageIntervalMin == averageOpts[i])
+        if(hmbl.settings.general.averageIntervalMin == averageOpts[i])
             lv_dropdown_set_selected(dd_average, i);
 
-    lv_slider_set_value(sl_bright, mdcap.settings.general.backLigth, LV_ANIM_OFF);
-    lv_slider_set_value(sl_volume, mdcap.settings.general.volume, LV_ANIM_OFF);
-    lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), mdcap.settings.general.backLigth);
-    lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME), mdcap.settings.general.volume);
+    lv_slider_set_value(sl_bright, hmbl.settings.general.backLigth, LV_ANIM_OFF);
+    lv_slider_set_value(sl_volume, hmbl.settings.general.volume, LV_ANIM_OFF);
+    lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), hmbl.settings.general.backLigth);
+    lv_label_set_text_fmt(lb_volume, "%s  %d%%", TXT(STR_VOLUME), hmbl.settings.general.volume);
 
     guiEnter(loadCalSettingsScreen);
     guiShowPage(wd_calSettingsPage);

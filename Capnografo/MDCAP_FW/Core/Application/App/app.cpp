@@ -21,7 +21,7 @@
 #include <Devices.hpp>
 #include <Drivers.hpp>
 
-system_t mdcap;
+system_t hmbl;
 lv_obj_t * StatusBar;
 lv_obj_t * lb_patient_data;
 lv_obj_t * ic_dateTime;
@@ -34,8 +34,8 @@ lv_style_t TitleStyle;
 lv_style_t buttonStyle;
 lv_timer_t *appTimer;
 
-SensorSpo2 Spo2Sensor(&huart4, &mdcap.sensorData.Spo2Wave, &mdcap.sensorData.Spo2,  &mdcap.sensorData.PR);
-SensorEtCO2 EtCO2Sensor(&huart7, &mdcap.sensorData.EtCo2Wave, &mdcap.sensorData.EtCo2,  &mdcap.sensorData.FR);
+SensorSpo2 Spo2Sensor(&huart4, &hmbl.sensorData.Spo2Wave, &hmbl.sensorData.Spo2,  &hmbl.sensorData.PR);
+SensorEtCO2 EtCO2Sensor(&huart7, &hmbl.sensorData.EtCo2Wave, &hmbl.sensorData.EtCo2,  &hmbl.sensorData.FR);
 Rtc rtc(&hrtc);
 
 static void appTask(lv_timer_t * timer);
@@ -122,7 +122,7 @@ void appTask(lv_timer_t * timer)
     static_assert(sizeof(dateFormat) / sizeof(dateFormat[0]) == __NUM_DATA_F__,
                   "a tabela de formatos e o enum dateFormat_t divergiram");
 
-    //mdcap.time++;
+    //hmbl.time++;
 
     localTime = rtc.get_time();
 
@@ -140,7 +140,7 @@ void appTask(lv_timer_t * timer)
     if(plen < 0 || (size_t)plen >= sizeof(timeStr)) plen = 0;
 
     size_t dlen = strftime(&timeStr[plen], sizeof(timeStr) - (size_t)plen,
-                           dateFormat[mdcap.settings.general.dateFormat], &localTime);
+                           dateFormat[hmbl.settings.general.dateFormat], &localTime);
     appFormatClock(&localTime, &timeStr[(size_t)plen + dlen],
                    sizeof(timeStr) - (size_t)plen - dlen, true);
     lv_label_set_text(ic_dateTime, timeStr);
@@ -151,7 +151,7 @@ void appTask(lv_timer_t * timer)
      * cabecalho some quando se abre ajustes ou a lista de exames, e e
      * exatamente ai que o operador precisa lembrar que ha exame correndo. */
     {
-        const char * who = mdcap.patient.name[0] ? mdcap.patient.name
+        const char * who = hmbl.patient.name[0] ? hmbl.patient.name
                                                  : TXT(STR_NO_PATIENT);
         const bool gravando  = (examFlowState() == EXAM_RECORDING);
 
@@ -200,7 +200,7 @@ void appTask(lv_timer_t * timer)
      * Entao: sem medidor, "--%" e o icone escondido. Nao ha icone de "sem
      * bateria" na fonte, e esconder diz a verdade melhor do que qualquer um
      * dos cinco que existem. */
-    if(!mdcap.batt.valido)
+    if(!hmbl.batt.valido)
     {
         lv_label_set_text(lb_battPct, "--%");
         lv_obj_add_flag(ic_battery, LV_OBJ_FLAG_HIDDEN);
@@ -217,15 +217,15 @@ void appTask(lv_timer_t * timer)
          * quando NAO estava carregando, entao durante a carga o numero
          * congelava no ultimo valor -- ou no "--%" do arranque, que foi o que
          * apareceu na primeira gravacao. */
-        lv_label_set_text_fmt(lb_battPct, "%u%%", (unsigned)mdcap.batt.soc);
+        lv_label_set_text_fmt(lb_battPct, "%u%%", (unsigned)hmbl.batt.soc);
 
-        if(mdcap.batt.current > 0)
+        if(hmbl.batt.current > 0)
             lv_label_set_text(ic_battery, ICON_BAT_CHARGE);
-        else if(mdcap.batt.soc >= 80)
+        else if(hmbl.batt.soc >= 80)
             lv_label_set_text(ic_battery, ICON_BAT4);
-        else if(mdcap.batt.soc < 20)
+        else if(hmbl.batt.soc < 20)
             lv_label_set_text(ic_battery, ICON_BAT1);
-        else if(mdcap.batt.soc < 50)
+        else if(hmbl.batt.soc < 50)
             lv_label_set_text(ic_battery, ICON_BAT2);
         else
             lv_label_set_text(ic_battery, ICON_BAT3);
@@ -345,14 +345,14 @@ void appInit()
 
 void silent()
 {
-	if(mdcap.monitor.silent == true)
+	if(hmbl.monitor.silent == true)
 	{
-		mdcap.monitor.silent = false;
+		hmbl.monitor.silent = false;
 		lv_label_set_text(ic_silent, ICON_BELL);
 	}
 	else
 	{
-		mdcap.monitor.silent = true;
+		hmbl.monitor.silent = true;
 		lv_label_set_text(ic_silent, ICON_BELL_OFF_EMPTY);
 	}
 }
@@ -435,7 +435,7 @@ void appFormatClock(const struct tm * t, char * out, uint32_t n, bool withSecond
 
     int h = t->tm_hour;
 
-    if(mdcap.settings.general.hourFormat == HH_24) {
+    if(hmbl.settings.general.hourFormat == HH_24) {
         if(withSeconds) snprintf(out, n, "%02d:%02d:%02d", h, t->tm_min, t->tm_sec);
         else            snprintf(out, n, "%02d:%02d", h, t->tm_min);
         return;
@@ -478,7 +478,7 @@ extern "C"
  */
 void main_app(void)
 {
-	mdcap.powerOn = true;
+	hmbl.powerOn = true;
 
 #ifndef QT_SIM
 	// Energiza a linha de alimentação do display e periféricos (PRH_EN e LTDC_EN)
@@ -519,7 +519,7 @@ void beep(bool en)
 #if defined(QT_SIM)
     (void)en;   /* nao ha periferico no simulador */
 
-#elif defined(MDCAP_BOARD_DK2)
+#elif defined(HM_BL_BOARD_DK2)
     /* NO KIT DE DESENVOLVIMENTO, O TIM3 E O RETROILUMINADOR DO LCD.
      *
      * ⚠ CORRECAO DE 27/08/2026, e a honestidade importa aqui: eu escrevi que
@@ -563,7 +563,7 @@ void beep(bool en)
      * ⚠ ESTE GUARDA E POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto
      * tambem sera STM32U5, e la o TIM3 E o buzzer -- guardar por STM32U5G9xx
      * calaria o alarme do produto. Quem criar o projeto da placa definitiva NAO
-     * deve definir MDCAP_BOARD_DK2. */
+     * deve definir HM_BL_BOARD_DK2. */
     (void)en;
 
 #else

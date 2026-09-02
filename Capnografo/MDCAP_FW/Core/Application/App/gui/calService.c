@@ -167,8 +167,8 @@ static void testTick(lv_timer_t * t)
 
     on = !on;
     if(on) {
-        audioPulseOn(880, mdcap.settings.general.volume < 10
-                          ? 10 : mdcap.settings.general.volume);
+        audioPulseOn(880, hmbl.settings.general.volume < 10
+                          ? 10 : hmbl.settings.general.volume);
     }
     else {
         audioPulseOff();
@@ -340,7 +340,7 @@ void calServiceInit(void)
     lv_obj_t * pId = panel(COL_R, 52, 168, &lb_pId);
     lv_obj_t * v;
     v = row(pId, 34, &lb_rFw);
-    lv_label_set_text(v, MDCAP_FW_VERSION);
+    lv_label_set_text(v, HM_BL_VERSION);
     /* Rotulo local e nao estatico como os vizinhos: "LVGL" e nome de produto,
      * nao traduz, entao nao precisa sobreviver a troca de idioma — mesma
      * convencao dos fatores tecnicos ("O2 Gain") em calibration.c. */

@@ -6,7 +6,7 @@
  *
  * A placa do produto nao tem a porta CN2. Nela o MAG entra por serial de
  * verdade, e nada deste diretorio existe. Todo o conjunto e guardado por
- * MDCAP_BOARD_DK2 pelo mesmo motivo que o buzzer do TIM3: guardar por
+ * HM_BL_BOARD_DK2 pelo mesmo motivo que o buzzer do TIM3: guardar por
  * microcontrolador estaria errado, porque a placa definitiva tambem sera U5.
  *
  * De onde veio: a ST nao empacota a pilha classica para o U5 -- so a USBX, que

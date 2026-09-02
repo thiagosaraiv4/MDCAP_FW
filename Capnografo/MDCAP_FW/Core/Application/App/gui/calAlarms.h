@@ -21,7 +21,7 @@ void calAlarmsTranslateWidgets(void);
 void loadCalAlarmsScreen(void);
 
 /**
- * Carrega os valores de partida sugeridos em mdcap.settings.Alarms[] e
+ * Carrega os valores de partida sugeridos em hmbl.settings.Alarms[] e
  * habilita os limites.
  *
  * **Nao sao limiares clinicos validados.** Saem das faixas de plausibilidade

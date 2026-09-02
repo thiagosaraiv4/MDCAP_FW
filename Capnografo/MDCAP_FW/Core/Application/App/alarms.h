@@ -6,13 +6,13 @@
  * pausa de audio com retorno automatico e a proibicao de desligar alarme por
  * configuracao sao requisitos da norma; os numeros que disparam cada condicao
  * saem da planilha de ERU e entram como configuracao em
- * mdcap.settings.Alarms[]. Por isso este modulo foi escrito antes da planilha
+ * hmbl.settings.Alarms[]. Por isso este modulo foi escrito antes da planilha
  * existir — esperar por ela custaria semanas sem necessidade.
  *
  * Duas familias de alarme, com origem diferente:
  *
  *  - FISIOLOGICO: o valor medido saiu da faixa configurada para o paciente.
- *    Avaliado aqui, comparando mdcap.sensorData com mdcap.settings.Alarms —
+ *    Avaliado aqui, comparando hmbl.sensorData com hmbl.settings.Alarms —
  *    e SO enquanto o aparelho esta medindo alguem. Fora do exame os numeros
  *    nao vieram de paciente nenhum, e julga-los produzia alarme permanente em
  *    repouso; ver measuringPatient() em alarms.c.
@@ -87,7 +87,7 @@ typedef struct {
 /** @param n recebe quantas entradas ha. */
 const alarmSuggestion_t * alarmsSuggestions(uint32_t * n);
 
-/** Escreve os sugeridos em mdcap.settings.Alarms[].
+/** Escreve os sugeridos em hmbl.settings.Alarms[].
  *  @param enable liga os limites; false so preenche os valores. */
 void alarmsApplySuggestions(bool enable);
 

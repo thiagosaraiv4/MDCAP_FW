@@ -59,7 +59,7 @@ uint32_t patientArchiveScan(const char * filtro);
 uint32_t patientArchiveCount(void);
 const patientEntry_t * patientArchiveAt(uint32_t i);
 
-/** Copia o paciente `i` para mdcap.patient. @return false se o indice nao
+/** Copia o paciente `i` para hmbl.patient. @return false se o indice nao
  *  existe — a tela nao pode carregar paciente nenhum e seguir como se tivesse. */
 bool patientArchiveSelect(uint32_t i);
 

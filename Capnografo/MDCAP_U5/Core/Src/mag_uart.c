@@ -64,7 +64,7 @@
 
 /* Mesma condicao da cola do USB, e pelo mesmo motivo: o binario de DIAGNOSTICO
  * existe para ser o MENOR firmware que ainda acende a tela. Ver usbd_cdc_if.c. */
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
 
 #include "mag_uart.h"
 #include "usbd_cdc_if.h"
@@ -78,8 +78,8 @@
  * Antes daqui isto era chute (9600). Nao e mais: fecha o item 6.2 de
  * ESPEC_INTERFACE_MAG4.md, que estava em branco desde que foi enviado.
  */
-#ifndef MDCAP_MAG_BAUD
-#define MDCAP_MAG_BAUD 115200u
+#ifndef HM_BL_MAG_BAUD
+#define HM_BL_MAG_BAUD 115200u
 #endif
 
 static UART_HandleTypeDef s_uart;
@@ -249,7 +249,7 @@ void magUartInit(void)
     HAL_GPIO_Init(GPIOC, &gpio);
 
     s_uart.Instance          = UART4;
-    s_uart.Init.BaudRate     = MDCAP_MAG_BAUD;
+    s_uart.Init.BaudRate     = HM_BL_MAG_BAUD;
     s_uart.Init.WordLength   = UART_WORDLENGTH_8B;
     s_uart.Init.StopBits     = UART_STOPBITS_1;
     s_uart.Init.Parity       = UART_PARITY_NONE;
@@ -283,4 +283,4 @@ void magUartInit(void)
     magSetTransport(magPelaSerial);
 }
 
-#endif /* MDCAP_BOARD_DK2 && !MDCAP_DIAG_LCD */
+#endif /* HM_BL_BOARD_DK2 && !HM_BL_DIAG_LCD */

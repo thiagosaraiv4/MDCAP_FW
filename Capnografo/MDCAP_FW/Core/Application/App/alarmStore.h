@@ -8,7 +8,7 @@
  * ESCOPO: as seis variaveis que a tela de limites edita — FiO2, VO2, VCO2,
  * REE, RQ e FR — com os dois limiares e os dois interruptores de cada uma.
  *
- * As outras cinco entradas de mdcap.settings.Alarms[] ficam de fora de
+ * As outras cinco entradas de hmbl.settings.Alarms[] ficam de fora de
  * proposito: sao sobra do capnografo (EtCO2, SpO2, PR, FeO2, FeCO2), ninguem
  * as edita, e o motor de alarmes nao vigia nenhuma delas. Persistir valor que
  * nao muda seria gravar o padrao de fabrica todo boot e dar a impressao, a
@@ -85,7 +85,7 @@ typedef enum
 void alarmStoreInstall(const alarmBackend_t * backend);
 
 /**
- * Le o bloco gravado e aplica em mdcap.settings.Alarms[].
+ * Le o bloco gravado e aplica em hmbl.settings.Alarms[].
  *
  * Chamar DEPOIS de resetSettings(), que ja poe os valores de partida. Em
  * qualquer desfecho que nao seja ALARM_STORE_OK o modelo fica como

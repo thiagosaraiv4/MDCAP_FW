@@ -278,7 +278,7 @@ void examStoreSetBackend(const examBackend_t * backend);
 
 bool examStoreInit(void);
 
-/** Inicia um exame novo com os dados do paciente atuais de mdcap. */
+/** Inicia um exame novo com os dados do paciente atuais de hmbl. */
 bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs);
 
 /** Acrescenta uma amostra ao exame em curso. */

@@ -17,7 +17,7 @@
 /** Intervalo usado quando o ajuste esta zerado ou fora de faixa.
  *
  *  Nao e mais O intervalo: desde 14/08/2026 quem manda e
- *  mdcap.settings.general.sampleIntervalS (10/30/60 s). Isto e so o piso de
+ *  hmbl.settings.general.sampleIntervalS (10/30/60 s). Isto e so o piso de
  *  seguranca — gravar a cada 0 ms travaria o laco, e um exame sem intervalo
  *  declarado seria ilegivel. */
 #define SAMPLE_INTERVAL_FALLBACK_MS 10000u
@@ -78,7 +78,7 @@ uint32_t examFlowSampleIntervalMs(void)
      * a resolucao que acabou de escolher, antes de comecar. */
     if(state == EXAM_RECORDING) return intervalMs;
 
-    uint32_t s = (uint32_t)mdcap.settings.general.sampleIntervalS * 1000u;
+    uint32_t s = (uint32_t)hmbl.settings.general.sampleIntervalS * 1000u;
     return s ? s : SAMPLE_INTERVAL_FALLBACK_MS;
 }
 
@@ -160,7 +160,7 @@ bool examFlowStartRecording(void)
      * que a declarada, e o exame passaria a mentir sobre si mesmo. Por isto
      * mexer no dropdown durante a gravacao nao altera o exame em andamento —
      * vale para o proximo. */
-    intervalMs = (uint32_t)mdcap.settings.general.sampleIntervalS * 1000u;
+    intervalMs = (uint32_t)hmbl.settings.general.sampleIntervalS * 1000u;
     if(intervalMs == 0u) intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
 
     if(!examStoreBegin(appNowEpoch(), intervalMs)) {
@@ -295,7 +295,7 @@ uint16_t examFlowWhyInvalid(void)
      *    calorimetria indireta perde confiabilidade. O aparelho ja desenha esta
      *    linha no grafico de FiO2 desde sempre — o que faltava era o arquivo
      *    concordar com ela. */
-    if(mdcap.sensorData.FiO2 > (float)FIO2_RELIABLE_MAX_PCT)
+    if(hmbl.sensorData.FiO2 > (float)FIO2_RELIABLE_MAX_PCT)
         why |= EXAM_WHY_FIO2_HIGH;
 
     /* 4. Calibracao vencida: a medida existe, a validade dela e que nao. */
@@ -305,7 +305,7 @@ uint16_t examFlowWhyInvalid(void)
      *    transporte aparecem nos gases: o ar para de passar. O limiar nao e
      *    clinico — e a fronteira do "nao esta ventilando", muito abaixo dos
      *    5 a 10 L/min de um adulto. */
-    if(mdcap.sensorData.VE < VE_DISCONNECT_LPM) why |= EXAM_WHY_NO_FLOW;
+    if(hmbl.sensorData.VE < VE_DISCONNECT_LPM) why |= EXAM_WHY_NO_FLOW;
 
     return why;
 }
@@ -322,16 +322,16 @@ void examFlowTick(uint32_t dtMs)
 
     examSample_t s;
     s.t_s      = elapsedMs / 1000u;
-    s.REE      = mdcap.sensorData.REE;
-    s.RQ       = mdcap.sensorData.RQ;
-    s.VO2      = mdcap.sensorData.VO2;
-    s.VCO2     = mdcap.sensorData.VCO2;
-    s.FiO2     = mdcap.sensorData.FiO2;
-    s.FeO2     = mdcap.sensorData.FeO2;
-    s.FeCO2    = mdcap.sensorData.FeCO2;
-    s.VE       = mdcap.sensorData.VE;
-    s.VT       = mdcap.sensorData.VT;
-    s.FR       = mdcap.sensorData.FR;
+    s.REE      = hmbl.sensorData.REE;
+    s.RQ       = hmbl.sensorData.RQ;
+    s.VO2      = hmbl.sensorData.VO2;
+    s.VCO2     = hmbl.sensorData.VCO2;
+    s.FiO2     = hmbl.sensorData.FiO2;
+    s.FeO2     = hmbl.sensorData.FeO2;
+    s.FeCO2    = hmbl.sensorData.FeCO2;
+    s.VE       = hmbl.sensorData.VE;
+    s.VT       = hmbl.sensorData.VT;
+    s.FR       = hmbl.sensorData.FR;
     s.invalidWhy = examFlowWhyInvalid();
 
     s.flags = 0;

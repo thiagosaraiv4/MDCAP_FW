@@ -105,16 +105,16 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     curHeader.startEpoch       = startEpoch;
     curHeader.sampleIntervalMs = sampleIntervalMs;
     curHeader.sampleCount      = 0;
-    curHeader.gender           = (uint8_t)mdcap.patient.gender;
-    curHeader.testMode         = (uint8_t)mdcap.monitor.testMode;
-    curHeader.examType         = (uint16_t)mdcap.monitor.examType;
-    curHeader.weightKg         = mdcap.patient.weightKg;
-    curHeader.heightCm         = mdcap.patient.heightCm;
+    curHeader.gender           = (uint8_t)hmbl.patient.gender;
+    curHeader.testMode         = (uint8_t)hmbl.monitor.testMode;
+    curHeader.examType         = (uint16_t)hmbl.monitor.examType;
+    curHeader.weightKg         = hmbl.patient.weightKg;
+    curHeader.heightCm         = hmbl.patient.heightCm;
 
     /* strncpy sem terminador garantido e uma armadilha classica; os campos sao
      * zerados acima e copiamos no maximo len-1. */
-    strncpy(curHeader.patientName, mdcap.patient.name, EXAM_NAME_LEN - 1);
-    strncpy(curHeader.patientDob,  mdcap.patient.dateOfBirth, EXAM_DOB_LEN - 1);
+    strncpy(curHeader.patientName, hmbl.patient.name, EXAM_NAME_LEN - 1);
+    strncpy(curHeader.patientDob,  hmbl.patient.dateOfBirth, EXAM_DOB_LEN - 1);
 
     curHeader.crc = headerCrc(&curHeader);
 

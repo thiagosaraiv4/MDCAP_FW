@@ -84,7 +84,7 @@ extern "C" {
 #define __WEAK __attribute__((weak))
 #endif
 
-#define IDIOM mdcap.settings.general.idiom
+#define IDIOM hmbl.settings.general.idiom
 
 /**
  * @brief Enumeration for sensor types.
@@ -422,7 +422,7 @@ extern lv_obj_t * lb_patient_data;
 /**
  * @brief System structure representing the application state.
  */
-extern system_t mdcap;
+extern system_t hmbl;
 
 
 extern const lv_font_t ubuntu_60;
@@ -463,7 +463,7 @@ void appInit();
  * Grava data e hora no RTC.
  *
  * Era `void updateDateTime()` com corpo vazio: a tela de ajustes montava um
- * struct tm, escrevia em mdcap.time — que ninguem le — e chamava esta funcao,
+ * struct tm, escrevia em hmbl.time — que ninguem le — e chamava esta funcao,
  * que nao fazia nada. Ajustar o relogio pela interface nao tinha efeito
  * NENHUM, e a barra de status continuava mostrando a hora do RTC.
  *
@@ -558,11 +558,11 @@ void powerOff();
 
 /* Versao do firmware, num lugar so. A tela inicial e a de servico liam "v1.0"
  * escrito na mao em cada uma. */
-#define MDCAP_FW_VERSION "1.0.0"
+#define HM_BL_VERSION "1.0.0"
 
 void beep(bool en);
 
-/** Carrega os valores de fabrica em mdcap. Chamada uma vez pelo splash, antes
+/** Carrega os valores de fabrica em hmbl. Chamada uma vez pelo splash, antes
  *  de qualquer tela existir. Definida em appDefaults.c. */
 void resetSettings(void);
 

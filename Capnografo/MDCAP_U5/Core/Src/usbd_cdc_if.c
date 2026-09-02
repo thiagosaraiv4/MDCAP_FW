@@ -26,7 +26,7 @@
  * O tamanho do binario 0 e o que prova o isolamento dele, e esta escrito na
  * pagina de gravacao. Deixar crescer por causa de andaime tiraria o valor da
  * unica medida que aquele binario oferece. */
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
 
 #include "usbd_cdc_if.h"
 #include "usbd_desc.h"
@@ -116,7 +116,7 @@ static int8_t cdcTxComplete(uint8_t * buf, uint32_t * len, uint8_t epnum)
     return USBD_OK;
 }
 
-USBD_CDC_ItfTypeDef MDCAP_CDC_fops = {
+USBD_CDC_ItfTypeDef HM_BL_CDC_fops = {
     cdcInit, cdcDeInit, cdcControl, cdcReceive, cdcTxComplete
 };
 
@@ -130,12 +130,12 @@ void usbCdcInit(void)
      * continuar medindo e desenhando. Chamar Error_Handler aqui apagaria a
      * tela por causa de uma porta de bancada -- exatamente o erro que o RTC
      * cometia ate 28/08. */
-    if(USBD_Init(&s_usbd, &MDCAP_Desc, DEVICE_FS) != USBD_OK)          return;
+    if(USBD_Init(&s_usbd, &HM_BL_Desc, DEVICE_FS) != USBD_OK)          return;
     if(USBD_RegisterClass(&s_usbd, &USBD_CDC) != USBD_OK)              return;
-    if(USBD_CDC_RegisterInterface(&s_usbd, &MDCAP_CDC_fops) != USBD_OK) return;
+    if(USBD_CDC_RegisterInterface(&s_usbd, &HM_BL_CDC_fops) != USBD_OK) return;
     if(USBD_Start(&s_usbd) != USBD_OK)                                 return;
 
     magSetTransport(usbCdcEnvia);
 }
 
-#endif /* MDCAP_BOARD_DK2 */
+#endif /* HM_BL_BOARD_DK2 */

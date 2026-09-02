@@ -338,7 +338,7 @@ static lv_obj_t * makeField(lv_obj_t * parent, lv_coord_t x, lv_coord_t y,
  *  Marcar so com borda nao sobrevive a leitura a um metro de distancia. */
 static void refreshModeButtons(void)
 {
-    bool vent = (mdcap.monitor.testMode == MODE_VENTILATOR);
+    bool vent = (hmbl.monitor.testMode == MODE_VENTILATOR);
 
     lv_obj_set_style_bg_color(bt_modeVent,  vent ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_border_width(bt_modeVent, vent ? 0 : 1, 0);
@@ -362,7 +362,7 @@ static void modeEvent(lv_event_t * e)
 /** O par de botoes do tipo de exame, com o mesmo desenho do modo. */
 static void refreshTypeButtons(void)
 {
-    bool spot = (mdcap.monitor.examType == EXAM_SPOT);
+    bool spot = (hmbl.monitor.examType == EXAM_SPOT);
 
     lv_obj_set_style_bg_color(bt_typeSpot, spot ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_border_width(bt_typeSpot, spot ? 0 : 1, 0);
@@ -377,12 +377,12 @@ static void refreshTypeButtons(void)
 
 static void typeEvent(lv_event_t * e)
 {
-    mdcap.monitor.examType = (lv_event_get_target(e) == bt_typeSpot)
+    hmbl.monitor.examType = (lv_event_get_target(e) == bt_typeSpot)
                                  ? EXAM_SPOT : EXAM_CONTINUOUS;
     refreshTypeButtons();
 }
 
-/** Copia o formulario para mdcap.patient. Ate aqui os campos eram enfeite: o
+/** Copia o formulario para hmbl.patient. Ate aqui os campos eram enfeite: o
  *  operador digitava e nada era gravado. */
 /**
  * A data esta no formato dd/mm/aaaa e e plausivel?
@@ -417,18 +417,18 @@ static void commitPatientForm(void)
     const char * s;
 
     s = lv_textarea_get_text(ta_name);
-    strncpy(mdcap.patient.name, s, sizeof(mdcap.patient.name) - 1);
-    mdcap.patient.name[sizeof(mdcap.patient.name) - 1] = '\0';
+    strncpy(hmbl.patient.name, s, sizeof(hmbl.patient.name) - 1);
+    hmbl.patient.name[sizeof(hmbl.patient.name) - 1] = '\0';
 
     /* Data invalida vira campo vazio em vez de entrar torta, pela mesma razao
      * que peso fora de faixa vira zero logo abaixo. */
     s = lv_textarea_get_text(ta_dob);
     if(dobValid(s)) {
-        strncpy(mdcap.patient.dateOfBirth, s, sizeof(mdcap.patient.dateOfBirth) - 1);
-        mdcap.patient.dateOfBirth[sizeof(mdcap.patient.dateOfBirth) - 1] = '\0';
+        strncpy(hmbl.patient.dateOfBirth, s, sizeof(hmbl.patient.dateOfBirth) - 1);
+        hmbl.patient.dateOfBirth[sizeof(hmbl.patient.dateOfBirth) - 1] = '\0';
     }
     else {
-        mdcap.patient.dateOfBirth[0] = '\0';
+        hmbl.patient.dateOfBirth[0] = '\0';
     }
 
     /* Antropometria fora de faixa vira zero em vez de entrar torta: o predito
@@ -436,10 +436,10 @@ static void commitPatientForm(void)
      * absurdo com cara de numero medido. */
     uint32_t w = (uint32_t)atoi(lv_textarea_get_text(ta_weight));
     uint32_t h = (uint32_t)atoi(lv_textarea_get_text(ta_height));
-    mdcap.patient.weightKg = (w >= 1 && w <= 400) ? (uint16_t)w : 0;
-    mdcap.patient.heightCm = (h >= 30 && h <= 250) ? (uint16_t)h : 0;
+    hmbl.patient.weightKg = (w >= 1 && w <= 400) ? (uint16_t)w : 0;
+    hmbl.patient.heightCm = (h >= 30 && h <= 250) ? (uint16_t)h : 0;
 
-    mdcap.patient.gender = (patientGender_t)lv_dropdown_get_selected(dd_gender);
+    hmbl.patient.gender = (patientGender_t)lv_dropdown_get_selected(dd_gender);
 }
 
 /**
@@ -456,9 +456,9 @@ static bool flagMissing(void)
 {
     bool dobOk = dobValid(lv_textarea_get_text(ta_dob)) ||
                  lv_textarea_get_text(ta_dob)[0] == '\0';
-    bool wOk = mdcap.patient.weightKg > 0;
-    bool hOk = mdcap.patient.heightCm > 0;
-    bool sexOk = mdcap.patient.gender != UNKNOW;
+    bool wOk = hmbl.patient.weightKg > 0;
+    bool hOk = hmbl.patient.heightCm > 0;
+    bool sexOk = hmbl.patient.gender != UNKNOW;
 
     markField(ta_dob,    dobOk);
     markField(ta_weight, wOk);
@@ -758,18 +758,18 @@ static void fillFormFromModel(void)
 {
     char buf[16];
 
-    lv_textarea_set_text(ta_name, mdcap.patient.name);
-    lv_textarea_set_text(ta_dob,  mdcap.patient.dateOfBirth);
-    lv_dropdown_set_selected(dd_gender, (uint32_t)mdcap.patient.gender);
+    lv_textarea_set_text(ta_name, hmbl.patient.name);
+    lv_textarea_set_text(ta_dob,  hmbl.patient.dateOfBirth);
+    lv_dropdown_set_selected(dd_gender, (uint32_t)hmbl.patient.gender);
 
-    if(mdcap.patient.weightKg > 0) {
-        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)mdcap.patient.weightKg);
+    if(hmbl.patient.weightKg > 0) {
+        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)hmbl.patient.weightKg);
         lv_textarea_set_text(ta_weight, buf);
     }
     else lv_textarea_set_text(ta_weight, "");
 
-    if(mdcap.patient.heightCm > 0) {
-        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)mdcap.patient.heightCm);
+    if(hmbl.patient.heightCm > 0) {
+        lv_snprintf(buf, sizeof(buf), "%u", (unsigned)hmbl.patient.heightCm);
         lv_textarea_set_text(ta_height, buf);
     }
     else lv_textarea_set_text(ta_height, "");
@@ -1163,7 +1163,7 @@ void patientSetFieldsForTest(const char * name, const char * dob,
                              patientGender_t gender)
 {
     char buf[16];
-    /* Escreve no dropdown e nao em mdcap.patient: commitPatientForm rele o
+    /* Escreve no dropdown e nao em hmbl.patient: commitPatientForm rele o
      * widget, entao escrever no modelo seria sobrescrito no proximo toque. */
     lv_dropdown_set_selected(dd_gender, (uint32_t)gender);
     lv_textarea_set_text(ta_name, name);

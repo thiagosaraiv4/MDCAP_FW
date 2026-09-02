@@ -33,27 +33,27 @@ void BatteryStats()
 	 *
 	 * Sem esta guarda, os sete valores abaixo iam para a barra de estado como
 	 * se fossem medidas. */
-	mdcap.batt.volts = batteryGauge.voltage();
-	mdcap.batt.valido = (mdcap.batt.volts != 0);
+	hmbl.batt.volts = batteryGauge.voltage();
+	hmbl.batt.valido = (hmbl.batt.volts != 0);
 
-	if(!mdcap.batt.valido)
+	if(!hmbl.batt.valido)
 	{
-		mdcap.batt.soc = 0;
-		mdcap.batt.current = 0;
-		mdcap.batt.fullCapacity = 0;
-		mdcap.batt.capacity = 0;
-		mdcap.batt.power = 0;
-		mdcap.batt.health = 0;
+		hmbl.batt.soc = 0;
+		hmbl.batt.current = 0;
+		hmbl.batt.fullCapacity = 0;
+		hmbl.batt.capacity = 0;
+		hmbl.batt.power = 0;
+		hmbl.batt.health = 0;
 		return;
 	}
 
 	// Read battery stats from the BQ27441-G1A
-	mdcap.batt.soc = batteryGauge.soc();  // Read state-of-charge (%)
-	mdcap.batt.current = batteryGauge.current(AVG); // Read average current (mA)
-	mdcap.batt.fullCapacity = batteryGauge.capacity(FULL); // Read full capacity (mAh)
-	mdcap.batt.capacity = batteryGauge.capacity(REMAIN); // Read remaining capacity (mAh)
-	mdcap.batt.power = batteryGauge.power(); // Read average power draw (mW)
-	mdcap.batt.health = batteryGauge.soh(); // Read state-of-health (%)
+	hmbl.batt.soc = batteryGauge.soc();  // Read state-of-charge (%)
+	hmbl.batt.current = batteryGauge.current(AVG); // Read average current (mA)
+	hmbl.batt.fullCapacity = batteryGauge.capacity(FULL); // Read full capacity (mAh)
+	hmbl.batt.capacity = batteryGauge.capacity(REMAIN); // Read remaining capacity (mAh)
+	hmbl.batt.power = batteryGauge.power(); // Read average power draw (mW)
+	hmbl.batt.health = batteryGauge.soh(); // Read state-of-health (%)
 
 	batt = bq24295.getStatus();
 

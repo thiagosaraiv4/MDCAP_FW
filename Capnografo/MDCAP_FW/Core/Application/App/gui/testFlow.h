@@ -51,7 +51,7 @@ lv_obj_t * patientContinueButton(void);
 
 /** Os campos do cadastro, para o teste ler O QUE A TELA MOSTRA.
  *
- *  Existem porque o caso da busca de paciente conferia mdcap.patient e passava
+ *  Existem porque o caso da busca de paciente conferia hmbl.patient e passava
  *  verde com a tela em branco: o modelo estava certo e o operador via vazio. */
 /** Os dois botoes do tipo de exame, para o teste alcancar o WIDGET. */
 lv_obj_t * patientTypeSpotButton(void);

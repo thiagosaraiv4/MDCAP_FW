@@ -7,7 +7,7 @@
  * fronteira. Os dois vivem separados de proposito — a gravidade e do
  * equipamento, a fronteira e do paciente.
  *
- * Os limites moram em mdcap.settings.Alarms[], que ja existia com min, max e
+ * Os limites moram em hmbl.settings.Alarms[], que ja existia com min, max e
  * enable por variavel. De fabrica as variaveis de calorimetria nascem com
  * alarme DESABILITADO, porque o limiar generico de 120 do capnografo nao faz
  * sentido em kcal/dia nem em mL/min: um paciente saudavel dispararia alarme
@@ -106,21 +106,21 @@ static void refreshRow(uint32_t i)
     const limitRow_t * d = &rowDef[i];
     char buf[16];
 
-    bool onMin = mdcap.settings.Alarms[d->var].minEnable;
-    bool onMax = mdcap.settings.Alarms[d->var].maxEnable;
+    bool onMin = hmbl.settings.Alarms[d->var].minEnable;
+    bool onMax = hmbl.settings.Alarms[d->var].maxEnable;
 
     if(onMin) lv_obj_add_state(wg[i].swMin, LV_STATE_CHECKED);
     else      lv_obj_remove_state(wg[i].swMin, LV_STATE_CHECKED);
     if(onMax) lv_obj_add_state(wg[i].swMax, LV_STATE_CHECKED);
     else      lv_obj_remove_state(wg[i].swMax, LV_STATE_CHECKED);
 
-    formatValue(buf, sizeof(buf), d, mdcap.settings.Alarms[d->var].min);
+    formatValue(buf, sizeof(buf), d, hmbl.settings.Alarms[d->var].min);
     lv_label_set_text(wg[i].lbMin, buf);
     /* Valor apagado quando o limite esta desligado: o numero continua ali para
      * quando religar, mas nao pode parecer que esta vigiando. */
     lv_obj_set_style_text_color(wg[i].lbMin, onMin ? COL_TEXT : COL_TEXT_TER, 0);
 
-    formatValue(buf, sizeof(buf), d, mdcap.settings.Alarms[d->var].max);
+    formatValue(buf, sizeof(buf), d, hmbl.settings.Alarms[d->var].max);
     lv_label_set_text(wg[i].lbMax, buf);
     lv_obj_set_style_text_color(wg[i].lbMax, onMax ? COL_TEXT : COL_TEXT_TER, 0);
 }
@@ -147,17 +147,17 @@ static void normalize(void)
 {
     for(uint32_t i = 0; i < ROW_N; i++) {
         const limitRow_t * d = &rowDef[i];
-        int16_t * mn = &mdcap.settings.Alarms[d->var].min;
-        int16_t * mx = &mdcap.settings.Alarms[d->var].max;
+        int16_t * mn = &hmbl.settings.Alarms[d->var].min;
+        int16_t * mx = &hmbl.settings.Alarms[d->var].max;
 
         const alarmSuggestion_t * sug = suggestionFor(d->var);
 
         if(*mn < d->lo || *mn > d->hi)
-            *mn = (!mdcap.settings.Alarms[d->var].minEnable && sug)
+            *mn = (!hmbl.settings.Alarms[d->var].minEnable && sug)
                       ? sug->min : (*mn < d->lo ? d->lo : d->hi);
 
         if(*mx < d->lo || *mx > d->hi)
-            *mx = (!mdcap.settings.Alarms[d->var].maxEnable && sug)
+            *mx = (!hmbl.settings.Alarms[d->var].maxEnable && sug)
                       ? sug->max : (*mx < d->lo ? d->lo : d->hi);
 
         if(*mn > *mx) *mn = *mx;
@@ -183,8 +183,8 @@ static void stepEvent(lv_event_t * e)
     if(i >= ROW_N) return;
 
     const limitRow_t * d = &rowDef[i];
-    int16_t * v = TAG_ISMAX(t) ? &mdcap.settings.Alarms[d->var].max
-                               : &mdcap.settings.Alarms[d->var].min;
+    int16_t * v = TAG_ISMAX(t) ? &hmbl.settings.Alarms[d->var].max
+                               : &hmbl.settings.Alarms[d->var].min;
 
     int32_t nv = (int32_t)*v + (TAG_UP(t) ? d->step : -d->step);
     if(nv < d->lo) nv = d->lo;
@@ -194,10 +194,10 @@ static void stepEvent(lv_event_t * e)
      * alarme dispara para sempre — o operador desligaria o alarme para calar,
      * que e exatamente o desfecho que a norma quer evitar. */
     if(TAG_ISMAX(t)) {
-        if(nv < mdcap.settings.Alarms[d->var].min) nv = mdcap.settings.Alarms[d->var].min;
+        if(nv < hmbl.settings.Alarms[d->var].min) nv = hmbl.settings.Alarms[d->var].min;
     }
     else {
-        if(nv > mdcap.settings.Alarms[d->var].max) nv = mdcap.settings.Alarms[d->var].max;
+        if(nv > hmbl.settings.Alarms[d->var].max) nv = hmbl.settings.Alarms[d->var].max;
     }
 
     *v = (int16_t)nv;
@@ -213,8 +213,8 @@ static void toggleEvent(lv_event_t * e)
     lv_obj_t * sw = lv_event_get_target(e);
     bool on = lv_obj_has_state(sw, LV_STATE_CHECKED);
 
-    if(TAG_ISMAX(t)) mdcap.settings.Alarms[rowDef[i].var].maxEnable = on;
-    else             mdcap.settings.Alarms[rowDef[i].var].minEnable = on;
+    if(TAG_ISMAX(t)) hmbl.settings.Alarms[rowDef[i].var].maxEnable = on;
+    else             hmbl.settings.Alarms[rowDef[i].var].minEnable = on;
 
     refreshRow(i);
 }

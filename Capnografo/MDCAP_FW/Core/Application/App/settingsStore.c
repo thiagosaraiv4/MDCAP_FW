@@ -15,7 +15,7 @@
 /**
  * O que vai a disco.
  *
- * Campos EXPLICITOS, e nao um memcpy de mdcap.settings.general. Gravar struct
+ * Campos EXPLICITOS, e nao um memcpy de hmbl.settings.general. Gravar struct
  * crua e a forma classica de corromper em silencio: basta o compilador mudar o
  * padding, ou alguem inserir um campo no meio, e o bloco gravado por uma versao
  * vira lixo bem formado na seguinte. Aqui o formato e explicito e travado por
@@ -65,13 +65,13 @@ static void fillFromModel(settingsRecord_t * r)
     r->magic              = SETTINGS_MAGIC;
     r->version            = SETTINGS_VERSION;
     r->size               = (uint16_t)sizeof(*r);
-    r->idiom              = (uint8_t)mdcap.settings.general.idiom;
-    r->dateFormat         = (uint8_t)mdcap.settings.general.dateFormat;
-    r->hourFormat         = (uint8_t)mdcap.settings.general.hourFormat;
-    r->volume             = mdcap.settings.general.volume;
-    r->backLigth          = mdcap.settings.general.backLigth;
-    r->sampleIntervalS    = mdcap.settings.general.sampleIntervalS;
-    r->averageIntervalMin = mdcap.settings.general.averageIntervalMin;
+    r->idiom              = (uint8_t)hmbl.settings.general.idiom;
+    r->dateFormat         = (uint8_t)hmbl.settings.general.dateFormat;
+    r->hourFormat         = (uint8_t)hmbl.settings.general.hourFormat;
+    r->volume             = hmbl.settings.general.volume;
+    r->backLigth          = hmbl.settings.general.backLigth;
+    r->sampleIntervalS    = hmbl.settings.general.sampleIntervalS;
+    r->averageIntervalMin = hmbl.settings.general.averageIntervalMin;
     r->crc                = recordCrc(r);
 }
 
@@ -128,13 +128,13 @@ bool settingsStoreLoad(void)
     if(r.crc     != recordCrc(&r))        return false;
     if(!isPlausible(&r))                  return false;
 
-    mdcap.settings.general.idiom              = (systemLang_t)r.idiom;
-    mdcap.settings.general.dateFormat         = (dateFormat_t)r.dateFormat;
-    mdcap.settings.general.hourFormat         = (hourFormat_t)r.hourFormat;
-    mdcap.settings.general.volume             = r.volume;
-    mdcap.settings.general.backLigth          = r.backLigth;
-    mdcap.settings.general.sampleIntervalS    = r.sampleIntervalS;
-    mdcap.settings.general.averageIntervalMin = r.averageIntervalMin;
+    hmbl.settings.general.idiom              = (systemLang_t)r.idiom;
+    hmbl.settings.general.dateFormat         = (dateFormat_t)r.dateFormat;
+    hmbl.settings.general.hourFormat         = (hourFormat_t)r.hourFormat;
+    hmbl.settings.general.volume             = r.volume;
+    hmbl.settings.general.backLigth          = r.backLigth;
+    hmbl.settings.general.sampleIntervalS    = r.sampleIntervalS;
+    hmbl.settings.general.averageIntervalMin = r.averageIntervalMin;
 
     lastSaved = r;
     haveLast  = true;

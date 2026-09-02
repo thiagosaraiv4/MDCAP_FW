@@ -10,10 +10,10 @@
 /* ---------------------------------------------------------------------------
  * Captura de telas (opt-in)
  *
- * Com MDCAP_SHOTS apontando para um diretorio, o simulador percorre as telas,
+ * Com HM_BL_SHOTS apontando para um diretorio, o simulador percorre as telas,
  * salva o framebuffer de cada uma em PNG 800x480 e encerra:
  *
- *     MDCAP_SHOTS=C:/dev/shots ./QtLvgl.exe
+ *     HM_BL_SHOTS=C:/dev/shots ./QtLvgl.exe
  *
  * Sao os pixels exatos que o LVGL desenhou, sem moldura de janela nem
  * reescala. Sem a variavel definida, nada disto roda.
@@ -189,14 +189,14 @@ static void setPatientModel(const char * dob, uint16_t w, uint16_t h,
 static void loadExamListDemo(void)
 {
     examFlowAbort();
-    mdcap.monitor.examType = EXAM_CONTINUOUS;
+    hmbl.monitor.examType = EXAM_CONTINUOUS;
     /* O paciente INTEIRO, e nao so o nome: o arquivo de pacientes agrupa por
      * nome MAIS nascimento, entao gravar um exame com nascimento vazio cria um
      * segundo paciente de mesmo nome. Foi o que aconteceu na primeira versao
      * disto -- a captura 23-buscar-paciente saiu com "Leito 3 - continuo"
      * repetido, um com data e outro com "--". */
     setPatientModel("07/02/1990", 80, 180, MALE);
-    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s",
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s",
                 "Leito 3 - continuo");
     examFlowEnterMonitoring();
     if(examFlowStartRecording()) {
@@ -205,7 +205,7 @@ static void loadExamListDemo(void)
         for(int i = 0; i < 720; i++) examFlowTick(10000);
         examFlowFinish();
     }
-    mdcap.monitor.examType = EXAM_SPOT;
+    hmbl.monitor.examType = EXAM_SPOT;
     loadExamListScreen();
 }
 
@@ -306,7 +306,7 @@ static void loadRecordingAlarmDemo(void)
 
     /* So o nome: setPatientModel() so e declarada mais abaixo no arquivo, e
      * o que esta em jogo aqui e a largura do rotulo, nao o predito. */
-    strcpy(mdcap.patient.name, "Demo Ventilador");
+    strcpy(hmbl.patient.name, "Demo Ventilador");
 
     examFlowAbort();
     examStoreInstallSimBackend();
@@ -439,13 +439,13 @@ static void loadInvalidBandDemo(void)
     examFlowEnterMonitoring();
     examFlowStartRecording();
 
-    float veSalvo = mdcap.sensorData.VE;
+    float veSalvo = hmbl.sensorData.VE;
     for(int p = 0; p < 60; p++) {
         /* Do ponto 22 ao 33: circuito aberto. */
-        mdcap.sensorData.VE = (p >= 22 && p <= 33) ? 0.2f : veSalvo;
+        hmbl.sensorData.VE = (p >= 22 && p <= 33) ? 0.2f : veSalvo;
         for(int k = 0; k < 20; k++) calorimeterTaskForTest();
     }
-    mdcap.sensorData.VE = veSalvo;
+    hmbl.sensorData.VE = veSalvo;
 
     calChartsSetSource(examStoreRecordingId());
     loadCalChartsScreen(CAL_CHART_GASES);
@@ -467,14 +467,14 @@ static void loadSpanAllDemo(void)
     examFlowEnterMonitoring();
     examFlowStartRecording();
 
-    float veSalvo = mdcap.sensorData.VE;
+    float veSalvo = hmbl.sensorData.VE;
     /* 600 amostras a 10 s = 1 h 40 min, com 40 delas desconectadas. */
     for(int i = 0; i < 600; i++) {
-        mdcap.sensorData.VE = (i >= 260 && i < 300) ? 0.2f : veSalvo;
+        hmbl.sensorData.VE = (i >= 260 && i < 300) ? 0.2f : veSalvo;
         if(i == 90 || i == 430) examFlowMarker();
         examFlowTick(10000);
     }
-    mdcap.sensorData.VE = veSalvo;
+    hmbl.sensorData.VE = veSalvo;
     uint32_t id = examFlowFinish();
 
     calChartsSetSource(id);          /* encerrado: abre no exame inteiro */
@@ -534,7 +534,7 @@ static const struct {
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
 /* ---------------------------------------------------------------------------
- * Teste de navegacao (MDCAP_NAVTEST=1)
+ * Teste de navegacao (HM_BL_NAVTEST=1)
  *
  * Existe porque a captura de telas nao exercita o caminho de entrada: ela abre
  * cada tela por atalho e fotografa. Todo defeito de navegacao desta sessao —
@@ -848,7 +848,7 @@ static void navExpect(const char * what, const char * want)
 }
 
 /**
- * Escreve direto em mdcap.patient.
+ * Escreve direto em hmbl.patient.
  *
  * patientSetFieldsForTest() escreve nos WIDGETS, e o modelo so e atualizado
  * quando o "Continuar" chama commitPatientForm(). A primeira versao dos casos
@@ -860,11 +860,11 @@ static void navExpect(const char * what, const char * want)
 static void setPatientModel(const char * dob, uint16_t w, uint16_t h,
                             patientGender_t g)
 {
-    lv_snprintf(mdcap.patient.dateOfBirth, sizeof(mdcap.patient.dateOfBirth),
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth),
                 "%s", dob);
-    mdcap.patient.weightKg = w;
-    mdcap.patient.heightCm = h;
-    mdcap.patient.gender   = g;
+    hmbl.patient.weightKg = w;
+    hmbl.patient.heightCm = h;
+    hmbl.patient.gender   = g;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1231,13 +1231,13 @@ static void runCivilTimeTests()
 
         t.tm_hour = 13; t.tm_min = 5; t.tm_sec = 9;
 
-        mdcap.settings.general.hourFormat = HH_24;
+        hmbl.settings.general.hourFormat = HH_24;
         appFormatClock(&t, buf, sizeof(buf), false);
         navCheck("24 h escreve 13:05", QString(buf) == "13:05");
         appFormatClock(&t, buf, sizeof(buf), true);
         navCheck("24 h com segundos escreve 13:05:09", QString(buf) == "13:05:09");
 
-        mdcap.settings.general.hourFormat = HH_12;
+        hmbl.settings.general.hourFormat = HH_12;
         appFormatClock(&t, buf, sizeof(buf), false);
         navCheck("12 h escreve 1:05 PM", QString(buf) == "1:05 PM");
 
@@ -1260,12 +1260,12 @@ static void runCivilTimeTests()
         /* A tela de ajustes gerais tem de refletir o MODELO, e nao abrir no
          * indice zero. Foi assim que ela dizia "12 horas" com o aparelho em
          * 24 h desde o arranque. */
-        mdcap.settings.general.hourFormat = HH_24;
+        hmbl.settings.general.hourFormat = HH_24;
         loadGeneralScreen();
         navCheck("o dropdown de hora reflete o modelo (24 h)",
                  lv_dropdown_get_selected(generalHourFormatDropdown()) == HH_24);
 
-        mdcap.settings.general.hourFormat = HH_12;
+        hmbl.settings.general.hourFormat = HH_12;
         loadGeneralScreen();
         navCheck("e acompanha quando o modelo muda (12 h)",
                  lv_dropdown_get_selected(generalHourFormatDropdown()) == HH_12);
@@ -1401,8 +1401,8 @@ static void runNavTest()
      * dizer "nao pronto" porque ninguem esta respirando nela. */
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
     calFactorsMarkDone(appNowEpoch());   /* calibrada agora: vale */
-    mdcap.settings.Alarms[VO2].min = 900;
-    mdcap.settings.Alarms[VO2].minEnable = true;
+    hmbl.settings.Alarms[VO2].min = 900;
+    hmbl.settings.Alarms[VO2].minEnable = true;
     alarmsTick(100);
     loadCalHomeScreen();
     navCheck("limite fisiologico em repouso nao mexe no cartao",
@@ -1580,8 +1580,8 @@ static void runNavTest()
     /* Sequencia sonora. Sem placa nao ha som, entao o que se confere e o
      * PADRAO: que pulso saiu, em que altura e com que volume. Sem estes
      * contadores o padrao seria escrito e nunca conferido. */
-    mdcap.settings.general.volume = 60;
-    mdcap.monitor.silent = false;
+    hmbl.settings.general.volume = 60;
+    hmbl.monitor.silent = false;
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
     audioResetStats();
     for(int i = 0; i < 40; i++) alarmsTick(100);   /* 4 s de rajada alta */
@@ -1645,9 +1645,9 @@ static void runNavTest()
     /* RQ e REE nao vem do sensor: sao derivados aqui, para que tela, arquivo e
      * CSV concordem sobre qual REE foi medido. */
     navCheck("RQ derivado do par medido",
-             mdcap.sensorData.RQ > 0.83f && mdcap.sensorData.RQ < 0.87f);
+             hmbl.sensorData.RQ > 0.83f && hmbl.sensorData.RQ < 0.87f);
     navCheck("REE derivado por Weir",
-             mdcap.sensorData.REE > 1600.0f && mdcap.sensorData.REE < 1900.0f);
+             hmbl.sensorData.REE > 1600.0f && hmbl.sensorData.REE < 1900.0f);
 
     /* Quadro perdido conta, mas nao derruba: perder um entre dezenas e normal
      * em serial. O que a tela de servico mostra e a contagem subindo. */
@@ -1691,12 +1691,12 @@ static void runNavTest()
      * intervalo de amostragem: se ele voltasse zerado, a gravacao pararia sem
      * dizer por que — foi o motivo de resetSettings ter saido de settings.c
      * antes de aquele arquivo ser apagado. */
-    mdcap.settings.general.sampleIntervalS = 99;
-    mdcap.settings.general.volume = 1;
+    hmbl.settings.general.sampleIntervalS = 99;
+    hmbl.settings.general.volume = 1;
     resetSettings();
     navCheck("reset repoe o intervalo de amostragem",
-             mdcap.settings.general.sampleIntervalS == DEFAULT_SAMPLE_INTERVAL_S);
-    navCheck("reset repoe o volume", mdcap.settings.general.volume == DEFAULT_VOLUME);
+             hmbl.settings.general.sampleIntervalS == DEFAULT_SAMPLE_INTERVAL_S);
+    navCheck("reset repoe o volume", hmbl.settings.general.volume == DEFAULT_VOLUME);
 
     /* Zerar contadores nao pode esquecer onde a sequencia estava. */
     sensorsResetStats();
@@ -1712,20 +1712,20 @@ static void runNavTest()
      * para VO2 dispararia alarme com qualquer paciente vivo. */
     resetSettings();
     navCheck("fabrica nao habilita alarme de calorimetria",
-             !mdcap.settings.Alarms[VO2].maxEnable &&
-             !mdcap.settings.Alarms[REE].maxEnable);
+             !hmbl.settings.Alarms[VO2].maxEnable &&
+             !hmbl.settings.Alarms[REE].maxEnable);
     navCheck("fabrica deixa VO2 com maximo plausivel",
-             mdcap.settings.Alarms[VO2].max > 200);
+             hmbl.settings.Alarms[VO2].max > 200);
     navCheck("fabrica deixa REE com maximo plausivel",
-             mdcap.settings.Alarms[REE].max > 1000);
+             hmbl.settings.Alarms[REE].max > 1000);
 
     /* Uma fonte so para os sugeridos: a tela e o resetSettings tem de
      * concordar, senao "Carregar sugeridos" mudaria o que a fabrica pos. */
-    int16_t vo2maxFabrica = mdcap.settings.Alarms[VO2].max;
+    int16_t vo2maxFabrica = hmbl.settings.Alarms[VO2].max;
     calAlarmsLoadSuggested();
     navCheck("sugeridos batem com os de fabrica",
-             mdcap.settings.Alarms[VO2].max == vo2maxFabrica);
-    navCheck("carregar sugeridos habilita", mdcap.settings.Alarms[VO2].maxEnable);
+             hmbl.settings.Alarms[VO2].max == vo2maxFabrica);
+    navCheck("carregar sugeridos habilita", hmbl.settings.Alarms[VO2].maxEnable);
 
     /* Limite habilitado e valor fora da faixa disparam de verdade — MEDINDO.
      *
@@ -1733,13 +1733,13 @@ static void runNavTest()
      * fisiologico so e avaliado enquanto o aparelho mede alguem, e sem ele
      * este caso passaria a testar o silencio em vez do disparo. */
     examFlowEnterMonitoring();
-    mdcap.settings.Alarms[VO2].min = 900;
-    mdcap.settings.Alarms[VO2].minEnable = true;
-    mdcap.sensorData.VO2 = 250.0f;
+    hmbl.settings.Alarms[VO2].min = 900;
+    hmbl.settings.Alarms[VO2].minEnable = true;
+    hmbl.sensorData.VO2 = 250.0f;
     alarmsTick(100);
     navCheck("valor abaixo do minimo dispara", alarmsHighest() != ALARM_PRIO_NONE);
 
-    mdcap.settings.Alarms[VO2].min = 100;
+    hmbl.settings.Alarms[VO2].min = 100;
     alarmsTick(100);
     navCheck("valor dentro da faixa nao dispara", alarmsHighest() == ALARM_PRIO_NONE);
 
@@ -1752,7 +1752,7 @@ static void runNavTest()
      *
      * Os dois sentidos, e nao so um: guarda que cala sempre passaria no
      * primeiro caso e deixaria o aparelho mudo com paciente. */
-    mdcap.settings.Alarms[VO2].min = 900;
+    hmbl.settings.Alarms[VO2].min = 900;
     examFlowAbort();                 /* volta a EXAM_IDLE */
     alarmsTick(100);
     navCheck("fora do exame o limite fisiologico nao dispara",
@@ -1787,7 +1787,7 @@ static void runNavTest()
 
     resetSettings();
 
-    /* mdcap.sensorData.VO2 fica em 250 de proposito: o teste de estado
+    /* hmbl.sensorData.VO2 fica em 250 de proposito: o teste de estado
      * estacionario, mais abaixo, enche a janela de variancia com o que estiver
      * aqui, e o CV e desvio sobre MEDIA — zerar isto o fazia dividir por zero e
      * nunca chegar a estavel. */
@@ -2034,24 +2034,24 @@ static void runNavTest()
         calFactorsMarkDone(appNowEpoch());
         alarmsTick(100);
 
-        float veSalvo   = mdcap.sensorData.VE;
-        float fio2Salvo = mdcap.sensorData.FiO2;
+        float veSalvo   = hmbl.sensorData.VE;
+        float fio2Salvo = hmbl.sensorData.FiO2;
 
         /* Medida boa: nenhum motivo. */
         navCheck("medida normal nao tem motivo de invalidez",
                  examFlowWhyInvalid() == 0u);
 
         /* Desconexao: o ar para de passar. */
-        mdcap.sensorData.VE = 0.2f;
+        hmbl.sensorData.VE = 0.2f;
         navCheck("sem ventilacao vira motivo",
                  (examFlowWhyInvalid() & EXAM_WHY_NO_FLOW) != 0u);
-        mdcap.sensorData.VE = veSalvo;
+        hmbl.sensorData.VE = veSalvo;
 
         /* FiO2 alta: a medida existe, a confiabilidade dela e que nao. */
-        mdcap.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
+        hmbl.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
         navCheck("FiO2 acima do limite vira motivo",
                  (examFlowWhyInvalid() & EXAM_WHY_FIO2_HIGH) != 0u);
-        mdcap.sensorData.FiO2 = fio2Salvo;
+        hmbl.sensorData.FiO2 = fio2Salvo;
 
         /* Sensor mudo. */
         alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
@@ -2070,15 +2070,15 @@ static void runNavTest()
         /* Dois ao mesmo tempo somam, e nao se escolhem: uma desconexao durante
          * FiO2 alta e as duas coisas, e guardar so uma esconderia a outra de
          * quem for auditar o exame. */
-        mdcap.sensorData.VE   = 0.2f;
-        mdcap.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
+        hmbl.sensorData.VE   = 0.2f;
+        hmbl.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
         {
             uint16_t why = examFlowWhyInvalid();
             navCheck("dois motivos ao mesmo tempo convivem",
                      (why & EXAM_WHY_NO_FLOW) && (why & EXAM_WHY_FIO2_HIGH));
         }
-        mdcap.sensorData.VE   = veSalvo;
-        mdcap.sensorData.FiO2 = fio2Salvo;
+        hmbl.sensorData.VE   = veSalvo;
+        hmbl.sensorData.FiO2 = fio2Salvo;
 
         /* --- e agora o que muda no resultado --- */
         examFlowEnterMonitoring();
@@ -2088,9 +2088,9 @@ static void runNavTest()
 
             /* 20 boas, 10 desconectadas, 20 boas. */
             for(int i = 0; i < 20; i++) examFlowTick(10000);
-            mdcap.sensorData.VE = 0.2f;
+            hmbl.sensorData.VE = 0.2f;
             for(int i = 0; i < 10; i++) examFlowTick(10000);
-            mdcap.sensorData.VE = veSalvo;
+            hmbl.sensorData.VE = veSalvo;
             for(int i = 0; i < 20; i++) examFlowTick(10000);
 
             uint32_t fim = examFlowFinish();
@@ -2146,38 +2146,38 @@ static void runNavTest()
         for(int k = 0; k < 6; k++) calorimeterTaskForTest();
 
         /* elapsedSec conta MEIOS-segundos: dobrar e o que converte. */
-        mdcap.monitor.elapsedSec = 59u * 2u;
+        hmbl.monitor.elapsedSec = 59u * 2u;
         calorimeterTaskForTest();
         navCheck("abaixo de um minuto sai mm:ss",
                  QString(lv_label_get_text(rel)) == "00:59");
 
-        mdcap.monitor.elapsedSec = 3599u * 2u;
+        hmbl.monitor.elapsedSec = 3599u * 2u;
         calorimeterTaskForTest();
         navCheck("um segundo antes da hora ainda e mm:ss",
                  QString(lv_label_get_text(rel)) == "59:59");
 
-        mdcap.monitor.elapsedSec = 3600u * 2u;
+        hmbl.monitor.elapsedSec = 3600u * 2u;
         calorimeterTaskForTest();
         navCheck("na hora cheia passa a h:mm:ss",
                  QString(lv_label_get_text(rel)) == "1:00:00");
 
-        mdcap.monitor.elapsedSec = 86399u * 2u;
+        hmbl.monitor.elapsedSec = 86399u * 2u;
         calorimeterTaskForTest();
         navCheck("um segundo antes do dia ainda e h:mm:ss",
                  QString(lv_label_get_text(rel)) == "23:59:59");
 
-        mdcap.monitor.elapsedSec = 86400u * 2u;
+        hmbl.monitor.elapsedSec = 86400u * 2u;
         calorimeterTaskForTest();
         navCheck("no dia cheio passa a contar dias",
                  QString(lv_label_get_text(rel)) == "1d 0:00");
 
         /* Quatro dias e meio: o caso que motivou a mudanca. */
-        mdcap.monitor.elapsedSec = (4u * 86400u + 14u * 3600u + 35u * 60u) * 2u;
+        hmbl.monitor.elapsedSec = (4u * 86400u + 14u * 3600u + 35u * 60u) * 2u;
         calorimeterTaskForTest();
         navCheck("quatro dias e meio saem legiveis",
                  QString(lv_label_get_text(rel)) == "4d 14:35");
 
-        mdcap.monitor.elapsedSec = 0u;
+        hmbl.monitor.elapsedSec = 0u;
         calorimeterTaskForTest();
     }
 
@@ -2260,7 +2260,7 @@ static void runNavTest()
      * qualquer tela isolada.
      */
     {
-        const float veSalvo2 = mdcap.sensorData.VE;
+        const float veSalvo2 = hmbl.sensorData.VE;
         alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
         alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, false);
 
@@ -2281,7 +2281,7 @@ static void runNavTest()
          *    em variavel nenhuma. */
         {
             setPatientModel("07/02/1990", 80, 180, MALE);
-            strcpy(mdcap.patient.name, "Paciente De Nome Bem Comprido");
+            strcpy(hmbl.patient.name, "Paciente De Nome Bem Comprido");
             loadCalHomeScreen();
             settleAnims();
 
@@ -2337,10 +2337,10 @@ static void runNavTest()
             navCheck("em uma hora tambem aparece", comPonto > 0u);
         }
 
-        mdcap.sensorData.VE = veSalvo2;
+        hmbl.sensorData.VE = veSalvo2;
         calFactorsMarkDone(appNowEpoch());
         alarmsTick(100);
-        mdcap.patient.name[0] = 0;
+        hmbl.patient.name[0] = 0;
     }
 
     /* --- validade da calibracao ---
@@ -2591,21 +2591,21 @@ static void runNavTest()
         /* O padrao e pontual: e o que o aparelho sempre fez, e mudar o padrao
          * calado transformaria todo exame antigo de bancada em continuo. */
         navCheck("o cadastro abre em pontual",
-                 mdcap.monitor.examType == EXAM_SPOT);
+                 hmbl.monitor.examType == EXAM_SPOT);
 
         lv_obj_send_event(patientTypeContButton(), LV_EVENT_CLICKED, NULL);
         navCheck("o botao continuo muda o modelo",
-                 mdcap.monitor.examType == EXAM_CONTINUOUS);
+                 hmbl.monitor.examType == EXAM_CONTINUOUS);
         navCheck("e o botao de continuo recebe o proprio toque",
                  whoGetsTouchAt(patientTypeContButton()) == patientTypeContButton());
         navCheck("e o de pontual tambem",
                  whoGetsTouchAt(patientTypeSpotButton()) == patientTypeSpotButton());
 
         lv_obj_send_event(patientTypeSpotButton(), LV_EVENT_CLICKED, NULL);
-        navCheck("e volta para pontual", mdcap.monitor.examType == EXAM_SPOT);
+        navCheck("e volta para pontual", hmbl.monitor.examType == EXAM_SPOT);
 
         /* --- chega ao arquivo --- */
-        mdcap.monitor.examType = EXAM_CONTINUOUS;
+        hmbl.monitor.examType = EXAM_CONTINUOUS;
         examFlowEnterMonitoring();
         navCheck("gravacao para o teste de tipo", examFlowStartRecording());
         for(int i = 0; i < 40; i++) examFlowTick(10000);
@@ -2627,7 +2627,7 @@ static void runNavTest()
                  examResultsWindowEnd() == examResultsSampleCount() - 1u);
 
         /* O mesmo exame gravado como pontual escolhe um trecho, e nao tudo. */
-        mdcap.monitor.examType = EXAM_SPOT;
+        hmbl.monitor.examType = EXAM_SPOT;
         examFlowEnterMonitoring();
         navCheck("segunda gravacao, pontual", examFlowStartRecording());
         for(int i = 0; i < 60; i++) examFlowTick(10000);
@@ -2660,7 +2660,7 @@ static void runNavTest()
         navCheck("e o do pontual diz Pontual", tp.contains("Tipo;Pontual"));
         QFile::remove(csv);
 
-        mdcap.monitor.examType = EXAM_SPOT;
+        hmbl.monitor.examType = EXAM_SPOT;
     }
 
     /* --- janela de dias: afastar a lente ---
@@ -2677,7 +2677,7 @@ static void runNavTest()
     navCheck("gravacao para o teste de afastamento", examFlowStartRecording());
     {
         uint32_t id = examStoreRecordingId();
-        float veSalvo = mdcap.sensorData.VE;
+        float veSalvo = hmbl.sensorData.VE;
 
         /* 200 amostras a 10 s = 33 min: mais que a janela de 10 min e menos
          * que a de 1 h, para os dois niveis terem o que mostrar. */
@@ -2771,9 +2771,9 @@ static void runNavTest()
          * pontos dao 4 por grupo, entao a segunda metade tem grupos inteiros
          * invalidos e nao mistos. */
         for(int i = 0; i < 120; i++) examFlowTick(10000);
-        mdcap.sensorData.VE = 0.2f;
+        hmbl.sensorData.VE = 0.2f;
         for(int i = 0; i < 120; i++) examFlowTick(10000);
-        mdcap.sensorData.VE = veSalvo;
+        hmbl.sensorData.VE = veSalvo;
         examFlowFinish();
 
         calChartsSetSource(id2);
@@ -3116,7 +3116,7 @@ static void runNavTest()
     patientSetFieldsForTest("teste", "11111", 0, 0, UNKNOW);
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
     navCheck("data invalida nao vai para o modelo",
-             mdcap.patient.dateOfBirth[0] == '\0');
+             hmbl.patient.dateOfBirth[0] == '\0');
     navCheck("pendencia segura o primeiro toque", visiblePageIs("paciente"));
 
     /* Segundo toque segue: avisar nao e bloquear — peso desconhecido e comum
@@ -3130,7 +3130,7 @@ static void runNavTest()
     patientSetFieldsForTest("thiago", "07/02/2000", 80, 180, MALE);
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
     navCheck("data valida chega ao modelo",
-             mdcap.patient.dateOfBirth[0] == '0');
+             hmbl.patient.dateOfBirth[0] == '0');
     navCheck("cadastro completo passa de primeira", !visiblePageIs("paciente"));
 
     /* --- idiomas ---
@@ -3138,15 +3138,15 @@ static void runNavTest()
      * O seletor mudava so a propria tela de ajustes gerais: a cascata de
      * traducao era uma lista escrita a mao e nenhuma tela criada depois foi
      * acrescentada a ela. */
-    mdcap.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.idiom = PORTUGUESE;
     i18nRetranslateAll();
     navCheck("portugues", strcmp(TXT(STR_NEW_EXAM), "Novo exame") == 0);
 
-    mdcap.settings.general.idiom = ENGLISH;
+    hmbl.settings.general.idiom = ENGLISH;
     i18nRetranslateAll();
     navCheck("ingles muda o texto", strcmp(TXT(STR_NEW_EXAM), "New exam") == 0);
 
-    mdcap.settings.general.idiom = SPANISH;
+    hmbl.settings.general.idiom = SPANISH;
     i18nRetranslateAll();
     navCheck("espanhol muda o texto", strcmp(TXT(STR_NEW_EXAM), "Nuevo examen") == 0);
 
@@ -3155,7 +3155,7 @@ static void runNavTest()
     {
         int vazias = 0;
         for(int lang = 0; lang < __NUM_LANG__; lang++) {
-            mdcap.settings.general.idiom = (systemLang_t)lang;
+            hmbl.settings.general.idiom = (systemLang_t)lang;
             for(int id = 0; id < STR_COUNT; id++) {
                 if(id == STR_YES_NO_PLACEHOLDER) continue;
                 const char * t = TXT((strId_t)id);
@@ -3165,7 +3165,7 @@ static void runNavTest()
         navCheck("nenhuma entrada da tabela esta vazia", vazias == 0);
     }
 
-    mdcap.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.idiom = PORTUGUESE;
     i18nRetranslateAll();
 
     /* --- voltar do cadastro para a inicial ---
@@ -3371,15 +3371,15 @@ static void runNavTest()
     {
         examFlowAbort();
 
-        mdcap.monitor.examType = EXAM_CONTINUOUS;
-        strcpy(mdcap.patient.name, "Continuo Teste");
+        hmbl.monitor.examType = EXAM_CONTINUOUS;
+        strcpy(hmbl.patient.name, "Continuo Teste");
         examFlowEnterMonitoring();
         examFlowStartRecording();
         for(int i = 0; i < 12; i++) examFlowTick(10000);
         uint32_t idCont = examFlowFinish();
 
-        mdcap.monitor.examType = EXAM_SPOT;
-        strcpy(mdcap.patient.name, "Pontual Teste");
+        hmbl.monitor.examType = EXAM_SPOT;
+        strcpy(hmbl.patient.name, "Pontual Teste");
         examFlowEnterMonitoring();
         examFlowStartRecording();
         for(int i = 0; i < 12; i++) examFlowTick(10000);
@@ -3455,8 +3455,8 @@ static void runNavTest()
         }
 
         /* Nome de 49 caracteres: o limite do campo. E o caso que quebrava. */
-        mdcap.monitor.examType = EXAM_CONTINUOUS;
-        strcpy(mdcap.patient.name, "Maria Aparecida Goncalves Da Silva Sauro Xavier");
+        hmbl.monitor.examType = EXAM_CONTINUOUS;
+        strcpy(hmbl.patient.name, "Maria Aparecida Goncalves Da Silva Sauro Xavier");
         examFlowEnterMonitoring();
         examFlowStartRecording();
         for(int i = 0; i < 12; i++) examFlowTick(10000);
@@ -3482,8 +3482,8 @@ static void runNavTest()
                          .contains(QString::fromUtf8(TXT(STR_TYPE_CONT))));
         }
 
-        mdcap.patient.name[0] = 0;
-        mdcap.monitor.examType = EXAM_SPOT;
+        hmbl.patient.name[0] = 0;
+        hmbl.monitor.examType = EXAM_SPOT;
     }
 
     /* ---------------------------------------------------------------------
@@ -3673,8 +3673,8 @@ static void runNavTest()
          * numero e a serie parece parada mesmo andando. O teste acusou defeito
          * inexistente duas vezes seguidas por isso. Com valores diferentes a
          * cada fase, andar e observavel. */
-        mdcap.sensorData.VO2  = 111.0f;
-        mdcap.sensorData.FiO2 = 33.0f;
+        hmbl.sensorData.VO2  = 111.0f;
+        hmbl.sensorData.FiO2 = 33.0f;
 
         /* Os numeros vem do intervalo CORRENTE, e nao de 10 s escritos aqui.
          * Antes eram 20 e 19 fixos: com o intervalo configuravel desde
@@ -3690,8 +3690,8 @@ static void runNavTest()
                  VO2_NOW == 111 && ticks <= passoTicks);
 
         /* Da borda, um tick a menos que o passo nao pode empilhar o novo. */
-        mdcap.sensorData.VO2  = 222.0f;
-        mdcap.sensorData.FiO2 = 44.0f;
+        hmbl.sensorData.VO2  = 222.0f;
+        hmbl.sensorData.FiO2 = 44.0f;
         for(int i = 0; i < passoTicks - 1; i++) calorimeterTaskForTest();
         navCheck("tendencia nao anda antes de fechar o passo", VO2_NOW == 111);
         navCheck("FiO2 nao anda antes de fechar o passo",      FIO2_NOW == 33);
@@ -3722,7 +3722,7 @@ static void runNavTest()
     /* 60 s de REE r kcal/dia valem r*60/86400 kcal. Confere a ordem de grandeza
      * em vez do valor exato: o gerador do simulador oscila. */
     {
-        float esperado = mdcap.sensorData.REE * 60.0f / 86400.0f;
+        float esperado = hmbl.sensorData.REE * 60.0f / 86400.0f;
         navCheck("energia bate com REE x tempo",
                  e60 > esperado * 0.5f && e60 < esperado * 2.0f);
     }
@@ -3783,7 +3783,7 @@ static void runNavTest()
         navCheck("anel rotacionado para o teste valer", st != 0);
 
         /* Valor marcado no fim, para o ultimo ponto ser reconhecivel. */
-        mdcap.sensorData.VO2 = 177.0f;
+        hmbl.sensorData.VO2 = 177.0f;
         for(int i = 0; i < 20; i++) calorimeterTaskForTest();
         st = calorimeterTrendStart(CAL_TREND_VO2);
 
@@ -3856,7 +3856,7 @@ static void runNavTest()
     /* --- ajustar o relogio muda o relogio ---
      *
      * Ate aqui nao mudava: updateDateTime() era um corpo vazio com // TODO, a
-     * tela escrevia em mdcap.time que ninguem le, e os seletores nunca eram
+     * tela escrevia em hmbl.time que ninguem le, e os seletores nunca eram
      * postos na hora corrente. Tres defeitos que se somavam em silencio. */
     loadGeneralScreen();
     {
@@ -3976,7 +3976,7 @@ static void runNavTest()
         /* Dois exames do mesmo paciente e um de outro. */
         for(int k = 0; k < 3; k++) {
             setPatientModel("07/02/1990", 80, 180, MALE);
-            lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name),
+            lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name),
                         "%s", (k < 2) ? "Paciente Um" : "Paciente Dois");
             examFlowEnterMonitoring();
             if(!examFlowStartRecording()) break;
@@ -4008,10 +4008,10 @@ static void runNavTest()
 
         /* Escolher preenche o modelo — menos peso e altura, de proposito. */
         patientArchiveScan("Paciente Um");
-        mdcap.patient.weightKg = 123;
+        hmbl.patient.weightKg = 123;
         navCheck("selecionar um paciente do arquivo", patientArchiveSelect(0));
         navCheck("o nome vem do arquivo",
-                 QString(mdcap.patient.name) == QString("Paciente Um"));
+                 QString(hmbl.patient.name) == QString("Paciente Um"));
 
         /* ZERADO, e nao "preservado". Este caso conferia que o peso ficava em
          * 123, o que codificava a versao anterior: select() nao tocava nele.
@@ -4021,7 +4021,7 @@ static void runNavTest()
          * PACIENTE ANTERIOR no campo do recem-escolhido — pior que trazer o
          * dele proprio de meses atras, que era o que se queria evitar. Zero
          * significa "nao informado" e a tela mostra em branco. */
-        navCheck("peso e zerado para ser reconferido", mdcap.patient.weightKg == 0);
+        navCheck("peso e zerado para ser reconferido", hmbl.patient.weightKg == 0);
         navCheck("indice invalido nao carrega paciente",
                  !patientArchiveSelect(999));
 
@@ -4046,7 +4046,7 @@ static void runNavTest()
 
         /* A tela: escolher uma linha leva ao cadastro COM OS CAMPOS PREENCHIDOS.
          *
-         * A versao anterior deste caso conferia mdcap.patient.name — o MODELO —
+         * A versao anterior deste caso conferia hmbl.patient.name — o MODELO —
          * e por isso passou verde enquanto a tela abria em branco. O modelo
          * estava certo; faltava o sentido modelo -> campos. E como esta tela
          * rele os widgets ao tocar "Continuar", os campos vazios apagavam do
@@ -4056,7 +4056,7 @@ static void runNavTest()
          * que chega ao operador, nao o que a variavel diz. */
         loadCalPatientsScreen();
         navCheck("cadastro leva a busca de paciente", visiblePageIs("pacientes"));
-        lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "");
+        lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "");
         lv_textarea_set_text(patientNameField(), "");
         lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
         navExpect("escolher paciente -> cadastro", "paciente");
@@ -4078,7 +4078,7 @@ static void runNavTest()
             QString noCampo = lv_textarea_get_text(patientNameField());
             lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
             navCheck("Continuar preserva o paciente escolhido",
-                     QString(mdcap.patient.name) == noCampo && !noCampo.isEmpty());
+                     QString(hmbl.patient.name) == noCampo && !noCampo.isEmpty());
         }
     }
 
@@ -4178,7 +4178,7 @@ static void runNavTest()
          *
          * Este exame tem 40 amostras a 10 s = 6:40. */
         {
-            mdcap.settings.general.averageIntervalMin = 1;
+            hmbl.settings.general.averageIntervalMin = 1;
             navCheck("janela de media segue o ajuste (1 min)",
                      examResultsWindowMinutes() == 1);
             loadCalResultsScreenFor(id);
@@ -4187,7 +4187,7 @@ static void runNavTest()
             navCheck("e o rotulo do botao diz 1",
                      QString(lv_label_get_text(calResultsBestLabel())).contains("1"));
 
-            mdcap.settings.general.averageIntervalMin = 5;
+            hmbl.settings.general.averageIntervalMin = 5;
             loadCalResultsScreenFor(id);
             navCheck("a 5 min a janela volta a 30 amostras",
                      examResultsWindowEnd() - examResultsWindowStart() + 1 == 30);
@@ -4195,7 +4195,7 @@ static void runNavTest()
             /* 10 min > 6:40 de exame: nao ha "melhores 10 minutos" nele. O
              * botao tem de avisar COM O NUMERO PEDIDO — acusar 5 quando o
              * operador escolheu 10 seria trocar um erro por outro. */
-            mdcap.settings.general.averageIntervalMin = 10;
+            hmbl.settings.general.averageIntervalMin = 10;
             navCheck("exame curto demais para a janela pedida",
                      !examResultsBestWindow(examResultsWindowMinutes()));
             loadCalResultsScreenFor(id);
@@ -4205,7 +4205,7 @@ static void runNavTest()
 
             /* Valor fora das opcoes cai no padrao, e nao propaga lixo para a
              * conta que vira prescricao. */
-            mdcap.settings.general.averageIntervalMin = 7;
+            hmbl.settings.general.averageIntervalMin = 7;
             navCheck("valor fora das opcoes cai em 5",
                      examResultsWindowMinutes() == 5);
 
@@ -4637,7 +4637,7 @@ static void runNavTest()
      * OutputDebugString e so aparece dentro do Qt Creator. Rodando por linha de
      * comando o teste passava mudo, e um resultado que nao da para ler nao e
      * verificacao. */
-    QString path = QString::fromLocal8Bit(qgetenv("MDCAP_NAVTEST"));
+    QString path = QString::fromLocal8Bit(qgetenv("HM_BL_NAVTEST"));
     if(path.isEmpty() || path == "1") path = "navtest.log";
     QFile f(path);
     if(f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
@@ -4766,7 +4766,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
      *
      * NAO instalada nos modos automaticos: navtest e captura precisam partir
      * sempre do mesmo estado, e carregar o que o desenvolvedor deixou na
-     * sessao anterior tornaria os dois irreproduziveis. MDCAP_LANG tambem
+     * sessao anterior tornaria os dois irreproduziveis. HM_BL_LANG tambem
      * desliga, senao o idioma gravado disputaria com o pedido na linha de
      * comando.
      *
@@ -4774,9 +4774,9 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
      * pela tela de calibracao, que carimba o desfecho ao terminar. Com backend
      * instalado, cada rodada do navtest gravaria uma calibracao no disco do
      * desenvolvedor. */
-    if(qgetenv("MDCAP_NAVTEST").isEmpty() &&
-       qgetenv("MDCAP_SHOTS").isEmpty() &&
-       qgetenv("MDCAP_LANG").isEmpty()) {
+    if(qgetenv("HM_BL_NAVTEST").isEmpty() &&
+       qgetenv("HM_BL_SHOTS").isEmpty() &&
+       qgetenv("HM_BL_LANG").isEmpty()) {
         settingsStoreInstallSimBackend();
         calStoreInstallSimBackend();
         alarmStoreInstallSimBackend();
@@ -4784,7 +4784,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     main_app();
 
-    /* Idioma pela linha de comando: MDCAP_LANG=en|es|pt.
+    /* Idioma pela linha de comando: HM_BL_LANG=en|es|pt.
      *
      * Existe para capturar as 23 telas em cada idioma sem navegar ate os
      * ajustes a cada vez. Rotulo cortado por traducao mais longa nao aparece em
@@ -4804,14 +4804,14 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
      * Como as telas se montam adiante, basta o idioma estar posto agora.
      * Nao muda nada sem a variavel definida. */
     {
-        const QByteArray lang = qgetenv("MDCAP_LANG").toLower();
+        const QByteArray lang = qgetenv("HM_BL_LANG").toLower();
         if(lang == "en")      IDIOM = ENGLISH;
         else if(lang == "es") IDIOM = SPANISH;
         else if(lang == "pt") IDIOM = PORTUGUESE;
     }
 
     /* Backend de armazenamento SEMPRE, nao so no modo de demonstracao. Ficava
-     * dentro de simulateExamRecording(), que so roda com MDCAP_EXAM_CSV
+     * dentro de simulateExamRecording(), que so roda com HM_BL_EXAM_CSV
      * definida — sem ela o examStore ficava sem backend, examStoreBegin()
      * falhava na primeira linha e o botao "Iniciar gravacao" nao fazia nada
      * nem mudava o estado. */
@@ -4819,15 +4819,15 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
 
     simulateSensorsStart();
 
-    /* Exercita FW04/FW05 quando MDCAP_EXAM_CSV aponta para um destino. */
+    /* Exercita FW04/FW05 quando HM_BL_EXAM_CSV aponta para um destino. */
     {
-        QString csv = QString::fromLocal8Bit(qgetenv("MDCAP_EXAM_CSV"));
+        QString csv = QString::fromLocal8Bit(qgetenv("HM_BL_EXAM_CSV"));
         if(!csv.isEmpty()) simulateExamRecording(csv.toLocal8Bit().constData());
     }
 
-    m_navTest = !qgetenv("MDCAP_NAVTEST").isEmpty();
+    m_navTest = !qgetenv("HM_BL_NAVTEST").isEmpty();
 
-    m_shotDir = QString::fromLocal8Bit(qgetenv("MDCAP_SHOTS"));
+    m_shotDir = QString::fromLocal8Bit(qgetenv("HM_BL_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);
 
     /* Agendamento dirigido pelo proprio LVGL.
@@ -4910,7 +4910,7 @@ void LvglSimulator::tick()
 }
 
 /**
- * Diagnostico do pico de render, ligado por MDCAP_PERF.
+ * Diagnostico do pico de render, ligado por HM_BL_PERF.
  *
  * O maximo da barra de titulo e acumulado desde o arranque e nunca dizia
  * QUANDO aconteceu: ficava um numero grande sem dono, e "provavelmente e o
@@ -4922,7 +4922,7 @@ void LvglSimulator::tick()
  */
 void LvglSimulator::perfReportMax()
 {
-    static const bool ligado = !qgetenv("MDCAP_PERF").isEmpty();
+    static const bool ligado = !qgetenv("HM_BL_PERF").isEmpty();
     if(!ligado) return;
 
     const char * onde = "(uso)";
@@ -4972,7 +4972,7 @@ void LvglSimulator::perfReportMax()
  *             a parte que NAO existe no aparelho.
  *
  * Custo de interface e (laco - entrega). Para saber quando o maximo aconteceu e
- * em que tela, rode com MDCAP_PERF=1: cada novo maximo sai no stderr repartido.
+ * em que tela, rode com HM_BL_PERF=1: cada novo maximo sai no stderr repartido.
  */
 void LvglSimulator::updateTitleStats()
 {

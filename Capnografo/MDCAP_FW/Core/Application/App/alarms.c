@@ -18,7 +18,7 @@
  * mistura errada chegando ao paciente; RQ fora da faixa e media porque quase
  * sempre e problema de medida ou de dieta, nao risco imediato.
  *
- * Os LIMIARES nao estao aqui — vem de mdcap.settings.Alarms[], preenchidos
+ * Os LIMIARES nao estao aqui — vem de hmbl.settings.Alarms[], preenchidos
  * pela planilha de ERU quando ela chegar. Esta tabela diz o que e grave; a
  * configuracao diz onde a fronteira fica.
  * ------------------------------------------------------------------------- */
@@ -104,11 +104,11 @@ void alarmsApplySuggestions(bool enable)
 {
     for(uint32_t i = 0; i < SUGGESTION_N; i++) {
         sensor_t v = suggestion[i].var;
-        mdcap.settings.Alarms[v].min = suggestion[i].min;
-        mdcap.settings.Alarms[v].max = suggestion[i].max;
+        hmbl.settings.Alarms[v].min = suggestion[i].min;
+        hmbl.settings.Alarms[v].max = suggestion[i].max;
         if(enable) {
-            mdcap.settings.Alarms[v].minEnable = true;
-            mdcap.settings.Alarms[v].maxEnable = true;
+            hmbl.settings.Alarms[v].minEnable = true;
+            hmbl.settings.Alarms[v].maxEnable = true;
         }
     }
 }
@@ -199,7 +199,7 @@ static uint16_t pulseFreq(alarmPriority_t p, uint8_t idx)
  *  alarme por configuracao contraria a IEC 60601-1-8. */
 static uint8_t effectiveVolume(void)
 {
-    uint8_t v = mdcap.settings.general.volume;
+    uint8_t v = hmbl.settings.general.volume;
     return (v < 10) ? 10 : v;
 }
 
@@ -228,14 +228,14 @@ void alarmsSetCondition(alarmTech_t id, bool active)
 static float readVar(sensor_t v)
 {
     switch(v) {
-    case FiO2:  return mdcap.sensorData.FiO2;
-    case VO2:   return mdcap.sensorData.VO2;
-    case VCO2:  return mdcap.sensorData.VCO2;
-    case REE:   return mdcap.sensorData.REE;
+    case FiO2:  return hmbl.sensorData.FiO2;
+    case VO2:   return hmbl.sensorData.VO2;
+    case VCO2:  return hmbl.sensorData.VCO2;
+    case REE:   return hmbl.sensorData.REE;
     /* RQ e adimensional e os limites sao inteiros; guarda-se em centesimos,
      * como ja se faz no grafico. */
-    case RQ:    return mdcap.sensorData.RQ * 100.0f;
-    case FR:    return (float)mdcap.sensorData.FR;
+    case RQ:    return hmbl.sensorData.RQ * 100.0f;
+    case FR:    return (float)hmbl.sensorData.FR;
     default:    return 0.0f;
     }
 }
@@ -243,7 +243,7 @@ static float readVar(sensor_t v)
 /**
  * O aparelho esta medindo um paciente agora?
  *
- * So nesses tres estados mdcap.sensorData representa alguem: em READY a tela
+ * So nesses tres estados hmbl.sensorData representa alguem: em READY a tela
  * de monitoracao mostra os valores ao vivo, em RECORDING eles estao sendo
  * gravados, e em FINISHED o exame acabou de ser salvo com o paciente
  * possivelmente ainda conectado.
@@ -348,13 +348,13 @@ static void evaluate(void)
         const physRule_t * r = &physRule[i];
         float v = readVar(r->var);
 
-        if(mdcap.settings.Alarms[r->var].minEnable &&
-           v < (float)mdcap.settings.Alarms[r->var].min) {
+        if(hmbl.settings.Alarms[r->var].minEnable &&
+           v < (float)hmbl.settings.Alarms[r->var].min) {
             n++;
             if(r->prio > best) { best = r->prio; msg = r->lowMsg; valid = true; }
         }
-        if(mdcap.settings.Alarms[r->var].maxEnable &&
-           v > (float)mdcap.settings.Alarms[r->var].max) {
+        if(hmbl.settings.Alarms[r->var].maxEnable &&
+           v > (float)hmbl.settings.Alarms[r->var].max) {
             n++;
             if(r->prio > best) { best = r->prio; msg = r->highMsg; valid = true; }
         }
@@ -376,7 +376,7 @@ static void evaluate(void)
 /** Conduz a rajada sonora. */
 static void driveTone(uint32_t dtMs)
 {
-    if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0 || mdcap.monitor.silent) {
+    if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0 || hmbl.monitor.silent) {
         if(toneOn) { audioPulseOff(); toneOn = false; }
         toneAccMs = 0;
         tonePulse = 0;

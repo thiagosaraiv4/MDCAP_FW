@@ -253,7 +253,7 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
 
 uint32_t examResultsWindowMinutes(void)
 {
-    uint32_t m = mdcap.settings.general.averageIntervalMin;
+    uint32_t m = hmbl.settings.general.averageIntervalMin;
     /* As opcoes do dropdown. Valor fora delas so chega aqui por modelo nao
      * inicializado; 5 e o padrao de fabrica e o que o aparelho fazia antes. */
     if(m != 1u && m != 5u && m != 10u) m = 5u;

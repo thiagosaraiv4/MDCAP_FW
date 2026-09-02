@@ -58,7 +58,7 @@ void powerOff()
 
 void powerOn()
 {
-	//mdcap.powerOn = true;
+	//hmbl.powerOn = true;
 	//	lv_obj_add_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);
 	//	lv_obj_clear_flag(StatusBar, LV_OBJ_FLAG_HIDDEN);
 	//
@@ -78,15 +78,15 @@ void powerOn()
  */
 void PowerTask(lv_timer_t * timer)
 {
-	if(mdcap.powerOn)
+	if(hmbl.powerOn)
 	{
 #ifdef QT_SIM
 		/* No simulador nao ha standby de hardware: so registra o desligamento. */
-		mdcap.powerOn = false;
+		hmbl.powerOn = false;
 #else
 		HAL_TIM_PWM_Stop(&htim15, TIM_CHANNEL_1);
 		HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_RESET);
-		mdcap.powerOn = false;
+		hmbl.powerOn = false;
 
 		HAL_EnableDBGStandbyMode();
 		HAL_SuspendTick();
@@ -133,7 +133,7 @@ void PowerTask(lv_timer_t * timer)
 	}
 	//	else
 	//	{
-	//		mdcap.powerOn = true;
+	//		hmbl.powerOn = true;
 	//		HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
 	//		HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_SET);
 	//		lv_obj_add_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);
@@ -143,7 +143,7 @@ void PowerTask(lv_timer_t * timer)
 
 
 
-	// while(mdcap.powerOn == false);
+	// while(hmbl.powerOn == false);
 	// HAL_Delay(500);
 
 	//	HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);

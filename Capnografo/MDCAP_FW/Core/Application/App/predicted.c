@@ -56,7 +56,7 @@ void predictedSelect(predictedEq_t eq)
 
 uint16_t patientAgeYears(void)
 {
-    const char * s = mdcap.patient.dateOfBirth;
+    const char * s = hmbl.patient.dateOfBirth;
     if(!s || lv_strlen(s) < 10) return 0;
 
     int d = (s[0] - '0') * 10 + (s[1] - '0');
@@ -103,13 +103,13 @@ uint8_t predictedMissingFields(void)
     uint8_t need = needs(selected);
     uint8_t miss = 0;
 
-    if((need & PRED_NEED_WEIGHT) && mdcap.patient.weightKg == 0) miss |= PRED_NEED_WEIGHT;
-    if((need & PRED_NEED_HEIGHT) && mdcap.patient.heightCm == 0) miss |= PRED_NEED_HEIGHT;
+    if((need & PRED_NEED_WEIGHT) && hmbl.patient.weightKg == 0) miss |= PRED_NEED_WEIGHT;
+    if((need & PRED_NEED_HEIGHT) && hmbl.patient.heightCm == 0) miss |= PRED_NEED_HEIGHT;
     if((need & PRED_NEED_AGE)    && patientAgeYears() == 0)      miss |= PRED_NEED_AGE;
     /* Sexo nao informado conta como faltando: as equacoes divergem demais entre
      * os dois para escolher um por conta. */
-    if((need & PRED_NEED_SEX)    && mdcap.patient.gender != MALE
-                                 && mdcap.patient.gender != FEMALE) miss |= PRED_NEED_SEX;
+    if((need & PRED_NEED_SEX)    && hmbl.patient.gender != MALE
+                                 && hmbl.patient.gender != FEMALE) miss |= PRED_NEED_SEX;
     return miss;
 }
 
@@ -117,10 +117,10 @@ float predictedREE(void)
 {
     if(predictedMissingFields() != 0) return 0.0f;
 
-    float    w   = (float)mdcap.patient.weightKg;
-    float    h   = (float)mdcap.patient.heightCm;
+    float    w   = (float)hmbl.patient.weightKg;
+    float    h   = (float)hmbl.patient.heightCm;
     uint16_t age = patientAgeYears();
-    bool     male = (mdcap.patient.gender == MALE);
+    bool     male = (hmbl.patient.gender == MALE);
 
     switch(selected) {
 

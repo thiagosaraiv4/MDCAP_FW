@@ -2,8 +2,8 @@
  * @file settingsStore_sim.cpp
  * @brief Backend de persistencia do simulador: um arquivo unico no disco do PC.
  *
- * Fica ao lado dos exames, em %LOCALAPPDATA%/<app>/mdcap-exames/settings.bin
- * (ou em MDCAP_EXAMS, se definida). No equipamento entra outro backend — flash
+ * Fica ao lado dos exames, em %LOCALAPPDATA%/<app>/hmbl-exames/settings.bin
+ * (ou em HM_BL_EXAMS, se definida). No equipamento entra outro backend — flash
  * ou FRAM — e nada acima de settingsBackend_t muda.
  *
  * Grava por arquivo temporario e renomeia. Escrever por cima do original e
@@ -20,10 +20,10 @@
 
 static QString settingsPath()
 {
-    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXAMS"));
+    QString d = QString::fromLocal8Bit(qgetenv("HM_BL_EXAMS"));
     if(d.isEmpty())
         d = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-            + "/mdcap-exames";
+            + "/hmbl-exames";
     QDir().mkpath(d);
     return d + "/settings.bin";
 }

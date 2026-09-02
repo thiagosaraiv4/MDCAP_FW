@@ -3,7 +3,7 @@
  *
  * Espelha a interface de Core/Application/Devices/Spo2/Spo2.h, mas sem
  * comunicacao real: o simulador Qt nao tem o sensor conectado. Os ponteiros
- * recebidos apontam para mdcap.sensorData e podem ser alimentados por
+ * recebidos apontam para hmbl.sensorData e podem ser alimentados por
  * simulateSensors() em sim_stubs.cpp.
  */
 

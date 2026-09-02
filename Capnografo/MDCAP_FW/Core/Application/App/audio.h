@@ -10,7 +10,7 @@
  *     fundamental entre 150 e 1000 Hz, harmonicos, duracao de pulso e a
  *     sequencia de alturas que distingue prioridade alta de media. Onda
  *     quadrada de PWM nao atende isso.
- *  2. mdcap.settings.general.volume ja existe e vai de 10 a 100%, mas com PWM
+ *  2. hmbl.settings.general.volume ja existe e vai de 10 a 100%, mas com PWM
  *     liga/desliga nao ha como honrar: o ajuste esta na tela sem efeito. Com
  *     DAC, amplitude e so um fator na amostra.
  *

@@ -18,7 +18,7 @@
  * O tamanho do binario 0 e o que prova o isolamento dele, e esta escrito na
  * pagina de gravacao. Deixar crescer por causa de andaime tiraria o valor da
  * unica medida que aquele binario oferece. */
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
 
 #include "usbd_core.h"
 #include "usbd_desc.h"
@@ -32,7 +32,7 @@
  * NAO PODE IR PARA O PRODUTO. Um equipamento medico que se apresenta com o
  * identificador de outro fabricante e problema regulatorio e de rastreio, nao
  * detalhe. Quando a placa definitiva existir, o par proprio entra aqui -- e
- * como este arquivo inteiro esta sob MDCAP_BOARD_DK2, ele nem sera compilado
+ * como este arquivo inteiro esta sob HM_BL_BOARD_DK2, ele nem sera compilado
  * la. */
 #define USBD_VID          0x0483
 #define USBD_PID          0x5740
@@ -51,7 +51,7 @@ static uint8_t * serialDesc(USBD_SpeedTypeDef speed, uint16_t * len);
 static uint8_t * cfgDesc(USBD_SpeedTypeDef speed, uint16_t * len);
 static uint8_t * ifaceDesc(USBD_SpeedTypeDef speed, uint16_t * len);
 
-USBD_DescriptorsTypeDef MDCAP_Desc = {
+USBD_DescriptorsTypeDef HM_BL_Desc = {
     devDesc, langDesc, mfcDesc, prodDesc, serialDesc, cfgDesc, ifaceDesc,
 };
 
@@ -148,4 +148,4 @@ static uint8_t * ifaceDesc(USBD_SpeedTypeDef speed, uint16_t * len)
     return s_str;
 }
 
-#endif /* MDCAP_BOARD_DK2 */
+#endif /* HM_BL_BOARD_DK2 */

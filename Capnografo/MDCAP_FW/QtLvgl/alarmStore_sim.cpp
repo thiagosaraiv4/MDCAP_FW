@@ -18,10 +18,10 @@
 
 static QString alarmPath()
 {
-    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXAMS"));
+    QString d = QString::fromLocal8Bit(qgetenv("HM_BL_EXAMS"));
     if(d.isEmpty())
         d = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-            + "/mdcap-exames";
+            + "/hmbl-exames";
     QDir().mkpath(d);
     return d + "/alarms.bin";
 }

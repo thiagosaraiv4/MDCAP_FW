@@ -274,7 +274,7 @@ static bool valuesPlausible(void);
  * ------------------------------------------------------------------------- */
 
 /**
- * Idade em anos a partir de mdcap.patient.dateOfBirth ("dd/mm/aaaa").
+ * Idade em anos a partir de hmbl.patient.dateOfBirth ("dd/mm/aaaa").
  * Zero quando a data nao foi preenchida ou nao e plausivel.
  */
 
@@ -420,32 +420,32 @@ static void infoRefresh(void)
 
     int n = 0;
     n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n%s\n", TXT(STR_INFO_PATIENT),
-                     mdcap.patient.name[0] ? mdcap.patient.name
+                     hmbl.patient.name[0] ? hmbl.patient.name
                                            : TXT(STR_INFO_NOT_ID));
 
     if(age) lv_snprintf(tmp, sizeof(tmp), "%u %s", (unsigned)age, TXT(STR_INFO_AGE));
     else    lv_snprintf(tmp, sizeof(tmp), "%s", TXT(STR_INFO_NO_AGE));
     n += lv_snprintf(buf + n, sizeof(buf) - n, "%s   %s   %u kg   %u cm\n\n",
-                     TXT(mdcap.patient.gender == FEMALE ? STR_SEX_FEMALE :
-                         mdcap.patient.gender == MALE   ? STR_SEX_MALE
+                     TXT(hmbl.patient.gender == FEMALE ? STR_SEX_FEMALE :
+                         hmbl.patient.gender == MALE   ? STR_SEX_MALE
                                                         : STR_SEX_UNKNOWN),
                      tmp,
-                     (unsigned)mdcap.patient.weightKg, (unsigned)mdcap.patient.heightCm);
+                     (unsigned)hmbl.patient.weightKg, (unsigned)hmbl.patient.heightCm);
 
     n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n", TXT(STR_INFO_ENERGY));
     if(pred > 0.0f) {
         n += lv_snprintf(buf + n, sizeof(buf) - n,
                          "%s %d kcal/d   %s %d kcal/d   (%d%%)\n",
-                         TXT(STR_INFO_MEASURED), (int)(mdcap.sensorData.REE + 0.5f),
+                         TXT(STR_INFO_MEASURED), (int)(hmbl.sensorData.REE + 0.5f),
                          TXT(STR_INFO_PREDICTED), (int)(pred + 0.5f),
-                         (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f));
+                         (int)((hmbl.sensorData.REE / pred) * 100.0f + 0.5f));
         n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n\n",
                          TXT(STR_INFO_PRED_NOTE));
     }
     else {
         n += lv_snprintf(buf + n, sizeof(buf) - n, "%s %d kcal/d\n%s\n\n",
                          TXT(STR_INFO_MEASURED),
-                         (int)(mdcap.sensorData.REE + 0.5f),
+                         (int)(hmbl.sensorData.REE + 0.5f),
                          TXT(STR_INFO_PRED_MISSING));
     }
 
@@ -1283,7 +1283,7 @@ static void setCellLabel(calCell_t id, const char * label, const char * unit, bo
 
 void calorimeterSetMode(testMode_t mode)
 {
-    mdcap.monitor.testMode = mode;
+    hmbl.monitor.testMode = mode;
 
     if(mode == MODE_VENTILATOR) {
         /* VT, VE e RF so fazem sentido com ventilador (ERU-P07). */
@@ -1324,7 +1324,7 @@ void calorimeterTranslateWidgets(void)
         case EXAM_RECORDING: txt = TXT(STR_COLLECTING);     col = COL_ACCENT;   break;
         case EXAM_FINISHED:  txt = TXT(STR_TEST_DONE);      col = COL_OK;       break;
         case EXAM_READY:     txt = TXT(STR_READY_TO_START); col = COL_TEXT_SEC; break;
-        default:             txt = TXT(mdcap.monitor.testMode == MODE_VENTILATOR
+        default:             txt = TXT(hmbl.monitor.testMode == MODE_VENTILATOR
                                           ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR);
                              col = COL_TEXT_SEC;       break;
     }
@@ -1533,8 +1533,8 @@ static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
 
-    varHistVO2[varIdx]  = mdcap.sensorData.VO2;
-    varHistVCO2[varIdx] = mdcap.sensorData.VCO2;
+    varHistVO2[varIdx]  = hmbl.sensorData.VO2;
+    varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
     varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
     if(varCount < VAR_WINDOW) varCount++;
 
@@ -1548,32 +1548,32 @@ static void calorimeterTask(lv_timer_t * timer)
     lastCvVCO2 = coefVariation(varHistVCO2, varCount);
     updateVarArc(&arcVO2,  lastCvVO2);
     updateVarArc(&arcVCO2, lastCvVCO2);
-    updateSubstrates(mdcap.sensorData.RQ);
+    updateSubstrates(hmbl.sensorData.RQ);
 
-    setValue(CELL_REE,  mdcap.sensorData.REE,  0);
-    setValue(CELL_RQ,   mdcap.sensorData.RQ,   2);
+    setValue(CELL_REE,  hmbl.sensorData.REE,  0);
+    setValue(CELL_RQ,   hmbl.sensorData.RQ,   2);
 
     /* Aqui a cor comunica ESTADO, nao identidade do parametro — que e o uso
      * que o design system permite. RQ fora de 0,70-1,00 e achado clinico
      * (hiperventilacao, cetose, erro de coleta), entao o numero muda de cor. */
     {
-        float rq = mdcap.sensorData.RQ;
+        float rq = hmbl.sensorData.RQ;
         lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;
         lv_obj_set_style_text_color(cell[CELL_RQ].lb_value, c, 0);
     }
-    setValue(CELL_VO2,  mdcap.sensorData.VO2,  0);
-    setValue(CELL_VCO2, mdcap.sensorData.VCO2, 0);
+    setValue(CELL_VO2,  hmbl.sensorData.VO2,  0);
+    setValue(CELL_VCO2, hmbl.sensorData.VCO2, 0);
 
-    if(mdcap.monitor.testMode == MODE_VENTILATOR) {
-        setValue(CELL_S1, mdcap.sensorData.FiO2, 1);
-        setValue(CELL_S2, (float)mdcap.sensorData.VT, 0);
-        setValue(CELL_S3, mdcap.sensorData.VE, 1);
-        setValue(CELL_S4, (float)mdcap.sensorData.FR, 0);
+    if(hmbl.monitor.testMode == MODE_VENTILATOR) {
+        setValue(CELL_S1, hmbl.sensorData.FiO2, 1);
+        setValue(CELL_S2, (float)hmbl.sensorData.VT, 0);
+        setValue(CELL_S3, hmbl.sensorData.VE, 1);
+        setValue(CELL_S4, (float)hmbl.sensorData.FR, 0);
     }
     else {
-        setValue(CELL_S1, mdcap.sensorData.FiO2,  1);
-        setValue(CELL_S2, mdcap.sensorData.FeO2,  1);
-        setValue(CELL_S3, mdcap.sensorData.FeCO2, 1);
+        setValue(CELL_S1, hmbl.sensorData.FiO2,  1);
+        setValue(CELL_S2, hmbl.sensorData.FeO2,  1);
+        setValue(CELL_S3, hmbl.sensorData.FeCO2, 1);
     }
 
     if(cell[CELL_REE].lb_sub) {
@@ -1583,7 +1583,7 @@ static void calorimeterTask(lv_timer_t * timer)
         float pred = predictedREE();
         if(pred > 0.0f)
             lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% %s",
-                                  (int)((mdcap.sensorData.REE / pred) * 100.0f + 0.5f),
+                                  (int)((hmbl.sensorData.REE / pred) * 100.0f + 0.5f),
                                   TXT(STR_PRED_PCT));
         else
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
@@ -1602,7 +1602,7 @@ static void calorimeterTask(lv_timer_t * timer)
 
         if(st == EXAM_RECORDING) {
             /* REE vem em kcal/dia; 86400 s no dia. */
-            energyKcal += mdcap.sensorData.REE * (CAL_TASK_MS / 1000.0f) / 86400.0f;
+            energyKcal += hmbl.sensorData.REE * (CAL_TASK_MS / 1000.0f) / 86400.0f;
 
             energySinceMs += CAL_TASK_MS;
             if(energySinceMs >= energyStepMs) {
@@ -1667,13 +1667,13 @@ static void calorimeterTask(lv_timer_t * timer)
     if(trendSinceMs >= trendStepMs) {
         trendSinceMs -= trendStepMs;
 
-        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)mdcap.sensorData.VO2);
-        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)mdcap.sensorData.VCO2);
-        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f));
-        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE));
+        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)hmbl.sensorData.VO2);
+        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)hmbl.sensorData.VCO2);
+        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f));
+        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(hmbl.sensorData.REE));
 
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
-        trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
+        trendFiO2[TREND_POINTS - 1] = (int32_t)(hmbl.sensorData.FiO2 + 0.5f);
 
         uint16_t mc = examFlowMarkerCount();
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendMark[i - 1] = trendMark[i];
@@ -1686,7 +1686,7 @@ static void calorimeterTask(lv_timer_t * timer)
 
     examFlowTick(CAL_TASK_MS);
 
-    mdcap.monitor.elapsedSec++;
+    hmbl.monitor.elapsedSec++;
     /* A confirmacao do marcador tem prioridade sobre o relogio enquanto durar:
      * o tempo decorrido volta sozinho e nao se perde nada, mas a confirmacao
      * so aparece uma vez. */
@@ -1710,7 +1710,7 @@ static void calorimeterTask(lv_timer_t * timer)
          * O "d" nao passa pelo i18n: dia, day e dia comecam com d nos tres
          * idiomas, e um rotulo de tres caracteres que muda de largura por causa
          * do idioma desalinha o cabecalho inteiro. */
-        uint32_t seg = mdcap.monitor.elapsedSec / 2u;
+        uint32_t seg = hmbl.monitor.elapsedSec / 2u;
         if(seg < 3600u)
             lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
                                   (unsigned)(seg / 60u), (unsigned)(seg % 60u));
@@ -1729,7 +1729,7 @@ static void calorimeterTask(lv_timer_t * timer)
     /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda
      * era do tempo em que este rotulo mostrava a identificacao. */
     lv_label_set_text(lb_headerPatient,
-                      TXT(mdcap.monitor.testMode == MODE_VENTILATOR
+                      TXT(hmbl.monitor.testMode == MODE_VENTILATOR
                               ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR));
 }
 
@@ -1740,9 +1740,9 @@ static void calorimeterTask(lv_timer_t * timer)
  */
 static bool valuesPlausible(void)
 {
-    float vo2  = mdcap.sensorData.VO2;
-    float rq   = mdcap.sensorData.RQ;
-    float fio2 = mdcap.sensorData.FiO2;
+    float vo2  = hmbl.sensorData.VO2;
+    float rq   = hmbl.sensorData.RQ;
+    float fio2 = hmbl.sensorData.FiO2;
 
     if(vo2  < PLAUS_VO2_MIN  || vo2  > PLAUS_VO2_MAX)  return false;
     if(rq   < PLAUS_RQ_MIN   || rq   > PLAUS_RQ_MAX)   return false;
@@ -1773,16 +1773,16 @@ void calorimeterSeedTrend(void)
     for(uint32_t i = 0; i < TREND_POINTS; i++) {
         float t = (float)i / (float)TREND_POINTS;
         float ramp = 0.55f + 0.45f * t;   /* sobe ate o patamar, como um teste real */
-        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)(mdcap.sensorData.VO2 * ramp));
-        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)(mdcap.sensorData.VCO2 * ramp));
-        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(mdcap.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
-        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(mdcap.sensorData.REE * ramp));
+        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)(hmbl.sensorData.VO2 * ramp));
+        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)(hmbl.sensorData.VCO2 * ramp));
+        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
+        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(hmbl.sensorData.REE * ramp));
 
         /* FiO2 junto: sem isto a tela ampliada de FiO2 abriria em branco na
          * captura, porque a 10 s por ponto uma corrida inteira de captura mal
          * empilha dois. */
         for(uint32_t j = 1; j < TREND_POINTS; j++) trendFiO2[j - 1] = trendFiO2[j];
-        trendFiO2[TREND_POINTS - 1] = (int32_t)(mdcap.sensorData.FiO2 + 0.5f);
+        trendFiO2[TREND_POINTS - 1] = (int32_t)(hmbl.sensorData.FiO2 + 0.5f);
     }
 }
 

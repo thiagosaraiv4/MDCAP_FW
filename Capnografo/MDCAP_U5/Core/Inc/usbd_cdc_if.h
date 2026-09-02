@@ -9,7 +9,7 @@
 
 #include "usbd_cdc.h"
 
-extern USBD_CDC_ItfTypeDef MDCAP_CDC_fops;
+extern USBD_CDC_ItfTypeDef HM_BL_CDC_fops;
 
 /** Sobe a pilha e registra o transporte do MAG. Chamar uma vez, no arranque. */
 void usbCdcInit(void);

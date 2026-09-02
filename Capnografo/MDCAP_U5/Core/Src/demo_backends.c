@@ -38,7 +38,7 @@
 
 #include "main.h"
 
-#if MDCAP_DEMO
+#if HM_BL_DEMO
 
 #include <string.h>
 
@@ -359,7 +359,7 @@ void demoSeedExams(void)
 
     /* OS SENSORES ANTES DE GRAVAR, e cada amostra com um quadro novo.
      *
-     * Sem isto a semeadura grava 870 amostras de ZERO, porque mdcap.sensorData
+     * Sem isto a semeadura grava 870 amostras de ZERO, porque hmbl.sensorData
      * so e preenchido pelo sensorsTick -- e nenhum rodou ainda.
      *
      * (A versao anterior deste comentario dizia que "sensorsInit ja declarou
@@ -379,16 +379,16 @@ void demoSeedExams(void)
      * cair -- senao a primeira amostra ainda nasceria suspeita. */
     for(uint32_t i = 0u; i < 5u; i++) sensorsTick(500u);
 
-    mdcap.monitor.examType = EXAM_CONTINUOUS;
-    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 3 - demo");
+    hmbl.monitor.examType = EXAM_CONTINUOUS;
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Leito 3 - demo");
     examFlowEnterMonitoring();
     if(examFlowStartRecording()) {
         for(uint32_t i = 0u; i < 720u; i++) { sensorsTick(10000u); examFlowTick(10000u); }  /* 2 h */
         examFlowFinish();
     }
 
-    mdcap.monitor.examType = EXAM_SPOT;
-    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", "Leito 7 - demo");
+    hmbl.monitor.examType = EXAM_SPOT;
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Leito 7 - demo");
     examFlowEnterMonitoring();
     if(examFlowStartRecording()) {
         for(uint32_t i = 0u; i < 150u; i++) { sensorsTick(10000u); examFlowTick(10000u); }  /* 25 min */
@@ -396,8 +396,8 @@ void demoSeedExams(void)
     }
 
     examFlowAbort();
-    mdcap.patient.name[0] = '\0';
-    mdcap.monitor.examType = EXAM_SPOT;
+    hmbl.patient.name[0] = '\0';
+    hmbl.monitor.examType = EXAM_SPOT;
 
     /* VOLTA PARA A TELA INICIAL, e isto nao e cosmetico.
      *
@@ -426,4 +426,4 @@ void demoSeedExams(void)
     loadCalHomeScreen();
 }
 
-#endif /* MDCAP_DEMO */
+#endif /* HM_BL_DEMO */

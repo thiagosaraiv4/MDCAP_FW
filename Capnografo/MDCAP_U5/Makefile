@@ -135,7 +135,7 @@ C_SOURCES += $(wildcard Drivers/BSP/Components/*/*.c)
 #
 # Nao e da placa do produto: la o MAG entra por serial e a CN2 nao existe. Os
 # arquivos de cola em Core/Src (usbd_conf, usbd_desc, usbd_cdc_if) sao todos
-# guardados por MDCAP_BOARD_DK2 e compilam para nada fora do kit -- estes aqui
+# guardados por HM_BL_BOARD_DK2 e compilam para nada fora do kit -- estes aqui
 # sao da ST e ficam sempre, mas sem ninguem os chamar o --gc-sections os tira.
 #
 # Veio do pacote do H7 1.11.2, porque a ST NAO empacota a pilha classica para o
@@ -194,13 +194,13 @@ MCUOPTS = $(CPU) -mthumb $(FPU) $(FLOAT)
 # o padrao aqui vira 0 e este bloco sai.
 DEMO ?= 1
 
-# MDCAP_BOARD_DK2 diz QUAL PLACA e, e nao qual microcontrolador.
+# HM_BL_BOARD_DK2 diz QUAL PLACA e, e nao qual microcontrolador.
 #
 # Existe porque o kit e a placa do produto compartilham o MCU mas NAO os
 # perifericos: no kit o TIM3 e o retroiluminador do LCD, no produto e o
 # buzzer. Guardar por STM32U5G9xx calaria o alarme do produto, que tambem
 # sera U5. Quem criar o projeto da placa definitiva NAO define isto.
-DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DMDCAP_DEMO=$(DEMO) -DMDCAP_BOARD_DK2=1 $(NEMA_DEFS) $(DIAG_DEFS)
+DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DHM_BL_DEMO=$(DEMO) -DHM_BL_BOARD_DK2=1 $(NEMA_DEFS) $(DIAG_DEFS)
 
 INCLUDES  = -ICore/Inc
 INCLUDES += -IDrivers/STM32U5xx_HAL_Driver/Inc
@@ -261,11 +261,11 @@ ifneq ($(LV_NEMA),0)
   NEMA_DEFS   :=
 else
   # UM flag so desliga os DOIS lados: o -D apaga o LV_USE_NEMA_GFX no lv_conf.h
-  # (que passou a respeitar MDCAP_NO_NEMA) e aqui some o -l da biblioteca.
+  # (que passou a respeitar HM_BL_NO_NEMA) e aqui some o -l da biblioteca.
   # Antes eram duas edicoes em arquivos diferentes, e esquecer uma dava erro de
   # link confuso ou cola compilada sem biblioteca.
   NEMA_LDLIBS :=
-  NEMA_DEFS   := -DMDCAP_NO_NEMA=1
+  NEMA_DEFS   := -DHM_BL_NO_NEMA=1
 endif
 
 # DIAG=1 -- LCD PURO. O firmware para logo depois do painel subir.
@@ -292,7 +292,7 @@ endif
 # Proposto por revisao externa em 28/08/2026. E o teste que faltava.
 DIAG ?= 0
 ifneq ($(DIAG),0)
-  DIAG_DEFS := -DMDCAP_DIAG_LCD=1
+  DIAG_DEFS := -DHM_BL_DIAG_LCD=1
 else
   DIAG_DEFS :=
 endif

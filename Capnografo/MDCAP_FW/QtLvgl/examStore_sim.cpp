@@ -2,7 +2,7 @@
  * examStore_sim.cpp
  *
  * Backend de armazenamento do simulador: cada exame e um arquivo em
- * %LOCALAPPDATA%/mdcap-exames (ou MDCAP_EXAMS, se definida).
+ * %LOCALAPPDATA%/hmbl-exames (ou HM_BL_EXAMS, se definida).
  *
  * Existe para que FW04 (armazenamento) e FW05 (exportacao CSV) possam ser
  * desenvolvidos e validados por inteiro antes de existir placa — formato do
@@ -21,10 +21,10 @@
 
 static QString examDir()
 {
-    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXAMS"));
+    QString d = QString::fromLocal8Bit(qgetenv("HM_BL_EXAMS"));
     if(d.isEmpty())
         d = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-            + "/mdcap-exames";
+            + "/hmbl-exames";
     QDir().mkpath(d);
     return d;
 }
@@ -152,7 +152,7 @@ static bool simRemove(uint32_t id)
  */
 static QString exportDir()
 {
-    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXPORT"));
+    QString d = QString::fromLocal8Bit(qgetenv("HM_BL_EXPORT"));
     if(d.isEmpty()) d = examDir() + "/export";
     QDir().mkpath(d);
     return d;

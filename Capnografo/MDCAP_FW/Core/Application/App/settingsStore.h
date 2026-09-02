@@ -3,7 +3,7 @@
  * @brief Persistencia dos AJUSTES DE CONFORTO entre reinicios.
  *
  * ESCOPO, e ele e estreito de proposito: so o bloco
- * mdcap.settings.general — idioma, formatos de data e hora, brilho, volume,
+ * hmbl.settings.general — idioma, formatos de data e hora, brilho, volume,
  * intervalo entre amostras e intervalo de media.
  *
  * NAO cobre limites de alarme nem fatores de calibracao. Os tres foram
@@ -50,7 +50,7 @@ typedef struct
 void settingsStoreInstall(const settingsBackend_t * backend);
 
 /**
- * Le o bloco gravado e aplica em mdcap.settings.general.
+ * Le o bloco gravado e aplica em hmbl.settings.general.
  *
  * Chamar DEPOIS de resetSettings(), no arranque: o que estiver gravado
  * sobrescreve os valores de fabrica, e o que faltar continua de fabrica.

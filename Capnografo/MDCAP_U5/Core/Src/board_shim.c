@@ -49,7 +49,7 @@
  * estiverem parados, e o canal 4 do BSP fica ligado. A tela apagada tinha outra
  * causa, no main.c: a semeadura dos exames rodava antes de as telas existirem.
  *
- * Mesmo assim o beep() nao toca no TIM3 quando MDCAP_BOARD_DK2 esta definido, e
+ * Mesmo assim o beep() nao toca no TIM3 quando HM_BL_BOARD_DK2 esta definido, e
  * isso E PRECAUCAO CONSCIENTE: mudar periodo ou prescaler para gerar um tom
  * mexeria no PWM do retroiluminador, e o kit nao tem buzzer -- nao ha nada a
  * perder. Quem for usar este handle: no kit ele esta segurando a luz do
@@ -215,7 +215,7 @@ void BoardShim_TimersInit(void)
     oc.OCFastMode = TIM_OCFAST_DISABLE;
     if(HAL_TIM_PWM_ConfigChannel(&htim15, &oc, TIM_CHANNEL_1) != HAL_OK) Error_Handler();
 
-#if defined(MDCAP_BOARD_DK2)
+#if defined(HM_BL_BOARD_DK2)
     /* NO KIT, O TIM3 E DO BSP -- e nao nosso.
      *
      * Aqui o TIM3 canal 4 (PE6) e o PWM do RETROILUMINADOR do painel, e quem o
@@ -233,7 +233,7 @@ void BoardShim_TimersInit(void)
      * main_app() chama HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1) fora do
      * simulador, e com o handle sem Instance isso e desreferencia de ponteiro
      * nulo -- HardFault. Ja o htim3, no kit, nao e tocado por ninguem: o
-     * beep() e no-op sob MDCAP_BOARD_DK2, porque a placa nao tem buzzer.
+     * beep() e no-op sob HM_BL_BOARD_DK2, porque a placa nao tem buzzer.
      *
      * ⚠ GUARDA POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto tambem
      * sera U5, e la o TIM3 E o buzzer e PRECISA desta configuracao.
@@ -249,7 +249,7 @@ void BoardShim_TimersInit(void)
     htim3.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
     if(HAL_TIM_PWM_Init(&htim3) != HAL_OK) Error_Handler();
     if(HAL_TIM_PWM_ConfigChannel(&htim3, &oc, TIM_CHANNEL_2) != HAL_OK) Error_Handler();
-#endif /* MDCAP_BOARD_DK2 */
+#endif /* HM_BL_BOARD_DK2 */
 }
 
 /**

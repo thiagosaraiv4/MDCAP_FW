@@ -17,13 +17,13 @@
 #include "stm32u5g9j_discovery.h"
 #include "stm32u5g9j_discovery_lcd.h"
 #include "stm32u5g9j_discovery_ts.h"
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
 #include "usbd_cdc_if.h"
 #include "mag_uart.h"
 #endif
 #include <app.h>
 #include <mag.h>
-#if MDCAP_DEMO
+#if HM_BL_DEMO
 /* wd_splashPage: e por ele que main() sabe que o splash acabou de montar
  * as telas -- ver o comentario da semeadura, abaixo. */
 #include <gui/splash.h>
@@ -78,7 +78,7 @@ static uint16_t FB2[FB_PIXELS] __attribute__((aligned(32)));
 static lv_display_t * lv_display_driver;
 
 void SystemClock_Config(void);
-#if MDCAP_DIAG_LCD
+#if HM_BL_DIAG_LCD
 /**
  * LCD PURO -- o teste que separa a cadeia fisica da cadeia de software.
  *
@@ -157,7 +157,7 @@ static void diagLcdPuro(void)
         HAL_Delay(500);
     }
 }
-#endif /* MDCAP_DIAG_LCD */
+#endif /* HM_BL_DIAG_LCD */
 
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
 static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
@@ -254,7 +254,7 @@ int main(void)
     BSP_LCD_DisplayOn(0);
     BSP_LCD_SetBrightness(0, 100);
 
-#if MDCAP_DIAG_LCD
+#if HM_BL_DIAG_LCD
     /* PARA AQUI, DE PROPOSITO. Ver diagLcdPuro() acima: nada mais e
      * inicializado, e o que a tela mostrar isola a cadeia fisica da de
      * software. Nao retorna. */
@@ -311,14 +311,14 @@ int main(void)
         lv_indev_set_read_cb(indev_keypad, keypad_read);
     }
 
-#if MDCAP_DEMO
+#if HM_BL_DEMO
     /* Antes do main_app(): o appInit() ja le os ajustes e a calibracao
      * gravados, e sem backend instalado ele leria "nada" e cairia no padrao de
      * fabrica -- depois disso, instalar nao adianta mais. */
     demoInstallBackends();
 #endif
 
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
     /* A porta serial virtual da CN2 -- ANDAIME DO KIT.
      *
      * Vem depois do PAINEL (BSP_LCD_DisplayOn e brilho ja rodaram), mas ANTES
@@ -348,7 +348,7 @@ int main(void)
     g_bootStep = BOOT_APP;
     main_app();
 
-#if MDCAP_DEMO
+#if HM_BL_DEMO
     /* A SEMEADURA SO DEPOIS QUE O SPLASH TERMINAR DE MONTAR AS TELAS.
      *
      * Aqui estava a chamada direta a demoSeedExams(), e ela TRAVAVA O APARELHO
@@ -391,13 +391,13 @@ int main(void)
     uint32_t magAnterior = HAL_GetTick();
 
     while(1) {
-#if MDCAP_DEMO
+#if HM_BL_DEMO
         demoPumpSensors();
 #endif
         /* O RELOGIO DO MAG ANDA AQUI, e nao dentro do sensorsTick.
          *
          * Ele estava pendurado no sensorsTick ate 29/08/2026 -- e o sensorsTick
-         * so e chamado pelo demoPumpSensors, que vive sob #if MDCAP_DEMO. No
+         * so e chamado pelo demoPumpSensors, que vive sob #if HM_BL_DEMO. No
          * build DEMO=0, que e o que vai para o PRODUTO, o magTick simplesmente
          * nao existia: conferido com nm, ausente do binario 2 enquanto o
          * magAutoCal estava la. A calibracao comecaria e os 40 s nunca
@@ -415,7 +415,7 @@ int main(void)
             magAnterior = agora;
         }
 
-#if defined(MDCAP_BOARD_DK2) && !MDCAP_DIAG_LCD
+#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
         /* Mostra na CN2 o que a MAG mandou. A ISR captura; aqui so se drena,
          * porque falar com o USB de dentro de uma interrupcao seria trocar um
          * problema simples por um de concorrencia. */

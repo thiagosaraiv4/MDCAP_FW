@@ -101,10 +101,10 @@ bool patientArchiveSelect(uint32_t i)
     const patientEntry_t * e = patientArchiveAt(i);
     if(!e) return false;
 
-    lv_snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "%s", e->name);
-    lv_snprintf(mdcap.patient.dateOfBirth, sizeof(mdcap.patient.dateOfBirth),
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", e->name);
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth),
                 "%s", e->dob);
-    mdcap.patient.gender = (patientGender_t)e->gender;
+    hmbl.patient.gender = (patientGender_t)e->gender;
 
     /* Peso e altura NAO vem do arquivo, de proposito: mudam entre internacoes e
      * sao justamente o que o operador tem de conferir a cada exame. Trazer os
@@ -116,8 +116,8 @@ bool patientArchiveSelect(uint32_t i)
      * PACIENTE ANTERIOR no campo do recem-escolhido — que e pior que trazer o
      * dele proprio de tres meses atras. Zero significa "nao informado" e a tela
      * mostra o campo em branco. */
-    mdcap.patient.weightKg = 0;
-    mdcap.patient.heightCm = 0;
+    hmbl.patient.weightKg = 0;
+    hmbl.patient.heightCm = 0;
 
     return true;
 }

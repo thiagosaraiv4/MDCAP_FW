@@ -414,10 +414,10 @@ void event_handler(lv_event_t *e)
     else if (obj == cb_idiom)
     {
         // Language dropdown selected
-        if (lv_dropdown_get_selected(cb_idiom) != mdcap.settings.general.idiom)
+        if (lv_dropdown_get_selected(cb_idiom) != hmbl.settings.general.idiom)
         {
             // Update selected language in settings
-            mdcap.settings.general.idiom = lv_dropdown_get_selected(cb_idiom);
+            hmbl.settings.general.idiom = lv_dropdown_get_selected(cb_idiom);
 
             // Update widgets' text with new language
             /* Uma chamada so. Antes eram tres escolhidas a mao, e as telas
@@ -431,12 +431,12 @@ void event_handler(lv_event_t *e)
     else if (obj == cb_HourFormat)
     {
         // Hour format dropdown selected
-        mdcap.settings.general.hourFormat = (hourFormat_t)lv_dropdown_get_selected(cb_HourFormat);
+        hmbl.settings.general.hourFormat = (hourFormat_t)lv_dropdown_get_selected(cb_HourFormat);
     }
     else if (obj == cb_dateFormat)
     {
         // Date format dropdown selected
-        mdcap.settings.general.dateFormat = (dateFormat_t)lv_dropdown_get_selected(cb_dateFormat);
+        hmbl.settings.general.dateFormat = (dateFormat_t)lv_dropdown_get_selected(cb_dateFormat);
     }
     else if (obj == rl_hour || obj == rl_min || obj == rl_sec || obj == rl_month || obj == rl_year || obj == rl_day)
     {
@@ -483,7 +483,7 @@ void event_handler(lv_event_t *e)
 
         new_time.tm_isdst = -1;   /* deixa a biblioteca decidir */
 
-        mdcap.time = mktime(&new_time);
+        hmbl.time = mktime(&new_time);
         updateDateTime(&new_time);
     }
 }
@@ -544,9 +544,9 @@ lv_obj_t * generalTitleLabel(void)  { return lb_title; }
  * aparelho em 24 h. */
 static void syncDropdownsToModel(void)
 {
-    lv_dropdown_set_selected(cb_idiom,      (uint32_t)mdcap.settings.general.idiom);
-    lv_dropdown_set_selected(cb_HourFormat, (uint32_t)mdcap.settings.general.hourFormat);
-    lv_dropdown_set_selected(cb_dateFormat, (uint32_t)mdcap.settings.general.dateFormat);
+    lv_dropdown_set_selected(cb_idiom,      (uint32_t)hmbl.settings.general.idiom);
+    lv_dropdown_set_selected(cb_HourFormat, (uint32_t)hmbl.settings.general.hourFormat);
+    lv_dropdown_set_selected(cb_dateFormat, (uint32_t)hmbl.settings.general.dateFormat);
 }
 
 void loadGeneralScreen()
@@ -581,13 +581,13 @@ void generalTranslateWidgets(void)
      * diferente de zero. Ler o modelo faz os dois concordarem sempre. */
     {
         lv_dropdown_set_options(cb_idiom, TXT(STR_GEN_LANG_OPTS));
-        lv_dropdown_set_selected(cb_idiom, (uint32_t)mdcap.settings.general.idiom);
+        lv_dropdown_set_selected(cb_idiom, (uint32_t)hmbl.settings.general.idiom);
     }
     lv_label_set_text(lb_idiom, TXT(STR_GEN_LANG)); // Update language label text
     {
         lv_dropdown_set_options(cb_HourFormat, TXT(STR_GEN_HOURFMT_OPTS));
         lv_dropdown_set_selected(cb_HourFormat,
-                                 (uint32_t)mdcap.settings.general.hourFormat);
+                                 (uint32_t)hmbl.settings.general.hourFormat);
     }
     lv_label_set_text(lb_HourFormat, TXT(STR_GEN_HOURFMT)); // Update hour format label text
     {
@@ -597,7 +597,7 @@ void generalTranslateWidgets(void)
          * conta propria. */
         lv_dropdown_set_options(cb_dateFormat, TXT(STR_GEN_DATEFMT_OPTS));
         lv_dropdown_set_selected(cb_dateFormat,
-                                 (uint32_t)mdcap.settings.general.dateFormat);
+                                 (uint32_t)hmbl.settings.general.dateFormat);
     }
     lv_label_set_text(lb_dateFormat, TXT(STR_GEN_DATEFMT)); // Update date format label text
     lv_label_set_text(lb_hour, TXT(STR_GEN_HOUR)); // Update hour label text

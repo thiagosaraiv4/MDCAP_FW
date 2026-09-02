@@ -3,7 +3,7 @@
  * @brief Backend de persistencia da calibracao no simulador: um arquivo.
  *
  * Fica ao lado dos exames e dos ajustes, em
- * %LOCALAPPDATA%/<app>/mdcap-exames/calibration.bin (ou em MDCAP_EXAMS).
+ * %LOCALAPPDATA%/<app>/hmbl-exames/calibration.bin (ou em HM_BL_EXAMS).
  *
  * ARQUIVO SEPARADO do settings.bin de proposito, e nao por comodidade: os dois
  * blocos tem dono, cadencia e consequencia diferentes. Juntos, um bloco de
@@ -25,10 +25,10 @@
 
 static QString calPath()
 {
-    QString d = QString::fromLocal8Bit(qgetenv("MDCAP_EXAMS"));
+    QString d = QString::fromLocal8Bit(qgetenv("HM_BL_EXAMS"));
     if(d.isEmpty())
         d = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation)
-            + "/mdcap-exames";
+            + "/hmbl-exames";
     QDir().mkpath(d);
     return d + "/calibration.bin";
 }

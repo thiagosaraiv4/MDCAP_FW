@@ -1018,7 +1018,7 @@
     /* O simulador desenha por software num PC: nao ha GPU2D, e a biblioteca e
      * um .a de Cortex-M33. Ligar aqui quebraria o build do simulador. */
     #define LV_USE_NEMA_GFX 0
-#elif defined(MDCAP_NO_NEMA)
+#elif defined(HM_BL_NO_NEMA)
     /* Escape para desligar o NeoChrom SEM editar este arquivo.
      *
      * Antes, desligar exigia mexer em DOIS lugares -- este define e o LV_NEMA do

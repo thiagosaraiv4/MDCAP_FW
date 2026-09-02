@@ -21,34 +21,34 @@ void resetSettings(void)
          * DEFAULT_CAL_MAX_ENABLE em app.h. */
         bool isCalorimetry = (i > PR);
 
-        mdcap.settings.Alarms[i].minEnable = isCalorimetry ? DEFAULT_CAL_MIN_ENABLE : DEFAULT_MIN_ENABLE;
-        mdcap.settings.Alarms[i].maxEnable = isCalorimetry ? DEFAULT_CAL_MAX_ENABLE : DEFAULT_MAX_ENABLE;
-        mdcap.settings.Alarms[i].min       = DEFAULT_MIN_THRESHOLD;
-        mdcap.settings.Alarms[i].max       = DEFAULT_MAX_THRESHOLD;
+        hmbl.settings.Alarms[i].minEnable = isCalorimetry ? DEFAULT_CAL_MIN_ENABLE : DEFAULT_MIN_ENABLE;
+        hmbl.settings.Alarms[i].maxEnable = isCalorimetry ? DEFAULT_CAL_MAX_ENABLE : DEFAULT_MAX_ENABLE;
+        hmbl.settings.Alarms[i].min       = DEFAULT_MIN_THRESHOLD;
+        hmbl.settings.Alarms[i].max       = DEFAULT_MAX_THRESHOLD;
     }
 
-    mdcap.settings.general.idiom              = DEFAULT_IDIOM;
-    mdcap.settings.general.dateFormat         = DEFAULT_DATE_FORMAT;
-    mdcap.settings.general.hourFormat         = DEFAULT_HOUR_FORMAT;
-    mdcap.settings.general.volume             = DEFAULT_VOLUME;
-    mdcap.settings.general.backLigth          = DEFAULT_BACKLIGHT;
-    mdcap.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
-    mdcap.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
-    mdcap.monitor.silent                      = DEFAULT_SILENT_MODE;
+    hmbl.settings.general.idiom              = DEFAULT_IDIOM;
+    hmbl.settings.general.dateFormat         = DEFAULT_DATE_FORMAT;
+    hmbl.settings.general.hourFormat         = DEFAULT_HOUR_FORMAT;
+    hmbl.settings.general.volume             = DEFAULT_VOLUME;
+    hmbl.settings.general.backLigth          = DEFAULT_BACKLIGHT;
+    hmbl.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
+    hmbl.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
+    hmbl.monitor.silent                      = DEFAULT_SILENT_MODE;
 
     /* Os blocos sensorSpO2 e sensorCO2 continuam sendo inicializados mesmo com
      * as telas de sensor removidas: os campos seguem no modelo e ler lixo deles
      * seria pior que manter quatro atribuicoes mortas. Saem quando sair a
      * struct, junto com a decisao sobre o enum de alarmes. */
-    mdcap.settings.sensorSpO2.SpO2Range  = DEFAULT_SPO2_RANGE;
-    mdcap.settings.sensorSpO2.SpO2Tend   = DEFAULT_SPO2_TEND;
-    mdcap.settings.sensorSpO2.prRange    = DEFAULT_PR_RANGE;
-    mdcap.settings.sensorSpO2.chartSpeed = DEFAULT_SPO2_CHART_SPEED;
+    hmbl.settings.sensorSpO2.SpO2Range  = DEFAULT_SPO2_RANGE;
+    hmbl.settings.sensorSpO2.SpO2Tend   = DEFAULT_SPO2_TEND;
+    hmbl.settings.sensorSpO2.prRange    = DEFAULT_PR_RANGE;
+    hmbl.settings.sensorSpO2.chartSpeed = DEFAULT_SPO2_CHART_SPEED;
 
-    mdcap.settings.sensorCO2.CO2Range   = DEFAULT_CO2_RANGE;
-    mdcap.settings.sensorCO2.CO2Tend    = DEFAULT_CO2_TEND;
-    mdcap.settings.sensorCO2.frRange    = DEFAULT_FR_RANGE;
-    mdcap.settings.sensorCO2.chartSpeed = DEFAULT_CO2_CHART_SPEED;
+    hmbl.settings.sensorCO2.CO2Range   = DEFAULT_CO2_RANGE;
+    hmbl.settings.sensorCO2.CO2Tend    = DEFAULT_CO2_TEND;
+    hmbl.settings.sensorCO2.frRange    = DEFAULT_FR_RANGE;
+    hmbl.settings.sensorCO2.chartSpeed = DEFAULT_CO2_CHART_SPEED;
 
     /* Por cima do laco acima, que deu 0 e 120 a TODAS as variaveis. Em
      * kcal/dia e mL/min esses numeros nao significam nada — um maximo de 120

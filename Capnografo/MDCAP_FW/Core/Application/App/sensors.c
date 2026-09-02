@@ -46,28 +46,28 @@ void sensorsInit(void)
  *  e o CSV precisam concordar sobre qual REE foi medido em cada instante. */
 static void derive(void)
 {
-    if(mdcap.sensorData.VO2 > 0.0f)
-        mdcap.sensorData.RQ = mdcap.sensorData.VCO2 / mdcap.sensorData.VO2;
+    if(hmbl.sensorData.VO2 > 0.0f)
+        hmbl.sensorData.RQ = hmbl.sensorData.VCO2 / hmbl.sensorData.VO2;
     else
-        mdcap.sensorData.RQ = 0.0f;
+        hmbl.sensorData.RQ = 0.0f;
 
     /* Weir abreviada, sem o termo de nitrogenio urinario: o erro fica abaixo
      * de 2% e a coleta de urina de 24 h nao acontece a beira do leito. O 1,44
      * converte mL/min em L/dia. */
-    mdcap.sensorData.REE = (3.941f * mdcap.sensorData.VO2 +
-                            1.106f * mdcap.sensorData.VCO2) * 1.44f;
+    hmbl.sensorData.REE = (3.941f * hmbl.sensorData.VO2 +
+                            1.106f * hmbl.sensorData.VCO2) * 1.44f;
 }
 
 static void apply(const sensorReading_t * r)
 {
-    mdcap.sensorData.VO2   = r->VO2;
-    mdcap.sensorData.VCO2  = r->VCO2;
-    mdcap.sensorData.FiO2  = r->FiO2;
-    mdcap.sensorData.FeO2  = r->FeO2;
-    mdcap.sensorData.FeCO2 = r->FeCO2;
-    mdcap.sensorData.VE    = r->VE;
-    mdcap.sensorData.VT    = r->VT;
-    mdcap.sensorData.FR    = r->FR;
+    hmbl.sensorData.VO2   = r->VO2;
+    hmbl.sensorData.VCO2  = r->VCO2;
+    hmbl.sensorData.FiO2  = r->FiO2;
+    hmbl.sensorData.FeO2  = r->FeO2;
+    hmbl.sensorData.FeCO2 = r->FeCO2;
+    hmbl.sensorData.VE    = r->VE;
+    hmbl.sensorData.VT    = r->VT;
+    hmbl.sensorData.FR    = r->FR;
     derive();
 }
 

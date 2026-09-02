@@ -82,7 +82,7 @@ static void sensorPump(lv_timer_t * t)
 }
 
 /* Grava um exame completo e exporta o CSV, exercitando FW04 e FW05 de ponta a
- * ponta sem hardware. Roda uma vez no arranque do simulador, com MDCAP_EXAMS
+ * ponta sem hardware. Roda uma vez no arranque do simulador, com HM_BL_EXAMS
  * apontando para onde os arquivos devem sair. */
 void simulateExamRecording(const char * csvPath)
 {
@@ -98,16 +98,16 @@ void simulateExamRecording(const char * csvPath)
 
         examSample_t s = {};
         s.t_s   = i * 10;
-        s.REE   = mdcap.sensorData.REE;
-        s.RQ    = mdcap.sensorData.RQ;
-        s.VO2   = mdcap.sensorData.VO2;
-        s.VCO2  = mdcap.sensorData.VCO2;
-        s.FiO2  = mdcap.sensorData.FiO2;
-        s.FeO2  = mdcap.sensorData.FeO2;
-        s.FeCO2 = mdcap.sensorData.FeCO2;
-        s.VE    = mdcap.sensorData.VE;
-        s.VT    = mdcap.sensorData.VT;
-        s.FR    = mdcap.sensorData.FR;
+        s.REE   = hmbl.sensorData.REE;
+        s.RQ    = hmbl.sensorData.RQ;
+        s.VO2   = hmbl.sensorData.VO2;
+        s.VCO2  = hmbl.sensorData.VCO2;
+        s.FiO2  = hmbl.sensorData.FiO2;
+        s.FeO2  = hmbl.sensorData.FeO2;
+        s.FeCO2 = hmbl.sensorData.FeCO2;
+        s.VE    = hmbl.sensorData.VE;
+        s.VT    = hmbl.sensorData.VT;
+        s.FR    = hmbl.sensorData.FR;
         /* Primeiras amostras fora do estado estacionario, como num teste real:
          * o paciente leva alguns minutos para estabilizar. */
         s.flags = (i > 18) ? EXAM_FLAG_STEADY : 0;
@@ -130,10 +130,10 @@ void simulateExamRecording(const char * csvPath)
 void simulateSensorsStart()
 {
     /* Paciente de demonstracao, para o cabecalho e o predito nao ficarem vazios. */
-    snprintf(mdcap.patient.name, sizeof(mdcap.patient.name), "Demo Ventilador");
-    mdcap.patient.gender   = MALE;
-    mdcap.patient.weightKg = 80;
-    mdcap.patient.heightCm = 170;
+    snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Demo Ventilador");
+    hmbl.patient.gender   = MALE;
+    hmbl.patient.weightKg = 80;
+    hmbl.patient.heightCm = 170;
 
     sensorsSetBackend(&simSensorBackend);
     sensorsInit();
@@ -145,13 +145,13 @@ void BatteryStats()
     /* Bateria ficticia: 76%, descarregando, para a barra de status ter o que
      * mostrar. Corrente negativa = descarga (positiva acionaria o icone de
      * carregamento em app.cpp). */
-    mdcap.batt.soc          = 76;
-    mdcap.batt.volts        = 3900;
-    mdcap.batt.current      = -250;
-    mdcap.batt.fullCapacity = 2200;
-    mdcap.batt.capacity     = 1672;
-    mdcap.batt.power        = -975;
-    mdcap.batt.health       = 98;
+    hmbl.batt.soc          = 76;
+    hmbl.batt.volts        = 3900;
+    hmbl.batt.current      = -250;
+    hmbl.batt.fullCapacity = 2200;
+    hmbl.batt.capacity     = 1672;
+    hmbl.batt.power        = -975;
+    hmbl.batt.health       = 98;
 
     /* O simulador TEM medidor de bateria, por definicao: os numeros acima sao
      * a cenografia. Sem esta linha o app.cpp -- que e compartilhado -- cairia
@@ -160,5 +160,5 @@ void BatteryStats()
      * Este stub existe justamente porque o powerManager.cpp real NAO e
      * compilado aqui; entao todo campo novo daquele lado precisa aparecer
      * deste. Acrescentado em 29/08/2026 junto com batt.valido. */
-    mdcap.batt.valido       = true;
+    hmbl.batt.valido       = true;
 }

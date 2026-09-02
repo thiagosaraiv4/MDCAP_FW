@@ -49,15 +49,22 @@ COMECE-AQUI.txt explica. Isto aqui e para ALTERAR o firmware.
   Quem configura o hardware de verdade e o BSP oficial da ST
   mais os .c de Core/Src.
 
-TRES PASTAS, IRMAS, e as tres precisam ficar lado a lado:
+DUAS PASTAS IRMAS, e as duas precisam ficar lado a lado:
 
   HM_BL/       o projeto do alvo: HAL, BSP, main.c
   Aplicacao/   telas, protocolo, logica do exame
-  Simulador/   o simulador de PC e as 603 verificacoes
 
 O HM_BL alcanca a aplicacao por caminho RELATIVO, subindo dois
 niveis a partir da pasta de saida (../../Aplicacao/App e as
 outras). Elas tem de continuar irmas. Isso importa no passo 2.
+
+  binarios-prontos/  vem junto, mas nao entra no build: e
+                     firmware pronto, para gravar sem IDE.
+
+>>> O simulador de PC, com as 603 verificacoes automaticas, NAO
+    vai neste pacote -- ele nao e preciso para compilar nem para
+    gravar. Se voce for mexer na logica ou no protocolo e quiser
+    testar sem placa, peca que ele vai.
 
 >>> E IGNORE O MDCAP_FW, se aparecer. E de outro
     microcontrolador, nao linka desde 11/08/2026 de proposito,

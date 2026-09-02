@@ -8,7 +8,72 @@
 
 ---
 
-## 🚚 PRÓXIMA TAREFA: migrar para o HM_BL, e aposentar MDCAP_U5/MDCAP_FW
+## 🏷️ DECIDIDO EM 01/09/2026: o projeto vira HM_BL, e "MDCAP" some por completo
+
+**HandyMet Beira de Leito.** Não é só trocar nome de pasta: o pedido é que o
+projeto *seja ou pareça* todo novo, sem nenhum `MDCAP` em lugar nenhum.
+
+### A estrutura escolhida
+
+```
+HM_BL/          firmware — o projeto gerenciado do CubeIDE
+Aplicacao/      telas, protocolo, lógica (hoje MDCAP_FW/Core/Application)
+Simulador/      o Qt com os 603 testes (hoje MDCAP_FW/QtLvgl)
+```
+
+**Por que irmãs, e não a aplicação dentro do HM_BL:** o simulador **não é
+firmware** — roda em PC e é o banco de ensaio. Pô-lo dentro da pasta do
+firmware inverte a relação. E a aplicação é dos dois, então não pertence a
+nenhum.
+
+### 🔴 A ORDEM, e ela vale mais que a estrutura
+
+**1. Renomear PRIMEIRO, com tudo no lugar onde está.**
+
+Alcance **medido em 01/09/2026**, e não estimado: **44 arquivos** de código
+citam `MDCAP`, com **301 usos de `mdcap.`** — a estrutura global. Mais nove
+famílias de macro:
+
+`MDCAP_DEMO` · `MDCAP_BOARD_DK2` · `MDCAP_DIAG_LCD` · `MDCAP_NO_NEMA`
+`MDCAP_MAG_BAUD` · `MDCAP_CDC_*` · `MDCAP_FW_VERSION` · e os nomes de pasta
+`MDCAP_FW` / `MDCAP_U5`, que aparecem dentro de código e de Makefile.
+
+> Anotação anterior dizia "439 usos em 46 arquivos". Era de agosto e não
+> conferia mais — o número acima foi contado hoje.
+
+> **Renomear símbolo não pode mudar o binário em um byte.** Com o Makefile
+> ainda funcionando, a régua é implacável: recompilar tem de dar exatamente
+> **488.276** bytes de texto (sem flag) e **465.036** (`LV_NEMA=0`), e os
+> **603 testes** têm de continuar passando. Divergiu? Foi a renomeação, e
+> sabe-se onde procurar.
+
+**2. Mover as pastas** para `HM_BL` / `Aplicacao` / `Simulador`, ajustando
+caminhos no Makefile, no `.project` (o *linked resource*), no `QtLvgl.pro` e
+no empacotador.
+
+**3. Migrar o build** do Makefile para o projeto gerenciado — o plano detalhado
+está na seção seguinte deste documento, com defines, includes, exclusões e o
+molde do assistente em `Docs/hm-bl-molde/`.
+
+**4. Só então apagar** `MDCAP_U5`, `MDCAP_FW` e o legado do H743.
+
+> ⚠️ **Não junte os passos.** Mover pasta e renomear ao mesmo tempo muda o
+> tamanho do binário por causa dos caminhos, e aí a única régua que existiria
+> deixa de valer. Cada passo tem a sua; juntos, nenhum tem.
+
+### O que NÃO pode se perder no caminho
+
+| | |
+|---|---|
+| as **quatro variantes** | `LV_NEMA`, `DEMO`, `DIAG` — o DIAG é o que separa cadeia física de software |
+| os **603 testes** | vivem no `lvglsimulator.cpp` e compilam por `qmake`, não pelo Makefile |
+| a **guarda do `NEMA`** | o Makefile aborta se digitarem `NEMA=` em vez de `LV_NEMA=` |
+| os **endereços de diagnóstico** | mudam a cada compilação; o empacotador confere e aborta se o texto citar endereço inexistente |
+| o **`build-cubeide.bat`** | acha o `make` de qualquer versão do CubeIDE — se o build gerenciado o dispensar, ele sai; até lá, fica |
+
+---
+
+## 🚚 O PASSO 3 em detalhe: o build gerenciado do HM_BL, e aposentar MDCAP_U5/MDCAP_FW
 
 Decidido em 01/09/2026. O projeto passa a se chamar **HM_BL** e a ser
 **gerenciado pelo CubeIDE** — sem Makefile. O assistente já gerou o esqueleto:

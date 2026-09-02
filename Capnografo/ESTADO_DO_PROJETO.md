@@ -78,6 +78,31 @@ E o laço, medido por delta: **163 voltas por segundo** — que bate com o teto 
 > ⚠️ E o tamanho no `STM32_Programmer_CLI` é em **bytes**, não em palavras:
 > `-r32 <end> 6` lê 6 bytes, não 6 valores. Custou uma leitura truncada.
 
+### ⚙️ Cache e MPU: lido do registrador, e corrige texto meu
+
+| registrador | lido | |
+|---|---|---|
+| `ICACHE_CR` `0x40030400` | `0x5` | cache de **instrução** LIGADO |
+| `DCACHE1_CR` `0x40031400` | `0x0` | cache de **dados** DESLIGADO |
+| `MPU_CTRL` `0xE000ED94` | `0x0` | MPU DESLIGADA |
+
+**Bate com o código**, que chama só `HAL_ICACHE_Enable()`. Não é defeito — e as
+duas decisões se sustentam: a MPU serviria para marcar os *framebuffers* como
+não cacheáveis, e sem cache de dados não há o que marcar. Com GPU2D e DMA2D
+escrevendo direto na RAM, cache de dados **sem** MPU seria a receita de
+corrupção que este projeto já registra.
+
+> ⚠️ **Eu havia escrito "cache, MPU" entre o verificado no alvo.** Impreciso, e
+> para mais — o verificado era o cache de instrução. Corrigido no relatório
+> depois de ler os registradores. Serve de lembrete: afirmação sobre hardware
+> se confere no registrador, não na intenção do código.
+
+### ✅ Os 155 ms do pior quadro: resolvidos
+
+Relido depois de mais tempo de uso, `max_render_us` continuava em `0x00025E47`
+— **não subiu**. O pico ficou no arranque, que monta vinte telas e rasteriza
+fonte. O regime é os 247 µs. Era o único número do dia sem explicação.
+
 ### 🖼️ A tela foi VISTA, sem câmera
 
 `MDCAP_U5/Docs/capturas/2026-09-01-tela-inicial-por-swd.png` — baixada do

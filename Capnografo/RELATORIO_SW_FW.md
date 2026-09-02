@@ -882,7 +882,8 @@ Isso mudou a fronteira do que se sabe, e é preciso ser exato sobre quanto:
 
 | verificado no alvo | continua sem verificação |
 |---|---|
-| relógio, LTDC, DMA2D/GPU2D, cache, MPU, toque | consumo, integridade da memória externa |
+| relógio, LTDC, DMA2D/GPU2D, **cache de instrução**, toque | consumo, integridade da memória externa |
+| que o **cache de dados e a MPU estão desligados** — lido do registrador, e coerente com o código | o ganho que ligá-los traria |
 | **a base de tempo, medida**: `HAL_GetTick` a 1 kHz, erro de 0,34 % em 60 s cronometrados (01/09) | a cadeia de medição — não há sensor nem gás |
 | `SystemCoreClock` = 160 MHz exatos, lido do alvo | |
 | a porta serial virtual da CN2, com tráfego | a UART do CN1 — nunca teve fio ligado |
@@ -954,7 +955,8 @@ simulador.
 **O que isso ainda NÃO significa.** *Ligar* não é *medir*. O que a placa mostra
 são dados sintéticos: não há sensor, não há gás, e nenhum número na tela veio de
 uma medição. O que passou a estar verificado é a cadeia de vídeo — relógio,
-LTDC, DMA2D/GPU2D, cache, MPU e toque —, que antes era só argumento. Continua
+LTDC, DMA2D/GPU2D, cache de instrução e toque —, que antes era só argumento.
+Continua
 sem verificação tudo o que depende de hardware que o kit não tem.
 
 E o projeto já carrega **dívidas anotadas**, não implementações: onze símbolos de
@@ -1016,6 +1018,30 @@ código. Fica declarado como não resolvido.
 ~220 ms; o restante é a animação de abertura. É escolha deliberada e reversível
 numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
 e o temporizador de alarme são criados antes da tela de abertura.
+
+**6.5-bis Cache de dados e MPU estão desligados, e isso é coerente.** Lido dos
+registradores em 01/09/2026:
+
+| registrador | lido | |
+|---|---|---|
+| `ICACHE_CR` | `0x5` | cache de **instrução** ligado |
+| `DCACHE1_CR` | `0x0` | cache de **dados** desligado |
+| `MPU_CTRL` | `0x0` | MPU desligada |
+
+Bate com o código, que chama apenas `HAL_ICACHE_Enable()` e não toca nos outros
+dois. **Não é defeito** — e as duas decisões se sustentam uma na outra: a MPU
+serviria principalmente para marcar a região dos *framebuffers* como não
+cacheável, e sem cache de dados não há o que marcar. Com o GPU2D e o DMA2D
+escrevendo direto na RAM, cache de dados ligado sem MPU seria justamente a
+receita de corrupção que o histórico deste projeto já registra.
+
+O custo é desempenho, e ele foi medido: **247 µs por quadro** (§6.6-bis), com
+folga de 68× sobre o teto de 60 fps. Não há pressão que justifique o risco.
+
+> ⚠️ **Emissões anteriores deste relatório listavam "cache, MPU" entre o
+> verificado no alvo.** Era impreciso, e impreciso para mais: o que estava
+> verificado era o cache de instrução. Corrigido depois da leitura dos
+> registradores.
 
 **6.6-bis Desempenho gráfico: medido no alvo em 01/09/2026.** Este item estava
 listado como *não medido no alvo* desde agosto. Deixou de estar.

@@ -6,6 +6,49 @@
 
 ---
 
+---
+
+## 📏 Medido na placa em 01/09/2026, por SWD e sem ver a tela
+
+Acesso remoto ao PC ligado no DK2, com **apenas o cabo do CN8**. Nenhum
+terminal, nenhum cabo na CN2, ninguém olhando para o aparelho. Tudo lido com
+`STM32_Programmer_CLI ... mode=hotplug`, que lê **sem parar o processador**.
+
+| símbolo | lido | o que estabelece |
+|---|---|---|
+| `g_bootStep` | `8` | o arranque completou: relógio, LCD, toque, LVGL e aplicação |
+| `g_falta` | `0` | nenhum *HardFault*, nenhuma exceção |
+| `g_gpu2dErro` | `0` | o **NeoChrom** não reclamou uma vez — e esta era a variante COM GPU |
+| `SystemCoreClock` | `0x09896800` | **160.000.000 Hz exatos** |
+
+### O tique, que é o que sustenta todo o resto
+
+Duas leituras de `uwTick` separadas por **60 s cronometrados pelo Windows**
+(`timeout /t 60`), para tirar a contagem humana da conta:
+
+```
+0x001E2AEC = 1.977.068 ms
+0x001F161B = 2.037.275 ms
+diferença  =    60.207 ms   -> erro de +0,34 %
+```
+
+Os 207 ms a mais são o tempo de conexão do segundo comando.
+
+> **Isto deixou de ser consistência e virou medida.** O `HAL_GetTick` corre a
+> 1 kHz, e ele é a base de tempo de tudo o que o aparelho conta: o intervalo de
+> amostragem, a duração do exame, os 40 s de calibração e o ritmo do alarme.
+> Antes esses tempos eram **deduzidos** do `SystemCoreClock`; agora estão
+> verificados na base.
+
+### E uma tentativa que NÃO virou medida, registrada como tal
+
+A primeira tentativa foi contando 30 segundos de cabeça, e deu 46.923 ms.
+Aquilo **descartava** erro de fator 2 ou 4 — mas 30 contra 46,9 é folga demais
+para chamar de medição. Só com o intervalo cronometrado pela máquina a conta
+fechou. Fica anotado porque a diferença entre as duas tentativas é a diferença
+entre *achar* e *saber*.
+
+
 ## 🔌 ONDE PARAMOS — 31/08/2026, noite
 
 **O MAG deixou de falar por USB e passou a falar por fio.** É a mudança do dia,

@@ -880,7 +880,9 @@ Isso mudou a fronteira do que se sabe, e é preciso ser exato sobre quanto:
 
 | verificado no alvo | continua sem verificação |
 |---|---|
-| relógio, LTDC, DMA2D/GPU2D, cache, MPU, toque | consumo, tempo real do laço, integridade da memória externa |
+| relógio, LTDC, DMA2D/GPU2D, cache, MPU, toque | consumo, integridade da memória externa |
+| **a base de tempo, medida**: `HAL_GetTick` a 1 kHz, erro de 0,34 % em 60 s cronometrados (01/09) | a cadeia de medição — não há sensor nem gás |
+| `SystemCoreClock` = 160 MHz exatos, lido do alvo | |
 | a porta serial virtual da CN2, com tráfego | a UART do CN1 — nunca teve fio ligado |
 | que o binário arranca e sustenta a interface | **qualquer medição**: não há sensor nem gás |
 

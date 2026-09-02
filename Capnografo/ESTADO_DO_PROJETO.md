@@ -40,6 +40,44 @@ Os 207 ms a mais são o tempo de conexão do segundo comando.
 > Antes esses tempos eram **deduzidos** do `SystemCoreClock`; agora estão
 > verificados na base.
 
+### O desempenho gráfico, que estava sem medida desde agosto
+
+| contador | medido | |
+|---|---|---|
+| `render_us` | **247 µs** | quadro corrente, com a tela parada |
+| `max_render_us` | **155,2 ms** | o pior desde o arranque |
+| `frame_count` | 482.102 | ÷ 163 por s ≈ 49 min, coerente com o tempo ligado |
+| `s_estado`, `s_falhasEnvio` | 0, 0 | MAG ocioso, ninguém tocou em nada |
+
+E o laço, medido por delta: **163 voltas por segundo** — que bate com o teto de
+5 ms do `HAL_Delay(idle_ms)`, ou seja entre 166 e 200. Se tivesse dado 10 ou
+5.000, minha leitura do código estaria errada.
+
+> ⚠️ **Os 155,2 ms não estão explicados**, e isso fica dito. É o máximo desde
+> que ligou, e o arranque monta vinte telas — provável que seja de lá. Mas o
+> contador guarda o máximo, **não o instante**. Para separar: ler de novo depois
+> de uns minutos de uso. Se não subir, o pico ficou no arranque.
+
+### Endereços úteis (binário 3, com GPU)
+
+| endereço | símbolo |
+|---|---|
+| `0x201C8CCC` | `uwTick` |
+| `0x201C7CCC` / `0x201C7CC8` / `0x201C7CC4` | `g_bootStep` / `g_falta` / `g_gpu2dErro` |
+| `0x20000008` | `SystemCoreClock` |
+| `0x201D6B84` +24 bytes | `g_perf` inteiro |
+| `0x201CF478` +12 bytes | `s_falhasEnvio` e `s_estado` |
+| `0x400168AC` | `LTDC_L1CFBAR` — diz **qual** framebuffer está no ar |
+| `0x20050CC0` / `0x2010C4C0` | `FB2` / `FB1`, 0xBB800 cada, RGB565 800×480 |
+
+> 💡 **A tela pode ser baixada e vista sem câmera.** `-u <fb> 0xBB800 arquivo.bin`
+> traz os 768.000 bytes em ~2 s, e eles são a imagem exata do painel. Leia o
+> `LTDC_L1CFBAR` antes para saber qual dos dois está sendo varrido — em 01/09
+> era o `FB2`, não o primeiro.
+>
+> ⚠️ E o tamanho no `STM32_Programmer_CLI` é em **bytes**, não em palavras:
+> `-r32 <end> 6` lê 6 bytes, não 6 valores. Custou uma leitura truncada.
+
 ### E uma tentativa que NÃO virou medida, registrada como tal
 
 A primeira tentativa foi contando 30 segundos de cabeça, e deu 46.923 ms.

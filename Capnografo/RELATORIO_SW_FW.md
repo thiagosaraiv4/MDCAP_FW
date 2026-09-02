@@ -107,8 +107,10 @@ argumento adicional: um RTOS entraria como SOUP a qualificar e documentar, e
 esse custo não se justifica sem necessidade demonstrada.
 
 **Risco associado, e a resposta.** Com laço único, o alarme sonoro depende de o
-laço não travar. Hoje o quadro custa 2–7 ms com folga larga, mas a mitigação
-correta no U5 é **watchdog**. Se a serial do MAG4 vier a apertar o laço,
+laço não travar. **Medido no alvo em 01/09/2026**, por SWD: o quadro em regime
+custa **247 µs** e o laço gira a **163 voltas por segundo** — folga de 68× sobre
+o teto de 60 quadros por segundo. A mitigação correta no U5 continua sendo
+**watchdog**. Se a serial do MAG4 vier a apertar o laço,
 `LV_USE_OS = LV_OS_FREERTOS` é opção de primeira classe no LVGL 9 — não seria
 reescrita.
 
@@ -1014,6 +1016,35 @@ código. Fica declarado como não resolvido.
 ~220 ms; o restante é a animação de abertura. É escolha deliberada e reversível
 numa constante (`SHINE_MS`). **Não** adia a capacidade de alarmar: `alarmsInit()`
 e o temporizador de alarme são criados antes da tela de abertura.
+
+**6.6-bis Desempenho gráfico: medido no alvo em 01/09/2026.** Este item estava
+listado como *não medido no alvo* desde agosto. Deixou de estar.
+
+Lido por SWD com `mode=hotplug` — que lê **sem parar o processador** —, com a
+placa em uso havia ~40 minutos e a interface parada numa tela:
+
+| contador | medido | leitura |
+|---|---|---|
+| `render_us` | **247 µs** | o quadro corrente. 68× abaixo do teto de 16,7 ms para 60 fps |
+| `font_us` | 878 µs | rasterizador TrueType |
+| `flush_us`, `charts_us` | 0 | nada a transferir nem gráfico a atualizar com a tela parada |
+| `max_render_us` | **155,2 ms** | o **pior** quadro desde o arranque |
+| `frame_count` | 482.102 | voltas do laço; ÷ 163 por s ≈ 49 min, coerente com o tempo ligado |
+
+**O pior quadro merece ser lido com cuidado, e a honestidade aqui é sobre o que
+o dado NÃO diz.** Os 155,2 ms são **9× o teto de 60 fps**, e seriam alarmantes
+se fossem o regime. Quase certamente não são: é o máximo **desde que ligou**, e
+o arranque monta vinte telas e rasteriza fonte TrueType (§6.6). Mas o contador
+guarda o **máximo, não o instante** — então não se sabe *quando* aconteceu. Se
+tivesse ocorrido em uso, seria um engasgo visível.
+
+> **Como separar as duas hipóteses**, e é barato: ler `max_render_us` de novo
+> depois de alguns minutos de uso. Se não subir, o pico ficou no arranque e o
+> regime são os 247 µs. Se subir, há algo pesado acontecendo durante a
+> operação, e aí o número aponta para onde olhar.
+
+O que **continua** sem medida: consumo, e o comportamento sob carga real de
+dados — porque não há sensor nem gás.
 
 **6.7 Inglês e espanhol não foram revisados por falante nativo.** A cobertura
 técnica está completa desde 10/08/2026: uma única tabela (`App/i18n.c`), todas

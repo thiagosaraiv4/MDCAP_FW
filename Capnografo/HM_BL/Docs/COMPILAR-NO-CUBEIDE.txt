@@ -120,8 +120,9 @@ O zip traz UMA pasta, e dentro dela tres:
 Esta e a causa numero um. O HM_BL alcanca a aplicacao por
 caminho relativo, subindo para achar a pasta Aplicacao. Se voce
 mandar copiar para o workspace, so o HM_BL e copiado, a
-Aplicacao fica para tras, e o build morre com centenas de
-"No such file or directory" em arquivos que existem.
+Aplicacao fica para tras, e o build morre com TRES erros
+dizendo "fatal error: lvgl.h: No such file or directory".
+Nenhum deles cita a Aplicacao: parece falta do LVGL e nao e.
 
     > Finish
 

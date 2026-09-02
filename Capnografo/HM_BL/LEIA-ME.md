@@ -51,8 +51,9 @@ configurar antes.
 
 > ⚠️ **Nao marque "Copy projects into workspace".** A aplicacao e alcancada por
 > caminho relativo (`../../Aplicacao/...`); copiando, ela fica para tras e o
-> build morre com centenas de *"No such file or directory"* em arquivos que
-> existem. É o erro numero um de quem importa.
+> build para com **três** erros dizendo *`fatal error: lvgl.h: No such file or
+> directory`*. Nenhum cita `Aplicacao` — parece falta do LVGL, e não é. É o erro
+> número um de quem importa.
 
 Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUBEIDE.txt).
 
@@ -94,7 +95,7 @@ O que saiu foi **recompilá-las pela IDE**. Até 02/09 eram quatro configuraçõ
 
 | A IDE diz | O que é | Onde arrumar |
 |---|---|---|
-| centenas de `No such file or directory` | você marcou *Copy projects into workspace* e a pasta `Aplicacao` ficou para trás | *Delete* o projeto do workspace **sem** marcar *Delete project contents on disk*, e importe de novo |
+| **três** erros `fatal error: lvgl.h: No such file or directory` | você marcou *Copy projects into workspace* e a pasta `Aplicacao` ficou para trás — nenhuma das três mensagens cita `Aplicacao` | *Delete* o projeto do workspace **sem** marcar *Delete project contents on disk*, e importe de novo |
 | `Cannot find the specified linker script` | o `STM32U5G9ZJTXQ_FLASH.ld` não está na raiz, ou o projeto não se chama `HM_BL` no workspace | a opção aponta para `${workspace_loc:/HM_BL/STM32U5G9ZJTXQ_FLASH.ld}` |
 | `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Aplicacao/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — se a pasta `Aplicacao` não veio junto, é o caso acima |
 | `Program "make" not found in PATH`, `Error 127` | **projeto antigo em cache** | eram erros do *Makefile project* e não existem mais. Reimporte |

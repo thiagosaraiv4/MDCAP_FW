@@ -169,7 +169,7 @@ const lv_font_t lv_font_tt_12 = {
 /* Substituto do lv_font_montserrat_14 como fonte padrao da interface.
  *
  * O montserrat_14 de fabrica do LVGL 9 so traz 32..126 e uma lista esparsa a
- * partir de 176 (os LV_SYMBOL_*). Os icones do MDCAP estao em U+00FD..U+0130 e
+ * partir de 176 (os LV_SYMBOL_*). Os icones do aparelho estao em U+00FD..U+0130 e
  * os acentos do portugues em U+00E0..U+00FC - nada disso existe naquela fonte,
  * por isso saiam todos como tofu. O System_Font[] embutido no firmware tem os
  * 243 glifos, entao rasterizar por aqui resolve icones e acentos de uma vez.

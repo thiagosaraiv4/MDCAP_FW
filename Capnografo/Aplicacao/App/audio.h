@@ -2,7 +2,7 @@
  * @file audio.h
  * @brief Saida sonora do alarme, atras de um backend trocavel.
  *
- * O MDCAP tinha beep(bool): liga e desliga um PWM no TIM3. No calorimetro o
+ * O aparelho antigo tinha beep(bool): liga e desliga um PWM no TIM3. No calorimetro o
  * STM32 conversa com um DAC que aciona o alto-falante, e liga/desliga deixa de
  * servir por duas razoes concretas:
  *

@@ -8,7 +8,7 @@ agora só tinha resposta lendo código.
 
 Ele fica nesta subpasta de propósito: o CubeMX gera na pasta do próprio `.ioc`,
 então "Generate Code" cria um projeto descartável **aqui dentro** e não encosta
-em `MDCAP_U5/Core/`. Se ele estivesse na raiz do projeto, um clique
+em `HM_BL/Core/`. Se ele estivesse na raiz do projeto, um clique
 sobrescreveria o `Core/Src/main.c` — e ali estão o marcador de arranque, o
 firmware de diagnóstico, o `flush_cb`, a decisão de cache da SRAM e a guarda do
 toque. Dias de trabalho.
@@ -37,7 +37,7 @@ arquivo e exportou o pinout:
 
 ```bash
 STM32CubeMX.exe -q script.txt
-#   config load MDCAP_U5_REFERENCIA.ioc
+#   config load HM_BL_REFERENCIA.ioc
 #   csv pinout pinout.csv
 ```
 

@@ -221,7 +221,7 @@ typedef enum
 
 
 /**
- * @brief Structure representing a MDCAP system.
+ * @brief Structure representing a HM_BL system.
  */
 typedef struct
 {

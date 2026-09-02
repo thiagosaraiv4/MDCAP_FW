@@ -179,7 +179,7 @@ Esses vieram de voces em 31/08, pela foto do RealTerm
 
 Para mudar, e UMA linha:
 
-    MDCAP_U5/Core/Src/mag_uart.c
+    HM_BL/Core/Src/mag_uart.c
     #define MDCAP_MAG_BAUD 115200u
 
 Errar a velocidade nao danifica nada - da lixo nos dois
@@ -285,8 +285,8 @@ O PROTOCOLO - bytes, estados, a regra dos 40 s:
 
 A SERIAL - pinos, velocidade, interrupcao, captura:
 
-    MDCAP_U5/Core/Src/mag_uart.c     <- o principal
-    MDCAP_U5/Core/Inc/mag_uart.h
+    HM_BL/Core/Src/mag_uart.c     <- o principal
+    HM_BL/Core/Inc/mag_uart.h
 
     Especifico do DK2. E aqui que se mexe em COMO se fala.
 
@@ -297,13 +297,13 @@ QUEM CHAMA O QUE, se precisarem seguir o fluxo:
 
 A PORTA VIRTUAL DA CN2 (opcional, so para observar):
 
-    MDCAP_U5/Core/Src/usbd_cdc_if.c
-    MDCAP_U5/Core/Src/usbd_conf.c
-    MDCAP_U5/Core/Src/usbd_desc.c
+    HM_BL/Core/Src/usbd_cdc_if.c
+    HM_BL/Core/Src/usbd_conf.c
+    HM_BL/Core/Src/usbd_desc.c
 
 O .ioc DE REFERENCIA:
 
-    MDCAP_U5/Docs/ioc-referencia/MDCAP_U5_REFERENCIA.ioc
+    HM_BL/Docs/ioc-referencia/HM_BL_REFERENCIA.ioc
 
     >>> ATENCAO: o firmware do DK2 NAO e gerado a partir dele.
         Ele e referencia de LEITURA - abre no CubeMX e mostra a
@@ -314,7 +314,7 @@ O .ioc DE REFERENCIA:
 
 FERRAMENTA DE BANCADA:
 
-    MDCAP_U5/Docs/ponte-serial.py
+    HM_BL/Docs/ponte-serial.py
 
     Liga duas portas COM uma na outra pelo PC. Serve se voces
     quiserem exercitar o protocolo pelo FTDI do MAG antes de
@@ -422,7 +422,7 @@ C) O ANEL INTEIRO POR SWD - para pegar os primeiros bytes
 
 O ponto de entrada e um so, e esta preparado.
 
-Em MDCAP_U5/Core/Src/mag_uart.c, a funcao magUartDrena() tira os
+Em HM_BL/Core/Src/mag_uart.c, a funcao magUartDrena() tira os
 bytes do anel e manda para a CN2. E ali que entra a chamada para
 o parser - depois de espelhar, para nao perder a observabilidade
 que ja existe:

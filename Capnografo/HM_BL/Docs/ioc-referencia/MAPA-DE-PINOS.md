@@ -1,6 +1,6 @@
 # Mapa de pinos — STM32U5G9J-DK2
 
-**Gerado pelo próprio STM32CubeMX**, carregando o `MDCAP_U5_REFERENCIA.ioc` em
+**Gerado pelo próprio STM32CubeMX**, carregando o `HM_BL_REFERENCIA.ioc` em
 modo linha de comando e exportando o pinout. Não é transcrição à mão: os
 números de pino e os nomes de sinal saem da base de dados da ST.
 

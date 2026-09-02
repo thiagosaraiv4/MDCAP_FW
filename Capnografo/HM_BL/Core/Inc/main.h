@@ -38,7 +38,7 @@ extern lv_indev_t * indev_keypad;
  *
  *     STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <endereco> 1
  *
- * O endereco sai do mapa de link (build/MDCAP_U5.map, simbolo g_bootStep) e
+ * O endereco sai do mapa de link (build/HM_BL.map, simbolo g_bootStep) e
  * muda a cada compilacao -- por isso ele e informado junto com o binario.
  *
  * Sem isto, "a tela nao acendeu" cobre sete etapas diferentes e o diagnostico

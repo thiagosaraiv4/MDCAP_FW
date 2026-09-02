@@ -509,7 +509,7 @@
 
 /*Always set a default font*/
 /* Era &lv_font_montserrat_14. Trocado porque o montserrat de fabrica do LVGL 9
- * cobre so 32..126 e os LV_SYMBOL_* a partir de 176: nao tem os ICON_* do MDCAP
+ * cobre so 32..126 e os LV_SYMBOL_* a partir de 176: nao tem os ICON_* do aparelho
  * (U+00FD..U+0130) nem os acentos do portugues, e ambos saiam como tofu.
  * O lv_font_tt_14 rasteriza em tempo de execucao a partir do System_Font[], que
  * tem os 243 glifos. Definido em Core/Application/Fonts/tt_font.c. */

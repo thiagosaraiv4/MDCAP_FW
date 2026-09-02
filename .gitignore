@@ -9,4 +9,4 @@ firmware_backup/
 **/.qtcreator/
 *.pro.user
 .qmake.stash
-Capnografo/MDCAP_U5/Docs/__pycache__/
+Capnografo/HM_BL/Docs/__pycache__/

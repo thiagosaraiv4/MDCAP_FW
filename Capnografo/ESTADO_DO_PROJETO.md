@@ -81,7 +81,7 @@ Decidido em 01/09/2026. O projeto passa a se chamar **HM_BL** e a ser
     C:\Users\thiag\STM32CubeIDE\workspace_2.2.0\HM_BL
     device STM32U5G9ZJTxQ, LQFP144, C, sem TrustZone, Executable
 
-Cópias do que ele gerou estão em `MDCAP_U5/Docs/hm-bl-molde/` — é o **molde com
+Cópias do que ele gerou estão em `HM_BL/Docs/hm-bl-molde/` — é o **molde com
 os identificadores certos**, escrito pela própria ferramenta. Era exatamente o
 que faltava para fazer isso sem adivinhar XML.
 
@@ -270,7 +270,7 @@ absoluto de 240 KB em diante.
 
 ### 📋 Estado da aplicação, decodificado
 
-`Docs/decodifica-mdcap.py`, sobre os 288 bytes da struct `mdcap`:
+`Docs/decodifica-estado.py`, sobre os 288 bytes da struct `mdcap`:
 
 | | |
 |---|---|
@@ -319,7 +319,7 @@ fonte. O regime é os 247 µs. Era o único número do dia sem explicação.
 
 ### 🖼️ A tela foi VISTA, sem câmera
 
-`MDCAP_U5/Docs/capturas/2026-09-01-tela-inicial-por-swd.png` — baixada do
+`HM_BL/Docs/capturas/2026-09-01-tela-inicial-por-swd.png` — baixada do
 framebuffer por SWD e convertida por `Docs/framebuffer-para-png.py`.
 
 Está correta: título, relógio, os três cartões com ícones, tipografia legível,
@@ -364,7 +364,7 @@ aparelho final conversa com o analisador por cobre.
 
 ### O que entrou no firmware
 
-- `MDCAP_U5/Core/Src/mag_uart.c` — UART4, e a **captura crua** do que chega:
+- `HM_BL/Core/Src/mag_uart.c` — UART4, e a **captura crua** do que chega:
   ISR de recepção, anel de 1024, três contadores legíveis por SWD. Não
   interpreta nada de propósito.
 - A CN2 continua subindo, mas virou **espelho**: repete o que sai pelo fio.
@@ -380,7 +380,7 @@ aparelho final conversa com o analisador por cobre.
 2. **O formato dos dados chega em 01/09.** É o que destrava escrever o
    interpretador. Até lá, a captura crua existe para o formato virar **medida**,
    não leitura de documento — o mesmo documento errou os três comandos.
-3. **Onde plugar o parser** está escrito em `MDCAP_U5/Docs/UART-DO-MAG-COMO-USAR.txt`,
+3. **Onde plugar o parser** está escrito em `HM_BL/Docs/UART-DO-MAG-COMO-USAR.txt`,
    seção 10: em `mag.c`, não no `mag_uart.c`, porque `mag.c` compila no
    simulador e aí dá para testar sem placa.
 4. **Não confie nos bytes de resposta do documento** (`0xF2`, `0xF3`, `0xFB`,
@@ -394,7 +394,7 @@ e três textos — `COMECE-AQUI`, `LEIA-PRIMEIRO` e o novo
 `UART-DO-MAG-COMO-USAR`, este último escrito para eles trabalharem um dia
 inteiro sem poder perguntar nada.
 
-> ⚠️ **Os textos de entrega agora são versionados** (`MDCAP_U5/Docs/`). Não
+> ⚠️ **Os textos de entrega agora são versionados** (`HM_BL/Docs/`). Não
 > eram, e por isso a varredura de afirmações vencidas que passou pelos `.md`
 > não os alcançou: o `LEIA-PRIMEIRO` foi para o pacote ainda **abrindo com "a
 > tela fica apagada"**, três dias depois de ela acender. Um `grep` no
@@ -810,7 +810,7 @@ Um zip só: `MDCAP_U5-COMPLETO.zip`, com projeto + binários + instruções.
   exige digitar `0x08000000`);
 * **quatro `GRAVAR-*.bat`**: duplo clique, acham o `STM32_Programmer_CLI.exe`
   dentro do CubeIDE sozinhos, imprimem a versão dele e traduzem o resultado.
-  Gerador versionado em `MDCAP_U5/Docs/gera-bats-de-gravacao.py`;
+  Gerador versionado em `HM_BL/Docs/gera-bats-de-gravacao.py`;
 * **`COMECE-AQUI.txt`** (uma página, para quem não é da área) e
   **`LEIA-PRIMEIRO.txt`** (o completo). **Uma fonte só** — o `LEIA.md` da pasta
   virou ponteiro depois de divergir do `.txt` em três pontos ao mesmo tempo.
@@ -819,7 +819,7 @@ Um zip só: `MDCAP_U5-COMPLETO.zip`, com projeto + binários + instruções.
 > vem dentro do CubeIDE (`STM32CubeProgrammer v2.23.0`), em
 > `plugins/...cubeprogrammer.win32_*/tools/bin/`.
 
-### O `.ioc` de referência — `MDCAP_U5/Docs/ioc-referencia/`
+### O `.ioc` de referência — `HM_BL/Docs/ioc-referencia/`
 
 Existe porque perguntaram três vezes se os pinos estavam certos.
 
@@ -2261,7 +2261,7 @@ interface no painel.
 
 #### O que entrou
 
-`MDCAP_U5/Core/Src/demo_backends.c`, inteiro dentro de `#if MDCAP_DEMO`, com
+`HM_BL/Core/Src/demo_backends.c`, inteiro dentro de `#if MDCAP_DEMO`, com
 `make DEMO=0` para desligar:
 
 | | |

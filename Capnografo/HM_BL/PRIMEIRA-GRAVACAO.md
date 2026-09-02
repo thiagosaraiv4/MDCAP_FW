@@ -124,32 +124,38 @@ está embarcado na placa; não é preciso sonda.
 > "C/C++ Application" para o `.elf` já pronto e **desmarcar a compilação antes
 > de rodar**.
 
-### ⚠️ Na PRIMEIRA gravação, **não compile** — grave o binário 1 pronto
+### Grave direto: *Build* e *Run*
 
-Duplo clique em `binarios-prontos/GRAVAR-1-PRIMEIRO.bat`. É o aparelho completo
-**sem** a GPU, e é o que acendeu a tela no DK2 em 28/08.
+O projeto tem **uma** configuração, `Debug` — o aparelho completo com a GPU
+NeoChrom. Importe, Ctrl+B, Run.
 
-**Não use o botão Run ainda.** Desde 02/09/2026 o projeto tem **uma**
-configuração, `Debug`, e ela é a versão **com** a GPU NeoChrom. Compilar e
-gravar por ela é o segundo passo, não o primeiro.
-
-> ### ⚠️ Por que não começar pela GPU
+> ✅ **A GPU RODOU em silício.** Provada na placa em **29/08/2026**, e reconfirmada com números em 01/09: a placa foi lida por SWD com a
+> variante **com** NeoChrom gravada: `g_bootStep = 8` (arranque completo),
+> `g_falta = 0` (nenhum *HardFault*), **`g_gpu2dErro = 0`** — o NeoChrom não
+> reclamou uma vez — e o *framebuffer* baixado mostra a interface **desenhada**
+> ([captura](Docs/capturas/2026-09-01-tela-inicial-por-swd.png)).
 >
-> O NeoChrom **não desenha nada diferente** — a mesma imagem, só mais rápido. Em
-> troca, é o único trecho da cadeia que **nunca rodou em silício**, e a falha
-> dele é uma **espera sem teto**: `nema_wait_irq_cl` é
+> O que **continua sem prova** é o aparelho inteiro sob GPU: todas as telas, o
+> fluxo de exame, toque prolongado. O que se viu foi o arranque e a tela
+> inicial.
+
+> ### ⚠️ E se a tela ficar preta com a luz acesa
+>
+> Foi assim até 01/09, e é a razão de o binário 1 (sem GPU) existir. A falha do
+> NeoChrom é uma **espera sem teto**: `nema_wait_irq_cl` é
 > `while(last_cl_id < cl_id)` chamando `lv_thread_sync_wait`, que com
 > `LV_USE_OS == LV_OS_NONE` **retorna imediatamente**. Sem contador e sem saída,
-> dependendo de uma interrupção chegar. Se ela não vier, a tela fica **preta com
-> a luz acesa** — a mesma cara do defeito de 27/08.
+> dependendo de uma interrupção chegar.
 >
 > Some a isso: o LVGL **descarta o retorno** de `nema_init()`, que devolve `-1`
 > se o registrador `0x1EC` não trouxer `0x86362000`; há três `LV_ASSERT` →
 > `while(1)` dentro do `lv_init`; e o Cube 1.9.0 **não traz um único exemplo de
 > GPU2D** para comparar.
 >
-> Acenda a tela primeiro. Ligue a GPU depois, com linha de base conhecida — aí
-> vira um experimento de 60 segundos em vez de uma variável a mais.
+> **O que fazer:** grave o **binário 1** (`GRAVAR-1-PRIMEIRO.bat`), que é a
+> mesma imagem por software puro. Se ele acender, o problema é a GPU e você tem
+> a linha de base. Se ele **também** não acender, o problema não é a GPU — vá
+> para o binário 0, o diagnóstico de painel, na seção 1-bis.
 
 > 💡 **Depois que a tela acender com o binário 1**, aí sim: *Build* e *Run* no
 > projeto, que produzem e gravam a `Debug` — a versão com a GPU. Aí a GPU vira

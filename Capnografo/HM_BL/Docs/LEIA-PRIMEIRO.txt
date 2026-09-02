@@ -660,9 +660,11 @@ PELO STM32CubeIDE, que agora e o caminho unico:
     CFLAGS e esquecer o clean fazia voce gravar o binario
     ANTERIOR, concluindo que a bandeira nao funciona.
 
->>> A CONFIGURACAO UNICA E A COM A GPU, e a GPU nunca rodou em
-    silicio. Na primeira gravacao, grave o binario 1 pronto
-    (sem GPU), que foi o que acendeu a tela em 28/08.
+>>> A CONFIGURACAO UNICA E A COM A GPU, e ela RODOU na placa em
+    29/08/2026, reconfirmada em 01/09: g_bootStep 8, g_falta 0, g_gpu2dErro 0, e o
+    framebuffer baixado por SWD mostra a interface desenhada. Se
+    ainda assim a tela ficar preta com a luz acesa, o binario 1
+    (sem GPU) esta no pacote como comparacao.
 
 O Makefile continua no projeto, em HM_BL/Makefile, mas NAO e
 mais o build: ficou como conferencia independente. E comparando

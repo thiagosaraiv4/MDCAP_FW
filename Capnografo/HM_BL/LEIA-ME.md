@@ -62,10 +62,19 @@ Desde **02/09/2026** o projeto tem **uma** configuração, `Debug`: o aparelho
 completo, **com a GPU NeoChrom** — a configuração pretendida do produto. Não há
 variante para escolher nem menu para trocar.
 
-> ⚠️ **A GPU nunca rodou em silício**, e a falha dela é tela preta com a luz
-> acesa. Quem acendeu a tela no DK2 em 28/08 foi a versão **sem** GPU. Ela
-> continua no pacote como **binário pronto 1** — grave-o antes de compilar o
-> seu. Ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
+> ✅ **A GPU RODOU em silício.** Provada na placa em **29/08/2026**, e reconfirmada com números em 01/09: a placa foi lida por SWD com a
+> variante **com** NeoChrom gravada: `g_bootStep = 8` (arranque completo),
+> `g_falta = 0` (nenhum *HardFault*), **`g_gpu2dErro = 0`** — o NeoChrom não
+> reclamou uma vez — e o *framebuffer* baixado mostra a interface **desenhada**
+> ([captura](Docs/capturas/2026-09-01-tela-inicial-por-swd.png)).
+>
+> O que **continua sem prova** é o aparelho inteiro sob GPU: todas as telas, o
+> fluxo de exame, toque prolongado. O que se viu foi o arranque e a tela
+> inicial.
+>
+> Se a tela **não** acender, o binário 1 (sem GPU) continua no pacote como
+> comparação, e o binário 0 é o diagnóstico de painel. Ver
+> [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
 
 **As quatro variantes continuam existindo, como binários prontos** em
 `binarios-prontos/`, com `.hex` para gravar por duplo clique:

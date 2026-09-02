@@ -196,12 +196,24 @@ coisa.
     Se precisar recompilar uma delas, as configuracoes estao na
     marca passo-3-revisado do repositorio.
 
->>> E LEIA ISTO ANTES DE GRAVAR PELA IDE. A configuracao unica
-    e a COM a GPU NeoChrom, e a GPU NUNCA rodou em silicio: a
-    falha dela e tela preta com a luz acesa. Quem acendeu a tela
-    no DK2 em 28/08/2026 foi o binario 1, SEM a GPU. Na primeira
-    gravacao, grave o binario 1 pronto antes de compilar o seu.
-    Ver PRIMEIRA-GRAVACAO.md.
+>>> A GPU RODOU EM SILICIO. Provada na placa em 29/08/2026 e
+    reconfirmada com numeros em 01/09, quando a placa foi lida por
+    SWD com a variante COM NeoChrom gravada:
+
+      g_bootStep   8   arranque completo
+      g_falta      0   nenhum HardFault
+      g_gpu2dErro  0   o NeoChrom nao reclamou uma vez
+
+    e o framebuffer baixado mostra a interface DESENHADA, em
+    Docs/capturas/2026-09-01-tela-inicial-por-swd.png.
+
+    Ate 01/09 este texto dizia que ela nunca tinha rodado. Era
+    verdade quando foi escrito, em 28/08, e ficou para tras.
+
+    O que CONTINUA sem prova e o aparelho inteiro sob GPU: todas
+    as telas, o exame, toque prolongado. Se a tela ficar preta
+    com a luz acesa, grave o binario 1 (sem GPU) e depois o 0
+    (diagnostico de painel). Ver PRIMEIRA-GRAVACAO.md.
 
 
 ----------------------------------------------------------------
@@ -279,10 +291,11 @@ PASSO 2  ABRIR A CONFIGURACAO
   HM_BL. Ela vem no pacote e grava Debug/HM_BL.elf, compilando
   antes. E a unica: o projeto tem uma configuracao so.
 
-  >>> NA PRIMEIRA GRAVACAO, NAO USE ESTA. Ela grava a versao COM
-      a GPU NeoChrom, que nunca rodou em silicio. Grave antes o
-      binario 1 de binarios-prontos/, que e SEM a GPU e foi o
-      que acendeu a tela em 28/08. Ver PRIMEIRA-GRAVACAO.md.
+  >>> ELA GRAVA A VERSAO COM A GPU NeoChrom, que rodou na placa
+      em 29/08/2026, e reconfirmada em 01/09 (g_gpu2dErro = 0, e a
+      tela baixada por SWD mostra a interface desenhada). Se mesmo assim a tela ficar
+      preta com a luz acesa, grave o binario 1 de
+      binarios-prontos/, que e a mesma imagem sem GPU.
 
   Se NAO aparecer, de duplo clique em "STM32 C/C++ Application"
   para criar uma, e preencha a aba Main:

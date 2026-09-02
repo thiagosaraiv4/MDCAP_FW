@@ -73,11 +73,14 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 > Run, gravar, sem escolher variante. As outras quatro saíram do `.cproject`, e
 > os três `.launch` extras com elas.
 >
-> **O que isso custa, para não ser redescoberto:** a configuração que sobra é a
-> COM a GPU, e a GPU **nunca rodou em silício** — a falha dela é tela preta com
-> a luz acesa. Quem acendeu a tela no DK2 em 28/08 foi a versão **sem** GPU. E
-> saiu também o diagnóstico de LCD, o único binário que separa "o painel não
-> liga" de "o software travou antes de desenhar".
+> **A configuração que sobra é a COM a GPU, e isso está sustentado:** o
+> NeoChrom foi provado na placa em **29/08/2026**, e em 01/09 a placa foi lida por SWD rodando essa variante — `g_bootStep = 8`,
+> `g_falta = 0`, **`g_gpu2dErro = 0`**, e o *framebuffer* baixado mostra a
+> interface **desenhada** (`Docs/capturas/2026-09-01-tela-inicial-por-swd.png`).
+>
+> **O que isso custa:** sai o diagnóstico de LCD, o único binário que separa "o
+> painel não liga" de "o software travou antes de desenhar" — e ele continua
+> como binário pronto 0, só não se recompila mais pela IDE.
 >
 > **O que não se perde:** as quatro continuam no pacote como **binários
 > prontos**, com `.hex` e `.bat` para gravar por duplo clique. O que saiu foi
@@ -1043,8 +1046,21 @@ Existe porque perguntaram três vezes se os pinos estavam certos.
 Até 27/08 o primeiro binário a gravar tinha **a GPU NeoChrom ligada**. Agora o
 primeiro tem a GPU **desligada**, e isso veio da segunda revisão independente.
 
-O NeoChrom não desenha nada diferente — mesma imagem, só mais rápido. Em troca é
-o único trecho da cadeia que **nunca rodou em silício** e cuja falha é uma
+> ✅ **SUPERADO EM 29/08/2026, e o texto abaixo ficou para trás por cinco dias.**
+> A leitura por SWD da placa rodando a variante **com** GPU deu `g_bootStep = 8`,
+> `g_falta = 0` e **`g_gpu2dErro = 0`**, e o *framebuffer* baixado mostra a
+> interface desenhada. A ordem de gravação abaixo era a decisão certa **antes**
+> dessa medição; hoje o `Build` produz a versão com GPU e ela é a que se grava.
+> O binário 1 continua sendo a comparação quando a tela não acende.
+>
+> Fica registrado como se perdeu: a medição entrou como **seção nova** e ninguém
+> voltou para retirar a afirmação velha. As varreduras de documentação de 02/09
+> procuraram nomes e números, e **nenhuma procurou afirmação contradita por
+> evidência que já estava no repositório**.
+
+O NeoChrom não desenha nada diferente — mesma imagem, só mais rápido. Em troca
+era, até 01/09, o único trecho da cadeia que **nunca tinha rodado em silício**, e
+a falha dele é uma
 **espera sem teto**: `nema_wait_irq_cl` é `while(last_cl_id < cl_id)` chamando
 `lv_thread_sync_wait`, que com `LV_USE_OS == LV_OS_NONE` **retorna na hora**.
 Sem contador, sem saída, dependendo de uma interrupção chegar. Se ela não vier:

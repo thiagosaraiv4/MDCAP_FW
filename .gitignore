@@ -2,6 +2,7 @@
 *.zip
 firmware_backup/
 **/Debug/
+**/Release/
 **/.metadata/
 
 # Qt Creator / qmake

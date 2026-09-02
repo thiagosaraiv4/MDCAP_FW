@@ -18,7 +18,7 @@ build/
 # Ela existe para o botao Run funcionar sem configuracao manual: sem nenhum
 # .launch, o CubeIDE nao sabe qual .elf gravar e a pessoa tem de criar a
 # configuracao a mao. Conferido antes de versionar -- nenhum caminho absoluto
-# dentro, e PROGRAM_NAME apontando para build/MDCAP_U5.elf, que era justamente
+# dentro, e PROGRAM_NAME apontando para Debug/HM_BL.elf, que era justamente
 # o campo VAZIO nas que entraram por engano.
 #
 # ⚠ E ela COMPILA antes de gravar (fPerformBuild=true), que e o oposto do que
@@ -28,4 +28,4 @@ build/
 # (0 errors, codigo de saida 0), entao compilar antes passou a ser o que um
 # desenvolvedor espera -- e evita o pior erro possivel, que e gravar o binario
 # anterior sem perceber depois de mexer no codigo.
-!MDCAP_U5.launch
+!HM_BL.launch

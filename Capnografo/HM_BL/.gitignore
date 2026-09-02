@@ -1,5 +1,12 @@
 build/
 
+# Saida das configuracoes da build gerenciada. Debug/ e Release/ ja saem pelo
+# .gitignore da raiz; estas tres sao as variantes que no Makefile eram flags
+# (DIAG=1, LV_NEMA=0, DEMO=0) e viraram configuracao em 02/09/2026.
+DIAG-LCD/
+Sem-GPU/
+Sem-Demo/
+
 # .settings NAO entra aqui: org.eclipse.core.resources.prefs fixa a codificacao
 # do projeto em UTF-8, e isso protege os fontes. Sem ela o Eclipse usa a
 # codificacao da maquina (Windows-1252 por aqui) e SALVAR um arquivo com acento

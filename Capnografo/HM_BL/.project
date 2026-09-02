@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+	Projeto do STM32CubeIDE para o STM32U5G9J-DK2.
+
+	E um MAKEFILE PROJECT, e nao um projeto gerenciado pelo CubeIDE: quem compila
+	e o Makefile deste diretorio, que e legivel, entra no controle de versao como
+	texto e roda tambem sem IDE nenhuma. O CubeIDE so aperta o botao.
+
+	O buildSpec abaixo usa genmakebuilder + managedBuildNature, que e o que o CDT
+	gera para "Makefile Project with Existing Code". Com o antigo
+	org.eclipse.cdt.core.cBuilder, o console responde "Build not configured
+	correctly", que nao diz o que falta.
+
+	FICA FORA da pasta da aplicacao de proposito. Enquanto era subpasta de
+	outro projeto, o Eclipse nao conseguia importa-lo -- ele nao lida com
+	projeto aninhado dentro de outro. Agora sao irmaos.
+
+	O firmware do STM32H743 e legado: outro microcontrolador, nao linka desde
+	11/08/2026, e nao deve ser usado.
+-->
+<projectDescription>
+	<name>HM_BL</name>
+	<comment>Metabolix M1 - firmware para o STM32U5G9J-DK2</comment>
+	<projects>
+	</projects>
+	<buildSpec>
+		<buildCommand>
+			<name>org.eclipse.cdt.managedbuilder.core.genmakebuilder</name>
+			<triggers>clean,full,incremental,</triggers>
+			<arguments>
+			</arguments>
+		</buildCommand>
+		<buildCommand>
+			<name>org.eclipse.cdt.managedbuilder.core.ScannerConfigBuilder</name>
+			<triggers>full,incremental,</triggers>
+			<arguments>
+			</arguments>
+		</buildCommand>
+	</buildSpec>
+	<natures>
+		<nature>org.eclipse.cdt.core.cnature</nature>
+		<nature>org.eclipse.cdt.core.ccnature</nature>
+		<nature>org.eclipse.cdt.managedbuilder.core.managedBuildNature</nature>
+		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
+	</natures>
+	<linkedResources>
+		<link>
+			<name>Application</name>
+			<type>2</type>
+			<locationURI>PARENT-1-PROJECT_LOC/Aplicacao</locationURI>
+		</link>
+	</linkedResources>
+</projectDescription>

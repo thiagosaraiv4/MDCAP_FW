@@ -1,23 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-	Projeto do STM32CubeIDE para o STM32U5G9J-DK2.
-
-	E um MAKEFILE PROJECT, e nao um projeto gerenciado pelo CubeIDE: quem compila
-	e o Makefile deste diretorio, que e legivel, entra no controle de versao como
-	texto e roda tambem sem IDE nenhuma. O CubeIDE so aperta o botao.
-
-	O buildSpec abaixo usa genmakebuilder + managedBuildNature, que e o que o CDT
-	gera para "Makefile Project with Existing Code". Com o antigo
-	org.eclipse.cdt.core.cBuilder, o console responde "Build not configured
-	correctly", que nao diz o que falta.
-
-	FICA FORA do MDCAP_FW de proposito. Enquanto era MDCAP_FW/U5, o Eclipse o
-	mostrava como SUBPASTA do projeto do H743 e nao havia como importa-lo: ele
-	nao lida com projeto aninhado dentro de outro. Agora sao irmaos.
-
-	NAO CONFUNDIR com MDCAP_FW_H743_LEGADO: aquele e do outro microcontrolador,
-	nao linka desde 11/08/2026, e nao deve ser usado.
--->
 <projectDescription>
 	<name>MDCAP_U5</name>
 	<comment>Metabolix M1 - firmware para o STM32U5G9J-DK2</comment>

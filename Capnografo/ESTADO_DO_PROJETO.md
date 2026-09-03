@@ -61,6 +61,12 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 > reprodutível: MD5 idêntico em duas pastas diferentes. Para equipamento médico
 > isso significa que o binário não é rastreável ao commit sozinho.
 >
+> **Medido de novo em 02/09, agora na pasta do cliente:** o build pelo botão,
+> em `...\OneDrive\Área de Trabalho\Capnografo\HM_BL-CubeIDE-02-09-2026\`,
+> deu `.text` **488.296** — 80 bytes acima dos 488.216 daqui, com `data` e `bss`
+> idênticos. É a mesma causa e é previsível, mas confirma que **cada máquina
+> gera um binário diferente do mesmo commit**.
+>
 > **`-ffile-prefix-map` não resolve, e eu testei:** o `${ProjDirPath}` expande
 > certo, mas vira `.../HM_BL/..`, e o gcc casa prefixo por **texto**, não por
 > caminho normalizado — a flag nunca casa e vira no-op **silencioso**. Tirei em
@@ -88,8 +94,12 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 > voltam com um `git checkout`.
 >
 > A documentação foi varrida: **zero menções** a configuração que não existe.
-> A primeira gravação passou a recomendar o binário 1 pronto em vez da
-> configuração `Sem-GPU`.
+>
+> ⚠️ Esta linha dizia, até 02/09 à noite, que *"a primeira gravação passou a
+> recomendar o binário 1 pronto"*. **Isso foi desfeito na revisão seguinte** do
+> mesmo dia: o `LEIA-ME.md` recomenda **Build e depois Run**, e só manda gravar
+> o binário 1 se a tela ficar preta com a luz acesa. Escrevi a recomendação de
+> manhã, quando eu ainda achava que a GPU nunca tinha rodado.
 
 As quatro variantes de então, com o que cada uma recebeu:
 

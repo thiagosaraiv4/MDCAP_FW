@@ -103,7 +103,9 @@ O zip traz UMA pasta, e dentro dela tres:
 
 >>> Espaco no caminho deixou de ser proibido: quem parava nele
     era a busca do compilador por curinga do Makefile, e ela
-    nao existe mais.
+    nao existe mais. Conferido em 02/09/2026 compilando de
+    "...\OneDrive\Area de Trabalho\Capnografo\..." --
+    espacos E acento no caminho, 0 errors, 1m45s.
 
 
 ----------------------------------------------------------------
@@ -157,7 +159,12 @@ O esperado, na configuracao Debug, que ja vem ativa:
     descompactou, e isso e esperado: um assert em
     Aplicacao/Fonts/gl_true_type.c embute o caminho do arquivo
     no binario, e caminho mais comprido ocupa mais. Conte com
-    488,2 KB e nao com o numero exato. data e bss nao mudam.
+    CERCA DE 488 KB e nao com o numero exato: ja medi 488216 numa
+    pasta curta e 488296 na pasta do proprio pacote, 80 bytes de
+    diferenca so por causa do caminho.
+
+    data e bss NAO mudam -- 676 e 2473144. Sao esses dois que
+    valem como conferencia.
 
 Saem tres arquivos em HM_BL/Debug/:  HM_BL.elf, HM_BL.hex e
 HM_BL.bin. O .hex e o que os .bat de gravacao usam.

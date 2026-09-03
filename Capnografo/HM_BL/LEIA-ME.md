@@ -100,20 +100,27 @@ O que saiu foi **recompilá-las pela IDE**. Até 02/09 eram quatro configuraçõ
 | `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Aplicacao/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — se a pasta `Aplicacao` não veio junto, é o caso acima |
 | `Program "make" not found in PATH`, `Error 127` | **projeto antigo em cache** | eram erros do *Makefile project* e não existem mais. Reimporte |
 
-**O build foi executado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0, em
-modo **headless**: o mesmo motor do botão *Build*, chamado por linha de comando,
-em workspace novo. Não é o gesto na janela, e ninguém o fez ainda:
+**O build foi executado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0, **duas
+vezes**: em modo *headless* (o mesmo motor do botão, por linha de comando, em
+workspace novo) e às 21:05 pelo **botão *Build* na janela**, sobre o pacote já
+descompactado. Este é o log do segundo:
 
 ```
-Build Finished. 0 errors, 7 warnings.
+Build Finished. 0 errors, 7 warnings. (took 1m:45s)
    text	   data	    bss	    dec	    hex	filename
- 488216	    676	2473144	2962036	 2d3274	Debug/HM_BL.elf
+ 488296	    676	2473144	2962116	 2d32c4	HM_BL.elf
 ```
+
+> O `text` muda com a pasta em que se descompacta — um `assert` em
+> `Aplicacao/Fonts/gl_true_type.c` embute o caminho do arquivo no binário. Aqui
+> deu `488216`; na pasta acima, `488296`. `data` e `bss` são idênticos, e são
+> eles que valem como conferência.
 
 Os 7 avisos são de código preexistente — `const` em `stbtt`, variáveis não
 usadas, um segmento RWX. Não são novos e não impedem nada.
 
-Sai em `Debug/`: `HM_BL.elf` e o `.map`.
+Sai em `Debug/`: `HM_BL.elf`, `HM_BL.hex` e `HM_BL.bin`, mais o `.map` e o
+`.list`. O `.hex` é o que os `.bat` de gravação usam.
 
 ## Gravar
 

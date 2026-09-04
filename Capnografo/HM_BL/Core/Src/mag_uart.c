@@ -101,13 +101,28 @@ static bool               s_pronta;
 static volatile uint8_t  s_anel[MAG_RX_TAM];
 static volatile uint16_t s_escreve;   /* so a ISR mexe  */
 static volatile uint16_t s_le;        /* so o laco mexe */
-static volatile uint32_t s_rxTotal;   /* tudo que entrou, mesmo o descartado */
-static volatile uint16_t s_rxPerdidos;/* anel cheio */
-static volatile uint16_t s_rxErros;   /* ORE/FE/NE/PE */
+static volatile uint32_t s_rxTotal;    /* tudo que entrou, mesmo o descartado */
+static volatile uint32_t s_rxPerdidos; /* anel cheio    */
+static volatile uint32_t s_rxErros;    /* ORE/FE/NE/PE  */
+
+/**
+ * CONTADOR DE DIAGNOSTICO NAO PODE DAR A VOLTA.
+ *
+ * Os tres eram uint16_t e subiam livres ate 02/09/2026. A 115200 8N1 entram
+ * 11.520 B/s; com ninguem drenando, s_rxPerdidos completava uma volta de 65536
+ * a cada 5,7 s -- e PASSAVA POR ZERO no caminho. Quem lesse por SWD no instante
+ * errado veria "nenhuma perda" durante perda continua, que e exatamente o
+ * oposto do que o mag_uart.h promete que a leitura significa.
+ *
+ * Saturar troca "nao sei" por "muitos". Num contador que existe para dizer SE
+ * ha problema, e nao QUANTO, essa e a resposta util -- e e a unica que nao
+ * mente.
+ */
+#define INCR_SAT(c) do { if((c) != UINT32_MAX) (c)++; } while(0)
 
 uint32_t magUartRecebidos(void) { return s_rxTotal;    }
-uint16_t magUartPerdidos(void)  { return s_rxPerdidos; }
-uint16_t magUartErrosRx(void)   { return s_rxErros;    }
+uint32_t magUartPerdidos(void)  { return s_rxPerdidos; }
+uint32_t magUartErrosRx(void)   { return s_rxErros;    }
 
 /**
  * O transporte que o modulo do MAG passa a usar.
@@ -154,7 +169,7 @@ void UART4_IRQHandler(void)
     {
         UART4->ICR = USART_ICR_ORECF | USART_ICR_FECF
                    | USART_ICR_NECF  | USART_ICR_PECF;
-        s_rxErros++;
+        INCR_SAT(s_rxErros);
     }
 
     if(isr & USART_ISR_RXNE_RXFNE)
@@ -166,10 +181,10 @@ void UART4_IRQHandler(void)
          * a mexer no indice de leitura aqui dentro, e ele e do laco -- dois
          * donos no mesmo indice e corrida. E, para descobrir o protocolo, os
          * PRIMEIROS bytes valem mais que os ultimos. */
-        if(prox == s_le) s_rxPerdidos++;
+        if(prox == s_le) INCR_SAT(s_rxPerdidos);
         else { s_anel[s_escreve] = b; s_escreve = prox; }
 
-        s_rxTotal++;
+        INCR_SAT(s_rxTotal);
     }
 }
 

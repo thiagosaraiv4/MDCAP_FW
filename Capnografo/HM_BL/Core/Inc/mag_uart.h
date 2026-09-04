@@ -21,9 +21,13 @@ void magUartDrena(void);
  * mag.c: com o cabo da CN2 fora, sao a unica janela.
  *   recebidos > 0  a MAG esta falando, e o fio e o baud estao certos
  *   perdidos  > 0  o anel encheu -- ninguem estava drenando
- *   errosRx   > 0  atropelo ou quadro malformado: suspeite do baud ou do fio */
+ *   errosRx   > 0  atropelo ou quadro malformado: suspeite do baud ou do fio
+ *
+ * SATURAM em UINT32_MAX, nao dao a volta. Eram uint16_t ate 02/09/2026, e a
+ * 115200 sem drenagem o de perdidos voltava a zero a cada 5,7 s -- lendo
+ * "nenhuma perda" no meio de uma perda continua. */
 uint32_t magUartRecebidos(void);
-uint16_t magUartPerdidos(void);
-uint16_t magUartErrosRx(void);
+uint32_t magUartPerdidos(void);
+uint32_t magUartErrosRx(void);
 
 #endif /* MAG_UART_H */

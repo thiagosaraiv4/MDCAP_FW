@@ -59,6 +59,26 @@
  *
  * Nao escolhe o meio fisico. No MCU a calibracao deveria sobreviver a troca da
  * bateria de celula, e isso e requisito do backend — nao deste formato.
+ *
+ * ---------------------------------------------------------------------------
+ * EXCECAO CONHECIDA DO INVARIANTE I-3, na fronteira do backend
+ * ---------------------------------------------------------------------------
+ *
+ * I-3 manda distinguir "nunca gravou" de "gravou e corrompeu". Dentro deste
+ * arquivo a distincao e feita e chega a tela. Ela PARA na interface do
+ * backend: calBackend_t.load devolve bool, entao "nao ha bloco" e "havia bloco
+ * e nao deu para ler" chegam aqui iguais, e os dois viram CAL_STORE_EMPTY.
+ *
+ * O backend de demonstracao ja exibe o caso: devolve false tanto quando nunca
+ * gravou quanto quando o bloco gravado tem tamanho diferente -- o segundo e
+ * bloco existente e inutilizavel, que I-3 manda mostrar. Um backend de Flash
+ * herda a mesma ambiguidade entre pagina apagada e falha de leitura.
+ *
+ * DECIDIDO EM 04/09/2026: fica assim por enquanto. Consertar exige dar um
+ * motivo ao load, e essa forma e deliberadamente igual a do settingsBackend_t
+ * e do examBackend_t -- mudar as tres antes de existir o driver de Flash real
+ * seria mexer em tres interfaces para atender um caso que ainda nao acontece.
+ * Revisar quando o backend de Flash entrar.
  */
 
 #ifndef APP_CALSTORE_H_
@@ -94,6 +114,30 @@ typedef enum
     CAL_STORE_OK
 } calStoreResult_t;
 
+/**
+ * Desfecho da ULTIMA gravacao.
+ *
+ * Existe porque calStoreSaveIfChanged() devolvia false por tres motivos
+ * diferentes — nao ha backend, nada mudou, a gravacao falhou — e os tres
+ * chamadores descartam o retorno. Em DEMO=0 nao ha backend nenhum, entao toda
+ * calibracao terminava com a tela se comportando normalmente e NADA, em lugar
+ * nenhum, podendo observar que nao houve gravacao.
+ *
+ * A leitura ja tinha desfecho tipado e ja chegava a tela de Servico. A escrita
+ * nao tinha. Esta simetria e o conserto.
+ *
+ * CAL_SAVE_NEVER e o zero de proposito: estatico nasce zerado, e se OK fosse
+ * zero este getter afirmaria "gravou" antes da primeira gravacao.
+ */
+typedef enum
+{
+    CAL_SAVE_NEVER = 0,  /**< Ainda nao se tentou gravar. */
+    CAL_SAVE_OK,         /**< Gravou. */
+    CAL_SAVE_NO_BACKEND, /**< Nao ha onde gravar. O produto em DEMO=0, hoje. */
+    CAL_SAVE_NO_CHANGE,  /**< Nada mudou desde a ultima. Nao e falha. */
+    CAL_SAVE_FAILED      /**< Havia backend e a gravacao nao completou. */
+} calSaveResult_t;
+
 /** Sem chamar isto, o store vira no-op — que e o estado do MCU hoje. */
 void calStoreInstall(const calBackend_t * backend);
 
@@ -117,9 +161,17 @@ calStoreResult_t calStoreLastResult(void);
  * pre-exame e ao sair da tela de fatores (as referencias do cilindro).
  *
  * @return true se gravou. False se nada mudou, se nao ha backend, ou se a
- *         gravacao falhou.
+ *         gravacao falhou — para SABER QUAL, use calStoreLastSaveResult().
+ *
+ * O retorno continua bool de proposito. Devolver o enum criaria armadilha de
+ * veracidade: com CAL_SAVE_OK valendo 1, um if(calStoreSaveIfChanged()) leria
+ * CAL_SAVE_NO_BACKEND (2) como sucesso. O bool e derivado do enum, entao ha
+ * uma fonte da verdade so.
  */
 bool calStoreSaveIfChanged(void);
+
+/** Desfecho da ultima gravacao, para a tela de Servico. */
+calSaveResult_t calStoreLastSaveResult(void);
 
 #ifdef __cplusplus
 }

@@ -94,7 +94,58 @@ void calFactorsInit(void);
 
 const calFactorDef_t * calFactorsDef(calFactorId_t id);
 float calFactorsValue(calFactorId_t id);
-void  calFactorsSet(calFactorId_t id, float v);
+
+/**
+ * Maior magnitude que ainda pode ser uma medida de analisador.
+ *
+ * NAO e faixa aceitavel de fator -- e o limite entre "medida ruim" e "isto nao
+ * e medida nenhuma". A diferenca importa: pelo invariante I-1, fator fora da
+ * faixa e uma calibracao REPROVADA, informacao a preservar. Por isso o limite
+ * e frouxo o bastante para deixar passar 99999 (que o simulador grava de
+ * proposito) e apertado o bastante para barrar 1e30.
+ */
+#define CAL_MEASURABLE_ABS_MAX 1.0e6f
+
+/**
+ * O valor pode ter sido medido por um analisador?
+ *
+ * Recusa NaN, os dois infinitos e magnitude absurda. Nao olha faixa.
+ *
+ * Mora aqui, e nao no calStore.c, para haver UM predicado so: o calStore
+ * confere o bloco lido do disco com este mesmo criterio, e duas definicoes de
+ * "float valido" no mesmo bloco divergem na primeira manutencao.
+ */
+bool calFactorsIsMeasurable(float v);
+
+/**
+ * Escreve um fator. Quem chama e o driver do MAG.
+ *
+ * @return false, e NAO escreve, se o id for invalido ou se o valor nao puder
+ *         ser medida (calFactorsIsMeasurable). Fora da faixa aceitavel E
+ *         gravado -- ver I-1.
+ *
+ * Recusar aqui protege duas coisas. A imediata: um NaN vindo da serial nao
+ * entra no modelo. A que custava caro: sem esta guarda, o NaN era gravado pelo
+ * calStore e o bloco INTEIRO era recusado no arranque seguinte, com a tela de
+ * Servico culpando "registro corrompido" -- diagnostico apontando para o meio
+ * de gravacao quando a causa foi uma amostra ruim.
+ */
+bool  calFactorsSet(calFactorId_t id, float v);
+
+/**
+ * Quantos valores foram recusados por nao serem medida.
+ *
+ * O driver do MAG ainda nao existe, e quando existir vai chamar
+ * calFactorsSet() num laco sobre os doze fatores -- provavelmente sem olhar o
+ * retorno. Sem este contador, um analisador entregando lixo seria um fator que
+ * simplesmente nao muda, sem nada em lugar nenhum dizendo por que.
+ *
+ * Nao satura, ao contrario dos contadores do mag_uart: la a 115200 sem
+ * drenagem o uint16_t dava a volta em 5,7 s; aqui sao doze escritas por
+ * calibracao, e uint32_t nao vira em vida util nenhuma. Saturar seria repetir
+ * o gesto sem repetir o motivo.
+ */
+uint32_t calFactorsRecusados(void);
 
 /** Fator dentro da faixa? Fator sem faixa devolve true — nao ha o que reprovar. */
 bool calFactorsInRange(calFactorId_t id);

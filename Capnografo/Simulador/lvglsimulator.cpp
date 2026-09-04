@@ -6,6 +6,9 @@
 #include <civilTime.h>
 #include <Rtc/Rtc.hpp>
 #include <perf_measure.h>
+#include <calStore.h>
+
+#include <cmath>
 
 /* ---------------------------------------------------------------------------
  * Captura de telas (opt-in)
@@ -4583,6 +4586,81 @@ static void runNavTest()
     navCheck("fator sem faixa nao entra na reprovacao",
              calFactorsInRange(CAL_F_AMB_PRESS));
     navCheck("a contagem continua 1", calFactorsOutOfRangeCount() == 1);
+
+    /* ----- B-1: calFactorsSet recusa o que nao pode ser medida (04/09/2026) --
+     *
+     * A LINHA QUE ESTAS ASSERÇÕES GUARDAM e sutil e cara de perder:
+     *
+     *   fora da faixa  -> DADO VALIDO. E uma calibracao reprovada, e o
+     *                     invariante I-1 manda preservar. Tem de gravar.
+     *   nao e medida   -> lixo. NaN, infinito, magnitude absurda. Tem de
+     *                     recusar.
+     *
+     * Um predicado so separa os dois, e apertar o limite de 1e6 para "proteger
+     * melhor" quebraria o primeiro caso em silencio -- o aparelho passaria a
+     * descartar exatamente a evidencia de que a calibracao falhou. Por isso ha
+     * caso POSITIVO aqui, e nao so os negativos.
+     *
+     * Sem esta guarda, um NaN vindo do driver era gravado pelo calStore e fazia
+     * o bloco INTEIRO ser recusado no arranque seguinte, com a tela de Servico
+     * culpando "registro corrompido" -- diagnostico apontando para o meio de
+     * gravacao quando a causa foi uma amostra ruim. */
+    {
+        const uint32_t recAntes = calFactorsRecusados();
+
+        navCheck("valor fora da faixa mas finito E aceito (I-1)",
+                 calFactorsSet(CAL_F_O2_GAIN, 99999.0f));
+        navCheck("e foi mesmo escrito",
+                 calFactorsValue(CAL_F_O2_GAIN) == 99999.0f);
+        navCheck("aceitar nao conta como recusa",
+                 calFactorsRecusados() == recAntes);
+
+        const float guardado = calFactorsValue(CAL_F_O2_GAIN);
+
+        navCheck("NaN e recusado",       !calFactorsSet(CAL_F_O2_GAIN, NAN));
+        navCheck("infinito e recusado",  !calFactorsSet(CAL_F_O2_GAIN, INFINITY));
+        navCheck("infinito negativo e recusado",
+                 !calFactorsSet(CAL_F_O2_GAIN, -INFINITY));
+        navCheck("magnitude absurda e recusada",
+                 !calFactorsSet(CAL_F_O2_GAIN, 1.0e30f));
+
+        navCheck("recusar NAO altera o valor guardado",
+                 calFactorsValue(CAL_F_O2_GAIN) == guardado);
+        navCheck("as quatro recusas foram contadas",
+                 calFactorsRecusados() == recAntes + 4u);
+
+        /* Id invalido e erro de programacao, nao amostra ruim: recusa sem
+         * mexer no contador, que existe para falar do que vem do analisador. */
+        navCheck("id invalido e recusado", !calFactorsSet(CAL_F_COUNT, 1.0f));
+        navCheck("id invalido nao entra na contagem de amostra ruim",
+                 calFactorsRecusados() == recAntes + 4u);
+    }
+
+    /* ----- A-1: a gravacao passa a ter desfecho observavel (04/09/2026) -----
+     *
+     * O que mudou nao e "gravou ou nao gravou": e que os motivos de NAO gravar
+     * deixaram de ser o mesmo false mudo. Em DEMO=0 nao ha backend, e antes
+     * disto uma calibracao terminava com a tela normal e NADA em lugar nenhum
+     * podendo observar que nao houve gravacao.
+     *
+     * As asserções sao agnosticas a haver backend de proposito: com backend o
+     * segundo save da NO_CHANGE, sem backend da NO_BACKEND, e as duas sao
+     * RESPOSTA. Amarrar num dos dois faria o caso passar a testar o simulador
+     * em vez do contrato. */
+    {
+        const bool            gravou = calStoreSaveIfChanged();
+        const calSaveResult_t r      = calStoreLastSaveResult();
+
+        navCheck("depois de tentar gravar, o desfecho nunca e NEVER",
+                 r != CAL_SAVE_NEVER);
+        navCheck("o bool devolvido e exatamente 'desfecho == OK'",
+                 gravou == (r == CAL_SAVE_OK));
+
+        calStoreSaveIfChanged();
+        const calSaveResult_t r2 = calStoreLastSaveResult();
+        navCheck("regravar sem mudanca da um MOTIVO, nao silencio",
+                 r2 == CAL_SAVE_NO_CHANGE || r2 == CAL_SAVE_NO_BACKEND);
+    }
 
     /* Restaurar padroes conserta os valores E apaga a data. */
     calFactorsMarkDone(1000000000u);

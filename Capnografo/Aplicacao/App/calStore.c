@@ -56,6 +56,7 @@ static const calBackend_t * be;
 static calRecord_t          lastSaved;
 static bool                 haveLast;
 static calStoreResult_t     lastResult = CAL_STORE_NO_BACKEND;
+static calSaveResult_t      lastSave   = CAL_SAVE_NEVER;
 
 void calStoreInstall(const calBackend_t * backend)
 {
@@ -65,6 +66,11 @@ void calStoreInstall(const calBackend_t * backend)
 calStoreResult_t calStoreLastResult(void)
 {
     return lastResult;
+}
+
+calSaveResult_t calStoreLastSaveResult(void)
+{
+    return lastSave;
 }
 
 static uint32_t recordCrc(const calRecord_t * r)
@@ -93,20 +99,19 @@ static void fillFromModel(calRecord_t * r)
 }
 
 /**
- * O valor pode ter sido medido por um analisador?
+ * O criterio de "isto pode ter sido medido" mora em calFactorsIsMeasurable(),
+ * no calibration.c, e este arquivo o CHAMA em vez de ter o seu.
+ *
+ * Ate 04/09/2026 havia uma copia aqui, com o truque `v != v` para nao depender
+ * de math.h. Duas definicoes do mesmo predicado no mesmo bloco divergem na
+ * primeira manutencao -- e ja tinham divergido em consequencia: como so o
+ * calStore checava, um 1e30 vindo do driver entrava no modelo, era gravado, e
+ * fazia o bloco INTEIRO ser recusado no arranque seguinte.
  *
  * NAO confere a faixa aceitavel do fator, e isso e o ponto: fator fora da
  * faixa e uma calibracao REPROVADA, que e informacao a preservar, nao lixo a
  * descartar. Ver calStore.h, diferenca 1.
- *
- * `v != v` e o teste de NaN sem depender de math.h — NaN e o unico valor que
- * nao e igual a si mesmo. A comparacao seguinte derruba os dois infinitos.
  */
-static bool isMeasurable(float v)
-{
-    if(v != v) return false;
-    return v <= 1.0e6f && v >= -1.0e6f;
-}
 
 /**
  * Recusa o bloco inteiro se algo nele nao puder ter sido escrito por este
@@ -129,7 +134,7 @@ static bool isPlausible(const calRecord_t * r)
     if(r->refCO2 < CAL_REF_CO2_MIN || r->refCO2 > CAL_REF_CO2_MAX) return false;
 
     for(uint32_t i = 0; i < CAL_F_COUNT; i++)
-        if(!isMeasurable(r->value[i])) return false;
+        if(!calFactorsIsMeasurable(r->value[i])) return false;
 
     return true;
 }
@@ -157,8 +162,12 @@ calStoreResult_t calStoreLoad(void)
     if(r.crc     != recordCrc(&r))    { lastResult = CAL_STORE_REJECTED; return lastResult; }
     if(!isPlausible(&r))              { lastResult = CAL_STORE_REJECTED; return lastResult; }
 
+    /* O retorno nao e conferido, e agora isso e uma GARANTIA e nao um descuido:
+     * isPlausible acabou de aprovar cada valor com calFactorsIsMeasurable, que
+     * e o mesmo predicado que o calFactorsSet aplica. Uma recusa aqui seria
+     * contradicao entre as duas chamadas do mesmo teste. */
     for(uint32_t i = 0; i < CAL_F_COUNT; i++)
-        calFactorsSet((calFactorId_t)i, r.value[i]);
+        (void)calFactorsSet((calFactorId_t)i, r.value[i]);
 
     /* O retorno destas duas nao e conferido de proposito: isPlausible ja
      * garantiu a faixa, e tratar aqui de novo esconderia onde a regra mora. */
@@ -182,17 +191,21 @@ bool calStoreSaveIfChanged(void)
 {
     calRecord_t r;
 
-    if(!be || !be->save) return false;
+    /* CADA SAIDA REGISTRA O SEU MOTIVO. Os tres chamadores descartam o bool, e
+     * em DEMO=0 nao ha backend -- sem isto, uma calibracao terminava sem
+     * gravar e nada em lugar nenhum podia dizer isso. */
+    if(!be || !be->save) { lastSave = CAL_SAVE_NO_BACKEND; return false; }
 
     fillFromModel(&r);
 
     /* Compara pelo CRC, como o settingsStore: e o mesmo numero que ja resume o
      * bloco, e nao ha o que esquecer quando alguem acrescentar um campo. */
-    if(haveLast && lastSaved.crc == r.crc) return false;
+    if(haveLast && lastSaved.crc == r.crc) { lastSave = CAL_SAVE_NO_CHANGE; return false; }
 
-    if(!be->save(&r, sizeof(r))) return false;
+    if(!be->save(&r, sizeof(r))) { lastSave = CAL_SAVE_FAILED; return false; }
 
     lastSaved = r;
     haveLast  = true;
+    lastSave  = CAL_SAVE_OK;
     return true;
 }

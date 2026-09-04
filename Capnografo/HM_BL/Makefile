@@ -17,8 +17,14 @@
 #   make flash      grava pelo STLINK-V3EC embarcado
 #   make clean
 #
-# A camada de aplicacao NAO e copiada: vem de ../Aplicacao, a mesma que o
-# simulador compila. Duas copias divergiriam na primeira correcao.
+# A camada de aplicacao vive em Application/, aqui dentro, e e a MESMA arvore
+# que o simulador Qt compila (por ../HM_BL/Application). Nao ha copia: duas
+# divergiriam na primeira correcao.
+#
+# Ela morava em ../Aplicacao ate 04/09/2026, fora do projeto. Mudou porque um
+# <linkedResources> apontando para fora impede o `Open Projects from File
+# System` do CubeIDE de abrir o HM_BL sozinho -- os include paths de
+# ${ProjName}/Application caem todos.
 
 TARGET  = HM_BL
 BUILD   = build
@@ -112,9 +118,9 @@ AS       = $(GCC_PATH)/$(PREFIX)gcc$(EXE) -x assembler-with-cpp
 CP       = $(GCC_PATH)/$(PREFIX)objcopy$(EXE)
 SZ       = $(GCC_PATH)/$(PREFIX)size$(EXE)
 
-# A aplicacao vive no outro diretorio, e nao aqui: e a MESMA arvore que o
+# A aplicacao vive AQUI DENTRO, em Application/, e e a MESMA arvore que o
 # simulador Qt compila. Duas copias divergiriam na primeira correcao.
-APP = ../Aplicacao
+APP = Application
 
 # ---------------------------------------------------------------- fontes
 #
@@ -151,7 +157,7 @@ C_SOURCES += $(wildcard Drivers/BSP/Components/*/*.c)
 C_SOURCES += $(wildcard Middlewares/ST/STM32_USB_Device_Library/Core/Src/*.c)
 C_SOURCES += $(wildcard Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Src/*.c)
 
-# Aplicacao: a mesma arvore do simulador.
+# Application: a mesma arvore do simulador.
 C_SOURCES += $(call rwildcard,$(APP)/App,*.c)
 C_SOURCES += $(wildcard $(APP)/Fonts/*.c)
 C_SOURCES += $(wildcard $(APP)/Commons/*.c)

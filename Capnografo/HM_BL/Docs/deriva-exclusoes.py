@@ -10,16 +10,18 @@ import os
 from collections import defaultdict
 
 H = 'C:/dev/Capnografo/Capnografo/HM_BL'
-A = 'C:/dev/Capnografo/Capnografo/Aplicacao'
+A = H + '/Application'
 EXT = ('.c', '.cpp', '.s', '.S')
 
+# Ate 04/09/2026 a aplicacao ficava em ../Aplicacao, e o `$(subst ../,up/)` do
+# Makefile punha os objetos dela em build/up/Aplicacao/... -- era preciso
+# renomear para bater com o Application/ do CDT. Agora ela e Application/ aqui
+# dentro, sem `../` no caminho, e os dois lados ja nascem iguais.
 compilados = set()
 for r, _, fs in os.walk(H + '/build'):
     for f in fs:
         if f.endswith('.o'):
             rel = os.path.relpath(os.path.join(r, f), H + '/build').replace(os.sep, '/')[:-2]
-            if rel.startswith('up/Aplicacao/'):
-                rel = 'Application/' + rel[len('up/Aplicacao/'):]
             compilados.add(rel)
 
 

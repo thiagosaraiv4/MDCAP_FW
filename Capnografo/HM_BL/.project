@@ -48,11 +48,4 @@
 		<nature>org.eclipse.cdt.managedbuilder.core.managedBuildNature</nature>
 		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
 	</natures>
-	<linkedResources>
-		<link>
-			<name>Application</name>
-			<type>2</type>
-			<locationURI>PARENT-1-PROJECT_LOC/Aplicacao</locationURI>
-		</link>
-	</linkedResources>
 </projectDescription>

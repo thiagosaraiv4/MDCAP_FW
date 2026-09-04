@@ -39,13 +39,14 @@ def objetos(raiz, normaliza):
     return achados
 
 
-# O Makefile poe a aplicacao em up/Aplicacao/...; o CDT, em Application/...
-mk = objetos(os.path.join(H, 'build'),
-             lambda k: 'App/' + k[len('up/Aplicacao/'):] if k.startswith('up/Aplicacao/')
-             else k)
-cdt = objetos(os.path.join(H, CFG),
-              lambda k: 'App/' + k[len('Application/'):] if k.startswith('Application/')
-              else k)
+# Os dois builds poem a aplicacao em Application/... desde 04/09/2026, quando ela
+# passou a viver dentro do projeto. Antes o Makefile a punha em up/Aplicacao/ --
+# efeito do `$(subst ../,up/)` sobre o antigo APP = ../Aplicacao -- e este script
+# precisava de duas regras diferentes para comparar os dois lados.
+app_comum = lambda k: 'App/' + k[len('Application/'):] if k.startswith('Application/') else k
+
+mk = objetos(os.path.join(H, 'build'), app_comum)
+cdt = objetos(os.path.join(H, CFG), app_comum)
 
 if mk is None:
     sys.exit('build/ nao existe. Rode o Makefile antes.')

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Procura byte NUL em arquivo de texto do HM_BL e da Aplicacao.
+# Procura byte NUL em arquivo de texto do HM_BL (a aplicacao vive em
+# HM_BL/Application desde 04/09/2026) e de tools.
 #
 # Resgatado de MDCAP_FW/check-arm.sh em 04/09/2026, antes de aquela pasta ser
 # apagada. O RESTO daquele script nao veio, e de proposito: ele compilava com
@@ -52,7 +53,7 @@ detecta() {
 }
 
 lista_fontes() {
-    find HM_BL Aplicacao tools -type f \
+    find HM_BL tools -type f \
          \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \
             -o -name "*.md" -o -name "*.txt" -o -name "*.sh" -o -name "*.py" \) \
          -not -path "*/Debug/*" -not -path "*/build/*" -print0 2>/dev/null

@@ -14,11 +14,11 @@ CONFIG += c++17
 INCLUDEPATH += $$PWD
 INCLUDEPATH += $$PWD/Drivers
 INCLUDEPATH += $$PWD/Devices
-INCLUDEPATH += $$PWD/../Aplicacao/App
-INCLUDEPATH += $$PWD/../Aplicacao/Commons
-INCLUDEPATH += $$PWD/../Aplicacao/Fonts
-INCLUDEPATH += $$PWD/../Aplicacao/Library
-INCLUDEPATH += $$PWD/../Aplicacao/Library/lvgl
+INCLUDEPATH += $$PWD/../HM_BL/Application/App
+INCLUDEPATH += $$PWD/../HM_BL/Application/Commons
+INCLUDEPATH += $$PWD/../HM_BL/Application/Fonts
+INCLUDEPATH += $$PWD/../HM_BL/Application/Library
+INCLUDEPATH += $$PWD/../HM_BL/Application/Library/lvgl
 
 # You can make your code fail to compile if it uses deprecated APIs.
 # In order to do so, uncomment the following line.
@@ -34,7 +34,7 @@ DEFINES += QT_SIM LV_LVGL_H_INCLUDE_SIMPLE MCU
 # todo arquivo e protegido internamente por #if do lv_conf.h — compilar a
 # arvore inteira e seguro e evita que a lista volte a ficar defasada.
 # ---------------------------------------------------------------------------
-LVGL_DIR = $$PWD/../Aplicacao/Library/lvgl
+LVGL_DIR = $$PWD/../HM_BL/Application/Library/lvgl
 
 # --- Contorno do limite MAX_PATH (260) do Windows ---------------------------
 # Os headers do LVGL se incluem por caminho relativo ("../../lv_conf_internal.h")
@@ -66,32 +66,32 @@ SOURCES += $$files($$LVGL_DIR/src/*.cpp, true)
 HEADERS += $$files($$LVGL_DIR/src/*.h, true)
 
 # Motor de fonte TrueType e fontes geradas
-SOURCES += $$files($$PWD/../Aplicacao/Fonts/*.c, true)
-HEADERS += $$files($$PWD/../Aplicacao/Fonts/*.h, true)
+SOURCES += $$files($$PWD/../HM_BL/Application/Fonts/*.c, true)
+HEADERS += $$files($$PWD/../HM_BL/Application/Fonts/*.h, true)
 
 # Telas (compartilhadas com o firmware)
-SOURCES += $$files($$PWD/../Aplicacao/App/gui/*.c, true)
+SOURCES += $$files($$PWD/../HM_BL/Application/App/gui/*.c, true)
 
 SOURCES += \
-    ../Aplicacao/App/app.cpp \
-    ../Aplicacao/App/appDefaults.c \
-    ../Aplicacao/App/alarms.c \
-    ../Aplicacao/App/calibration.c \
-    ../Aplicacao/App/predicted.c \
-    ../Aplicacao/App/examResults.c \
-    ../Aplicacao/App/patientArchive.c \
-    ../Aplicacao/App/audio.c \
-    ../Aplicacao/App/sensors.c \
-    ../Aplicacao/App/mag.c \
-    ../Aplicacao/App/i18n.c \
-    ../Aplicacao/App/examStore.c \
-    ../Aplicacao/App/examFlow.c \
-    ../Aplicacao/App/civilTime.c \
-    ../Aplicacao/App/crc32.c \
-    ../Aplicacao/App/settingsStore.c \
-    ../Aplicacao/App/calStore.c \
-    ../Aplicacao/App/alarmStore.c \
-    ../Aplicacao/Commons/perf_measure.c
+    ../HM_BL/Application/App/app.cpp \
+    ../HM_BL/Application/App/appDefaults.c \
+    ../HM_BL/Application/App/alarms.c \
+    ../HM_BL/Application/App/calibration.c \
+    ../HM_BL/Application/App/predicted.c \
+    ../HM_BL/Application/App/examResults.c \
+    ../HM_BL/Application/App/patientArchive.c \
+    ../HM_BL/Application/App/audio.c \
+    ../HM_BL/Application/App/sensors.c \
+    ../HM_BL/Application/App/mag.c \
+    ../HM_BL/Application/App/i18n.c \
+    ../HM_BL/Application/App/examStore.c \
+    ../HM_BL/Application/App/examFlow.c \
+    ../HM_BL/Application/App/civilTime.c \
+    ../HM_BL/Application/App/crc32.c \
+    ../HM_BL/Application/App/settingsStore.c \
+    ../HM_BL/Application/App/calStore.c \
+    ../HM_BL/Application/App/alarmStore.c \
+    ../HM_BL/Application/Commons/perf_measure.c
 
 # powerManager.cpp fica de fora de proposito: fala com os CIs BQ24295/BQ27441
 # por I2C. sim_stubs.cpp fornece initPowerManager() e BatteryStats() no lugar.
@@ -114,23 +114,23 @@ SOURCES += \
     mainwindow.cpp
 
 HEADERS += \
-    ../Aplicacao/App/app.h \
-    ../Aplicacao/App/civilTime.h \
-    ../Aplicacao/App/crc32.h \
-    ../Aplicacao/App/settingsStore.h \
-    ../Aplicacao/App/calStore.h \
-    ../Aplicacao/App/alarmStore.h \
-    ../Aplicacao/App/gui/general.h \
-    ../Aplicacao/App/gui/calHome.h \
-    ../Aplicacao/App/gui/calCharts.h \
-    ../Aplicacao/App/gui/calService.h \
-    ../Aplicacao/App/gui/calAlarms.h \
-    ../Aplicacao/App/gui/screenTemplate.h \
-    ../Aplicacao/App/gui/splash.h \
-    ../Aplicacao/Commons/commons.hpp \
-    ../Aplicacao/Commons/perf_measure.h \
-    ../Aplicacao/Commons/types.hpp \
-    ../Aplicacao/Library/lv_conf.h \
+    ../HM_BL/Application/App/app.h \
+    ../HM_BL/Application/App/civilTime.h \
+    ../HM_BL/Application/App/crc32.h \
+    ../HM_BL/Application/App/settingsStore.h \
+    ../HM_BL/Application/App/calStore.h \
+    ../HM_BL/Application/App/alarmStore.h \
+    ../HM_BL/Application/App/gui/general.h \
+    ../HM_BL/Application/App/gui/calHome.h \
+    ../HM_BL/Application/App/gui/calCharts.h \
+    ../HM_BL/Application/App/gui/calService.h \
+    ../HM_BL/Application/App/gui/calAlarms.h \
+    ../HM_BL/Application/App/gui/screenTemplate.h \
+    ../HM_BL/Application/App/gui/splash.h \
+    ../HM_BL/Application/Commons/commons.hpp \
+    ../HM_BL/Application/Commons/perf_measure.h \
+    ../HM_BL/Application/Commons/types.hpp \
+    ../HM_BL/Application/Library/lv_conf.h \
     Drivers/DRV_BASE/drv_base.hpp \
     Drivers/DRV_PIT/drv_pit.hpp \
     Drivers/DRV_UART/drv_uart.hpp \

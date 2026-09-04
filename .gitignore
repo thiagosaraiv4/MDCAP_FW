@@ -6,7 +6,12 @@ firmware_backup/
 **/.metadata/
 
 # Qt Creator / qmake
+# A pasta se chamava QtLvgl/ e virou Simulador/ na migracao. A regra ficou
+# apontando para o nome velho, e 1186 arquivos de build -- 1166 deles .o, 74 MB
+# -- entraram no repositorio sem ninguem ver. Ficam as duas: a nova porque e a
+# que vale, a velha porque clone antigo ainda pode ter a pasta.
 **/QtLvgl/build/
+**/Simulador/build/
 **/.qtcreator/
 *.pro.user
 .qmake.stash

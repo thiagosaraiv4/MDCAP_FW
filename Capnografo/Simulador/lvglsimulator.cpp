@@ -1584,7 +1584,6 @@ static void runNavTest()
      * PADRAO: que pulso saiu, em que altura e com que volume. Sem estes
      * contadores o padrao seria escrito e nunca conferido. */
     hmbl.settings.general.volume = 60;
-    hmbl.monitor.silent = false;
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
     audioResetStats();
     for(int i = 0; i < 40; i++) alarmsTick(100);   /* 4 s de rajada alta */
@@ -1592,6 +1591,25 @@ static void runNavTest()
     navCheck("volume do ajuste chega no audio", audioLastVolume() == 60);
     navCheck("frequencia dentro da faixa da norma",
              audioLastFreq() >= 150 && audioLastFreq() <= 1000);
+
+    /* AL-1: O PISO DE 10%, que e coisa diferente de "o volume configurado
+     * chega ao audio".
+     *
+     * A IEC 60601-1-8 proibe desligar alarme por configuracao, e o slider vai a
+     * zero. Quem segura e effectiveVolume(). Sem este caso, alguem "simplifica"
+     * a funcao devolvendo hmbl.settings.general.volume direto, o aparelho passa
+     * a poder ficar mudo por ajuste, e NADA acusa: o alarme continua piscando e
+     * alarmsHighest() continua respondendo.
+     *
+     * 70 tiques porque a rajada alta tem 10 pulsos (2700 ms) e intervalo de
+     * 4000 ms: audioResetStats() zera a sonda, nao a maquina de tom, entao um
+     * laco curto podia cair inteiro dentro do intervalo e falhar por fase. */
+    hmbl.settings.general.volume = 0;
+    audioResetStats();
+    for(int i = 0; i < 70; i++) alarmsTick(100);
+    navCheck("volume zero ainda emite pulso", audioPulseCount() > 0);
+    navCheck("e o piso de 10% da norma e aplicado", audioLastVolume() == 10);
+    hmbl.settings.general.volume = 60;
 
     /* Audio pausado nao pode emitir; o alarme continua visivel. */
     alarmsSilence();

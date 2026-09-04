@@ -343,19 +343,13 @@ void appInit()
 }
 
 
-void silent()
-{
-	if(hmbl.monitor.silent == true)
-	{
-		hmbl.monitor.silent = false;
-		lv_label_set_text(ic_silent, ICON_BELL);
-	}
-	else
-	{
-		hmbl.monitor.silent = true;
-		lv_label_set_text(ic_silent, ICON_BELL_OFF_EMPTY);
-	}
-}
+/* silent() saiu em 04/09/2026. Era a versao antiga do sino, sem chamador desde
+ * que o toque passou a ir para silenceEvent() -> alarmsSilence(). Ficava
+ * exportada em app.h e alternava um mudo SEM PRAZO: quem a religasse a um botao
+ * reintroduzia o silencio perpetuo que a IEC 60601-1-8 nao permite.
+ *
+ * O sino continua onde estava. Quem manda nele e a maquina canonica, e o icone
+ * ja le alarmsAudioPaused() -- ver app.cpp:96 e :331. */
 
 
 void PowerDown()

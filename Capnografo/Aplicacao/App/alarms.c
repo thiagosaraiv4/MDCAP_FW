@@ -376,7 +376,24 @@ static void evaluate(void)
 /** Conduz a rajada sonora. */
 static void driveTone(uint32_t dtMs)
 {
-    if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0 || hmbl.monitor.silent) {
+    /* UMA porta para o mudo, e so uma: silenceLeftMs, que decai no tick.
+     *
+     * Ate 04/09/2026 havia um segundo termo aqui, `|| hmbl.monitor.silent` --
+     * um sinalizador sem prazo, que alarmsAudioPaused() nao reportava, que a
+     * subida de prioridade nao rearmava e que a guarda de "so arma com alarme
+     * em curso" nao alcancava. Contornava AL-1, AL-2, AL-3 e AL-4 de uma vez,
+     * dentro desta funcao.
+     *
+     * Nao chegou a fazer estrago: quem o punha em true era silent(), que nunca
+     * teve chamador -- o sino da barra de status sempre apontou para
+     * silenceEvent(), que chama alarmsSilence(). Era arma carregada, nao tiro
+     * dado: bastava alguem amarrar um botao a silent(), coisa razoavel dado o
+     * nome, e o mudo perpetuo voltava sem nada acusar.
+     *
+     * Saiu inteiro -- leitura, funcao, declaracao no cabecalho, campo e
+     * inicializacao. Meia remocao deixaria a proxima pessoa reconstruindo o
+     * caminho a partir do que sobrou. */
+    if(topPrio == ALARM_PRIO_NONE || silenceLeftMs > 0) {
         if(toneOn) { audioPulseOff(); toneOn = false; }
         toneAccMs = 0;
         tonePulse = 0;

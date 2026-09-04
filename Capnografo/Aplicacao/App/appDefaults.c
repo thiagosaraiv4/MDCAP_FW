@@ -34,7 +34,6 @@ void resetSettings(void)
     hmbl.settings.general.backLigth          = DEFAULT_BACKLIGHT;
     hmbl.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
     hmbl.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
-    hmbl.monitor.silent                      = DEFAULT_SILENT_MODE;
 
     /* Os blocos sensorSpO2 e sensorCO2 continuam sendo inicializados mesmo com
      * as telas de sensor removidas: os campos seguem no modelo e ler lixo deles

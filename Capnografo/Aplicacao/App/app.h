@@ -205,7 +205,6 @@ typedef enum
 #define DEFAULT_BACKLIGHT 70
 #define DEFAULT_SAMPLE_INTERVAL_S   10
 #define DEFAULT_AVERAGE_INTERVAL_M   5
-#define DEFAULT_SILENT_MODE false
 
 // SpO2 sensor settings
 #define DEFAULT_SPO2_RANGE 150
@@ -318,7 +317,10 @@ typedef struct
         bool recording;        /**< Gravacao em curso (ERU-R04). */
         uint32_t elapsedSec;   /**< Tempo decorrido do teste, para a barra superior. */
 
-        bool silent;            /**< Silent mode flag. */
+        /* Havia aqui um `bool silent`. Saiu em 04/09/2026 junto com silent():
+         * era mudo de audio SEM PRAZO, lido por driveTone() e invisivel para
+         * alarmsAudioPaused(). O silenciamento do produto e alarmsSilence(),
+         * com os 120 s da norma. */
     }monitor;
 
     /**
@@ -552,7 +554,6 @@ void main_app();
 
 void PowerInit();
 void PowerDown();
-void silent();
 void powerOn();
 void powerOff();
 

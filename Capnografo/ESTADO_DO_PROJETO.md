@@ -1,10 +1,204 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **02/09/2026** (madrugada)
+> Última atualização: **04/09/2026** (madrugada)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🔬 ESTEIRA SDD: três blocos auditados e blindados (04/09/2026)
+
+Trabalho conduzido como grafo de três nós, **um bloco por vez**, com corte
+cirúrgico decidido antes de abrir cada um:
+
+1. **Nó 1 — contrato.** Extrai interfaces e invariantes das declarações e das
+   máquinas de estado, confronta com o código, aponta divergências. Sai matriz
+   para aprovação **antes** de qualquer auditoria ou código.
+2. **Nó 2 — auditoria.** Só as perspectivas necessárias. Cada crítica com
+   arquivo, linha e justificativa técnica.
+3. **Nó 3 — patch e validação**, com raio de impacto conferido, não presumido.
+
+> **A regra que se provou:** nada entra sem **controle negativo**. Quebrar o
+> código de propósito e exigir que a asserção fique vermelha. Verde que não
+> ficaria vermelho não é validação — é decoração.
+
+### A infraestrutura de validação — leia isto antes de auditar qualquer coisa
+
+| camada | validador | força |
+|---|---|---|
+| `Aplicacao/` | simulador Qt, **619 asserções** | comportamental, segundos |
+| `HM_BL/Core/` | só o build, 1m20s | **compila**, e nada mais |
+
+`HM_BL/Core/` não tem cobertura comportamental, e nenhum script resolve: é
+estrutural. `mag.c` é testável porque o transporte é *injetado*; `mag_uart.c`
+não é porque escreve em registrador. Fechar isso é decisão de arquitetura.
+
+**Rodar o simulador** (Qt 6.11.1 + MinGW já instalados):
+
+```
+export PATH="/c/Qt/6.11.1/mingw_64/bin:/c/Qt/Tools/mingw1310_64/bin:$PATH"
+qmake <repo>/Simulador/QtLvgl.pro -spec win32-g++ "CONFIG+=debug"
+mingw32-make -f Makefile.Debug -j8
+HM_BL_NAVTEST=nav.log ./debug/QtLvgl.exe     # escreve o relatório e sai
+```
+
+**Build headless do HM_BL:**
+
+```
+stm32cubeidec.exe --launcher.suppressErrors -nosplash \
+  -application org.eclipse.cdt.managedbuilder.core.headlessbuild \
+  -data C:\ws -import C:\dev\Capnografo\Capnografo\HM_BL \
+  -cleanBuild HM_BL/Debug
+```
+
+> ⚠️ O `-import` exige **barra invertida**. Com `C:/dev/...` o Eclipse lê o
+> `C:` como esquema de URI e morre com `No file system is defined for
+> scheme: C`. Perdi uma rodada nisso.
+
+Os `check-arm*.sh` estão **superados, não quebrados**: compilam para
+`cortex-m7` (core errado) e são `-fsyntax-only`, e o cabeçalho deles já mandava
+preferir um build de verdade — que agora existe e linka. A única parte que
+valia foi resgatada para `tools/verifica-nul.sh`.
+
+### Bloco 1 — MAG · `mag.c` + `mag_uart.c` (604 linhas)
+
+Contrato conferido contra a `ESPEC_INTERFACE_MAG4.md`: três comandos
+(`0xC1`/`0xCB`/`0xCF`), CR no fim, 115200 8N1, PC10/PC11 no CN1 — **tudo
+conforme**, e `0xEB` segue sem ser emitido, como a spec manda.
+
+**Corrigido** (`630769f`): os contadores de diagnóstico da UART eram `uint16_t`
+e subiam livres. A 115200 sem drenagem, o de perdidos dava uma volta a cada
+**5,7 s e passava por ZERO** — lido por SWD no instante errado, dizia "nenhuma
+perda" durante perda contínua. Saturam em `uint32_t`.
+
+**Decidido NÃO vetar:** a guarda dos 40 s existe e é testada, mas os dois
+chamadores do produto descartam o retorno (`examFlow.c:153`, `testFlow.c:928`).
+Travar o exame antes do bring-up paralisaria o resto do produto. Reabrir na
+bancada, junto com a resposta `0xF3`.
+
+**Malha aberta:** nada lê `0xF2`/`0xF3`/`0xFB`/`0xFE`. "Calibrado" significa
+"passaram 40 s", nunca "o MAG confirmou".
+
+### Bloco 2 — Calibração · `calStore` + `calibration` (643 linhas)
+
+**Corrigido** (`9e99794`), dois defeitos da mesma família — o aparelho fazendo
+a coisa errada em silêncio:
+
+- `calStoreSaveIfChanged()` devolvia `false` por três motivos e os três
+  chamadores descartam. Em `DEMO=0` não há backend: a calibração terminava com
+  a tela normal e **nada** podia observar que não houve gravação. Agora há
+  `calSaveResult_t` + `calStoreLastSaveResult()`. O enum começa em
+  `CAL_SAVE_NEVER` **de propósito** — com `OK` valendo zero, o getter afirmaria
+  "gravou" antes da primeira gravação.
+- `calFactorsSet()` validava só o id, e quem escreve por ela é o driver do MAG.
+  Um NaN entrava no modelo, era gravado, e no arranque seguinte fazia o bloco
+  **inteiro** ser recusado — com a tela culpando "registro corrompido" por uma
+  amostra ruim. Predicado agora é **um só**, `calFactorsIsMeasurable()`,
+  compartilhado com o `calStore`.
+
+**Guarda de `-ffast-math` em `calibration.c`.** Sob `-ffinite-math-only` o
+compilador fica autorizado a assumir que NaN não existe e **poda a
+verificação** — e trocar de idioma não salva, o truque `v != v` cai pela mesma
+licença. A defesa é `#error` na entrada. Conferido no desmonte que as três
+comparações são emitidas no M33, contra `0x7f7fffff`, `+1e6` e `-1e6`.
+
+**Decidido NÃO consertar (opção c):** `calBackend_t.load` devolve `bool`, então
+"nunca gravou" e "gravado e ilegível" chegam iguais e viram `CAL_STORE_EMPTY`.
+A forma é compartilhada com `settingsBackend_t` e `examBackend_t`; mexer nas
+três antes de existir Flash real não se paga. Revisar quando ele entrar.
+
+> 🔴 **Pendência que destrava o bloco:** não há meio de gravação no produto. Em
+> `DEMO=1` o backend é um vetor em RAM (`demo_backends.c`); em `DEMO=0` não há
+> backend nenhum. O alvo definitivo é a última página de Flash interna (ou
+> EEPROM I2C, se entrar na BOM), e foi decidido **não** acoplar com a HAL antes
+> de a placa chegar.
+
+### Bloco 3 — Alarmes · `alarms.c` + `alarms.h` (602 linhas)
+
+O bloco mais bem testado dos três: dez dos doze invariantes já tinham caso.
+
+**Corrigido** (`e10ab34`): havia **duas portas** para calar o alarme. A
+canônica é `alarmsSilence()` — 120 s, decai no tique, só arma com alarme em
+curso, rearma na subida de prioridade. A outra era `hmbl.monitor.silent`, lido
+em `driveTone()`: booleano **sem prazo**, que `alarmsAudioPaused()` não
+reportava. Um termo num `if` contornava quatro invariantes de uma vez.
+
+Não chegou a fazer estrago — quem o ligava era `silent()`, que nunca teve
+chamador; o sino sempre apontou para `silenceEvent()` → `alarmsSilence()`. Era
+**arma carregada, não tiro dado**, e estava exportada em `app.h`. Saiu por seis
+pontas, incluindo a macro órfã `DEFAULT_SILENT_MODE`.
+
+**Caso novo:** piso de 10% de volume — o único invariante da matriz sem
+asserção. A norma proíbe desligar alarme por configuração e o slider vai a
+zero; quem segura é `effectiveVolume()`.
+
+**Decidido MANTER como está:** `alarmsTick` soma a constante `ALARM_TICK_MS`
+(100) em vez do tempo decorrido, e o temporizador do LVGL pode atrasar.
+Avaliado e recusado: *jitter* de dezenas de ms numa escala de 120 s não é risco
+clínico; delta real **quebraria a bateria** (`lv_timer_handler` roda durante os
+testes, com esperas de até 8 s em `lvglsimulator.cpp:1451`); e relógio
+injetável poluiria `alarms.c` com abstração que ele não deve ter.
+
+### Infraestrutura consertada nesta sessão
+
+- **`tools/verifica-nul.sh`** (`7610c4a`) — a guarda de byte NUL resgatada do
+  `MDCAP_FW` **antes do passo 4**. Um NUL cru faz `grep` e `ripgrep` pularem o
+  arquivo calados: "nenhum resultado" vira "não procurei", e já aconteceu no
+  próprio `ESTADO_DO_PROJETO.md`. Dois defeitos corrigidos no resgate: a
+  exclusão nunca excluía (`grep -v` com `|` literal) e a guarda não se testava.
+  Agora tem **controle negativo embutido** — fabrica um NUL e exige que o
+  detector o encontre antes de dizer que o repositório está limpo.
+- **`.gitignore`** (`3e71114`) — dizia `**/QtLvgl/build/`. A pasta virou
+  `Simulador/` na migração e a regra ficou órfã: **1186 arquivos de build
+  entraram no repositório**, 1166 deles `.o`, 74 MB. Removidos.
+- **O simulador não era recompilado desde a migração.** O Makefile gerado, de
+  31/08, ainda apontava para `Core/Application/`. O `.pro` está certo desde
+  01/09 — só o build gerado ficou para trás.
+
+### Onde eu errei, e a causa (para não repetir)
+
+1. **Afirmei que `ALARM_TECH_CALIB_EXPIRED` não era levantado.** É — em
+   `alarms.c:317,321` — e bloqueia o exame em `examFlow.c:302`. A fonte foi um
+   comentário em `calStore.h:56-58`, verdadeiro até 18/08 e nunca atualizado.
+   **Li comentário como se fosse código.**
+2. **Afirmei que o sino desligava o áudio.** Ele sempre apontou para
+   `alarmsSilence()`. Presumi o handler pelo nome da função em vez de seguir o
+   `lv_obj_add_event_cb`.
+3. **Medi cobertura procurando `patient` e `settings`** nas asserções. Elas são
+   em português.
+
+As três têm a mesma forma: conclusão tirada de um proxy em vez da fonte.
+
+### Faxina de documentação pendente
+
+- `calStore.h:56-58` — o comentário que causou o erro acima. **Adiado de
+  propósito** para não misturar diffs entre módulos.
+- **`603` está velho (hoje 619)** em `HM_BL/LEIA-ME.md:397`,
+  `HM_BL/Docs/COMPILAR-NO-CUBEIDE.txt:64,445` e
+  `HM_BL/Docs/UART-DO-MAG-COMO-USAR.txt:440`. Não mexi: o zip entregue diz 603
+  e o código dele produz 603 — estão coerentes entre si. Atualizar junto com o
+  próximo pacote, medindo na hora.
+- `ESPEC_INTERFACE_MAG4.md:416` diz "359 verificações" e aponta para
+  `MDCAP_FW/...` e `MDCAP_U5/...`, caminhos mortos. **Este documento sai da
+  empresa.**
+- O remoto ainda é `github.com/thiagosaraiv4/MDCAP_FW.git`. O nome sobrevive à
+  pasta que o passo 4 vai apagar.
+
+### Próximo bloco, já decidido
+
+**`examStore`, caminho de GRAVAÇÃO** — `Begin → Append → End | Abort`, mais
+`Note`, `IsRecording`, `RecordingId`, o formato do cabeçalho e o índice.
+Leitura, listagem, `Delete` e `ExportCsv` ficam para um segundo passe: exportar
+para pendrive é outro problema e já tem cobertura direta.
+
+Por quê: **1053 linhas**, o maior módulo da cadeia (que inteira são 1993, três
+vezes os blocos anteriores — não cabe num passe). É onde mora o prontuário. E
+as funções do caminho de escrita **não são chamadas pelo nome** por caso
+nenhum — só indiretamente pelo `examFlow`, o que testa o par e não o contrato
+do store. Os modos de falha que importam (backend recusando no meio de uma
+gravação, o que `Abort` deixa no disco) só se alcançam chamando direto.
 
 ---
 
@@ -15,7 +209,7 @@
 ```
 HM_BL/       firmware   (era MDCAP_U5)          build gerenciada do CubeIDE
 Aplicacao/   fontes     (era MDCAP_FW/Core/Application)
-Simulador/   603 testes (era MDCAP_FW/QtLvgl)
+Simulador/   619 testes (era MDCAP_FW/QtLvgl)
 MDCAP_FW/    só o legado do H743 — sai no passo 4
 ```
 
@@ -228,7 +422,7 @@ projeto *seja ou pareça* todo novo, sem nenhum `MDCAP` em lugar nenhum.
 ```
 HM_BL/          firmware — o projeto gerenciado do CubeIDE
 Aplicacao/      telas, protocolo, lógica (era MDCAP_FW/Core/Application)
-Simulador/      o Qt com os 603 testes (era MDCAP_FW/QtLvgl)
+Simulador/      o Qt com os 619 testes (era MDCAP_FW/QtLvgl)
 ```
 
 **Por que irmãs, e não a aplicação dentro do HM_BL:** o simulador **não é
@@ -1175,9 +1369,10 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 603 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 619 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
-> interrupções. O `check-arm.sh` é `-fsyntax-only`. **O firmware do H7 não
+> interrupções. O `check-arm.sh` era `-fsyntax-only` e ficou superado pelo
+> build gerenciado — ver a seção da esteira, 04/09. **O firmware do H7 não
 > linka hoje**, então não existe binário de MCU há semanas.
 >
 > E o teste por uso de 14/08 foi com **mouse**, num PC. Não diz nada sobre

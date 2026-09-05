@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **04/09/2026** (noite)
+> Última atualização: **05/09/2026** (noite)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -8,7 +8,25 @@
 
 ---
 
-## 📦 HM_BL VIROU AUTOCONTIDO, e o driver de LTDC está pronto sem estar ligado (04/09/2026, noite)
+## 📦 RODADA FECHADA: HM_BL autocontido, driver de LTDC pronto sem estar ligado, legado apagado (04–05/09/2026)
+
+> **Sete commits, todos em `main` e empurrados.** A rodada atravessou dois dias:
+> `3c6bdf2` a `bc72d50` em 04/09 à noite, `dda25d5` e `7c74b89` em 05/09.
+>
+> | | |
+> |---|---|
+> | `3c6bdf2` | HM_BL autocontido — 1878 arquivos movidos |
+> | `1e6ecac` | driver de LTDC preparado, inerte por construção |
+> | `787bad8` | documentação alinhada ao caminho novo |
+> | `252c6f6` | legado do H743 apagado, −225.782 linhas |
+> | `bc72d50` | `.ld` da bancada salvo no repositório |
+> | `dda25d5` | espec do MAG4, que sai da empresa |
+> | `7c74b89` | nomenclatura dos documentos de entrega |
+>
+> 🔴 **NADA DESTA RODADA FOI VERIFICADO EM HARDWARE.** Build verde, mapa fechado
+> e 619 asserções verdes provam que o código é consistente consigo mesmo — não
+> que a placa acende. A distinção está escrita nos lugares onde alguém iria
+> procurar, e é o que a bancada resolve.
 
 ### 1. A aplicação mudou de lugar — `3c6bdf2`
 
@@ -114,6 +132,90 @@ versão junto com a camada de vídeo mudaria duas variáveis ao mesmo tempo.
 - **`git mv` indexa a renomeação, mas não as edições posteriores.** O primeiro
   commit do passo 1 saiu com os 1878 arquivos movidos e **sem** as sete correções
   de caminho — um commit que não compila. Corrigido por `--amend` antes do push.
+- **A sessão atravessou a meia-noite, e datei coisa de 05/09 como 04/09.** Pego
+  ao fechar, conferindo os carimbos dos próprios commits em vez da memória. Uma
+  frase em `PORTE_U5.md` dizia que a seção 6 mudara em 04/09 quando mudou em 05.
+  Data escrita de cabeça envelhece igual a comentário.
+
+### 5. O passo 4 fechou: `MDCAP_FW/` não existe mais — `252c6f6`
+
+181 arquivos fora do índice, 162 MB de `Debug/` fora do disco, **−225.782
+linhas**. Era firmware do STM32H743, que não linka desde 11/08 de propósito.
+Recuperável por `git show`.
+
+> ⚠️ **A pasta não era só legado.** Olhando antes de apagar apareceram NOVE
+> arquivos versionados que são da camada de **aplicação** — viva, e que só mudou
+> de lugar. Foram resgatados:
+>
+> `MDCAP_FW/tools/` → **`tools/`** — cinco utilitários de fonte e i18n, entre
+> eles o `ufl-verbatim.py`, que confere se a licença Ubuntu exibida no produto é
+> verbatim.
+>
+> `MDCAP_FW/Docs/Font/` → **`HM_BL/Docs/Font/`** — o `UFL-1.0.txt` oficial e as
+> duas `.ttf`. **Os três existiam só ali dentro**, e o `UFL-1.0.txt` é artefato
+> de conformidade.
+
+**Uma ferramenta que envelheceu, achada por rodar o resgate em vez de supor que
+funcionava.** O `ufl-verbatim.py` acusa `DIFERE` — e não é não-conformidade: a
+UFL bate inteira, e o que vem depois são outras licenças que a tela passou a
+exibir (NemaGFX / Think Silicon). A premissa dele era "a tela mostra exatamente a
+UFL, e nada mais", e caiu quando o NeoChrom entrou. Falta recortar a seção da UFL
+antes de comparar. Documentado no cabeçalho do próprio arquivo, porque ferramenta
+que acusa falha falsa manda alguém caçar defeito onde não há.
+
+### 6. A documentação foi alinhada — `787bad8`, `dda25d5`, `7c74b89`
+
+As citações ao caminho antigo se dividiam em três casos, e só um era renomear:
+
+| caso | o que era | o que foi feito |
+|---|---|---|
+| **A** | caminho que só mudou de lugar | renomeado |
+| **B** | afirmação que virou **falsa** | reescrita, com o que era antes marcado e datado |
+| **C** | registro histórico datado | **fica** |
+
+O caso B era a maioria: os documentos *ensinavam* um modo de falha que o
+`3c6bdf2` eliminou — "não marque *Copy projects into workspace*", "as duas
+pastas têm de continuar irmãs", "o build morre com três erros".
+
+> **A decisão de 02/09 de manter as pastas irmãs está anotada como revertida**,
+> com o argumento preservado. Ele continua correto no plano conceitual e mesmo
+> assim perdeu, porque cobrava um preço que só apareceu no uso. Apagá-lo faria
+> uma auditoria futura reabrir a discussão sem saber que ela já foi tida.
+
+Dois documentos saem da empresa e foram tratados à parte. No
+`ESPEC_INTERFACE_MAG4.md`, além dos caminhos, havia um **símbolo renomeado**
+(`MDCAP_MAG_BAUD` → `HM_BL_MAG_BAUD`) — caminho errado o leitor contorna,
+símbolo errado não — e dois números errados: **359 → 619** verificações e
+**25 → 35** telas, ambos medidos rodando as ferramentas, não deduzidos de
+contagem de código.
+
+No `PORTE_U5.md` a seção 6 inteira **mandava rodar `check-arm-u5.sh`**, apagado
+com o `MDCAP_FW`. Reescrita com as duas verificações que valem hoje, ambas mais
+fortes que o `-fsyntax-only` que ela descrevia.
+
+**Ficaram 9 menções a MDCAP nos documentos de entrega, e são de propósito:** o
+bloco defensivo sobre o Eclipse continuar mostrando `MDCAP_FW` num workspace que
+já importou o H743 (esse nome é o que a pessoa **vê na tela**; trocá-lo tornaria
+o aviso inútil), o `-DMDCAP_DEMO` do incidente datado de 31/08, e frases que
+registram quando cada coisa mudou de nome.
+
+### 7. O que a próxima sessão precisa saber, em uma tela
+
+- **`main` em `7c74b89`.** Árvore limpa, sincronizada com `origin` nos dois
+  sentidos. O remote ainda se chama `MDCAP_FW.git` — decisão administrativa
+  adiada de propósito.
+- **A troca do BSP pelo driver de LTDC é o próximo passo, e ele é de BANCADA.**
+  As quatro dependências estão numeradas em `HM_BL/Core/Inc/lvgl_port.h`; a pior
+  é a ausência de `LTDC_IRQHandler`, que congela a interface sem log.
+- **O `.ld` da bancada está no repositório**, em
+  `HM_BL/Docs/hardware/PASSO2-linker-RAM2-750K.ld.proposto`. Não foi criado
+  branch de bancada de propósito: um branch com só o `.ld` não compilaria.
+- **O MAG nunca falou com um módulo real.** `mag_uart.c` compila e o transporte
+  troca, conferido no opcode — mas nunca foi ligado num MAG.
+- **Faxina que sobra:** os `603` que hoje são `619` nos `.txt` do pacote
+  entregue, deixados de propósito porque o zip já entregue diz 603; e a linha 19
+  do `ESPEC_INTERFACE_MAG4.md`, que afirma "29 casos no simulador" — número que
+  não consegui medir com confiança e por isso não troquei.
 
 
 ## 🔬 ESTEIRA SDD: três blocos auditados e blindados (04/09/2026)

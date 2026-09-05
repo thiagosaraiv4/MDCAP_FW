@@ -290,9 +290,9 @@ Ubuntu Regular recortada, com 50 glifos daquela faixa substituídos por ícones.
 
 ## 6. Conferir sem a placa
 
-> ⚠️ **Esta seção mudou por completo em 04/09/2026.** Ela ensinava a rodar
+> ⚠️ **Esta seção mudou por completo em 05/09/2026.** Ela ensinava a rodar
 > `check-arm-u5.sh`, que fazia `-fsyntax-only` para cortex-m33 sem projeto
-> nenhum. Aquele script vivia em `MDCAP_FW/`, e **foi apagado junto com a pasta**.
+> nenhum. Aquele script vivia em `MDCAP_FW/`, apagada na véspera, e **foi junto**.
 > Ele existia porque, em 21/08, ainda não havia projeto do U5 que linkasse — e
 > hoje há.
 

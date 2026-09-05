@@ -218,7 +218,10 @@ vary depending on the variations in voltage and temperature.*/
 #define  USE_HAL_IRDA_REGISTER_CALLBACKS       0U /* IRDA register callback disabled      */
 #define  USE_HAL_JPEG_REGISTER_CALLBACKS       0U /* JPEG register callback disabled      */
 #define  USE_HAL_LPTIM_REGISTER_CALLBACKS      0U /* LPTIM register callback disabled     */
-#define  USE_HAL_LTDC_REGISTER_CALLBACKS       0U /* LTDC register callback disabled      */
+#define  USE_HAL_LTDC_REGISTER_CALLBACKS       1U /* LTDC register callback ENABLED: o lv_st_ltdc.c
+                                                    registra o reload-event para sincronizar a troca
+                                                    de buffer com o apagamento vertical. Sem isso ele
+                                                    nao compila. Ver Core/Src/lvgl_port.c. */
 #define  USE_HAL_MDF_REGISTER_CALLBACKS        0U /* MDF register callback disabled       */
 #define  USE_HAL_MMC_REGISTER_CALLBACKS        0U /* MMC register callback disabled       */
 #define  USE_HAL_NAND_REGISTER_CALLBACKS       0U /* NAND register callback disabled      */

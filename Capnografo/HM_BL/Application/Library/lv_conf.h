@@ -1182,6 +1182,53 @@
 /*Driver for /dev/dri/card*/
 #define LV_USE_LINUX_DRM        0
 
+/* LTDC da ST -- E O NOSSO. Ligado em 04/09/2026.
+ *
+ * Este driver ja estava na arvore desde sempre, em
+ * src/drivers/display/st_ltdc/lv_st_ltdc.c, compilando VAZIO: a opcao abaixo
+ * nao existia neste arquivo, e o lv_conf_internal.h a assume 0. Enquanto isso o
+ * Core/Src/main.c carregava um flush_cb escrito a mao que fazia exatamente o
+ * mesmo Reload(NONE) -> SetLayerAddress -> Reload(VBLANK).
+ *
+ * O driver oficial faz uma coisa a mais: espera o EVENTO de reload do LTDC
+ * antes de liberar o quadro seguinte, em vez de presumir que a troca ocorreu.
+ * Por isso ele exige USE_HAL_LTDC_REGISTER_CALLBACKS=1 no stm32u5xx_hal_conf.h
+ * -- sem isso nem compila --, e exige um global chamado `hltdc`.
+ *
+ * ⚠ AINDA NAO ESTA EM USO. Ligar esta opcao apenas COMPILA o driver; quem
+ * entrega o quadro hoje continua sendo o flush_cb do Core/Src/main.c, pelo BSP.
+ * O `hltdc` nao existe no projeto (o BSP chama o dele de `hlcd_ltdc`), e por
+ * isso ninguem chama lvgl_port_init() ainda -- sem chamador, o --gc-sections
+ * descarta o driver inteiro e o binario nao muda. Conferido com `nm`: zero
+ * simbolos de st_ltdc no ELF.
+ *
+ * A troca depende de quatro coisas que o projeto nao tem, e de bancada com SWD
+ * para valida-las. Ver o cabecalho de Core/Src/lvgl_port.c.
+ *
+ * SO NO FIRMWARE, e o #ifdef nao e zelo: o lv_st_ltdc.c faz `#include "main.h"`
+ * DENTRO da propria guarda, e o simulador tem um Simulador/main.h no
+ * INCLUDEPATH. Ligado dos dois lados, o Qt compilaria o driver do LTDC contra o
+ * main.h errado e quebraria -- o simulador nao tem LTDC, nem HAL, nem placa.
+ * O .pro define QT_SIM; o CubeIDE nao. Mesmo criterio das linhas 336, 932 e
+ * 1017 deste arquivo. */
+#ifdef QT_SIM
+    #define LV_USE_ST_LTDC      0
+#else
+    #define LV_USE_ST_LTDC      1
+#endif
+#if LV_USE_ST_LTDC
+    /* Copia entre os dois buffers pelo DMA2D, em vez de pela CPU.
+     *
+     * FICA EM 0, e nao e esquecimento. O lv_st_ltdc.c tem um #error proibindo
+     * combinar isto com LV_USE_DRAW_DMA2D -- que ja esta em 0 aqui --, entao
+     * ligar seria legal. Mas sao coisas diferentes: LV_USE_DRAW_DMA2D poe o
+     * DMA2D como unidade de DESENHO do LVGL, e isto aqui o usa so para a copia
+     * do flush. Ligar exige um global `hdma2d` inicializado, que nao temos, e o
+     * ganho e num caminho que o NeoChrom ja domina. Se um dia for ligado, tem
+     * de vir com medicao de quadro antes e depois -- nao por parecer melhor. */
+    #define LV_ST_LTDC_USE_DMA2D_FLUSH 0
+#endif
+
 /*Interface for TFT_eSPI*/
 #define LV_USE_TFT_ESPI         0
 

@@ -165,10 +165,26 @@ C_SOURCES += $(wildcard $(APP)/Commons/*.c)
 # toque e um GT911, e quem fala com ele e o BSP da ST (stm32u5g9j_discovery_ts).
 # Compilar os dois daria dois donos para o mesmo lv_indev.
 C_SOURCES += $(call semCaminho,FT5xx6,$(call rwildcard,$(APP)/Devices,*.c))
-# src/drivers do LVGL fica de fora: sao drivers de plataforma alheia (NuttX,
-# SDL, X11, Wayland...) que nem compilam fora do sistema deles. Quem entrega o
-# quadro aqui e o flush_cb de Core/Src/main.c, pelo BSP.
+# src/drivers do LVGL fica de fora INTEIRO, menos UM diretorio.
+#
+# Fora: sao drivers de plataforma alheia (NuttX, SDL, X11, Wayland, Windows...).
+# TENTEI reabrir a pasta toda em 04/09/2026, apostando que cada um se protege
+# atras do proprio `#if LV_USE_<algo>` -- que e o que a maioria faz. O build
+# derrubou a aposta na hora:
+#
+#   drivers/nuttx/../../lvgl_private.h:16:10: fatal error:
+#   ../lvgl_private.h: No such file or directory
+#
+# O lv_nuttx_libuv.c inclui antes da guarda. Basta um assim para a aposta cair,
+# e por isso a lista abaixo e dirigida em vez de generica.
+#
+# Dentro: display/st_ltdc, o driver de LTDC da propria LVGL. Ele COMPILA desde
+# 04/09/2026, mas ainda nao entrega quadro nenhum: quem faz isso continua sendo
+# o flush_cb do Core/Src/main.c, pelo BSP. Sem chamador, o --gc-sections o
+# descarta e o binario nao muda. Ver o cabecalho de Core/Inc/lvgl_port.h para as
+# quatro coisas que faltam antes da troca, e por que ela espera a bancada.
 C_SOURCES += $(call semCaminho,/src/drivers/,$(call rwildcard,$(APP)/Library/lvgl/src,*.c))
+C_SOURCES += $(wildcard $(APP)/Library/lvgl/src/drivers/display/st_ltdc/*.c)
 
 CXX_SOURCES  = $(call rwildcard,$(APP)/App,*.cpp)
 CXX_SOURCES += $(call rwildcard,$(APP)/Library/String,*.cpp)

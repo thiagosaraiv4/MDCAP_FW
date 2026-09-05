@@ -1,0 +1,245 @@
+/* ############################################################################
+ *
+ *  ESTE ARQUIVO NAO ESTA NO BUILD, E TROCAR SO ELE QUEBRA O LINK.
+ *
+ *  A extensao .proposto e de proposito: o build usa
+ *  HM_BL/STM32U5G9ZJTXQ_FLASH.ld, com uma RAM unica de 3008K, e e esse que vale
+ *  hoje. Este aqui e o RASCUNHO para quando a troca do BSP pelo driver de LTDC
+ *  da LVGL for feita NA BANCADA, com a sonda SWD ligada.
+ *
+ *  ⚠ ELE E INSEPARAVEL DA MUDANCA DO main.c. Copiar este por cima do ativo, sem
+ *  mais nada, da:
+ *
+ *      HM_BL.elf section `.bss' will not fit in region `RAM'
+ *      region `RAM' overflowed by 161640 bytes
+ *
+ *  O motivo: aqui a RAM2 leva 750K para o framebuffer 1, e o main.c de hoje
+ *  ainda declara os SEUS proprios FB1 e FB2 na .bss. Sao tres framebuffers
+ *  disputando a memoria de dois. Medido em 04/09/2026, nao estimado.
+ *
+ *  O QUE TEM DE ENTRAR JUNTO, e por que espera a bancada: as quatro
+ *  dependencias estao numeradas no cabecalho de Core/Inc/lvgl_port.h. A pior e
+ *  a falta de LTDC_IRQHandler -- sem a interrupcao de reload, o flush_wait_cb
+ *  bloqueia para sempre e a interface congela sem log.
+ *
+ *  Guardado no repositorio em 04/09/2026 por decisao de REV-25: estava no
+ *  diretorio temporario da sessao e sumiria na primeira limpeza.
+ *
+ * ############################################################################
+ */
+
+/*
+ * Linker script para o STM32U5G9ZJT6Q no STM32U5G9J-DK2.
+ *
+ * MAPA DE MEMORIA -- conferido no stm32u5g9xx.h do CMSIS, nao suposto:
+ *
+ *   FLASH   0x08000000   4 MB
+ *   SRAM1   0x20000000   768 KB
+ *   SRAM2   0x200C0000    64 KB
+ *   SRAM3   0x200D0000   832 KB
+ *   SRAM5   0x201A0000   832 KB
+ *   SRAM6   0x20270000   512 KB
+ *
+ * As cinco sao CONTIGUAS: 0x20000000 ate 0x202F0000, 3008 KB num bloco so.
+ * Por isso aqui ha uma regiao RAM unica em vez de cinco -- e por isso os dois
+ * framebuffers de 768 KB cabem na memoria interna, sem SDRAM externa, que era
+ * o que o projeto do H743 precisava.
+ *
+ * SRAM4 (16 KB, dominio de backup, 0x28000000) fica de fora: e outro dominio
+ * de alimentacao e nao deve entrar num bloco continuo por engano.
+ */
+
+ENTRY(Reset_Handler)
+
+_estack    = ORIGIN(RAM) + LENGTH(RAM);
+
+_Min_Heap_Size  = 0x400;    /* a aplicacao nao usa heap da libc; ver PORTE_U5.md */
+_Min_Stack_Size = 0x2000;   /* 8 KB: o LVGL desenha com recursao rasa mas larga */
+
+MEMORY
+{
+  FLASH (rx)  : ORIGIN = 0x08000000, LENGTH = 4096K
+  /* 3.008K = SRAM1 768 + SRAM2 64 + SRAM3 832 + SRAM5 832 + SRAM6 512.
+   *
+   * CONFERIDO EM DUAS FONTES INDEPENDENTES, em 26/08/2026:
+   *   - datasheet DS14102 §3.5.2, que da os cinco tamanhos;
+   *   - o linker script do projeto oficial da LVGL para este mesmo kit, que
+   *     divide em duas regioes mas termina no MESMO 0x202F0000.
+   * A SRAM4 (16K) fica de fora de proposito: e a memoria do LPBAM, separada.
+   *
+   * ⚠ ISTO DEPENDE DE A ECC DA SRAM3 ESTAR DESLIGADA. Com ela ligada a SRAM3
+   * cai de 832 para 768K -- o datasheet da "3026-Kbyte RAM" com ECC off contra
+   * "2962-Kbyte" com ECC on --, e o mapa ganha um buraco no meio. O .bss passa
+   * da SRAM3, entao parte dos dados cairia em regiao inacessivel. Conferir com:
+   *     STM32_Programmer_CLI -c port=SWD -ob displ
+   *
+   * A REGIAO E CORTADA EM DUAS desde 04/09/2026, e a soma continua 3008K:
+   *
+   *   RAM2  750K   framebuffer 1, o que o LTDC varre. So ele mora aqui.
+   *   RAM  2258K   todo o resto -- .data, .bss, heap, pilha, framebuffer 2.
+   *
+   * Por que o framebuffer 1 ganhou regiao propria: o LTDC precisa de um
+   * endereco FIXO e conhecido antes de o C rodar, e deixa-lo no .bss junto do
+   * resto o faria andar a cada mudanca de tamanho de variavel. Aqui ele fica
+   * ancorado em 0x20000000 e o linker garante que ninguem mais entra.
+   *
+   * 750K = 800*480*2, RGB565 exato. Em RGB888 seriam 1125K; o projeto do
+   * Ricardo usa esse valor, e a diferenca de 375K por buffer e o motivo de
+   * termos ficado em 16 bpp -- ver lv_conf.h, LV_COLOR_DEPTH.
+   *
+   * ⚠ 750K vale 0xBB800, e NAO 0xBC000. Logo RAM comeca em 0x200BB800.
+   * Arredondar para 0x200BC000 mantendo 2258K faria o fim cair em 0x202F0800,
+   * 2048 bytes ALEM do fim fisico da SRAM (0x202F0000) -- e o linker nao
+   * reclamaria, porque o total ainda cabe na conta que ele faz por regiao.
+   */
+  RAM2  (xrw) : ORIGIN = 0x20000000, LENGTH = 750K
+  RAM   (xrw) : ORIGIN = 0x200BB800, LENGTH = 2258K
+}
+
+SECTIONS
+{
+  .isr_vector :
+  {
+    . = ALIGN(4);
+    KEEP(*(.isr_vector))
+    . = ALIGN(4);
+  } >FLASH
+
+  .text :
+  {
+    . = ALIGN(4);
+    *(.text)
+    *(.text*)
+    *(.glue_7)
+    *(.glue_7t)
+    *(.eh_frame)
+
+    KEEP (*(.init))
+    KEEP (*(.fini))
+
+    . = ALIGN(4);
+    _etext = .;
+  } >FLASH
+
+  .rodata :
+  {
+    . = ALIGN(4);
+    *(.rodata)
+    *(.rodata*)
+    . = ALIGN(4);
+  } >FLASH
+
+  .ARM.extab : {
+    . = ALIGN(4);
+    *(.ARM.extab* .gnu.linkonce.armextab.*)
+    . = ALIGN(4);
+  } >FLASH
+
+  .ARM : {
+    . = ALIGN(4);
+    __exidx_start = .;
+    *(.ARM.exidx*)
+    __exidx_end = .;
+    . = ALIGN(4);
+  } >FLASH
+
+  .preinit_array :
+  {
+    . = ALIGN(4);
+    PROVIDE_HIDDEN (__preinit_array_start = .);
+    KEEP (*(.preinit_array*))
+    PROVIDE_HIDDEN (__preinit_array_end = .);
+    . = ALIGN(4);
+  } >FLASH
+
+  .init_array :
+  {
+    . = ALIGN(4);
+    PROVIDE_HIDDEN (__init_array_start = .);
+    KEEP (*(SORT(.init_array.*)))
+    KEEP (*(.init_array*))
+    PROVIDE_HIDDEN (__init_array_end = .);
+    . = ALIGN(4);
+  } >FLASH
+
+  .fini_array :
+  {
+    . = ALIGN(4);
+    PROVIDE_HIDDEN (__fini_array_start = .);
+    KEEP (*(SORT(.fini_array.*)))
+    KEEP (*(.fini_array*))
+    PROVIDE_HIDDEN (__fini_array_end = .);
+    . = ALIGN(4);
+  } >FLASH
+
+  _sidata = LOADADDR(.data);
+
+  .data :
+  {
+    . = ALIGN(4);
+    _sdata = .;
+    *(.data)
+    *(.data*)
+    . = ALIGN(4);
+    _edata = .;
+  } >RAM AT> FLASH
+
+  . = ALIGN(4);
+  .bss :
+  {
+    _sbss = .;
+    __bss_start__ = _sbss;
+    *(.bss)
+    *(.bss*)
+    *(COMMON)
+
+    . = ALIGN(4);
+    _ebss = .;
+    __bss_end__ = _ebss;
+  } >RAM
+
+  /* ---------------------------------------------------------------------
+   * FRAMEBUFFER 1 -- o que o LTDC varre.
+   *
+   * NOLOAD porque nao ha nada para gravar: o conteudo e escrito pelo LVGL em
+   * execucao. Sem isso o .elf carregaria 750K de zeros e a gravacao ficaria
+   * 750K mais lenta, sem ganho nenhum.
+   *
+   * O SIMBOLO e o ponto deste bloco. Ate o projeto do Ricardo, o endereco era
+   * o literal 0x20000000 escrito a mao em DOIS lugares -- no MX_LTDC_Init e no
+   * lvgl_port.c. Se o .ld mudasse e o codigo nao (ou o contrario), o
+   * framebuffer passaria a sobrepor .data/.bss EM SILENCIO: sem erro de link,
+   * sem asserção, sem sintoma ate a tela corromper em uso.
+   *
+   * Com o simbolo ha uma fonte so, e ela e o proprio linker.
+   * ------------------------------------------------------------------- */
+  .fb1_section (NOLOAD) :
+  {
+    . = ALIGN(32);          /* linha de cache; o LTDC le por DMA */
+    _sfb1 = .;
+    *(.fb1_section)
+    *(.fb1_section*)
+    . = ALIGN(32);
+    _efb1 = .;
+  } >RAM2
+
+  /* Cabe o framebuffer na regiao? Se um dia alguem mudar a resolucao ou a
+   * profundidade de cor e esquecer o .ld, o link PARA aqui -- em vez de
+   * entregar um binario que corrompe memoria em execucao. */
+  ASSERT(_efb1 - _sfb1 <= LENGTH(RAM2),
+         "framebuffer 1 nao cabe em RAM2: ajuste LENGTH(RAM2) no .ld")
+
+  /* Sobrou RAM para pilha e heap? Se nao, o link PARA aqui em vez de produzir
+   * um binario que estoura em execucao -- que e o modo de falha caro. */
+  ._user_heap_stack :
+  {
+    . = ALIGN(8);
+    PROVIDE ( end = . );
+    PROVIDE ( _end = . );
+    . = . + _Min_Heap_Size;
+    . = . + _Min_Stack_Size;
+    . = ALIGN(8);
+  } >RAM
+
+  .ARM.attributes 0 : { *(.ARM.attributes) }
+}

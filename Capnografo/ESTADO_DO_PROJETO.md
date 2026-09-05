@@ -63,10 +63,19 @@ faz pronto.
 > caminho que roda na placa desde 28/08. **Build verde e mapa fechado não provam
 > nada aqui** — a tela pode ficar preta com os dois perfeitos.
 
-**Fica pronto e fora da árvore:** o linker script com `RAM2` de 750K em
+**O linker script da bancada está guardado no repositório**, em
+`HM_BL/Docs/hardware/PASSO2-linker-RAM2-750K.ld.proposto` — `RAM2` de 750K em
 `0x20000000` e `RAM` de 2258K em **`0x200BB800`**. Ele e a troca do `main.c` são
-inseparáveis — com `RAM2` levando 750K e o `main.c` ainda declarando os seus
-`FB1`/`FB2` na `.bss`, o link estoura em 161.640 bytes.
+inseparáveis: com `RAM2` levando 750K e o `main.c` ainda declarando os seus
+`FB1`/`FB2` na `.bss`, são três framebuffers para a memória de dois e o link
+estoura em 161.640 bytes.
+
+> A extensão `.proposto` é a salvaguarda. O build continua usando
+> `HM_BL/STM32U5G9ZJTXQ_FLASH.ld`, com a `RAM` única de 3008K, e um arquivo
+> parado em `Docs/` é inerte para o CDT — a opção do linker aponta para o nome
+> exato. **Não foi criado branch de bancada de propósito:** um branch contendo
+> só o `.ld` não compilaria, e um branch que quebra no primeiro build engana
+> mais do que ajuda.
 
 > ⚠️ **`0x200BC000` está errado, e o linker não reclamaria.** 750K vale
 > `0xBB800`. Arredondar para `0x200BC000` mantendo 2258K põe o fim em

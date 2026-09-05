@@ -29,10 +29,15 @@
  *
  * ⚠ A SECAO .fb1_section AINDA NAO EXISTE NO .ld DE PRODUCAO. O linker script
  * que a define -- com RAM2 de 750K em 0x20000000 e RAM de 2258K em 0x200BB800
- * -- esta preparado FORA da arvore, e entra junto com a troca do main.c. Os
- * dois sao inseparaveis: com RAM2 levando 750K e o main.c ainda declarando os
- * seus proprios FB1/FB2 na .bss, o link estoura em 161.640 bytes. Foi assim que
- * o acoplamento foi confirmado, em 04/09/2026.
+ * -- esta guardado em:
+ *
+ *     HM_BL/Docs/hardware/PASSO2-linker-RAM2-750K.ld.proposto
+ *
+ * Ele entra junto com a troca do main.c, e os dois sao INSEPARAVEIS: com RAM2
+ * levando 750K e o main.c ainda declarando os seus proprios FB1/FB2 na .bss,
+ * sao tres framebuffers para a memoria de dois e o link estoura em 161.640
+ * bytes. Foi assim que o acoplamento foi confirmado, em 04/09/2026 -- trocando
+ * so o .ld e lendo o erro.
  *
  * Ate la, .fb1_section e uma secao orfa que o linker acomoda sozinho -- e como
  * ninguem chama lvgl_port_init(), o --gc-sections descarta os dois vetores

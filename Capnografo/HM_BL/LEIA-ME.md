@@ -16,7 +16,7 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 | | Onde | Para que serve |
 |---|---|---|
 | **`HM_BL`** | `HM_BL/` | **ESTE.** STM32U5G9J-DK2. Compila, linka e roda. |
-| `MDCAP_FW_H743_LEGADO` | `MDCAP_FW/` | STM32H743. Saiu do projeto em 11/08/2026 e **nao linka**. Historico. |
+| `MDCAP_FW_H743_LEGADO` | *(apagado)* | STM32H743. Saiu do projeto em 11/08/2026, e a pasta foi apagada em 04/09/2026. Recuperável por `git show`. |
 
 > ⚠️ **Num workspace que ja importou o H743, ele continua aparecendo como
 > `MDCAP_FW`.** O Eclipse fixa o nome do projeto **na importacao**; mudar o

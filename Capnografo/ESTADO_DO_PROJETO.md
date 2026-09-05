@@ -309,7 +309,7 @@ gravação, o que `Abort` deixa no disco) só se alcançam chamando direto.
 HM_BL/               firmware   (era MDCAP_U5)  build gerenciada do CubeIDE
 HM_BL/Application/   fontes     (era MDCAP_FW/Core/Application)
 Simulador/           619 testes (era MDCAP_FW/QtLvgl)
-MDCAP_FW/            só o legado do H743 — sai no passo 4
+MDCAP_FW/            APAGADA em 04/09/2026 — o passo 4, feito
 ```
 
 ### Ponto de retorno
@@ -476,9 +476,13 @@ acrescente um `.cpp` seria pego só por ela. Controle negativo feito: removi um
 
 ### 🔴 Passo 4: o que falta
 
-1. **Apagar `MDCAP_FW/`** — o legado do H743. Cuidado: `PORTE_U5.md` mora lá, e
-   o `LEIA-ME` do HM_BL aponta para ele em três lugares. Decidir se o documento
-   vai junto ou se muda de casa **antes** de apagar.
+1. ~~**Apagar `MDCAP_FW/`**~~ — **FEITO em 04/09/2026.** 181 arquivos saíram do
+   índice e 162 MB de `Debug/` do disco. O `PORTE_U5.md` já tinha mudado de
+   casa para `HM_BL/Docs/`. Antes de apagar foram resgatados os cinco
+   utilitários de `MDCAP_FW/tools/` (fonte e i18n — são da aplicação, não do
+   H743) para `tools/`, e os três arquivos de referência de
+   `MDCAP_FW/Docs/Font/` para `HM_BL/Docs/Font/`. Entre eles o `UFL-1.0.txt`,
+   que é o oficial contra o qual se confere a licença exibida no produto.
 2. **Varrer o `MDCAP` que resta como registro histórico** — **126** menções em 90 linhas deste
    ESTADO, e as datadas do `RELATORIO`. Critério usado até aqui: **linha datada
    de marco fica como está**; reescrever histórico num relatório de projeto
@@ -4265,7 +4269,7 @@ A tabela do `i18n.c` nasceu sem acento nenhum, herança de quando a fonte
 embarcada era duvidosa. **180 frases** passaram a ter acento — 97 em português,
 83 em espanhol. A coluna inglesa saiu **byte a byte idêntica** ao commit
 anterior, conferida por comparação literal a literal, não a olho —
-`MDCAP_FW/tools/i18n-coluna.py en HEAD~1`, que sai com código 1 se a coluna
+`tools/i18n-coluna.py en HEAD~1`, que sai com código 1 se a coluna
 mudou. Isso não é zelo: vazamento para a coluna vizinha não quebra
 compilação, não derruba o navtest e não aparece na captura. A tela em inglês
 continuaria bonita e errada.
@@ -4294,7 +4298,7 @@ interface abrem com `¿`. As duas, não uma: a primeira passada só pegou
 > ocupa a mesma largura, cabe no cartão e passa despercebido. O que as achou foi
 > **listar o vocabulário de cada coluna** e ler a lista — as palavras ainda em
 > ASCII puro ficam visíveis lado a lado. A ferramenta está versionada em
-> `MDCAP_FW/tools/i18n-vocab.py` — use `--ascii pt|en|es`, que já filtra
+> `tools/i18n-vocab.py` — use `--ascii pt|en|es`, que já filtra
 > só as palavras sem acento.
 
 **Largura não mudou; altura, sim.** Na Ubuntu o avanço de `á` é o mesmo de `a`,
@@ -4307,7 +4311,7 @@ superior, nenhum acento cortado.
 `cmap` do `SystemFont_extraido.ttf` — 240 codepoints, e `¿` e `¡` entre eles.
 Isto vale a pena repetir antes de qualquer troca de tipografia: glifo ausente
 não vira erro de compilação, vira caixa vazia na tela.
-Virou ferramenta: `MDCAP_FW/tools/font-cmap.py`, que aceita uma fonte
+Virou ferramenta: `tools/font-cmap.py`, que aceita uma fonte
 candidata e `--compara` para dizer o que ela **perde** em relação à atual.
 
 > ⚠️ **`Docs/Font/Ubuntu-Regular.ttf` não é a Ubuntu original.** Os dois
@@ -5388,7 +5392,7 @@ original ia até dezembro; foi comprimido.
 
 ### Simulador
 
-Abra `Capnografo/MDCAP_FW/QtLvgl/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
+Abra `Capnografo/Simulador/QtLvgl.pro` no Qt Creator (Qt 6.11.1, MinGW).
 
 **Navegação no simulador:**
 

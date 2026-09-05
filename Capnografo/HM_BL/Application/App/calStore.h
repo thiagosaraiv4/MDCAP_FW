@@ -53,9 +53,21 @@
  * pelo operador ou so por servico — continua aberta (6-sexies, pergunta 2), e
  * a resposta muda a TELA, nao este arquivo: o meio de gravacao e o mesmo.
  *
- * Nao bloqueia exame com calibracao vencida. ALARM_TECH_CALIB_EXPIRED existe
- * em alarms.h e ninguem o levanta; quem sabe do vencimento e o driver, que
- * ainda depende do protocolo do MAG4 (FW06).
+ * Nao bloqueia exame com calibracao vencida -- e nao e por falta de alarme.
+ *
+ * ⚠ ATE 18/08/2026 esta frase dizia que ALARM_TECH_CALIB_EXPIRED "existe em
+ * alarms.h e ninguem o levanta". Deixou de ser verdade naquele dia e o
+ * comentario ficou. Em 04/09/2026 eu li ESTE PARAGRAFO como se fosse o codigo e
+ * conclui, errado, que o alarme era morto -- comentario velho nao e so ruido:
+ * ele responde perguntas com informacao falsa.
+ *
+ * O que vale hoje: alarms.c:317 e :321 levantam e baixam a condicao, e
+ * examFlow.c:302 a consome -- `alarmsTechActive(ALARM_TECH_CALIB_EXPIRED)` acende
+ * EXAM_WHY_CALIB, que aparece na tela como motivo de o exame nao comecar.
+ *
+ * O que continua faltando e a FONTE do vencimento: quem sabe a validade e o
+ * driver, e isso ainda depende do protocolo do MAG4 (FW06). O caminho existe
+ * inteiro; falta o dado entrar nele.
  *
  * Nao escolhe o meio fisico. No MCU a calibracao deveria sobreviver a troca da
  * bateria de celula, e isso e requisito do backend — nao deste formato.

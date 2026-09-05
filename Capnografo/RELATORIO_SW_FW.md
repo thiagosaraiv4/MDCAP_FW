@@ -71,7 +71,7 @@ HM_BL/Application/App/         lógica da aplicação — 11.802 linhas
     gui/         18 arquivos: 11 telas + navegação, ícones,
                  energia e o modelo de tela
 Simulador/                     simulador e instrumentos — 4.432 linhas
-MDCAP_FW/tools/                ferramentas de verificação
+tools/                         ferramentas de verificação
 HM_BL/Application/Library/lvgl/ SOUP
 
 HM_BL/                         projeto de firmware do STM32U5G9J-DK2

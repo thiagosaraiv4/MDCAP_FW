@@ -23,19 +23,19 @@
 > * **não se sabe qual das seis correções resolveu.** O binário carrega todas.
 >
 > Entraram depois disso, e são **andaime do kit**, guardados por
-> `MDCAP_BOARD_DK2`: o protocolo do **MAG I** (`App/mag.c`) e uma **porta serial
+> `HM_BL_BOARD_DK2`: o protocolo do **MAG I** (`App/mag.c`) e uma **porta serial
 > virtual pela CN2** (pilha USB CDC clássica, trazida do pacote do H7 porque a
 > ST só publica a USBX para o U5). Nenhum dos dois foi testado em silício.
 >
 > O ponto do **produto** está na etiqueta `v0.1-produto-tela-viva`.
 >
 > Continua valendo: **quem vai gravar não começa por aqui**, e sim pelo
-> [`../MDCAP_U5/PRIMEIRA-GRAVACAO.md`](../MDCAP_U5/PRIMEIRA-GRAVACAO.md).
+> [`../PRIMEIRA-GRAVACAO.md`](../PRIMEIRA-GRAVACAO.md).
 
 > ## ⚠️ ATUALIZADO EM 27/08/2026 — muita coisa mudou desde que isto foi escrito
 >
 > **Quem vai gravar não deve começar por aqui.** O documento operacional é
-> [`../MDCAP_U5/PRIMEIRA-GRAVACAO.md`](../MDCAP_U5/PRIMEIRA-GRAVACAO.md): ele tem
+> [`../PRIMEIRA-GRAVACAO.md`](../PRIMEIRA-GRAVACAO.md): ele tem
 > as conferidas físicas, o marcador de arranque e a lista do que já se sabe que
 > não funciona. Este arquivo continua valendo para o **porte** — a arquitetura,
 > o que é portável e o que é dívida.
@@ -64,15 +64,17 @@
 
 ## 0. As duas coisas que precisam ser ditas antes de qualquer outra
 
-**1. O projeto do U5 existe e compila: está em `MDCAP_U5/`,** na raiz do
-repositório, **irmão** do `MDCAP_FW` e não dentro dele. Foi montado em
-21/08/2026 e **linka** — `make` produz `build/MDCAP_U5.elf`, `.bin` e `.hex`.
-Instruções em `MDCAP_U5/LEIA-ME.md`.
+**1. O projeto do U5 é o `HM_BL/`, e ele é autocontido.** Foi montado em
+21/08/2026 como `MDCAP_U5/`, renomeado para `HM_BL` em 02/09 e, em 04/09,
+recebeu a aplicação para dentro — ela vive em `HM_BL/Application/`. Quem
+compila é o STM32CubeIDE (*Project > Build Project*); o `Makefile` continua ali
+como conferência independente. Instruções em `HM_BL/LEIA-ME.md` e em
+`Docs/COMPILAR-NO-CUBEIDE.txt`.
 
-O projeto **STM32H743** continua na raiz (`MDCAP_FW.ioc`, `STM32H743ZITX_*.ld`,
+O projeto **STM32H743** foi apagado do repositório em 04/09/2026 (`MDCAP_FW.ioc`, `STM32H743ZITX_*.ld`,
 `Drivers/STM32H7xx_HAL_Driver`, `Core/Src`) e **não** deve ser usado como ponto
 de partida: é outro chip e não linka desde 11/08. Os dois convivem porque
-compartilham `Core/Application`, que é a aplicação de verdade.
+compartilhavam a aplicação, que hoje é `HM_BL/Application/`.
 
 > ✅ **Gravado e funcionando desde 28/08/2026, 22h40.** A tela acende com a
 > interface e responde ao toque; em 29/08 a versão com NeoChrom também rodou.
@@ -123,13 +125,13 @@ chip — a própria ST demonstra o kit assim. **Não porte o FMC.**
 
 ### Portável sem tocar (a maior parte)
 
-`Core/Application/App/` — telas (`gui/`), fluxo do exame, alarmes, cálculo,
+`HM_BL/Application/App/` — telas (`gui/`), fluxo do exame, alarmes, cálculo,
 persistência, tabela de idiomas. É C/C++ sobre LVGL, sem HAL.
 
 ### Onde a aplicação toca a plataforma — **medido, não estimado**
 
 Em 21/08/2026 a camada de aplicação foi compilada de verdade para
-**cortex-m33** com os headers do STM32CubeU5 (`./check-arm-u5.sh`, seção 6).
+**cortex-m33**, hoje pelo próprio build do CubeIDE (seção 6).
 O resultado não é uma opinião:
 
 | | Arquivos com erro |
@@ -280,7 +282,7 @@ vira "não funciona" e ninguém sabe onde parou.
 
 ⚠️ **No marco 5, atenção à fonte.** Os ícones da interface são caracteres
 Unicode **fundidos dentro da fonte**, em Latin Extended-A (`ICON_CLOCK` é
-`U+0105`). A fonte embarcada (`Core/Application/Fonts/gl_system_font.c`) é a
+`U+0105`). A fonte embarcada (`HM_BL/Application/Fonts/gl_system_font.c`) é a
 Ubuntu Regular recortada, com 50 glifos daquela faixa substituídos por ícones.
 **Trocar a fonte apaga todos os ícones de uma vez**, e a compilação passa.
 
@@ -288,47 +290,48 @@ Ubuntu Regular recortada, com 50 glifos daquela faixa substituídos por ícones.
 
 ## 6. Conferir sem a placa
 
-`./check-arm-u5.sh` compila a camada de aplicação para **cortex-m33** com os
-headers do STM32CubeU5, em segundos, sem abrir o CubeIDE:
+> ⚠️ **Esta seção mudou por completo em 04/09/2026.** Ela ensinava a rodar
+> `check-arm-u5.sh`, que fazia `-fsyntax-only` para cortex-m33 sem projeto
+> nenhum. Aquele script vivia em `MDCAP_FW/`, e **foi apagado junto com a pasta**.
+> Ele existia porque, em 21/08, ainda não havia projeto do U5 que linkasse — e
+> hoje há.
 
-```bash
-CUBEU5=../MDCAP_U5 ./check-arm-u5.sh
+**O que vale hoje são duas verificações, e as duas são mais fortes que a de
+sintaxe:**
+
+**1. O build do firmware — compila E linka.** No STM32CubeIDE, *Project > Build
+Project*. Sem abrir a IDE, em cerca de 1m20s:
+
+```
+stm32cubeidec.exe --launcher.suppressErrors -nosplash \
+  -application org.eclipse.cdt.managedbuilder.core.headlessbuild \
+  -data C:\ws -import C:\caminho\para\HM_BL \
+  -cleanBuild HM_BL/Debug
 ```
 
-Desde 21/08 o pacote está **dentro do repositório**, em `MDCAP_U5/Drivers/` —
-então esse caminho basta e ninguém precisa baixar nada.
+> ⚠️ O `-import` exige **barra invertida**. Com `C:/...` o Eclipse lê o `C:` como
+> esquema de URI e morre com *"No file system is defined for scheme: C"*.
 
-Ele monta sozinho as duas peças que o CubeMX geraria e que ainda não existem: o
-`stm32u5xx_hal_conf.h` (a partir do `_template` do próprio pacote) e um
-**`main.h` mínimo**. Esse `main.h` está escrito dentro do script e vale ler —
-**é o contrato**: exatamente o que a camada de aplicação espera encontrar em
-`main.h` no alvo.
+O esperado é `0 errors` e 7 avisos preexistentes. Símbolo que falta aparece aqui,
+que era justamente o que o `-fsyntax-only` não pegava.
 
-Sem o pacote instalado, dá para montar uma árvore mínima com três repositórios
-da ST — foi assim que a verificação de 21/08 foi feita:
+**2. A bateria do simulador — 619 verificações de comportamento, em segundos.**
+Ela roda a mesma camada de aplicação que o firmware compila, no PC:
 
-```bash
-git clone --depth 1 https://github.com/STMicroelectronics/stm32u5xx-hal-driver
-git clone --depth 1 https://github.com/STMicroelectronics/cmsis-device-u5
-git clone --depth 1 https://github.com/STMicroelectronics/cmsis-core
-mkdir -p u5/Drivers/STM32U5xx_HAL_Driver u5/Drivers/CMSIS/Device/ST/STM32U5xx
-cp -r stm32u5xx-hal-driver/Inc  u5/Drivers/STM32U5xx_HAL_Driver/
-cp -r cmsis-device-u5/Include   u5/Drivers/CMSIS/Device/ST/STM32U5xx/
-cp -r cmsis-core/CMSIS/Core/Include u5/Drivers/CMSIS/
-CUBEU5=$PWD/u5 ./check-arm-u5.sh
+> ℹ️ **O simulador não vai no pacote de entrega** — ele não é necessário para
+> compilar nem para gravar. Se você recebeu só o `HM_BL` e vai mexer na lógica ou
+> no protocolo, peça que ele vai junto.
+
+```
+HM_BL_NAVTEST=nav.log ./QtLvgl.exe
 ```
 
-⚠️ **É `-fsyntax-only`: não linka.** Símbolo que falta só aparece no CubeIDE.
-Serve para responder "o código é válido para este alvo?" antes de haver projeto —
-e é a única verificação de firmware que existe hoje.
+> ⚠️ **O que ela NÃO cobre:** o simulador não vê LTDC, DMA2D, cache, MPU nem
+> ISR. Ele valida lógica, navegação e protocolo — não a subida do hardware. Para
+> isso não há substituto para a placa.
 
-O `check-arm.sh` (sem sufixo) continua apontando para o H743 e para o
-`cortex-m7`. Mantido porque o histórico do projeto se apoia nele; **para o U5, é
-o outro.**
-
-**Os três arquivos que ele acusava foram resolvidos** pelo `MDCAP_U5/Core/Inc/main.h`
-e pelo `board_shim.c`, que nomeiam os símbolos de placa. A verificação que vale
-hoje é mais forte que a de sintaxe: **`make` em `MDCAP_U5/` linka**.
+**Os três arquivos que o script antigo acusava foram resolvidos** pelo
+`HM_BL/Core/Inc/main.h` e pelo `board_shim.c`, que nomeiam os símbolos de placa.
 
 ---
 

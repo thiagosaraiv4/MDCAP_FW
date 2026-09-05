@@ -69,9 +69,14 @@ a aplicacao. Nao da mais: esta tudo dentro do HM_BL.
     gravar. Se voce for mexer na logica ou no protocolo e quiser
     testar sem placa, peca que ele vai.
 
->>> E IGNORE O MDCAP_FW, se aparecer. E de outro
-    microcontrolador, nao linka desde 11/08/2026 de proposito,
-    e nao deve ser importado.
+>>> SE APARECER UM "MDCAP_FW", IGNORE. Ele nao vem mais neste
+    pacote: a pasta foi apagada do repositorio em 04/09/2026.
+    Se voce o esta vendo, e porque ele ficou de um pacote ANTIGO
+    ou de um workspace do CubeIDE que ja o importou uma vez.
+
+    E o firmware do STM32H743, outro microcontrolador. Nao linka
+    desde 11/08/2026, de proposito, e nao deve ser importado nem
+    usado como ponto de partida. O projeto e o HM_BL.
 
 
 ----------------------------------------------------------------

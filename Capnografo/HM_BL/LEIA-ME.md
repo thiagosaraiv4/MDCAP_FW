@@ -25,7 +25,9 @@ Existem **dois** projetos nesta arvore, e so um e o alvo:
 > antigo: botao direito no projeto -> *Rename* -> `MDCAP_FW_H743_LEGADO`. Ate
 > la, **nao confie no nome** -- confie no log (proximo paragrafo).
 
-> Os dois sao **irmaos**, e nao um dentro do outro. Enquanto o U5 morava em
+> Hoje ha **um projeto so**: o H743 foi apagado do repositorio em 04/09/2026. A
+> nota acima continua valendo para quem tem workspace antigo, e o motivo de eles
+> nunca terem sido aninhados fica registrado: enquanto o U5 morava em
 > `MDCAP_FW/U5`, o Eclipse o mostrava como *subpasta* do projeto do H743 e nao
 > havia como importa-lo — ele nao lida com projeto aninhado dentro de outro.
 

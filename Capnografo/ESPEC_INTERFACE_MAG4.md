@@ -15,7 +15,7 @@
 ## ⚠️ ATUALIZAÇÃO DE 29/08/2026 — o protocolo chegou, e há um conflito
 
 **O documento "Protocolo da Comunicação MAG I" foi recebido**, e uma primeira
-camada já está implementada em `MDCAP_FW/Core/Application/App/mag.c`, testada
+camada já está implementada em `HM_BL/Application/App/mag.c`, testada
 byte a byte (29 casos no simulador). O que está abaixo continua valendo como
 pergunta de **conteúdo** — o protocolo diz como conversar, não o que os números
 significam.
@@ -329,7 +329,7 @@ controle de fluxo. Igual ao nosso — já está no firmware.
 > negativo, é o lado do RS-232 e não a UART; se der 0 V, é outro pino.
 
 > ✅ **Feito do nosso lado.** UART4 em `PC10`/`PC11`, em
-> `MDCAP_U5/Core/Src/mag_uart.c`. Compila e o transporte troca — conferido no
+> `HM_BL/Core/Src/mag_uart.c`. Compila e o transporte troca — conferido no
 > opcode —, mas **nunca foi ligado num MAG**.
 >
 > 🔴 **Falta uma resposta para o fio não morrer.** "RS-232" nomeia duas coisas
@@ -356,7 +356,7 @@ Velocidade: **115200** bps · Paridade: **nenhuma** · Bits de parada: **1**
 · Controle de fluxo: **nenhum**
 
 > Veio com foto da tela do terminal: *"Port: 4 115200 8N1 Non"*. Já está no
-> firmware (`MDCAP_MAG_BAUD`), e o `Non` corresponde ao `UART_HWCONTROL_NONE`
+> firmware (`HM_BL_MAG_BAUD`), e o `Non` corresponde ao `UART_HWCONTROL_NONE`
 > que já estava configurado.
 
 **6.3 Isolamento galvânico** na linha serial entre os módulos, exigido pela
@@ -413,7 +413,7 @@ Para deixar claro que o pedido não é para começar do zero:
 - **A validação de plausibilidade existe**, independente do que o sensor diz de
   si: VO2 de 30 a 1200 mL/min, RQ de 0,60 a 1,30, FiO2 de 15 a 100 %.
 - **O armazenamento e a exportação existem** e estão verificados de ponta a
-  ponta: 359 verificações automáticas e 25 telas capturadas em três idiomas.
+  ponta: 619 verificações automáticas e 35 telas capturadas, nos três idiomas.
 
 O que falta é o tradutor do quadro serial. **Com as seções 1 e 2 respondidas,
 ele é trabalho de dias, não de semanas.**

@@ -1,12 +1,111 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **04/09/2026** (madrugada)
+> Última atualização: **04/09/2026** (noite)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
 
 ---
+
+## 📦 HM_BL VIROU AUTOCONTIDO, e o driver de LTDC está pronto sem estar ligado (04/09/2026, noite)
+
+### 1. A aplicação mudou de lugar — `3c6bdf2`
+
+`Aplicacao/` deixou de ser pasta irmã e passou a ser **`HM_BL/Application/`**,
+dentro do projeto. 1878 arquivos movidos com `git mv`, todos registrados como
+rename.
+
+**Por quê:** o `.project` tinha um `<linkedResources>` apontando para
+`PARENT-1-PROJECT_LOC/Aplicacao`. Com ele, `Open Projects from File System`
+apontado para `HM_BL/` exige a pasta irmã existir ao lado — num pacote só do
+`HM_BL` ela não está, o `Application` entra como link quebrado e **todos** os
+include paths de `${ProjName}/Application` caem juntos, com três erros que não
+citam a aplicação. Foi o que travou o Ricardo em 01/09. A decisão de 02/09 de
+mantê-las irmãs está anotada como revertida, com o argumento preservado, mais
+abaixo neste documento.
+
+O que motivava a separação **não se perdeu**: continua não havendo cópia. O
+simulador compila a mesma árvore, agora por `../HM_BL/Application`.
+
+Sete arquivos apontavam para o caminho antigo: `.project`, `.cproject` (16
+paths), `Makefile`, `QtLvgl.pro` (45), `verifica-nul.sh` e os dois scripts de
+`Docs/`. O `sourceEntries name="Application"` **não** mudou — a pasta física
+ficou com o nome que o recurso ligado tinha.
+
+### 2. O driver de LTDC da LVGL entrou, e está inerte de propósito — `1e6ecac`
+
+`Core/Src/lvgl_port.c` e `Core/Inc/lvgl_port.h`, vindos do port de referência da
+LVGL para este kit (recebido do Ricardo em 04/09). **Ninguém chama
+`lvgl_port_init()`.** Quem entrega o quadro continua sendo o `flush_cb` do
+`main.c`, pelo BSP. Conferido com `nm`: zero símbolos de `st_ltdc` no ELF, porque
+sem chamador o `--gc-sections` descarta tudo.
+
+O `lv_st_ltdc.c` já estava na árvore desde sempre e compilava vazio: o
+`lv_conf.h` nunca definiu `LV_USE_ST_LTDC`. Nós tínhamos escrito à mão o que ele
+faz pronto.
+
+> 🔴 **A TROCA ESPERA A BANCADA. São quatro dependências, e nenhuma se valida
+> sem a placa.** Estão numeradas no cabeçalho de `Core/Inc/lvgl_port.h`:
+>
+> 1. o driver declara `extern LTDC_HandleTypeDef hltdc;` com o nome cravado; o
+>    BSP chama o dele de `hlcd_ltdc`.
+> 2. `USE_HAL_LTDC_REGISTER_CALLBACKS` — **já feito**, sem isso nem compila.
+> 3. **não existe `LTDC_IRQHandler` neste projeto**, e o NVIC do LTDC nunca é
+>    habilitado. Em modo direto o driver *espera* o evento de reload: sem a
+>    interrupção, `flush_wait_cb` bloqueia para sempre. Interface congelada, sem
+>    log.
+> 4. quem configura os pinos do LTDC é o `LTDC_MspInit` de dentro do BSP, que
+>    sairia junto com o `BSP_LCD_InitEx`. Repor são os ~57 blocos de GPIO do
+>    `HAL_LTDC_MspInit` do CubeMX.
+>
+> Juntas, fazem da troca uma reescrita da subida do display inteira, removendo um
+> caminho que roda na placa desde 28/08. **Build verde e mapa fechado não provam
+> nada aqui** — a tela pode ficar preta com os dois perfeitos.
+
+**Fica pronto e fora da árvore:** o linker script com `RAM2` de 750K em
+`0x20000000` e `RAM` de 2258K em **`0x200BB800`**. Ele e a troca do `main.c` são
+inseparáveis — com `RAM2` levando 750K e o `main.c` ainda declarando os seus
+`FB1`/`FB2` na `.bss`, o link estoura em 161.640 bytes.
+
+> ⚠️ **`0x200BC000` está errado, e o linker não reclamaria.** 750K vale
+> `0xBB800`. Arredondar para `0x200BC000` mantendo 2258K põe o fim em
+> `0x202F0800`, 2048 bytes além do fim físico da SRAM — e a conta por região
+> ainda fecha, então o link passa.
+
+### 3. Decisões de formato registradas
+
+**RGB565 continua**, contra os 24 bits do port do Ricardo. São 375 KB a menos por
+framebuffer, é o que já roda na placa, e é o que faz o `DEMO=1` caber. Em RGB888
+o `DEMO=1` não cabe: `demoExams` empurra para 906K contra 758K disponíveis.
+
+**`LV_USE_NEMA_VG` fica em 0.** O `lv_conf.h` dele liga, e isso custa um pool de
+**385 KB** — visível no `.map` dele, em `lv_draw_nema_gfx_stm32_hal.o`. Adotar o
+`lv_conf.h` dele inteiro falharia duas vezes: por esses 385 KB e por
+`LV_MEM_SIZE 192K`, abaixo do nosso pico medido de 219K.
+
+**A LVGL dele é 9.6.0-dev**, a nossa é 9.5.0, com **1103 arquivos diferentes** em
+`src/`. Não subimos: as 619 asserções estão validadas contra a 9.5.0, e trocar
+versão junto com a camada de vídeo mudaria duas variáveis ao mesmo tempo.
+
+### 4. Armadilhas encontradas nesta rodada
+
+- **`LV_USE_ST_LTDC` tem de ser guardado por `#ifdef QT_SIM`.** O `lv_st_ltdc.c`
+  faz `#include "main.h"` *dentro* da própria guarda, e o `.pro` do simulador
+  compila `src/` inteiro, recursivo, com `Simulador/main.h` no `INCLUDEPATH`.
+  Ligado dos dois lados, o Qt compila o driver do LTDC contra o `main.h` errado.
+- **Reabrir `src/drivers` em cheio não funciona.** A aposta de que todo driver se
+  protege atrás do próprio `#if LV_USE_<algo>` cai em 3 segundos:
+  `lv_nuttx_libuv.c` inclui `lvgl_private.h` antes da guarda. São 24 exclusões
+  nominais, deixando só `display/st_ltdc` entrar.
+- **Regex sobre o `.cproject` mordeu pela terceira vez neste projeto.** Colapsar
+  `||` em `|` no arquivo todo corrompe a opção `Defaults` do CDT, que usa `||`
+  como separador **com campos vazios**. Mexer só dentro do atributo `excluding=`,
+  e conferir que a contagem de `||` não mudou.
+- **`git mv` indexa a renomeação, mas não as edições posteriores.** O primeiro
+  commit do passo 1 saiu com os 1878 arquivos movidos e **sem** as sete correções
+  de caminho — um commit que não compila. Corrigido por `--amend` antes do push.
+
 
 ## 🔬 ESTEIRA SDD: três blocos auditados e blindados (04/09/2026)
 
@@ -28,7 +127,7 @@ cirúrgico decidido antes de abrir cada um:
 
 | camada | validador | força |
 |---|---|---|
-| `Aplicacao/` | simulador Qt, **619 asserções** | comportamental, segundos |
+| `HM_BL/Application/` | simulador Qt, **619 asserções** | comportamental, segundos |
 | `HM_BL/Core/` | só o build, 1m20s | **compila**, e nada mais |
 
 `HM_BL/Core/` não tem cobertura comportamental, e nenhum script resolve: é
@@ -207,10 +306,10 @@ gravação, o que `Abort` deixa no disco) só se alcançam chamando direto.
 ### Onde os arquivos estão agora
 
 ```
-HM_BL/       firmware   (era MDCAP_U5)          build gerenciada do CubeIDE
-Aplicacao/   fontes     (era MDCAP_FW/Core/Application)
-Simulador/   619 testes (era MDCAP_FW/QtLvgl)
-MDCAP_FW/    só o legado do H743 — sai no passo 4
+HM_BL/               firmware   (era MDCAP_U5)  build gerenciada do CubeIDE
+HM_BL/Application/   fontes     (era MDCAP_FW/Core/Application)
+Simulador/           619 testes (era MDCAP_FW/QtLvgl)
+MDCAP_FW/            só o legado do H743 — sai no passo 4
 ```
 
 ### Ponto de retorno
@@ -249,8 +348,8 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 `.fini_array` +8; `.bss` −4 e `._user_heap_stack` +4), não seção a seção.
 
 > 🔴 **PENDÊNCIA ABERTA: o binário da build gerenciada não é reprodutível.**
-> Ele embute `C:/dev/.../Aplicacao/Fonts/gl_true_type.c`, de um `assert`, porque
-> o CDT compila a pasta `Aplicacao` por caminho **absoluto** (ela é *linked
+> Ele embute `C:/dev/.../Application/Fonts/gl_true_type.c`, de um `assert`, porque
+> o CDT compilava a pasta por caminho **absoluto** (ela era *linked
 > resource*). Noutro diretório o mesmo commit dá 488.224. O build do Makefile é
 > reprodutível: MD5 idêntico em duas pastas diferentes. Para equipamento médico
 > isso significa que o binário não é rastreável ao commit sozinho.
@@ -265,7 +364,7 @@ E `data`/`bss` batem **no total**, por compensação entre seções (`.data` −
 > certo, mas vira `.../HM_BL/..`, e o gcc casa prefixo por **texto**, não por
 > caminho normalizado — a flag nunca casa e vira no-op **silencioso**. Tirei em
 > vez de deixar uma correção de mentira. As duas saídas reais são `-DNDEBUG`
-> (muda comportamento: `assert` deixa de abortar) ou fazer a `Aplicacao` deixar
+> (muda comportamento: `assert` deixa de abortar) ou fazer a aplicação deixar
 > de ser *linked resource* (muda estrutura). Nenhuma é para decidir sozinho.
 
 > 🔻 **DECIDIDO EM 02/09/2026, DEPOIS DA REVISÃO: o projeto passa a ter UMA
@@ -429,6 +528,21 @@ Simulador/      o Qt com os 619 testes (era MDCAP_FW/QtLvgl)
 firmware** — roda em PC e é o banco de ensaio. Pô-lo dentro da pasta do
 firmware inverte a relação. E a aplicação é dos dois, então não pertence a
 nenhum.
+
+> ⛔ **ESSA DECISÃO FOI REVERTIDA em 04/09/2026** — o parágrafo acima fica como
+> registro do que se pensou em 02/09, não como descrição do que existe.
+>
+> A aplicação foi para **`HM_BL/Application/`**, dentro do projeto. O argumento
+> continua correto no plano conceitual e mesmo assim perdeu, porque cobrava um
+> preço que só apareceu no uso: manter a aplicação fora exigia um
+> `<linkedResources>` no `.project` apontando para `PARENT-1-PROJECT_LOC`, e com
+> ele o `HM_BL` **não abre sozinho** no CubeIDE. Quem importasse só o projeto —
+> ou marcasse *Copy projects into workspace* — via os include paths caírem todos
+> de uma vez, com três erros que não citam a aplicação. Foi o que travou o
+> Ricardo em 01/09.
+>
+> O que motivava a separação não se perdeu: **não há cópia**. O simulador
+> compila a mesma árvore, agora por `../HM_BL/Application`. Ver `3c6bdf2`.
 
 ### 🔴 A ORDEM, e ela vale mais que a estrutura
 

@@ -600,14 +600,17 @@ processador, sem precisar de firmware:
 10. COMO RECOMPILAR - GERANDO OS MESMOS .elf
 ----------------------------------------------------------------
 
-A camada de aplicacao NAO esta duplicada dentro do HM_BL: o
-projeto a compila de ../Aplicacao. Por isso o zip tem as pastas
-lado a lado. Mantenha assim:
+A camada de aplicacao vive DENTRO do projeto, em
+HM_BL/Application/. Nao ha copia: e a mesma arvore que o
+simulador Qt compila.
 
     <a pasta do zip>/
         HM_BL/
-        Aplicacao/
+            Application/
         binarios-prontos/
+
+Ate 04/09/2026 eram duas pastas irmas e a aplicacao ficava
+fora do projeto. Separar as duas quebrava o build.
 
 >>> CAMINHO: ha folga, mas nao infinita. O maior caminho dentro
     do pacote tem 96 caracteres e o build cria ate 103; o limite
@@ -621,12 +624,12 @@ PELO STM32CubeIDE, que agora e o caminho unico:
     File > Import > General > Existing Projects into Workspace
     apontar para a pasta HM_BL
 
-    >>> NAO marque "Copy projects into workspace". A aplicacao e
-        alcancada por caminho relativo; copiando, ela fica para
-        tras e o build morre com TRES erros dizendo
-        "fatal error: lvgl.h: No such file or directory".
-        Nenhum deles cita a pasta Aplicacao, por isso parece
-        problema do LVGL e nao e.
+    >>> "Copy projects into workspace" tanto faz desde
+        04/09/2026. Antes disso, marcar deixava a aplicacao
+        para tras e o build morria com TRES erros
+        "fatal error: lvgl.h: No such file or directory",
+        nenhum deles citando a aplicacao. O projeto e
+        autocontido: nao ha mais nada fora para ficar para tras.
 
     Project > Build Project   (Ctrl+B)
 

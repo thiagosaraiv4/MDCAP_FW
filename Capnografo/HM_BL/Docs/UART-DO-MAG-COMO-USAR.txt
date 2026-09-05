@@ -221,7 +221,7 @@ dura esses mesmos 40 s. Antes ela levava 5, e quem apertasse
 com o 0xCB nunca saindo. Se voces mudarem o tempo, mudem em um
 lugar so:
 
-    Aplicacao/App/mag.h
+    Application/App/mag.h
     #define MAG_AUTOCAL_MS 40000u
 
 A tela acompanha sozinha - ela divide esse valor pelos seis
@@ -277,8 +277,8 @@ Dentro do zip, tudo abaixo de projeto/.
 
 O PROTOCOLO - bytes, estados, a regra dos 40 s:
 
-    Aplicacao/App/mag.h
-    Aplicacao/App/mag.c
+    Application/App/mag.h
+    Application/App/mag.c
 
     Independente de placa. Compila no firmware e no simulador.
     E aqui que se mexe em o QUE se fala.

@@ -49,11 +49,12 @@ configurar antes.
 > makefile e o proprio CubeIDE, a partir das opcoes do projeto. Antes ele era um
 > *Makefile project*, e a IDE so apertava o botao.
 
-> ⚠️ **Nao marque "Copy projects into workspace".** A aplicacao e alcancada por
-> caminho relativo (`../../Aplicacao/...`); copiando, ela fica para tras e o
-> build para com **três** erros dizendo *`fatal error: lvgl.h: No such file or
-> directory`*. Nenhum cita `Aplicacao` — parece falta do LVGL, e não é. É o erro
-> número um de quem importa.
+> ℹ️ **"Copy projects into workspace" deixou de importar.** Até 04/09/2026
+> marcar essa caixa era o erro número um de quem importava: a aplicação vivia
+> FORA do projeto e era alcançada por caminho relativo, então só o `HM_BL` era
+> copiado e o build parava com **três** erros *`fatal error: lvgl.h: No such
+> file or directory`* — nenhum deles citando a aplicação. O projeto é
+> **autocontido** desde então: a aplicação está em `HM_BL/Application/`.
 
 Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUBEIDE.txt).
 
@@ -95,9 +96,9 @@ O que saiu foi **recompilá-las pela IDE**. Até 02/09 eram quatro configuraçõ
 
 | A IDE diz | O que é | Onde arrumar |
 |---|---|---|
-| **três** erros `fatal error: lvgl.h: No such file or directory` | você marcou *Copy projects into workspace* e a pasta `Aplicacao` ficou para trás — nenhuma das três mensagens cita `Aplicacao` | *Delete* o projeto do workspace **sem** marcar *Delete project contents on disk*, e importe de novo |
+| **três** erros `fatal error: lvgl.h: No such file or directory` | até 04/09/2026, a pasta da aplicação ficando para trás na importação. Hoje, `HM_BL/Application/` faltando no pacote — nenhuma das três mensagens cita a aplicação, o que faz parecer falta do LVGL | confira que `HM_BL/Application/` existe, com `App/`, `Library/` e `Fonts/` dentro |
 | `Cannot find the specified linker script` | o `STM32U5G9ZJTXQ_FLASH.ld` não está na raiz, ou o projeto não se chama `HM_BL` no workspace | a opção aponta para `${workspace_loc:/HM_BL/STM32U5G9ZJTXQ_FLASH.ld}` |
-| `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Aplicacao/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — se a pasta `Aplicacao` não veio junto, é o caso acima |
+| `undefined reference to nema_...` | a biblioteca da GPU não foi achada | ela está em `Application/Library/lvgl/libs/nema_gfx/.../libnemagfx-float-abi-hard.a` — ela vem dentro do projeto; se faltar, o pacote veio incompleto |
 | `Program "make" not found in PATH`, `Error 127` | **projeto antigo em cache** | eram erros do *Makefile project* e não existem mais. Reimporte |
 
 **O build foi executado e funcionou** — 02/09/2026, STM32CubeIDE 2.2.0, **duas
@@ -112,7 +113,7 @@ Build Finished. 0 errors, 7 warnings. (took 1m:45s)
 ```
 
 > O `text` muda com a pasta em que se descompacta — um `assert` em
-> `Aplicacao/Fonts/gl_true_type.c` embute o caminho do arquivo no binário. Aqui
+> `Application/Fonts/gl_true_type.c` embute o caminho do arquivo no binário. Aqui
 > deu `488216`; na pasta acima, `488296`. `data` e `bss` são idênticos, e são
 > eles que valem como conferência.
 
@@ -391,8 +392,8 @@ HM_BL/
   Drivers/                  HAL, CMSIS e BSP da ST, sem modificação
 ```
 
-**A camada de aplicação não é copiada para cá.** O projeto a compila de
-`../Aplicacao`, que é a mesma árvore que o simulador Qt usa. Duas cópias
+**A camada de aplicação vive aqui dentro, em `Application/`.** É a mesma árvore
+que o simulador Qt compila, por `../HM_BL/Application`. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
 há 603 casos automáticos e 35 capturas.
 

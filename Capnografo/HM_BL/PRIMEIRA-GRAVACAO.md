@@ -132,7 +132,7 @@ NeoChrom. Importe, Ctrl+B, Run.
 > ⚠️ **Ao importar, NÃO marque "Copy projects into workspace".** É o erro
 > número um, e o sintoma não denuncia a causa: o build para com **três** erros
 > dizendo `fatal error: lvgl.h: No such file or directory`. Não falta o LVGL —
-> faltou a pasta `Aplicacao`, que precisa continuar irmã da `HM_BL`. Se
+> faltou a pasta `HM_BL/Application`, que vive dentro do projeto. Se
 > acontecer, delete o projeto do workspace **sem** marcar *Delete project
 > contents on disk* e importe de novo.
 

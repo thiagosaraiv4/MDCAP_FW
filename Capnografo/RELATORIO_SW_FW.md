@@ -8,7 +8,7 @@
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
 | **Data** | 31/08/2026 (1ª emissão 09/08/2026; anteriores em 26/08 e 27/08) |
-| **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware), `Aplicacao/` (lógica e telas), `Simulador/` (verificação) |
+| **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
 | **Nesta emissão** | o firmware **rodou no alvo** (28/08) e ganhou a **interface serial com o analisador** (FW08) |
 
 ---
@@ -64,7 +64,7 @@ e a cadeia de medição não está — e não pode estar até existir sensor.
 ### 2.1 Organização
 
 ```
-Aplicacao/App/                 lógica da aplicação — 11.802 linhas
+HM_BL/Application/App/         lógica da aplicação — 11.802 linhas
     alarms.c     audio.c      sensors.c     calibration.c
     examFlow.c   examStore.c  examResults.c appDefaults.c
     settingsStore.c  calStore.c  alarmStore.c  patientArchive.c
@@ -72,7 +72,7 @@ Aplicacao/App/                 lógica da aplicação — 11.802 linhas
                  energia e o modelo de tela
 Simulador/                     simulador e instrumentos — 4.432 linhas
 MDCAP_FW/tools/                ferramentas de verificação
-Aplicacao/Library/lvgl/        SOUP
+HM_BL/Application/Library/lvgl/ SOUP
 
 HM_BL/                         projeto de firmware do STM32U5G9J-DK2
     .cproject                  build gerenciada do CubeIDE, 1 configuração
@@ -81,7 +81,7 @@ HM_BL/                         projeto de firmware do STM32U5G9J-DK2
     Makefile                   conferência independente, não é mais o build
 ```
 
-> ⚠️ **`HM_BL` é IRMÃO de `Aplicacao`, não filho nem pai.** O projeto do U5
+> ℹ️ **`Application/` vive DENTRO de `HM_BL/` desde 04/09/2026.** Antes era pasta irmã, e o projeto não abria sozinho no CubeIDE. O projeto do U5
 > nasceu *dentro* do projeto do H743 e teve de sair: o Eclipse mostra projeto
 > aninhado em projeto como subpasta e **não oferece importá-lo**. Quem
 > "organizar" isso movendo de volta reintroduz o problema.
@@ -128,7 +128,7 @@ mesmo padrão de tabela de funções:
 | `sensorBackend_t` (leitura de gases) | gerador | parser do quadro RS-232 |
 | `alarmsSetCondition()` (falha técnica) | chamada direta | chamada pelo driver |
 
-**Medição de acoplamento.** Dos arquivos de `Aplicacao/App`, apenas três
+**Medição de acoplamento.** Dos arquivos de `HM_BL/Application/App`, apenas três
 referenciam a HAL: `app.cpp` (TIM3 e RTC), `gui/power.c` (GPIO) e
 `powerManager.cpp` (I²C). As 11 telas e os módulos `alarms`, `audio`,
 `sensors`, `examStore`, `examFlow` e `appDefaults` **não chamam HAL alguma** e
@@ -622,7 +622,7 @@ não prova que ele é alcançável — um botão coberto por outro continua resp
 ao evento enquanto o dedo nunca o atinge, e isso ocorreu.
 
 **Checagem de compilação ARM** — `./check-arm.sh`
-Compila `Aplicacao/` e `HM_BL/Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
+Compila `HM_BL/Application/` e `HM_BL/Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
 
 > ⚠️ **Os dois `check-arm*.sh` apontam para os caminhos ANTIGOS** (`Core/Application`, `../MDCAP_U5`) e por isso não rodam desde a migração de 01/09/2026. A linha "Checagem ARM: sem erros" da tabela de resultados é do último uso válido, e não é reproduzível hoje. Achado na revisão de 02/09; atualizar os scripts é item do passo 4.
 Existe porque o simulador usa MinGW, não vê os cabeçalhos da HAL e já aceitou
@@ -944,11 +944,11 @@ STM32U5G9: faltavam a HAL, o linker, o startup e a inicialização do display.
 
 | | |
 |---|---|
-| Projeto | `HM_BL/`, irmão de `Aplicacao/` — HAL do CubeU5 1.9.0, BSP oficial do DK2 |
+| Projeto | `HM_BL/`, autocontido (a aplicação em `Application/`) — HAL do CubeU5 1.9.0, BSP oficial do DK2 |
 | Compila | **build gerenciada do STM32CubeIDE 2.2.0**, botão *Build*, 0 erros. Desde 02/09/2026 não há `make` no caminho |
 | Ocupação | **477 KB** de flash (11,7% de 4 MB) e **2.415 KB** de RAM (80,3% de 3.008 KB) — medido em 02/09/2026 na configuração `Debug` |
 | Aceleração | **NeoChrom VG (GPU2D) ligado** desde 26/08; ele substitui o Chrom-ART, que sai para não haver dois donos do mesmo pixel |
-| Aplicação | **não é copiada** — o projeto compila `Aplicacao/`, a mesma árvore do simulador |
+| Aplicação | vive em `HM_BL/Application/` — a mesma árvore que o simulador compila, sem cópia |
 
 **Em 28/08/2026, 22h40, a placa ligou.** O binário 1 — aplicação completa, sem
 GPU — foi gravado no DK2 e a tela acendeu com a interface do aparelho, tocável.

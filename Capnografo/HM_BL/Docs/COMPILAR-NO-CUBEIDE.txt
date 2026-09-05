@@ -20,8 +20,10 @@ compilador que ele mesmo instalou.
   not found in PATH", "Error 127", e trocar flag no campo
   Build command.
 
-  Ficou: nao marcar "Copy projects into workspace" ao importar.
-  Se ler so uma coisa deste arquivo, leia o PASSO 2.
+  Sumiu tambem, em 04/09/2026: a regra de nao marcar "Copy
+  projects into workspace". O projeto virou AUTOCONTIDO -- a
+  aplicacao mudou de ../Aplicacao para HM_BL/Application --, e
+  com ela nao ha mais nada fora do projeto para ficar para tras.
 
 Se voce so quer GRAVAR e ver funcionando, nao precisa de nada
 disto: os binarios prontos estao em binarios-prontos/ e o
@@ -49,14 +51,15 @@ COMECE-AQUI.txt explica. Isto aqui e para ALTERAR o firmware.
   Quem configura o hardware de verdade e o BSP oficial da ST
   mais os .c de Core/Src.
 
-DUAS PASTAS IRMAS, e as duas precisam ficar lado a lado:
+UMA PASTA SO, e ela basta:
 
-  HM_BL/       o projeto do alvo: HAL, BSP, main.c
-  Aplicacao/   telas, protocolo, logica do exame
+  HM_BL/               o projeto inteiro
+  HM_BL/Application/   telas, protocolo, logica do exame
 
-O HM_BL alcanca a aplicacao por caminho RELATIVO, subindo dois
-niveis a partir da pasta de saida (../../Aplicacao/App e as
-outras). Elas tem de continuar irmas. Isso importa no passo 2.
+Ate 04/09/2026 eram DUAS pastas irmas, e a aplicacao ficava fora
+do projeto, alcancada por caminho relativo. Dava para separar as
+duas sem perceber, e o build morria com tres erros que nao citam
+a aplicacao. Nao da mais: esta tudo dentro do HM_BL.
 
   binarios-prontos/  vem junto, mas nao entra no build: e
                      firmware pronto, para gravar sem IDE.
@@ -75,16 +78,14 @@ outras). Elas tem de continuar irmas. Isso importa no passo 2.
 1. DESCOMPACTAR
 ----------------------------------------------------------------
 
-O zip traz UMA pasta, e dentro dela tres:
+O zip traz UMA pasta, e dentro dela duas:
 
-    HM_BL-CubeIDE\HM_BL\              o projeto
-    HM_BL-CubeIDE\Aplicacao\          telas, protocolo, logica
+    HM_BL-CubeIDE\HM_BL\              o projeto inteiro
     HM_BL-CubeIDE\binarios-prontos\   firmware pronto, para gravar
                                        sem IDE
 
->>> As duas primeiras tem de continuar IRMAS. O projeto alcanca
-    a aplicacao subindo um nivel; separar as duas quebra o
-    build. Nao e preciso mexer em nada: descompacte e pronto.
+>>> Descompacte e pronto. Nao e preciso mexer em nada, e nao ha
+    pasta que precise ficar ao lado de outra.
 
 >>> CAMINHO LONGO: ha folga, mas nao infinita. O maior caminho
     dentro do pacote tem 96 caracteres, e o build cria ate 103.
@@ -117,20 +118,25 @@ O zip traz UMA pasta, e dentro dela tres:
     Select root directory:  a pasta HM_BL de dentro do zip
     (aparece o projeto "HM_BL" marcado)
 
->>> NAO MARQUE "Copy projects into workspace". <<<
+>>> "Copy projects into workspace" agora pode ser marcado. <<<
 
-Esta e a causa numero um. O HM_BL alcanca a aplicacao por
-caminho relativo, subindo para achar a pasta Aplicacao. Se voce
-mandar copiar para o workspace, so o HM_BL e copiado, a
-Aplicacao fica para tras, e o build morre com TRES erros
-dizendo "fatal error: lvgl.h: No such file or directory".
-Nenhum deles cita a Aplicacao: parece falta do LVGL e nao e.
+Ate 04/09/2026 esta era a causa numero um de o build nao
+compilar: a aplicacao ficava FORA do projeto, e o HM_BL a
+alcancava por caminho relativo. Mandando copiar para o
+workspace, so o HM_BL era copiado, a aplicacao ficava para tras,
+e o build morria com TRES erros "fatal error: lvgl.h: No such
+file or directory" -- nenhum deles citando a aplicacao, o que
+fazia parecer falta do LVGL.
+
+O projeto e AUTOCONTIDO desde entao: a aplicacao vive em
+HM_BL/Application/ e nao ha mais nada fora para ficar para tras.
+Marcar ou nao marcar tanto faz.
 
     > Finish
 
 Se aparecer erro de "nested projects" ou o projeto nao listar:
 confira que voce apontou para a pasta HM_BL, e nao para a
-pasta que contem as tres.
+pasta que contem as duas.
 
 SE VOCE JA TINHA IMPORTADO UM PACOTE ANTERIOR A 02/09/2026,
 REIMPORTE. O CubeIDE guarda o .cproject em cache, e vai
@@ -157,7 +163,7 @@ O esperado, na configuracao Debug, que ja vem ativa:
 
 >>> O "text" varia alguns bytes conforme a PASTA em que voce
     descompactou, e isso e esperado: um assert em
-    Aplicacao/Fonts/gl_true_type.c embute o caminho do arquivo
+    Application/Fonts/gl_true_type.c embute o caminho do arquivo
     no binario, e caminho mais comprido ocupa mais. Conte com
     CERCA DE 488 KB e nao com o numero exato: ja medi 488216 numa
     pasta curta e 488296 na pasta do proprio pacote, 80 bytes de
@@ -198,7 +204,7 @@ nao impedem nada.
 
       .rodata  106912 -> 106928   +16
          um __FILE__ ABSOLUTO, vindo de um assert em
-         Aplicacao/Fonts/gl_true_type.c.
+         Application/Fonts/gl_true_type.c.
 
     O +16 e uma pendencia, nao uma curiosidade: a build
     gerenciada embute o caminho de onde o repositorio foi
@@ -261,12 +267,12 @@ coisa.
 
 "fatal error: lvgl.h: No such file or directory"
    ou outro cabecalho que voce sabe que existe
-        -> passo 2: voce marcou "Copy projects into workspace",
-           e a pasta Aplicacao ficou para tras. Sao so TRES
-           erros, e nenhum deles diz "Aplicacao" -- por isso
-           parece problema do LVGL e nao e. Delete o projeto do
-           workspace (sem apagar do disco) e importe de novo,
-           com a caixa DESMARCADA.
+        -> ate 04/09/2026 isto queria dizer que a pasta da
+           aplicacao ficara para tras na importacao. Nao quer
+           mais: ela vive dentro do projeto, em
+           HM_BL/Application/. Se aparecer agora, confira se a
+           pasta Application veio no zip -- ela tem de estar em
+           HM_BL/Application, com App/, Library/ e Fonts/ dentro.
 
 "Cannot find the specified linker script"
         -> o STM32U5G9ZJTXQ_FLASH.ld nao esta na raiz do
@@ -276,10 +282,10 @@ coisa.
 
 "undefined reference to nema_..."
         -> a biblioteca da GPU nao foi encontrada. Ela fica em
-           Aplicacao/Library/lvgl/libs/nema_gfx/lib/core/
+           Application/Library/lvgl/libs/nema_gfx/lib/core/
            cortex_m33_NemaPVG/gcc/libnemagfx-float-abi-hard.a
-           Se a pasta Aplicacao nao veio junto, volta ao
-           passo 2.
+           Ela vem dentro do projeto; se faltar, o zip veio
+           incompleto.
 
 "Program 'make' not found in PATH"  /  "Error 127"
         -> voce esta com o projeto ANTIGO em cache. Estes erros
@@ -425,23 +431,23 @@ NAO PRECISA DA IDE PARA GRAVAR
 
   A CONVERSA COM O ANALISADOR DE GAS
     protocolo, bytes, a regra dos 40 s
-        Aplicacao/App/mag.h  e  mag.c
+        Application/App/mag.h  e  mag.c
     a serial em si: pinos, velocidade, recepcao
         HM_BL/Core/Src/mag_uart.c
     -> detalhe completo em Docs/UART-DO-MAG-COMO-USAR.txt
 
   AS TELAS
-        Aplicacao/App/gui/*.c
+        Application/App/gui/*.c
     calibracao em testFlow.c, exame em calorimeter.c,
     lista de exames em examList.c
 
   O FLUXO DO EXAME
-        Aplicacao/App/examFlow.c
+        Application/App/examFlow.c
 
   ARRANQUE, RELOGIO, CACHE, MPU, USB
         HM_BL/Core/Src/main.c e board_shim.c
 
->>> Tudo o que esta em Aplicacao/ compila TAMBEM no simulador
+>>> Tudo o que esta em Application/ compila TAMBEM no simulador
     de PC, e ha 603 verificacoes automaticas rodando por la. Se
     voce mexer no protocolo ou na logica, da para testar sem
     placa. O que esta em HM_BL/Core/Src e so alvo.

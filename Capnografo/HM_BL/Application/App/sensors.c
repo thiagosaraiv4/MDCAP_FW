@@ -7,10 +7,19 @@
 #include "sensors.h"
 #include "alarms.h"
 #include "gui/calorimeter.h"
+#include "calibration.h"   /* calFactorsIsMeasurable */
 
 static const sensorBackend_t * be;
 
 static bool     linkUp;
+
+/* A ultima leitura recebida era finita?
+ *
+ * Comeca TRUE, e isso e escolha: antes do primeiro quadro nao ha leitura para
+ * acusar, e nascer false somaria um alarme de sinal ruim ao de enlace caido,
+ * que ja diz o que houve. O ALARM_TECH_SIGNAL_BAD so e avaliado com linkUp. */
+static bool     ultimaLeituraFinita = true;
+
 static uint32_t sinceFrameMs;
 static uint32_t frameCount;
 static uint32_t lostCount;
@@ -30,6 +39,10 @@ void sensorsInit(void)
     lostCount    = 0;
     lastSeq      = 0;
     haveSeq      = false;
+
+    /* Volta a true junto com o resto: reiniciar o modulo nao pode herdar a
+     * acusacao de uma leitura ruim de antes do reinicio. */
+    ultimaLeituraFinita = true;
 
     if(be && be->init) be->init();
 
@@ -56,6 +69,27 @@ static void derive(void)
      * converte mL/min em L/dia. */
     hmbl.sensorData.REE = (3.941f * hmbl.sensorData.VO2 +
                             1.106f * hmbl.sensorData.VCO2) * 1.44f;
+}
+
+/**
+ * A leitura inteira e finita?
+ *
+ * BARREIRA DA RAIZ. Ate 06/09/2026 o apply() copiava os oito campos sem olhar,
+ * e um NaN vindo do sensor entrava direto no hmbl.sensorData -- de onde
+ * contaminava o RQ e o REE no derive(), o registro do exame e a tela, e, o que
+ * e pior, DESLIGAVA o alarme: `v < min` e `v > max` sao ambos falsos com NaN.
+ *
+ * Predicado compartilhado, e nao um isfinite() solto: calFactorsIsMeasurable()
+ * vive atras de um #error contra -ffast-math, que podaria a checagem calada.
+ */
+static bool leituraFinita(const sensorReading_t * r)
+{
+    /* SO OS SEIS FLOATS. VT e FR sao uint16_t (ver sensorReading_t): passa-los
+     * por aqui converteria para float, daria sempre finito, e faria o leitor
+     * acreditar numa checagem que nao existe. Inteiro nao tem NaN. */
+    return calFactorsIsMeasurable(r->VO2)   && calFactorsIsMeasurable(r->VCO2)  &&
+           calFactorsIsMeasurable(r->FiO2)  && calFactorsIsMeasurable(r->FeO2)  &&
+           calFactorsIsMeasurable(r->FeCO2) && calFactorsIsMeasurable(r->VE);
 }
 
 static void apply(const sensorReading_t * r)
@@ -88,7 +122,13 @@ void sensorsTick(uint32_t dtMs)
         sinceFrameMs = 0;
         linkUp       = true;
 
-        apply(&r);
+        /* NAO APLICA leitura com valor nao-finito, e os numeros na tela ficam
+         * sendo os ultimos validos -- mesma politica do enlace caido, logo
+         * abaixo. Aplicar e depois acusar deixaria o NaN gravado no exame e nos
+         * graficos antes de qualquer alarme subir. */
+        ultimaLeituraFinita = leituraFinita(&r);
+        if(ultimaLeituraFinita) apply(&r);
+
         alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, r.fault);
     }
     else {
@@ -105,7 +145,12 @@ void sensorsTick(uint32_t dtMs)
      * Com o enlace caido nao se avalia: os numeros na tela sao os ultimos
      * validos, e acusa-los de implausiveis somaria um alarme redundante ao de
      * comunicacao, que ja diz o que houve. */
-    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD, linkUp && !calorimeterSignalOk());
+    /* A leitura recusada por nao-finita TEM de acender o sinal ruim por conta
+     * propria: como ela nao foi aplicada, o calorimeterSignalOk() continuaria
+     * julgando os valores ANTIGOS, que sao plausiveis, e o alarme nunca subiria.
+     * Foi exatamente esse buraco que a auditoria de 06/09/2026 achou. */
+    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD,
+                       linkUp && (!ultimaLeituraFinita || !calorimeterSignalOk()));
 }
 
 bool     sensorsLinkUp(void)       { return linkUp; }

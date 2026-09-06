@@ -413,7 +413,7 @@ Para deixar claro que o pedido não é para começar do zero:
 - **A validação de plausibilidade existe**, independente do que o sensor diz de
   si: VO2 de 30 a 1200 mL/min, RQ de 0,60 a 1,30, FiO2 de 15 a 100 %.
 - **O armazenamento e a exportação existem** e estão verificados de ponta a
-  ponta: 643 verificações automáticas e 35 telas capturadas, nos três idiomas.
+  ponta: 654 verificações automáticas e 35 telas capturadas, nos três idiomas.
 
 O que falta é o tradutor do quadro serial. **Com as seções 1 e 2 respondidas,
 ele é trabalho de dias, não de semanas.**

@@ -409,30 +409,37 @@ O mesmo da para fazer na interface grafica do STM32CubeProgrammer
 Hot plug e digitar o endereco na aba de memoria.
 
 Por este caminho SIM precisa dos enderecos, e eles MUDAM A CADA
-COMPILACAO. Estes valem para os .elf da pasta binarios-prontos/.
-Recompilou, pegue os novos no .map da configuracao que voce
-gravou. Se compilou pela IDE, e Debug/HM_BL.map.
+COMPILACAO. NAO EXISTE TABELA CONFIAVEL AQUI, e isto e correcao
+de 06/09/2026: ate essa data havia uma, de quatro "binarios",
+e ela estava ERRADA DE UM JEITO PERIGOSO.
 
-  binario 0:  g_bootStep 0x201772C8    g_falta 0x201772C4
-  binario 1:  g_bootStep 0x201C7CA8    g_falta 0x201C7CA4
-  binario 2:  g_bootStep 0x20177988    g_falta 0x20177984
-  binario 3:  g_bootStep 0x201C7CCC    g_falta 0x201C7CC8
+  >>> O endereco que ela dava para o g_bootStep, 0x201772C8,
+      cai DENTRO DO FRAMEBUFFER 2 no firmware de hoje (offset
+      616.200). Ler ali nao da erro: devolve um PIXEL. Um numero
+      plausivel, diferente de zero, que passa por marcador de
+      arranque valido. Errado calado e pior que errado alto.
 
-  binario 0:  g_diagTrocas  0x200002A0
-              conta VOLTAS DO LACO, nao trocas bem-sucedidas -
-              ver secao 3. Prova que o SysTick esta vivo.
+  >>> A tabela tambem falava de "binario 0/1/2/3" e da pasta
+      binarios-prontos/. Nenhum dos dois existe: o projeto tem
+      UMA configuracao desde 02/09/2026.
 
-  g_gpu2dErro - quantas vezes a GPU reclamou de erro. ZERO e o
-              esperado. Diferente de zero com a tela congelada =
-              o NeoChrom falhou, e ai o binario 1 e o caminho.
+TIRE OS ENDERECOS DO BINARIO QUE VOCE ACABOU DE GRAVAR:
 
-  binario 0:  0x201772C0
-  binario 3:  0x201C7CC4
+    arm-none-eabi-nm Debug\HM_BL.elf | findstr "g_bootStep g_falta g_gpu2dErro"
 
-              (nos binarios 1 e 2 o simbolo nem e linkado. Ate
-              31/08 este texto dizia que so o 3 tinha; o 0 tem
-              tambem, porque o tratador de erro da GPU entra no
-              arranque de qualquer firmware.)
+ou, no .map, procure o nome do simbolo. O nm fica em
+  C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins  com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*	oolsin
+Medido no firmware de 06/09/2026, e valido SO para ele:
+
+  g_bootStep   0x20257BCC    onde o arranque parou (ver secao 2)
+  g_falta      0x20257BC8    0 = vivo; != 0 = caiu
+  g_gpu2dErro  0x20257BC4    quantas vezes a GPU reclamou. ZERO
+                             e o esperado.
+
+  g_diagTrocas  so existe no firmware de diagnostico de tela
+                (HM_BL_DIAG_LCD). Conta VOLTAS DO LACO, nao
+                trocas bem-sucedidas - ver secao 3. Prova que o
+                SysTick esta vivo.
 
 
 --- O QUE OS NUMEROS QUEREM DIZER ---------------------------

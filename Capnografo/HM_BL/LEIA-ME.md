@@ -80,6 +80,15 @@ variante para escolher nem menu para trocar.
 > comparação, e o binário 0 é o diagnóstico de painel. Ver
 > [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
 
+> ℹ️ **`binarios-prontos/` não está no repositório, e isso é esperado.** Ela é
+> montada no **empacotamento**, por `Docs/gera-bats-de-gravacao.py`, e só existe
+> dentro do zip entregue. Quem lê daqui não vai encontrá-la — não é arquivo
+> perdido. Auditoria de 06/09/2026 reportou a ausência como defeito; é
+> comportamento, mas o repositório não dizia isso em lugar nenhum.
+>
+> ⚠️ O gerador escreve num **caminho absoluto cravado** (`.../u5-amanha/...`, na
+> máquina de origem). Ele não roda em outra máquina sem edição. Dívida anotada.
+
 **As quatro variantes continuam existindo, como binários prontos** em
 `binarios-prontos/`, com `.hex` para gravar por duplo clique:
 
@@ -397,7 +406,7 @@ HM_BL/
 **A camada de aplicação vive aqui dentro, em `Application/`.** É a mesma árvore
 que o simulador Qt compila, por `../HM_BL/Application`. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
-há 643 casos automáticos e 35 capturas.
+há 654 casos automáticos e 35 capturas.
 
 ### O que é nosso, e por quê
 

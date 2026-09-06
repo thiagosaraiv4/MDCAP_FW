@@ -34,6 +34,7 @@
 #include "examStore.h"
 #include "examList.h"
 #include <math.h>
+#include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
 #include <string.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
@@ -1743,6 +1744,43 @@ static bool valuesPlausible(void)
     float vo2  = hmbl.sensorData.VO2;
     float rq   = hmbl.sensorData.RQ;
     float fio2 = hmbl.sensorData.FiO2;
+
+    /* NAO-FINITO PRIMEIRO, E A ORDEM E O PONTO.
+     *
+     * Comparacao com NaN e SEMPRE falsa, inclusive `NaN < MIN` e `NaN > MAX`.
+     * As tres checagens de faixa abaixo reprovam as duas pontas, o `if` nao
+     * dispara, e a leitura era declarada PLAUSIVEL ate 06/09/2026.
+     *
+     * A consequencia nao era um numero feio na tela -- era ALARME QUE NAO TOCA.
+     * O comparador de limites do alarms.c usa `v < min` / `v > max`, que com NaN
+     * tambem sao ambos falsos: signalOk ficava true, o ALARM_TECH_SIGNAL_BAD nao
+     * subia, e nenhum alarme fisiologico de VO2/VCO2/RQ/REE disparava. Perda
+     * silenciosa de cobertura, com REE=nan gravado no exame.
+     *
+     * Este e o MESMO padrao corrigido em calibration.c e calStore.c em 05/09, e
+     * que ficou aberto aqui por mais um dia: corrigir dois arquivos nao fecha o
+     * defeito quando o predicado se repete num terceiro. Achado por auditoria
+     * independente em 06/09/2026.
+     *
+     * Predicado compartilhado, e nao um isfinite() solto: o
+     * calFactorsIsMeasurable() vive atras de um #error contra -ffast-math, que
+     * podaria a checagem em silencio. Ver calibration.c.
+     *
+     * ⚠ ESTA GUARDA NAO TEM COBERTURA DE TESTE, e o registro e honesto: ela e
+     * DEFESA EM PROFUNDIDADE, nao a barreira que atua. Quem barra o NaN hoje e
+     * o leituraFinita() do sensors.c, na raiz -- o valor nem chega a
+     * hmbl.sensorData. Medido por controle negativo em 06/09/2026: removendo
+     * ESTA guarda e mantendo a da raiz, as 654 asserções continuam VERDES;
+     * removendo a da raiz, 9 ficam vermelhas.
+     *
+     * Ela fica porque o sensors.c e o unico escritor de hmbl.sensorData HOJE.
+     * No dia em que houver um segundo -- outro backend, um modo de demonstracao,
+     * uma tela que escreva de volta --, esta linha e a que segura. Nao a apague
+     * por parecer redundante: ela e a rede, e rede so parece inutil ate cair
+     * alguem nela. */
+    if(!calFactorsIsMeasurable(vo2))  return false;
+    if(!calFactorsIsMeasurable(rq))   return false;
+    if(!calFactorsIsMeasurable(fio2)) return false;
 
     if(vo2  < PLAUS_VO2_MIN  || vo2  > PLAUS_VO2_MAX)  return false;
     if(rq   < PLAUS_RQ_MIN   || rq   > PLAUS_RQ_MAX)   return false;

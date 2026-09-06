@@ -24,7 +24,7 @@
 > | `7c74b89` | nomenclatura dos documentos de entrega |
 >
 > 🔴 **NADA DESTA RODADA FOI VERIFICADO EM HARDWARE.** Build verde, mapa fechado
-> e 643 asserções verdes provam que o código é consistente consigo mesmo — não
+> e 654 asserções verdes provam que o código é consistente consigo mesmo — não
 > que a placa acende. A distinção está escrita nos lugares onde alguém iria
 > procurar, e é o que a bancada resolve.
 
@@ -112,7 +112,7 @@ o `DEMO=1` não cabe: `demoExams` empurra para 906K contra 758K disponíveis.
 `LV_MEM_SIZE 192K`, abaixo do nosso pico medido de 219K.
 
 **A LVGL dele é 9.6.0-dev**, a nossa é 9.5.0, com **1103 arquivos diferentes** em
-`src/`. Não subimos: as 643 asserções estão validadas contra a 9.5.0, e trocar
+`src/`. Não subimos: as 654 asserções estão validadas contra a 9.5.0, e trocar
 versão junto com a camada de vídeo mudaria duas variáveis ao mesmo tempo.
 
 ### 4. Armadilhas encontradas nesta rodada
@@ -244,11 +244,25 @@ O `.ld` declara 3008 KB de SRAM contígua, e isso **depende de a ECC da SRAM3
 estar desligada**. Com ela ligada a SRAM3 cai de 832K para 768K e o mapa ganha um
 buraco em `0x20190000`.
 
-> Medido no ELF de 05/09: **`FB1` está em `0x2019C3C0`** — com a ECC ligada, o
-> framebuffer começa **50.112 bytes dentro do buraco**. Não é erro de link nem
-> HardFault: é faixa corrompida no topo da tela, o tipo de sintoma que se
-> confunde com defeito de painel. `FB2` e o pool do LVGL escapam; só o `FB1`
-> cai lá.
+> ⚠️ **A conta de 05/09 estava incompleta, e o erro era para menos.** Ela dizia
+> que só o `FB1` caía no buraco. Medido de novo em 06/09, por `nm -S`, com a
+> aritmética fechada:
+>
+> | | endereço | dentro do buraco |
+> |---|---|---|
+> | buraco (ECC ligada) | `0x20190000..0x201A0000` | 65.536 B |
+> | `FB2` | `0x200E0BC0..0x2019C3C0` | **50.112 B** |
+> | `FB1` | `0x2019C3C0..0x20257BC0` | **15.424 B** |
+> | | | soma: 65.536 — fecha exato |
+>
+> **Os DOIS framebuffers caem lá**, e os 50.112 que eu havia atribuído ao `FB1`
+> são a sobreposição do `FB2`. Pior: o `.bss` inteiro (`0x200002A0..0x20259B54`)
+> atravessa a SRAM3 de ponta a ponta, então *qualquer* encolhimento dela corrompe
+> dado vivo — não é problema só de framebuffer.
+>
+> Não é erro de link nem HardFault imediato: é faixa corrompida na tela ou queda
+> em uso, o tipo de sintoma que se confunde com defeito de painel. O linker não
+> detecta, porque `LENGTH(RAM) = 3008K` é **afirmado, não sondado**.
 
 Este comando está pedido no `.ld` desde 26/08 e **nunca foi rodado**.
 
@@ -286,7 +300,7 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
 - **O MAG nunca falou com um módulo real.** `mag_uart.c` compila e o transporte
   troca, conferido no opcode — mas nunca foi ligado num MAG.
 - ~~**Faxina que sobra:** os `603` nos `.txt` do pacote~~ — **FEITA em
-  05/09/2026.** Todo documento diz agora **643**, o valor medido. As citações
+  05/09/2026.** Todo documento diz agora **654**, o valor medido (eram 643 ate o REV-35 somar 11). As citações
   datadas por emissão (a tabela de colunas do `RELATORIO_SW_FW.md` e a frase
   das emissões anteriores) ficam como estão: são registro do que cada emissão
   mediu, e reescrevê-las seria falsificar histórico. Sobrava também
@@ -315,7 +329,7 @@ cirúrgico decidido antes de abrir cada um:
 
 | camada | validador | força |
 |---|---|---|
-| `HM_BL/Application/` | simulador Qt, **643 asserções** | comportamental, segundos |
+| `HM_BL/Application/` | simulador Qt, **654 asserções** | comportamental, segundos |
 | `HM_BL/Core/` | só o build, 1m20s | **compila**, e nada mais |
 
 `HM_BL/Core/` não tem cobertura comportamental, e nenhum script resolve: é
@@ -496,7 +510,7 @@ gravação, o que `Abort` deixa no disco) só se alcançam chamando direto.
 ```
 HM_BL/               firmware   (era MDCAP_U5)  build gerenciada do CubeIDE
 HM_BL/Application/   fontes     (era MDCAP_FW/Core/Application)
-Simulador/           619 testes (era MDCAP_FW/QtLvgl)
+Simulador/           654 testes (era MDCAP_FW/QtLvgl)
 MDCAP_FW/            APAGADA em 04/09/2026 — o passo 4, feito
 ```
 
@@ -713,7 +727,7 @@ projeto *seja ou pareça* todo novo, sem nenhum `MDCAP` em lugar nenhum.
 ```
 HM_BL/          firmware — o projeto gerenciado do CubeIDE
 Aplicacao/      telas, protocolo, lógica (era MDCAP_FW/Core/Application)
-Simulador/      o Qt com os 619 testes (era MDCAP_FW/QtLvgl)
+Simulador/      o Qt com os 654 testes (era MDCAP_FW/QtLvgl)
 ```
 
 **Por que irmãs, e não a aplicação dentro do HM_BL:** o simulador **não é
@@ -1675,7 +1689,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 643 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 654 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` era `-fsyntax-only` e ficou superado pelo
 > build gerenciado — ver a seção da esteira, 04/09. **O firmware do H7 não

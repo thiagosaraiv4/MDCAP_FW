@@ -1670,6 +1670,9 @@ static void runNavTest()
     static bool  fakeDeliver = true;
     static bool  fakeFault   = false;
     static uint32_t fakeSeq  = 0;
+    /* REV-35: injeta valor nao-finito num campo escolhido da leitura.
+     * 0 = nenhum, 1 = VO2, 2 = VCO2, 3 = FiO2, 4 = VE. */
+    static int   fakeNaoFinito = 0;
 
     struct Fake {
         static void init(void) {}
@@ -1679,6 +1682,13 @@ static void runNavTest()
             o->VO2 = 250.0f; o->VCO2 = 212.0f;
             o->FiO2 = 40.0f; o->FeO2 = 34.5f; o->FeCO2 = 4.2f;
             o->VE = 7.8f; o->VT = 480; o->FR = 16;
+            switch(fakeNaoFinito) {
+                case 1: o->VO2  = NAN;       break;
+                case 2: o->VCO2 = NAN;       break;
+                case 3: o->FiO2 = INFINITY;  break;
+                case 4: o->VE   = -INFINITY; break;
+                default: break;
+            }
             o->seq = ++fakeSeq;
             o->fault = fakeFault;
             return true;
@@ -1741,6 +1751,62 @@ static void runNavTest()
     sensorsTick(100);
     alarmsTick(100);
     navCheck("falha resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* --- REV-35: leitura NAO-FINITA vinda do sensor (06/09/2026) -------------
+     *
+     * Este caminho tinha cobertura ZERO ate hoje, e o defeito que ele cobre nao
+     * era "numero feio na tela": era ALARME QUE NAO TOCA.
+     *
+     * Com NaN, `v < min` e `v > max` sao AMBAS falsas. O valuesPlausible()
+     * aprovava, o signalOk ficava true, o ALARM_TECH_SIGNAL_BAD nao subia, e
+     * nenhum alarme fisiologico disparava -- com REE=nan indo para o exame.
+     *
+     * Controle negativo obrigatorio: tirar a guarda de calorimeter.c OU a de
+     * sensors.c tem de deixar asserção vermelha aqui.
+     */
+    {
+        const float vo2Bom = hmbl.sensorData.VO2;
+
+        fakeNaoFinito = 1;                 /* VO2 = NaN */
+        sensorsTick(100);
+        alarmsTick(100);
+
+        navCheck("leitura com VO2 NaN NAO e aplicada (fica o ultimo valor bom)",
+                 hmbl.sensorData.VO2 == vo2Bom);
+        navCheck("VO2 guardado nao virou NaN",
+                 hmbl.sensorData.VO2 == hmbl.sensorData.VO2);
+        navCheck("REE derivado nao virou NaN",
+                 hmbl.sensorData.REE == hmbl.sensorData.REE);
+        navCheck("leitura nao-finita acende o sinal ruim",
+                 alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        navCheck("e o sinal ruim vira alarme audivel",
+                 alarmsHighest() != ALARM_PRIO_NONE);
+
+        fakeNaoFinito = 2;                 /* VCO2 = NaN -- contamina RQ e REE */
+        sensorsTick(100); alarmsTick(100);
+        navCheck("VCO2 NaN tambem e barrado",
+                 alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        navCheck("RQ nao virou NaN com VCO2 ruim",
+                 hmbl.sensorData.RQ == hmbl.sensorData.RQ);
+
+        fakeNaoFinito = 3;                 /* FiO2 = +infinito */
+        sensorsTick(100); alarmsTick(100);
+        navCheck("FiO2 infinito e barrado",
+                 alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+
+        fakeNaoFinito = 4;                 /* VE = -infinito */
+        sensorsTick(100); alarmsTick(100);
+        navCheck("VE infinito negativo e barrado",
+                 alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+
+        /* E o caminho de volta: leitura boa limpa o sinal ruim. Sem isto, uma
+         * guarda que travasse ligada passaria despercebida. */
+        fakeNaoFinito = 0;
+        sensorsTick(100); alarmsTick(100);
+        navCheck("leitura boa de novo limpa o sinal ruim",
+                 !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        navCheck("e o alarme se cala", alarmsHighest() == ALARM_PRIO_NONE);
+    }
 
     /* --- tela de servico (SW06) --- */
     loadCalSettingsScreen();

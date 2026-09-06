@@ -10,6 +10,19 @@
 #include "main.h"
 #include "lvgl.h"
 
+/* ⚠ ESTE ARQUIVO INTEIRO COMPILA VAZIO HOJE, e isso e deliberado.
+ *
+ * LV_USE_ST_LTDC esta em 0 no lv_conf.h desde 05/09/2026, entao
+ * lv_st_ltdc_create_direct() nem existe e este modulo nao poderia se ligar. A
+ * chave sai de 0 na BANCADA, junto com as outras tres coisas que ela habilita
+ * (USE_HAL_LTDC_REGISTER_CALLBACKS, o handler do LTDC e a troca do main.c).
+ *
+ * Por que a guarda e necessaria em vez de so nao chamar: ligar
+ * USE_HAL_LTDC_REGISTER_CALLBACKS sozinho MUDA O BSP -- ver o comentario dessa
+ * flag em Core/Inc/stm32u5xx_hal_conf.h. As quatro coisas sobem juntas ou
+ * nenhuma sobe. */
+#if LV_USE_ST_LTDC
+
 /* ---------------------------------------------------------------- buffers
  *
  * DOIS framebuffers inteiros, em modo direto: o LVGL desenha no que o LTDC nao
@@ -71,3 +84,5 @@ void lvgl_port_init(void)
      * Por isso o MX_LTDC_Init() tem de ter rodado antes -- ver lvgl_port.h. */
     lv_st_ltdc_create_direct(fb1, fb2, 0);
 }
+
+#endif /* LV_USE_ST_LTDC */

@@ -177,8 +177,26 @@ void calFactorsRestoreDefaults(void)
 float calFactorsRefO2(void)  { return refO2; }
 float calFactorsRefCO2(void) { return refCO2; }
 
+/**
+ * AS DUAS GUARDAS, E A PRIMEIRA NAO E REDUNDANTE.
+ *
+ * Comparacao com NaN e SEMPRE falsa -- inclusive `NaN > MAX` e `NaN < MIN`.
+ * Entao a checagem de faixa sozinha DEIXA PASSAR NaN: as duas comparacoes
+ * reprovam, o `if` nao dispara, e o valor e escrito.
+ *
+ * Isto esteve aberto ate 05/09/2026, e a referencia do cilindro e o DIVISOR de
+ * toda medida seguinte -- um NaN aqui contamina cada resultado do exame, e a
+ * tela de Servico passa a imprimir "nan".
+ *
+ * Como escapou: em 04/09 a blindagem contra nao-finito entrou no
+ * calFactorsSet(), cinquenta linhas acima, e nao foi aplicada aqui. Corrigir
+ * uma ocorrencia nao fecha o defeito -- procurar o padrao ANTIGO depois da
+ * primeira correcao faz parte, e nao foi feito. Achado por auditoria
+ * independente em 05/09/2026.
+ */
 bool calFactorsSetRefO2(float pct)
 {
+    if(!calFactorsIsMeasurable(pct))                 return false;
     if(pct < CAL_REF_O2_MIN || pct > CAL_REF_O2_MAX) return false;
     refO2 = pct;
     return true;
@@ -186,6 +204,7 @@ bool calFactorsSetRefO2(float pct)
 
 bool calFactorsSetRefCO2(float pct)
 {
+    if(!calFactorsIsMeasurable(pct))                   return false;
     if(pct < CAL_REF_CO2_MIN || pct > CAL_REF_CO2_MAX) return false;
     refCO2 = pct;
     return true;

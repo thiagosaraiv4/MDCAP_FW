@@ -117,9 +117,15 @@ static void fillFromModel(calRecord_t * r)
  * Recusa o bloco inteiro se algo nele nao puder ter sido escrito por este
  * firmware.
  *
- * As referencias do cilindro SAO conferidas contra a faixa, ao contrario dos
- * fatores: quem as escreve e calFactorsSetRefO2/CO2, que recusa fora da
- * faixa. Um valor fora, no disco, nao veio daqui.
+ * As referencias do cilindro sao conferidas contra a faixa E contra o
+ * nao-finito, na ordem. A checagem de faixa sozinha nao basta: comparacao com
+ * NaN e sempre falsa, entao `NaN < MIN || NaN > MAX` reprova as duas e o bloco
+ * PASSAVA na plausibilidade ate 05/09/2026.
+ *
+ * O comentario antigo aqui dizia que bastava a faixa "porque quem escreve e
+ * calFactorsSetRefO2/CO2, que recusa fora da faixa". A premissa era falsa nos
+ * dois lados ao mesmo tempo -- aqueles setters tambem deixavam NaN passar, pelo
+ * mesmo motivo. Os dois foram corrigidos juntos; ver calibration.c.
  */
 static bool isPlausible(const calRecord_t * r)
 {
@@ -130,6 +136,8 @@ static bool isPlausible(const calRecord_t * r)
      * quando e uma linha que a tela de Servico nao sabe exibir. */
     if(r->checkEpoch == 0u && r->checkPassed != 0u) return false;
 
+    if(!calFactorsIsMeasurable(r->refO2))                          return false;
+    if(!calFactorsIsMeasurable(r->refCO2))                         return false;
     if(r->refO2  < CAL_REF_O2_MIN  || r->refO2  > CAL_REF_O2_MAX)  return false;
     if(r->refCO2 < CAL_REF_CO2_MIN || r->refCO2 > CAL_REF_CO2_MAX) return false;
 

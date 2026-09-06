@@ -218,10 +218,19 @@ vary depending on the variations in voltage and temperature.*/
 #define  USE_HAL_IRDA_REGISTER_CALLBACKS       0U /* IRDA register callback disabled      */
 #define  USE_HAL_JPEG_REGISTER_CALLBACKS       0U /* JPEG register callback disabled      */
 #define  USE_HAL_LPTIM_REGISTER_CALLBACKS      0U /* LPTIM register callback disabled     */
-#define  USE_HAL_LTDC_REGISTER_CALLBACKS       1U /* LTDC register callback ENABLED: o lv_st_ltdc.c
-                                                    registra o reload-event para sincronizar a troca
-                                                    de buffer com o apagamento vertical. Sem isso ele
-                                                    nao compila. Ver Core/Src/lvgl_port.c. */
+#define  USE_HAL_LTDC_REGISTER_CALLBACKS       0U /* REVERTIDO A 0 em 05/09/2026, e a flag NAO e inerte.
+                                                    Em 1, o BSP_LCD_InitEx troca a chamada direta de
+                                                    LTDC_MspInit por REGISTRO de ponteiro -- e a
+                                                    escrita em LCD_DISP_EN que vem logo depois passa a
+                                                    rodar com o GPIOE ainda SEM CLOCK e o pino sem
+                                                    configuracao. A escrita se perde, e o painel so e
+                                                    habilitado mais tarde, pelo BSP_LCD_DisplayOn, ja
+                                                    com o LTDC varrendo: inverte a ordem de
+                                                    energizacao do painel. Ver stm32u5g9j_discovery_lcd.c
+                                                    linhas 233, 239, 243, 352 e 1326.
+                                                    So volta a 1 na BANCADA, junto com a troca do
+                                                    main.c -- o lv_st_ltdc.c exige esta flag e nao
+                                                    compila sem ela. */
 #define  USE_HAL_MDF_REGISTER_CALLBACKS        0U /* MDF register callback disabled       */
 #define  USE_HAL_MMC_REGISTER_CALLBACKS        0U /* MMC register callback disabled       */
 #define  USE_HAL_NAND_REGISTER_CALLBACKS       0U /* NAND register callback disabled      */

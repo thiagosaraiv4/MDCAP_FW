@@ -1211,11 +1211,7 @@
  * main.h errado e quebraria -- o simulador nao tem LTDC, nem HAL, nem placa.
  * O .pro define QT_SIM; o CubeIDE nao. Mesmo criterio das linhas 336, 932 e
  * 1017 deste arquivo. */
-#ifdef QT_SIM
-    #define LV_USE_ST_LTDC      0
-#else
-    #define LV_USE_ST_LTDC      1
-#endif
+#define LV_USE_ST_LTDC          0
 #if LV_USE_ST_LTDC
     /* Copia entre os dois buffers pelo DMA2D, em vez de pela CPU.
      *

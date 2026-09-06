@@ -622,6 +622,45 @@ static void navCheck(const char * what, bool ok)
     navLog << QString("%1 %2").arg(ok ? "  ok " : "FALHA", what);
 }
 
+/* ---- REV-30: backend de calStore em RAM, para a bateria ------------------
+ *
+ * POR QUE EXISTE. Ate 05/09/2026 a bateria rodava com o calStore SEM backend
+ * -- calStoreLastSaveResult() era sempre CAL_SAVE_NO_BACKEND. Consequencia
+ * medida por auditoria independente: sabotar calStoreLoad(), isPlausible() e
+ * recordCrc() para devolver lixo NAO deixava nenhuma asserção vermelha. Todo o
+ * caminho de LEITURA -- magic, version, size, CRC, plausibilidade, aplicacao no
+ * modelo -- era codigo morto para o teste.
+ *
+ * Em RAM, e nao em arquivo, de proposito: o backend de arquivo grava em
+ * QStandardPaths::AppLocalDataLocation, FORA do diretorio de build, entao o
+ * resultado dependeria de estado deixado por execucao anterior -- e uma bateria
+ * cujo verde depende de quem rodou antes nao e bateria.
+ *
+ * O buffer e publico para o teste poder CORROMPER bytes e exigir a recusa.
+ */
+static uint8_t  calRamBuf[256];
+static uint32_t calRamLen;          /* 0 = nunca gravado, e o aparelho novo */
+
+static bool calRamLoad(void * buf, uint32_t size)
+{
+    if(calRamLen != size) return false;
+    const uint8_t * s = calRamBuf;
+    uint8_t * d = (uint8_t *)buf;
+    for(uint32_t i = 0; i < size; i++) d[i] = s[i];
+    return true;
+}
+
+static bool calRamSave(const void * buf, uint32_t size)
+{
+    if(size > sizeof(calRamBuf)) return false;
+    const uint8_t * s = (const uint8_t *)buf;
+    for(uint32_t i = 0; i < size; i++) calRamBuf[i] = s[i];
+    calRamLen = size;
+    return true;
+}
+
+static const calBackend_t calRamBackend = { calRamLoad, calRamSave };
+
 /**
  * Quem receberia um toque no CENTRO deste widget.
  *
@@ -4652,6 +4691,155 @@ static void runNavTest()
         navCheck("id invalido e recusado", !calFactorsSet(CAL_F_COUNT, 1.0f));
         navCheck("id invalido nao entra na contagem de amostra ruim",
                  calFactorsRecusados() == recAntes + 4u);
+    }
+
+    /* ----- REV-28: as REFERENCIAS do cilindro tambem recusam nao-finito -----
+     *
+     * O bloco acima cobria calFactorsSet() e so ele. As referencias tinham
+     * guarda de FAIXA apenas, e faixa nao pega NaN: `NaN < MIN` e `NaN > MAX`
+     * sao ambas falsas, o `if` nao dispara e o valor entra.
+     *
+     * Isso importa mais que um fator: a referencia e o DIVISOR de toda medida
+     * seguinte. Um NaN aqui contamina o exame inteiro.
+     *
+     * Achado por auditoria independente em 05/09/2026, depois de a esteira ter
+     * declarado o bloco de calibracao blindado. Controle negativo obrigatorio:
+     * tirar o `!calFactorsIsMeasurable(pct)` de calibration.c tem de deixar as
+     * quatro primeiras asserções abaixo VERMELHAS.
+     */
+    {
+        const float o2Antes  = calFactorsRefO2();
+        const float co2Antes = calFactorsRefCO2();
+
+        navCheck("refO2: NaN e recusado",       !calFactorsSetRefO2(NAN));
+        navCheck("refCO2: NaN e recusado",      !calFactorsSetRefCO2(NAN));
+        navCheck("refO2: infinito e recusado",  !calFactorsSetRefO2(INFINITY));
+        navCheck("refCO2: infinito negativo e recusado",
+                 !calFactorsSetRefCO2(-INFINITY));
+
+        /* A recusa nao pode ser "aceitou e guardou NaN": conferir o VALOR, e
+         * nao so o retorno. Sem isto, um setter que retornasse false depois de
+         * escrever passaria verde. */
+        navCheck("refO2 recusada continua o valor de antes",
+                 calFactorsRefO2() == o2Antes);
+        navCheck("refCO2 recusada continua o valor de antes",
+                 calFactorsRefCO2() == co2Antes);
+        navCheck("refO2 guardada nao e NaN",  calFactorsRefO2()  == calFactorsRefO2());
+        navCheck("refCO2 guardada nao e NaN", calFactorsRefCO2() == calFactorsRefCO2());
+
+        /* A guarda de faixa continua valendo, e e outra coisa. */
+        navCheck("refO2 fora de faixa continua recusada",
+                 !calFactorsSetRefO2(CAL_REF_O2_MAX + 1.0f));
+        navCheck("refO2 dentro da faixa e aceita",
+                 calFactorsSetRefO2(o2Antes));
+    }
+
+    /* ----- REV-30: o caminho de LEITURA do calStore, que nao tinha teste -----
+     *
+     * Com backend em RAM instalado, exercita o que era codigo morto para a
+     * bateria: gravar, reler, e recusar bloco corrompido. Ver o cabecalho de
+     * calRamBackend, la em cima, para por que em RAM e nao em arquivo.
+     */
+    {
+        calRamLen = 0u;                    /* aparelho novo */
+        calStoreInstall(&calRamBackend);
+
+        navCheck("sem bloco gravado, a leitura diz VAZIO",
+                 calStoreLoad() == CAL_STORE_EMPTY);
+
+        /* 19.25 esta DENTRO de CAL_REF_O2_MIN..MAX (12.00-20.50) e e
+         * distintivo o bastante para ser procurado no bloco adiante. A
+         * primeira versao usava 21.0f, fora da faixa: o setter recusava em
+         * silencio e a busca no bloco falhava. Conferir o retorno aqui faz o
+         * erro aparecer no lugar onde ele acontece. */
+        navCheck("referencia de teste dentro da faixa e aceita",
+                 calFactorsSetRefO2(19.25f) && calFactorsSetRefCO2(5.0f));
+        calFactorsSet(CAL_F_O2_GAIN, 1000.0f);
+
+        navCheck("com backend, gravar devolve verdadeiro",
+                 calStoreSaveIfChanged());
+        navCheck("e o desfecho da gravacao e OK",
+                 calStoreLastSaveResult() == CAL_SAVE_OK);
+        navCheck("o backend recebeu bytes", calRamLen > 0u);
+
+        navCheck("reler o bloco recem-gravado devolve OK",
+                 calStoreLoad() == CAL_STORE_OK);
+        navCheck("e o fator relido e o que foi gravado",
+                 calFactorsValue(CAL_F_O2_GAIN) == 1000.0f);
+
+        /* CRC: um unico byte trocado no MEIO do bloco tem de derrubar a
+         * leitura. Escolhido um byte da area de dados, e nao do magic, para que
+         * quem passe seja o CRC e nao a checagem de assinatura. */
+        const uint8_t antes = calRamBuf[40];
+        calRamBuf[40] = (uint8_t)(antes ^ 0xFFu);
+        navCheck("um byte trocado derruba o bloco pelo CRC",
+                 calStoreLoad() == CAL_STORE_REJECTED);
+        calRamBuf[40] = antes;
+        navCheck("desfeita a corrupcao, o bloco volta a ser aceito",
+                 calStoreLoad() == CAL_STORE_OK);
+
+        /* Assinatura: bloco zerado nao e "vazio", e bloco invalido. */
+        const uint8_t m0 = calRamBuf[0];
+        calRamBuf[0] = (uint8_t)(m0 ^ 0xFFu);
+        navCheck("magic errado derruba o bloco",
+                 calStoreLoad() == CAL_STORE_REJECTED);
+        calRamBuf[0] = m0;
+
+        /* Tamanho: o backend devolve false quando o tamanho nao bate, e isso
+         * chega como VAZIO -- nao como bloco ruim. Sao coisas diferentes na
+         * tela de Servico. */
+        const uint32_t lenBom = calRamLen;
+        calRamLen = 1u;
+        navCheck("tamanho que nao bate chega como VAZIO",
+                 calStoreLoad() == CAL_STORE_EMPTY);
+        calRamLen = lenBom;
+
+        /* ---- PLAUSIBILIDADE: bloco BEM FORMADO com referencia NaN ----------
+         *
+         * Este e o unico caso que exercita isPlausible(), e ele exige um bloco
+         * com CRC VALIDO -- senao o CRC recusa antes e o teste nao prova nada.
+         * Descoberto por controle negativo: sabotar isPlausible() para `return
+         * true` nao deixava NENHUMA asserção vermelha sem este bloco.
+         *
+         * O offset de refO2 NAO e cravado. Procura-se o padrao de bits do valor
+         * conhecido (21.0f) dentro do registro, o que sobrevive a mudanca de
+         * layout da struct -- que e privada ao calStore.c. Se o valor nao for
+         * achado, a asserção seguinte reprova em vez de passar de graca. */
+        float alvo = 19.25f;
+        uint8_t alvoBytes[4];
+        memcpy(alvoBytes, &alvo, 4);
+
+        int achou = -1;
+        for(uint32_t i = 0; i + 4u <= lenBom - 4u; i++) {
+            if(calRamBuf[i]   == alvoBytes[0] && calRamBuf[i+1] == alvoBytes[1] &&
+               calRamBuf[i+2] == alvoBytes[2] && calRamBuf[i+3] == alvoBytes[3]) {
+                achou = (int)i; break;
+            }
+        }
+        navCheck("a referencia gravada foi localizada no bloco", achou >= 0);
+
+        if(achou >= 0) {
+            uint8_t bomBloco[256];
+            memcpy(bomBloco, calRamBuf, lenBom);
+
+            const float nan_ = NAN;
+            memcpy(&calRamBuf[achou], &nan_, 4);
+            /* Recalcula o CRC como o firmware faz: tudo menos os 4 ultimos. */
+            const uint32_t novoCrc = crc32(calRamBuf, lenBom - 4u);
+            memcpy(&calRamBuf[lenBom - 4u], &novoCrc, 4);
+
+            navCheck("bloco com CRC VALIDO e referencia NaN e recusado",
+                     calStoreLoad() == CAL_STORE_REJECTED);
+
+            memcpy(calRamBuf, bomBloco, lenBom);
+            navCheck("desfeito o NaN, o bloco volta a ser aceito",
+                     calStoreLoad() == CAL_STORE_OK);
+        }
+
+        /* Devolve o calStore ao estado sem backend, que e como o resto da
+         * bateria espera encontra-lo. */
+        calRamLen = 0u;
+        calStoreInstall(NULL);
     }
 
     /* ----- A-1: a gravacao passa a ter desfecho observavel (04/09/2026) -----

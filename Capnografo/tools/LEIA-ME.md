@@ -57,5 +57,12 @@ texto e compara com `Docs/Font/UFL-1.0.txt`, que é o arquivo oficial da
 Canonical. Aviso legal alterado por descuido não quebra compilação nem teste;
 este script quebra.
 
-Ver também `../check-arm.sh` (sintaxe para ARM + guarda de byte NUL) e
-`../size-arm.sh`.
+Ver também `verifica-nul.sh`, aqui nesta pasta: procura byte NUL em arquivo de
+texto — um NUL faz `grep` e `ripgrep` pularem o arquivo **calados**, e "nenhum
+resultado" vira "não procurei". Ele traz controle negativo próprio: planta um
+NUL e exige que o detector o ache antes de reportar árvore limpa.
+
+> Este parágrafo apontava para `../check-arm.sh` e `../size-arm.sh` até
+> 05/09/2026. Os dois viviam em `MDCAP_FW/` e foram apagados junto com a pasta
+> em `252c6f6` — o mesmo commit que trouxe estes utilitários para cá. A guarda
+> de NUL do `check-arm.sh` foi resgatada antes, e é o `verifica-nul.sh`.

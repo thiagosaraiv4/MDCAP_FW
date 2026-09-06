@@ -437,7 +437,7 @@ Recomendacao de onde por a logica: em mag.c, nao aqui. O
 mag_uart.c e cola de placa - ele sabe de pino, clock e
 interrupcao. O mag.c e o protocolo, e compila TAMBEM no
 simulador, o que quer dizer que voces conseguem escrever teste
-para o parser sem placa nenhuma. Ha 603 casos rodando hoje por
+para o parser sem placa nenhuma. Ha 643 casos rodando hoje por
 esse caminho.
 
 O molde ja existe do lado do envio: magSetTransport() registra

@@ -24,7 +24,7 @@
 > | `7c74b89` | nomenclatura dos documentos de entrega |
 >
 > 🔴 **NADA DESTA RODADA FOI VERIFICADO EM HARDWARE.** Build verde, mapa fechado
-> e 619 asserções verdes provam que o código é consistente consigo mesmo — não
+> e 643 asserções verdes provam que o código é consistente consigo mesmo — não
 > que a placa acende. A distinção está escrita nos lugares onde alguém iria
 > procurar, e é o que a bancada resolve.
 
@@ -112,7 +112,7 @@ o `DEMO=1` não cabe: `demoExams` empurra para 906K contra 758K disponíveis.
 `LV_MEM_SIZE 192K`, abaixo do nosso pico medido de 219K.
 
 **A LVGL dele é 9.6.0-dev**, a nossa é 9.5.0, com **1103 arquivos diferentes** em
-`src/`. Não subimos: as 619 asserções estão validadas contra a 9.5.0, e trocar
+`src/`. Não subimos: as 643 asserções estão validadas contra a 9.5.0, e trocar
 versão junto com a camada de vídeo mudaria duas variáveis ao mesmo tempo.
 
 ### 4. Armadilhas encontradas nesta rodada
@@ -199,6 +199,50 @@ já importou o H743 (esse nome é o que a pessoa **vê na tela**; trocá-lo torn
 o aviso inútil), o `-DMDCAP_DEMO` do incidente datado de 31/08, e frases que
 registram quando cada coisa mudou de nome.
 
+### 🔴 OS DOIS PRIMEIROS COMANDOS DE BANCADA — antes de qualquer outra coisa
+
+Assim que a STM32U5G9J-DK2 estiver no SWD (cabo USB-C no CN8, o STLINK-V3EC é
+embarcado), **estes dois vêm antes de gravar qualquer coisa nova.** Os dois saem
+da auditoria adversarial de 05/09/2026, e nenhum dos dois se responde sem a placa.
+
+**1. Ler o option byte da ECC da SRAM3.**
+
+```
+STM32_Programmer_CLI -c port=SWD -ob displ
+```
+
+O `.ld` declara 3008 KB de SRAM contígua, e isso **depende de a ECC da SRAM3
+estar desligada**. Com ela ligada a SRAM3 cai de 832K para 768K e o mapa ganha um
+buraco em `0x20190000`.
+
+> Medido no ELF de 05/09: **`FB1` está em `0x2019C3C0`** — com a ECC ligada, o
+> framebuffer começa **50.112 bytes dentro do buraco**. Não é erro de link nem
+> HardFault: é faixa corrompida no topo da tela, o tipo de sintoma que se
+> confunde com defeito de painel. `FB2` e o pool do LVGL escapam; só o `FB1`
+> cai lá.
+
+Este comando está pedido no `.ld` desde 26/08 e **nunca foi rodado**.
+
+**2. Antes de habilitar qualquer interrupção do LTDC, tratar o `LTDC_IT_RR`.**
+
+```
+nm HM_BL.elf | grep LTDC_IRQHandler      # hoje: W, no mesmo endereço do Default_Handler
+```
+
+Medido: `HAL_LTDC_Reload()` faz `__HAL_LTDC_ENABLE_IT(hltdc, LTDC_IT_RR)`
+**incondicionalmente** (`stm32u5xx_hal_ltdc.c:1530`), e o `main.c:476` chama
+`BSP_LCD_Reload(...VERTICAL_BLANKING)` **a cada quadro**. Ou seja: a interrupção
+de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
+
+> ⚠️ **`LTDC_IRQHandler` é `weak` e resolve para `Default_Handler`, que é laço
+> infinito.** No instante em que alguém fizer `HAL_NVIC_EnableIRQ(LTDC_IRQn)` —
+> que é a dependência 3 de `lvgl_port.h` — a interrupção **já pendente** despacha
+> na hora e o firmware trava ali. A ISR tem de existir **antes** do
+> `EnableIRQ`, não depois.
+>
+> O cabeçalho de `lvgl_port.h` atribuía o congelamento ao `flush_wait_cb`. Está
+> corrigido: o `Default_Handler` chega primeiro, e por outra porta.
+
 ### 7. O que a próxima sessão precisa saber, em uma tela
 
 - **`main` em `7c74b89`.** Árvore limpa, sincronizada com `origin` nos dois
@@ -212,7 +256,11 @@ registram quando cada coisa mudou de nome.
   branch de bancada de propósito: um branch com só o `.ld` não compilaria.
 - **O MAG nunca falou com um módulo real.** `mag_uart.c` compila e o transporte
   troca, conferido no opcode — mas nunca foi ligado num MAG.
-- **Faxina que sobra:** os `603` que hoje são `619` nos `.txt` do pacote
+- ~~**Faxina que sobra:** os `603` nos `.txt` do pacote~~ — **FEITA em
+  05/09/2026.** Todo documento diz agora **643**, o valor medido. As citações
+  datadas por emissão (a tabela de colunas do `RELATORIO_SW_FW.md` e a frase
+  das emissões anteriores) ficam como estão: são registro do que cada emissão
+  mediu, e reescrevê-las seria falsificar histórico. Sobrava também
   entregue, deixados de propósito porque o zip já entregue diz 603; e a linha 19
   do `ESPEC_INTERFACE_MAG4.md`, que afirma "29 casos no simulador" — número que
   não consegui medir com confiança e por isso não troquei.
@@ -238,7 +286,7 @@ cirúrgico decidido antes de abrir cada um:
 
 | camada | validador | força |
 |---|---|---|
-| `HM_BL/Application/` | simulador Qt, **619 asserções** | comportamental, segundos |
+| `HM_BL/Application/` | simulador Qt, **643 asserções** | comportamental, segundos |
 | `HM_BL/Core/` | só o build, 1m20s | **compila**, e nada mais |
 
 `HM_BL/Core/` não tem cobertura comportamental, e nenhum script resolve: é
@@ -1598,7 +1646,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 619 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 643 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` era `-fsyntax-only` e ficou superado pelo
 > build gerenciado — ver a seção da esteira, 04/09. **O firmware do H7 não

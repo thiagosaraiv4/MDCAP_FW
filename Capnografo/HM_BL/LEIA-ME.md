@@ -397,7 +397,7 @@ HM_BL/
 **A camada de aplicação vive aqui dentro, em `Application/`.** É a mesma árvore
 que o simulador Qt compila, por `../HM_BL/Application`. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
-há 603 casos automáticos e 35 capturas.
+há 643 casos automáticos e 35 capturas.
 
 ### O que é nosso, e por quê
 

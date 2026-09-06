@@ -87,7 +87,7 @@ HM_BL/                         projeto de firmware do STM32U5G9J-DK2
 > "organizar" isso movendo de volta reintroduz o problema.
 
 O crescimento de `Simulador/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 603 verificações, e o roteiro de captura de 23 para 35
+lógica passou de 286 para 643 verificações, e o roteiro de captura de 23 para 35
 telas. Não é código de produto.
 
 ### 2.2 Execução: sem sistema operacional
@@ -602,7 +602,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**603 verificações** (eram 286 em 10/08, 362 em 17/08, 534 em 19/08 e 547 em 27/08): destinos de navegação,
+**643 verificações** (eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09 e 619 em 04/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -865,7 +865,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 603
+**6.0 A verificação automática não alcança a camada de firmware.** As 643
 verificações e as 35 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A checagem de compilação para ARM usa
@@ -1297,7 +1297,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 35 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 603 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 643 verificações, código 0
 ```
 
 Para reproduzir a partir de um estado limpo, aponte `HM_BL_EXAMS` para um
@@ -1373,7 +1373,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **603
+de calendário, persistência de configuração e desenho das telas — **643
 verificações automáticas e 35 capturas em três idiomas**, todas passando. Eram
 286 e 23 na 1ª emissão e 534 e 35 na 2ª; o que foi feito entre elas está nas
 seções 3.3 e 3.4.

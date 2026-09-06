@@ -64,7 +64,7 @@ a aplicacao. Nao da mais: esta tudo dentro do HM_BL.
   binarios-prontos/  vem junto, mas nao entra no build: e
                      firmware pronto, para gravar sem IDE.
 
->>> O simulador de PC, com as 603 verificacoes automaticas, NAO
+>>> O simulador de PC, com as 643 verificacoes automaticas, NAO
     vai neste pacote -- ele nao e preciso para compilar nem para
     gravar. Se voce for mexer na logica ou no protocolo e quiser
     testar sem placa, peca que ele vai.
@@ -453,7 +453,7 @@ NAO PRECISA DA IDE PARA GRAVAR
         HM_BL/Core/Src/main.c e board_shim.c
 
 >>> Tudo o que esta em Application/ compila TAMBEM no simulador
-    de PC, e ha 603 verificacoes automaticas rodando por la. Se
+    de PC, e ha 643 verificacoes automaticas rodando por la. Se
     voce mexer no protocolo ou na logica, da para testar sem
     placa. O que esta em HM_BL/Core/Src e so alvo.
 

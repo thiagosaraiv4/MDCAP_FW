@@ -25,12 +25,25 @@
  *   1. um global chamado `hltdc`. O BSP chama o dele de `hlcd_ltdc`, e dois
  *      handles para o mesmo periferico dariam estado divergente -- o callback
  *      de reload registrado num e disparado do outro.
- *   2. USE_HAL_LTDC_REGISTER_CALLBACKS=1. JA FEITO em stm32u5xx_hal_conf.h;
- *      sem isso o lv_st_ltdc.c nem compila.
- *   3. LTDC_IRQHandler + NVIC + interrupcao de reload. NAO EXISTEM no projeto.
- *      Esta e a pior: em modo direto o driver ESPERA o evento de reload, e sem
- *      a interrupcao o flush_wait_cb bloqueia para sempre. Interface congelada,
- *      sem log, sem sintoma que aponte para a causa.
+ *   2. USE_HAL_LTDC_REGISTER_CALLBACKS=1. ⚠ ESTAVA FEITO e FOI REVERTIDO em
+ *      05/09/2026: essa flag NAO e inerte -- ligada, ela muda a ordem de
+ *      energizacao do painel dentro do BSP_LCD_InitEx. Ver o comentario dela em
+ *      stm32u5xx_hal_conf.h. Sem ela o lv_st_ltdc.c nem compila, entao as duas
+ *      sobem juntas, na bancada, e nunca uma sozinha.
+ *   3. LTDC_IRQHandler + NVIC + interrupcao de reload. O handler NAO EXISTE.
+ *      Esta e a pior, e o motivo NAO e o que este cabecalho dizia ate 05/09.
+ *
+ *      ⚠ A INTERRUPCAO DE RELOAD JA ESTA ARMADA, HOJE, A CADA QUADRO.
+ *      HAL_LTDC_Reload() faz __HAL_LTDC_ENABLE_IT(hltdc, LTDC_IT_RR)
+ *      INCONDICIONALMENTE (stm32u5xx_hal_ltdc.c:1530) e o main.c chama
+ *      BSP_LCD_Reload(...VERTICAL_BLANKING) todo quadro. O RRIF fica pendente e
+ *      ninguem limpa. Como LTDC_IRQHandler e weak e resolve para o
+ *      Default_Handler -- laco infinito --, o EnableIRQ despacha uma
+ *      interrupcao JA PENDENTE e o firmware trava ali, na hora.
+ *
+ *      Ou seja: a ISR tem de existir ANTES do HAL_NVIC_EnableIRQ, nao depois.
+ *      O texto antigo aqui culpava o flush_wait_cb; ele chega depois, e o
+ *      Default_Handler chega primeiro. Achado por auditoria independente.
  *   4. HAL_LTDC_MspInit, os ~57 blocos de GPIO que configuram os pinos do LTDC.
  *      Hoje quem faz e o LTDC_MspInit de DENTRO do BSP, chamado pelo
  *      BSP_LCD_InitEx -- que sairia junto.

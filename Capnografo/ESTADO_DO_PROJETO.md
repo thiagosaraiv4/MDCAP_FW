@@ -199,6 +199,35 @@ já importou o H743 (esse nome é o que a pessoa **vê na tela**; trocá-lo torn
 o aviso inútil), o `-DMDCAP_DEMO` do incidente datado de 31/08, e frases que
 registram quando cada coisa mudou de nome.
 
+### 💸 Débito técnico REV-34 — blindagem do `_sbrk` (pós-bring-up)
+
+**Não é impeditivo para a bancada.** Fica registrado aqui porque a decisão de
+adiá-lo foi tomada de propósito, em 05/09/2026, e não por omissão.
+
+O `_sbrk` linkado vem de **`libnosys.a`** (`HM_BL.map:281`) e **não valida limite
+nenhum**: avança `heap_end` sem comparar com `_Min_Heap_Size`, com `_estack` nem
+com o `MSP`. Logo o `_Min_Heap_Size = 0x400` do `.ld` **não impõe nada** — o
+comentário ali (*"o link PARA aqui"*) vale só para o `.bss`.
+
+Medido no build de 05/09: `.bss` termina em `0x20259B68` e `_estack` é
+`0x202F0000` — **592 KB entre o fim das variáveis e a pilha, sem guarda**, sem
+MPU e sem padrão de preenchimento. O pior quadro isolado que os `.su` do projeto
+registram é de **2.904 bytes** (`fillFromFile`, `Application/App/gui/calCharts.c:318`).
+
+**Por que não urge:** o LVGL aloca sobre pool estático em `.bss` (TLSF,
+`LV_STDLIB_BUILTIN`, 512 KB), e não pelo heap da libc. O `malloc` é alcançável
+por `new` em alguns módulos, mas não é caminho crítico de tempo de execução.
+
+> ⚠️ O comentário de `Core/Src/syscalls.c:32` justifica não acrescentar `_sbrk`
+> dizendo que "o do linker script ja e usado". A afirmação é **falsa nos dois
+> lados**: quem entra é o da `libnosys`, e o pool do LVGL não está no heap da
+> libc. Quem seguir esse comentário vai acreditar num limite que não existe.
+
+**O que fazer, na etapa de hardening do produto:** `_sbrk` próprio que confira o
+topo contra `__get_MSP()` (com folga), devolva `(void *)-1` em vez de permitir
+colisão silenciosa, e dispare asserção de pânico. Achado por auditoria
+independente em 05/09/2026.
+
 ### 🔴 OS DOIS PRIMEIROS COMANDOS DE BANCADA — antes de qualquer outra coisa
 
 Assim que a STM32U5G9J-DK2 estiver no SWD (cabo USB-C no CN8, o STLINK-V3EC é
@@ -245,7 +274,7 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
 
 ### 7. O que a próxima sessão precisa saber, em uma tela
 
-- **`main` em `7c74b89`.** Árvore limpa, sincronizada com `origin` nos dois
+- **`main` em `b49c20e`.** Árvore limpa, sincronizada com `origin` nos dois
   sentidos. O remote ainda se chama `MDCAP_FW.git` — decisão administrativa
   adiada de propósito.
 - **A troca do BSP pelo driver de LTDC é o próximo passo, e ele é de BANCADA.**

@@ -228,6 +228,74 @@ topo contra `__get_MSP()` (com folga), devolva `(void *)-1` em vez de permitir
 colisão silenciosa, e dispare asserção de pânico. Achado por auditoria
 independente em 05/09/2026.
 
+### 📦 O PACOTE DE ENTREGA — como foi montado e o que foi provado (06/09/2026)
+
+Objetivo declarado: o Ricardo extrai, abre, aperta Build e Run, e a tela acende.
+Sem passo manual.
+
+**Como montar** (de `Capnografo/`, com o `tar` do Windows, que é libarchive):
+
+```
+tar -a -c -f HM_BL.zip \
+    --exclude="HM_BL/Debug" --exclude="HM_BL/build" \
+    --exclude="*.o" --exclude="*.d" --exclude="*.su" HM_BL
+```
+
+Sai com **109,7 MB**. As duas pastas de artefato somavam **975 MB** — `Debug/`
+495 MB e `build/` 480 MB (esta última é do `Makefile`, e é fácil esquecer).
+
+> **Os `demos/` (30 MB) e `examples/` (11 MB) do LVGL FICAM**, embora estejam
+> excluídos do build e nunca compilem. Não é desleixo: o LVGL é SOUP no sentido
+> da IEC 62304, e entregar um subconjunto podado muda o que "LVGL 9.5.0"
+> significa no registro. Rastreabilidade vale mais que 41 MB.
+
+**O que foi PROVADO, e não presumido:** o zip foi extraído num diretório limpo e
+compilado em workspace novo — **0 errors, 7 warnings** — e o binário saiu **byte
+a byte igual** ao da árvore: `text 488480 / data 684 / bss 2473144`.
+
+> Ressalva de método: testei por `-import` (o motor do *Import > Existing
+> Projects*), não pelo assistente *Open Projects from File System* da janela, que
+> não dá para acionar por linha de comando. Como o projeto é autocontido desde
+> `3c6bdf2`, os dois terminam no mesmo lugar — mas quem confirmou foi o build,
+> não a GUI.
+
+Descoberta de passagem: o `.text` **não varia mais** com a pasta de extração. O
+caminho embutido pelo `assert` é relativo ao projeto (`../Application/Fonts/...`),
+então dois builds de caminhos absolutos bem diferentes deram tamanho idêntico. Os
+documentos ainda avisam que varia — resíduo da estrutura antiga.
+
+#### O `.launch`: limpo, mas com uma armadilha de operação
+
+Auditado em 06/09 porque é exatamente o arquivo onde o projeto do Ricardo trazia
+o serial da sonda dele cravado. O nosso está limpo:
+
+```
+stlink_check_serial_number = false      -> autodetecta qualquer ST-LINK
+stlink_txt_serial_number   = ""
+PROGRAM_NAME               = "Debug/HM_BL.elf"    (relativo ao projeto)
+loadList                   = fPerformBuild: true, fDownload: true
+caminho absoluto de disco  = nenhum
+enableRtosProxy            = false      (o "threadx" ali é resíduo inerte)
+```
+
+> 🔴 **`DEBUGGER_STOP_AT_MAIN = true`.** Vale no modo **Debug**, não no **Run**.
+> Quem clicar no **besouro 🐞** grava e **para no `main()`** — tela preta
+> esperando *Resume*, com cara de "não funcionou". Tem de ser a **seta verde ▶**.
+>
+> Está avisado em `HM_BL/PRIMEIRA-GRAVACAO.md` e no roteiro de WhatsApp. É o
+> falso defeito mais provável desta entrega.
+
+#### A subida é autônoma — conferido no código e no ELF
+
+Ordem medida: clock → cache → shim → **LCD em RGB565** → toque → GPU → LVGL →
+fontes → aplicação. A tela sobe **antes** de qualquer coisa que possa falhar.
+
+- toque **tolerante**: `s_toqueOk = (BSP_TS_Init(...) == BSP_ERROR_NONE)`; falhando,
+  acende o LED verde e segue sem toque;
+- `magUartInit()` não bloqueia; `usbCdcInit()` falha em silêncio por projeto;
+- o `diagLcdPuro()`, que **não retorna**, está atrás de `#if HM_BL_DIAG_LCD` —
+  provado no ELF por `nm`: **zero símbolos de diagnóstico** no binário entregue.
+
 ### 💸 Débito técnico REV-36 — caminho absoluto no empacotador (menor)
 
 `HM_BL/Docs/gera-bats-de-gravacao.py:30-31` escreve num caminho **absoluto e
@@ -277,15 +345,96 @@ buraco em `0x20190000`.
 > | | | soma: 65.536 — fecha exato |
 >
 > **Os DOIS framebuffers caem lá**, e os 50.112 que eu havia atribuído ao `FB1`
-> são a sobreposição do `FB2`. Pior: o `.bss` inteiro (`0x200002A0..0x20259B54`)
-> atravessa a SRAM3 de ponta a ponta, então *qualquer* encolhimento dela corrompe
-> dado vivo — não é problema só de framebuffer.
+> são a sobreposição do `FB2`.
 >
-> Não é erro de link nem HardFault imediato: é faixa corrompida na tela ou queda
-> em uso, o tipo de sintoma que se confunde com defeito de painel. O linker não
-> detecta, porque `LENGTH(RAM) = 3008K` é **afirmado, não sondado**.
+> **E são SÓ eles.** Varredura por `nm -S` em 06/09: exatamente dois símbolos
+> atravessam o buraco, `FB1` e `FB2`. Nenhuma variável de aplicação, nenhum pool
+> do LVGL, e — o que importa para diagnosticar — **nem `g_bootStep`, nem
+> `g_falta`, nem `g_gpu2dErro`**, todos em `0x20257BCx`, acima do buraco. O
+> caminho de diagnóstico por SWD sobrevive.
+
+### 🔴 O desfecho: a placa MORRE NO ARRANQUE, e não mostra faixa na tela
+
+A primeira versão desta seção dizia "faixa corrompida ou queda em uso". **Está
+errado, e o mecanismo é o seguinte** (correção de 06/09/2026):
+
+O `.bss` vai de `0x200002A0` a `0x20259B54` e **atravessa o buraco**. O
+`Reset_Handler` zera essa faixa inteira, no `FillZerobss`, **antes do `main()`**.
+
+No Cortex-M33 o barramento AHB **não descarta escrita em região reservada em
+silêncio**: levanta `PRECISERR`, que escala para `HardFault_Handler` — e o
+handler é `b .`, laço infinito.
+
+> **Portanto: a placa trava no arranque, antes do primeiro LED.** Sem tela, sem
+> pisca, sem log. Indistinguível de placa com defeito de fábrica para quem não
+> souber disto.
+>
+> O piscar alternado topo/rodapé que a versão anterior descrevia seria o desfecho
+> se o acesso fosse descartado em silêncio — e não é. Fica registrado só para não
+> ser reintroduzido: `FB1` sujaria ~9,6 linhas no topo e `FB2` ~31,3 no rodapé,
+> alternando por quadro.
+
+O linker não detecta nada disso, porque `LENGTH(RAM) = 3008K` é **afirmado, não
+sondado**.
 
 Este comando está pedido no `.ld` desde 26/08 e **nunca foi rodado**.
+
+#### Se a ECC estiver LIGADA: as saídas, e uma que NÃO funciona
+
+> ⛔ **ENCOLHER `LENGTH(RAM)` NÃO RESOLVE.** Esta foi uma sugestão minha em
+> 06/09/2026 e está **errada**. Fica registrada porque parece plausível e
+> alguém vai propor de novo.
+>
+> O buraco está em **offset 1600 KB da ORIGIN** — no MEIO da região, não no fim.
+> Reduzir de 3008K para 2944K corta o **topo** (`0x202F0000` → `0x202E0000`). O
+> linker aloca de baixo para cima, então `FB2` (`0x200E0BC0`) e `FB1`
+> (`0x2019C3C0`) **não se movem um byte** e continuam atravessando os mesmos
+> 65.536 bytes proibidos.
+>
+> O binário sairia com falha idêntica e um `.ld` afirmando que o assunto foi
+> tratado. Pior que não fazer nada.
+
+**As saídas que funcionam, em ordem de preferência:**
+
+**(a) Desligar a ECC** pelo Programmer (`-ob ...`), conferindo a polaridade do
+bit no manual **antes** de gravar option byte — errar polaridade em OB trava a
+placa.
+
+**(b) Particionar a RAM em duas regiões**, pulando o buraco. É a única saída por
+software, e exige alocação seletiva — não basta mexer em `LENGTH`:
+
+```
+RAM_LOW    0x20000000 .. 0x20190000    1600 KB
+   (buraco 0x20190000 .. 0x201A0000      64 KB — ninguém aloca aqui)
+RAM_HIGH   0x201A0000 .. 0x202F0000    1344 KB
+```
+
+Medido em 06/09, com os números do binário de hoje — **cabe, com folga**:
+
+| | precisa | região | sobra |
+|---|---|---|---|
+| `FB1` + `FB2` | 1500 KB | `RAM_LOW` (1600) | **100 KB** |
+| resto do `.bss` + `.data` + pilha | 915 KB | `RAM_HIGH` (1344) | **428 KB** |
+
+> ⚠️ Duas coisas que a implementação exige, e que não são triviais:
+>
+> 1. os framebuffers precisam de **seção nomeada** (`__attribute__((section(".fb")))`)
+>    com bloco `>RAM_LOW` no `.ld`. Sem isso o linker põe o `.bss` inteiro na
+>    primeira região que couber, e nada garante que os FBs fiquem embaixo.
+> 2. `_estack` e `._user_heap_stack` passam a sair de `RAM_HIGH`. Esquecer isso
+>    faz a pilha nascer em cima do framebuffer.
+
+**(c) Conviver** — não recomendado. Com o desfecho sendo HardFault no arranque,
+nem é opção: a placa não sobe.
+
+### 💸 REV-37 — o `.ld` particionado, a fazer
+
+Não implementado. A decisão sensata é levar as duas saídas prontas para a
+bancada: se o `-ob displ` mostrar a ECC ligada, ou se desliga o bit (a) ou se
+grava um binário que convive com ela (b). Hoje só a (a) está pronta, e ela
+depende de mexer em option byte.
+
+
 
 **2. Antes de habilitar qualquer interrupção do LTDC, tratar o `LTDC_IT_RR`.**
 
@@ -327,6 +476,10 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
   transformar build verde em corrupção inexplicável:
   `STM32_Programmer_CLI -c port=SWD -ob displ`. Se `SRAM3_ECC` estiver ativo,
   **pare e não grave** — 65.536 bytes dos dois framebuffers estão no buraco.
+- 📦 **O pacote de entrega está montado e testado**, em
+  `C:\dev\Capnografo\HM_BL-entrega.zip` (109,7 MB, fora do repositório).
+  Extraído e compilado em workspace novo: 0 errors, binário byte a byte igual ao
+  da árvore. Ver a seção do pacote, acima, para como remontar.
 - **A troca do BSP pelo driver de LTDC é o próximo passo, e ele é de BANCADA.**
   As quatro dependências estão numeradas em `HM_BL/Core/Inc/lvgl_port.h`; a pior
   é a ausência de `LTDC_IRQHandler`, que congela a interface sem log.
@@ -344,6 +497,58 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
   do `ESPEC_INTERFACE_MAG4.md`, que afirma "29 casos no simulador" — número que
   não consegui medir com confiança e por isso não troquei.
 
+
+### 8. AUDITORIA ADVERSARIAL — o que ela pegou, e por que ela vale
+
+Três rodadas de revisão independente, com agentes de contexto limpo instruídos a
+**falsificar** as minhas afirmações, não a confirmá-las. Elas derrubaram **seis**
+coisas que eu havia dado por certas, e **nenhuma apareceria em build verde**:
+
+| # | o que eu afirmei | o que era |
+|---|---|---|
+| 1 | *"NADA COMUTA NESTE COMMIT"* (`1e6ecac`) | a flag do LTDC mudava a ordem de energização do painel no `BSP_LCD_InitEx` |
+| 2 | bloco de calibração blindado contra não-finito | `calFactorsSetRefO2/CO2` aceitavam NaN |
+| 3 | pipeline blindado depois de corrigir dois arquivos | `valuesPlausible()` aceitava NaN, e o alarme não tocava |
+| 4 | quatro "diretórios de build limpos" | o estado morava em `AppData\Local\QtLvgl`, fora deles |
+| 5 | só o `FB1` cai no buraco da ECC | os **dois**, e a soma fecha os 65.536 B |
+| 6 | encolher `LENGTH(RAM)` desvia do buraco | o buraco está no MEIO; encolher corta o topo e não move nada |
+
+**O padrão é sempre o mesmo: proxy tratado como fato.** Comentário lido como
+código, diretório novo confundido com estado limpo, flag declarada inerte sem
+conferir o que ela mexia, aritmética feita pela metade.
+
+#### O que fez a auditoria funcionar
+
+**Controle negativo obrigatório.** Sem ele a suíte é decoração. Dois resultados
+que só apareceram por sabotagem dirigida:
+
+- sabotar `isPlausible()` deixava **zero** asserções vermelhas antes do REV-30, e
+  deixa **uma** depois. O caminho de leitura do `calStore` inteiro — magic,
+  versão, tamanho, CRC, plausibilidade — era código morto para o teste.
+- das duas guardas de NaN do REV-35, **só uma tem dentes**: tirar a da raiz
+  (`sensors.c`) derruba 9 asserções; tirar a do `valuesPlausible()` derruba
+  **zero**. Está escrito no próprio `calorimeter.c` que aquela é defesa em
+  profundidade sem cobertura — prometer teste que não existe é o defeito que a
+  auditoria toda existiu para pegar.
+
+#### Onde a auditoria ERROU, e por que registrar isso importa
+
+Ela não é oráculo. Dois achados não se sustentaram:
+
+- **"a bateria falha 618/643 na primeira execução"** — não reproduz. Quatro
+  execuções de estado zerado deram 643/643. O auditor havia envenenado o próprio
+  armazenamento compartilhado com as sabotagens e atribuiu a falha ao HEAD.
+- **"`binarios-prontos/` não existe, e as referências são defeito"** — a pasta é
+  **artefato de empacotamento**, gerada por `Docs/gera-bats-de-gravacao.py`. Os
+  documentos estão certos para quem lê o zip; erravam só para quem lê o
+  repositório, que não dizia isso. Virou nota, não remoção.
+
+> **A lição de método:** quem sabota para controle negativo **envenena estado
+> compartilhado**. Limpar entre experimentos, e nunca atribuir ao HEAD uma falha
+> medida depois de sabotar sem restaurar. Ver
+> [[diretorio-novo-nao-e-estado-limpo]].
+
+---
 
 ## 🔬 ESTEIRA SDD: três blocos auditados e blindados (04/09/2026)
 

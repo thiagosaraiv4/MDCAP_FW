@@ -129,12 +129,20 @@ está embarcado na placa; não é preciso sonda.
 O projeto tem **uma** configuração, `Debug` — o aparelho completo com a GPU
 NeoChrom. Importe, Ctrl+B, Run.
 
-> ⚠️ **Ao importar, NÃO marque "Copy projects into workspace".** É o erro
-> número um, e o sintoma não denuncia a causa: o build para com **três** erros
-> dizendo `fatal error: lvgl.h: No such file or directory`. Não falta o LVGL —
-> faltou a pasta `HM_BL/Application`, que vive dentro do projeto. Se
-> acontecer, delete o projeto do workspace **sem** marcar *Delete project
-> contents on disk* e importe de novo.
+> 🔴 **CLIQUE NA SETA VERDE ▶ (Run), NÃO NO BESOURO 🐞 (Debug).**
+>
+> A configuração de lançamento tem `stopAt = main`. No **Debug**, a placa grava
+> e **PARA no `main()`**: a tela fica preta esperando você apertar *Resume*
+> (F8), e parece que não funcionou. No **Run** ela roda livre e a tela acende.
+>
+> Se você quer depurar mesmo, é Debug + Resume — mas para "ver funcionando", é a
+> seta verde.
+
+> ℹ️ **"Copy projects into workspace" tanto faz.** Até 04/09/2026 marcar essa
+> caixa era o erro número um: a aplicação vivia fora do projeto e ficava para
+> trás, com o build parando em três erros `fatal error: lvgl.h`. O projeto é
+> **autocontido** desde então — a aplicação está em `HM_BL/Application/`, dentro
+> dele — e não há mais nada fora para ficar para trás.
 
 > ✅ **A GPU RODOU em silício.** Provada na placa em **29/08/2026**, e reconfirmada com números em 01/09: a placa foi lida por SWD com a
 > variante **com** NeoChrom gravada: `g_bootStep = 8` (arranque completo),

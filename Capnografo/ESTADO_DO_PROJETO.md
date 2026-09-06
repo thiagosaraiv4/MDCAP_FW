@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **05/09/2026** (noite)
+> Última atualização: **06/09/2026** — bancada liberada, ver a primeira seção
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -228,6 +228,27 @@ topo contra `__get_MSP()` (com folga), devolva `(void *)-1` em vez de permitir
 colisão silenciosa, e dispare asserção de pânico. Achado por auditoria
 independente em 05/09/2026.
 
+### 💸 Débito técnico REV-36 — caminho absoluto no empacotador (menor)
+
+`HM_BL/Docs/gera-bats-de-gravacao.py:30-31` escreve num caminho **absoluto e
+cravado na máquina de origem**:
+
+```
+C:/Users/thiag/OneDrive/Área de Trabalho/Capnografo/u5-amanha/binarios-prontos
+```
+
+(no arquivo o `Á` está escrito como escape `\u00c1`, então procure por
+`u5-amanha` e não pelo acento.)
+
+Ele não roda em outra máquina sem edição, e o `binarios-prontos/` que os
+documentos de entrega citam sai **daí** — a pasta não está no repositório, e isso
+é comportamento, não arquivo perdido. A auditoria de 06/09/2026 reportou a
+ausência como defeito; está registrado em `HM_BL/LEIA-ME.md` que não é.
+
+**Correção, quando o empacotamento for revisto:** derivar o destino da raiz do
+repositório (ou receber por argumento), em vez de cravar. Menor — só morde quem
+tentar empacotar noutra máquina.
+
 ### 🔴 OS DOIS PRIMEIROS COMANDOS DE BANCADA — antes de qualquer outra coisa
 
 Assim que a STM32U5G9J-DK2 estiver no SWD (cabo USB-C no CN8, o STLINK-V3EC é
@@ -288,9 +309,24 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
 
 ### 7. O que a próxima sessão precisa saber, em uma tela
 
-- **`main` em `b49c20e`.** Árvore limpa, sincronizada com `origin` nos dois
-  sentidos. O remote ainda se chama `MDCAP_FW.git` — decisão administrativa
-  adiada de propósito.
+- 🟢 **BANCADA LIBERADA em 06/09/2026, no `74d8f3b`.** Os dois impeditivos de
+  código foram fechados: o NaN no pipeline do sensor (REV-35.1) e a tabela de
+  endereços SWD que apontava para dentro do framebuffer (REV-35.2). Árvore limpa,
+  sincronizada com `origin` nos dois sentidos.
+
+  > O ponteiro é `74d8f3b` e não o commit desta linha: é ele que fecha os
+  > impeditivos. Este aqui só registra o fato.
+
+  **654 asserções** verdes, medidas com o armazenamento persistente apagado
+  antes. Firmware: 0 errors, 7 warnings, `text 488480 / data 684 / bss 2473144`.
+
+  O remote ainda se chama `MDCAP_FW.git` — decisão administrativa adiada de
+  propósito.
+
+  🔴 **O primeiro comando na bancada continua inegociável**, e é o único que pode
+  transformar build verde em corrupção inexplicável:
+  `STM32_Programmer_CLI -c port=SWD -ob displ`. Se `SRAM3_ECC` estiver ativo,
+  **pare e não grave** — 65.536 bytes dos dois framebuffers estão no buraco.
 - **A troca do BSP pelo driver de LTDC é o próximo passo, e ele é de BANCADA.**
   As quatro dependências estão numeradas em `HM_BL/Core/Inc/lvgl_port.h`; a pior
   é a ausência de `LTDC_IRQHandler`, que congela a interface sem log.

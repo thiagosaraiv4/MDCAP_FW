@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **06/09/2026** — bancada liberada, ver a primeira seção
+> Última atualização: **08/09/2026** — dois pacotes prontos, bancada liberada
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -295,6 +295,75 @@ fontes → aplicação. A tela sobe **antes** de qualquer coisa que possa falhar
 - `magUartInit()` não bloqueia; `usbCdcInit()` falha em silêncio por projeto;
 - o `diagLcdPuro()`, que **não retorna**, está atrás de `#if HM_BL_DIAG_LCD` —
   provado no ELF por `nm`: **zero símbolos de diagnóstico** no binário entregue.
+
+### 🔀 CAMINHO B: a aplicação dentro do port do Ricardo (08/09/2026)
+
+Existem **dois** pacotes agora, e a diferença importa.
+
+| | caminho A — produção | caminho B — o do Ricardo |
+|---|---|---|
+| base | o nosso `HM_BL/` | o `lv_port_stm32u5g9j-dk2` dele |
+| LVGL | **9.5.0**, com as 654 asserções validadas | **9.6.0-dev** |
+| HAL | 1.6.3 coerente | 1.5.0 **com drivers 1.6.3 enxertados** |
+| cor | RGB565 | RGB565 (era 888; ver abaixo) |
+| `text/data/bss` | 488.480 / 684 / 2.473.144 | 663.204 / 400 / 1.697.832 |
+| avisos | 7 conhecidos | **146**, sendo 132 de API obsoleta |
+| pacote | `C:\dev\Capnografo\HM_BL-entrega.zip` | `C:\dev\Capnografo\STM32U5G9J-DK2-ThreadX-HM_BL.zip` |
+
+**O caminho A continua sendo o de produção.** O B existe porque foi o que o
+Ricardo pediu em 04/09 — e porque tê-lo pronto responde *"e se usarmos o port
+dele?"* com medida em vez de opinião.
+
+> A premissa que motivou o pedido dele **já não vale**: ele disse que o nosso
+> projeto não estava no padrão da IDE, e era verdade naquele dia, por causa do
+> `<linkedResources>`. O `3c6bdf2` resolveu isso.
+
+**Onde a integração está guardada:** `HM_BL/Docs/port-ricardo/` tem os **oito
+arquivos modificados** dentro do projeto dele, mais o `LEIA-ME.md` com a receita
+de remontagem. O projeto inteiro e o zip ficam **fora do repositório** — carregam
+a LVGL dele, 180 MB. Guardar só o delta é o que é irreproduzível; o resto se
+remonta a partir do original dele e da nossa `Application/`.
+
+#### As quatro coisas que a receita "só jogar os arquivos" não previa
+
+1. **`LV_MEM_SIZE` 192K é menor que o nosso pico medido de 219K.** Não trava com
+   erro: `LV_ASSERT_MALLOC` dispara e o handler é `while(1)`. Sem crash, sem log,
+   em tela diferente a cada execução. Os 192K serviam ao `lv_demo_benchmark`.
+2. **`LV_USE_NEMA_VG=1` custa 385 KB** de pool — medido no `.map` do port dele.
+3. **RGB888 custa 375 KB a mais POR framebuffer.** Com `DEMO=1` o link estourava
+   em **154.056 bytes**. Daí a volta ao RGB565, que é o formato em que esta
+   interface foi desenhada e validada.
+4. **`MX_GPU2D_Init` colidia com `BoardShim_Gpu2dInit`** — `multiple definition
+   of 'hgpu2d'`. Ficou o nosso, provado na placa em 29/08.
+
+> ⚠️ **As quatro peças do RGB565 sobem juntas:** `lv_conf.h`, o `PixelFormat` do
+> `MX_LTDC_Init`, o tamanho de `buf_direct_2` no `lvgl_port.c` e o `.ld`. Mexer
+> numa só dá **imagem embaralhada, não erro** — o LTDC lê com um formato o que o
+> LVGL escreveu com outro. Está escrito nos três arquivos.
+
+#### Memória, medida no `.map`
+
+```
+RAM   0x200bb800 / 0x234800  = 2258 KB      .bss 1658 KB   FOLGA 599 KB (27%)
+RAM2  0x20000000 / 0x0bb800  =  750 KB      framebuffer 1, fora do .bss
+```
+
+#### O `.launch` dele tinha dois defeitos de portabilidade
+
+`stlink_check_serial_number=true` com o serial `002200234142501520353451` cravado,
+e `log_file` apontando para `D:\STM32U5G9J-DK2\...`. Os dois removidos.
+
+> **Ficou em autodetect, e não com o serial dele cravado.** Cravar funciona numa
+> placa e falha calado em qualquer outra — é exatamente o defeito que o arquivo
+> original tinha. Autodetect serve a sonda dele **e** a qualquer outra.
+
+#### O que este caminho ainda não responde
+
+- **132 avisos de API obsoleta** da 9.6.0-dev: `lv_obj_add_flag`,
+  `lv_obj_remove_flag`, `lv_obj_has_flag`. Funcionam; as nossas asserções foram
+  validadas na 9.5.0.
+- **HAL misturada.** Compilou; compilar não é executar.
+- **Nunca rodou em placa** — nem este nem o caminho A.
 
 ### 💸 Débito técnico REV-36 — caminho absoluto no empacotador (menor)
 

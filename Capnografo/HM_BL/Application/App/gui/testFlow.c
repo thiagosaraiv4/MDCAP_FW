@@ -690,7 +690,23 @@ void patientSetupInit(void)
     lv_obj_remove_flag(folga, LV_OBJ_FLAG_SCROLLABLE);
 
     lv_obj_add_flag(wd_patientSetupPage, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(wd_patientSetupPage, LV_DIR_VER);
+
+    /* LV_DIR_NONE, e nao LV_DIR_VER: esta pagina NUNCA rolou por dedo.
+     *
+     * Quem a rola e o lv_obj_scroll_to_y() das linhas 282/288/803, para o campo
+     * acompanhar o teclado. O `folga` acima existe so para dar curso a essa
+     * chamada. Nao ha, em lugar nenhum, um gesto de rolagem previsto aqui.
+     *
+     * Com LV_DIR_VER o gesto existia mesmo assim, e cobrava caro: escorregar
+     * TOUCH_SCROLL_LIMIT px durante o toque fazia o lv_indev classificar como
+     * rolagem e ENGOLIR o clique (lv_indev.c:1526). Esta e a unica das 39 telas
+     * que ficava exposta a isso — as outras 38 removem SCROLLABLE.
+     *
+     * O scroll_to_y continua funcionando: ele passa por lv_obj_scroll_by_bounded,
+     * que so limita pelo tamanho do conteudo e NAO consulta o scroll_dir. Quem
+     * consulta e o lv_indev_find_scroll_obj (lv_indev_scroll.c:343) — ou seja,
+     * exatamente o caminho do dedo, e so ele. */
+    lv_obj_set_scroll_dir(wd_patientSetupPage, LV_DIR_NONE);
     /* A rolagem dura o MESMO que o deslize do teclado. Com tempos diferentes o
      * campo e o teclado chegam separados, e o olho segue o que se mexe por
      * ultimo — que e justamente o teclado, nao o campo que se quer ver. */

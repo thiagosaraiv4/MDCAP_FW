@@ -33,9 +33,14 @@ protected:
     virtual void mouseReleaseEvent(QMouseEvent *event) override;
     virtual void mouseMoveEvent(QMouseEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    /** Solta o toque quando a janela perde o foco; ver o corpo. */
+    bool event(QEvent *event) override;
 
 private:
     /** Posicao da janela -&gt; coordenadas do LVGL, corrigindo o offset do layout. */
     QPoint toLvgl(const QPoint &windowPos) const;
+
+    /** Recalcula a ampliacao e, fora da tela cheia, a geometria da janela. */
+    void aplicaEscala(bool telaCheia);
 };
 #endif // MAINWINDOW_H

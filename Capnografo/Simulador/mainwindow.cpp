@@ -22,7 +22,7 @@
  * HM_BL_SCALE sobrescreve, para quem quiser 1x no desenvolvimento ou 3x numa
  * tela 4K.
  */
-static double displayScaleFor(const QWidget * w)
+static double displayScaleFor(const QWidget * w, bool telaCheia)
 {
     QByteArray env = qgetenv("HM_BL_SCALE");
     if(!env.isEmpty()) {
@@ -36,11 +36,18 @@ static double displayScaleFor(const QWidget * w)
     const QScreen * scr = w->screen() ? w->screen() : QGuiApplication::primaryScreen();
     if(!scr) return desejado;
 
-    QSize util = scr->availableSize();
-    /* 80 px de desconto na altura: barra de titulo mais margem do gerenciador
-     * de janelas. Sem isso a janela nasce alta demais e o rodape fica fora. */
-    double cabeH = (double)util.width()          / (double)DISPLAY_HOR;
-    double cabeV = ((double)util.height() - 80.0) / (double)DISPLAY_VER;
+    /* Em tela cheia nao ha barra de titulo NEM barra de tarefas a descontar: a
+     * janela ocupa a tela fisica inteira. Descontar mesmo assim jogava a escala
+     * para baixo sem motivo — num monitor de 1920x1080 dava 2,0 e sobrava faixa
+     * cinza, quando 2,25 preenche a altura exata. */
+    QSize  util     = telaCheia ? scr->geometry().size() : scr->availableSize();
+    double desconto = telaCheia ? 0.0 : 80.0;
+
+    /* 80 px de desconto na altura, fora da tela cheia: barra de titulo mais
+     * margem do gerenciador de janelas. Sem isso a janela nasce alta demais e o
+     * rodape fica fora. */
+    double cabeH = (double)util.width()               / (double)DISPLAY_HOR;
+    double cabeV = ((double)util.height() - desconto) / (double)DISPLAY_VER;
     double cabe  = (cabeH < cabeV) ? cabeH : cabeV;
 
     if(cabe < 1.0) cabe = 1.0;
@@ -56,16 +63,72 @@ MainWindow::MainWindow(QWidget *parent)
     lvgl = new LvglSimulator(DISPLAY_HOR, DISPLAY_VER);
     ui->Frame->addWidget(lvgl);
 
-    double s = displayScaleFor(this);
+    /* NASCE EM TELA CHEIA.
+     *
+     * O aparelho de apresentacao e um painel Advantech de 7" com EXATAMENTE
+     * 800x480 — a mesma resolucao da interface. Nessa tela a janela nao cabe:
+     * a barra de titulo (~31 px) empurra a ultima faixa para fora por baixo, e
+     * e justamente onde ficam "Continuar" e "Iniciar gravacao". Com a origem em
+     * (100,100) que estava aqui antes, ainda saiam 100 px pela direita.
+     *
+     * Em tela cheia num painel 800x480 a escala resolve para 1,0 e os pixels do
+     * LVGL caem um a um sobre os do vidro, sem reamostragem — a mesma condicao
+     * do LTDC no aparelho.
+     *
+     * setWindowState antes do show(): quem mostra a janela e o main(), e
+     * showFullScreen() aqui obrigaria a mostrar duas vezes.
+     *
+     * Ctrl+F continua saindo, para quem tiver teclado. */
+    setWindowState(Qt::WindowFullScreen);
+    aplicaEscala(true);
+}
+
+void MainWindow::aplicaEscala(bool telaCheia)
+{
+    double s = displayScaleFor(this, telaCheia);
     lvgl->setDisplayScale(s);
 
+    if(telaCheia) return;   /* em tela cheia quem manda na geometria e o sistema */
+
+    const int larg = (int)(DISPLAY_HOR * s);
+    const int alt  = (int)(DISPLAY_VER * s);
+
+    /* A origem (100,100) so serve em tela grande. Num painel de 800x480 ela
+     * jogaria a janela para fora; encosta no canto quando nao couber. */
+    const QScreen * scr = screen() ? screen() : QGuiApplication::primaryScreen();
+    QSize util = scr ? scr->availableSize() : QSize(larg, alt);
+    int x = (util.width()  >= larg + 100) ? 100 : 0;
+    int y = (util.height() >= alt  + 100) ? 100 : 0;
+
     QRect size;
-    size.setRect(100, 100, (int)(DISPLAY_HOR * s), (int)(DISPLAY_VER * s));
+    size.setRect(x, y, larg, alt);
     setGeometry(size);
     /* A janela acompanha o widget e nao o contrario: o LvglSimulator tem
      * tamanho fixo depois da escala, e deixar a janela redimensionavel so
      * criaria faixa cinza em volta. */
     adjustSize();
+}
+
+/**
+ * Solta o toque quando a janela deixa de ser a ativa.
+ *
+ * m_left_button_down so voltava a false no mouseReleaseEvent. Se o release se
+ * perde — teclado virtual do Windows subindo, notificacao roubando a ativacao
+ * no meio do toque, o gesto de segurar do Windows virando botao direito — o
+ * LVGL fica lendo PRESSED para sempre e a tela passa a se comportar como se
+ * houvesse um dedo encostado. Nao ha como sair disso sem reiniciar, e numa
+ * apresentacao isso e o fim.
+ *
+ * WindowDeactivate e TouchCancel, e nao Leave: durante um arrasto o Qt agarra o
+ * mouse e o Leave chega em movimento legitimo — cancelaria a panoramica do
+ * grafico de tendencias (calCharts.c), que e um arrasto de verdade.
+ */
+bool MainWindow::event(QEvent *e)
+{
+    if(e->type() == QEvent::WindowDeactivate || e->type() == QEvent::TouchCancel) {
+        lvgl->setLeft_button_down(false, lvgl->m_last_x, lvgl->m_last_y);
+    }
+    return QMainWindow::event(e);
 }
 
 MainWindow::~MainWindow()
@@ -144,8 +207,8 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      * titulo rouba altura justamente onde ela e escassa, num projetor. */
     if(event->key() == Qt::Key_F &&
        (event->modifiers() & Qt::ControlModifier)) {
-        if(isFullScreen()) showNormal();
-        else               showFullScreen();
+        if(isFullScreen()) { showNormal();     aplicaEscala(false); }
+        else               { showFullScreen();  aplicaEscala(true);  }
         return;
     }
 

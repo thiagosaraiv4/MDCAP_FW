@@ -1,10 +1,155 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/09/2026** — dois pacotes prontos, bancada liberada
+> Última atualização: **08/09/2026** — simulador pronto para o painel de toque; dois pacotes entregues, bancada liberada
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖐️ RODADA: o simulador para o painel de apresentação (08/09/2026)
+
+> **Pergunta que abriu a rodada:** a apresentação vai rodar numa Advantech com
+> toque — precisa tratar o clique? precisa de duplo clique?
+>
+> **Resposta medida: não, e não.** Mas a investigação achou outra coisa, e essa
+> era grave.
+
+### O painel muda o problema
+
+Datasheet da Advantech: **7" TFT, 800×480**, pitch **192,6 × 179 µm**. Ou seja,
+**a mesma resolução da interface**. Isso tem duas consequências opostas.
+
+A boa: `displayScaleFor()` resolve para escala **1,0**, e o `mainwindow.ui` tem
+todas as margens e o espaçamento em **0**. Em tela cheia os 800×480 do LVGL caem
+um a um sobre os do vidro — sem reamostragem, sem faixa cinza. É a mesma
+condição do LTDC no aparelho.
+
+A ruim: **a janela não cabia na tela.** O construtor fazia
+`setGeometry(100, 100, 800, 480)`. Num painel de 800×480 isso jogava 100 px para
+fora pela direita, e mesmo em `(0,0)` a barra de título (~31 px) empurrava a
+última faixa para fora por baixo — que é onde ficam "Continuar" e "Iniciar
+gravação". **Sem tela cheia a apresentação não funcionava**, e `Ctrl+F` era a
+única porta para ela, num painel que pode não ter teclado.
+
+### O que foi respondido, e como
+
+| pergunta | resposta | como foi medida |
+|---|---|---|
+| precisa de duplo clique? | **não** | `LV_EVENT_CLICKED` 55×, `LV_EVENT_DOUBLE_CLICKED` **0×** nos 20 arquivos de `gui/` |
+| duplo toque acidental quebra? | **não** | programa Qt à parte: `press=2`. O `QWidget::mouseDoubleClickEvent` padrão repassa para `mousePressEvent`. Controle negativo (sobrescrevendo com corpo vazio): `press=1` |
+| precisa tratar toque? | **não** | `AA_SynthesizeMouseForUnhandledTouchEvents = true` no Qt 6.11.1, medido; e nenhum `setAttribute` em `Simulador/` declara `WA_AcceptTouchEvents` |
+
+> ⚠️ Eu tinha **suspeitado** que o duplo toque perdia o segundo clique. Estava
+> errado, e o controle negativo é o que mostra que o teste enxergaria se eu
+> estivesse certo.
+
+### As três correções
+
+**1. Nasce em tela cheia** — `setWindowState(Qt::WindowFullScreen)` no
+construtor, antes do `show()` do `main()`. E `displayScaleFor()` passou a saber
+se vai para tela cheia: aí usa `screen()->geometry()` sem descontar os 80 px da
+barra de título, porque em tela cheia ela não existe. Num monitor 1920×1080 isso
+sozinho subiu a escala de 2,0 para **2,25**, que preenche a altura exata.
+`Ctrl+F` continua saindo e agora recalcula a escala nos dois sentidos.
+
+**2. O toque não fica mais grudado** — `m_left_button_down` só voltava a `false`
+no `mouseReleaseEvent`. Perdido o release (teclado virtual do Windows subindo,
+notificação roubando a ativação no meio do toque), o `touchpad_read_cb` devolvia
+`PRESSED` para sempre e a tela ficava como se houvesse um dedo encostado — só
+sai reiniciando. `MainWindow::event()` agora solta em `WindowDeactivate` e
+`TouchCancel`. **Não em `Leave`**: durante um arrasto o Qt agarra o mouse e o
+`Leave` chega em movimento legítimo, o que cancelaria a panorâmica do gráfico de
+tendências.
+
+**3. O clique engolido pela rolagem** — passando de `TOUCH_SCROLL_LIMIT` px de
+escorregão, o LVGL classifica o toque como rolagem e **não entrega o clique**:
+manda `SCROLL_THROW_BEGIN` no lugar de `LV_EVENT_CLICKED`
+([lv_indev.c:1526](HM_BL/Application/Library/lvgl/src/indev/lv_indev.c)). Não há
+volta — o clique some ainda que o dedo retorne ao ponto de partida.
+
+O padrão da LVGL é **10 px**, que nestes painéis é 1,79 mm no 7" e 1,36 mm no 5"
+`RK050HR18` do DK2. Duas mudanças:
+
+- `TOUCH_SCROLL_LIMIT 20` em `mdiTheme.h`, aplicado em `main_app()` (`app.cpp`)
+  a **todos** os indev de ponteiro. Ali, e não no arranque de cada plataforma:
+  o simulador e o firmware criam o indev em arquivos diferentes e um dos dois
+  esqueceria.
+- `wd_patientSetupPage` passou de `LV_DIR_VER` para **`LV_DIR_NONE`**. Essa
+  página **nunca rolou por dedo**: quem a rola é o `lv_obj_scroll_to_y()` das
+  linhas 282/288/803, para o campo acompanhar o teclado, e o `folga` de `KB_H`
+  existe só para dar curso a essa chamada. Era a única das 39 telas exposta ao
+  engolimento — as outras 38 removem `SCROLLABLE`.
+
+> A chave que tornou isso possível: **`lv_obj_scroll_to_y()` não consulta o
+> `scroll_dir`.** Ele passa por `lv_obj_scroll_by_bounded`, que só limita pelo
+> tamanho do conteúdo. Quem consulta é o `lv_indev_find_scroll_obj`
+> (`lv_indev_scroll.c:343`) — ou seja, exatamente o caminho do dedo, e só ele.
+
+### A bateria cresceu: 654 → **661**, e 7 delas são inéditas em espécie
+
+**As 654 anteriores nunca atravessaram o `indev`.** Elas clicam com
+`lv_obj_send_event()`, que entrega o evento direto ao widget — o próprio
+comentário do `whoGetsTouchAt()` já dizia isso. O classificador de rolagem, o
+`indev_proc_press` e o `indev_proc_release` eram **código morto para a bateria**.
+
+`runTouchTests()` move o mesmo estado que o `touchpad_read_cb()` lê, com tempo
+real passando entre as leituras (o indev é lido a cada 16 ms, e rajada de
+`lv_timer_handler()` não faz o relógio andar).
+
+```
+ok  toque pelo indev chega ao botao
+ok  escorregar 15 px nao perde o clique (o padrao 10 perderia)
+ok  escorregar 40 px vira rolagem e o clique some     <- controle POSITIVO
+ok  no cadastro, escorregar 40 px ainda clica
+ok  a janela principal foi encontrada
+ok  ganhar o foco NAO solta o toque                   <- controle do handler
+ok  perder o foco solta o toque preso
+```
+
+**Controle negativo executado.** Devolvi os dois valores ao estado anterior
+(`TOUCH_SCROLL_LIMIT 10` e `LV_DIR_VER`), recompilei e rodei:
+
+```
+FALHA escorregar 15 px nao perde o clique (o padrao 10 perderia)
+FALHA no cadastro, escorregar 40 px ainda clica
+== FALHOU: 2 ==
+```
+
+Exatamente as duas esperadas, e só elas — o que também mostra que nenhuma das
+outras 659 depende desses valores. Restaurado: **661 ok, 0 falhas**.
+
+A guarda de regressão do `LV_DIR_NONE` **já existia** e ficou verde: `campo
+coberto faz a tela subir` mede o `lv_obj_scroll_to_y` e ficaria vermelha se a
+mudança tivesse quebrado o teclado.
+
+> ⛔ **NÃO rode a bateria com `-platform offscreen`.** Perdi uma rodada nisso:
+> dá **5 falhas** (amostragem do exame, passo do gráfico, botão − da calibração,
+> data de nascimento) que **não existem** na plataforma normal. Mesmo binário,
+> mesmo commit: `offscreen` → `FALHOU: 5`, normal → `tudo certo`. Antes de
+> atribuir uma falha à sua mudança, confira em qual plataforma você rodou.
+
+### Medido
+
+```
+simulador   661 ok, 0 falhas          (plataforma normal, nao offscreen)
+firmware    0 errors, 7 warnings      os MESMOS 7 de antes, nenhum novo
+            text 488.520   data 684   bss 2.473.144
+```
+
+O `text` subiu **40 bytes** contra os 488.480 do pacote entregue: e o laço que
+varre os indev em `main_app()`. O `bss` não mudou.
+
+### O que NÃO foi verificado
+
+- **Nada disto rodou num painel de 800×480.** A partida em tela cheia foi vista
+  rodando aqui; o encaixe 1:1 vem da aritmética da escala mais as margens zero
+  do `.ui`, não de medição naquela tela.
+- **Nada disto rodou em placa**, como todo o resto.
+- **Os dois pacotes já entregues ao Ricardo são anteriores a esta rodada**:
+  carregam 654 asserções e nenhuma das três correções. Se forem regravados,
+  precisam ser refeitos a partir daqui.
 
 ---
 
@@ -112,7 +257,7 @@ o `DEMO=1` não cabe: `demoExams` empurra para 906K contra 758K disponíveis.
 `LV_MEM_SIZE 192K`, abaixo do nosso pico medido de 219K.
 
 **A LVGL dele é 9.6.0-dev**, a nossa é 9.5.0, com **1103 arquivos diferentes** em
-`src/`. Não subimos: as 654 asserções estão validadas contra a 9.5.0, e trocar
+`src/`. Não subimos: as 661 asserções estão validadas contra a 9.5.0, e trocar
 versão junto com a camada de vídeo mudaria duas variáveis ao mesmo tempo.
 
 ### 4. Armadilhas encontradas nesta rodada
@@ -326,7 +471,7 @@ Existem **dois** pacotes agora, e a diferença importa.
 | | caminho A — produção | caminho B — o do Ricardo |
 |---|---|---|
 | base | o nosso `HM_BL/` | o `lv_port_stm32u5g9j-dk2` dele |
-| LVGL | **9.5.0**, com as 654 asserções validadas | **9.6.0-dev** |
+| LVGL | **9.5.0**, com as 661 asserções validadas | **9.6.0-dev** |
 | HAL | 1.6.3 coerente | 1.5.0 **com drivers 1.6.3 enxertados** |
 | cor | RGB565 | RGB565 (era 888; ver abaixo) |
 | `text/data/bss` | 488.480 / 684 / 2.473.144 | 663.204 / 400 / 1.697.832 |
@@ -708,7 +853,7 @@ cirúrgico decidido antes de abrir cada um:
 
 | camada | validador | força |
 |---|---|---|
-| `HM_BL/Application/` | simulador Qt, **654 asserções** | comportamental, segundos |
+| `HM_BL/Application/` | simulador Qt, **661 asserções** | comportamental, segundos |
 | `HM_BL/Core/` | só o build, 1m20s | **compila**, e nada mais |
 
 `HM_BL/Core/` não tem cobertura comportamental, e nenhum script resolve: é
@@ -889,7 +1034,7 @@ gravação, o que `Abort` deixa no disco) só se alcançam chamando direto.
 ```
 HM_BL/               firmware   (era MDCAP_U5)  build gerenciada do CubeIDE
 HM_BL/Application/   fontes     (era MDCAP_FW/Core/Application)
-Simulador/           654 testes (era MDCAP_FW/QtLvgl)
+Simulador/           661 testes (era MDCAP_FW/QtLvgl)
 MDCAP_FW/            APAGADA em 04/09/2026 — o passo 4, feito
 ```
 
@@ -1106,7 +1251,7 @@ projeto *seja ou pareça* todo novo, sem nenhum `MDCAP` em lugar nenhum.
 ```
 HM_BL/          firmware — o projeto gerenciado do CubeIDE
 Aplicacao/      telas, protocolo, lógica (era MDCAP_FW/Core/Application)
-Simulador/      o Qt com os 654 testes (era MDCAP_FW/QtLvgl)
+Simulador/      o Qt com os 661 testes (era MDCAP_FW/QtLvgl)
 ```
 
 **Por que irmãs, e não a aplicação dentro do HM_BL:** o simulador **não é
@@ -2068,7 +2213,7 @@ Tudo commitado e no `main`. **Nada foi testado em hardware** — não existe pla
 > implementando MPU/cache nele — ver "6-ter. Preparação para o U5G9". O alvo é
 > o STM32U5G9.
 >
-> 🔴 **O que esses números NÃO cobrem.** As 654 verificações e as capturas
+> 🔴 **O que esses números NÃO cobrem.** As 661 verificações e as capturas
 > rodam no **simulador**, que não tem LTDC, DMA2D, SDRAM, cache, MPU nem
 > interrupções. O `check-arm.sh` era `-fsyntax-only` e ficou superado pelo
 > build gerenciado — ver a seção da esteira, 04/09. **O firmware do H7 não

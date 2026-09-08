@@ -1,5 +1,6 @@
 #include "lvglsimulator.h"
 #include <mainwindow.h>
+#include <QApplication>
 
 #include <app.h>
 #include "mag.h"
@@ -1397,6 +1398,180 @@ static void runCivilTimeTests()
     Rtc::failing() = false;
     navCheck("RTC de volta -> appNowEpoch volta a datar",
              appNowEpoch() > 946684800u);
+}
+
+/* ---- REV-38: o caminho do DEDO -------------------------------------------
+ *
+ * POR QUE EXISTE. As 654 asserções anteriores clicam com lv_obj_send_event(),
+ * que entrega o evento DIRETO ao widget e pula o lv_indev inteiro — o proprio
+ * comentario do whoGetsTouchAt() diz isso. Elas provam a navegacao e nao provam
+ * nada sobre toque: o classificador de rolagem, o indev_proc_press e o
+ * indev_proc_release eram codigo morto para a bateria.
+ *
+ * Estas movem o MESMO estado que o touchpad_read_cb() le, com tempo real
+ * passando entre as leituras, entao percorrem o caminho de verdade.
+ *
+ * O que esta em jogo: passando de TOUCH_SCROLL_LIMIT px de escorregao, o LVGL
+ * classifica o toque como rolagem e o clique NAO e entregue (lv_indev.c:1526).
+ * Nao ha volta — o clique some ainda que o dedo retorne ao ponto de partida.
+ */
+extern LvglSimulator * _lvglSimulator;
+
+static int  touchCliques = 0;
+static void contaClique(lv_event_t * e) { (void)e; touchCliques++; }
+
+/**
+ * Roda o LVGL com o relogio ANDANDO.
+ *
+ * O indev e lido a cada 16 ms por um lv_timer, e o tick daqui vem de
+ * QElapsedTimer: rajada de lv_timer_handler() nao faz o tempo passar, entao sem
+ * o sleep o indev seria lido UMA vez e o toque inteiro caberia entre duas
+ * leituras. O caso passaria ou falharia conforme a maquina.
+ */
+static void bombeiaIndev(int ms)
+{
+    QElapsedTimer w;
+    w.start();
+    while(w.elapsed() < ms) { lv_timer_handler(); QThread::msleep(4); }
+    lv_timer_handler();
+}
+
+/**
+ * Um toque no centro de `alvo`, escorregando `desvioY` px antes de soltar.
+ * Devolve quantos LV_EVENT_CLICKED sairam.
+ *
+ * O desvio e sempre menor que a metade da altura do alvo: se o dedo saisse do
+ * botao, o clique se perderia por OUTRO motivo (release fora do objeto) e o
+ * caso mediria a coisa errada.
+ */
+static int toqueComEscorregao(lv_obj_t * alvo, int32_t desvioY)
+{
+    /* Estado do indev zerado antes de cada toque, senao o scroll_sum do toque
+     * anterior contaminaria este. O pulso com o botao SOLTO consome o
+     * reset_query, que so e processado numa leitura. */
+    lv_indev_reset(NULL, NULL);
+    _lvglSimulator->setLeft_button_down(false, 0, 0);
+    bombeiaIndev(25);
+
+    lv_obj_update_layout(alvo);
+    lv_area_t a;
+    lv_obj_get_coords(alvo, &a);
+    const int32_t x = (a.x1 + a.x2) / 2;
+    const int32_t y = (a.y1 + a.y2) / 2;
+
+    touchCliques = 0;
+    _lvglSimulator->setLeft_button_down(true, x, y);
+    bombeiaIndev(40);
+    if(desvioY != 0) {
+        _lvglSimulator->setLeft_button_down(true, x, y + desvioY);
+        bombeiaIndev(40);
+    }
+    _lvglSimulator->setLeft_button_down(false, x, y + desvioY);
+    bombeiaIndev(40);
+    return touchCliques;
+}
+
+static void runTouchTests()
+{
+    /* --- controle POSITIVO: um pai que rola de verdade --------------------
+     *
+     * Sem ele "o clique sobreviveu" nao provaria nada — poderia ser que o teste
+     * nunca conseguisse fazer o LVGL classificar rolagem, e ai os tres casos
+     * passariam verdes com o mecanismo desligado. Este pai consegue. */
+    lv_obj_t * pai = lv_obj_create(lv_screen_active());
+    lv_obj_set_pos(pai, 100, 60);
+    lv_obj_set_size(pai, 300, 220);
+    lv_obj_set_style_pad_all(pai, 0, 0);
+    lv_obj_add_flag(pai, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(pai, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(pai, LV_SCROLLBAR_MODE_OFF);
+
+    /* Conteudo alem do fundo: sem sobra o lv_indev_find_scroll_obj nao acha
+     * candidato e NAO ha rolagem para disputar com o clique. */
+    lv_obj_t * enche = lv_obj_create(pai);
+    lv_obj_set_pos(enche, 0, 0);
+    lv_obj_set_size(enche, 8, 600);
+    lv_obj_remove_flag(enche, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_remove_flag(enche, LV_OBJ_FLAG_SCROLLABLE);
+
+    lv_obj_t * alvo = lv_button_create(pai);
+    lv_obj_set_pos(alvo, 40, 20);
+    lv_obj_set_size(alvo, 200, 160);
+    lv_obj_add_event_cb(alvo, contaClique, LV_EVENT_CLICKED, NULL);
+    bombeiaIndev(30);
+
+    navCheck("toque pelo indev chega ao botao",
+             toqueComEscorregao(alvo, 0) == 1);
+    navCheck("escorregar 15 px nao perde o clique (o padrao 10 perderia)",
+             toqueComEscorregao(alvo, 15) == 1);
+    navCheck("escorregar 40 px vira rolagem e o clique some",
+             toqueComEscorregao(alvo, 40) == 0);
+
+    lv_indev_reset(NULL, NULL);
+    lv_obj_delete(pai);
+
+    /* --- a tela de cadastro -----------------------------------------------
+     *
+     * A unica das 39 que fica sob um pai rolavel: o `folga` de KB_H existe para
+     * o lv_obj_scroll_to_y ter curso quando o teclado sobe. Com LV_DIR_VER, o
+     * dedo tambem podia rolar — e ai o escorregao engolia o clique de
+     * "Continuar" e "Iniciar teste". Com LV_DIR_NONE o dedo nao rola mais e o
+     * scroll_to_y segue funcionando, porque ele passa por
+     * lv_obj_scroll_by_bounded, que nao consulta o scroll_dir.
+     *
+     * A prova de que o teclado ainda arrasta a tela NAO esta aqui: e a asserção
+     * "campo coberto faz a tela subir", que ja existia e ficaria vermelha se
+     * este LV_DIR_NONE tivesse quebrado o scroll_to_y. */
+    examFlowEnterSetup();
+    settleAnims();
+
+    lv_obj_t * botao = lv_button_create(wd_patientSetupPage);
+    lv_obj_set_pos(botao, 40, 40);
+    lv_obj_set_size(botao, 200, 160);
+    lv_obj_add_event_cb(botao, contaClique, LV_EVENT_CLICKED, NULL);
+    bombeiaIndev(30);
+
+    navCheck("no cadastro, escorregar 40 px ainda clica",
+             toqueComEscorregao(botao, 40) == 1);
+
+    lv_indev_reset(NULL, NULL);
+    lv_obj_delete(botao);
+    loadCalHomeScreen();
+    settleAnims();
+
+    /* --- o toque nao pode ficar GRUDADO ----------------------------------
+     *
+     * m_left_button_down so voltava a false no mouseReleaseEvent. Se o release
+     * se perde — o teclado virtual do Windows subindo, uma notificacao roubando
+     * a ativacao no meio do toque — o touchpad_read_cb passa a devolver PRESSED
+     * para sempre e a tela se comporta como se houvesse um dedo encostado. So
+     * sai reiniciando, o que numa apresentacao e o fim.
+     *
+     * Testa o MainWindow::event() de verdade, achando a janela pela lista de
+     * topo: e o unico jeito de o caso morar aqui dentro do LvglSimulator. */
+    {
+        QWidget * janela = NULL;
+        for(QWidget * w : QApplication::topLevelWidgets())
+            if(qobject_cast<MainWindow *>(w)) janela = w;
+        navCheck("a janela principal foi encontrada", janela != NULL);
+
+        if(janela) {
+            /* Controle: um evento QUALQUER nao pode soltar o toque, senao o
+             * caso seguinte passaria verde com um handler que solta sempre. */
+            _lvglSimulator->setLeft_button_down(true, 100, 100);
+            QEvent ativa(QEvent::WindowActivate);
+            QApplication::sendEvent(janela, &ativa);
+            navCheck("ganhar o foco NAO solta o toque",
+                     _lvglSimulator->m_left_button_down);
+
+            QEvent desativa(QEvent::WindowDeactivate);
+            QApplication::sendEvent(janela, &desativa);
+            navCheck("perder o foco solta o toque preso",
+                     !_lvglSimulator->m_left_button_down);
+        }
+        _lvglSimulator->setLeft_button_down(false, 0, 0);
+        lv_indev_reset(NULL, NULL);
+    }
 }
 
 static void runNavTest()
@@ -4975,6 +5150,8 @@ static void runNavTest()
     navCheck("referencia de CO2 fora da faixa e recusada", !calFactorsSetRefCO2(0.1f));
 
     calFactorsRestoreDefaults();
+
+    runTouchTests();
 
     runMagTests();
 

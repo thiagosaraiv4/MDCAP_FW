@@ -482,6 +482,18 @@ void main_app(void)
 
     appInit();
 
+    /* Tolerancia de escorregao do dedo. Ver TOUCH_SCROLL_LIMIT em mdiTheme.h.
+     *
+     * Aqui, e nao no arranque de cada plataforma: o indev ja existe quando
+     * main_app() roda (main.c:305 no firmware, lvglsimulator.cpp:5105 no
+     * simulador) e este e o unico ponto que as DUAS plataformas atravessam.
+     * Varrer a lista dispensa saber quantos indev existem. */
+    for(lv_indev_t * d = lv_indev_get_next(NULL); d; d = lv_indev_get_next(d)) {
+        if(lv_indev_get_type(d) == LV_INDEV_TYPE_POINTER) {
+            lv_indev_set_scroll_limit(d, TOUCH_SCROLL_LIMIT);
+        }
+    }
+
 #ifndef QT_SIM
     HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1);
     __HAL_TIM_MOE_ENABLE(&htim15);

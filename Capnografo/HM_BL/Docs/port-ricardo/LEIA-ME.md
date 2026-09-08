@@ -96,6 +96,18 @@ Conferido no `.map`: `RAM2 0x20000000/0xbb800`, `RAM 0x200bb800/0x234800`,
   Compilou; compilar não é executar.
 - **Nunca rodou em placa.** Nem este nem o caminho A.
 
-O pacote fica em `C:\dev\Capnografo\STM32U5G9J-DK2-ThreadX-HM_BL.zip` (184,7 MB)
+O pacote fica em `C:\dev\Capnografo\STM32U5G9J-DK2-ThreadX-HM_BL.zip` (**95,0 MB**)
 e o projeto montado em `C:\dev\WORKSPACE\STM32U5G9J-DK2-ThreadX` — **os dois fora
 do repositório**, porque carregam a LVGL dele inteira, 180 MB.
+
+> ⚠️ **Extrair em pasta CURTA.** O caminho mais longo dentro deste zip tem 126
+> caracteres, então a pasta de destino pode ter no máximo **133** — o limite de
+> 260 do Windows. Acima disso o descompactador **para no meio e deixa a árvore
+> pela metade**, com um erro fácil de fechar sem ler. `C:\WORKSPACE\` gasta 13.
+>
+> Medido em 08/09/2026: a primeira extração desta auditoria falhou exatamente
+> assim, num arquivo de `lvgl/tests/`.
+
+> ⛔ **Empacotar com `zipfile` do Python, não com `tar -a -c -f saida.zip`.** O
+> `-a` não honra a extensão e produz TAR com nome `.zip` — que o Explorer do
+> Windows recusa. Ver a seção do pacote de entrega no `ESTADO_DO_PROJETO.md`.

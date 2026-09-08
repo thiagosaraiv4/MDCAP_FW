@@ -233,16 +233,39 @@ independente em 05/09/2026.
 Objetivo declarado: o Ricardo extrai, abre, aperta Build e Run, e a tela acende.
 Sem passo manual.
 
-**Como montar** (de `Capnografo/`, com o `tar` do Windows, que é libarchive):
+**Como montar.** Com `zipfile` do Python, e **não** com `tar`:
 
-```
-tar -a -c -f HM_BL.zip \
-    --exclude="HM_BL/Debug" --exclude="HM_BL/build" \
-    --exclude="*.o" --exclude="*.d" --exclude="*.su" HM_BL
+```python
+import os, zipfile
+EXCLUI_DIR = {'Debug', 'build', '.git'}
+EXCLUI_EXT = {'.o', '.d', '.su'}
+with zipfile.ZipFile(destino, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames[:] = [d for d in dirnames if d not in EXCLUI_DIR]
+        for f in filenames:
+            if os.path.splitext(f)[1] in EXCLUI_EXT: continue
+            cheio = os.path.join(dirpath, f)
+            z.write(cheio, os.path.relpath(cheio, raiz_pai).replace(os.sep, '/'))
 ```
 
-Sai com **109,7 MB**. As duas pastas de artefato somavam **975 MB** — `Debug/`
-495 MB e `build/` 480 MB (esta última é do `Makefile`, e é fácil esquecer).
+Sai com **23,4 MB** (108,0 MB crus, compressão 4,6×). As duas pastas de artefato
+somavam **975 MB** — `Debug/` 495 MB e `build/` 480 MB (esta última é do
+`Makefile`, e é fácil esquecer).
+
+> ⛔ **NÃO use `tar -a -c -f saida.zip ...`.** Foi o que eu fiz em 06/09, e o `-a`
+> **não honrou a extensão**: os dois pacotes saíram **TAR com nome `.zip`**.
+> Magic `0x484d5f42` e `0x53544d33` em vez de `PK`. O Explorer do Windows recusa,
+> e o destinatário recebe um link que não abre. Descoberto pela auditoria de
+> liberação de 08/09.
+>
+> Custou também o tamanho: o tar não comprimia nada. 109,7 → **23,4 MB** e
+> 184,7 → **95,0 MB** ao virar ZIP de verdade.
+>
+> 🔴 **E a lição de método é a pior parte.** Eu tinha "verificado" o pacote
+> extraindo com `tar -xf` — **a mesma ferramenta que o criou**. Tar lê tar. Isso
+> nunca provou que o descompactador do destinatário abriria. **Verificar com a
+> ferramenta que produziu não é verificar**: o teste tem de usar a ferramenta do
+> CONSUMIDOR. Ver [[verificar-com-a-ferramenta-que-produziu]].
 
 > **Os `demos/` (30 MB) e `examples/` (11 MB) do LVGL FICAM**, embora estejam
 > excluídos do build e nunca compilem. Não é desleixo: o LVGL é SOUP no sentido
@@ -364,6 +387,52 @@ e `log_file` apontando para `D:\STM32U5G9J-DK2\...`. Os dois removidos.
   validadas na 9.5.0.
 - **HAL misturada.** Compilou; compilar não é executar.
 - **Nunca rodou em placa** — nem este nem o caminho A.
+
+### ✅ AUDITORIA DE LIBERAÇÃO DOS DOIS PACOTES (08/09/2026)
+
+Feita antes de mandar os links ao Ricardo. Os pacotes foram extraídos em sandbox
+descartável e **compilados de lá** — não do original.
+
+| | **A — `HM_BL-entrega.zip`** | **B — `STM32U5G9J-DK2-ThreadX-HM_BL.zip`** |
+|---|---|---|
+| tamanho | **23,4 MB** (108,0 crus, 4,6×) | **95,0 MB** (179,7 crus, 1,9×) |
+| magic PKZIP · CRC | ✅ · ✅ todos | ✅ · ✅ todos |
+| pasta raiz | `HM_BL/` única, 0 soltos | `STM32U5G9J-DK2-ThreadX/` única, 0 soltos |
+| arquivos | 2.307 | 5.765 |
+| `.git/` · `Debug/` · `build/` · `.o/.d/.su` | 0 · 0 · 0 · 0 | 0 · 0 · 0 · 0 |
+| lixo de SO | 0 | 0 |
+| build em sandbox | **0 errors, 7 warnings** | **0 errors, 146 warnings** |
+| `text/data/bss` | 488.480 / 684 / 2.473.144 | 663.204 / 400 / 1.697.832 |
+
+O pacote B **produziu `.hex` e `.bin`** no build da sandbox — os conversores que
+foram ligados no `.cproject` dele funcionam.
+
+#### ⚠️ Orçamento de caminho: o pacote B quebra a extração em pasta funda
+
+Descoberto porque a primeira extração **falhou no meio**, num arquivo da LVGL —
+o limite de 260 caracteres do Windows.
+
+| | caminho mais longo dentro do zip | a pasta de destino pode ter até |
+|---|---|---|
+| A | 104 chars | **155 chars** |
+| B | 126 chars | **133 chars** |
+
+`C:\WORKSPACE\` gasta 13 e sobra folga. Mas num caminho fundo o descompactador
+**para no meio e deixa a árvore pela metade**, com erro fácil de fechar sem ler.
+Entra no recado do WhatsApp.
+
+#### Falsos positivos, para não serem reinvestigados
+
+- Os "caminhos absolutos" no `Makefile` do pacote A são a **lista de busca do
+  toolchain** (`C:/ST D:/ST E:/ST` mais `%LOCALAPPDATA%` e `%USERPROFILE%`),
+  genérica por projeto. Nenhum arquivo aponta para a máquina de origem.
+- Os **121 `.bin`/`.hex`** do pacote B são ativos de teste da LVGL dele
+  (`cogwheel.A8.bin` e afins), em `lvgl/tests/`, que o `.cproject` já exclui do
+  build. Zero vieram do nosso build.
+- O `.cproject` do pacote B referencia a biblioteca do NemaGFX por
+  `${workspace_loc:/${ProjName}/...}` — **variável**, não caminho cravado. O
+  caminho absoluto que aparece no log de build é o Eclipse resolvendo em tempo
+  de compilação, e resolve certo na máquina de quem abrir.
 
 ### 💸 Débito técnico REV-36 — caminho absoluto no empacotador (menor)
 
@@ -546,7 +615,7 @@ de reload já está armada hoje, e o `RRIF` fica pendente sem ninguém limpar.
   `STM32_Programmer_CLI -c port=SWD -ob displ`. Se `SRAM3_ECC` estiver ativo,
   **pare e não grave** — 65.536 bytes dos dois framebuffers estão no buraco.
 - 📦 **O pacote de entrega está montado e testado**, em
-  `C:\dev\Capnografo\HM_BL-entrega.zip` (109,7 MB, fora do repositório).
+  `C:\dev\Capnografo\HM_BL-entrega.zip` (23,4 MB, fora do repositório).
   Extraído e compilado em workspace novo: 0 errors, binário byte a byte igual ao
   da árvore. Ver a seção do pacote, acima, para como remontar.
 - **A troca do BSP pelo driver de LTDC é o próximo passo, e ele é de BANCADA.**

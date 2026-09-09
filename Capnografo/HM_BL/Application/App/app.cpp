@@ -254,6 +254,24 @@ void appInit()
     lv_style_set_bg_color(&StatusStyle, COL_BG_SURFACE);
     lv_style_set_radius(&StatusStyle, 0);
 
+    /* AS TRES CORES CRUAS ABAIXO NAO SAO PROBLEMA DE TEMA, ao contrario do que
+     * parece — e eu afirmei o contrario antes de conferir.
+     *
+     * Elas sao herdadas do capnografo e estao FORA da paleta, mas nenhuma
+     * chega a pintar pixel: estilo local vence add_style, e as telas que ainda
+     * carregam estes estilos sobrepoem tudo.
+     *
+     *   TitleStyle  e buttonStyle  -> so a tela geral usa, e o applyMdiTheme()
+     *                                 dela sobrepoe (general.c:96 explica).
+     *   mainPageStyle              -> tambem no splash, que sobrepoe o fundo
+     *                                 com COL_BG_APP (splash.c:200).
+     *   statePageStyle             -> NUNCA e aplicado a coisa nenhuma.
+     *
+     * Entao converte-las para token seria trocar valor que ninguem le. Ficam
+     * como estao, e somem quando a tela geral for refeita no padrao das demais.
+     *
+     * O StatusStyle acima e o oposto: usa COL_BG_SURFACE e PINTA de verdade, a
+     * barra de status. Por isso ele acompanha o tema e estas tres nao. */
     lv_style_init(&TitleStyle);
     lv_style_set_text_color(&TitleStyle, lv_color_hex(0x03A7DE));
 

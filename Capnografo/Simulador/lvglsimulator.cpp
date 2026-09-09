@@ -1400,6 +1400,84 @@ static void runCivilTimeTests()
              appNowEpoch() > 946684800u);
 }
 
+/* ---- REV-39: a tabela de temas -------------------------------------------
+ *
+ * POR QUE ESTES CASOS EXISTEM. Os doze tokens de cor deixaram de ser macros
+ * constantes e passaram a resolver numa tabela indexada por papel. O modo de
+ * falhar dessa mudanca e SILENCIOSO: se a ordem do enum themeColorId_t e a da
+ * tabela em mdiTheme.c sairem de sincronia, as cores trocam de lugar e nao ha
+ * erro de compilacao possivel — sao todos lv_color_t. A tela sai errada e o
+ * build sai verde.
+ *
+ * Por isso os doze valores sao conferidos UM A UM contra os literais que
+ * estavam nos macros antes da mudanca. E o unico jeito de um deslocamento de
+ * uma casa aparecer.
+ */
+static bool corEh(lv_color_t c, uint32_t hex)
+{
+    return c.red   == (uint8_t)((hex >> 16) & 0xFF)
+        && c.green == (uint8_t)((hex >>  8) & 0xFF)
+        && c.blue  == (uint8_t)( hex        & 0xFF);
+}
+
+static void runThemeTests()
+{
+    /* Os doze literais historicos, na ordem do enum. Copiados do mdiTheme.h
+     * como ele estava ate 09/09/2026. NAO os leia da tabela: um teste que le a
+     * mesma fonte que verifica nao verifica nada. */
+    static const struct { themeColorId_t id; const char * nome; uint32_t hex; } lock[] = {
+        { T_BG_APP,     "COL_BG_APP",     0x080c10 },
+        { T_BG_SURFACE, "COL_BG_SURFACE", 0x101418 },
+        { T_BG_PANEL,   "COL_BG_PANEL",   0x182028 },
+        { T_BORDER,     "COL_BORDER",     0x283438 },
+        { T_TEXT,       "COL_TEXT",       0xf0f4f8 },
+        { T_TEXT_SEC,   "COL_TEXT_SEC",   0xa0b4b8 },
+        { T_TEXT_TER,   "COL_TEXT_TER",   0x789098 },
+        { T_ACCENT,     "COL_ACCENT",     0x18a898 },
+        { T_ACCENT_2,   "COL_ACCENT_2",   0x387ca8 },
+        { T_ALARM,      "COL_ALARM",      0xd02c28 },
+        { T_WARN,       "COL_WARN",       0xd09810 },
+        { T_OK,         "COL_OK",         0x289c58 },
+    };
+
+    navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
+
+    for(unsigned i = 0; i < sizeof(lock)/sizeof(lock[0]); i++) {
+        QByteArray what = QString("%1 nao mudou de valor").arg(lock[i].nome).toLatin1();
+        navCheck(what.constData(), corEh(themeCol(lock[i].id), lock[i].hex));
+    }
+
+    /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.
+     *
+     * O painel tem 5 bits de R, 6 de G e 5 de B. Cor com bit baixo diferente de
+     * zero e truncada, e o que aparece nao e o que foi escolhido. Este caso e
+     * a rede que segura o proximo tema: quem somar doze valores fora da grade
+     * descobre aqui, e nao na bancada. */
+    bool naGrade = true;
+    for(int t = 0; t < THEME_COUNT; t++) {
+        themeSet((themeId_t)t);
+        for(int i = 0; i < T_COUNT; i++) {
+            lv_color_t c = themeCol((themeColorId_t)i);
+            if((c.red & 0x07) || (c.green & 0x03) || (c.blue & 0x07)) naGrade = false;
+        }
+    }
+    themeSet(THEME_ARDOSIA);
+    navCheck("toda cor de todo tema cai na grade do RGB565", naGrade);
+
+    /* Papel invalido devolve cor LEGIVEL, e nao preto: um token novo esquecido
+     * na tabela viraria widget invisivel, que e o defeito mais caro de achar. */
+    navCheck("papel de cor invalido devolve o texto principal",
+             corEh(themeCol((themeColorId_t)T_COUNT), 0xf0f4f8));
+
+    /* Trocar para um tema que nao existe nao pode mexer no ativo. */
+    navCheck("tema inexistente e recusado", !themeSet((themeId_t)THEME_COUNT));
+    navCheck("e recusar NAO troca o tema ativo", themeActive() == THEME_ARDOSIA);
+    navCheck("tema valido e aceito", themeSet(THEME_ARDOSIA));
+    navCheck("todo tema tem nome", themeName(THEME_ARDOSIA)[0] != ' ');
+    navCheck("tema inexistente nao tem nome de verdade",
+             themeName((themeId_t)THEME_COUNT)[0] == '?');
+}
+
 /* ---- REV-38: o caminho do DEDO -------------------------------------------
  *
  * POR QUE EXISTE. As 654 asserções anteriores clicam com lv_obj_send_event(),
@@ -5150,6 +5228,8 @@ static void runNavTest()
     navCheck("referencia de CO2 fora da faixa e recusada", !calFactorsSetRefCO2(0.1f));
 
     calFactorsRestoreDefaults();
+
+    runThemeTests();
 
     runTouchTests();
 

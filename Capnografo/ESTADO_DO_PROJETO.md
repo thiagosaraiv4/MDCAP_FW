@@ -1,10 +1,154 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/09/2026** — simulador pronto para o painel de toque; dois pacotes entregues, bancada liberada
+> Última atualização: **09/09/2026** — mecanismo de temas pronto; simulador pronto para o painel de toque; dois pacotes entregues
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🎨 MECANISMO DE TEMAS: as cores saíram dos macros e foram para uma tabela (09/09/2026)
+
+> **Só o mecanismo.** Há **um** tema, e ele é exatamente a paleta de sempre.
+> Somar um tema agora é preencher **doze valores** em `mdiTheme.c` — nada mais.
+
+### O problema que isto resolve
+
+Os doze tokens eram macros que expandiam para `lv_color_hex(0x...)` direto. As
+telas usam cor em **487 lugares**, espalhados por 20 arquivos. Somar um tema
+significava caçar as 487.
+
+Agora o macro guarda o **nome** e resolve na tabela:
+
+```c
+#define COL_ACCENT   themeCol(T_ACCENT)      /* era lv_color_hex(0x18a898) */
+```
+
+**Nenhuma das 487 linhas foi tocada.**
+
+### Por que virar chamada de função é seguro aqui
+
+Duas medidas, as duas conferidas antes de escrever:
+
+1. **Todos os 487 usos são argumento de função**, avaliados em execução. Nenhum
+   está em inicializador estático de escopo de arquivo — o único agregado, o
+   `segColor[3]` do `calorimeter.c:1132`, é **local**, e agregado local aceita
+   expressão não-constante desde o C99.
+2. **As telas são construídas UMA vez.** O `load*Screen()` só chama
+   `guiShowPage()` sobre uma página que já existe. Então as 487 chamadas
+   acontecem uma vez na vida do aparelho, e **nenhuma em laço de desenho**.
+
+### O que o `themeSet()` NÃO faz
+
+**Não repinta.** A cor de cada widget foi resolvida no arranque; trocar o tema
+vale a partir da próxima construção — ou seja, do próximo arranque.
+
+Repintar ao vivo exigiria reconstruir as telas, e são **353 ponteiros de widget**
+guardados em `static`/global (268 + 85) espalhados por 20 módulos, mais 17 casos
+de `*_INIT` na máquina de estados do splash. Qualquer um não reatribuído vira
+ponteiro solto — e ponteiro solto no LVGL é HardFault, não tela feia. Custo
+estimado: outra semana. Adiado por decisão.
+
+### ⚠️ O modo de falhar é SILENCIOSO, e é por isso que há 20 asserções
+
+Se a ordem do `themeColorId_t` e a da tabela em `mdiTheme.c` saírem de
+sincronia, **as cores trocam de lugar sem erro de compilação** — são todas
+`lv_color_t`. A tela sai errada e o build sai verde.
+
+Por isso os doze valores são conferidos **um a um** contra os literais que
+estavam nos macros, escritos à mão no teste. Um teste que lesse a mesma tabela
+que verifica não verificaria nada.
+
+E entrou de graça o invariante que vale para **todo tema futuro**:
+
+```
+ok  toda cor de todo tema cai na grade do RGB565
+```
+
+Quem somar doze valores fora da grade (R e B múltiplos de 8, G múltiplo de 4)
+descobre na bateria, não na bancada.
+
+### 🔴 Correção: as três cores cruas do `app.cpp` NÃO eram problema de tema
+
+Eu tinha afirmado que `TitleStyle`, `buttonStyle` e `statePageStyle` ficariam
+escuras num tema claro e precisariam virar token. **Errado, e conferi depois de
+afirmar.** Nenhuma delas pinta pixel:
+
+- `TitleStyle` e `buttonStyle` — só a tela geral usa, e o `applyMdiTheme()` dela
+  sobrepõe tudo com estilo local, que vence `add_style` ([general.c:96](HM_BL/Application/App/gui/general.c));
+- `mainPageStyle` também está no splash, que sobrepõe o fundo com `COL_BG_APP`
+  ([splash.c:200](HM_BL/Application/App/gui/splash.c));
+- `statePageStyle` **nunca é aplicado a coisa nenhuma**.
+
+Convertê-las seria trocar valor que ninguém lê. Ficam como estão, documentadas
+no ponto onde alguém iria mexer. O `StatusStyle`, ao lado delas, é o oposto: usa
+`COL_BG_SURFACE` e pinta de verdade a barra de status — esse acompanha o tema.
+
+### Como foi provado que nenhum pixel mudou
+
+**A prova determinística são as 12 asserções**, que comparam `themeCol()` com os
+literais históricos e pegam qualquer deslocamento de uma casa.
+
+A corroboração foi capturar as 35 telas antes e depois e comparar o histograma
+de cor. Aqui houve uma armadilha que quase me enganou:
+
+> ⚠️ **A captura não é determinística.** Comparar o *conjunto* de cores
+> dominantes acusou 4 telas diferentes entre antes e depois — e o controle,
+> duas capturas do **mesmo binário**, acusou **5**. O método não discriminava.
+> Relógio, lista de exames e o segundo do seletor mudam a cada rodada.
+
+Trocando para contagem total de pixels por cor, sobre as 35 telas:
+
+```
+antes  x depois   (mudanca + ruido) : 10.624 px
+depois x depois2  (so ruido)        :  8.388 px
+                          escala:      13.440.000 px  (35 x 800 x 480)
+```
+
+Mesma ordem de grandeza — 0,08% contra 0,06% que muda sozinho. E nenhuma cor
+varia muito no sinal e pouco no ruído, que é a assinatura que um papel trocado
+de lugar deixaria (milhares de pixels numa cor, zero no controle).
+
+### Medido
+
+```
+simulador   681 ok, 0 falhas        (eram 661; +20 do tema)
+firmware    0 errors, 7 warnings    os MESMOS 7, nenhum novo
+            text 487.368   data 684   bss 2.473.144
+```
+
+O `text` **CAIU 1.152 bytes** (eram 488.520). Não era o esperado, e a explicação
+é simples: 487 construções de `lv_color_hex` embutidas viraram 487 chamadas a
+uma função que lê uma tabela de 36 bytes. Cada ponto de chamada ficou menor do
+que a construção inline que havia ali. O `bss` não mudou.
+
+### Onde ficou
+
+| | |
+|---|---|
+| `App/gui/mdiTheme.h` | os doze papéis, os temas, e os macros que resolvem na tabela |
+| `App/gui/mdiTheme.c` | **novo** — a tabela e o acessor |
+| `App/app.cpp` | comentário registrando por que as três cores cruas ficam |
+| `Simulador/lvglsimulator.cpp` | `runThemeTests()`, 20 asserções |
+
+`mdiTheme.c` entrou **sozinho** nos dois builds: o `.pro` faz glob de
+`App/gui/*.c` (linha 73) e o `.cproject` inclui `Application` inteiro com lista
+de exclusão. Se não entrasse, o link falharia alto em `themeCol` — não em
+silêncio.
+
+### O que falta para ter os dois temas
+
+1. Preencher doze valores por tema em `mdiTheme.c` (1c claro e 1d contraste).
+2. Um campo no `settingsStore`. **Atenção:** [settingsStore.c:45](HM_BL/Application/App/settingsStore.c)
+   trava o registro em 24 bytes por assert de compilação, e o `load` recusa
+   quando `r.size != sizeof(r)`. Somar o tema **invalida o que estiver gravado**
+   — o aparelho volta ao padrão de fábrica de brilho, volume e idioma. Não há
+   aparelho em campo, então dá para aceitar; mas é decisão, não acidente.
+3. Um seletor na tela de ajustes, e o aviso de que vale no próximo arranque.
+4. Rodar `HM_BL_SHOTS` uma vez por tema: 35 PNGs cada, 105 para revisar de uma
+   vez. A revisão de contraste do tema claro começa pelo `#289c58` (o verde de
+   "OK") sobre `#d8dce0`.
 
 ---
 

@@ -16,3 +16,14 @@ firmware_backup/
 *.pro.user
 .qmake.stash
 Capnografo/HM_BL/Docs/__pycache__/
+
+# Capturas de tela e renders de proposta de design.
+#
+# Regeneraveis: as telas saem de HM_BL_SHOTS num minuto, e os renders das
+# propostas saem do zip do Claude Design. Ficam fora porque sao alguns MB de
+# PNG que envelhecem a cada mudanca de interface -- o mesmo motivo pelo qual os
+# pacotes .zip ja estao ignorados acima.
+telas-M1/
+telas-depois/
+telas-depois2/
+design-william/

@@ -16,18 +16,99 @@
 #ifndef APPLICATION_APP_GUI_MDITHEME_H_
 #define APPLICATION_APP_GUI_MDITHEME_H_
 
-#define COL_BG_APP        lv_color_hex(0x080c10)
-#define COL_BG_SURFACE    lv_color_hex(0x101418)
-#define COL_BG_PANEL      lv_color_hex(0x182028)
-#define COL_BORDER        lv_color_hex(0x283438)
-#define COL_TEXT          lv_color_hex(0xf0f4f8)
-#define COL_TEXT_SEC      lv_color_hex(0xa0b4b8)
-#define COL_TEXT_TER      lv_color_hex(0x789098)
-#define COL_ACCENT        lv_color_hex(0x18a898)
-#define COL_ACCENT_2      lv_color_hex(0x387ca8)
-#define COL_ALARM         lv_color_hex(0xd02c28)
-#define COL_WARN          lv_color_hex(0xd09810)
-#define COL_OK            lv_color_hex(0x289c58)
+#include <lvgl.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * OS DOZE PAPEIS DE COR. Cada tema da um valor a cada um destes.
+ *
+ * A ordem e a do bloco de tokens que estava aqui antes, e a mesma da tabela em
+ * mdiTheme.c. Mexer na ordem sem mexer na tabela troca as cores de lugar em
+ * silencio, entao o teste de arranque confere os doze valores um a um.
+ */
+typedef enum {
+    T_BG_APP = 0,
+    T_BG_SURFACE,
+    T_BG_PANEL,
+    T_BORDER,
+    T_TEXT,
+    T_TEXT_SEC,
+    T_TEXT_TER,
+    T_ACCENT,
+    T_ACCENT_2,
+    T_ALARM,
+    T_WARN,
+    T_OK,
+    T_COUNT
+} themeColorId_t;
+
+/**
+ * Os temas disponiveis.
+ *
+ * Hoje ha um so, e ele e EXATAMENTE a paleta que o aparelho sempre teve. Somar
+ * um tema e preencher doze valores em mdiTheme.c e nada mais: as 487 chamadas
+ * de cor espalhadas pelas telas nao mudam, porque os macros COL_* guardaram o
+ * nome e passaram a resolver na tabela.
+ */
+typedef enum {
+    THEME_ARDOSIA = 0,   /**< ardosia fria — o de sempre */
+    THEME_COUNT
+} themeId_t;
+
+/** A cor deste papel no tema ativo. */
+lv_color_t   themeCol(themeColorId_t id);
+
+/** Qual tema esta ativo. */
+themeId_t    themeActive(void);
+
+/**
+ * Troca o tema ativo.
+ *
+ * NAO REPINTA NADA. As telas sao construidas UMA vez (o load*Screen() apenas
+ * chama guiShowPage), entao a cor de cada widget foi resolvida no arranque e o
+ * que estiver na tela continua como esta. O tema novo vale a partir da proxima
+ * construcao — ou seja, do proximo arranque.
+ *
+ * Repintar ao vivo exigiria reconstruir as telas, e sao 353 ponteiros de widget
+ * guardados em static/global espalhados por 20 modulos: qualquer um nao
+ * reatribuido vira ponteiro solto, e ponteiro solto no LVGL e HardFault, nao
+ * tela feia. Ver a secao de temas no ESTADO_DO_PROJETO.md.
+ *
+ * @return false se o id nao existe; nesse caso o tema ativo NAO muda.
+ */
+bool         themeSet(themeId_t t);
+
+/** Nome tecnico do tema, para registro. Nunca NULL. */
+const char * themeName(themeId_t t);
+
+/*
+ * OS DOZE TOKENS. Continuam com o mesmo nome de antes, de proposito: as 487
+ * chamadas espalhadas pelas telas nao souberam da mudanca.
+ *
+ * Viraram chamada de funcao, e nao constante. Isso e seguro aqui porque todos
+ * os 487 usos sao ARGUMENTO de funcao, avaliados em tempo de execucao. Conferi
+ * que nenhum esta em inicializador estatico de escopo de arquivo — o unico
+ * agregado, o segColor[3] do calorimeter.c, e local, e agregado local aceita
+ * expressao nao-constante desde o C99.
+ *
+ * Custo: as telas sao construidas uma vez, no arranque, entao sao 487 chamadas
+ * UMA vez na vida do aparelho. Nada disso roda em laco de desenho.
+ */
+#define COL_BG_APP        themeCol(T_BG_APP)
+#define COL_BG_SURFACE    themeCol(T_BG_SURFACE)
+#define COL_BG_PANEL      themeCol(T_BG_PANEL)
+#define COL_BORDER        themeCol(T_BORDER)
+#define COL_TEXT          themeCol(T_TEXT)
+#define COL_TEXT_SEC      themeCol(T_TEXT_SEC)
+#define COL_TEXT_TER      themeCol(T_TEXT_TER)
+#define COL_ACCENT        themeCol(T_ACCENT)
+#define COL_ACCENT_2      themeCol(T_ACCENT_2)
+#define COL_ALARM         themeCol(T_ALARM)
+#define COL_WARN          themeCol(T_WARN)
+#define COL_OK            themeCol(T_OK)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40
@@ -55,5 +136,9 @@
  *  arranque de cada plataforma: o simulador e o firmware criam o indev em
  *  arquivos diferentes, e um dos dois esqueceria. */
 #define TOUCH_SCROLL_LIMIT  20
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* APPLICATION_APP_GUI_MDITHEME_H_ */

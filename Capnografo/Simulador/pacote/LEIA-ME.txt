@@ -1,0 +1,162 @@
+﻿METABOLIX M1 — SIMULADOR DE INTERFACE
+Calorímetro indireto de beira de leito
+Versão 1.0.3 — 10/09/2026
+
+===========================================================================
+O QUE É ISTO
+===========================================================================
+
+É a interface do aparelho rodando no PC, com as MESMAS telas e o MESMO
+código que vão para o equipamento. Serve para ver e criticar o desenho e o
+fluxo das telas.
+
+NÃO é o aparelho. Não há sensores: os números são gerados por software para
+que as telas tenham o que mostrar. Nenhum valor aqui tem significado
+clínico.
+
+===========================================================================
+COMO RODAR
+===========================================================================
+
+1. Extraia a pasta INTEIRA para qualquer lugar (por exemplo a Área de
+   Trabalho). Não adianta copiar só o .exe: ele precisa das DLLs ao lado.
+
+2. Dois cliques em MetabolixM1.exe
+
+Não precisa instalar nada. Não precisa do Qt.
+
+Abre em TELA CHEIA. Num painel de 800x480 cada pixel da interface cai sobre
+um pixel da tela, como no aparelho.
+
+  Ctrl+F ........... sai da tela cheia (e volta)
+  Alt+F4 ........... fecha
+
+Funciona com mouse e com tela de toque. No toque, UM toque basta.
+
+--- Se o Windows bloquear -------------------------------------------------
+
+O programa não tem assinatura digital, então o Windows pode reclamar.
+
+  "O Windows protegeu o computador" (SmartScreen)
+      Clique em "Mais informações" e depois em "Executar assim mesmo".
+
+  "Uma política de Controle de Aplicativos bloqueou este arquivo"
+      É o Smart App Control, que só vem ligado em instalações recentes do
+      Windows 11. Ele não aceita exceção por arquivo. Nesse caso vale mais
+      pedir capturas de tela do que desligá-lo: desligar é IRREVERSÍVEL
+      sem reinstalar o Windows.
+
+===========================================================================
+NAVEGAÇÃO
+===========================================================================
+
+Nem todas as telas têm caminho de toque até elas, então o simulador tem
+atalhos de teclado:
+
+  F1 a F12 ........ abrem as telas 1 a 12
+  PageDown ........ avança uma tela (passa por todas as 31)
+  PageUp .......... volta uma tela
+
+   1  Tela inicial                     17  Confirmação de apagar exame
+   2  Monitoração (ventilador)         18  Gráfico ampliado: FiO2
+   3  Monitoração (espontâneo)         19  Gráfico ampliado: energia
+   4  Paciente e modo                  20  Fatores de calibração
+   5  Calibração (pré-exame)           21  Licenças
+   6  Exames salvos                    22  Resultado do exame
+   7  Configurações                    23  Buscar paciente
+   8  Geral: data, hora, idioma, tema  24  Tela inicial com aviso
+   9  Gráfico ampliado: VO2/VCO2       25  Tela inicial, aparelho não pronto
+  10  Gráfico ampliado: RQ/EE          26  Marcador no gráfico
+  11  Monitoração com alarme ativo     27  Nota do marcador
+  12  Serviço e diagnóstico            28  Cadastro com teclado aberto
+  13  Limites de alarme                29  Marcador no gráfico de energia
+  14  Painel de informações            30  Gráfico arrastado para o passado
+  15  Cadastro incompleto (aviso)      31  Trecho inválido no gráfico
+  16  Abertura
+
+O nome da tela não aparece na tela; use a lista acima.
+
+A tela 8 tem o idioma (português, inglês e espanhol, na hora, sem
+reiniciar) e o tema da tela (ver LIMITAÇÕES antes de trocar o tema).
+
+===========================================================================
+PERCURSO COMPLETO — vale fazer nesta ordem
+===========================================================================
+
+1. F4 ................. Paciente e modo
+                        Toque num campo: o teclado sobe.
+                        Preencha nome, nascimento (dd/mm/aaaa), peso,
+                        altura e sexo. Escolha o modo.
+                        Continuar.
+
+                        Deixando campos em branco, o aparelho avisa o que
+                        se perde e deixa seguir no segundo toque. Isso é
+                        proposital: peso desconhecido é comum à beira do
+                        leito.
+
+2. Calibração ......... Roda sozinha. "Iniciar teste" só libera com os três
+                        sensores aprovados.
+
+3. Monitoração ........ Iniciar gravação.
+                        Toque nos gráficos para vê-los ampliados; arraste
+                        para o lado para passar por eles.
+                        "Marcador de evento" marca a próxima amostra.
+                        "Info" mostra paciente, predito e qualidade da
+                        medida.
+
+4. Finalizar teste .... Cai na lista de exames.
+
+5. Apagar exame ....... Selecione e toque em Apagar. Pede confirmação e
+                        nomeia o exame.
+
+6. Exportar CSV ....... O arquivo sai em
+                        %LOCALAPPDATA%\MetabolixM1\hmbl-exames\export\
+                        Abre no Excel em português: separador ponto e
+                        vírgula, vírgula decimal.
+
+===========================================================================
+O QUE OLHAR COM ATENÇÃO
+===========================================================================
+
+- Os números grandes são legíveis à distância de um leito?
+- Falta algum parâmetro que você esperaria ver na monitoração?
+- A ordem das telas corresponde à ordem em que o exame acontece?
+- As mensagens dizem o que fazer, ou só que algo deu errado?
+- Os alvos de toque comportam dedo com luva?
+
+===========================================================================
+LIMITAÇÕES CONHECIDAS
+===========================================================================
+
+- TEMA: fique no "Ardósia", que é o padrão. O tema escolhido na tela 8 vale
+  a partir da próxima abertura, e o "Claro" ainda tem um defeito conhecido:
+  depois de reabrir, botões da tela de configurações podem ficar ilegíveis.
+  Se isso acontecer, volte ao "Ardósia" na tela 8 e reabra.
+- Sem sensores: os valores são simulados.
+- Estado estacionário só aparece após 5 minutos de exame, que é o critério
+  da calorimetria indireta. Em exame curto ele fica em "não" — está certo.
+- Os limiares de alarme sugeridos NÃO são valores clínicos validados.
+  Aguardam definição da equipe clínica.
+- O inglês e o espanhol NÃO foram revisados por falante nativo nem por
+  profissional da área. O português é o idioma de referência.
+- Os fatores da tela 20 são valores de partida, NÃO uma calibração. A tela
+  diz "nunca calibrado" até que um procedimento real aconteça.
+- Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
+  dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.3
+===========================================================================
+
+- UM TOQUE BASTA na tela de toque. Antes cada botão precisava de dois
+  toques: o primeiro se perdia. Com mouse sempre funcionou, por isso passou.
+  Conferido com toque de verdade do Windows: antes 0 de 6 toques clicavam,
+  agora 6 de 6, inclusive toque bem rápido.
+- Abre em tela cheia, do tamanho do painel de apresentação (800x480).
+  Ctrl+F alterna.
+- Se o Windows roubar o foco no meio de um toque (teclado virtual,
+  notificação), o dedo não fica mais "preso" na tela.
+- Tema da tela na tela 8 (Ardósia, Claro, Alto contraste) — ver LIMITAÇÕES.
+- Telas 21 a 31 novas desde a 1.0.2: licenças, resultado do exame, busca de
+  paciente, avisos na tela inicial, marcadores e notas nos gráficos, gráfico
+  arrastado para o passado e trecho inválido.

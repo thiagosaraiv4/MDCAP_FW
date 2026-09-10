@@ -80,6 +80,32 @@ um par aperta/solta normal, e a soltura liberava o clique — o "tocar 2x".
 > apontando para um diretório vazio"). **E o Advantech começa com o arquivo
 > vazio**: é o estado em que a tela de busca tem o clicável coberto.
 
+### O pacote para o Ricardo: `C:\dev\MetabolixM1_simulador_v1.0.3.zip`
+
+15,9 MB (38 MB extraído), 22 arquivos, SHA-1
+`350b8ad2e827cf40598f94221a78ea47e712d6a8`. O `.exe` dentro é **o mesmo
+binário** das medidas acima (SHA-1 `3028e250`), renomeado para
+`MetabolixM1.exe` e empacotado com `windeployqt` pela receita da seção do
+simulador.
+
+| verificado na cópia extraída pelo **Explorer**, com o **Qt fora do PATH** | resultado |
+|---|---|
+| arquivos | 22 de 22 |
+| bateria | **731 ok / 0 falhas**, código 0, nenhum `lv_assert.txt` |
+| toque real do Windows (`tools/toque-real-windows.py --sem-qt-no-path`) | **todo toque clicou**: mouse, 10, 80 e 150 ms e duplo, 6 de 6 cada |
+
+O `LEIA-ME.txt` do pacote passou a morar no repositório,
+`Simulador/pacote/LEIA-ME.txt`. O da 1.0.2 só existia dentro do zip, e estava
+velho: 20 telas (são 31), nada de tela cheia nem toque, e a pasta de exportação
+errada (`QtLvgl\mdcap-exames`; a certa é `MetabolixM1\hmbl-exames\export`).
+
+> ⚠️ **Vai com o seletor de tema e com o A-01 em aberto.** O tema vale no
+> próximo arranque — exatamente onde o A-01 derruba os botões a 1,00:1 no
+> "Claro". A própria auditoria recomenda, para a apresentação na Advantech,
+> "aplicar o A-01 antes, ou ficar no ardósia". O LEIA-ME manda ficar no
+> Ardósia. **Aplicar o patch é decisão do Thiago** (pronto e validado em
+> `HM_BL/Docs/auditoria-temas/patch-A01.diff`).
+
 ---
 
 ## 🟡 O PACOTE A TAMBÉM RODOU — "com menos desempenho" (10/09/2026, 14:45)
@@ -7793,9 +7819,14 @@ defeito do programa** — são as ferramentas do MSYS que faltam. Chame o `.exe`
 direto e passe caminhos no formato do Windows (`C:/dev/...`), que ele não
 entende `/tmp`.
 
-**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
+~~**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.2.zip`** — 15,8 MB,
 38 MB descompactado. Verificado da cópia extraída, com o Qt fora do PATH:
-navtest **286/286**, três capturas 23/23, nenhum `lv_assert.txt`.
+navtest **286/286**, três capturas 23/23, nenhum `lv_assert.txt`.~~
+
+**Versão atual: `C:\dev\MetabolixM1_simulador_v1.0.3.zip` (10/09/2026)** —
+15,9 MB, 38 MB descompactado, `LEIA-ME.txt` em `Simulador/pacote/`. Verificado
+da cópia extraída pelo Explorer, com o Qt fora do PATH: bateria **731/0** e
+toque real do Windows 6 de 6 em todos os modos. Ver a seção do topo.
 
 A 1.0.0 e a 1.0.1 continuam em `C:\dev\` e são anteriores ao trabalho de
 10/08.

@@ -350,11 +350,55 @@ altura nele, e não os 38 declarados) e o seletor novo aparecia com fonte menor,
 porque aquela função estiliza **por widget nomeado** e não conhecia os novos.
 Os dois corrigidos e conferidos na captura seguinte.
 
+### 🔴 OS 105 PNGs: o tema claro NÃO é entregável (10/09/2026)
+
+`HM_BL_THEME=ardosia|claro|contraste` foi acrescentado ao simulador — **antes**
+do `main_app()`, como o tema exige, e recusando nome inválido com saída 2 para a
+captura não sair inteira no tema errado sem ninguém notar. 3 × 35 = **105 PNGs**.
+
+Primeiro, o que a captura confirmou: os três temas aplicam de verdade (fundo de
+`01-inicial` bate com a expansão RGB565 de cada `BG_APP`), e **o arredondamento
+do painel MELHORA o contraste** em quase tudo, +0,1 a +0,7 — só o alarme do claro
+cai 0,02. Nenhum piso quebra por causa do RGB565.
+
+**Mas o tema claro tem dois bloqueadores, e os dois têm a mesma raiz:**
+`LV_THEME_DEFAULT_DARK 1` (`lv_conf.h:679`). O tema embutido da LVGL é escuro,
+é aplicado ao display automaticamente, e **não conhece a nossa tabela**.
+
+| defeito | medida | alcance |
+|---|---|---|
+| **Texto herdado branco** sobre fundo claro | relógio da barra **1,12:1**; "Marcador de evento" **1,07:1** | **33 das 35 telas**, 7.101 px |
+| **Página transparente** mostra o fundo escuro da LVGL | rótulo "Idioma" **1,75:1** | `08-gerais` e `16-abertura` |
+
+O primeiro: widgets que definem **fonte mas não cor** herdam o branco do tema
+embutido. Os quatro botões empilhados do `calSettings.c` são o caso típico —
+`lv_obj_set_style_text_font(...)` sem `text_color`. No escuro isso acerta por
+acidente; no claro fica branco sobre branco. `07-configuracoes` é a pior tela:
+**913 px**, com "Voltar", "Abrir ajustes gerais", "Calibração", "Serviço e
+diagnóstico" e "Limites de alarme" todos ilegíveis.
+
+O segundo é a escalada do achado BAIXO 7 da auditoria: `mainPageStyle` põe
+`bg_opa = LV_OPA_0` e ninguém sobrepõe a **opacidade** — só a cor. A página fica
+transparente e o que aparece é o fundo do tema embutido. Medido: `08-gerais` e
+`16-abertura` têm fundo `#101418` **nos três temas**, inclusive no claro.
+
+> O conserto provável é uma chamada de `lv_theme_default_init()` no arranque,
+> com `dark` e a paleta vindos do tema ativo. **Não fiz**: isso muda a linha de
+> base de estilo de TODO widget, inclusive no ardósia que está na placa, e é
+> decisão de projeto — não de captura.
+
+**O tema de alto contraste passou.** Os painéis se destacam do preto puro pelo
+`#101418`, as bordas `#486068` separam (3,21 sobre o fundo, 2,83 sobre o painel),
+os acentos ficaram nitidamente mais legíveis e nada depende de sombra — que é
+bom também porque a LVGL desenha sombra em software.
+
+**A tela de Ajustes gerais está conforme**: o seletor mostra "Claro" quando é o
+escolhido (prova que o `themePending()` chega ao widget) e o "Voltar" cabe
+inteiro. O problema dela é o fundo, não a geometria.
+
 ### O que falta
 
-1. Rodar `HM_BL_SHOTS` **uma vez por tema** — 35 PNGs cada, 105 para revisar.
-   Hoje só o ardósia foi capturado; claro e contraste nunca foram vistos em
-   tela cheia, apenas medidos.
+1. Decidir o conserto do `LV_THEME_DEFAULT_DARK` — **o claro não sai sem isso**.
 2. Decidir sobre a dívida de contraste do `ALARM` como texto (3,19 no ardósia).
 3. Nada disto rodou em placa.
 

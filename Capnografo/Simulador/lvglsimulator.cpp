@@ -5608,6 +5608,42 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
         alarmStoreInstallSimBackend();
     }
 
+    /* Tema pela linha de comando: HM_BL_THEME=ardosia|claro|contraste.
+     *
+     * ANTES do main_app(), e nao depois como o HM_BL_LANG logo abaixo. A cor de
+     * cada widget e resolvida quando o widget e CONSTRUIDO, e quem constroi e o
+     * main_app(); chamar depois deixaria a tela com dois temas ao mesmo tempo —
+     * o mesmo motivo pelo qual o seletor de ajustes usa themeSetPending().
+     *
+     * Existe para a captura: sao 35 telas por tema, e revisar tema novo sem
+     * poder ve-lo inteiro e opinar, nao verificar.
+     *
+     * Sem backend de persistencia instalado (o caso da captura e do navtest) o
+     * settingsStoreLoad() do SplashInit devolve false e nao desfaz isto. */
+    {
+        const QByteArray quer = qgetenv("HM_BL_THEME").trimmed().toLower();
+        if(!quer.isEmpty()) {
+            bool achou = false;
+            for(int i = 0; i < THEME_COUNT; i++) {
+                if(quer == themeName((themeId_t)i)) {
+                    themeSet((themeId_t)i);
+                    achou = true;
+                    break;
+                }
+            }
+            /* Nome errado NAO cai calado no padrao: a captura sairia inteira no
+             * tema errado e ninguem notaria ate comparar 35 imagens. */
+            if(!achou) {
+                qDebug().noquote() << "HM_BL_THEME desconhecido:" << quer
+                                   << "-- temas validos:";
+                for(int i = 0; i < THEME_COUNT; i++)
+                    qDebug().noquote() << "   " << themeName((themeId_t)i);
+                ::exit(2);
+            }
+            qDebug().noquote() << "tema da captura:" << themeName(themeActive());
+        }
+    }
+
     main_app();
 
     /* Idioma pela linha de comando: HM_BL_LANG=en|es|pt.

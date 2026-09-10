@@ -1,10 +1,88 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — auditoria dos temas: **tema claro NÃO liberado** (achado crítico A-01, conserto pronto e não aplicado); bancada liberada; dois pacotes entregues
+> Última atualização: **10/09/2026** — **o pacote B rodou em placa, e rodou pesado**: recomendado trocar para o pacote A; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🟢 O PACOTE B RODOU EM PLACA — e rodou pesado (10/09/2026)
+
+> **Primeiro pacote entregue a rodar em hardware.** O Ricardo gravou o
+> `STM32U5G9J-DK2-ThreadX-HM_BL.zip` (pacote B, o port dele com a nossa
+> aplicação): arrancou, desenhou e respondeu ao toque. Nas palavras dele:
+> *"Rodou aqui. Mas rodou bem pior que do outro jeito. Parece que a interface
+> tá pesadona, o fps tá muito baixo."*
+>
+> **"O outro jeito" é o `GRAVAR-3-COM-GPU.bat`** de 02/09 — app completo com a
+> GPU, compilado pelo Makefile —, que rodou fluido na mesma placa.
+
+### Por que o suspeito é o B, e não o nosso código
+
+| binário | `.text` | LVGL | vídeo e GPU |
+|---|---|---|---|
+| GRAVAR-3 (fluido) | 488.276 | 9.5.0 | o nosso |
+| **pacote A** | **488.480** | 9.5.0 | o nosso — **204 bytes** a mais |
+| pacote B (pesado) | 663.204 | 9.6.0-dev | `lv_st_ltdc` do port |
+
+O A é praticamente o binário que rodou fluido. O B é outra plataforma.
+
+### As diferenças concretas do B, achadas no `lv_conf.h` herdado do port
+
+- **`LV_DEF_REFR_PERIOD 33`** — o nosso é **16**. A tela se redesenha no
+  máximo ~30 vezes por segundo, metade do GRAVAR-3, e o toque é lido no mesmo
+  ritmo. Quadro que passa do orçamento espera o tick seguinte: ~15/s.
+- **`LV_USE_PERF_MONITOR 1` e `LV_USE_MEM_MONITOR 1`** — desenham um contador
+  de fps/CPU e um de memória nos cantos da tela, redesenhados sem parar. Muito
+  provavelmente é o número que o Ricardo leu como "fps muito baixo".
+
+**Não medido.** São as diferenças concretas encontradas, não uma medida. Os
+números do contador foram pedidos ao Ricardo.
+
+### O que foi descartado na investigação, com a prova
+
+| hipótese | por que caiu |
+|---|---|
+| GPU mais lenta que software | o `.bat` fluido era o **3, com GPU** |
+| espera de RTOS por quadro | o B roda `LV_OS_NONE`; "ThreadX" é só o nome da pasta |
+| otimização baixa no Debug | o B compila com **`-O3`**, o `.bat` com `-Os` |
+| LVGL misturada dentro do zip | conferido: uma só em cada; a 2ª `lv_version.h` do B tem 139 bytes e só redireciona (layout novo da 9.6) |
+| `DEBUG`, log ou asserção cara | ninguém reage a `DEBUG`; log e `MEM_INTEGRITY`/`OBJ` desligados |
+
+### Um achado real que fica para depois
+
+Não explica a diferença entre o `.bat` e o B — pesa igual nos dois —, mas é
+custo de verdade e oportunidade de otimização:
+
+- **O caminho de texto da NemaGFX sincroniza por letra** com as nossas fontes.
+  Só fonte bitmap nativa da LVGL pega o atalho (`lv_draw_nema_gfx_label.c:817`);
+  a nossa TrueType cai no ramo que faz `nema_cl_submit` + `nema_cl_wait` **a
+  cada glifo** (`:368-369`).
+- **E a rasterização não tem cache** (`tt_font.c:184`): cada letra passa pelo
+  `stbtt` a cada redesenho.
+
+Converter as fontes para bitmap nativo resolveria os dois de uma vez. Esbarra
+na pendência de licença da fonte Ubuntu.
+
+### ⚠️ Armadilha do nome do projeto
+
+O pacote B se chama **`STM32U5G9J-DK2-ThreadX`** — o mesmo nome do port
+original do Ricardo, cuja `Debug/` tem **1.032 `.o`** compilados com a
+configuração antiga (24 bits, 192 KB, vetorial ligado). Extraído por cima da
+pasta dele, ou aberto no mesmo workspace, um Build incremental pode reaproveitar
+objeto velho. O resultado desta vez — interface certa, só lenta — não sugere
+isso, mas o risco existe enquanto os nomes forem iguais.
+
+### Recomendação
+
+**Gravar o pacote A (`HM_BL-entrega.zip`)** — o Ricardo já o tem no Drive. É
+praticamente o GRAVAR-3, e é o caminho de produção. Se o A também ficar pesado,
+a causa é do ambiente dele, e a investigação muda de lugar.
+
+Se quiserem manter o B como referência, o conserto é `LV_DEF_REFR_PERIOD 16` e
+desligar os dois monitores.
 
 ---
 
@@ -1194,7 +1272,10 @@ e `log_file` apontando para `D:\STM32U5G9J-DK2\...`. Os dois removidos.
   `lv_obj_remove_flag`, `lv_obj_has_flag`. Funcionam; as nossas asserções foram
   validadas na 9.5.0.
 - **HAL misturada.** Compilou; compilar não é executar.
-- **Nunca rodou em placa** — nem este nem o caminho A.
+- ~~**Nunca rodou em placa** — nem este nem o caminho A.~~ **Corrigido em
+  10/09/2026:** o B rodou na placa do Ricardo, pesado (ver a seção no topo).
+  O pacote A nunca foi gravado como pacote, mas o mesmo código, compilado
+  pelo Makefile (GRAVAR-3), rodou fluido.
 
 ### ✅ AUDITORIA DE LIBERAÇÃO DOS DOIS PACOTES (08/09/2026)
 

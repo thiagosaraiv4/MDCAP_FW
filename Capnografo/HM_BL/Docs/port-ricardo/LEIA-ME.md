@@ -94,7 +94,10 @@ Conferido no `.map`: `RAM2 0x20000000/0xbb800`, `RAM 0x200bb800/0x234800`,
   nossas 654 asserções foram validadas contra a **9.5.0**.
 - **HAL misturada**: drivers 1.6.3 (RTC, UART) dentro de uma árvore 1.5.0.
   Compilou; compilar não é executar.
-- **Nunca rodou em placa.** Nem este nem o caminho A.
+- ~~**Nunca rodou em placa.**~~ **Rodou em 10/09/2026**, na placa do Ricardo:
+  arrancou, desenhou e respondeu ao toque — mas **pesado**, com fps baixo.
+  Diferenças concretas deste pacote: `LV_DEF_REFR_PERIOD 33` (o nosso é 16)
+  e os monitores de fps e memória ligados. Ver `ESTADO_DO_PROJETO.md`.
 
 O pacote fica em `C:\dev\Capnografo\STM32U5G9J-DK2-ThreadX-HM_BL.zip` (**95,0 MB**)
 e o projeto montado em `C:\dev\WORKSPACE\STM32U5G9J-DK2-ThreadX` — **os dois fora

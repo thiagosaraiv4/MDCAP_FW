@@ -54,6 +54,60 @@
 #define ARDOSIA_WARN        0xd09810
 #define ARDOSIA_OK          0x289c58
 
+/* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
+ * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
+ *
+ * Nove dos doze valores sao do desenho. TRES sao MEUS, e estao marcados: o
+ * desenho nao trazia alarme nem ambar (nenhum dos cinco artboards de tema tem
+ * estado de alarme), e a rampa de tinta dele nao fechava o piso de contraste.
+ * Todos medidos contra os TRES fundos deste tema; ver a bateria. */
+#define CLARO_BG_APP        0xd8dce0
+#define CLARO_BG_SURFACE    0xe8ecf0
+#define CLARO_BG_PANEL      0xf0f4f8
+#define CLARO_BORDER        0xa8b8c0
+#define CLARO_TEXT          0x182028
+/* MEU. O desenho punha 0x486068 aqui, com 4,84 sobre o fundo. Como o terciario
+ * tem de ser MAIS CLARO que o secundario e mesmo assim ficar acima de 4,5, a
+ * banda entre os dois seria de 4,50 a 4,84 -- dois niveis de tinta que ninguem
+ * distingue. A rampa inteira desceu uma casa: o secundario escureceu e o valor
+ * do desenho virou o terciario. Matiz preservado. */
+#define CLARO_TEXT_SEC      0x304048   /* 7,80 sobre o fundo do app */
+#define CLARO_TEXT_TER      0x486068   /* 4,84 -- era o secundario do desenho */
+#define CLARO_ACCENT        0x107868
+#define CLARO_ACCENT_2      0x285870
+/* MEU. Ausente no desenho; mantido igual ao ardosia, que e o que a IEC
+ * 60601-1-8 quer -- vermelho de alarme nao muda com o tema. 3,74 sobre o fundo
+ * do app, 4,67 sobre o painel. */
+#define CLARO_ALARM         0xd02c28
+/* MEU, e este NAO pode ser igual ao ardosia: 0xd09810 sobre fundo claro da
+ * 1,86, que reprova ate como elemento grafico. Ambar escurecido, mesmo matiz
+ * quente, 4,07 sobre o fundo do app. */
+#define CLARO_WARN          0x985810
+#define CLARO_OK            0x187840
+
+/* THEME_CONTRASTE — a variante 1d, para olho presbita.
+ *
+ * Dez dos doze sao do desenho. Duas observacoes que vem do proprio desenho e
+ * nao sao engano: BG_SURFACE e BG_PANEL sao IGUAIS (os paineis se destacam do
+ * preto puro do fundo, nao entre si), e TEXT_SEC e TEXT_TER tambem sao iguais
+ * -- o desenho fundiu os dois niveis. Fica como ele desenhou. */
+#define CONTRASTE_BG_APP        0x000000
+#define CONTRASTE_BG_SURFACE    0x101418
+#define CONTRASTE_BG_PANEL      0x101418
+#define CONTRASTE_BORDER        0x486068
+#define CONTRASTE_TEXT          0xf8f8f8
+#define CONTRASTE_TEXT_SEC      0xa0b4b8
+#define CONTRASTE_TEXT_TER      0xa0b4b8
+#define CONTRASTE_ACCENT        0x20c0a8
+#define CONTRASTE_ACCENT_2      0x58a8d8
+/* MEU. Ausente no desenho. O 0xd02c28 do ardosia da 3,59 sobre o painel deste
+ * tema -- fraco justamente num tema cuja razao de existir e legibilidade.
+ * Clareado, ainda inequivocamente vermelho: 5,67 e 5,00. */
+#define CONTRASTE_ALARM         0xe85048
+/* MEU. Ausente no desenho; o ambar do ardosia passa folgado aqui (8,18/7,21). */
+#define CONTRASTE_WARN          0xd09810
+#define CONTRASTE_OK            0x289c58
+
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */
 /* ------------------------------------------------------------------------ */
@@ -72,7 +126,9 @@
  * O ## em THEME_LINHA_##n faz o prefixo virar o nome de um macro por tema; a
  * expansao seguinte aplica THEME_TOKENS sobre ele. Tema declarado em
  * THEME_LIST sem os doze valores nao chega a linkar: para na pre-compilacao. */
-#define THEME_LINHA_ARDOSIA(papel)  THEME_CELULA(ARDOSIA, papel)
+#define THEME_LINHA_ARDOSIA(papel)    THEME_CELULA(ARDOSIA, papel)
+#define THEME_LINHA_CLARO(papel)      THEME_CELULA(CLARO, papel)
+#define THEME_LINHA_CONTRASTE(papel)  THEME_CELULA(CONTRASTE, papel)
 
 #define THEME_X_LINHA(n, s)  [THEME_##n] = { THEME_TOKENS(THEME_LINHA_##n) },
 
@@ -98,6 +154,10 @@ static const char * const s_nomes[THEME_COUNT] = {
 
 static themeId_t s_ativo = THEME_ARDOSIA;
 
+/* O escolhido. Separado do ativo porque o seletor de ajustes nao pode repintar
+ * a tela pela metade; ver themeSet() e themeSetPending() no cabecalho. */
+static themeId_t s_pendente = THEME_ARDOSIA;
+
 lv_color_t themeCol(themeColorId_t id)
 {
     /* Papel fora da faixa devolve o TEXTO principal, e nao preto: preto sobre
@@ -116,7 +176,22 @@ themeId_t themeActive(void)
 bool themeSet(themeId_t t)
 {
     if((unsigned)t >= (unsigned)THEME_COUNT) return false;
-    s_ativo = t;
+    s_ativo   = t;
+    /* O pendente acompanha: quem chama isto e o arranque, e depois dele os dois
+     * TEM de coincidir, senao o seletor abriria mostrando outra coisa. */
+    s_pendente = t;
+    return true;
+}
+
+themeId_t themePending(void)
+{
+    return s_pendente;
+}
+
+bool themeSetPending(themeId_t t)
+{
+    if((unsigned)t >= (unsigned)THEME_COUNT) return false;
+    s_pendente = t;   /* de proposito NAO mexe em s_ativo */
     return true;
 }
 

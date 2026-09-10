@@ -196,7 +196,7 @@ Auditado símbolo a símbolo: **nenhum símbolo sumiu**, três apareceram
 (`themeCol` 88 B, `s_temas` 36 B, `s_ativo` 1 B), e as funções que encolheram
 são exatamente as que usam `COL_*`. Nada foi descartado pelo compilador.
 
-### Medido
+### Medido — a rodada da auditoria
 
 ```
 simulador   682 ok, 0 falhas        (eram 681; a assercao de nome virou laco)
@@ -234,14 +234,129 @@ mudou em nenhum dos passos.
 `.bss`. `mdiTheme.c` entra sozinho nos dois builds: o `.pro` faz glob de
 `App/gui/*.c` e o `.cproject` inclui `Application` inteiro.
 
-### O que falta para ter os dois temas
+### ✅ Os três temas, e o seletor (09/09/2026)
 
-1. Preencher os doze valores de cada tema (1c claro, 1d contraste) em
-   `mdiTheme.c`, mais a linha em `THEME_LIST`.
-2. Um seletor na tela de ajustes — gravando com `settingsStoreSaveIfChanged()` e
-   avisando que **vale no próximo arranque** (ver o perigo do `themeSet()`).
-3. Rodar `HM_BL_SHOTS` uma vez por tema: 35 PNGs cada, 105 para revisar. A
-   revisão de contraste do tema claro começa pelo `#289c58` sobre `#d8dce0`.
+**As paletas saíram do estudo do Claude Design**, mapeadas papel a papel pela
+estrutura dos artboards — não por frequência de cor. O método foi validado
+contra o tema `1a`, que é o ardósia conhecido: o cartão do REE deu `BG_PANEL`, o
+rótulo de VO₂ deu `TEXT_SEC`, os dois `stroke` do gráfico deram `ACCENT` e
+`ACCENT_2`, e todos bateram com os macros de sempre.
+
+| papel | ardósia | claro (1c) | contraste (1d) |
+|---|---|---|---|
+| `BG_APP` | `#080c10` | `#d8dce0` | `#000000` |
+| `BG_SURFACE` | `#101418` | `#e8ecf0` | `#101418` |
+| `BG_PANEL` | `#182028` | `#f0f4f8` | `#101418` |
+| `BORDER` | `#283438` | `#a8b8c0` | `#486068` |
+| `TEXT` | `#f0f4f8` | `#182028` | `#f8f8f8` |
+| `TEXT_SEC` | `#a0b4b8` | **`#304048`** | `#a0b4b8` |
+| `TEXT_TER` | `#789098` | **`#486068`** | `#a0b4b8` |
+| `ACCENT` | `#18a898` | `#107868` | `#20c0a8` |
+| `ACCENT_2` | `#387ca8` | `#285870` | `#58a8d8` |
+| `ALARM` | `#d02c28` | `#d02c28` | **`#e85048`** |
+| `WARN` | `#d09810` | **`#985810`** | `#d09810` |
+| `OK` | `#289c58` | `#187840` | `#289c58` |
+
+**Os quatro em negrito são MEUS, não do desenho.** O motivo de cada um está no
+`mdiTheme.c`, no ponto onde alguém iria mexer:
+
+- **`ALARM` e `WARN` não existiam nos mockups** — nenhum dos cinco artboards de
+  tema mostra estado de alarme. Tiveram de ser escolhidos.
+- **`claro/WARN`**: o âmbar do ardósia dá **1,86:1** sobre fundo claro. Reprova
+  até como elemento gráfico. Escurecido, mesmo matiz quente: 4,07.
+- **`claro/TEXT_SEC` e `TEXT_TER`**: o desenho punha `#486068` no secundário,
+  com 4,84. Como o terciário tem de ser mais claro e ainda ficar acima de 4,5, a
+  banda entre os dois seria de 4,50 a 4,84 — dois níveis de tinta que ninguém
+  distingue. **A rampa inteira desceu uma casa**: o secundário escureceu e o
+  valor do desenho virou o terciário.
+- **`contraste/ALARM`**: `#d02c28` dá 3,59 sobre o painel deste tema, fraco
+  justamente num tema cuja razão de existir é legibilidade. Clareado para 5,00.
+
+### Contraste, medido e travado por asserção
+
+A conta WCAG está escrita **no teste**, não pré-calculada: piso vindo de tabela
+passaria verde depois de alguém mudar uma cor.
+
+```
+ok  ardosia:   tinta >= 4,5:1 em todo fundo (pior 4.89)
+ok  ardosia:   acento/alarme >= 3,0:1        (pior 3.19)
+ok  claro:     tinta >= 4,5:1 em todo fundo (pior 4.84)
+ok  claro:     acento/alarme >= 3,0:1        (pior 3.74)
+ok  contraste: tinta >= 4,5:1 em todo fundo (pior 8.56)
+ok  contraste: acento/alarme >= 3,0:1        (pior 5.00)
+```
+
+O `BORDER` fica **fora** de propósito: é um fio de 1 px separando painel de
+fundo, não carrega informação, e no tema que está na placa hoje ele dá 1,53.
+Exigir 3,0 dele reprovaria a paleta em produção por uma linha decorativa.
+
+> 💸 **Dívida conhecida, com o número.** `ALARM`, `WARN` e `OK` são usados como
+> **texto** (8, 6 e 6 chamadas de `lv_obj_set_style_text_color`), então o piso
+> correto para eles seria 4,5 e não 3,0. O `ALARM` do ardósia dá **3,19** sobre
+> o painel — ou seja, **o tema que está na placa já não cumpre 4,5 para texto de
+> alarme**. Subir isso muda a paleta de produção e é decisão de projeto.
+
+### O seletor, e por que ele grava o tema "pendente"
+
+Fica na tela **Ajustes gerais**, ao lado de Idioma e Formato de data — é ajuste
+de conforto, e a tela de Configurações está cheia (a coluna direita dela vai até
+y=434 numa página de 440). A coluna esquerda passou de passo 90 para **72 px**
+para caber o quarto seletor.
+
+O ponto que decide se isto funciona: **o seletor chama `themeSetPending()`, não
+`themeSet()`.** Trocar o ativo com as telas montadas repintaria só os 87 sítios
+que rodam depois da construção — o primeiro em até 100 ms, pelo `alarmTask` — e
+a tela ficaria com **dois temas ao mesmo tempo**. Daí o aviso "Vale no próximo
+arranque do aparelho." logo abaixo do campo, que não é cosmético.
+
+O caminho completo:
+
+```
+seletor -> themeSetPending()  -> Voltar -> settingsStoreSaveIfChanged()
+        -> byte themeId no registro de 24 bytes
+        -> arranque seguinte -> settingsStoreLoad() -> themeSet()
+        -> SplashInit monta as telas ja com o tema novo
+```
+
+### 🔴 O defeito que a asserção pegou
+
+`loadGeneralScreen()` não sincronizava o seletor. Num aparelho com "Claro"
+gravado, a tela abriria mostrando **"Ardósia"** — o widget nasce em zero e só
+era sincronizado na troca de idioma. Passa por build, passa por captura (a
+captura abre a tela num aparelho recém-iniciado, onde zero está certo) e só
+apareceria em campo.
+
+Consertado em `syncDropdownsToModel()`, ao lado dos outros três seletores que já
+tinham o mesmo cuidado.
+
+### Medido — os três temas e o seletor
+
+```
+simulador   725 ok, 0 falhas       (eram 682: +24 de trava de paleta,
+                                    +6 de contraste, +13 do seletor)
+firmware    0 errors, 7 warnings   os MESMOS 7
+            text 488.176   data 684   bss 2.473.176
+```
+
+Contra o `c9405e9` (487.424 / 2.473.144): **+752 de `text`** — dois temas de
+36 bytes cada em `.rodata`, mais o seletor, os três textos em três idiomas e
+o par `themePending`/`themeSetPending` — e **+32 de `bss`**, que são os três
+ponteiros de widget novos mais o byte do tema escolhido.
+
+**Verificação visual**: as 35 telas foram recapturadas e a de Ajustes gerais foi
+olhada. A primeira tentativa saiu errada de dois jeitos que só a imagem mostra —
+o botão "Voltar" saía pela borda de baixo (o `applyMdiTheme()` põe 44 px de
+altura nele, e não os 38 declarados) e o seletor novo aparecia com fonte menor,
+porque aquela função estiliza **por widget nomeado** e não conhecia os novos.
+Os dois corrigidos e conferidos na captura seguinte.
+
+### O que falta
+
+1. Rodar `HM_BL_SHOTS` **uma vez por tema** — 35 PNGs cada, 105 para revisar.
+   Hoje só o ardósia foi capturado; claro e contraste nunca foram vistos em
+   tela cheia, apenas medidos.
+2. Decidir sobre a dívida de contraste do `ALARM` como texto (3,19 no ardósia).
+3. Nada disto rodou em placa.
 
 ---
 

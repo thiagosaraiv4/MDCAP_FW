@@ -620,6 +620,17 @@ static const strLang_t str[STR_COUNT] = {
     [STR_GEN_HOURFMT_OPTS] = {"12 horas\n24 horas", "12-hour\n24-hour",
                               "12 horas\n24 horas"},
     [STR_GEN_HOURFMT] = {"Formato de hora:", "Time format:", "Formato de hora:"},
+
+    [STR_GEN_THEME] = {"Tema da tela:", "Screen theme:", "Tema de pantalla:"},
+    /* A ORDEM DAS TRES OPCOES E CONTRATO: o indice escolhido vira themeId_t
+     * direto, na mesma ordem do THEME_LIST em mdiTheme.h. Trocar de lugar aqui
+     * sem trocar la faz o operador escolher um tema e receber outro. */
+    [STR_GEN_THEME_OPTS] = {"Ardosia\nClaro\nAlto contraste",
+                            "Slate\nLight\nHigh contrast",
+                            "Pizarra\nClaro\nAlto contraste"},
+    [STR_GEN_THEME_HINT] = {"Vale no proximo arranque do aparelho.",
+                            "Takes effect on the next start-up.",
+                            "Se aplica en el proximo arranque."},
     [STR_GEN_DATEFMT] = {"Formato de data:", "Date format:", "Formato de fecha:"},
     /* A ORDEM DAS TRES OPCOES E CONTRATO, nao gosto: o indice escolhido indexa
      * dateFormat[] em app.cpp (%d-%m-%Y, %Y-%m-%d, %Y-%d-%m, nesta ordem).

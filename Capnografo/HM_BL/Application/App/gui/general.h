@@ -44,6 +44,8 @@ lv_obj_t * generalTitleLabel(void);
 /** O dropdown de formato de hora, para o teste conferir que ele reflete o
  *  MODELO. Ele abria no indice zero — "12 horas" — com o aparelho em HH_24. */
 lv_obj_t * generalHourFormatDropdown(void);
+/** O seletor de tema, para a bateria exercitar o caminho real do widget. */
+lv_obj_t * generalThemeDropdown(void);
 
 void generaltranslateWidgets();
 

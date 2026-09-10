@@ -83,7 +83,10 @@ static void fillFromModel(settingsRecord_t * r)
     r->backLigth          = hmbl.settings.general.backLigth;
     r->sampleIntervalS    = hmbl.settings.general.sampleIntervalS;
     r->averageIntervalMin = hmbl.settings.general.averageIntervalMin;
-    r->themeId            = (uint8_t)themeActive();
+    /* O PENDENTE, e nao o ativo: o seletor grava a escolha para o proximo
+     * arranque, e o ativo so muda quando o aparelho reinicia. Gravar o ativo
+     * faria a escolha do operador nunca chegar ao disco. */
+    r->themeId            = (uint8_t)themePending();
     r->crc                = recordCrc(r);
 }
 

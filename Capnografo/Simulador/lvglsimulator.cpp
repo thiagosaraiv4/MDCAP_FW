@@ -1413,6 +1413,32 @@ static void runCivilTimeTests()
  * estavam nos macros antes da mudanca. E o unico jeito de um deslocamento de
  * uma casa aparecer.
  */
+/**
+ * Razao de contraste WCAG 2.x entre duas cores.
+ *
+ * A conta e a mesma da norma: luminancia relativa com a rampa sRGB, e
+ * (Lclara + 0,05) / (Lescura + 0,05). Vale de 1,0 (identicas) a 21,0
+ * (preto sobre branco).
+ *
+ * Feita aqui, e nao lida de tabela: se o piso viesse pre-calculado, mudar uma
+ * cor da paleta e esquecer de recalcular passaria verde. */
+static double contrasteWcag(lv_color_t a, lv_color_t b)
+{
+    double la = 0.0, lb = 0.0;
+    const uint8_t ca[3] = { a.red, a.green, a.blue };
+    const uint8_t cb[3] = { b.red, b.green, b.blue };
+    const double peso[3] = { 0.2126, 0.7152, 0.0722 };
+    for(int i = 0; i < 3; i++) {
+        double va = ca[i] / 255.0, vb = cb[i] / 255.0;
+        va = (va <= 0.03928) ? va / 12.92 : pow((va + 0.055) / 1.055, 2.4);
+        vb = (vb <= 0.03928) ? vb / 12.92 : pow((vb + 0.055) / 1.055, 2.4);
+        la += peso[i] * va;
+        lb += peso[i] * vb;
+    }
+    if(la < lb) { double t = la; la = lb; lb = t; }
+    return (la + 0.05) / (lb + 0.05);
+}
+
 static bool corEh(lv_color_t c, uint32_t hex)
 {
     return c.red   == (uint8_t)((hex >> 16) & 0xFF)
@@ -1422,29 +1448,116 @@ static bool corEh(lv_color_t c, uint32_t hex)
 
 static void runThemeTests()
 {
-    /* Os doze literais historicos, na ordem do enum. Copiados do mdiTheme.h
-     * como ele estava ate 09/09/2026. NAO os leia da tabela: um teste que le a
-     * mesma fonte que verifica nao verifica nada. */
-    static const struct { themeColorId_t id; const char * nome; uint32_t hex; } lock[] = {
-        { T_BG_APP,     "COL_BG_APP",     0x080c10 },
-        { T_BG_SURFACE, "COL_BG_SURFACE", 0x101418 },
-        { T_BG_PANEL,   "COL_BG_PANEL",   0x182028 },
-        { T_BORDER,     "COL_BORDER",     0x283438 },
-        { T_TEXT,       "COL_TEXT",       0xf0f4f8 },
-        { T_TEXT_SEC,   "COL_TEXT_SEC",   0xa0b4b8 },
-        { T_TEXT_TER,   "COL_TEXT_TER",   0x789098 },
-        { T_ACCENT,     "COL_ACCENT",     0x18a898 },
-        { T_ACCENT_2,   "COL_ACCENT_2",   0x387ca8 },
-        { T_ALARM,      "COL_ALARM",      0xd02c28 },
-        { T_WARN,       "COL_WARN",       0xd09810 },
-        { T_OK,         "COL_OK",         0x289c58 },
+    /* OS TRINTA E SEIS LITERAIS, um por papel de cada tema.
+     *
+     * Escritos A MAO aqui, e nao lidos da tabela: um teste que le a mesma fonte
+     * que verifica nao verifica nada. Sao a trava contra alguem "ajustar" uma
+     * cor sem querer -- e contra o dedo escorregando num digito hexadecimal,
+     * que ninguem enxerga em revisao de codigo.
+     *
+     * Os do ARDOSIA vem dos macros como estavam antes de a tabela existir. Os
+     * do CLARO e do CONTRASTE vem do estudo do Claude Design, com as tres
+     * excecoes marcadas em mdiTheme.c -- o desenho nao trazia alarme nem ambar,
+     * e a rampa de tinta do claro nao fechava o piso de contraste. */
+    static const struct { themeId_t tema; themeColorId_t id;
+                          const char * nome; uint32_t hex; } lock[] = {
+        { THEME_ARDOSIA,   T_BG_APP,     "ardosia/BG_APP",       0x080c10 },
+        { THEME_ARDOSIA,   T_BG_SURFACE, "ardosia/BG_SURFACE",   0x101418 },
+        { THEME_ARDOSIA,   T_BG_PANEL,   "ardosia/BG_PANEL",     0x182028 },
+        { THEME_ARDOSIA,   T_BORDER,     "ardosia/BORDER",       0x283438 },
+        { THEME_ARDOSIA,   T_TEXT,       "ardosia/TEXT",         0xf0f4f8 },
+        { THEME_ARDOSIA,   T_TEXT_SEC,   "ardosia/TEXT_SEC",     0xa0b4b8 },
+        { THEME_ARDOSIA,   T_TEXT_TER,   "ardosia/TEXT_TER",     0x789098 },
+        { THEME_ARDOSIA,   T_ACCENT,     "ardosia/ACCENT",       0x18a898 },
+        { THEME_ARDOSIA,   T_ACCENT_2,   "ardosia/ACCENT_2",     0x387ca8 },
+        { THEME_ARDOSIA,   T_ALARM,      "ardosia/ALARM",        0xd02c28 },
+        { THEME_ARDOSIA,   T_WARN,       "ardosia/WARN",         0xd09810 },
+        { THEME_ARDOSIA,   T_OK,         "ardosia/OK",           0x289c58 },
+
+        { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
+        { THEME_CLARO,     T_BG_SURFACE, "claro/BG_SURFACE",     0xe8ecf0 },
+        { THEME_CLARO,     T_BG_PANEL,   "claro/BG_PANEL",       0xf0f4f8 },
+        { THEME_CLARO,     T_BORDER,     "claro/BORDER",         0xa8b8c0 },
+        { THEME_CLARO,     T_TEXT,       "claro/TEXT",           0x182028 },
+        { THEME_CLARO,     T_TEXT_SEC,   "claro/TEXT_SEC",       0x304048 },
+        { THEME_CLARO,     T_TEXT_TER,   "claro/TEXT_TER",       0x486068 },
+        { THEME_CLARO,     T_ACCENT,     "claro/ACCENT",         0x107868 },
+        { THEME_CLARO,     T_ACCENT_2,   "claro/ACCENT_2",       0x285870 },
+        { THEME_CLARO,     T_ALARM,      "claro/ALARM",          0xd02c28 },
+        { THEME_CLARO,     T_WARN,       "claro/WARN",           0x985810 },
+        { THEME_CLARO,     T_OK,         "claro/OK",             0x187840 },
+
+        { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
+        { THEME_CONTRASTE, T_BG_SURFACE, "contraste/BG_SURFACE", 0x101418 },
+        { THEME_CONTRASTE, T_BG_PANEL,   "contraste/BG_PANEL",   0x101418 },
+        { THEME_CONTRASTE, T_BORDER,     "contraste/BORDER",     0x486068 },
+        { THEME_CONTRASTE, T_TEXT,       "contraste/TEXT",       0xf8f8f8 },
+        { THEME_CONTRASTE, T_TEXT_SEC,   "contraste/TEXT_SEC",   0xa0b4b8 },
+        { THEME_CONTRASTE, T_TEXT_TER,   "contraste/TEXT_TER",   0xa0b4b8 },
+        { THEME_CONTRASTE, T_ACCENT,     "contraste/ACCENT",     0x20c0a8 },
+        { THEME_CONTRASTE, T_ACCENT_2,   "contraste/ACCENT_2",   0x58a8d8 },
+        { THEME_CONTRASTE, T_ALARM,      "contraste/ALARM",      0xe85048 },
+        { THEME_CONTRASTE, T_WARN,       "contraste/WARN",       0xd09810 },
+        { THEME_CONTRASTE, T_OK,         "contraste/OK",         0x289c58 },
     };
 
     navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
 
     for(unsigned i = 0; i < sizeof(lock)/sizeof(lock[0]); i++) {
+        themeSet(lock[i].tema);
         QByteArray what = QString("%1 nao mudou de valor").arg(lock[i].nome).toLatin1();
         navCheck(what.constData(), corEh(themeCol(lock[i].id), lock[i].hex));
+    }
+    themeSet(THEME_ARDOSIA);
+
+    /* ---- CONTRASTE, medido, para TODO tema ------------------------------
+     *
+     * Piso: 4,5:1 para os tres niveis de tinta (texto corrido de 16 px, que
+     * nao se qualifica como "texto grande" em lugar nenhum) e 3,0:1 para os
+     * papeis semanticos.
+     *
+     * O BORDER fica FORA de proposito: e um fio de 1 px separando painel de
+     * fundo, nao carrega informacao, e no tema que o aparelho usa hoje ele da
+     * 1,53. Exigir 3,0 dele seria reprovar a paleta em producao por causa de
+     * uma linha decorativa.
+     *
+     * 💸 DIVIDA CONHECIDA, e o numero esta aqui para nao se perder: ALARM,
+     * WARN e OK sao usados como TEXTO (8, 6 e 6 chamadas de
+     * lv_obj_set_style_text_color), entao o piso correto para eles seria 4,5 e
+     * nao 3,0. O ALARM do ardosia da 3,19 sobre o painel -- ou seja, o tema em
+     * producao ja nao cumpre 4,5 para texto de alarme. Subir isso muda a
+     * paleta que esta na placa e e decisao de projeto, nao de teste. */
+    {
+        static const themeColorId_t TINTA[]  = { T_TEXT, T_TEXT_SEC, T_TEXT_TER };
+        static const themeColorId_t SEMANT[] = { T_ACCENT, T_ACCENT_2,
+                                                 T_ALARM, T_WARN, T_OK };
+        static const themeColorId_t FUNDO[]  = { T_BG_APP, T_BG_SURFACE, T_BG_PANEL };
+
+        for(int t = 0; t < THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            double piorTinta = 1e9, piorSem = 1e9;
+            for(int f = 0; f < 3; f++) {
+                lv_color_t bg = themeCol(FUNDO[f]);
+                for(unsigned k = 0; k < sizeof(TINTA)/sizeof(TINTA[0]); k++) {
+                    double c = contrasteWcag(themeCol(TINTA[k]), bg);
+                    if(c < piorTinta) piorTinta = c;
+                }
+                for(unsigned k = 0; k < sizeof(SEMANT)/sizeof(SEMANT[0]); k++) {
+                    double c = contrasteWcag(themeCol(SEMANT[k]), bg);
+                    if(c < piorSem) piorSem = c;
+                }
+            }
+            QByteArray a = QString("%1: tinta >= 4,5:1 em todo fundo (pior %2)")
+                               .arg(themeName((themeId_t)t))
+                               .arg(piorTinta, 0, 'f', 2).toLatin1();
+            navCheck(a.constData(), piorTinta >= 4.5);
+
+            QByteArray b = QString("%1: acento/alarme >= 3,0:1 (pior %2)")
+                               .arg(themeName((themeId_t)t))
+                               .arg(piorSem, 0, 'f', 2).toLatin1();
+            navCheck(b.constData(), piorSem >= 3.0);
+        }
+        themeSet(THEME_ARDOSIA);
     }
 
     /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.
@@ -1466,8 +1579,20 @@ static void runThemeTests()
 
     /* Papel invalido devolve cor LEGIVEL, e nao preto: um token novo esquecido
      * na tabela viraria widget invisivel, que e o defeito mais caro de achar. */
-    navCheck("papel de cor invalido devolve o texto principal",
-             corEh(themeCol((themeColorId_t)T_COUNT), 0xf0f4f8));
+    {   /* Vale para os TRES temas: o fallback e o TEXT do tema ativo, e nao
+         * um literal -- comparar com 0xf0f4f8 so funcionaria no ardosia. */
+        bool fallbackOk = true;
+        for(int t = 0; t < THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            lv_color_t f = themeCol((themeColorId_t)T_COUNT);
+            lv_color_t x = themeCol(T_TEXT);
+            if(f.red != x.red || f.green != x.green || f.blue != x.blue)
+                fallbackOk = false;
+        }
+        themeSet(THEME_ARDOSIA);
+        navCheck("papel de cor invalido devolve o texto principal do tema ativo",
+                 fallbackOk);
+    }
 
     /* Trocar para um tema que nao existe nao pode mexer no ativo. */
     navCheck("tema inexistente e recusado", !themeSet((themeId_t)THEME_COUNT));
@@ -1514,6 +1639,62 @@ static void runThemeTests()
     }
     themeSet(THEME_ARDOSIA);
     navCheck("nenhum tema tem os doze papeis iguais (linha zerada)", linhaViva);
+
+    /* ---- O SELETOR, e a separacao entre ESCOLHIDO e ATIVO ----------------
+     *
+     * Esta e a parte que mais tem como dar errado em silencio. Se o seletor
+     * chamasse themeSet() em vez de themeSetPending(), a tela ficaria com dois
+     * temas ao mesmo tempo: os ~349 sitios de construcao mantendo o antigo e os
+     * 87 que rodam depois pegando o novo, o primeiro deles em ate 100 ms. Nao
+     * quebra, nao trava, e ninguem descobre por build. */
+    {
+        themeSet(THEME_ARDOSIA);          /* estado conhecido */
+        navCheck("no arranque, escolhido e ativo coincidem",
+                 themePending() == themeActive());
+
+        navCheck("escolher um tema e aceito", themeSetPending(THEME_CLARO));
+        navCheck("e o ESCOLHIDO passa a ser o novo", themePending() == THEME_CLARO);
+        navCheck("mas o ATIVO nao muda -- e isso que evita a tela bicolor",
+                 themeActive() == THEME_ARDOSIA);
+        navCheck("e as cores entregues continuam as do tema ativo",
+                 corEh(themeCol(T_BG_APP), 0x080c10));
+
+        navCheck("escolher tema inexistente e recusado",
+                 !themeSetPending((themeId_t)THEME_COUNT));
+        navCheck("e recusar nao perde a escolha anterior",
+                 themePending() == THEME_CLARO);
+
+        /* O caminho de verdade: o widget da tela, e nao a API por baixo. */
+        loadGeneralScreen();
+        settleAnims();
+        lv_obj_t * dd = generalThemeDropdown();
+        navCheck("a tela de ajustes gerais tem o seletor de tema", dd != NULL);
+        if(dd) {
+            navCheck("o seletor oferece os tres temas",
+                     lv_dropdown_get_option_count(dd) == (uint32_t)THEME_COUNT);
+            navCheck("e abre mostrando o que foi escolhido, nao zero",
+                     lv_dropdown_get_selected(dd) == (uint32_t)THEME_CLARO);
+
+            /* Toque de verdade no widget: muda a selecao e dispara o evento. */
+            lv_dropdown_set_selected(dd, (uint32_t)THEME_CONTRASTE);
+            lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, NULL);
+            navCheck("mexer no seletor grava a escolha",
+                     themePending() == THEME_CONTRASTE);
+            navCheck("e AINDA assim nao troca o tema ativo",
+                     themeActive() == THEME_ARDOSIA);
+        }
+
+        /* Volta ao estado de fabrica para nao contaminar os casos seguintes. */
+        themeSet(THEME_ARDOSIA);
+        if(dd) {
+            lv_dropdown_set_selected(dd, (uint32_t)THEME_ARDOSIA);
+            lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, NULL);
+        }
+        navCheck("themeSet move os DOIS de volta",
+                 themeActive() == THEME_ARDOSIA && themePending() == THEME_ARDOSIA);
+        loadCalHomeScreen();
+        settleAnims();
+    }
 }
 
 /* ---- REV-38: o caminho do DEDO -------------------------------------------

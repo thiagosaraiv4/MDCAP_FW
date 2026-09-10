@@ -27,6 +27,9 @@ static lv_obj_t *cb_HourFormat;
 static lv_obj_t *lb_idiom;
 static lv_obj_t *lb_dateFormat;
 static lv_obj_t *lb_HourFormat;
+static lv_obj_t *cb_theme;
+static lv_obj_t *lb_theme;
+static lv_obj_t *lb_themeHint;
 
 static lv_obj_t *wd_Hour;
 static lv_obj_t *lb_hour;
@@ -106,6 +109,7 @@ static void applyMdiTheme(void)
     lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
 
     lv_obj_t * const labels[] = { lb_idiom, lb_dateFormat, lb_HourFormat,
+                                  lb_theme,
                                   lb_hour, lb_min, lb_sec,
                                   lb_day, lb_month, lb_year };
     for(unsigned i = 0; i < sizeof(labels) / sizeof(labels[0]); i++) {
@@ -113,7 +117,8 @@ static void applyMdiTheme(void)
         lv_obj_set_style_text_color(labels[i], COL_TEXT_SEC, 0);
     }
 
-    lv_obj_t * const drops[] = { cb_idiom, cb_dateFormat, cb_HourFormat };
+    lv_obj_t * const drops[] = { cb_idiom, cb_dateFormat, cb_HourFormat,
+                                 cb_theme };
     for(unsigned i = 0; i < sizeof(drops) / sizeof(drops[0]); i++) {
         lv_obj_set_style_bg_color(drops[i], COL_BG_PANEL, 0);
         lv_obj_set_style_border_color(drops[i], COL_BORDER, 0);
@@ -186,7 +191,10 @@ void screenGeneralInit()
     cb_idiom = lv_dropdown_create(wd_general);
     lv_dropdown_set_symbol(cb_idiom, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_idiom, TXT(STR_GEN_LANG_OPTS));
-    lv_obj_set_pos(cb_idiom,  32, 80);
+    /* PASSO DE 72 px, e nao 90: o seletor de tema entrou como quarto
+     * item desta coluna em 09/09/2026 e nao havia folga. Cada bloco e
+     * rotulo (21) mais campo (46); com 72 sobram 5 px entre eles. */
+    lv_obj_set_pos(cb_idiom,  32, 70);
     lv_obj_set_size(cb_idiom, 232, 46); // Position and size the language dropdown
 
     lb_idiom = lv_label_create(wd_general);
@@ -197,7 +205,7 @@ void screenGeneralInit()
     cb_dateFormat = lv_dropdown_create(wd_general);
     lv_dropdown_set_symbol(cb_dateFormat, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_dateFormat, TXT(STR_GEN_DATEFMT_OPTS));
-    lv_obj_set_pos(cb_dateFormat,  32, 170);
+    lv_obj_set_pos(cb_dateFormat,  32, 142);
     lv_obj_set_size(cb_dateFormat, 232, 46); // Position and size the date format dropdown
     lv_obj_add_event_cb(cb_dateFormat, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
 
@@ -208,13 +216,42 @@ void screenGeneralInit()
     cb_HourFormat = lv_dropdown_create(wd_general);
     lv_dropdown_set_symbol(cb_HourFormat, ICON_DOWN_OPEN);
     lv_dropdown_set_options(cb_HourFormat, TXT(STR_GEN_HOURFMT_OPTS));
-    lv_obj_set_pos(cb_HourFormat,  32, 260);
+    lv_obj_set_pos(cb_HourFormat,  32, 214);
     lv_obj_set_size(cb_HourFormat, 232, 46); // Position and size the hour format dropdown
     lv_obj_add_event_cb(cb_HourFormat, event_handler, LV_EVENT_VALUE_CHANGED, NULL); // Set event handler
 
     lb_HourFormat = lv_label_create(wd_general);
     lv_obj_align_to(lb_HourFormat, cb_HourFormat, LV_ALIGN_OUT_TOP_LEFT, 0, -5);
     lv_label_set_text(lb_HourFormat, TXT(STR_GEN_HOURFMT)); // Position and label the hour format label
+
+    /* ----- tema da tela -----
+     *
+     * Fica aqui, e nao na tela de Configuracoes, porque e ajuste de CONFORTO,
+     * como idioma e formato de data -- e porque a de Configuracoes esta cheia:
+     * a coluna direita dela vai ate y=434 numa pagina de 440.
+     *
+     * O seletor grava o tema PENDENTE, nao o ativo. Trocar o ativo com as
+     * telas ja montadas repintaria so os 87 sitios que rodam depois da
+     * construcao, deixando a tela com dois temas ao mesmo tempo. Por isso o
+     * aviso logo abaixo, que nao e cosmetico. */
+    cb_theme = lv_dropdown_create(wd_general);
+    lv_dropdown_set_symbol(cb_theme, ICON_DOWN_OPEN);
+    lv_dropdown_set_options(cb_theme, TXT(STR_GEN_THEME_OPTS));
+    lv_obj_set_pos(cb_theme,  32, 286);
+    lv_obj_set_size(cb_theme, 232, 46);
+    lv_obj_add_event_cb(cb_theme, event_handler, LV_EVENT_VALUE_CHANGED, NULL);
+
+    lb_theme = lv_label_create(wd_general);
+    lv_obj_align_to(lb_theme, cb_theme, LV_ALIGN_OUT_TOP_LEFT, 0, -5);
+    lv_label_set_text(lb_theme, TXT(STR_GEN_THEME));
+
+    lb_themeHint = lv_label_create(wd_general);
+    lv_obj_set_style_text_font(lb_themeHint, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_themeHint, COL_TEXT_TER, 0);
+    lv_obj_set_width(lb_themeHint, 264);
+    lv_label_set_long_mode(lb_themeHint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(lb_themeHint, 32, 336);
+    lv_label_set_text(lb_themeHint, TXT(STR_GEN_THEME_HINT));
 
     wd_Hour = lv_obj_create(wd_general);
     lv_obj_set_size(wd_Hour, 390, 194);
@@ -296,7 +333,10 @@ void screenGeneralInit()
 
     bt_back = lv_btn_create(wd_general);
     lv_obj_set_size(bt_back, 120, 38);
-    lv_obj_set_pos(bt_back, 32, 350);
+    /* 372, e nao 392: o applyMdiTheme() poe 44 px de altura neste botao (e
+     * nao os 38 declarados aqui), e a pagina fica ~60 px abaixo na tela. Em
+     * 392 o botao saia pela borda de baixo -- visto na captura, nao deduzido. */
+    lv_obj_set_pos(bt_back, 32, 372);
     lv_obj_add_style(bt_back, &buttonStyle, 0); // Configure back button style
     lv_obj_add_event_cb(bt_back, event_handler, LV_EVENT_RELEASED, NULL); // Set event handler for back button
 
@@ -433,6 +473,12 @@ void event_handler(lv_event_t *e)
         // Hour format dropdown selected
         hmbl.settings.general.hourFormat = (hourFormat_t)lv_dropdown_get_selected(cb_HourFormat);
     }
+    else if (obj == cb_theme)
+    {
+        /* themeSetPending, NAO themeSet: a escolha vale no proximo arranque.
+         * O settingsStoreSaveIfChanged() do botao Voltar leva isto a disco. */
+        themeSetPending((themeId_t)lv_dropdown_get_selected(cb_theme));
+    }
     else if (obj == cb_dateFormat)
     {
         // Date format dropdown selected
@@ -532,6 +578,7 @@ lv_obj_t * generalRollerMonth(void) { return rl_month; }
 lv_obj_t * generalRollerDay(void)   { return rl_day; }
 lv_obj_t * generalRollerYear(void)  { return rl_year; }
 lv_obj_t * generalHourFormatDropdown(void) { return cb_HourFormat; }
+lv_obj_t * generalThemeDropdown(void)      { return cb_theme; }
 
 lv_obj_t * generalTitleLabel(void)  { return lb_title; }
 
@@ -547,6 +594,12 @@ static void syncDropdownsToModel(void)
     lv_dropdown_set_selected(cb_idiom,      (uint32_t)hmbl.settings.general.idiom);
     lv_dropdown_set_selected(cb_HourFormat, (uint32_t)hmbl.settings.general.hourFormat);
     lv_dropdown_set_selected(cb_dateFormat, (uint32_t)hmbl.settings.general.dateFormat);
+    /* O tema NAO mora em hmbl.settings.general -- a fonte da verdade e o modulo
+     * de tema -- mas precisa do mesmo cuidado, e a bateria pegou isto vermelho:
+     * sem esta linha, um aparelho com "Claro" gravado abriria esta tela dizendo
+     * "Ardosia", porque o widget nasce em zero e so era sincronizado na troca de
+     * idioma. */
+    lv_dropdown_set_selected(cb_theme,      (uint32_t)themePending());
 }
 
 void loadGeneralScreen()
@@ -590,6 +643,15 @@ void generalTranslateWidgets(void)
                                  (uint32_t)hmbl.settings.general.hourFormat);
     }
     lv_label_set_text(lb_HourFormat, TXT(STR_GEN_HOURFMT)); // Update hour format label text
+    {
+        /* Do PENDENTE, pelo mesmo motivo dos outros tres: trocar as opcoes zera
+         * a selecao, e aqui zero seria "Ardosia" -- a tela abriria mentindo
+         * sobre o que o operador escolheu. */
+        lv_dropdown_set_options(cb_theme, TXT(STR_GEN_THEME_OPTS));
+        lv_dropdown_set_selected(cb_theme, (uint32_t)themePending());
+    }
+    lv_label_set_text(lb_theme,     TXT(STR_GEN_THEME));
+    lv_label_set_text(lb_themeHint, TXT(STR_GEN_THEME_HINT));
     {
         /* Mesmo cuidado dos outros dois: trocar as opcoes zera a selecao, e
          * aqui ela nao e cosmetica — o indice escolhido diz ao app.cpp qual

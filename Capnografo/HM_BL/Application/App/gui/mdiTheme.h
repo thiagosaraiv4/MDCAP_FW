@@ -74,7 +74,9 @@ typedef enum {
  * compilador para. Faltando a linha 1, o tema nao existe para ninguem.
  */
 #define THEME_LIST(X) \
-    X(ARDOSIA, "ardosia")   /**< ardosia fria — a paleta de sempre */
+    X(ARDOSIA,   "ardosia")   \
+    X(CLARO,     "claro")     \
+    X(CONTRASTE, "contraste")
 
 /** Os temas. Gerado de THEME_LIST — nao escreva a mao. */
 typedef enum {
@@ -114,6 +116,27 @@ themeId_t    themeActive(void);
  * @return false se o id nao existe; nesse caso o tema ativo NAO muda.
  */
 bool         themeSet(themeId_t t);
+
+/**
+ * O tema ESCOLHIDO, que pode nao ser o que esta na tela.
+ *
+ * Existe porque trocar o tema com telas montadas deixa a tela com dois temas ao
+ * mesmo tempo (ver themeSet). O seletor de ajustes grava AQUI; o valor vai a
+ * disco pelo settingsStore e vira o tema ativo no proximo arranque.
+ *
+ * No arranque os dois sao iguais: themeSet() move ambos.
+ */
+themeId_t    themePending(void);
+
+/**
+ * Escolhe o tema do PROXIMO arranque, sem tocar no que esta na tela.
+ *
+ * E este que o seletor de ajustes chama. Nao repinta nada, nem parcialmente —
+ * que e exatamente a diferenca para themeSet().
+ *
+ * @return false se o id nao existe; nesse caso a escolha NAO muda.
+ */
+bool         themeSetPending(themeId_t t);
 
 /**
  * Nome tecnico do tema, para registro.

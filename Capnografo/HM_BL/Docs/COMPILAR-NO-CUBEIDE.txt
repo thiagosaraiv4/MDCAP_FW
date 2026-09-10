@@ -398,6 +398,15 @@ PASSO 4  RODAR
       lugar nenhum: as opcoes de MCU no .cproject bastam. Essas
       opcoes sao as mesmas antes e depois da migracao.
 
+      >>> ...DESDE QUE A IDE RECONHECA O PROJETO COMO STM32. Quem
+          faz isso sao as naturezas com.st.stm32cube.ide.mcu.* do
+          .project, e elas FALTARAM de 02 a 10/09/2026. O .cproject
+          ja dizia STM32U5G9ZJTxQ, e na maquina do Ricardo o pacote
+          abriu "sem target" mesmo assim. Conferencia rapida: no
+          Project Explorer, a pasta do HM_BL tem de levar o selo
+          "IDE" (quadradinho azul-claro, letras brancas), e nao o
+          "C" azul de projeto C generico.
+
 
 SE NAO CONECTAR
 

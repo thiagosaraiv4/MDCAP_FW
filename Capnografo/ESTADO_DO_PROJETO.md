@@ -1,10 +1,97 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — **o pacote B rodou em placa, e rodou pesado**: recomendado trocar para o pacote A; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
+> Última atualização: **10/09/2026** — **o pacote A abria "sem target" no CubeIDE**: faltavam as naturezas STM32 no `.project` desde 02/09; corrigido no `HM_BL-entrega-v2.zip`. Antes, no mesmo dia: o pacote B rodou em placa, e rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🔧 O PACOTE A ABRIA "SEM TARGET" NO CUBEIDE — corrigido no v2 (10/09/2026)
+
+> O Ricardo, ao tentar o pacote A: *"Esse tá sem target no stm32cube ide. Ele
+> não tá no formato padrão do projeto e dá pau."* **Tinha razão**, e o defeito
+> estava lá desde o primeiro commit do projeto.
+
+### A causa: o `.project` nunca teve as naturezas de STM32
+
+É a lista de naturezas do `.project` que faz o CubeIDE tratar a pasta como
+projeto STM32. O nosso tinha só as **4 do CDT**, desde o `9a577fc` (02/09). O
+`.cproject` já dizia `STM32U5G9ZJTxQ`, e não bastou.
+
+| `.project` | naturezas | de STM32 (`com.st.stm32cube.ide.mcu.*`) |
+|---|---|---|
+| pacote A até hoje | 4 | **0** |
+| gerado pelo assistente do CubeIDE (`Docs/hm-bl-molde/`) | 10 | 7 |
+| pacote B, que abre na IDE do Ricardo | 12 | 9 (tem `.ioc`) |
+| **pacote A v2** | **11** | **7**: as do assistente, mais o `ccnature` (há `.cpp`) |
+
+**Não há `MCUCubeProjectNature`, de propósito**: ela liga o projeto a um `.ioc`
+na raiz, e o nosso é só referência (`Docs/ioc-referencia/`). Sem ela o CubeMX
+nunca regera código por cima do nosso. O porquê ficou num comentário dentro do
+próprio `.project`.
+
+**Segundo defeito, menor.** `Docs/port-ricardo/STM32U5G9J-DK2-ThreadX.launch`
+ia dentro do A. O CubeIDE lista todo `.launch` que acha no projeto, e aparecia
+uma configuração de Run apontando para um projeto `STM32U5G9J-DK2-ThreadX` que
+não existe no workspace de quem abre o A. Virou `.launch.ref`, e o LEIA-ME de lá
+diz como voltar.
+
+### Por que a verificação de 06/09 não pegou
+
+O pacote foi "provado" pelo builder **headless** do próprio CubeIDE (`-import`
+e `-cleanBuild`). Esse caminho **só precisa das naturezas do CDT**: compila sem
+erro um projeto que a janela da IDE não reconhece como STM32. A ressalva de
+06/09 registrou que a GUI não tinha sido testada, e em seguida concluiu que *"os
+dois terminam no mesmo lugar"*. Não terminavam.
+
+É a mesma falha do tar de 06/09, noutra forma: verifiquei por uma porta vizinha
+à do consumidor. Ver [[verificar-com-a-ferramenta-que-produziu]].
+
+### O pacote v2 é o A antigo, e não a árvore de hoje
+
+`C:\dev\Capnografo\HM_BL-entrega-v2.zip`: 24,5 MB, 2.307 arquivos, SHA-1
+`7da586d384699ba1e72d5635717d38154eb225fe`. O zip antigo
+bate **arquivo a arquivo** com o commit `5c231e7` (08/09): 0 diferenças, com
+fim de linha normalizado. O v2 é esse conteúdo, byte a byte, com exatamente
+quatro trocas:
+
+- `HM_BL/.project`: as naturezas;
+- o `.launch` do port, renomeado para `.launch.ref`;
+- dois textos: `Docs/port-ricardo/LEIA-ME.md` e `Docs/COMPILAR-NO-CUBEIDE.txt`.
+
+**Os temas de 09 e 10/09 NÃO vão, de propósito.** O Ricardo está comparando
+o A com o B em desempenho; mudar o firmware ao mesmo tempo somaria uma
+variável. E o tema claro tem o A-01 em aberto.
+
+### O que foi verificado, e o que não foi
+
+| verificação | resultado |
+|---|---|
+| zip: magic e CRC | `PK\x03\x04`, todos os CRC ok |
+| extraído pelo descompactador **do Explorer** (`Shell.Application`), e não pelo Python que o criou | 2.307 de 2.307 |
+| importado em workspace **novo** | nenhum aviso de natureza no `.metadata/.log`; `.project` e `.cproject` intactos (SHA-1 antes e depois) |
+| build | **0 errors, 7 warnings**, `text 488.480 / data 684 / bss 2.473.144`: **igual ao A antigo**, ou seja, as naturezas não mudam o binário |
+| as 11 naturezas contra o `plugin.xml` do CubeIDE 2.2.0 | todas definidas, `requires-nature` satisfeitos, nenhum `one-of-nature` em conflito. O verificador foi conferido contra o B, que abre de verdade |
+| **abrir na janela do CubeIDE** | **NÃO feito.** O controle da IDE foi recusado nesta sessão; quem confirma é o Ricardo |
+
+**O que o Ricardo tem de ver**, previsto pelo `plugin.xml`: no Project
+Explorer, a pasta do `HM_BL` com o selo **"IDE"** (quadradinho azul-claro,
+letras brancas), que é o ícone registrado para `MCUProjectNature`. No pacote
+antigo o selo era o **"C"** do `cnature`: projeto C genérico.
+
+> **Dois tropeços meus nesta investigação**, que as verificações pegaram antes
+> de virarem afirmação:
+> - Um `grep` no `plugin.xml` do plugin de debug achou três menus **"Target"**
+>   condicionados à `MCUProjectNature`, que era a palavra exata do Ricardo. O
+>   bloco inteiro está **dentro de um comentário XML**: é código morto na 2.2.0.
+>   Só um parser de XML, que descarta comentários, mostrou o que está vivo. Ver
+>   [[regex-sobre-xml-falha-calado]].
+> - O meu verificador de naturezas disse "não definida" para **todas** as de
+>   STM32, inclusive as do B, que abre na máquina do Ricardo. O B como controle
+>   denunciou o erro, que era meu: `id` de extensão com ponto já é o nome
+>   completo, e eu prefixava o do plugin.
 
 ---
 
@@ -77,9 +164,11 @@ isso, mas o risco existe enquanto os nomes forem iguais.
 
 ### Recomendação
 
-**Gravar o pacote A (`HM_BL-entrega.zip`)** — o Ricardo já o tem no Drive. É
-praticamente o GRAVAR-3, e é o caminho de produção. Se o A também ficar pesado,
-a causa é do ambiente dele, e a investigação muda de lugar.
+**Gravar o pacote A** — ~~o `HM_BL-entrega.zip`, que o Ricardo já tem no
+Drive~~ **o `HM_BL-entrega-v2.zip`**: o de 06/09 abria "sem target" no CubeIDE
+(ver a seção do topo). O firmware é o mesmo, byte a byte. É praticamente o
+GRAVAR-3, e é o caminho de produção. Se o A também ficar pesado, a causa é do
+ambiente dele, e a investigação muda de lugar.
 
 Se quiserem manter o B como referência, o conserto é `LV_DEF_REFR_PERIOD 16` e
 desligar os dois monitores.
@@ -1164,9 +1253,14 @@ a byte igual** ao da árvore: `text 488480 / data 684 / bss 2473144`.
 
 > Ressalva de método: testei por `-import` (o motor do *Import > Existing
 > Projects*), não pelo assistente *Open Projects from File System* da janela, que
-> não dá para acionar por linha de comando. Como o projeto é autocontido desde
-> `3c6bdf2`, os dois terminam no mesmo lugar — mas quem confirmou foi o build,
+> não dá para acionar por linha de comando. ~~Como o projeto é autocontido desde
+> `3c6bdf2`, os dois terminam no mesmo lugar~~ — mas quem confirmou foi o build,
 > não a GUI.
+>
+> ❌ **A conclusão estava errada (10/09/2026).** Não terminavam no mesmo lugar:
+> faltavam ao `.project` as naturezas de STM32, que o build headless não usa e a
+> janela usa. Na máquina do Ricardo o pacote abriu *"sem target"*. A ressalva
+> apontava o buraco exato e eu passei por cima dele. Ver a seção do topo.
 
 Descoberta de passagem: o `.text` **não varia mais** com a pasta de extração. O
 caminho embutido pelo `assert` é relativo ao projeto (`../Application/Fonts/...`),
@@ -1223,9 +1317,12 @@ Existem **dois** pacotes agora, e a diferença importa.
 Ricardo pediu em 04/09 — e porque tê-lo pronto responde *"e se usarmos o port
 dele?"* com medida em vez de opinião.
 
-> A premissa que motivou o pedido dele **já não vale**: ele disse que o nosso
+> ~~A premissa que motivou o pedido dele **já não vale**: ele disse que o nosso
 > projeto não estava no padrão da IDE, e era verdade naquele dia, por causa do
-> `<linkedResources>`. O `3c6bdf2` resolveu isso.
+> `<linkedResources>`. O `3c6bdf2` resolveu isso.~~
+>
+> ❌ **Valia, sim, até 10/09/2026.** O `3c6bdf2` resolveu o `<linkedResources>`,
+> mas o `.project` continuou sem as naturezas de STM32. Ver a seção do topo.
 
 **Onde a integração está guardada:** `HM_BL/Docs/port-ricardo/` tem os **oito
 arquivos modificados** dentro do projeto dele, mais o `LEIA-ME.md` com a receita

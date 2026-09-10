@@ -13,7 +13,14 @@
 Em 04/09 o Ricardo apontou que o nosso projeto não abria no padrão da IDE. Era
 verdade **naquele dia**: havia um `<linkedResources>` no `.project` apontando
 para fora. O commit `3c6bdf2` resolveu isso — o `HM_BL/` é autocontido desde
-então, e abre por `Open Projects from File System` sem atrito.
+então.
+
+~~e abre por `Open Projects from File System` sem atrito.~~ **Errado até
+10/09/2026.** Abria, mas como projeto C genérico: o `.project` nunca teve as
+naturezas `com.st.stm32cube.ide.mcu.*`, e sem elas o CubeIDE não reconhece o
+alvo — *"sem target"*, nas palavras do Ricardo ao tentar o pacote A. O build
+headless, que era a minha verificação, não precisa dessas naturezas e por isso
+não via. Corrigido em 10/09; ver `ESTADO_DO_PROJETO.md`.
 
 O caminho A (nosso projeto, corrigido) é o que vai para produção: LVGL **9.5.0**,
 contra a qual as 654 asserções foram validadas, e HAL 1.6.3 coerente.
@@ -36,7 +43,13 @@ de opinião.
 6. Copiar os drivers de HAL do **RTC** e da **UART** de `HM_BL/Drivers/` — o
    pacote dele traz 29 drivers, o nosso 118, e esses dois faltavam.
 7. Sobrescrever com os arquivos desta pasta. O `cproject.xml` volta a ser
-   `.cproject` (renomeado aqui só para não ficar oculto no repositório).
+   `.cproject` (renomeado aqui só para não ficar oculto no repositório), e o
+   `STM32U5G9J-DK2-ThreadX.launch.ref` volta a ser `.launch`.
+
+   > O `.ref` é de 10/09/2026. Com a extensão `.launch`, este arquivo ia junto
+   > no pacote A e o CubeIDE o listava como configuração de Run do **nosso**
+   > projeto — apontando para um projeto `STM32U5G9J-DK2-ThreadX` que não existe
+   > no workspace de quem abre o pacote A.
 
 ## O que cada arquivo desta pasta carrega
 
@@ -49,7 +62,7 @@ de opinião.
 | `Core/Src/lvgl_port.c` | `buf_direct_2` de `800*480*3` para `800*480*2` |
 | `STM32U5G9ZJTXQ_FLASH.ld` | `RAM2` **1125K → 750K**, `RAM` para `0x200BB800`/**2258K** |
 | `cproject.xml` | `Application` no `sourceEntries`, 9 include paths, 4 defines, conversores de `.hex`/`.bin` |
-| `*.launch` | serial da sonda dele **removido**, `log_file` do `D:\` **removido** |
+| `STM32U5G9J-DK2-ThreadX.launch.ref` | serial da sonda dele **removido**, `log_file` do `D:\` **removido** |
 
 ## As quatro correções que não estavam previstas
 

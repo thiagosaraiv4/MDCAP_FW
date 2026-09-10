@@ -16,9 +16,25 @@
 	org.eclipse.cdt.core.cBuilder, o console responde "Build not configured
 	correctly", que nao diz o que falta.
 
-	FICA FORA da pasta da aplicacao de proposito. Enquanto era subpasta de
-	outro projeto, o Eclipse nao conseguia importa-lo — ele nao lida com
-	projeto aninhado dentro de outro. Agora sao irmaos.
+	NAO PODE FICAR DENTRO DE OUTRO PROJETO do Eclipse. Enquanto foi subpasta
+	de outro projeto, o Eclipse nao conseguia importa-lo — ele nao lida com
+	projeto aninhado. (A aplicacao, ao contrario, vive DENTRO deste, em
+	Application/, desde 04/09/2026; ate ali era pasta irma, e este comentario
+	dizia "agora sao irmaos" ate 10/09.)
+
+	AS NATUREZAS DE MICROCONTROLADOR (as com.st.stm32cube.ide.mcu.*) sao o que
+	faz o CubeIDE tratar isto como projeto STM32. Sem elas ele abre como projeto
+	C generico: no Project Explorer a pasta leva o selo "C", e nao o "IDE"
+	azul-claro; o Ricardo descreveu como "sem target".
+	Faltaram de 02 a 10/09/2026. O assistente do CubeIDE as gerou (ver
+	Docs/hm-bl-molde/project-gerado-pelo-assistente.xml), mas este arquivo foi
+	escrito sem elas. O build headless nao reclamava, porque so precisa das
+	naturezas do CDT; quem descobriu foi o Ricardo, ao abrir na IDE.
+
+	A lista e a do assistente mais o ccnature, porque a aplicacao tem .cpp.
+	NAO ha MCUCubeProjectNature, de proposito: ela liga o projeto a um .ioc na
+	raiz, e o .ioc daqui e so referencia (Docs/ioc-referencia), para o CubeMX
+	nunca regerar codigo por cima do nosso.
 
 	O firmware do STM32H743 e legado: outro microcontrolador, nao linka desde
 	11/08/2026, e nao deve ser usado.
@@ -43,8 +59,15 @@
 		</buildCommand>
 	</buildSpec>
 	<natures>
+		<nature>com.st.stm32cube.ide.mcu.MCUProjectNature</nature>
 		<nature>org.eclipse.cdt.core.cnature</nature>
 		<nature>org.eclipse.cdt.core.ccnature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUCubeIdeServicesRevAev2ProjectNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUManagedMakefileProjectNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUEndUserDisabledTrustZoneProjectNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUNonSecureProjectNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCUSingleCpuProjectNature</nature>
+		<nature>com.st.stm32cube.ide.mcu.MCURootProjectNature</nature>
 		<nature>org.eclipse.cdt.managedbuilder.core.managedBuildNature</nature>
 		<nature>org.eclipse.cdt.managedbuilder.core.ScannerConfigNature</nature>
 	</natures>

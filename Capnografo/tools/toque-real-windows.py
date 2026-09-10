@@ -1,0 +1,198 @@
+# -*- coding: utf-8 -*-
+"""
+Toca o simulador com TOQUE DE VERDADE do Windows e conta quantos toques viram
+clique.
+
+POR QUE EXISTE. Em 10/09/2026 o Ricardo, no painel de toque, relatou que era
+preciso "tocar 2x" nos botoes do simulador. Dois dias antes eu tinha respondido
+"nao precisa de duplo clique -- medido". A medida era com evento SINTETICO,
+dentro do Qt, segurando o dedo 40 ms: nunca passava pelo caminho que o Windows
+usa. Por esse caminho o toque virava mouse fabricado pelo Qt, e o
+mousePressEvent chegava DEPOIS de o dedo sair.
+
+Este script usa InjectTouchInput: o toque entra na pilha do Windows (WM_POINTER,
+PT_TOUCH) como entraria de um painel, e percorre Windows -> Qt -> LVGL inteiro.
+
+O QUE MEDE. Abre as Configuracoes (F7) e toca "Calibracao" -- um botao que
+navega no LV_EVENT_CLICKED, o evento que exige apertar E soltar. Seis vezes por
+modo: mouse, toque de 10/80/150 ms e toque duplo. Navegou = a tela mudou (uns 12%
+dos pixels; sem clique, 0%).
+
+O MOUSE E O CONTROLE POSITIVO. Se o mouse nao navega 6 de 6, o alvo esta errado
+(geometria, tela, escala) e o resultado nao vale: o script diz INVALIDO e sai
+com 3. Foi esse controle que mostrou, na primeira rodada, que o meu alvo estava
+num botao que nao navegava -- e nao o toque.
+
+Medido em 10/09/2026, monitor 1920x1080:
+    antes da correcao   mouse 6/6   toque 10/80/150 ms 0/6 0/6 0/6   duplo 6/6
+    depois              mouse 6/6   toque 10/80/150 ms 6/6 6/6 6/6   duplo 6/6
+    correcao sabotada   igual ao antes -- o script ve o defeito
+
+GUARDA. So injeta toque se a janela da frente for a do simulador; senao aborta.
+Toque injetado cai onde estiver na tela -- sem a guarda, cairia em outro
+programa.
+
+Uso:
+    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--sem-qt-no-path] [--fotos PASTA]
+
+    --sem-qt-no-path   nao poe o Qt no PATH: para testar um pacote do windeployqt
+    --fotos PASTA      guarda a tela depois do primeiro toque de cada modo
+                       (desligado por padrao: a foto pega a tela inteira,
+                        notificacoes do Windows inclusive)
+
+Precisa de Pillow. A janela abre em tela cheia por ~1 min e move o cursor.
+Saida: 0 = todo toque clicou; 1 = algum toque se perdeu; 3 = invalido.
+"""
+import ctypes, ctypes.wintypes as wt, os, subprocess, sys, tempfile, time
+from PIL import ImageGrab, ImageChops
+
+args = sys.argv[1:]
+if not args or args[0].startswith('-'):
+    sys.exit(__doc__)
+exe = os.path.abspath(args[0])
+com_qt = '--sem-qt-no-path' not in args
+fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
+if fotos:
+    os.makedirs(fotos, exist_ok=True)
+
+user32 = ctypes.WinDLL('user32', use_last_error=True)
+try:
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))   # pixel fisico
+except Exception:
+    user32.SetProcessDPIAware()
+
+
+class POINTER_INFO(ctypes.Structure):
+    _fields_ = [('pointerType', ctypes.c_uint32), ('pointerId', ctypes.c_uint32),
+                ('frameId', ctypes.c_uint32), ('pointerFlags', ctypes.c_uint32),
+                ('sourceDevice', wt.HANDLE), ('hwndTarget', wt.HWND),
+                ('ptPixelLocation', wt.POINT), ('ptHimetricLocation', wt.POINT),
+                ('ptPixelLocationRaw', wt.POINT), ('ptHimetricLocationRaw', wt.POINT),
+                ('dwTime', wt.DWORD), ('historyCount', ctypes.c_uint32),
+                ('InputData', ctypes.c_int32), ('dwKeyStates', wt.DWORD),
+                ('PerformanceCount', ctypes.c_uint64), ('ButtonChangeType', ctypes.c_int)]
+
+
+class POINTER_TOUCH_INFO(ctypes.Structure):
+    _fields_ = [('pointerInfo', POINTER_INFO), ('touchFlags', ctypes.c_uint32),
+                ('touchMask', ctypes.c_uint32), ('rcContact', wt.RECT),
+                ('rcContactRaw', wt.RECT), ('orientation', ctypes.c_uint32),
+                ('pressure', ctypes.c_uint32)]
+
+
+PT_TOUCH = 2
+F_INRANGE, F_INCONTACT, F_DOWN, F_UPDATE, F_UP = 0x2, 0x4, 0x10000, 0x20000, 0x40000
+if not user32.InitializeTouchInjection(1, 0x3):          # 1 dedo, sem feedback visual
+    sys.exit('InitializeTouchInjection falhou: %d' % ctypes.get_last_error())
+
+
+def _contato(x, y, flags):
+    c = POINTER_TOUCH_INFO()
+    c.pointerInfo.pointerType = PT_TOUCH
+    c.pointerInfo.pointerFlags = flags
+    c.pointerInfo.ptPixelLocation = wt.POINT(x, y)
+    c.touchMask = 0x1 | 0x2 | 0x4                          # area, orientacao, pressao
+    c.rcContact = wt.RECT(x - 4, y - 4, x + 4, y + 4)
+    c.orientation = 90
+    c.pressure = 32000
+    if not user32.InjectTouchInput(1, ctypes.byref(c)):
+        raise OSError('InjectTouchInput falhou: %d' % ctypes.get_last_error())
+
+
+def toque(x, y, segura_ms):
+    _contato(x, y, F_DOWN | F_INRANGE | F_INCONTACT)
+    fim = time.perf_counter() + segura_ms / 1000.0
+    while time.perf_counter() < fim:                       # dedo parado: o Windows quer atualizacao
+        time.sleep(0.008)
+        _contato(x, y, F_UPDATE | F_INRANGE | F_INCONTACT)
+    _contato(x, y, F_UP)
+
+
+def clique_mouse(x, y, segura_ms):
+    user32.SetCursorPos(x, y); time.sleep(0.05)
+    user32.mouse_event(0x2, 0, 0, 0, 0); time.sleep(segura_ms / 1000.0)
+    user32.mouse_event(0x4, 0, 0, 0, 0)
+
+
+def tecla(vk):
+    user32.keybd_event(vk, 0, 0, 0); time.sleep(0.03); user32.keybd_event(vk, 0, 2, 0)
+
+
+def pid_da_frente():
+    pid = wt.DWORD()
+    user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
+    return pid.value
+
+
+# Geometria: a mesma conta do displayScaleFor() em tela cheia, e a superficie
+# encostada no canto (0,0) -- medido. Se estiver errada, o mouse acusa.
+W, H = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+s = max(1.0, min(1080.0 / 480.0, W / 800.0, H / 480.0))
+area = (0, 0, int(800 * s), int(480 * s))
+bx, by = int(570 * s), int(352 * s)     # "Calibracao": 300x44 em (420, 40+290) -> centro (570,352)
+
+env = dict(os.environ)
+for v in ('HM_BL_NAVTEST', 'HM_BL_SHOTS', 'HM_BL_LANG', 'HM_BL_THEME', 'HM_BL_SCALE'):
+    env.pop(v, None)
+env['HM_BL_EXAMS'] = tempfile.mkdtemp(prefix='toque-')     # nao toca o AppData de ninguem
+if com_qt:
+    env['PATH'] = r'C:\Qt\6.11.1\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + env['PATH']
+else:
+    env['PATH'] = ';'.join(p for p in env['PATH'].split(';') if 'qt' not in p.lower())
+p = subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+resultado = []
+try:
+    time.sleep(9)                                           # o splash monta as telas
+    if p.poll() is not None:
+        sys.exit('o simulador saiu sozinho (codigo %s)' % p.returncode)
+
+    # Traz a janela para a frente: processo de fundo nao rouba o foco, e o Alt
+    # apertado durante o SetForegroundWindow e o jeito aceito de liberar isso.
+    janelas = []
+    CB = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+    def _cada(h, _):
+        pid = wt.DWORD(); user32.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == p.pid and user32.IsWindowVisible(h): janelas.append(h)
+        return True
+    user32.EnumWindows(CB(_cada), 0)
+    if not janelas:
+        sys.exit('ABORTADO: nenhuma janela visivel do simulador')
+    user32.keybd_event(0x12, 0, 0, 0)
+    user32.SetForegroundWindow(janelas[0])
+    user32.keybd_event(0x12, 0, 2, 0)
+    time.sleep(0.6)
+    print('tela %dx%d, escala %.2f, alvo (%d,%d) = LVGL (570,352)' % (W, H, s, bx, by))
+
+    for modo, segura in [('mouse', 80), ('toque', 10), ('toque', 80), ('toque', 150), ('toque-duplo', 80)]:
+        ok = 0
+        for n in range(6):
+            if pid_da_frente() != p.pid:
+                sys.exit('ABORTADO: a janela da frente nao e o simulador')
+            tecla(0x76); time.sleep(0.8)                    # F7 = Configuracoes
+            a = ImageGrab.grab(bbox=area)
+            if modo == 'mouse':
+                clique_mouse(bx, by, segura)
+            elif modo == 'toque':
+                toque(bx, by, segura)
+            else:
+                toque(bx, by, segura); time.sleep(0.12); toque(bx, by, segura)
+            time.sleep(0.8)
+            b = ImageGrab.grab(bbox=area)
+            dif = ImageChops.difference(a.convert('L'), b.convert('L')).point(lambda v: 255 if v > 24 else 0)
+            frac = dif.histogram()[255] / float(dif.size[0] * dif.size[1])
+            ok += frac > 0.03                               # navegar troca ~12%; sem clique, 0%
+            if fotos and n == 0:
+                b.save(os.path.join(fotos, '%s-%03dms.png' % (modo, segura)))
+        resultado.append((modo, segura, ok))
+        print('  %-12s %3d ms: %d de 6 viraram clique' % (modo, segura, ok), flush=True)
+finally:
+    p.kill()
+
+if resultado and resultado[0][2] != 6:
+    print('INVALIDO: o mouse nao navegou 6 de 6 -- alvo, tela ou escala errados, e nao o toque.')
+    sys.exit(3)
+perdidos = [r for r in resultado[1:] if r[2] != 6]
+print('TODO TOQUE CLICOU' if not perdidos else 'TOQUE PERDIDO: %s' % perdidos)
+sys.exit(1 if perdidos else 0)

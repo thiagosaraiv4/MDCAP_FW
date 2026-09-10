@@ -56,9 +56,20 @@ public:
     /** Nome da tela no tour, para registro no console. */
     static const char * tourName(int idx);
 
+    /**
+     * Solta o dedo e DESCARTA um aperto ainda nao lido pelo LVGL.
+     *
+     * Para quando o toque se perde (a janela perde o foco, o Windows cancela o
+     * toque): ali nao houve toque completo, e o aperto guardado em
+     * m_press_latched nao pode virar um clique fantasma na leitura seguinte.
+     */
+    void cancelTouch();
+
     int32_t m_last_x = 0;
     int32_t m_last_y = 0;
     bool m_left_button_down = false;
+    /** Aperto que ainda nao passou por uma leitura do indev; ver touchpad_read_cb. */
+    bool m_press_latched = false;
     int act_key = 0;
 
 private:

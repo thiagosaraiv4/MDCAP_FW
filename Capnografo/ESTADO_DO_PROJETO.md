@@ -1,10 +1,84 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — **o pacote A rodou em placa, "com menos desempenho"**: a demo NÃO explica (o `.bat 3` fluido também a tem); entre o `.bat 3` e o A sobram a disposição na RAM e o jeito de gravar. Antes, no mesmo dia: o `.project` estava sem as naturezas de STM32 (corrigido; **não** era a causa do "sem target", que foi procedimento do Ricardo); o pacote B rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
+> Última atualização: **10/09/2026** — **o simulador exigia dois toques no painel de toque: corrigido e provado com toque real do Windows** (mouse 6/6, toque 0/6 → 6/6). Firmware: sem a demo "não melhorou tanto", ~30 fps com período 16 — o custo é o desenho, não o backend. Antes, no mesmo dia: **o pacote A rodou em placa, "com menos desempenho"**: a demo NÃO explica (o `.bat 3` fluido também a tem); entre o `.bat 3` e o A sobram a disposição na RAM e o jeito de gravar. Antes, no mesmo dia: o `.project` estava sem as naturezas de STM32 (corrigido; **não** era a causa do "sem target", que foi procedimento do Ricardo); o pacote B rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖐️ O SIMULADOR PRECISAVA DE DOIS TOQUES — corrigido (10/09/2026)
+
+> O Ricardo, no painel de toque: *"no simulador quando você roda no PC no mouse
+> funciona bem, mas quando passa pro touch você tem que 'tocar 2x' no botão pra
+> ele ativar."* **Tinha razão**, e eu tinha dito o contrário em 08/09 ("precisa
+> de duplo clique? não — medido"). Corrigido no lugar, na rodada de 08/09.
+
+### Reproduzido pelo caminho do painel, e não por evento sintético
+
+`tools/toque-real-windows.py` injeta toque pela pilha do próprio Windows
+(`InjectTouchInput`, `PT_TOUCH`), como um painel faria, e toca "Calibração" nas
+Configurações — um botão que navega no `LV_EVENT_CLICKED`. Seis vezes por modo,
+com o **mouse como controle positivo**:
+
+| | mouse | toque 10 ms | toque 80 ms | toque 150 ms | toque duplo |
+|---|---|---|---|---|---|
+| antes | 6/6 | **0/6** | **0/6** | **0/6** | 6/6 |
+| só a correção 1 | 6/6 | 4/6 | 6/6 | 6/6 | 6/6 |
+| **as duas** | 6/6 | **6/6** | **6/6** | **6/6** | 6/6 |
+| as duas **sabotadas** | 6/6 | 0/6 | 0/6 | 0/6 | 6/6 |
+
+> ⚠️ **As três primeiras rodadas mediram a coisa errada**, e o controle do
+> mouse é que mostrou: o F5 já não abre a tela Geral (a lista do tour mudou), o
+> "Voltar" que eu mirava não navega numa tela aberta pelo tour, e o meu limiar
+> de "a tela mudou" (15%) era alto demais para uma interface escura — navegar
+> troca uns 12% dos pixels. Com o mouse também em 0/6, nenhum daqueles zeros
+> dizia nada sobre o toque.
+
+### A causa: o toque virava mouse fabricado pelo Qt, fora de ordem
+
+O simulador não tratava toque: o Qt convertia em `QMouseEvent`
+(`AA_SynthesizeMouseForUnhandledTouchEvents`). Com `QT_LOGGING_RULES` ligando
+`qt.qpa.events`, a ordem ficou visível:
+
+- **mouse**: aperta → `mousePressEvent` → solta;
+- **toque**: aperta → solta → **só então** `mousePressEvent`.
+
+O aperto chegava depois de o dedo sair. O `m_left_button_down` ficava em `true`
+para sempre, o LVGL via o dedo preso, nenhum clique saía. No segundo toque vinha
+um par aperta/solta normal, e a soltura liberava o clique — o "tocar 2x".
+
+### As duas correções
+
+1. **O toque entra como toque** (`Simulador/mainwindow.cpp`):
+   `setAttribute(Qt::WA_AcceptTouchEvents)` e `TouchBegin`/`TouchUpdate`/
+   `TouchEnd` tratados no `event()`, direto para o LVGL. Aceitar o evento é o
+   que impede o Qt de fabricar o mouse. A posição sai da coordenada global.
+2. **O trinco no `touchpad_read_cb`** (`Simulador/lvglsimulator.cpp`): o LVGL
+   lê o *estado* do dedo a cada ~16 ms, então apertar e soltar entre duas
+   leituras sumia — o 4/6 do toque de 10 ms. Agora um aperto ainda não lido
+   conta como apertado uma vez. `cancelTouch()`, usado quando a janela perde o
+   foco, solta **e** descarta o aperto guardado, para não virar clique fantasma.
+
+### Verificado
+
+| | resultado |
+|---|---|
+| bateria, sem `HM_BL_EXAMS` | **731 ok / 0 falhas** (eram 725; +6 casos de toque) |
+| os 6 casos novos, com as correções **sabotadas** | **5 falham**, exatamente os esperados; o 6º ("TouchEnd solta") passa porque sem TouchBegin não há o que soltar |
+| toque real do Windows | a tabela acima |
+| a ferramenta do repositório | mesmo veredito do script de rascunho: corrigido sai 0, sabotado sai 1 |
+
+> ⚠️ **Achado de passagem, NÃO corrigido.** Com `HM_BL_EXAMS` apontando para
+> uma pasta **vazia**, a bateria dá **1 falha, antes e depois desta correção**:
+> *"todo clicável das 35 telas recebe o próprio toque"* — em
+> `23-buscar-paciente`, um clicável 739×51 em (393,183) fica coberto pelo que
+> ocupa (24,158)-(763,209). Com o arquivo de exames do AppData deste computador,
+> passa. Ou seja: o resultado depende de dado que o teste não cria — a mesma
+> armadilha registrada na seção do simulador ("Verifique com `MDCAP_EXAMS`
+> apontando para um diretório vazio"). **E o Advantech começa com o arquivo
+> vazio**: é o estado em que a tela de busca tem o clicável coberto.
 
 ---
 
@@ -132,6 +206,32 @@ de nome com o `HM_BL` que ele já tem no workspace.
 
 `g_perf` muda de endereço (`0x20006AFC` aqui): no *Live Expressions*, pôr pelo
 **nome**, não pelo endereço.
+
+### Sem a demo, rodou — e "não melhorou tanto assim" (16:53)
+
+O Ricardo desligou a demo pelo caminho da IDE e gravou: *"Rodou com o demo em
+0, mas não melhorou tanto assim, e agora não simula dados."* E sobre o período:
+*"já joguei pra 16 que é 60 fps, mas ele não aguenta, não passa muito de 30."*
+Ele sugeriu FreeRTOS; o Thiago, separar a interface do backend.
+
+**O que o código diz sobre isso** (análise, não medida):
+
+- O backend é pequeno (o sensor simulado roda 2 vezes por segundo) e, sem ele,
+  o Ricardo viu pouca diferença. **Separar o backend ou pôr RTOS não aumenta
+  quadro por segundo**: o trabalho de desenhar cada quadro continua o mesmo.
+- O `flush_cb` do firmware (`Core/Src/main.c:448`) agenda a troca de
+  framebuffer para o apagamento vertical e **chama `lv_display_flush_ready()`
+  na hora, sem esperar por ele**. O ritmo não é preso ao vídeo; então o teto de
+  ~30 fps não é o salto 60 → 30 de vsync, e sim **desenho levando uns 33 ms
+  por quadro**. É lá que está o custo.
+- Efeito colateral a conferir: sem esperar o apagamento, o LVGL pode começar o
+  quadro seguinte no buffer que **ainda está na tela** até o apagamento. Pode
+  dar rasgo na área redesenhada. Não verificado.
+
+O próximo passo é **medir o desenho por tela** (`g_perf.render_us`, ou o
+monitor de desempenho da LVGL), e não mexer na arquitetura. Os suspeitos já
+registrados continuam: o texto da NemaGFX sincronizando por letra e a fonte
+TrueType sem cache.
 
 ### O teste que decide, e custa pouco
 
@@ -988,8 +1088,13 @@ seletor.
 > **Pergunta que abriu a rodada:** a apresentação vai rodar numa Advantech com
 > toque — precisa tratar o clique? precisa de duplo clique?
 >
-> **Resposta medida: não, e não.** Mas a investigação achou outra coisa, e essa
+> ~~**Resposta medida: não, e não.**~~ Mas a investigação achou outra coisa, e essa
 > era grave.
+>
+> ❌ **Errado no painel de verdade (10/09/2026).** Com toque do Windows cada
+> botão precisava de **dois toques**. A "medida" daqui era com evento sintético
+> dentro do Qt e com a leitura do código; nenhuma passava pela pilha de toque do
+> Windows. Ver a seção do topo.
 
 ### O painel muda o problema
 
@@ -1014,7 +1119,7 @@ gravação". **Sem tela cheia a apresentação não funcionava**, e `Ctrl+F` era
 |---|---|---|
 | precisa de duplo clique? | **não** | `LV_EVENT_CLICKED` 55×, `LV_EVENT_DOUBLE_CLICKED` **0×** nos 20 arquivos de `gui/` |
 | duplo toque acidental quebra? | **não** | programa Qt à parte: `press=2`. O `QWidget::mouseDoubleClickEvent` padrão repassa para `mousePressEvent`. Controle negativo (sobrescrevendo com corpo vazio): `press=1` |
-| precisa tratar toque? | **não** | `AA_SynthesizeMouseForUnhandledTouchEvents = true` no Qt 6.11.1, medido; e nenhum `setAttribute` em `Simulador/` declara `WA_AcceptTouchEvents` |
+| precisa tratar toque? | ~~**não**~~ **SIM** | ~~`AA_SynthesizeMouseForUnhandledTouchEvents = true` no Qt 6.11.1, medido; e nenhum `setAttribute` em `Simulador/` declara `WA_AcceptTouchEvents`~~ — era exatamente o defeito: o mouse que o Qt fabrica a partir do toque do Windows chega com o aperto **depois** da soltura. Corrigido em 10/09 |
 
 > ⚠️ Eu tinha **suspeitado** que o duplo toque perdia o segundo clique. Estava
 > errado, e o controle negativo é o que mostra que o teste enxergaria se eu

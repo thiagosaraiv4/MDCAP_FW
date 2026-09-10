@@ -3,6 +3,7 @@
 #include <QDebug>
 #include <QScreen>
 #include <QGuiApplication>
+#include <QTouchEvent>
 
 #define DISPLAY_VER 480
 #define DISPLAY_HOR 800
@@ -81,6 +82,20 @@ MainWindow::MainWindow(QWidget *parent)
      * Ctrl+F continua saindo, para quem tiver teclado. */
     setWindowState(Qt::WindowFullScreen);
     aplicaEscala(true);
+
+    /* O TOQUE ENTRA COMO TOQUE, e nao como mouse que o Qt inventa a partir dele.
+     *
+     * Sem isto o Qt converte o toque em QMouseEvent, e num toque de verdade do
+     * Windows o mousePressEvent chega DEPOIS de o dedo sair: a sequencia vista
+     * aqui era "soltou, apertou". O toque ficava preso em PRESSED, nenhum clique
+     * saia, e o segundo toque e que soltava -- era o "precisa tocar 2x" que o
+     * Ricardo viu no painel em 10/09/2026. Reproduzido com toque injetado pelo
+     * proprio Windows (InjectTouchInput): mouse 6 de 6, toque unico 0 de 6,
+     * toque duplo 6 de 6. Com o mouse nada disso acontece, por isso passou.
+     *
+     * Aceitando o toque aqui (ver event()), o Qt nao sintetiza mais o mouse para
+     * ele, e o aperto chega quando o dedo encosta. */
+    setAttribute(Qt::WA_AcceptTouchEvents);
 }
 
 void MainWindow::aplicaEscala(bool telaCheia)
@@ -126,7 +141,28 @@ void MainWindow::aplicaEscala(bool telaCheia)
 bool MainWindow::event(QEvent *e)
 {
     if(e->type() == QEvent::WindowDeactivate || e->type() == QEvent::TouchCancel) {
-        lvgl->setLeft_button_down(false, lvgl->m_last_x, lvgl->m_last_y);
+        lvgl->cancelTouch();   /* solta E descarta aperto nao lido: sem clique fantasma */
+    }
+
+    /* O dedo, direto para o LVGL -- ver o WA_AcceptTouchEvents no construtor.
+     *
+     * So o primeiro ponto: o aparelho e de um dedo, e o LVGL tambem. A posicao
+     * sai da coordenada GLOBAL, e nao de position(): o toque pode ser entregue a
+     * este widget vindo de um filho, e o global nao depende de quem recebeu.
+     *
+     * Aceitar e devolver true e o que impede o Qt de fabricar o mouse. */
+    if(e->type() == QEvent::TouchBegin || e->type() == QEvent::TouchUpdate ||
+       e->type() == QEvent::TouchEnd) {
+        const QTouchEvent * t = static_cast<const QTouchEvent *>(e);
+        if(!t->points().isEmpty()) {
+            const QEventPoint & pt = t->points().first();
+            const QPoint p = toLvgl(mapFromGlobal(pt.globalPosition()).toPoint());
+            const bool dedo = e->type() != QEvent::TouchEnd &&
+                              pt.state() != QEventPoint::Released;
+            lvgl->setLeft_button_down(dedo, p.x(), p.y());
+        }
+        e->accept();
+        return true;
     }
     return QMainWindow::event(e);
 }

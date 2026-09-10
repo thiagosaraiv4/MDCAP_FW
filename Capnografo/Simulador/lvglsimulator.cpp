@@ -1,6 +1,8 @@
 #include "lvglsimulator.h"
 #include <mainwindow.h>
 #include <QApplication>
+#include <QTouchEvent>
+#include <QPointingDevice>
 
 #include <app.h>
 #include "mag.h"
@@ -1768,6 +1770,32 @@ static int toqueComEscorregao(lv_obj_t * alvo, int32_t desvioY)
     return touchCliques;
 }
 
+/**
+ * Um toque que aperta e solta ANTES da proxima leitura do indev.
+ *
+ * E o toque de 10 ms do Windows: entre apertar e soltar nao roda nenhum
+ * lv_timer_handler(). Sem o trinco do touchpad_read_cb o LVGL nunca via o
+ * PRESSED e o clique sumia -- 4 de 6 com toque injetado pelo proprio Windows.
+ */
+static int toqueRelampago(lv_obj_t * alvo)
+{
+    lv_indev_reset(NULL, NULL);
+    _lvglSimulator->cancelTouch();
+    bombeiaIndev(25);
+
+    lv_obj_update_layout(alvo);
+    lv_area_t a;
+    lv_obj_get_coords(alvo, &a);
+    const int32_t x = (a.x1 + a.x2) / 2;
+    const int32_t y = (a.y1 + a.y2) / 2;
+
+    touchCliques = 0;
+    _lvglSimulator->setLeft_button_down(true, x, y);
+    _lvglSimulator->setLeft_button_down(false, x, y);    /* sem leitura no meio */
+    bombeiaIndev(60);
+    return touchCliques;
+}
+
 static void runTouchTests()
 {
     /* --- controle POSITIVO: um pai que rola de verdade --------------------
@@ -1803,6 +1831,8 @@ static void runTouchTests()
              toqueComEscorregao(alvo, 15) == 1);
     navCheck("escorregar 40 px vira rolagem e o clique some",
              toqueComEscorregao(alvo, 40) == 0);
+    navCheck("toque mais curto que uma leitura do indev ainda clica",
+             toqueRelampago(alvo) == 1);
 
     lv_indev_reset(NULL, NULL);
     lv_obj_delete(pai);
@@ -1865,8 +1895,62 @@ static void runTouchTests()
             QApplication::sendEvent(janela, &desativa);
             navCheck("perder o foco solta o toque preso",
                      !_lvglSimulator->m_left_button_down);
+            navCheck("e nao deixa aperto guardado para virar clique fantasma",
+                     !_lvglSimulator->m_press_latched);
         }
-        _lvglSimulator->setLeft_button_down(false, 0, 0);
+        _lvglSimulator->cancelTouch();
+        lv_indev_reset(NULL, NULL);
+    }
+
+    /* --- o dedo do Windows entra como TOQUE, nao como mouse ---------------
+     *
+     * Antes de 10/09/2026 o toque virava mouse fabricado pelo Qt, e num toque
+     * real do Windows o mousePressEvent chegava DEPOIS de o dedo sair: o toque
+     * ficava preso e so o segundo clicava. A janela agora aceita o toque
+     * (WA_AcceptTouchEvents) e trata TouchBegin/TouchEnd no event().
+     *
+     * O que isto prova: o aperto e a soltura no ponto certo do LVGL, e que o
+     * evento foi ACEITO -- e aceitar e o que impede o Qt de fabricar o mouse. O
+     * que isto NAO prova: a ordem em que o Windows entrega. Isso so o toque
+     * injetado pelo Windows mostra (tools/toque-real-windows.py). */
+    {
+        QWidget * janela = NULL;
+        for(QWidget * w : QApplication::topLevelWidgets())
+            if(qobject_cast<MainWindow *>(w)) janela = w;
+
+        if(janela) {
+            navCheck("a janela aceita toque como toque",
+                     janela->testAttribute(Qt::WA_AcceptTouchEvents));
+
+            static QPointingDevice dedoTeste(QStringLiteral("toque-da-bateria"), 4242,
+                                             QInputDevice::DeviceType::TouchScreen,
+                                             QPointingDevice::PointerType::Finger,
+                                             QInputDevice::Capability::Position, 1, 0);
+            const int32_t lx = 570, ly = 352;       /* "Calibracao" das Configuracoes */
+            const double  s  = _lvglSimulator->displayScale();
+            const QPoint  gl = _lvglSimulator->mapToGlobal(
+                                   QPoint((int)(lx * s + s / 2), (int)(ly * s + s / 2)));
+            const QPointF na = janela->mapFromGlobal(QPointF(gl));
+
+            _lvglSimulator->cancelTouch();
+            QTouchEvent comeca(QEvent::TouchBegin, &dedoTeste, Qt::NoModifier,
+                               { QEventPoint(0, QEventPoint::Pressed, na, QPointF(gl)) });
+            comeca.setAccepted(false);
+            QApplication::sendEvent(janela, &comeca);
+            navCheck("TouchBegin aperta no ponto certo do LVGL",
+                     _lvglSimulator->m_left_button_down &&
+                     qAbs(_lvglSimulator->m_last_x - lx) <= 1 &&
+                     qAbs(_lvglSimulator->m_last_y - ly) <= 1);
+
+            QTouchEvent termina(QEvent::TouchEnd, &dedoTeste, Qt::NoModifier,
+                                { QEventPoint(0, QEventPoint::Released, na, QPointF(gl)) });
+            termina.setAccepted(false);
+            QApplication::sendEvent(janela, &termina);
+            navCheck("TouchEnd solta o dedo", !_lvglSimulator->m_left_button_down);
+            navCheck("o toque e aceito, e o Qt nao fabrica mouse para ele",
+                     comeca.isAccepted() && termina.isAccepted());
+        }
+        _lvglSimulator->cancelTouch();
         lv_indev_reset(NULL, NULL);
     }
 }
@@ -5507,7 +5591,21 @@ void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * indev_data)
     static int32_t last_x = 0;
     static int32_t last_y = 0;
 
-    if(_lvglSimulator->m_left_button_down)
+    /* O TRINCO: um aperto que ainda nao passou por esta leitura conta como
+     * apertado UMA vez, mesmo que o dedo ja tenha saido.
+     *
+     * Este callback le o ESTADO do dedo a cada ~16 ms, e nao os eventos. Um
+     * toque mais curto que isso -- apertar e soltar entre duas leituras --
+     * nunca era visto: sem PRESSED nao ha RELEASED, e sem os dois nao ha
+     * clique. Com toque injetado pelo Windows, um toque de 10 ms clicava 4 de 6
+     * vezes. O mouse raramente cai nisso; dedo leve em painel resistivo, sim.
+     *
+     * Com o trinco a leitura seguinte ve PRESSED, a outra RELEASED, e o LVGL
+     * entrega o clique no ponto onde o dedo encostou. */
+    const bool dedo = _lvglSimulator->m_left_button_down || _lvglSimulator->m_press_latched;
+    _lvglSimulator->m_press_latched = false;
+
+    if(dedo)
     {
         indev_data->point.x = _lvglSimulator->m_last_x;
         indev_data->point.y = _lvglSimulator->m_last_y;
@@ -5978,7 +6076,16 @@ void LvglSimulator::setDisplayScale(double s)
 
 void LvglSimulator::setLeft_button_down(bool click, int32_t x, int32_t y)
 {
+    /* So a TRANSICAO de solto para apertado arma o trinco: arrastar chama isto
+     * com click=true a cada movimento, e isso nao e aperto novo. */
+    if(click && !m_left_button_down) m_press_latched = true;
     m_left_button_down = click;
     m_last_x = x;
     m_last_y = y;
+}
+
+void LvglSimulator::cancelTouch()
+{
+    m_left_button_down = false;
+    m_press_latched = false;
 }

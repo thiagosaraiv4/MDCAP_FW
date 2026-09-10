@@ -6,7 +6,7 @@ próprio script.
 
 Rodar a partir de `Capnografo/tools/`. Precisam só de Python 3 — sem
 dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
-`fontTools`.
+`fontTools`, e `toque-real-windows.py`, que usa Pillow.
 
 > Vieram de `MDCAP_FW/tools/` em 04/09/2026, resgatados antes de a pasta do
 > H743 ser apagada: são da camada de **aplicação**, não do firmware antigo, e
@@ -18,11 +18,13 @@ dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
 | `i18n-vocab.py` | Que palavras da tabela ainda estão sem acento? |
 | `i18n-coluna.py` | A coluna de um idioma mudou desde tal commit? |
 | `font-cmap.py` | A fonte cobre os glifos que a interface usa? |
+| `toque-real-windows.py` | Um toque de dedo no simulador vira clique? |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
 python tools/i18n-coluna.py en HEAD~1     # código 1 se o inglês mudou
 python tools/font-cmap.py nova.ttf --compara
+python tools/toque-real-windows.py caminho/QtLvgl.exe   # código 0 se todo toque clicou
 ```
 
 ## Por que existem
@@ -56,6 +58,16 @@ dos 51 glifos do Latin Extended-A trocados**, com o texto corrido idêntico — 
 texto e compara com `Docs/Font/UFL-1.0.txt`, que é o arquivo oficial da
 Canonical. Aviso legal alterado por descuido não quebra compilação nem teste;
 este script quebra.
+
+**`toque-real-windows.py`** — em 10/09/2026 o simulador exigia **dois toques**
+por botão no painel de toque, com o `navtest` verde e o mouse funcionando. A
+bateria aperta o dedo por evento sintético, dentro do Qt; o painel passa pela
+pilha de toque do Windows, onde o toque virava mouse fabricado pelo Qt e o
+aperto chegava **depois** da soltura. Este script injeta toque pelo próprio
+Windows (`InjectTouchInput`) e conta cliques, com o **mouse como controle
+positivo**: se o mouse não clica 6 de 6, o alvo está errado e o resultado sai
+INVÁLIDO. Abre o simulador em tela cheia por ~1 min e mexe no cursor. Guarda:
+só toca se a janela da frente for a do simulador.
 
 Ver também `verifica-nul.sh`, aqui nesta pasta: procura byte NUL em arquivo de
 texto — um NUL faz `grep` e `ripgrep` pularem o arquivo **calados**, e "nenhum

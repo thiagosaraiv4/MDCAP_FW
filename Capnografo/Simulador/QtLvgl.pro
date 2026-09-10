@@ -70,6 +70,22 @@ SOURCES += $$files($$PWD/../HM_BL/Application/Fonts/*.c, true)
 HEADERS += $$files($$PWD/../HM_BL/Application/Fonts/*.h, true)
 
 # Telas (compartilhadas com o firmware)
+# ⚠ O $$files() e expandido NA HORA DO QMAKE, nao na hora do make.
+#
+# Consequencia: quem ja tem pasta de build gerada ANTES de um arquivo novo
+# aparecer aqui continua compilando a lista velha. O arquivo novo nao entra, e o
+# link morre com dezenas de "undefined reference" apontando para os arquivos que
+# o USAM -- nunca para o que faltou. Aconteceu em 09/09/2026 com o mdiTheme.c:
+# 61 erros, nenhum deles no arquivo ausente.
+#
+# QUEM ACRESCENTAR ARQUIVO EM App/gui/ TEM DE TOCAR ESTE .pro.
+# Basta mudar qualquer coisa (um comentario serve): o Qt Creator compara o
+# carimbo de tempo do .pro com o do Makefile e re-roda o qmake sozinho. Sem
+# isso, so manualmente em Build > Run qmake.
+#
+# Tentei fazer o Makefile depender do DIRETORIO com
+# QMAKE_INTERNAL_INCLUDED_FILES; nao funciona -- o qmake nao poe o caminho na
+# regra de regeneracao. Medido, nao suposto.
 SOURCES += $$files($$PWD/../HM_BL/Application/App/gui/*.c, true)
 
 SOURCES += \

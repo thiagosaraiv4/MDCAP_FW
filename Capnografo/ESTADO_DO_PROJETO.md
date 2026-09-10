@@ -396,11 +396,119 @@ bom também porque a LVGL desenha sombra em software.
 escolhido (prova que o `themePending()` chega ao widget) e o "Voltar" cabe
 inteiro. O problema dela é o fundo, não a geometria.
 
+### ✅ As duas causas raízes, resolvidas (10/09/2026)
+
+Nada de remendo em 33 arquivos. **Três** mudanças estruturais — a terceira
+apareceu na medição e não estava prevista.
+
+**1. O tema embutido da LVGL passou a seguir o nosso.** `themeInstallLvgl()`
+(`mdiTheme.c`) chama `lv_theme_default_init()` com `dark = (tema != CLARO)` e as
+cores primária e secundária vindas dos tokens, no lugar do azul e vermelho de
+fábrica. Chamada no topo do `main_app()`, **antes do `appInit()`** — o tema só
+vale para o que for construído depois.
+
+**2. A página deixou de ser transparente.** `mainPageStyle` foi de
+`LV_OPA_0` para `LV_OPA_COVER` com `bg_color = COL_BG_APP`. Ninguém sobrepunha
+isso porque as telas sobrepõem a **cor** e não a **opacidade** — e cor sem
+opacidade não pinta.
+
+**3. A tinta dos botões, que as duas primeiras não resolveram.** O tema de
+fábrica pinta o botão com a cor primária e escolhe a tinta *para ela*; o nosso
+código sobrepõe o **fundo** do botão com `COL_BG_PANEL` e não sobrepõe a tinta,
+então a premissa do tema quebra. Eram **27 rótulos em 10 arquivos**.
+
+Resolvido num lugar só, do jeito que a própria LVGL documenta
+(`examples/styles/lv_example_style_15.c`): um tema-filho com `apply_cb` que
+acrescenta um estilo de `text_color` aos objetos da classe `lv_button`. Estilo
+de tema fica **abaixo** do estilo local, então rótulo que já define a própria
+cor — o "Iniciar gravação" sobre o acento — continua ganhando.
+
+### Tema claro: as novas medidas
+
+| caso | antes | depois |
+|---|---|---|
+| relógio da barra superior | **1,12** | **14,20** |
+| rótulo "Marcador de evento" | **1,07** | **15,42** |
+| botão "Voltar" (ajustes) | **1,07** | **15,42** |
+| botão "Calibração" | **1,07** | **15,42** |
+| botão "Limites de alarme" | **1,07** | **15,42** |
+| rótulo "Idioma" (gerais) | **1,75** | **7,96** |
+
+Todos acima do piso de **4,5:1** para texto. E a varredura de tinta herdada:
+
+```
+ANTES   33 telas de 35 com branco herdado,  7.101 px
+DEPOIS   1 tela  de 35,                        83 px
+```
+
+### 🔴 Regressão no ardósia: o que mudou, item a item
+
+O invariante pedido era aparência 100% idêntica no ardósia. **Os itens 1 e 2
+cumprem; o item 3 não, e o número está aqui para a decisão ser sua.**
+
+Medido por histograma global sobre as 35 telas, com o par de duas capturas do
+**mesmo binário** como piso de ruído (**2.650 px**):
+
+| mudança | pixels | veredito |
+|---|---|---|
+| item 1 (tema dinâmico + paleta dos tokens) | **0** acima do ruído | ✅ idêntico |
+| item 2 (página opaca) | 990.072, **todos** em `08-gerais` e `16-abertura` | ✅ era o pedido |
+| item 3 (tinta dos botões) | **40.410** | ⚠️ **decisão** |
+
+O item 1 é o achado mais tranquilizador: trocar a primária de azul para
+`#18a898` e a secundária de vermelho para `#d02c28` **não mexeu em um pixel** —
+tudo que dependia delas já era sobreposto pelo `applyMdiTheme()`.
+
+O item 3 é rótulo de botão saindo de branco puro (`#ffffff`, herdado) para
+`COL_TEXT` (`#f0f4f8`): **−5.282 px de branco, +5.411 de `#f7f7ff`**, mais ~3 mil
+de anti-aliasing. Em contraste sobre o painel, 21,0 → 18,4 — os dois muito acima
+de qualquer piso, e a diferença é imperceptível a olho. **É alinhamento de cor,
+não mudança de layout**: hoje os botões usam um branco e todo o resto da
+interface usa outro.
+
+> Se o invariante tiver de valer ao pé da letra, o item 3 pode ficar condicional
+> ao tema claro — uma linha. Mas aí um tema futuro de fundo médio traz o defeito
+> de volta, e o conserto deixa de ser estrutural.
+
+### Medido — as duas causas raízes
+
+```
+simulador   725 ok, 0 falhas       (inalterado; nenhuma assercao olha pixel)
+firmware    0 errors, 7 warnings   os MESMOS 7
+            text 488.632   data 684   bss 2.473.176
+```
+
+**+456 de `text`** contra o `1ac70d9` (488.176): o `themeInstallLvgl()`, o estilo
+de botão e o tema-filho. O `bss` **não mudou** — o tema-filho é alocado no heap
+do LVGL, uma vez, e o estilo de botão é `static`.
+
+O **tema de alto contraste** também foi conferido: mudou 1.028.726 px, e todos
+pelo mesmo motivo do ardósia — `#101418` → `#000000` nas duas telas de fundo
+vazado, mais a troca de branco por `COL_TEXT` nos botões. Nenhuma outra tela.
+
+> ⚠️ As 725 asserções **não cobrem nada disto**. Elas não olham pixel. Toda a
+> verificação desta rodada é captura e histograma — e a captura não é
+> determinística, então o piso de ruído (2.650 px) tem de ser medido junto,
+> sempre.
+
+### O que ainda falta no tema claro
+
+**Uma tela, 83 px:** `16-abertura`. É o **brilho decorativo** que varre a logo
+(`splash.c:242`, `lv_color_white()` — a quarta cor crua que a auditoria já tinha
+apontado). Num fundo claro ele some. A logo de baixo continua em `COL_TEXT` e
+legível, então é efeito degradado, não tela quebrada.
+
+Não inventei cor: "qual é o brilho de um destaque sobre fundo claro" é decisão
+de desenho. `COL_ACCENT` funcionaria nos três temas, mas mudaria a abertura do
+ardósia.
+
 ### O que falta
 
-1. Decidir o conserto do `LV_THEME_DEFAULT_DARK` — **o claro não sai sem isso**.
-2. Decidir sobre a dívida de contraste do `ALARM` como texto (3,19 no ardósia).
-3. Nada disto rodou em placa.
+1. **Decidir sobre o item 3** (tinta dos botões): manter estrutural, aceitando
+   40.410 px de mudança no ardósia, ou torná-lo condicional ao tema claro.
+2. Decidir a cor do brilho da abertura no tema claro (`splash.c:242`).
+3. Decidir sobre a dívida de contraste do `ALARM` como texto (3,19 no ardósia).
+4. Nada disto rodou em placa.
 
 ---
 

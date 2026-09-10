@@ -195,6 +195,56 @@ bool themeSetPending(themeId_t t)
     return true;
 }
 
+/* ---- o tema embutido da LVGL, amarrado ao nosso ------------------------- */
+
+static lv_style_t s_estiloBotao;    /**< tinta dos botoes; ver themeInstallLvgl */
+static lv_theme_t * s_temaFilho;    /**< criado uma vez, reaproveitado depois  */
+
+/**
+ * Roda para CADA objeto criado, depois do tema base.
+ *
+ * So mexe em botao, e so na cor do texto. lv_obj_add_style poe o estilo na
+ * camada do TEMA, abaixo do estilo local -- entao rotulo que define a propria
+ * cor (o "Iniciar gravacao" sobre o acento, por exemplo) continua ganhando.
+ */
+static void aplicaMdi(lv_theme_t * th, lv_obj_t * obj)
+{
+    LV_UNUSED(th);
+    if(lv_obj_check_type(obj, &lv_button_class)) {
+        lv_obj_add_style(obj, &s_estiloBotao, 0);
+    }
+}
+
+void themeInstallLvgl(lv_display_t * disp)
+{
+    if(disp == NULL) disp = lv_display_get_default();
+    if(disp == NULL) return;
+
+    /* O modo escuro passa a vir do TEMA ATIVO, e nao mais do lv_conf.h. As
+     * cores primaria e secundaria saem dos tokens, no lugar do azul e do
+     * vermelho de fabrica da LVGL. */
+    lv_theme_t * base = lv_theme_default_init(disp,
+                                              themeCol(T_ACCENT),
+                                              themeCol(T_ALARM),
+                                              themeActive() != THEME_CLARO,
+                                              LV_FONT_DEFAULT);
+    if(base == NULL) return;
+
+    lv_style_init(&s_estiloBotao);
+    lv_style_set_text_color(&s_estiloBotao, themeCol(T_TEXT));
+
+    /* Criado UMA vez. Chamar de novo (troca de tema em tempo de execucao, que
+     * hoje nao existe) reaproveita o mesmo objeto em vez de vazar um por
+     * chamada -- o tema e alocado no heap do LVGL. */
+    if(s_temaFilho == NULL) s_temaFilho = lv_theme_create();
+    if(s_temaFilho == NULL) return;
+
+    lv_theme_copy(s_temaFilho, base);
+    lv_theme_set_parent(s_temaFilho, base);
+    lv_theme_set_apply_cb(s_temaFilho, aplicaMdi);
+    lv_display_set_theme(disp, s_temaFilho);
+}
+
 const char * themeName(themeId_t t)
 {
     if((unsigned)t >= (unsigned)THEME_COUNT) return "desconhecido";

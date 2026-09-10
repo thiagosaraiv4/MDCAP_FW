@@ -242,8 +242,23 @@ void appTask(lv_timer_t * timer)
 void appInit()
 {
     // Set styles for main page and status bar
+    /* FUNDO OPACO, e nao transparente.
+     *
+     * Com LV_OPA_0 a pagina nao pintava nada e o que aparecia era o fundo da
+     * TELA, que vem do tema embutido da LVGL. Resultado medido em 10/09/2026:
+     * "08-gerais" e "16-abertura" tinham fundo #101418 nos TRES temas -- no
+     * claro, com rotulos escuros por cima, o rotulo "Idioma" ficava em 1,75:1.
+     *
+     * Ninguem sobrepunha isto porque as telas sobrepoem a COR (bg_color) e nao
+     * a OPACIDADE: cor sem opacidade nao pinta. Era o achado BAIXO 7 da
+     * auditoria de 09/09, inerte no escuro e bloqueador no claro.
+     *
+     * Efeito colateral CONHECIDO e desejado: no ardosia essas duas telas
+     * deixam de ser #101418 e passam a ser #080c10, igual a todas as outras.
+     * A diferenca existia e ninguem tinha notado. */
     lv_style_init(&mainPageStyle);
-    lv_style_set_bg_opa(&mainPageStyle, LV_OPA_0);
+    lv_style_set_bg_opa(&mainPageStyle, LV_OPA_COVER);
+    lv_style_set_bg_color(&mainPageStyle, COL_BG_APP);
     lv_style_set_border_opa(&mainPageStyle, LV_OPA_0);
 
     lv_style_init(&StatusStyle);
@@ -497,6 +512,28 @@ void main_app(void)
 	HAL_GPIO_WritePin(PRH_EN_GPIO_Port, PRH_EN_Pin, GPIO_PIN_SET);
 	HAL_GPIO_WritePin(LTDC_EN_GPIO_Port, LTDC_EN_Pin, GPIO_PIN_SET);
 #endif
+
+    /* O TEMA EMBUTIDO DA LVGL TAMBEM TEM DE SEGUIR O NOSSO.
+     *
+     * A lv_display_create() aplica o lv_theme_default sozinha, com
+     * LV_THEME_DEFAULT_DARK do lv_conf.h -- um valor de COMPILACAO, que nao
+     * sabe nada da nossa tabela. Todo widget que define fonte mas NAO define
+     * cor herda a tinta desse tema. No escuro isso acerta por acidente; no
+     * tema claro fica branco sobre branco.
+     *
+     * Medido em 10/09/2026, nas 35 telas capturadas com HM_BL_THEME=claro:
+     * 33 delas tinham texto herdado ilegivel -- o relogio da barra em 1,12:1 e
+     * os cinco botoes da tela de ajustes em 1,07:1. O proprio comentario do
+     * LV_THEME_DEFAULT_DARK ja registrava o sintoma desde a migracao ("no modo
+     * claro a interface fica branco sobre branco"), e a solucao de entao foi
+     * fixar o modo escuro. Com tres temas isso deixou de servir.
+     *
+     * ANTES do appInit(): e ele que cria a StatusBar e as telas, e o tema so
+     * vale para o que for construido depois.
+     *
+     * As cores primaria e secundaria vem dos tokens, e nao mais do azul e do
+     * vermelho de fabrica da LVGL. */
+    themeInstallLvgl(lv_display_get_default());
 
     appInit();
 

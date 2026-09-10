@@ -118,6 +118,30 @@ themeId_t    themeActive(void);
 bool         themeSet(themeId_t t);
 
 /**
+ * Faz o TEMA EMBUTIDO DA LVGL seguir o tema ativo.
+ *
+ * Tem de ser chamada no arranque, DEPOIS de resolver o tema ativo e ANTES de
+ * qualquer widget existir -- o tema so vale para o que for construido depois.
+ *
+ * Resolve duas coisas que a paleta sozinha nao resolve:
+ *
+ *  1. o modo claro/escuro do lv_theme_default, que ate 10/09/2026 vinha de
+ *     LV_THEME_DEFAULT_DARK, um valor de COMPILACAO. Widget que define fonte
+ *     mas nao cor herda a tinta dele; no tema claro isso dava branco sobre
+ *     branco em 33 das 35 telas;
+ *  2. a cor de texto dos BOTOES. O tema de fabrica pinta o botao com a cor
+ *     primaria e escolhe a tinta para ela; o nosso codigo sobrepoe o FUNDO do
+ *     botao com COL_BG_PANEL e nao sobrepoe a tinta, entao a premissa do tema
+ *     quebra. Sao 27 rotulos em 10 arquivos, e consertar um a um seria remendo.
+ *     Aqui um tema-filho com apply_cb resolve num lugar so, do jeito que a
+ *     propria LVGL documenta (examples/styles/lv_example_style_15.c).
+ *
+ * Rotulo que JA define a propria cor continua ganhando: o estilo do tema fica
+ * abaixo do estilo local na precedencia do LVGL.
+ */
+void         themeInstallLvgl(lv_display_t * disp);
+
+/**
  * O tema ESCOLHIDO, que pode nao ser o que esta na tela.
  *
  * Existe porque trocar o tema com telas montadas deixa a tela com dois temas ao

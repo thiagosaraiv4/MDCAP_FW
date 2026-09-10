@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **09/09/2026** — mecanismo de temas pronto; simulador pronto para o painel de toque; dois pacotes entregues
+> Última atualização: **10/09/2026** — três temas entregues (ardósia, claro, alto contraste); simulador pronto para o painel de toque; dois pacotes entregues
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -502,13 +502,90 @@ Não inventei cor: "qual é o brilho de um destaque sobre fundo claro" é decis�
 de desenho. `COL_ACCENT` funcionaria nos três temas, mas mudaria a abertura do
 ardósia.
 
-### O que falta
+### ✅ DECIDIDO em 10/09/2026, e a rodada fecha aqui
 
-1. **Decidir sobre o item 3** (tinta dos botões): manter estrutural, aceitando
-   40.410 px de mudança no ardósia, ou torná-lo condicional ao tema claro.
-2. Decidir a cor do brilho da abertura no tema claro (`splash.c:242`).
-3. Decidir sobre a dívida de contraste do `ALARM` como texto (3,19 no ardósia).
-4. Nada disto rodou em placa.
+**Item 3 — tinta dos botões: unificação global aprovada.** `COL_TEXT` em todos
+os temas, sem condicionamento. Os 40.410 px de mudança no ardósia são aceitos:
+alinhamento tipográfico é o comportamento correto, e manter dois brancos na
+mesma interface era o defeito, não a correção. **Nenhuma linha muda** — é o que
+já está no `09db478`.
+
+**Brilho da abertura (`splash.c:242`): fica como está.** Efeito cosmético de
+arranque, dois segundos, sem implicação clínica. O `lv_color_white()` continua
+inventariado como a quarta cor crua fora da paleta, agora com decisão registrada
+em vez de pendência.
+
+### Os três temas, entregues
+
+| | ardósia | claro | contraste |
+|---|---|---|---|
+| origem da paleta | a de sempre | estudo 1c | estudo 1d |
+| tinta ≥ 4,5:1 em todo fundo | 4,89 | 4,84 | 8,56 |
+| acento/alarme ≥ 3,0:1 | 3,19 | 3,74 | 5,00 |
+| toda cor na grade RGB565 | ✅ | ✅ | ✅ |
+| 35 telas capturadas e revisadas | ✅ | ✅ | ✅ |
+
+**O caminho completo de uma troca de tema:**
+
+```
+seletor (Ajustes gerais) -> themeSetPending()
+   -> Voltar -> settingsStoreSaveIfChanged() -> byte themeId, registro de 24 B
+   -> arranque seguinte -> settingsStoreLoad() -> themeSet()
+   -> themeInstallLvgl()  -> lv_theme_default_init(dark = tema != CLARO)
+                          -> tema-filho com apply_cb (tinta dos botoes)
+   -> appInit() monta as telas ja com tudo resolvido
+```
+
+**As três peças que fazem isso funcionar, e que não são óbvias:**
+
+1. **`themeSetPending()` e não `themeSet()`** no seletor. Trocar o ativo com as
+   telas montadas repinta só os 87 sítios que rodam depois da construção — o
+   primeiro em até 100 ms, pelo `alarmTask` — e deixa a tela com dois temas ao
+   mesmo tempo, atingindo a semântica de cor de alarme da IEC 60601-1-8.
+2. **`themeInstallLvgl()` antes do `appInit()`**. O tema só vale para o que for
+   construído depois.
+3. **O tema-filho com `apply_cb`**, e não 27 remendos. O tema de fábrica escolhe
+   a tinta do botão para a cor primária; nosso código sobrepõe o fundo e não a
+   tinta. Um estilo na camada do tema resolve num lugar e deixa quem define a
+   própria cor continuar ganhando.
+
+### Números finais da rodada (build limpo de 10/09/2026)
+
+```
+firmware    0 errors, 7 warnings      os mesmos 7 de sempre, nenhum novo
+            text 488.632   data 684   bss 2.473.176
+            FLASH 489.316 B de 4 MB  ->  11,7%
+simulador   725 ok, 0 falhas
+capturas    105 PNGs (3 temas x 35 telas), todos 800x480
+```
+
+Trajetória do `.text` na rodada inteira, para quem for medir o custo depois:
+
+| commit | `.text` | o que somou |
+|---|---|---|
+| `524c4e6` | 488.520 | antes do mecanismo |
+| `e09e382` | 487.368 | tabela de cores (**−1.152**: imediato no lugar de pool literal) |
+| `c9405e9` | 487.424 | X-macro, guarda de NULL, `themeId` |
+| `1ac70d9` | 488.176 | os dois temas novos e o seletor |
+| `09db478` | **488.632** | tema-filho da LVGL e página opaca |
+
+Saldo da rodada: **+112 bytes** de `.text` para três temas, seletor,
+persistência e o tema-filho. O `bss` subiu 32 bytes, dos ponteiros de widget do
+seletor.
+
+### O que continua em aberto
+
+1. **A dívida de contraste do `ALARM` como texto.** É usado em
+   `set_style_text_color` 8 vezes, então o piso correto seria 4,5 e não 3,0 — e
+   o ardósia dá **3,19** sobre o painel. **O tema que está na placa já não
+   cumpre.** Subir muda a paleta de produção; é decisão de projeto, não de tema.
+2. **Nada disto rodou em placa.**
+
+> ⚠️ **As 725 asserções não cobrem os temas visualmente.** Elas travam os 36
+> literais, o contraste calculado e o comportamento do seletor — mas **não olham
+> pixel**. A verificação de aparência foi captura mais histograma, e a captura
+> **não é determinística**: o piso de ruído (2.650 px em 35 telas) tem de ser
+> medido junto, sempre, com duas rodadas do mesmo binário.
 
 ---
 

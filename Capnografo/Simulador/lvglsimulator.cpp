@@ -1473,9 +1473,47 @@ static void runThemeTests()
     navCheck("tema inexistente e recusado", !themeSet((themeId_t)THEME_COUNT));
     navCheck("e recusar NAO troca o tema ativo", themeActive() == THEME_ARDOSIA);
     navCheck("tema valido e aceito", themeSet(THEME_ARDOSIA));
-    navCheck("todo tema tem nome", themeName(THEME_ARDOSIA)[0] != ' ');
-    navCheck("tema inexistente nao tem nome de verdade",
-             themeName((themeId_t)THEME_COUNT)[0] == '?');
+
+    /* NOME DE TODO TEMA, e nao so do primeiro.
+     *
+     * A versao anterior deste caso chamava-se "todo tema tem nome" e testava
+     * APENAS o THEME_ARDOSIA. O nome mentia sobre o que ele cobria, e uma
+     * auditoria provou: somar um tema sem linha em s_nomes deixava
+     * themeName() devolver NULL com a bateria verde -- e NULL no motor de
+     * fontes do LVGL e HardFault no MCU. */
+    bool nomesOk = true;
+    for(int t = 0; t < THEME_COUNT; t++) {
+        const char * n = themeName((themeId_t)t);
+        if(n == NULL || n[0] == '\0') nomesOk = false;
+    }
+    navCheck("TODO tema tem nome, e nenhum e NULL ou vazio", nomesOk);
+    navCheck("tema inexistente tambem devolve nome, nunca NULL",
+             themeName((themeId_t)THEME_COUNT) != NULL &&
+             themeName((themeId_t)THEME_COUNT)[0] != '\0');
+
+    /* LINHA ZERADA DA TABELA.
+     *
+     * Papel esquecido na geracao vira {0,0,0} -- preto puro -- e o guarda de
+     * faixa do themeCol() nao pega, porque o id existe. A rede da grade
+     * RGB565 tambem nao pega: preto CAI na grade.
+     *
+     * NAO da para simplesmente proibir preto: o tema de contraste ampliado
+     * usa #000000 como fundo de proposito. O que nao pode e um tema ter os
+     * DOZE papeis iguais -- isso so acontece em linha inteira zerada. */
+    bool linhaViva = true;
+    for(int t = 0; t < THEME_COUNT; t++) {
+        themeSet((themeId_t)t);
+        lv_color_t primeira = themeCol((themeColorId_t)0);
+        bool todasIguais = true;
+        for(int k = 1; k < T_COUNT; k++) {
+            lv_color_t c = themeCol((themeColorId_t)k);
+            if(c.red != primeira.red || c.green != primeira.green ||
+               c.blue != primeira.blue) { todasIguais = false; break; }
+        }
+        if(todasIguais) linhaViva = false;
+    }
+    themeSet(THEME_ARDOSIA);
+    navCheck("nenhum tema tem os doze papeis iguais (linha zerada)", linhaViva);
 }
 
 /* ---- REV-38: o caminho do DEDO -------------------------------------------

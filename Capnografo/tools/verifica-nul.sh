@@ -53,7 +53,12 @@ detecta() {
 }
 
 lista_fontes() {
-    find HM_BL tools -type f \
+    # Simulador/ entrou em 09/09/2026, depois de um NUL cru passar batido
+    # justamente ali: lvglsimulator.cpp tem 5.729 linhas e carrega a bateria
+    # inteira de assercoes, e a guarda varria HM_BL e tools mas NAO ele. O
+    # detector dizia "ok, nenhum byte NUL" com o byte no disco -- provado por
+    # injecao antes de consertar.
+    find HM_BL Simulador tools -type f \
          \( -name "*.c" -o -name "*.cpp" -o -name "*.h" -o -name "*.hpp" \
             -o -name "*.md" -o -name "*.txt" -o -name "*.sh" -o -name "*.py" \) \
          -not -path "*/Debug/*" -not -path "*/build/*" -print0 2>/dev/null

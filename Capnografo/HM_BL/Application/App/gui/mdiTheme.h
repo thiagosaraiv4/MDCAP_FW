@@ -10,7 +10,7 @@
  *
  * REGRA DE COR: vermelho e ambar sao exclusivos de alarme e fora-de-faixa.
  * Nunca uma cor por parametro — se um valor e sempre vermelho, vermelho deixa
- * de significar alguma coisa quando importa.
+ * de significar alguma coisa quando importa. Vale em QUALQUER tema.
  */
 
 #ifndef APPLICATION_APP_GUI_MDITHEME_H_
@@ -23,42 +23,68 @@ extern "C" {
 #endif
 
 /**
- * OS DOZE PAPEIS DE COR. Cada tema da um valor a cada um destes.
+ * A LISTA DOS DOZE PAPEIS DE COR — a unica fonte.
  *
- * A ordem e a do bloco de tokens que estava aqui antes, e a mesma da tabela em
- * mdiTheme.c. Mexer na ordem sem mexer na tabela troca as cores de lugar em
- * silencio, entao o teste de arranque confere os doze valores um a um.
+ * O enum abaixo e a tabela de mdiTheme.c saem DAQUI, das mesmas doze linhas.
+ * Nao ha como um crescer sem o outro, e e por isso que a lista existe: a
+ * versao anterior mantinha enum e tabela em paralelo, e uma auditoria mostrou
+ * que somar um papel sem somar a linha compilava em silencio e dava PRETO na
+ * tela — {0,0,0} de inicializacao implicita. Agora falta de linha e erro de
+ * compilacao.
+ *
+ * A ordem e a dos tokens historicos. Mexer nela e inofensivo: a tabela usa
+ * inicializador designado gerado desta mesma lista, entao enum e tabela andam
+ * juntos por construcao.
  */
+#define THEME_TOKENS(X) \
+    X(BG_APP)           \
+    X(BG_SURFACE)       \
+    X(BG_PANEL)         \
+    X(BORDER)           \
+    X(TEXT)             \
+    X(TEXT_SEC)         \
+    X(TEXT_TER)         \
+    X(ACCENT)           \
+    X(ACCENT_2)         \
+    X(ALARM)            \
+    X(WARN)             \
+    X(OK)
+
+/** Os doze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
-    T_BG_APP = 0,
-    T_BG_SURFACE,
-    T_BG_PANEL,
-    T_BORDER,
-    T_TEXT,
-    T_TEXT_SEC,
-    T_TEXT_TER,
-    T_ACCENT,
-    T_ACCENT_2,
-    T_ALARM,
-    T_WARN,
-    T_OK,
+#define THEME_X_ENUM(n) T_##n,
+    THEME_TOKENS(THEME_X_ENUM)
+#undef THEME_X_ENUM
     T_COUNT
 } themeColorId_t;
 
 /**
- * Os temas disponiveis.
+ * A LISTA DOS TEMAS — a outra unica fonte.
  *
- * Hoje ha um so, e ele e EXATAMENTE a paleta que o aparelho sempre teve. Somar
- * um tema e preencher doze valores em mdiTheme.c e nada mais: as 487 chamadas
- * de cor espalhadas pelas telas nao mudam, porque os macros COL_* guardaram o
- * nome e passaram a resolver na tabela.
+ * Cada linha da o sufixo do tema e o nome tecnico. O enum themeId_t, a tabela
+ * de cores e o vetor de nomes saem todos daqui.
+ *
+ * PARA SOMAR UM TEMA sao dois passos, e esquecer qualquer um dos dois NAO
+ * compila:
+ *   1. uma linha aqui,      X(CLARO, "claro")
+ *   2. os doze #define de valor em mdiTheme.c, com o prefixo do tema:
+ *      CLARO_BG_APP, CLARO_BG_SURFACE, ... CLARO_OK.
+ *
+ * Faltando um valor, o gerador da tabela referencia um macro inexistente e o
+ * compilador para. Faltando a linha 1, o tema nao existe para ninguem.
  */
+#define THEME_LIST(X) \
+    X(ARDOSIA, "ardosia")   /**< ardosia fria — a paleta de sempre */
+
+/** Os temas. Gerado de THEME_LIST — nao escreva a mao. */
 typedef enum {
-    THEME_ARDOSIA = 0,   /**< ardosia fria — o de sempre */
+#define THEME_X_ID(n, s) THEME_##n,
+    THEME_LIST(THEME_X_ID)
+#undef THEME_X_ID
     THEME_COUNT
 } themeId_t;
 
-/** A cor deste papel no tema ativo. */
+/** A cor deste papel no tema ativo. Papel fora da faixa devolve o texto. */
 lv_color_t   themeCol(themeColorId_t id);
 
 /** Qual tema esta ativo. */
@@ -67,35 +93,55 @@ themeId_t    themeActive(void);
 /**
  * Troca o tema ativo.
  *
- * NAO REPINTA NADA. As telas sao construidas UMA vez (o load*Screen() apenas
- * chama guiShowPage), entao a cor de cada widget foi resolvida no arranque e o
- * que estiver na tela continua como esta. O tema novo vale a partir da proxima
- * construcao — ou seja, do proximo arranque.
+ * ⚠ NAO REPINTA A TELA INTEIRA, E O QUE ELE REPINTA E O PROBLEMA.
  *
- * Repintar ao vivo exigiria reconstruir as telas, e sao 353 ponteiros de widget
- * guardados em static/global espalhados por 20 modulos: qualquer um nao
- * reatribuido vira ponteiro solto, e ponteiro solto no LVGL e HardFault, nao
- * tela feia. Ver a secao de temas no ESTADO_DO_PROJETO.md.
+ * A cor de cada widget e resolvida quando o widget e CONSTRUIDO, e as telas sao
+ * construidas no arranque. Mas 87 dos 436 sitios de chamada rodam DEPOIS disso
+ * — em callbacks LV_EVENT_DRAW_*, em tarefas periodicas (alarmTask a cada
+ * 100 ms, calorimeterTask a cada 500 ms) e em 7 das 12 load*Screen(), que
+ * passam por caminho de refresh. Medido no assembly em 09/09/2026.
+ *
+ * Consequencia: trocar o tema com telas montadas deixa a tela COM DOIS TEMAS AO
+ * MESMO TEMPO, e o primeiro pedaco a virar aparece em ate 100 ms. Num aparelho
+ * medico isso atinge a semantica de cor de alarme da IEC 60601-1-8.
+ *
+ * Entao, ate existir reconstrucao de telas, este setter so deve ser chamado
+ * ANTES de main_app() montar a interface. Reconstruir ao vivo exigiria
+ * reatribuir 353 ponteiros de widget guardados em static/global por 20 modulos:
+ * qualquer um esquecido vira ponteiro solto, e ponteiro solto no LVGL e
+ * HardFault, nao tela feia. Ver a secao de temas no ESTADO_DO_PROJETO.md.
  *
  * @return false se o id nao existe; nesse caso o tema ativo NAO muda.
  */
 bool         themeSet(themeId_t t);
 
-/** Nome tecnico do tema, para registro. Nunca NULL. */
+/**
+ * Nome tecnico do tema, para registro.
+ *
+ * NUNCA devolve NULL, nem para id fora da faixa: quem consome isto costuma ser
+ * o motor de fontes do LVGL, e ponteiro nulo ali e HardFault no MCU. Fora da
+ * faixa devolve "desconhecido".
+ */
 const char * themeName(themeId_t t);
 
 /*
- * OS DOZE TOKENS. Continuam com o mesmo nome de antes, de proposito: as 487
- * chamadas espalhadas pelas telas nao souberam da mudanca.
+ * OS DOZE TOKENS. Continuam com o mesmo nome de antes, de proposito: os 484
+ * usos espalhados pelas telas nao souberam da mudanca.
  *
- * Viraram chamada de funcao, e nao constante. Isso e seguro aqui porque todos
- * os 487 usos sao ARGUMENTO de funcao, avaliados em tempo de execucao. Conferi
- * que nenhum esta em inicializador estatico de escopo de arquivo — o unico
- * agregado, o segColor[3] do calorimeter.c, e local, e agregado local aceita
- * expressao nao-constante desde o C99.
+ * Viraram chamada de funcao, e nao constante. Isso e seguro porque todos os
+ * usos sao ARGUMENTO de funcao, avaliados em tempo de execucao — nenhum esta em
+ * inicializador estatico de escopo de arquivo (o unico agregado, o segColor[3]
+ * do calorimeter.c, e local, e agregado local aceita expressao nao-constante
+ * desde o C99).
  *
- * Custo: as telas sao construidas uma vez, no arranque, entao sao 487 chamadas
- * UMA vez na vida do aparelho. Nada disso roda em laco de desenho.
+ * CUSTO, medido e nao suposto: 436 sitios de chamada no binario, dos quais 87
+ * rodam depois da construcao das telas. Tres deles estao dentro de callbacks
+ * LV_EVENT_DRAW_* (calorimeter.c:1893 e :1937, calResults.c:123), o que da ate
+ * ~250 chamadas/s com dois graficos na tela. themeCol custa ~25 instrucoes
+ * contra ~11 de lv_color_hex — o triplo por chamada. No pior caso isso fica
+ * abaixo de 0,01% da CPU a 160 MHz, entao nao ha problema de desempenho; mas a
+ * afirmacao "nenhuma em laco de desenho", que este comentario ja trouxe, era
+ * FALSA e foi derrubada por auditoria.
  */
 #define COL_BG_APP        themeCol(T_BG_APP)
 #define COL_BG_SURFACE    themeCol(T_BG_SURFACE)

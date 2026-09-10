@@ -11,13 +11,18 @@
 ## 🎨 MECANISMO DE TEMAS: as cores saíram dos macros e foram para uma tabela (09/09/2026)
 
 > **Só o mecanismo.** Há **um** tema, e ele é exatamente a paleta de sempre.
-> Somar um tema agora é preencher **doze valores** em `mdiTheme.c` — nada mais.
+> Somar um tema são **dois passos**, e esquecer qualquer um **não compila**.
+>
+> Esta seção foi **reescrita depois de uma auditoria adversarial** que derrubou
+> três afirmações minhas. O texto anterior dizia coisas falsas e verificáveis
+> num `objdump` — e era o que a próxima sessão leria antes de implementar o
+> seletor de tema.
 
 ### O problema que isto resolve
 
 Os doze tokens eram macros que expandiam para `lv_color_hex(0x...)` direto. As
-telas usam cor em **487 lugares**, espalhados por 20 arquivos. Somar um tema
-significava caçar as 487.
+telas usam cor em **484 lugares** (contagem exata; eu vinha dizendo 487),
+espalhados por 20 arquivos. Somar um tema significava caçar os 484.
 
 Agora o macro guarda o **nome** e resolve na tabela:
 
@@ -25,130 +30,218 @@ Agora o macro guarda o **nome** e resolve na tabela:
 #define COL_ACCENT   themeCol(T_ACCENT)      /* era lv_color_hex(0x18a898) */
 ```
 
-**Nenhuma das 487 linhas foi tocada.**
+**Nenhuma das 484 linhas foi tocada.**
 
-### Por que virar chamada de função é seguro aqui
+### Como somar um tema
 
-Duas medidas, as duas conferidas antes de escrever:
+Duas listas X-macro em `mdiTheme.h` são a única fonte: o enum, a tabela de cores
+e o vetor de nomes saem todos delas.
 
-1. **Todos os 487 usos são argumento de função**, avaliados em execução. Nenhum
-   está em inicializador estático de escopo de arquivo — o único agregado, o
-   `segColor[3]` do `calorimeter.c:1132`, é **local**, e agregado local aceita
-   expressão não-constante desde o C99.
-2. **As telas são construídas UMA vez.** O `load*Screen()` só chama
-   `guiShowPage()` sobre uma página que já existe. Então as 487 chamadas
-   acontecem uma vez na vida do aparelho, e **nenhuma em laço de desenho**.
+1. uma linha em `THEME_LIST(X)` — `X(CLARO, "claro")`
+2. os doze `#define` de valor em `mdiTheme.c`, prefixados (`CLARO_BG_APP` …
+   `CLARO_OK`), mais o `THEME_LINHA_CLARO`
 
-### O que o `themeSet()` NÃO faz
-
-**Não repinta.** A cor de cada widget foi resolvida no arranque; trocar o tema
-vale a partir da próxima construção — ou seja, do próximo arranque.
-
-Repintar ao vivo exigiria reconstruir as telas, e são **353 ponteiros de widget**
-guardados em `static`/global (268 + 85) espalhados por 20 módulos, mais 17 casos
-de `*_INIT` na máquina de estados do splash. Qualquer um não reatribuído vira
-ponteiro solto — e ponteiro solto no LVGL é HardFault, não tela feia. Custo
-estimado: outra semana. Adiado por decisão.
-
-### ⚠️ O modo de falhar é SILENCIOSO, e é por isso que há 20 asserções
-
-Se a ordem do `themeColorId_t` e a da tabela em `mdiTheme.c` saírem de
-sincronia, **as cores trocam de lugar sem erro de compilação** — são todas
-`lv_color_t`. A tela sai errada e o build sai verde.
-
-Por isso os doze valores são conferidos **um a um** contra os literais que
-estavam nos macros, escritos à mão no teste. Um teste que lesse a mesma tabela
-que verifica não verificaria nada.
-
-E entrou de graça o invariante que vale para **todo tema futuro**:
+**Esquecer qualquer um dos dois é erro de compilação**, provado por controle
+negativo executado:
 
 ```
-ok  toda cor de todo tema cai na grade do RGB565
+falta o valor de um papel   ->  error: 'ARDOSIA_PAPEL_NOVO' undeclared here
+falta a linha de um tema    ->  error: expected '}' before 'THEME_LINHA_CLARO'
 ```
 
-Quem somar doze valores fora da grade (R e B múltiplos de 8, G múltiplo de 4)
-descobre na bateria, não na bancada.
+Isto corrige o achado mais grave da auditoria. Na primeira versão a tabela era
+escrita à mão, e **somar um papel sem somar a célula compilava em silêncio**: a
+célula faltante virava `{0,0,0}` — preto na tela — com a bateria verde. E havia
+o caminho de `themeName()` devolver **NULL**, contra o contrato escrito no
+próprio cabeçalho; NULL no motor de fontes do LVGL é HardFault no MCU.
 
-### 🔴 Correção: as três cores cruas do `app.cpp` NÃO eram problema de tema
+### 🔴 CORREÇÃO: quando `themeCol()` roda de verdade
 
-Eu tinha afirmado que `TitleStyle`, `buttonStyle` e `statePageStyle` ficariam
-escuras num tema claro e precisariam virar token. **Errado, e conferi depois de
-afirmar.** Nenhuma delas pinta pixel:
+Eu havia escrito, aqui e no código, que "as chamadas acontecem uma vez na vida
+do aparelho, e **nenhuma em laço de desenho**". **É falso.** Medido no assembly:
 
-- `TitleStyle` e `buttonStyle` — só a tela geral usa, e o `applyMdiTheme()` dela
-  sobrepõe tudo com estilo local, que vence `add_style` ([general.c:96](HM_BL/Application/App/gui/general.c));
-- `mainPageStyle` também está no splash, que sobrepõe o fundo com `COL_BG_APP`
-  ([splash.c:200](HM_BL/Application/App/gui/splash.c));
-- `statePageStyle` **nunca é aplicado a coisa nenhuma**.
+| | |
+|---|---|
+| sítios `bl themeCol` no binário | **436** |
+| que rodam **depois** da construção das telas | **87 (20%)**, em 31 funções |
+| dentro de callbacks `LV_EVENT_DRAW_*` | **3** — `calorimeter.c:1893`, `calorimeter.c:1937`, `calResults.c:123` |
+| em tarefas periódicas | `alarmTask` **100 ms**, `calorimeterTask` 500 ms, `calService` refresh 500 ms e tick 180 ms, `calHome` 500 ms |
 
-Convertê-las seria trocar valor que ninguém lê. Ficam como estão, documentadas
-no ponto onde alguém iria mexer. O `StatusStyle`, ao lado delas, é o oposto: usa
-`COL_BG_SURFACE` e pinta de verdade a barra de status — esse acompanha o tema.
+Com dois gráficos na tela e `LV_DEF_REFR_PERIOD 16`, chega a **~250 chamadas/s**
+durante exame ao vivo.
+
+A segunda premissa também caiu: **"`load*Screen()` só chama `guiShowPage()`"** é
+falso — **7 das 12** passam por caminho de `refresh` (`calService.c:437` é o
+exemplo, 6 cores reavaliadas por navegação).
+
+**O custo por chamada triplicou** (~25 instruções contra ~11). Mas no pior caso
+fica **abaixo de 0,01% da CPU a 160 MHz**, então a conclusão "não há problema de
+desempenho" continua valendo — agora por medição, e não por premissa errada.
+
+### ⚠️ O que o `themeSet()` faz, e por que ele é perigoso hoje
+
+Eu havia escrito "não repinta". **É meia-verdade, e a metade falsa é a
+perigosa.** `themeCol()` lê `s_ativo` da `.bss` a cada chamada. Depois de um
+`themeSet()` com telas já montadas:
+
+- os ~349 sítios de construção mantêm o tema **antigo**;
+- os **87 sítios de execução repintam com o tema novo** — o primeiro em até
+  **100 ms**, pelo `alarmTask`.
+
+Resultado garantido: **tela com dois temas ao mesmo tempo**, atingindo a
+semântica de cor de alarme da IEC 60601-1-8. Por isso `themeSet()` só deve ser
+chamado **antes de `main_app()` montar a interface** — que é exatamente onde o
+`settingsStoreLoad()` o chama.
+
+Reconstruir ao vivo exigiria reatribuir **353 ponteiros de widget** guardados em
+`static`/global por 20 módulos. Qualquer um esquecido vira ponteiro solto, e
+ponteiro solto no LVGL é HardFault. Adiado por decisão.
+
+### 🔴 CORREÇÃO: as cores cruas do `app.cpp`, e a quarta que eu não vi
+
+`TitleStyle`, `buttonStyle` e `statePageStyle` **são mesmo inertes** — a
+auditoria confirmou, lendo a resolução de estilo do LVGL 9 (`lv_obj_style.c:818`
+e `:122`) e varrendo os caminhos. Ficam como estão.
+
+Mas duas coisas que escrevi ao lado delas estavam erradas:
+
+1. Eu disse que `mainPageStyle` é sobreposto no splash por `COL_BG_APP`
+   (`splash.c:200`). **Não é**: `mainPageStyle` define `bg_opa = LV_OPA_0`
+   (`app.cpp:246`) e nem `splash.c` nem `general.c` definem `bg_opa` local — só
+   `bg_color`. O objeto fica **transparente**, e esses `COL_BG_APP` não pintam
+   pixel. Condição pré-existente, sem regressão.
+2. Existe uma **quarta** cor fora da paleta que eu não inventariei:
+   `lv_color_white()` em **`splash.c:242`**. Essa **pinta**, e `0xff` nem cai na
+   grade do RGB565 — trunca para `0xf8`. Fica registrada como dívida.
+
+### 🔴 O byte NUL, e o detector que não detectava
+
+O commit anterior introduziu um **byte NUL cru** em `lvglsimulator.cpp` onde eu
+quis escrever `\0`. Compilava e o teste passava, mas `grep` e `ripgrep` passavam
+a **pular os 257 KB do arquivo em silêncio** — a bateria inteira.
+`grep -rn "COL_ACCENT" Simulador/` respondia `Binary file ... matches` e zero
+linhas; com `-a`, duas.
+
+Pior: **o `tools/verifica-nul.sh` dizia "ok, nenhum byte NUL"** com o byte no
+disco. O `lista_fontes()` varria `HM_BL` e `tools` e **não varria `Simulador/`**
+— justamente onde vive a bateria. Provado por injeção antes de consertar. A
+guarda agora cobre `Simulador/`: de 2.099 para **2.123** arquivos.
+
+É a terceira vez que este projeto perde tempo com NUL cru vindo de heredoc, e é
+o que a memória `busca-vazia-por-byte-nul` já avisava.
+
+### ✅ Persistência: o `reserved` virou o tema, e o registro NÃO cresceu
+
+Eu havia dito que somar `themeId` invalidaria os ajustes gravados. **Não
+invalida, porque o registro não precisa crescer.** `settingsRecord_t` tinha um
+`uint8_t reserved` de padding zerado, que virou `uint8_t themeId`:
+
+- `sizeof` continua **24** — o `settings_size_check` (`settingsStore.c:45`) não
+  muda;
+- `fillFromModel()` faz `memset(r, 0, sizeof(*r))`, então **todo bloco já
+  gravado lê `themeId == 0` = `THEME_ARDOSIA`** — o padrão certo, sem migração e
+  sem perda;
+- o CRC já cobria o byte;
+- `isPlausible()` ganhou `if(r->themeId >= THEME_COUNT) return false;`.
+
+**Por que crescer seria o caminho errado:** com `sizeof` em 28, o bloco de 24 é
+recusado pelo backend **e** por `r.size != sizeof(r)`, e idioma, volume, brilho
+e intervalos voltam à fábrica **em silêncio** — porque `splash.c:287` descarta o
+retorno de `settingsStoreLoad()`.
+
+> 💸 **Dívida registrada:** o comentário `Permite crescer o bloco sem quebrar
+> leitores` está nos **três** stores (`settingsStore.c`, `calStore.c`,
+> `alarmStore.c`) e é **contradito pelo código nos três** — todos fazem
+> `r.size != sizeof(r)` → recusa. Se algum dia for preciso crescer de verdade, o
+> conserto é de contrato (ler `size` com `<=` e um backend tolerante a tamanho)
+> e tem de ser feito de uma vez para os três. Não misturar com tema.
 
 ### Como foi provado que nenhum pixel mudou
 
-**A prova determinística são as 12 asserções**, que comparam `themeCol()` com os
-literais históricos e pegam qualquer deslocamento de uma casa.
+A auditoria confirmou, com prova mais forte que a minha:
 
-A corroboração foi capturar as 35 telas antes e depois e comparar o histograma
-de cor. Aqui houve uma armadilha que quase me enganou:
+- os 36 bytes de `.rodata` em `0x080662c4` são byte a byte o que os macros
+  produziam;
+- contabilidade fechada: **442 `bl lv_color_hex` → 6**, mais **436 `bl
+  themeCol`**. Nenhum sítio perdido, nenhum criado;
+- a sequência ordenada de cores foi reconstruída por função nos dois binários:
+  **65 de 69 idênticas posição a posição**; as 4 restantes divergem só onde o
+  GCC reaproveitou registrador, conferidas instrução a instrução.
+
+Minha corroboração por histograma continua válida mas é **fraca**: 10.624 px
+diferentes em 13,4 milhões, contra 8.388 que mudam entre **duas capturas do
+mesmo binário**.
 
 > ⚠️ **A captura não é determinística.** Comparar o *conjunto* de cores
-> dominantes acusou 4 telas diferentes entre antes e depois — e o controle,
-> duas capturas do **mesmo binário**, acusou **5**. O método não discriminava.
-> Relógio, lista de exames e o segundo do seletor mudam a cada rodada.
+> dominantes acusou 4 telas entre antes e depois, e **5** no controle sem
+> mudança nenhuma. Relógio, lista de exames e o segundo do seletor mudam a cada
+> rodada. Use contagem total de pixels por cor, não conjunto.
 
-Trocando para contagem total de pixels por cor, sobre as 35 telas:
+### 🔴 CORREÇÃO: por que o `.text` encolheu
+
+Eu disse que "487 construções **inline** viraram chamadas". **Errado:**
+`lv_color_hex` **nunca foi inline** — é função fora de linha em
+`lvgl/src/misc/lv_color.c:282`. Antes e depois há um `bl`.
+
+A economia real está no **argumento**:
 
 ```
-antes  x depois   (mudanca + ruido) : 10.624 px
-depois x depois2  (so ruido)        :  8.388 px
-                          escala:      13.440.000 px  (35 x 800 x 480)
+antes:  ldr  r0,[pc,#120]   ; + uma palavra de 4 B no pool literal
+        bl   <lv_color_hex>
+agora:  movs r0,#11         ; imediato de 8 bits, sem pool
+        bl   <themeCol>
 ```
 
-Mesma ordem de grandeza — 0,08% contra 0,06% que muda sozinho. E nenhuma cor
-varia muito no sinal e pouco no ruído, que é a assinatura que um papel trocado
-de lugar deixaria (milhares de pixels numa cor, zero no controle).
+Auditado símbolo a símbolo: **nenhum símbolo sumiu**, três apareceram
+(`themeCol` 88 B, `s_temas` 36 B, `s_ativo` 1 B), e as funções que encolheram
+são exatamente as que usam `COL_*`. Nada foi descartado pelo compilador.
 
 ### Medido
 
 ```
-simulador   681 ok, 0 falhas        (eram 661; +20 do tema)
+simulador   682 ok, 0 falhas        (eram 681; a assercao de nome virou laco)
 firmware    0 errors, 7 warnings    os MESMOS 7, nenhum novo
-            text 487.368   data 684   bss 2.473.144
+            text 487.424   data 684   bss 2.473.144
+verifica-nul  2.123 arquivos de texto, 0 NUL, controle negativo passou
 ```
 
-O `text` **CAIU 1.152 bytes** (eram 488.520). Não era o esperado, e a explicação
-é simples: 487 construções de `lv_color_hex` embutidas viraram 487 chamadas a
-uma função que lê uma tabela de 36 bytes. Cada ponto de chamada ficou menor do
-que a construção inline que havia ali. O `bss` não mudou.
+O `text` subiu **56 bytes** contra os 487.368 do `e09e382`: e a guarda de NULL
+do `themeName()` mais o `themeId` no `settingsStore`. Contra o commit anterior
+ao mecanismo (`524c4e6`, 488.520) ainda esta **1.096 bytes menor**. O `bss` nao
+mudou em nenhum dos passos.
+
+**Controles negativos executados nesta rodada** — quatro, todos restaurados:
+
+| sabotagem | resultado |
+|---|---|
+| papel no enum sem o valor | **erro de compilacao** ✅ |
+| tema em `THEME_LIST` sem os valores | **erro de compilacao** ✅ |
+| um valor de cor trocado | **1 vermelha**, a certa ✅ |
+| NUL injetado em `Simulador/` | guarda acusa, `rc=1` ✅ |
 
 ### Onde ficou
 
 | | |
 |---|---|
-| `App/gui/mdiTheme.h` | os doze papéis, os temas, e os macros que resolvem na tabela |
-| `App/gui/mdiTheme.c` | **novo** — a tabela e o acessor |
-| `App/app.cpp` | comentário registrando por que as três cores cruas ficam |
-| `Simulador/lvglsimulator.cpp` | `runThemeTests()`, 20 asserções |
+| `App/gui/mdiTheme.h` | `THEME_TOKENS` e `THEME_LIST`, os enums gerados, os macros |
+| `App/gui/mdiTheme.c` | valores por tema, tabela gerada, `_Static_assert` de completude |
+| `App/settingsStore.c` | `reserved` → `themeId`, `sizeof` intacto em 24 |
+| `App/app.cpp` | comentário sobre as cores cruas inertes |
+| `Simulador/lvglsimulator.cpp` | `runThemeTests()`, 21 asserções |
+| `tools/verifica-nul.sh` | passou a cobrir `Simulador/` |
 
-`mdiTheme.c` entrou **sozinho** nos dois builds: o `.pro` faz glob de
-`App/gui/*.c` (linha 73) e o `.cproject` inclui `Application` inteiro com lista
-de exclusão. Se não entrasse, o link falharia alto em `themeCol` — não em
-silêncio.
+`s_temas` fica em `.rodata` (**Flash**, `0x080662c4`), `s_ativo` é 1 byte de
+`.bss`. `mdiTheme.c` entra sozinho nos dois builds: o `.pro` faz glob de
+`App/gui/*.c` e o `.cproject` inclui `Application` inteiro.
 
 ### O que falta para ter os dois temas
 
-1. Preencher doze valores por tema em `mdiTheme.c` (1c claro e 1d contraste).
-2. Um campo no `settingsStore`. **Atenção:** [settingsStore.c:45](HM_BL/Application/App/settingsStore.c)
-   trava o registro em 24 bytes por assert de compilação, e o `load` recusa
-   quando `r.size != sizeof(r)`. Somar o tema **invalida o que estiver gravado**
-   — o aparelho volta ao padrão de fábrica de brilho, volume e idioma. Não há
-   aparelho em campo, então dá para aceitar; mas é decisão, não acidente.
-3. Um seletor na tela de ajustes, e o aviso de que vale no próximo arranque.
-4. Rodar `HM_BL_SHOTS` uma vez por tema: 35 PNGs cada, 105 para revisar de uma
-   vez. A revisão de contraste do tema claro começa pelo `#289c58` (o verde de
-   "OK") sobre `#d8dce0`.
+1. Preencher os doze valores de cada tema (1c claro, 1d contraste) em
+   `mdiTheme.c`, mais a linha em `THEME_LIST`.
+2. Um seletor na tela de ajustes — gravando com `settingsStoreSaveIfChanged()` e
+   avisando que **vale no próximo arranque** (ver o perigo do `themeSet()`).
+3. Rodar `HM_BL_SHOTS` uma vez por tema: 35 PNGs cada, 105 para revisar. A
+   revisão de contraste do tema claro começa pelo `#289c58` sobre `#d8dce0`.
 
 ---
 

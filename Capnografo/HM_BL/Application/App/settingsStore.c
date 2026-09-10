@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "settingsStore.h"
+#include "gui/mdiTheme.h"
 #include "crc32.h"
 
 #include <string.h>
@@ -34,7 +35,17 @@ typedef struct
     uint8_t  hourFormat;
     uint8_t  volume;
     uint8_t  backLigth;
-    uint8_t  reserved;
+    /* Era `reserved`, um byte de padding zerado. Virou o tema em 09/09/2026,
+     * e essa escolha e o ponto todo: sizeof continua 24, o static assert
+     * abaixo nao muda, e TODO bloco ja gravado tem este byte em 0 por causa do
+     * memset() de fillFromModel() -- ou seja, le como THEME_ARDOSIA, que e o
+     * padrao certo. Zero migracao, zero perda de ajuste.
+     *
+     * Crescer o registro seria o caminho obvio e o errado: com sizeof em 28, o
+     * bloco de 24 e recusado pelo backend E pelo `r.size != sizeof(r)` abaixo,
+     * e idioma, volume, brilho e intervalos voltam a fabrica EM SILENCIO --
+     * porque splash.c descarta o retorno de settingsStoreLoad(). */
+    uint8_t  themeId;
     uint16_t sampleIntervalS;
     uint16_t averageIntervalMin;
     uint16_t pad;               /**< Fecha em multiplo de 4 antes do crc. */
@@ -72,6 +83,7 @@ static void fillFromModel(settingsRecord_t * r)
     r->backLigth          = hmbl.settings.general.backLigth;
     r->sampleIntervalS    = hmbl.settings.general.sampleIntervalS;
     r->averageIntervalMin = hmbl.settings.general.averageIntervalMin;
+    r->themeId            = (uint8_t)themeActive();
     r->crc                = recordCrc(r);
 }
 
@@ -112,6 +124,11 @@ static bool isPlausible(const settingsRecord_t * r)
     if(!isOneOf(r->sampleIntervalS,  sampleOpts,  3)) return false;
     if(!isOneOf(r->averageIntervalMin, averageOpts, 3)) return false;
 
+    /* Tema gravado por firmware que tinha mais temas que este. Recusar o bloco
+     * inteiro e o certo: aceitar e cair no themeSet() faria o setter recusar
+     * calado e o aparelho ficaria com o tema errado sem ninguem saber. */
+    if(r->themeId >= (uint8_t)THEME_COUNT) return false;
+
     return true;
 }
 
@@ -135,6 +152,13 @@ bool settingsStoreLoad(void)
     hmbl.settings.general.backLigth          = r.backLigth;
     hmbl.settings.general.sampleIntervalS    = r.sampleIntervalS;
     hmbl.settings.general.averageIntervalMin = r.averageIntervalMin;
+
+    /* O tema NAO mora em hmbl.settings.general: a fonte da verdade e o proprio
+     * modulo de tema. Aplicar aqui e seguro e obrigatorio ser aqui -- este
+     * load roda em SplashInit(), ANTES de qualquer tela existir, e themeSet()
+     * so vale para telas construidas depois dele. Chamado mais tarde, deixaria
+     * a tela com dois temas ao mesmo tempo. */
+    themeSet((themeId_t)r.themeId);
 
     lastSaved = r;
     haveLast  = true;

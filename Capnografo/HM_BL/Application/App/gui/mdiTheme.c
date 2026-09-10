@@ -1,76 +1,109 @@
 /**
  * @file mdiTheme.c
- * @brief A tabela de cores dos temas, e o acessor que as telas usam.
+ * @brief Os valores de cor de cada tema, e o acessor que as telas usam.
  *
  * POR QUE EXISTE. Ate 09/09/2026 os doze tokens eram macros que expandiam para
- * lv_color_hex(0x...) direto. Somar um tema exigiria caçar as 487 chamadas de
- * cor espalhadas por 20 arquivos de tela. Agora o macro guarda o NOME e resolve
- * na tabela abaixo: somar um tema e preencher doze valores aqui, e mais nada.
+ * lv_color_hex(0x...) direto. As telas usam cor em 484 lugares, em 20 arquivos.
+ * Somar um tema exigiria cacar os 484. Agora o macro guarda o NOME e resolve na
+ * tabela abaixo.
  *
- * QUANDO ISTO E LIDO. As telas sao construidas UMA vez, no arranque — o
- * load*Screen() so chama guiShowPage() sobre uma pagina que ja existe. Entao as
- * 487 chamadas acontecem uma vez na vida do aparelho, e nenhuma em laco de
- * desenho. Trocar o tema depois disso nao repinta nada; ver themeSet().
+ * COMO SOMAR UM TEMA — dois passos, e esquecer qualquer um NAO COMPILA:
+ *   1. uma linha em THEME_LIST (mdiTheme.h);
+ *   2. os doze #define de valor aqui embaixo, com o prefixo do tema.
+ *
+ * A primeira versao deste arquivo escrevia a tabela a mao, e uma auditoria
+ * mostrou o buraco: somar um papel ao enum sem somar a celula compilava em
+ * silencio e a celula faltante virava {0,0,0} — PRETO na tela, com a bateria
+ * verde. A geracao por X-macro fecha isso: falta de valor vira referencia a
+ * macro inexistente, e o compilador para.
+ *
+ * QUANDO ISTO E LIDO. As telas sao construidas no arranque, mas 87 dos 436
+ * sitios de chamada rodam DEPOIS — inclusive tres dentro de callbacks
+ * LV_EVENT_DRAW_*. Ver themeCol() e o comentario dos tokens em mdiTheme.h.
  *
  * A REGRA DE COR NAO E NEGOCIAVEL POR TEMA. Vermelho e ambar sao exclusivos de
- * alarme e de valor fora de faixa, em qualquer tema. Um tema que use T_ALARM
- * como cor decorativa quebra o significado da cor justamente na hora em que ela
- * importa.
+ * alarme e de valor fora de faixa, em qualquer tema.
  *
  * A GRADE DO RGB565 VALE PARA TODO TEMA. O painel tem 5 bits de R, 6 de G e 5
- * de B: valor com bit baixo diferente de zero e truncado, e o que aparece nao e
- * o que foi escolhido. Por isso R e B multiplos de 8 e G multiplo de 4 — a
- * mesma condicao que o cabecalho deste modulo sempre registrou.
+ * de B, e a conversao TRUNCA (lv_color_to_u16 faz (r & 0xF8), (g & 0xFC),
+ * (b & 0xF8) — nao arredonda). Valor com bit baixo diferente de zero vira outra
+ * cor no vidro. A bateria tem um caso que varre todos os temas exigindo isso.
  */
 
 #include "mdiTheme.h"
 
-/**
- * A tabela. Uma linha por tema, na ordem do themeColorId_t.
- *
- * Se esta ordem e a do enum sairem de sincronia, as cores trocam de lugar em
- * SILENCIO — nao ha erro de compilacao possivel, porque sao todos lv_color_t.
- * E por isso que a bateria confere os doze valores um a um contra os literais
- * historicos: e o unico jeito de um deslocamento aparecer.
- */
-static const lv_color_t s_temas[THEME_COUNT][T_COUNT] = {
+/* ------------------------------------------------------------------------ */
+/* OS VALORES, um #define por papel, prefixado pelo tema.                    */
+/* ------------------------------------------------------------------------ */
 
-    /* ---- THEME_ARDOSIA: a paleta que o aparelho sempre teve ----
-     *
-     * Estes doze valores sao IDENTICOS aos que estavam nos macros antes desta
-     * mudanca. Nenhum pixel muda por causa dela — e a bateria prova isso
-     * comparando as 35 telas capturadas antes e depois.
-     *
-     * O preto nao e o #0a0d0f do design system da MDI: aquele quantiza para
-     * #080c08 no painel e perde o tom frio de ardosia. Dai o #080c10. */
-    [THEME_ARDOSIA] = {
-        [T_BG_APP]     = LV_COLOR_MAKE(0x08, 0x0c, 0x10),
-        [T_BG_SURFACE] = LV_COLOR_MAKE(0x10, 0x14, 0x18),
-        [T_BG_PANEL]   = LV_COLOR_MAKE(0x18, 0x20, 0x28),
-        [T_BORDER]     = LV_COLOR_MAKE(0x28, 0x34, 0x38),
-        [T_TEXT]       = LV_COLOR_MAKE(0xf0, 0xf4, 0xf8),
-        [T_TEXT_SEC]   = LV_COLOR_MAKE(0xa0, 0xb4, 0xb8),
-        [T_TEXT_TER]   = LV_COLOR_MAKE(0x78, 0x90, 0x98),
-        [T_ACCENT]     = LV_COLOR_MAKE(0x18, 0xa8, 0x98),
-        [T_ACCENT_2]   = LV_COLOR_MAKE(0x38, 0x7c, 0xa8),
-        [T_ALARM]      = LV_COLOR_MAKE(0xd0, 0x2c, 0x28),
-        [T_WARN]       = LV_COLOR_MAKE(0xd0, 0x98, 0x10),
-        [T_OK]         = LV_COLOR_MAKE(0x28, 0x9c, 0x58),
-    },
+/* THEME_ARDOSIA — a paleta que o aparelho sempre teve.
+ *
+ * Estes doze valores sao IDENTICOS aos que estavam nos macros antes de a
+ * tabela existir. A bateria trava os doze contra literais escritos a mao, que
+ * e o unico jeito de uma troca passar despercebida. */
+#define ARDOSIA_BG_APP      0x080c10
+#define ARDOSIA_BG_SURFACE  0x101418
+#define ARDOSIA_BG_PANEL    0x182028
+#define ARDOSIA_BORDER      0x283438
+#define ARDOSIA_TEXT        0xf0f4f8
+#define ARDOSIA_TEXT_SEC    0xa0b4b8
+#define ARDOSIA_TEXT_TER    0x789098
+#define ARDOSIA_ACCENT      0x18a898
+#define ARDOSIA_ACCENT_2    0x387ca8
+#define ARDOSIA_ALARM       0xd02c28
+#define ARDOSIA_WARN        0xd09810
+#define ARDOSIA_OK          0x289c58
+
+/* ------------------------------------------------------------------------ */
+/* A GERACAO. Nada aqui embaixo se escreve a mao.                            */
+/* ------------------------------------------------------------------------ */
+
+/** 0xRRGGBB -> lv_color_t. LV_COLOR_MAKE recebe (r,g,b) e monta {b,g,r}. */
+#define THEME_HEX(v)  LV_COLOR_MAKE((uint8_t)(((v) >> 16) & 0xFF), \
+                                    (uint8_t)(((v) >>  8) & 0xFF), \
+                                    (uint8_t)( (v)        & 0xFF))
+
+/* Uma celula: [T_OK] = THEME_HEX(ARDOSIA_OK). O nome do valor e montado com o
+ * prefixo do tema, entao valor que falta vira identificador inexistente. */
+#define THEME_CELULA(tema, papel)  [T_##papel] = THEME_HEX(tema##_##papel),
+
+/* Uma linha: varre os doze papeis com o prefixo deste tema.
+ *
+ * O ## em THEME_LINHA_##n faz o prefixo virar o nome de um macro por tema; a
+ * expansao seguinte aplica THEME_TOKENS sobre ele. Tema declarado em
+ * THEME_LIST sem os doze valores nao chega a linkar: para na pre-compilacao. */
+#define THEME_LINHA_ARDOSIA(papel)  THEME_CELULA(ARDOSIA, papel)
+
+#define THEME_X_LINHA(n, s)  [THEME_##n] = { THEME_TOKENS(THEME_LINHA_##n) },
+
+static const lv_color_t s_temas[THEME_COUNT][T_COUNT] = {
+    THEME_LIST(THEME_X_LINHA)
 };
+
+#undef THEME_X_LINHA
+
+/* A matriz tem de estar CHEIA. Um papel ou tema faltando ja para a compilacao
+ * acima, mas este assert e a rede contra alguem voltar a escrever a tabela a
+ * mao — e custa zero em tempo de execucao. */
+_Static_assert(sizeof(s_temas) == (size_t)THEME_COUNT * T_COUNT * sizeof(lv_color_t),
+               "s_temas incompleta: faltou papel ou tema na geracao");
 
 static const char * const s_nomes[THEME_COUNT] = {
-    [THEME_ARDOSIA] = "ardosia",
+#define THEME_X_NOME(n, s)  [THEME_##n] = s,
+    THEME_LIST(THEME_X_NOME)
+#undef THEME_X_NOME
 };
+
+/* ------------------------------------------------------------------------ */
 
 static themeId_t s_ativo = THEME_ARDOSIA;
 
 lv_color_t themeCol(themeColorId_t id)
 {
-    /* Papel fora da faixa devolve o texto principal, e nao preto: preto sobre
-     * preto some, e um token novo esquecido na tabela viraria widget invisivel
-     * — o defeito mais caro de achar. Em cor legivel ele aparece errado, que e
-     * o que se quer. */
+    /* Papel fora da faixa devolve o TEXTO principal, e nao preto: preto sobre
+     * preto some, e um papel novo esquecido viraria widget invisivel — o
+     * defeito mais caro de achar. Em cor legivel ele aparece errado, que e o
+     * que se quer. Comparacao sem sinal, entao id negativo tambem cai aqui. */
     if((unsigned)id >= (unsigned)T_COUNT) return s_temas[s_ativo][T_TEXT];
     return s_temas[s_ativo][id];
 }
@@ -89,6 +122,11 @@ bool themeSet(themeId_t t)
 
 const char * themeName(themeId_t t)
 {
-    if((unsigned)t >= (unsigned)THEME_COUNT) return "?";
-    return s_nomes[t];
+    if((unsigned)t >= (unsigned)THEME_COUNT) return "desconhecido";
+
+    /* Cinto E suspensorio. Com s_nomes gerado da MESMA lista do enum, linha
+     * faltante nao e possivel — mas o contrato escrito no cabecalho e "nunca
+     * NULL", e quem consome isto costuma ser o motor de fontes do LVGL, onde
+     * ponteiro nulo e HardFault no MCU. O custo de garantir e uma comparacao. */
+    return s_nomes[t] ? s_nomes[t] : "desconhecido";
 }

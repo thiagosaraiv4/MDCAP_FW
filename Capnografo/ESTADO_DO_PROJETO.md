@@ -1,10 +1,84 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — três temas entregues (ardósia, claro, alto contraste); simulador pronto para o painel de toque; dois pacotes entregues
+> Última atualização: **10/09/2026** — auditoria dos temas: **tema claro NÃO liberado** (achado crítico A-01, conserto pronto e não aplicado); bancada liberada; dois pacotes entregues
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🔍 AUDITORIA DOS TEMAS: o tema claro NÃO está entregue (10/09/2026)
+
+> **Relatório completo: [`AUDITORIA_TEMAS.md`](AUDITORIA_TEMAS.md).** Artefatos
+> em `HM_BL/Docs/auditoria-temas/`: o patch validado, o arnês de reprodução e a
+> foto antes/depois.
+>
+> **Estado: registrada, NADA aplicado** — decisão de 10/09: "depois voltamos
+> nisso". A árvore continua no `e3f2190`.
+
+### O achado que invalida a tag `tres-temas`
+
+**A-01 · CRÍTICO.** O tema salvo é aplicado **depois** de o tema da LVGL, o
+estilo dos botões, a barra de status e a página já terem sido resolvidos:
+
+```
+main_app()
+  themeInstallLvgl()      <- ainda ARDOSIA
+  appInit()               <- StatusStyle e mainPageStyle no ARDOSIA
+    SplashInit()
+      settingsStoreLoad() -> themeSet(tema salvo)   <- tarde demais
+```
+
+Com "claro" gravado, os cinco botões da tela de configurações saem com
+contraste **1,00:1** — a tinta do ardósia e o painel do claro arredondam para o
+mesmo `#f7f7ff` no RGB565 — e a barra de status sai **escura**.
+
+**Reproduzido pelo caminho de produção** — um `settings.bin` forjado com CRC
+válido, lido pelo `settingsStoreLoad()` de verdade. **Conserto validado** numa
+worktree isolada: botões 1,00 → **14,89**, controle ardósia idêntico, bateria
+**725 / 0**. Falta só o build do firmware.
+
+### 🔴 Por que as 105 capturas não pegaram — e isto corrige a rodada anterior
+
+**O `HM_BL_THEME` chama `themeSet()` antes do `main_app()`, caminho que a
+produção nunca toma.** Toda a verificação visual do tema claro — as 105
+capturas, a varredura de 33 → 1 tela, as medidas de 14,20 e 15,42 — foi feita
+por um atalho de teste que contornava exatamente o defeito. As medidas estavam
+certas sobre o que mostravam, e erradas sobre o aparelho.
+
+As 725 asserções também não passam por lá: navtest e captura desligam a
+persistência de propósito.
+
+### O resto, em uma linha cada
+
+| ID | Sev. | achado |
+|---|---|---|
+| A-02 | Médio | no MCU a persistência é em RAM: o aviso "vale no próximo arranque" é **falso** no aparelho |
+| A-03 | Médio | **"Apagar exame" em 3,97:1 no ardósia** — ação destrutiva, tema de produção |
+| A-04 | Médio | falta papel de "tinta sobre preenchimento": no claro, acento 3,98, OK 4,11, alarme 3,72 |
+| A-05 | Médio | **mensagem de alarme da barra de status: 3,74 ardósia / 4,32 claro** |
+| A-06 | Médio | pacote B: UART 1.6.3 sobre cabeçalhos DMA/RCC 1.5.0 que diferem |
+| A-07…A-13 | Baixo | contorno de foco vermelho, curvas só por matiz, `lv_style_init` duplo, `s_ativo` sem guarda, contrato de ordem do seletor, sonda dupla, comentários falsos |
+
+**Refutados com prova:** vazamento do tema-filho, ponteiro pendente,
+sobrescrita de estilo local pelo `apply_cb`, leitura fora da tabela por
+`themeId` corrompido, condição de corrida (`LV_OS_NONE`), daltonismo
+protan/deutan (ΔE ≥ 21), efeito colateral do brilho da abertura, HAL misturada
+no caminho A (é 1.6.3 coerente).
+
+### Veredito
+
+| | |
+|---|---|
+| firmware, caminho A — bancada | ✅ liberado com ressalvas (A-03 e A-05 ao arquivo de risco) |
+| tema claro | ⛔ **não liberado** — A-01 e A-04 |
+| apresentação na Advantech | ⚠️ aplicar o A-01 antes, ou ficar no ardósia |
+| pacote B — bancada | ⚠️ não recomendado (A-06) |
+
+**Para retomar:** `git apply Capnografo/HM_BL/Docs/auditoria-temas/patch-A01.diff`,
+validar com `reproduz-A01.ps1` — **pelo caminho real, não pelo `HM_BL_THEME`** —,
+bateria e build do firmware. Detalhe em [`AUDITORIA_TEMAS.md`](AUDITORIA_TEMAS.md#como-retomar).
 
 ---
 
@@ -516,6 +590,14 @@ inventariado como a quarta cor crua fora da paleta, agora com decisão registrad
 em vez de pendência.
 
 ### Os três temas, entregues
+
+> ⛔ **CORRIGIDO em 10/09/2026 pela auditoria: o tema claro NÃO está
+> entregue.** Tudo abaixo foi verificado pelo `HM_BL_THEME`, que aplica o tema
+> antes do `main_app()`. Pelo caminho real de persistência, o tema salvo chega
+> tarde e os botões saem em 1,00:1 — achado **A-01**, ver a seção da auditoria no
+> topo e o [`AUDITORIA_TEMAS.md`](AUDITORIA_TEMAS.md). A tabela e as medidas
+> abaixo continuam certas sobre o que medem; o que era falso é a palavra
+> "entregues".
 
 | | ardósia | claro | contraste |
 |---|---|---|---|

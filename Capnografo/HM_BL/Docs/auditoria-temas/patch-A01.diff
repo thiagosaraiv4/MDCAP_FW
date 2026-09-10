@@ -1,0 +1,107 @@
+diff --git a/Capnografo/HM_BL/Application/App/app.cpp b/Capnografo/HM_BL/Application/App/app.cpp
+index add041b..ae33b83 100644
+--- a/Capnografo/HM_BL/Application/App/app.cpp
++++ b/Capnografo/HM_BL/Application/App/app.cpp
+@@ -14,6 +14,7 @@
+ #include "civilTime.h"
+ #include "gui/splash.h"
+ #include "gui/mdiTheme.h"
++#include "settingsStore.h"
+ #include "alarms.h"
+ #include "examFlow.h"
+ #include <stdio.h>
+@@ -533,6 +534,24 @@ void main_app(void)
+      *
+      * As cores primaria e secundaria vem dos tokens, e nao mais do azul e do
+      * vermelho de fabrica da LVGL. */
++    /* O TEMA GRAVADO TEM DE SER RESOLVIDO AQUI, e nao no SplashInit().
++     *
++     * themeInstallLvgl() e o appInit() -- tema da LVGL, estilo dos botoes,
++     * StatusStyle, mainPageStyle -- leem o tema ATIVO no momento em que rodam.
++     * O settingsStoreLoad() completo so roda depois, dentro do SplashInit(), e
++     * ate a auditoria de 10/09/2026 era ele quem chamava themeSet(): tudo isso
++     * ficava resolvido no ardosia e so as telas montadas depois pegavam o tema
++     * salvo. Com "claro" gravado, a tela de configuracoes saia com os cinco
++     * botoes em contraste 1,00:1. As capturas nao pegaram porque o HM_BL_THEME
++     * chama themeSet() antes do main_app() -- caminho que a producao nunca toma.
++     *
++     * Tem de ser ANTES do themeInstallLvgl(), e nao mover este para depois: o
++     * lv_display_set_theme() so re-tematiza a tela ativa enquanto ela nao tem
++     * filhos. */
++    {
++        uint8_t salvo;
++        if(settingsStorePeekTheme(&salvo)) themeSet((themeId_t)salvo);
++    }
+     themeInstallLvgl(lv_display_get_default());
+ 
+     appInit();
+diff --git a/Capnografo/HM_BL/Application/App/settingsStore.c b/Capnografo/HM_BL/Application/App/settingsStore.c
+index 69d70f5..a7ee40c 100644
+--- a/Capnografo/HM_BL/Application/App/settingsStore.c
++++ b/Capnografo/HM_BL/Application/App/settingsStore.c
+@@ -135,18 +135,33 @@ static bool isPlausible(const settingsRecord_t * r)
+     return true;
+ }
+ 
+-bool settingsStoreLoad(void)
++/* Le o bloco e aplica TODAS as checagens, sem tocar no modelo. Unico ponto
++ * de validacao: o load completo e a leitura estreita do tema passam por aqui. */
++static bool readValidRecord(settingsRecord_t * r)
++{
++    if(!be || !be->load) return false;
++    if(!be->load(r, sizeof(*r))) return false;
++
++    if(r->magic   != SETTINGS_MAGIC)      return false;
++    if(r->version >  SETTINGS_VERSION)    return false;  /* gravado por firmware mais novo */
++    if(r->size    != sizeof(*r))          return false;
++    if(r->crc     != recordCrc(r))        return false;
++    return isPlausible(r);
++}
++
++bool settingsStorePeekTheme(uint8_t * out)
+ {
+     settingsRecord_t r;
++    if(out == NULL || !readValidRecord(&r)) return false;
++    *out = r.themeId;
++    return true;
++}
+ 
+-    if(!be || !be->load) return false;
+-    if(!be->load(&r, sizeof(r))) return false;
++bool settingsStoreLoad(void)
++{
++    settingsRecord_t r;
+ 
+-    if(r.magic   != SETTINGS_MAGIC)       return false;
+-    if(r.version >  SETTINGS_VERSION)     return false;  /* gravado por firmware mais novo */
+-    if(r.size    != sizeof(r))            return false;
+-    if(r.crc     != recordCrc(&r))        return false;
+-    if(!isPlausible(&r))                  return false;
++    if(!readValidRecord(&r)) return false;
+ 
+     hmbl.settings.general.idiom              = (systemLang_t)r.idiom;
+     hmbl.settings.general.dateFormat         = (dateFormat_t)r.dateFormat;
+diff --git a/Capnografo/HM_BL/Application/App/settingsStore.h b/Capnografo/HM_BL/Application/App/settingsStore.h
+index 716939f..9625bcb 100644
+--- a/Capnografo/HM_BL/Application/App/settingsStore.h
++++ b/Capnografo/HM_BL/Application/App/settingsStore.h
+@@ -61,6 +61,19 @@ void settingsStoreInstall(const settingsBackend_t * backend);
+  */
+ bool settingsStoreLoad(void);
+ 
++/**
++ * Le SO o tema gravado, sem aplicar nada ao modelo.
++ *
++ * Existe porque o tema tem de ser conhecido ANTES de themeInstallLvgl() e do
++ * appInit() -- que criam o tema da LVGL, o estilo dos botoes, a StatusBar e os
++ * estilos compartilhados --, e o settingsStoreLoad() completo so roda depois,
++ * dentro do SplashInit(). Mesmas checagens do load: magic, versao, tamanho, CRC
++ * e plausibilidade.
++ *
++ * @return true e *out preenchido se houver bloco valido.
++ */
++bool settingsStorePeekTheme(uint8_t * out);
++
+ /**
+  * Grava se algo mudou desde a ultima gravacao.
+  *

@@ -209,6 +209,11 @@ MCUOPTS = $(CPU) -mthumb $(FPU) $(FLOAT)
 # vazia, com alarme tecnico de enlace caido em poucos segundos. Correto diante
 # da ausencia, e inutil para avaliar a interface no painel.
 #
+# (10/09/2026: o "alarme de enlace caido" NAO vale mais neste codigo. Com
+# DEMO=0, sensorsInit e sensorsTick -- os unicos que ligam esse alarme -- nem
+# entram no binario: conferido com nm no build do CubeIDE. Nao conferido em
+# tela o que aparece no lugar.)
+#
 # O que ele instala esta em Core/Src/demo_backends.c: sensores sinteticos (a
 # mesma conta do simulador) e persistencia em RAM, que some no reinicio.
 #

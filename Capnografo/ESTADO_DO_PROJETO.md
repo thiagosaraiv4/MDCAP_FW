@@ -84,6 +84,55 @@ Expressions*, pôr `g_perf`:
 `flush_us` e `charts_us` **nunca são escritos** por ninguém: ficam em 0, e zero
 ali não quer dizer custo zero.
 
+### O pacote SEM a demo — o que o Ricardo pediu (enviado por decisão do Thiago)
+
+O Ricardo pediu *"só os arquivos da interface, sem backend"*. O Thiago decidiu
+mandar o firmware **sem a demo**, apesar da ressalva acima (sem backend a tela
+para de mudar, e parece mais leve de qualquer jeito).
+
+**Onde fica a chave:** `HM_BL_DEMO`, nos defines do `.cproject`, em **dois**
+lugares, porque o projeto tem C e C++: *MCU/MPU GCC Compiler > Preprocessor* e
+*MCU/MPU G++ Compiler > Preprocessor*. 1 liga, 0 desliga, e os dois têm de
+bater. Quem lê a chave é só o `Core/` (`main.c`, `main.h`, `demo_backends.c`).
+No CubeIDE, mudar o define recompila sozinho: a regra de cada objeto depende do
+`subdir.mk`, que é regerado com as flags novas. (No `Makefile` não: lá o
+`make clean` é obrigatório.)
+
+**O que o DEMO=0 tira:** o sensor simulado (2 quadros por segundo), os dois
+exames de exemplo e a memória em RAM de ajustes e calibração. A interface abre
+sem dados.
+
+**`C:\dev\Capnografo\HM_BL-sem-demo.zip`**: 24,5 MB, 2.308 arquivos, SHA-1
+`7ca2035d6d6322431611ad52156a0fef3ea33c27`. É o v2 com duas trocas: o
+`.cproject` (`HM_BL_DEMO=0` nas duas ferramentas, e nenhum outro byte) e um
+`HM_BL/LEIA-SEM-DEMO.txt` novo, que explica a chave, o que esperar e o conflito
+de nome com o `HM_BL` que ele já tem no workspace.
+
+| verificado | resultado |
+|---|---|
+| build em workspace novo | **0 errors, 7 warnings** |
+| a chave chegou a tudo | as **585** compilações com `-DHM_BL_DEMO=0`, nenhuma com 1 |
+| a demo saiu do binário | **0** símbolos `demo*` (eram 37); `sensorsInit` e `sensorsTick` também saíram |
+| tamanho | `text 486.328 / data 676 / bss 2.144.632`; com demo, 488.480 / 684 / 2.473.144 |
+| zip | extraído pelo Explorer, 2.308 de 2.308; o `.cproject` extraído é o que foi compilado |
+| **em placa** | **nunca rodou.** Houve uma configuração `Sem-Demo` em 02/09, e não há registro dela em hardware |
+
+> ⚠️ **A disposição na RAM muda de novo**, porque somem os 320 KB da tabela de
+> exames da demo. O heap continua na SRAM1, como no A com demo, mas os
+> framebuffers trocam de bloco:
+>
+> | | heap | FB1 | FB2 |
+> |---|---|---|---|
+> | `.bat 3` (fluido) | SRAM5 | SRAM3 + SRAM5 | SRAM1 + 2 + 3 |
+> | A com demo | SRAM1 | SRAM3 (15 KB) + SRAM5 | SRAM3 |
+> | A sem demo | SRAM1 | SRAM3 + SRAM5 | SRAM1 + 2 + 3 |
+>
+> Então "com demo contra sem demo" compara também duas disposições de
+> framebuffer. É uma segunda variável, menor que a do heap, mas existe.
+
+`g_perf` muda de endereço (`0x20006AFC` aqui): no *Live Expressions*, pôr pelo
+**nome**, não pelo endereço.
+
 ### O teste que decide, e custa pouco
 
 Na mesma placa e na mesma sessão: (1) gravar o `.bat 3` de novo, para confirmar

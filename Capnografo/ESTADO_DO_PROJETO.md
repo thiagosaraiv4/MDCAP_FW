@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — **o pacote A abria "sem target" no CubeIDE**: faltavam as naturezas STM32 no `.project` desde 02/09; corrigido no `HM_BL-entrega-v2.zip`. Antes, no mesmo dia: o pacote B rodou em placa, e rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
+> Última atualização: **10/09/2026** — **o pacote A rodou em placa, "com menos desempenho"**: a demo NÃO explica (o `.bat 3` fluido também a tem); entre o `.bat 3` e o A sobram a disposição na RAM e o jeito de gravar. Antes, no mesmo dia: o `.project` estava sem as naturezas de STM32 (corrigido; **não** era a causa do "sem target", que foi procedimento do Ricardo); o pacote B rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -8,13 +8,106 @@
 
 ---
 
-## 🔧 O PACOTE A ABRIA "SEM TARGET" NO CUBEIDE — corrigido no v2 (10/09/2026)
+## 🟡 O PACOTE A TAMBÉM RODOU — "com menos desempenho" (10/09/2026, 14:45)
 
-> O Ricardo, ao tentar o pacote A: *"Esse tá sem target no stm32cube ide. Ele
-> não tá no formato padrão do projeto e dá pau."* **Tinha razão**, e o defeito
-> estava lá desde o primeiro commit do projeto.
+> O Ricardo: *"Esquece, eu tava compilando errado. Tem que ter todo mundo na
+> pasta pra ele reconhecer a dependência. Rodou, mas rodou com menos
+> desempenho."* Foi o **A de 06/09**, o sem as naturezas: o v2 ainda não tinha
+> sido enviado.
+>
+> Em seguida o Thiago: *"deve ser a demo"*. E o Ricardo pediu *"só os arquivos
+> da interface, sem backend"*, para ver se é o front ou o backend que pesa.
 
-### A causa: o `.project` nunca teve as naturezas de STM32
+### ⚠️ Em aberto: "menos desempenho" que o quê?
+
+Menos que o `.bat 3`, que rodou fluido, ou menos que o B? Muda a investigação
+inteira. **Ainda não perguntado** (em 10/09, 16h). Também não se sabe se
+ele rodou pela IDE com **Run** ou com **Debug**.
+
+### "Deve ser a demo": o `.bat 3`, que rodou fluido, TEM a demo
+
+Conferido no ELF dele, `u5-amanha/3-EXPERIMENTO-app-completo-com-gpu.elf`: é
+o mesmo binário que foi gravado (o `objcopy` dele dá o SHA-1 do `.bin`,
+`e571f8e3`), e tem `demoInstallBackends`, `demoPumpSensors` e `demoSeedExams`.
+**A demo estava no que rodou fluido e está no A.** Não é o que separa os dois.
+
+### O que é o "backend" neste firmware
+
+No laço principal (`Core/Src/main.c:393-437`), fora do `lv_timer_handler()`:
+
+| função | o que faz | ritmo |
+|---|---|---|
+| `demoPumpSensors` | chama `sensorsTick(500)`: um quadro do sensor simulado | **2 por segundo** |
+| `magTick` | anda o relógio da autocalibração da MAG | toda volta, 40 bytes de código |
+| `magUartDrena` | repassa à CN2 o que a MAG mandou | sem MAG ligada, não há o que repassar |
+
+Somam uns **600 bytes** de código. Todo o resto (desenho, fontes, gráficos e
+os timers das telas) roda **dentro** do `lv_timer_handler()`.
+
+> ⚠️ **Tirar o backend engana.** É ele que muda os números na tela; sem ele
+> nada se redesenha, e qualquer interface parece leve, inclusive uma pesada. O
+> teste "sem backend" responderia "era o backend" mesmo que não fosse.
+
+### `.bat 3` (fluido) contra A: o que é igual e o que não é
+
+| | `.bat 3` (01/09, Makefile, de `110979b`) | A (06/09, CubeIDE, `5c231e7`) |
+|---|---|---|
+| compilador e flags que geram código | GCC 14.3.1, `-Os`, M33, `fpv5-sp-d16` | **iguais**; o A só soma `-fstack-usage` e `-fcyclomatic-complexity`, que não mudam o código |
+| `lv_conf.h` | | **igual**, fora um driver novo que fica desligado (`LV_USE_ST_LTDC 0`) |
+| funções | 2.482 | 2.483, e **17 mudaram de tamanho**, todas por poucos bytes (guardas de NaN, calibração) |
+| demo | sim | sim |
+| **heap da LVGL** (512 KB) | `0x201D93B8`: **SRAM5** | `0x200101C4`: **SRAM1** |
+| FB2 (750 KB) | `0x20050CC0`: SRAM1, 2 e 3 | `0x200E0BC0`: SRAM3 |
+| FB1 (750 KB) | `0x2010C4C0`: SRAM3 e 5 | `0x2019C3C0`: SRAM3 (15 KB) e 5 |
+| como foi gravado | `STM32_Programmer_CLI`, pelo `.bat` | pela IDE |
+
+Limites dos blocos, do `stm32u5g9xx.h`: SRAM1 `0x20000000`, SRAM2 `0x200C0000`,
+SRAM3 `0x200D0000`, SRAM5 `0x201A0000`, SRAM6 `0x20270000`.
+
+A disposição mudou porque o Makefile e o CubeIDE entregam os objetos ao linker
+em ordens diferentes. **Se** o A for mesmo mais lento que o `.bat 3`, é o que
+sobra: onde ficam os buffers, e como foi gravado e rodado. **Não medido**; é o
+que resta, não uma causa.
+
+### Como medir sem recompilar
+
+`g_perf` já está no binário (24 bytes, `0x20006B0C` no A). Numa sessão de
+**Debug** (depois do **Resume**, porque ela para no `main`), em *Live
+Expressions*, pôr `g_perf`:
+
+- `render_us`: quanto durou o último `lv_timer_handler()`, ou seja, desenho
+  mais os timers das telas;
+- `max_render_us`: o pior, que inclui a montagem das telas no arranque;
+- `frame_count`: voltas do laço, e não quadros;
+- `font_us`: quanto durou a **última** letra rasterizada.
+
+`flush_us` e `charts_us` **nunca são escritos** por ninguém: ficam em 0, e zero
+ali não quer dizer custo zero.
+
+### O teste que decide, e custa pouco
+
+Na mesma placa e na mesma sessão: (1) gravar o `.bat 3` de novo, para confirmar
+a referência fluida; (2) gravar o A **pelo mesmo caminho** (`.hex` pelo
+`STM32_Programmer_CLI`, sem IDE). Se o 2 ficar pesado, é o binário, e a
+disposição na RAM é a suspeita principal. Se ficar fluido, era o jeito de rodar
+pela IDE.
+
+---
+
+## 🔧 O `.project` NÃO TINHA AS NATUREZAS DE STM32 — corrigido no v2 (10/09/2026)
+
+> Achado ao investigar um relato do Ricardo sobre o pacote A: *"Esse tá sem
+> target no stm32cube ide. Ele não tá no formato padrão do projeto e dá pau."*
+> ~~**Tinha razão**, e o defeito estava lá desde o primeiro commit do projeto.~~
+>
+> ❌ **Retificado no mesmo dia, 14:45.** O Ricardo: *"esquece, eu tava
+> compilando errado"*. E o A de 06/09, **sem** as naturezas, compilou e rodou na
+> placa dele. O defeito do `.project` é real, as naturezas faltavam, mas **não
+> era a causa do que ele viu**. Eu o registrei como causa sem que ninguém
+> confirmasse. Fica corrigido por ser o formato do assistente, não por ter
+> resolvido o sintoma. Ver [[defeito-achado-nao-e-a-causa]].
+
+### O defeito: o `.project` nunca teve as naturezas de STM32
 
 É a lista de naturezas do `.project` que faz o CubeIDE tratar a pasta como
 projeto STM32. O nosso tinha só as **4 do CDT**, desde o `9a577fc` (02/09). O
@@ -52,7 +145,7 @@ dois terminam no mesmo lugar"*. Não terminavam.
 ### O pacote v2 é o A antigo, e não a árvore de hoje
 
 `C:\dev\Capnografo\HM_BL-entrega-v2.zip`: 24,5 MB, 2.307 arquivos, SHA-1
-`7da586d384699ba1e72d5635717d38154eb225fe`. O zip antigo
+`6b8265781d8acc3d6b65097b1399c9de164ef5b7` (refeito às 16h só com os textos retificados; o firmware e a verificação são os mesmos). O zip antigo
 bate **arquivo a arquivo** com o commit `5c231e7` (08/09): 0 diferenças, com
 fim de linha normalizado. O v2 é esse conteúdo, byte a byte, com exatamente
 quatro trocas:
@@ -164,11 +257,14 @@ isso, mas o risco existe enquanto os nomes forem iguais.
 
 ### Recomendação
 
-**Gravar o pacote A** — ~~o `HM_BL-entrega.zip`, que o Ricardo já tem no
-Drive~~ **o `HM_BL-entrega-v2.zip`**: o de 06/09 abria "sem target" no CubeIDE
-(ver a seção do topo). O firmware é o mesmo, byte a byte. É praticamente o
-GRAVAR-3, e é o caminho de produção. Se o A também ficar pesado, a causa é do
-ambiente dele, e a investigação muda de lugar.
+**Gravar o pacote A.** ✅ **Feito às 14:45**: o Ricardo gravou o A de 06/09,
+e rodou *"com menos desempenho"*. Ver a seção do topo.
+
+~~É praticamente o GRAVAR-3, e é o caminho de produção. Se o A também ficar
+pesado, a causa é do ambiente dele, e a investigação muda de lugar.~~ A
+premissa "praticamente o GRAVAR-3" vale para o código e as flags, mas **não
+para a disposição na RAM**, que mudou; e "a causa é do ambiente dele" era
+conclusão sem base. Ver a comparação na seção do topo.
 
 Se quiserem manter o B como referência, o conserto é `LV_DEF_REFR_PERIOD 16` e
 desligar os dois monitores.
@@ -1259,8 +1355,10 @@ a byte igual** ao da árvore: `text 488480 / data 684 / bss 2473144`.
 >
 > ❌ **A conclusão estava errada (10/09/2026).** Não terminavam no mesmo lugar:
 > faltavam ao `.project` as naturezas de STM32, que o build headless não usa e a
-> janela usa. Na máquina do Ricardo o pacote abriu *"sem target"*. A ressalva
-> apontava o buraco exato e eu passei por cima dele. Ver a seção do topo.
+> janela usa. ~~Na máquina do Ricardo o pacote abriu *"sem target"*.~~ (O
+> "sem target" do Ricardo foi procedimento dele, não isto: o pacote sem as
+> naturezas compilou e rodou na placa.) A ressalva apontava o buraco exato e eu
+> passei por cima dele. Ver a seção do topo.
 
 Descoberta de passagem: o `.text` **não varia mais** com a pasta de extração. O
 caminho embutido pelo `assert` é relativo ao projeto (`../Application/Fonts/...`),

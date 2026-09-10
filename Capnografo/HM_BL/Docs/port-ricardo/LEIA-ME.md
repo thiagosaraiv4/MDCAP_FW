@@ -15,12 +15,16 @@ verdade **naquele dia**: havia um `<linkedResources>` no `.project` apontando
 para fora. O commit `3c6bdf2` resolveu isso — o `HM_BL/` é autocontido desde
 então.
 
-~~e abre por `Open Projects from File System` sem atrito.~~ **Errado até
+~~e abre por `Open Projects from File System` sem atrito.~~ **Impreciso até
 10/09/2026.** Abria, mas como projeto C genérico: o `.project` nunca teve as
-naturezas `com.st.stm32cube.ide.mcu.*`, e sem elas o CubeIDE não reconhece o
-alvo — *"sem target"*, nas palavras do Ricardo ao tentar o pacote A. O build
-headless, que era a minha verificação, não precisa dessas naturezas e por isso
-não via. Corrigido em 10/09; ver `ESTADO_DO_PROJETO.md`.
+naturezas `com.st.stm32cube.ide.mcu.*`. O build headless, que era a minha
+verificação, não precisa delas e por isso não via. Corrigido em 10/09, por
+serem o formato do assistente do CubeIDE.
+
+> Achadas ao investigar um *"sem target"* do Ricardo com o pacote A — que,
+> uma hora depois, ele mesmo explicou como erro de procedimento: *"eu tava
+> compilando errado"*. O pacote **sem** as naturezas compilou e rodou na placa
+> dele. Ver `ESTADO_DO_PROJETO.md`.
 
 O caminho A (nosso projeto, corrigido) é o que vai para produção: LVGL **9.5.0**,
 contra a qual as 654 asserções foram validadas, e HAL 1.6.3 coerente.

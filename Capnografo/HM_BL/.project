@@ -25,11 +25,14 @@
 	AS NATUREZAS DE MICROCONTROLADOR (as com.st.stm32cube.ide.mcu.*) sao o que
 	faz o CubeIDE tratar isto como projeto STM32. Sem elas ele abre como projeto
 	C generico: no Project Explorer a pasta leva o selo "C", e nao o "IDE"
-	azul-claro; o Ricardo descreveu como "sem target".
+	azul-claro. Compilar e gravar funcionam mesmo assim: o pacote SEM elas
+	rodou na placa do Ricardo em 10/09/2026.
 	Faltaram de 02 a 10/09/2026. O assistente do CubeIDE as gerou (ver
 	Docs/hm-bl-molde/project-gerado-pelo-assistente.xml), mas este arquivo foi
 	escrito sem elas. O build headless nao reclamava, porque so precisa das
-	naturezas do CDT; quem descobriu foi o Ricardo, ao abrir na IDE.
+	naturezas do CDT. Achadas ao investigar um "sem target" do Ricardo, que
+	depois se revelou outra coisa (procedimento dele); ficam por serem o
+	formato do assistente, e nao por terem resolvido aquilo.
 
 	A lista e a do assistente mais o ccnature, porque a aplicacao tem .cpp.
 	NAO ha MCUCubeProjectNature, de proposito: ela liga o projeto a um .ioc na

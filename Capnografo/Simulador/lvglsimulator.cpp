@@ -5148,6 +5148,21 @@ static void runNavTest()
             lv_obj_t * page = visiblePageObj();
             if(!page) continue;
 
+            /* O LAYOUT ANTES DE MEDIR.
+             *
+             * Sem isto, tela com flex (a lista da busca de paciente) e varrida
+             * com as linhas ainda na ORIGEM do container: todas no mesmo
+             * retangulo, e a varredura acusa "inalcancavel" onde a tela mostra
+             * as linhas separadas. Pior que o falso positivo: no mesmo estado
+             * ela fica CEGA para sobreposicao de verdade, que e o unico defeito
+             * que esta varredura existe para achar.
+             *
+             * Apareceu em 11/09/2026 com o arquivo de exames vazio -- o estado
+             * do aparelho novo, que e como a Advantech vai comecar. Com o
+             * arquivo do desenvolvedor a tela ja tinha sido montada antes e a
+             * falha nao aparecia: o resultado dependia do dado. */
+            lv_obj_update_layout(page);
+
             /* CAMADA DE CIMA, e nao a pagina inteira. Painel de informacoes,
              * confirmacao de apagar e teclado cobrem o que esta atras DE
              * PROPOSITO — enquanto um deles esta aberto, o que ficou embaixo

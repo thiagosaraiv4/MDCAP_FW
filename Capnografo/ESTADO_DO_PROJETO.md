@@ -70,15 +70,23 @@ um par aperta/solta normal, e a soltura liberava o clique — o "tocar 2x".
 | toque real do Windows | a tabela acima |
 | a ferramenta do repositório | mesmo veredito do script de rascunho: corrigido sai 0, sabotado sai 1 |
 
-> ⚠️ **Achado de passagem, NÃO corrigido.** Com `HM_BL_EXAMS` apontando para
-> uma pasta **vazia**, a bateria dá **1 falha, antes e depois desta correção**:
-> *"todo clicável das 35 telas recebe o próprio toque"* — em
-> `23-buscar-paciente`, um clicável 739×51 em (393,183) fica coberto pelo que
-> ocupa (24,158)-(763,209). Com o arquivo de exames do AppData deste computador,
-> passa. Ou seja: o resultado depende de dado que o teste não cria — a mesma
-> armadilha registrada na seção do simulador ("Verifique com `MDCAP_EXAMS`
-> apontando para um diretório vazio"). **E o Advantech começa com o arquivo
-> vazio**: é o estado em que a tela de busca tem o clicável coberto.
+> ⚠️ ~~**Achado de passagem, NÃO corrigido.**~~ **Corrigido em 11/09/2026 — e
+> não era defeito da tela, era da varredura.** Com `HM_BL_EXAMS` numa pasta
+> vazia a bateria dava 1 falha em `23-buscar-paciente`: um clicável 739×51 em
+> (393,183) "coberto" pelo que ocupa exatamente o mesmo retângulo. O mesmo
+> retângulo é a pista: eram **duas linhas da lista ainda na origem** do
+> container. A varredura media logo depois de `load()`, **sem rodar o layout**,
+> e numa tela com flex as linhas só vão para o lugar no próximo passe. Na tela
+> desenhada elas aparecem separadas — conferido na captura.
+>
+> `lv_obj_update_layout(page)` antes de varrer. Agora dá **731 ok / 0 falhas
+> nos dois estados** (pasta vazia e arquivo deste computador), e o número não
+> depende mais do dado.
+>
+> **O falso positivo era o menor problema.** No mesmo estado a varredura ficava
+> **cega para sobreposição de verdade** naquelas telas — e achar alvo de toque
+> coberto é a única coisa que ela faz. Contra-prova: plantando a linha 1
+> exatamente sobre a linha 0, ela acusa **1 inalcançável** na tela da busca.
 
 ### O pacote para o Ricardo: `C:\dev\MetabolixM1_simulador_v1.0.3.zip`
 

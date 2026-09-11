@@ -43,7 +43,7 @@ Uso:
 Precisa de Pillow. A janela abre em tela cheia por ~1 min e move o cursor.
 Saida: 0 = todo toque clicou; 1 = algum toque se perdeu; 3 = invalido.
 """
-import ctypes, ctypes.wintypes as wt, os, subprocess, sys, tempfile, time
+import ctypes, ctypes.wintypes as wt, io, os, re, subprocess, sys, tempfile, time
 from PIL import ImageGrab, ImageChops
 
 args = sys.argv[1:]
@@ -124,23 +124,27 @@ def pid_da_frente():
     return pid.value
 
 
-# Geometria: a mesma conta do displayScaleFor() em tela cheia, e a superficie
-# encostada no canto (0,0) -- medido. Se estiver errada, o mouse acusa.
+# Escala: a mesma conta do displayScaleFor() em tela cheia. ONDE fica a
+# superficie, porem, nao se supoe -- e medido com um clique de calibracao (ver
+# abaixo). Supor o canto (0,0) custou uma rodada inteira em 11/09/2026: em
+# escala 1 a superficie fica centrada na vertical, em (0,300) num monitor
+# 1920x1080, e eu media 300 px acima dela.
 W, H = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 s = max(1.0, min(1080.0 / 480.0, W / 800.0, H / 480.0))
-area = (0, 0, int(800 * s), int(480 * s))
-bx, by = int(570 * s), int(352 * s)     # "Calibracao": 300x44 em (420, 40+290) -> centro (570,352)
 
 env = dict(os.environ)
 for v in ('HM_BL_NAVTEST', 'HM_BL_SHOTS', 'HM_BL_LANG', 'HM_BL_THEME', 'HM_BL_SCALE'):
     env.pop(v, None)
 env['HM_BL_EXAMS'] = tempfile.mkdtemp(prefix='toque-')     # nao toca o AppData de ninguem
+env['QT_FORCE_STDERR_LOGGING'] = '1'   # GUI sem console manda o qDebug ao depurador
 if com_qt:
     env['PATH'] = r'C:\Qt\6.11.1\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + env['PATH']
 else:
     env['PATH'] = ';'.join(p for p in env['PATH'].split(';') if 'qt' not in p.lower())
+logp = os.path.join(env['HM_BL_EXAMS'], 'simulador.log')
+log = open(logp, 'w', encoding='utf-8', errors='replace')
 p = subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                     stdout=log, stderr=subprocess.STDOUT)
 
 resultado = []
 try:
@@ -163,7 +167,23 @@ try:
     user32.SetForegroundWindow(janelas[0])
     user32.keybd_event(0x12, 0, 2, 0)
     time.sleep(0.6)
-    print('tela %dx%d, escala %.2f, alvo (%d,%d) = LVGL (570,352)' % (W, H, s, bx, by))
+
+    # CALIBRACAO: um clique no canto superior direito, que e a barra de estado
+    # (nao faz nada), so para ler no log do proprio app onde a superficie esta.
+    user32.SetCursorPos(W - 5, 5); time.sleep(0.05)
+    user32.mouse_event(0x2, 0, 0, 0, 0); time.sleep(0.08)
+    user32.mouse_event(0x4, 0, 0, 0, 0); time.sleep(0.6)
+    log.flush()
+    texto = io.open(logp, encoding='utf-8', errors='replace').read()
+    casos = list(re.finditer(r'toque janela QPoint\((-?\d+),(-?\d+)\) -> lvgl QPoint\((-?\d+),(-?\d+)\)', texto))
+    if not casos:
+        sys.exit('nao consegui calibrar: o app nao registrou o clique')
+    sx, sy, lx, ly = map(int, casos[-1].groups())
+    ox, oy = sx - lx * s, sy - ly * s
+    area = (int(ox), int(oy), int(ox + 800 * s), int(oy + 480 * s))
+    bx, by = int(ox + 570 * s), int(oy + 352 * s)   # "Calibracao": 300x44 em (420,330) -> centro (570,352)
+    print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
+          % (W, H, s, ox, oy, bx, by))
 
     for modo, segura in [('mouse', 80), ('toque', 10), ('toque', 80), ('toque', 150), ('toque-duplo', 80)]:
         ok = 0
@@ -189,6 +209,7 @@ try:
         print('  %-12s %3d ms: %d de 6 viraram clique' % (modo, segura, ok), flush=True)
 finally:
     p.kill()
+    log.close()
 
 if resultado and resultado[0][2] != 6:
     print('INVALIDO: o mouse nao navegou 6 de 6 -- alvo, tela ou escala errados, e nao o toque.')

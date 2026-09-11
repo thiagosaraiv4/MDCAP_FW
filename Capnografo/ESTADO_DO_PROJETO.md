@@ -114,6 +114,50 @@ errada (`QtLvgl\mdcap-exames`; a certa é `MetabolixM1\hmbl-exames\export`).
 > Ardósia. **Aplicar o patch é decisão do Thiago** (pronto e validado em
 > `HM_BL/Docs/auditoria-temas/patch-A01.diff`).
 
+### O ARRASTO também passa pelo dedo (11/09/2026)
+
+Tocar em botão estava provado; **arrastar** não, e a apresentação depende
+disso. Com toque real do Windows, na tela do gráfico ampliado:
+
+| gesto | resultado |
+|---|---|
+| arrasta para CIMA | VO2/VCO2 → **RQ/EE** |
+| arrasta para CIMA de novo | RQ/EE → **FiO2** |
+| arrasta para BAIXO | FiO2 → **RQ/EE** |
+
+Identificação por comparação com as capturas de referência, não por "mudou a
+tela". O arrasto **horizontal** é o outro gesto — andar no tempo — e não foi
+medido: sem exame com dados o gráfico está vazio e não há o que arrastar.
+
+> ❌ **E foi assim que apareceu um erro no pacote que eu entreguei ontem.** O
+> `LEIA-ME.txt` mandava *"arraste para o lado para passar por eles"*. Está
+> errado desde **18/08/2026**, quando os quatro gráficos passaram do
+> `lv_tabview` horizontal para o `lv_tileview` **em coluna**: hoje o lado anda
+> no tempo e a vertical troca de grandeza (`calCharts.c:880-897`). Eu herdei a
+> frase do texto da 1.0.2 sem conferir contra o código. Corrigido.
+
+> ⚠️ **Duas rodadas medindo o lugar errado**, antes de o arrasto funcionar no
+> teste: mirei o eixo errado (horizontal, que é o gesto do tempo) e fotografei
+> 300 px acima da interface. A ferramenta supunha a superfície no canto
+> `(0,0)` — verdade só quando a escala enche a altura. Em escala 1 ela fica
+> **centrada na vertical**: `(0,300)` num monitor 1920×1080. Agora
+> `tools/toque-real-windows.py` **mede** a posição com um clique de calibração
+> na barra de estado e lê o mapeamento no log do próprio app, em vez de supor.
+
+### O pacote foi REFEITO em 11/09 — use este
+
+Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:
+
+| | SHA-1 | o que tem |
+|---|---|---|
+| 10/09 | `350b8ad2` | texto com o gesto **errado** dos gráficos |
+| **11/09** | **`a38ef8ee`** | texto corrigido, e o binário com a varredura consertada |
+
+Reverificado inteiro na cópia extraída pelo Explorer, com o Qt fora do PATH:
+22 de 22 arquivos, bateria **731 ok / 0 falhas** com o arquivo de exames vazio
+**e** com o deste computador, nenhum `lv_assert.txt`, e toque real 6 de 6 em
+todos os modos.
+
 ---
 
 ## 🟡 O PACOTE A TAMBÉM RODOU — "com menos desempenho" (10/09/2026, 14:45)

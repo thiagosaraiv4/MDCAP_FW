@@ -98,8 +98,12 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         sensores aprovados.
 
 3. Monitoração ........ Iniciar gravação.
-                        Toque nos gráficos para vê-los ampliados; arraste
-                        para o lado para passar por eles.
+                        Toque num gráfico para vê-lo ampliado.
+                        Ampliado, o dedo tem dois gestos:
+                          para CIMA e para BAIXO troca de grandeza
+                          (VO2/VCO2, RQ/EE, FiO2, energia);
+                          para o LADO anda no tempo, trazendo o passado.
+                        Os pontinhos na lateral dizem em qual você está.
                         "Marcador de evento" marca a próxima amostra.
                         "Info" mostra paciente, predito e qualidade da
                         medida.

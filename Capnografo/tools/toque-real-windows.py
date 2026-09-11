@@ -33,8 +33,27 @@ Toque injetado cai onde estiver na tela -- sem a guarda, cairia em outro
 programa.
 
 Uso:
-    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--sem-qt-no-path] [--fotos PASTA]
+    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--sem-qt-no-path] [--fotos PASTA]
 
+    --widgets          em vez dos seis toques por modo, exercita os controles
+                       que a apresentacao usa e que o toque pode quebrar
+                       sozinhos: dropdown (abre e escolhe), slider (arrasta),
+                       teclado (sobe e escreve) e a troca de grafico por
+                       arrasto vertical. Medido em 11/09/2026, tudo passando:
+                       lista abriu 11,2% / valor mudou 0,5% ("10 s"->"30 s") /
+                       slider 18,8% / teclado subiu 25,6% / teclas escreveram
+                       0,9% ("Demo Ventilador"->"...qru") / grafico trocou
+                       1,6%. Os limiares sao folgados de proposito: o que se
+                       procura e ZERO, que e "o dedo nao chegou".
+
+                       ⚠ E FUMACA, NAO GUARDA DE REGRESSAO. Medido: o binario
+                       com o defeito de ordem do toque SABOTADO passa nos seis
+                       controles. Com o aperto preso, cada toque produz o
+                       efeito do anterior, e a sequencia inteira "funciona"
+                       uma acao atrasada. Quem pega aquele defeito e o modo
+                       padrao, que isola um toque por vez. Use este para
+                       responder "o dropdown/slider/teclado reagem ao dedo?",
+                       e o padrao para "um toque basta?".
     --sem-qt-no-path   nao poe o Qt no PATH: para testar um pacote do windeployqt
     --fotos PASTA      guarda a tela depois do primeiro toque de cada modo
                        (desligado por padrao: a foto pega a tela inteira,
@@ -44,13 +63,14 @@ Precisa de Pillow. A janela abre em tela cheia por ~1 min e move o cursor.
 Saida: 0 = todo toque clicou; 1 = algum toque se perdeu; 3 = invalido.
 """
 import ctypes, ctypes.wintypes as wt, io, os, re, subprocess, sys, tempfile, time
-from PIL import ImageGrab, ImageChops
+from PIL import ImageChops, ImageGrab
 
 args = sys.argv[1:]
 if not args or args[0].startswith('-'):
     sys.exit(__doc__)
 exe = os.path.abspath(args[0])
 com_qt = '--sem-qt-no-path' not in args
+so_widgets = '--widgets' in args
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
     os.makedirs(fotos, exist_ok=True)
@@ -184,6 +204,64 @@ try:
     bx, by = int(ox + 570 * s), int(oy + 352 * s)   # "Calibracao": 300x44 em (420,330) -> centro (570,352)
     print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
           % (W, H, s, ox, oy, bx, by))
+
+    if so_widgets:
+        def foto(x0, y0, x1, y1):
+            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
+
+        def mudou(a, b):
+            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
+            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
+
+        def arrasta(x0, y0, x1, y1, passos=24, ms=10):
+            _contato(int(ox + x0 * s), int(oy + y0 * s), F_DOWN | F_INRANGE | F_INCONTACT)
+            for i in range(1, passos + 1):
+                time.sleep(ms / 1000.0)
+                _contato(int(ox + (x0 + (x1 - x0) * i / passos) * s),
+                         int(oy + (y0 + (y1 - y0) * i / passos) * s), F_UPDATE | F_INRANGE | F_INCONTACT)
+            time.sleep(0.02)
+            _contato(int(ox + x1 * s), int(oy + y1 * s), F_UP)
+
+        def toca(x, y, ms=80):
+            toque(int(ox + x * s), int(oy + y * s), ms)
+
+        checagens = []
+        # DROPDOWN do intervalo: pagina (24,86) 300x44 -> tela (24,126)-(324,170)
+        tecla(0x76); time.sleep(1.2)
+        fechado, valor_antes = foto(0, 100, 500, 300), foto(24, 126, 324, 170)
+        toca(174, 148); time.sleep(0.9)
+        checagens.append(('a lista do dropdown abre', mudou(fechado, foto(0, 100, 500, 300)), 5.0))
+        toca(174, 228); time.sleep(0.9)                       # 2a opcao
+        checagens.append(('escolher opcao muda o valor', mudou(valor_antes, foto(24, 126, 324, 170)), 0.2))
+        # SLIDER do brilho: pagina (420,94) 240x12
+        tecla(0x76); time.sleep(1.0)
+        a_sl = foto(410, 120, 670, 160)
+        arrasta(470, 140, 640, 140); time.sleep(0.8)
+        checagens.append(('o dedo arrasta o slider', mudou(a_sl, foto(410, 120, 670, 160)), 5.0))
+        # TECLADO do cadastro: campo do nome em (24,88) 340x44
+        tecla(0x73); time.sleep(1.2)
+        a_kb = foto(0, 240, 800, 480)
+        toca(194, 150); time.sleep(1.2)
+        checagens.append(('o teclado sobe ao tocar no campo', mudou(a_kb, foto(0, 240, 800, 480)), 10.0))
+        a_tx = foto(24, 128, 364, 172)
+        for tecla_xy in [(120, 300), (300, 300), (500, 300)]:
+            toca(*tecla_xy); time.sleep(0.5)
+        checagens.append(('as teclas escrevem no campo', mudou(a_tx, foto(24, 128, 364, 172)), 0.3))
+        # TROCA DE GRAFICO por arrasto vertical (tileview em coluna)
+        tecla(0x78); time.sleep(1.2)
+        a_gr = foto(0, 40, 800, 480)
+        arrasta(400, 380, 400, 120); time.sleep(1.2)
+        checagens.append(('arrastar para cima troca de grafico', mudou(a_gr, foto(0, 40, 800, 480)), 0.5))
+
+        ruins = 0
+        for nome, medido, limiar in checagens:
+            ok = medido >= limiar
+            ruins += not ok
+            print('  %-38s %5.1f%%  (minimo %.1f%%)  %s' % (nome, medido, limiar, 'ok' if ok else 'FALHOU'))
+        print('TODOS OS CONTROLES RESPONDEM AO DEDO' if not ruins else '%d CONTROLE(S) NAO RESPONDERAM' % ruins)
+        print('(fumaca: nao pega o defeito de ORDEM do toque -- para isso, rode sem --widgets)')
+        sys.exit(1 if ruins else 0)
 
     for modo, segura in [('mouse', 80), ('toque', 10), ('toque', 80), ('toque', 150), ('toque-duplo', 80)]:
         ok = 0

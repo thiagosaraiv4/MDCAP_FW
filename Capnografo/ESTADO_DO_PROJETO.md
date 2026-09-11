@@ -144,6 +144,30 @@ medido: sem exame com dados o gráfico está vazio e não há o que arrastar.
 > `tools/toque-real-windows.py` **mede** a posição com um clique de calibração
 > na barra de estado e lê o mapeamento no log do próprio app, em vez de supor.
 
+### Os controles da apresentação, um por um, pelo dedo (11/09/2026)
+
+Tocar em botão e arrastar estavam provados. Faltavam os controles que a
+apresentação usa e que o toque quebra sozinho — e todos passaram, com toque
+real do Windows:
+
+| controle | medida | o que provou |
+|---|---|---|
+| dropdown do intervalo | lista abre: **11,2%** da área abaixo dele | o dedo abre a lista |
+| escolher opção | **"10 s" → "30 s"**, conferido no recorte | o dedo escolhe, não só abre |
+| slider do brilho | **19%** do retângulo dele | arrastar move o valor |
+| teclado do cadastro | sobe: **25,6%** da metade de baixo | tocar no campo levanta o teclado |
+| teclas | **"Demo Ventilador" → "Demo Ventiladorqru"** | as teclas escrevem |
+| troca de gráfico | **1,6%**, e a tela identificada muda | o arrasto vertical troca a grandeza |
+
+Ficou em `tools/toque-real-windows.py --widgets`, para dar de repetir antes da
+apresentação em vez de virar parágrafo aqui.
+
+> ⚠️ **E este modo é FUMAÇA, não guarda de regressão** — medido, não suposto: o
+> binário com o defeito de ordem do toque **sabotado passa nos seis**. Com o
+> aperto preso, cada toque produz o efeito do anterior e a sequência inteira
+> "funciona" uma ação atrasada. Quem pega aquele defeito é o modo padrão, que
+> isola um toque por vez. Os dois modos respondem a perguntas diferentes.
+
 ### O pacote foi REFEITO em 11/09 — use este
 
 Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:

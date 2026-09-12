@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.4 — 11/09/2026
+Versão 1.0.5 — 11/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -26,7 +26,10 @@ COMO RODAR
 Não precisa instalar nada. Não precisa do Qt.
 
 Abre em TELA CHEIA. Num painel de 800x480 cada pixel da interface cai sobre
-um pixel da tela, como no aparelho.
+um pixel da tela, como no aparelho. Se por algum motivo não couber (escala do
+Windows diferente de 100%, por exemplo), a interface ENCOLHE para caber
+inteira — antes disso ela era cortada, e sumia a última faixa, que é onde
+ficam "Continuar" e "Iniciar gravação".
 
   Ctrl+F ........... sai da tela cheia (e volta)
   Alt+F4 ........... fecha
@@ -149,6 +152,14 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.5
+===========================================================================
+
+- CABE SEMPRE. Se a interface de 800x480 não couber na tela, ela encolhe em
+  vez de ser cortada, e o toque continua caindo no lugar certo. Vale para
+  painel com escala do Windows diferente de 100%.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.4

@@ -54,6 +54,10 @@ Uso:
                        padrao, que isola um toque por vez. Use este para
                        responder "o dropdown/slider/teclado reagem ao dedo?",
                        e o padrao para "um toque basta?".
+    --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
+                       ela. Serve para o caso do painel com escala do Windows
+                       diferente de 100%, em que a interface ENCOLHE: com
+                       --escala 0.8, 6 de 6 em 11/09/2026.
     --sem-qt-no-path   nao poe o Qt no PATH: para testar um pacote do windeployqt
     --fotos PASTA      guarda a tela depois do primeiro toque de cada modo
                        (desligado por padrao: a foto pega a tela inteira,
@@ -71,6 +75,7 @@ if not args or args[0].startswith('-'):
 exe = os.path.abspath(args[0])
 com_qt = '--sem-qt-no-path' not in args
 so_widgets = '--widgets' in args
+escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
     os.makedirs(fotos, exist_ok=True)
@@ -150,11 +155,13 @@ def pid_da_frente():
 # escala 1 a superficie fica centrada na vertical, em (0,300) num monitor
 # 1920x1080, e eu media 300 px acima dela.
 W, H = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
-s = max(1.0, min(1080.0 / 480.0, W / 800.0, H / 480.0))
+s = escala if escala else max(1.0, min(1080.0 / 480.0, W / 800.0, H / 480.0))
 
 env = dict(os.environ)
 for v in ('HM_BL_NAVTEST', 'HM_BL_SHOTS', 'HM_BL_LANG', 'HM_BL_THEME', 'HM_BL_SCALE'):
     env.pop(v, None)
+if escala:
+    env['HM_BL_SCALE'] = repr(escala)
 env['HM_BL_EXAMS'] = tempfile.mkdtemp(prefix='toque-')     # nao toca o AppData de ninguem
 env['QT_FORCE_STDERR_LOGGING'] = '1'   # GUI sem console manda o qDebug ao depurador
 if com_qt:

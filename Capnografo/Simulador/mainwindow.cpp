@@ -29,7 +29,7 @@ static double displayScaleFor(const QWidget * w, bool telaCheia)
     if(!env.isEmpty()) {
         bool ok = false;
         double v = env.toDouble(&ok);
-        if(ok && v >= 1.0) return v;
+        if(ok && v >= 0.25) return v;   /* abaixo de 1 tambem: ver aplicaEscala */
     }
 
     double desejado = 1080.0 / (double)DISPLAY_VER;   /* 2,25 */
@@ -51,7 +51,12 @@ static double displayScaleFor(const QWidget * w, bool telaCheia)
     double cabeV = ((double)util.height() - desconto) / (double)DISPLAY_VER;
     double cabe  = (cabeH < cabeV) ? cabeH : cabeV;
 
-    if(cabe < 1.0) cabe = 1.0;
+    /* SEM PRENDER EM 1,0. Se 800x480 nao couber, ENCOLHE -- ilegivel de longe
+     * ainda e melhor que a ultima faixa fora da tela, que e onde ficam
+     * "Continuar" e "Iniciar gravacao". Prendia ate 11/09/2026, e o caso real
+     * que isso cobre e o painel com escala do Windows diferente de 100%: a
+     * 125%, os 800x480 fisicos da Advantech viram 640x384 logicos para o Qt. */
+    if(cabe < 0.25) cabe = 0.25;
     return (desejado < cabe) ? desejado : cabe;
 }
 
@@ -192,8 +197,12 @@ QPoint MainWindow::toLvgl(const QPoint &windowPos) const
      * 800x480. Sem esta divisao, um toque no canto direito da janela ampliada
      * chegaria ao LVGL como x=1800 — fora da tela, e todo toque da metade
      * direita seria engolido. */
-    double s = lvgl->displayScale();
-    if(s > 1.0) {
+    /* DIVIDE EM QUALQUER ESCALA, e nao so acima de 1. Com a interface
+     * encolhida (escala < 1), nao dividir punha o dedo mais para a direita e
+     * mais para baixo do que ele estava -- e quanto mais longe do canto, maior
+     * o erro. Ate 11/09/2026 escala < 1 nem existia, entao o `if` bastava. */
+    const double s = lvgl->displayScale();
+    if(s > 0.0 && s != 1.0) {
         p.setX((int)(p.x() / s));
         p.setY((int)(p.y() / s));
     }

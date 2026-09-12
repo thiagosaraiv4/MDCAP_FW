@@ -3,6 +3,7 @@
 #include <QApplication>
 #include <QTouchEvent>
 #include <QPointingDevice>
+#include <QLayout>
 
 #include <app.h>
 #include "mag.h"
@@ -1949,6 +1950,35 @@ static void runTouchTests()
             navCheck("TouchEnd solta o dedo", !_lvglSimulator->m_left_button_down);
             navCheck("o toque e aceito, e o Qt nao fabrica mouse para ele",
                      comeca.isAccepted() && termina.isAccepted());
+
+            /* O DEDO COM A INTERFACE ENCOLHIDA (escala < 1).
+             *
+             * Existe para o painel com escala do Windows diferente de 100%: ali
+             * 800x480 nao cabe, a interface encolhe, e o toLvgl precisa DIVIDIR
+             * pela escala. Ate 11/09/2026 ele so dividia acima de 1, entao o
+             * dedo caia mais para a direita e mais para baixo -- e quanto mais
+             * longe do canto, pior. O ponto de teste e longe do canto de
+             * proposito: no canto, errar a divisao nao muda nada. */
+            const double escalaAntes = _lvglSimulator->displayScale();
+            _lvglSimulator->setDisplayScale(0.8);
+            if(janela->layout()) janela->layout()->activate();
+            {
+                const double e8 = _lvglSimulator->displayScale();
+                const QPoint gl8 = _lvglSimulator->mapToGlobal(
+                                       QPoint((int)(lx * e8), (int)(ly * e8)));
+                const QPointF na8 = janela->mapFromGlobal(QPointF(gl8));
+                _lvglSimulator->cancelTouch();
+                QTouchEvent enc(QEvent::TouchBegin, &dedoTeste, Qt::NoModifier,
+                                { QEventPoint(0, QEventPoint::Pressed, na8, QPointF(gl8)) });
+                enc.setAccepted(false);
+                QApplication::sendEvent(janela, &enc);
+                navCheck("encolhida a 0,8, o toque cai no mesmo ponto do LVGL",
+                         _lvglSimulator->m_left_button_down &&
+                         qAbs(_lvglSimulator->m_last_x - lx) <= 2 &&
+                         qAbs(_lvglSimulator->m_last_y - ly) <= 2);
+            }
+            _lvglSimulator->setDisplayScale(escalaAntes);
+            if(janela->layout()) janela->layout()->activate();
         }
         _lvglSimulator->cancelTouch();
         lv_indev_reset(NULL, NULL);
@@ -6054,7 +6084,7 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
      * o mais caro do quadro, medido em 21/08/2026. */
     const bool paraOlho = m_shotDir.isEmpty() && !m_navTest;
 
-    if(m_scale > 1.0 && paraOlho) {
+    if(m_scale != 1.0 && paraOlho) {
         /* SmoothTransformation e nao Fast: a 2x o vizinho-mais-proximo faz o
          * texto de 16 px virar serra, e e justamente o texto que se quer ler de
          * longe numa tela grande.
@@ -6065,6 +6095,8 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
          * custo do simulador, que no aparelho nao existe (la o LTDC recebe o
          * framebuffer direto). Ver a secao de 21/08/2026 no ESTADO. */
         const uint32_t t_sc = perf_start();
+        /* Serve para os dois sentidos: ampliar para a tela grande e ENCOLHER
+         * quando 800x480 nao cabe. */
         QImage grande = m_screenBuffer->scaled(
                             (int)(m_hor * m_scale), (int)(m_ver * m_scale),
                             Qt::IgnoreAspectRatio,
@@ -6084,7 +6116,15 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
 
 void LvglSimulator::setDisplayScale(double s)
 {
-    if(s < 1.0) s = 1.0;
+    /* ENCOLHER E PERMITIDO. Ate 11/09/2026 isto prendia a escala em 1,0, e
+     * numa tela onde 800x480 nao cabe o resto ficava para fora -- a mesma
+     * falha da barra de titulo de 08/09, so que sem barra de titulo. Acontece
+     * se o Windows do painel estiver com escala diferente de 100%: os 800x480
+     * fisicos viram 640x384 logicos a 125%, e some justamente a ultima faixa,
+     * onde ficam "Continuar" e "Iniciar gravacao".
+     *
+     * O piso de 0,25 e so para a janela nao virar nada. */
+    if(s < 0.25) s = 0.25;
     m_scale = s;
     setFixedSize((int)(m_hor * s), (int)(m_ver * s));
 }

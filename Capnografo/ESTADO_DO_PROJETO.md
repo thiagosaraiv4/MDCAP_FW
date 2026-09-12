@@ -197,6 +197,27 @@ norma. Dá para ler; é o ponto fraco do tema.
 > mesma guarda da ferramenta de toque: traz para a frente e **aborta** se não
 > vier. Sem guarda, teclado sintético vai para o programa de outra pessoa.
 
+### A interface ENCOLHE em vez de ser cortada (11/09/2026)
+
+Decisão do Thiago, para o caso de o Windows do painel não estar em 100%. A
+Advantech é 800×480 física; a 125% o Qt enxerga **640×384**, e os 800×480 não
+cabem. Três travas em 1,0 impediam encolher — `setDisplayScale()`, o cálculo
+da escala e a variável `HM_BL_SCALE` — e o resultado seria a última faixa fora
+da tela: exatamente a falha da barra de título de 08/09, sem barra de título.
+
+E havia a segunda metade do problema: `toLvgl()` **só dividia pela escala
+acima de 1**. Encolhido, o dedo cairia mais para a direita e mais para baixo,
+com erro crescendo conforme se afasta do canto.
+
+| verificação | resultado |
+|---|---|
+| bateria | **732 ok / 0 falhas** (caso novo: "encolhida a 0,8, o toque cai no mesmo ponto do LVGL") |
+| contra-prova | devolvendo a divisão só-acima-de-1, **só esse caso** fica vermelho |
+| toque real a 0,8 | **6 de 6** em todos os modos |
+| toque real com o mapeamento sabotado | a calibração sai do lugar e a ferramenta diz **INVÁLIDO** — a guarda recusa dar veredito de toque quando a geometria não fecha |
+
+`tools/toque-real-windows.py --escala 0.8` roda esse caso quando se quiser.
+
 ### O pacote foi REFEITO em 11/09 — use este
 
 Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:
@@ -206,11 +227,14 @@ Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:
 | 10/09 | `350b8ad2` | texto com o gesto **errado** dos gráficos |
 | **11/09** | **`a38ef8ee`** | texto corrigido, e o binário com a varredura consertada |
 
-E, mais tarde no mesmo dia, a **1.0.4** substituiu as duas:
-`C:\dev\MetabolixM1_simulador_v1.0.4.zip`, SHA-1
-`1184c43cc07a18f997ef4ff24abae789264b6d60` — com o A-01 aplicado. Verificada
-igual: Explorer 22 de 22, bateria 731/0 nos dois estados sem Qt no PATH,
-toque real 6 de 6 e os seis controles respondendo.
+E, mais tarde no mesmo dia, a **1.0.5** substituiu as duas:
+`C:\dev\MetabolixM1_simulador_v1.0.5.zip`, SHA-1
+`e85724803a7c7c97623ca9942c3262f096c55b84` — com o A-01 aplicado **e** o
+encolhimento. Verificada igual: Explorer 22 de 22, bateria **732/0** nos dois
+estados sem Qt no PATH, toque real 6 de 6 em escala normal e a 0,8, e os seis
+controles respondendo. **Os zips 1.0.3 e 1.0.4 foram apagados de `C:\dev`**
+para não circular versão velha; os dois já tinham sido enviados ao Thiago e
+saem do commit se precisarem voltar.
 
 Reverificado inteiro na cópia extraída pelo Explorer, com o Qt fora do PATH:
 22 de 22 arquivos, bateria **731 ok / 0 falhas** com o arquivo de exames vazio

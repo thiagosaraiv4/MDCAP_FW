@@ -168,6 +168,35 @@ apresentação em vez de virar parágrafo aqui.
 > "funciona" uma ação atrasada. Quem pega aquele defeito é o modo padrão, que
 > isola um toque por vez. Os dois modos respondem a perguntas diferentes.
 
+### O A-01 foi aplicado: o tema claro funciona (11/09/2026)
+
+Decisão do Thiago, para a Advantech. O patch estava pronto e validado desde
+10/09 (`HM_BL/Docs/auditoria-temas/patch-A01.diff`), e aplicou limpo.
+
+**Provado pelo caminho de produção**, não pelo atalho de teste: `settings.bin`
+forjado com o tema claro, arranque normal, foto da tela de configurações.
+
+| | tela de configurações no tema claro |
+|---|---|
+| sem o patch | os cinco botões **brancos sobre branco**, ilegíveis; barra de estado escura |
+| com o patch | os cinco legíveis ("Abrir ajustes gerais", "Calibração", "Serviço e diagnóstico", "Limites de alarme", "Voltar"); barra clara |
+| controle, ardósia | **0,000%** de diferença fora da barra de estado — o que muda é o relógio |
+
+Bateria **731 ok / 0 falhas** nos dois estados do arquivo de exames; toque real
+6 de 6; firmware **0 errors, 7 warnings**, `text 488.688` (+208 bytes, porque
+o `Application/App/` é o mesmo dos dois lados).
+
+**A-04 continua em aberto** e está dito no LEIA-ME: no claro, rótulo escrito
+sobre botão colorido fica entre **3,7 e 4,1** de contraste, abaixo dos 4,5 da
+norma. Dá para ler; é o ponto fraco do tema.
+
+> ⚠️ **O arnês do A-01 fotografou o Firefox.** O `reproduz-A01.ps1` ativava a
+> janela com `AppActivate` e fotografava sem conferir se ela veio. Nesta rodada
+> a janela não veio, e ele tirou quatro fotos do navegador do Thiago — e o
+> `F7` que ele manda abriu ali a "Navegação com cursor do teclado". Ganhou a
+> mesma guarda da ferramenta de toque: traz para a frente e **aborta** se não
+> vier. Sem guarda, teclado sintético vai para o programa de outra pessoa.
+
 ### O pacote foi REFEITO em 11/09 — use este
 
 Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:
@@ -176,6 +205,12 @@ Mesmo nome, `MetabolixM1_simulador_v1.0.3.zip`, conteúdo novo:
 |---|---|---|
 | 10/09 | `350b8ad2` | texto com o gesto **errado** dos gráficos |
 | **11/09** | **`a38ef8ee`** | texto corrigido, e o binário com a varredura consertada |
+
+E, mais tarde no mesmo dia, a **1.0.4** substituiu as duas:
+`C:\dev\MetabolixM1_simulador_v1.0.4.zip`, SHA-1
+`1184c43cc07a18f997ef4ff24abae789264b6d60` — com o A-01 aplicado. Verificada
+igual: Explorer 22 de 22, bateria 731/0 nos dois estados sem Qt no PATH,
+toque real 6 de 6 e os seis controles respondendo.
 
 Reverificado inteiro na cópia extraída pelo Explorer, com o Qt fora do PATH:
 22 de 22 arquivos, bateria **731 ok / 0 falhas** com o arquivo de exames vazio

@@ -135,18 +135,33 @@ static bool isPlausible(const settingsRecord_t * r)
     return true;
 }
 
+/* Le o bloco e aplica TODAS as checagens, sem tocar no modelo. Unico ponto
+ * de validacao: o load completo e a leitura estreita do tema passam por aqui. */
+static bool readValidRecord(settingsRecord_t * r)
+{
+    if(!be || !be->load) return false;
+    if(!be->load(r, sizeof(*r))) return false;
+
+    if(r->magic   != SETTINGS_MAGIC)      return false;
+    if(r->version >  SETTINGS_VERSION)    return false;  /* gravado por firmware mais novo */
+    if(r->size    != sizeof(*r))          return false;
+    if(r->crc     != recordCrc(r))        return false;
+    return isPlausible(r);
+}
+
+bool settingsStorePeekTheme(uint8_t * out)
+{
+    settingsRecord_t r;
+    if(out == NULL || !readValidRecord(&r)) return false;
+    *out = r.themeId;
+    return true;
+}
+
 bool settingsStoreLoad(void)
 {
     settingsRecord_t r;
 
-    if(!be || !be->load) return false;
-    if(!be->load(&r, sizeof(r))) return false;
-
-    if(r.magic   != SETTINGS_MAGIC)       return false;
-    if(r.version >  SETTINGS_VERSION)     return false;  /* gravado por firmware mais novo */
-    if(r.size    != sizeof(r))            return false;
-    if(r.crc     != recordCrc(&r))        return false;
-    if(!isPlausible(&r))                  return false;
+    if(!readValidRecord(&r)) return false;
 
     hmbl.settings.general.idiom              = (systemLang_t)r.idiom;
     hmbl.settings.general.dateFormat         = (dateFormat_t)r.dateFormat;

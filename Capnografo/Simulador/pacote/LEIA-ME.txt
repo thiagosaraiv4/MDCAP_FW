@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.3 — 10/09/2026
+Versão 1.0.4 — 11/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -77,7 +77,8 @@ atalhos de teclado:
 O nome da tela não aparece na tela; use a lista acima.
 
 A tela 8 tem o idioma (português, inglês e espanhol, na hora, sem
-reiniciar) e o tema da tela (ver LIMITAÇÕES antes de trocar o tema).
+reiniciar) e o tema da tela: Ardósia, Claro e Alto contraste. O tema vale a
+partir da próxima abertura — o aviso na própria tela diz isso.
 
 ===========================================================================
 PERCURSO COMPLETO — vale fazer nesta ordem
@@ -132,10 +133,11 @@ O QUE OLHAR COM ATENÇÃO
 LIMITAÇÕES CONHECIDAS
 ===========================================================================
 
-- TEMA: fique no "Ardósia", que é o padrão. O tema escolhido na tela 8 vale
-  a partir da próxima abertura, e o "Claro" ainda tem um defeito conhecido:
-  depois de reabrir, botões da tela de configurações podem ficar ilegíveis.
-  Se isso acontecer, volte ao "Ardósia" na tela 8 e reabra.
+- TEMA CLARO: no claro, os rótulos escritos SOBRE botão colorido (Iniciar
+  gravação, Iniciar teste, Anotar, Apagar exame) ficam com contraste entre
+  3,7 e 4,1, abaixo dos 4,5 que a norma pede para texto. Dá para ler, mas é
+  o ponto fraco do tema, e está na fila para corrigir. O resto do claro está
+  medido e dentro da norma.
 - Sem sensores: os valores são simulados.
 - Estado estacionário só aparece após 5 minutos de exame, que é o critério
   da calorimetria indireta. Em exame curto ele fica em "não" — está certo.
@@ -147,6 +149,16 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.4
+===========================================================================
+
+- O TEMA CLARO FUNCIONA. Escolhido na tela 8 e reaberto, ele valia só pela
+  metade: os cinco botões da tela de configurações saíam brancos sobre
+  branco, ilegíveis, e a barra de estado continuava escura. O tema gravado
+  passou a ser lido ANTES de a interface ser montada. O Ardósia não mudou um
+  pixel, conferido na comparação das duas telas.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.3

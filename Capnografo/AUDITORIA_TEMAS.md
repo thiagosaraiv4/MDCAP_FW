@@ -16,8 +16,8 @@
 | | |
 |---|---|
 | **Firmware, caminho A — bancada** | ✅ **LIBERADO, com ressalvas** |
-| **Tema claro** | ⛔ **NÃO LIBERADO** — A-01 e A-04 |
-| **Apresentação na Advantech** | ⚠️ aplicar o A-01 antes, ou ficar no ardósia |
+| **Tema claro** | ⚠️ **A-01 CORRIGIDO em 11/09/2026**; A-04 em aberto (rótulo sobre preenchimento colorido, 3,7–4,1) |
+| **Apresentação na Advantech** | ✅ liberado — o A-01 foi aplicado e provado pelo caminho de produção |
 | **Pacote B (port do Ricardo) — bancada** | ⚠️ não recomendado — A-06 |
 
 **Por que a bancada está liberada:** no código de tema não há caminho para
@@ -35,7 +35,7 @@ nada disto rodou em placa.
 
 | ID | Sev. | Local | Gatilho | Impacto |
 |---|---|---|---|---|
-| **A-01** | **CRÍTICO** | `app.cpp:536-538`, `splash.c:287` | tema "claro" gravado + reinício | cinco botões em **1,00:1**, barra de status escura |
+| ~~**A-01**~~ | ~~**CRÍTICO**~~ | `app.cpp:536-538`, `splash.c:287` | tema "claro" gravado + reinício | ~~cinco botões em **1,00:1**, barra de status escura~~ ✅ **CORRIGIDO 11/09/2026** |
 | A-02 | Médio | `demo_backends.c:22` | escolher tema no MCU | escolha perdida no reinício; o aviso da tela é falso |
 | A-03 | Médio | `examList.c:444` | confirmar "Apagar exame" | ação destrutiva em **3,97:1 no ardósia** (produção) |
 | A-04 | Médio | 8 pontos, `text_color = COL_BG_APP` | tema claro | texto sobre acento 3,98 · OK 4,11 · alarme 3,72 |
@@ -51,7 +51,30 @@ nada disto rodou em placa.
 
 ---
 
-## A-01 · CRÍTICO — o tema salvo é aplicado tarde demais
+## A-01 · ✅ CORRIGIDO em 11/09/2026
+
+> O patch desta seção (`patch-A01.diff`) foi aplicado, a pedido, para a
+> apresentação na Advantech. **Provado pelo caminho de produção**, com o
+> `settings.bin` forjado no tema claro e arranque normal
+> (`forja-settings.py` + `reproduz-A01.ps1`):
+>
+> - **sem o patch**: os cinco botões da tela de configurações saem brancos
+>   sobre branco, e a barra de estado fica escura — o 1,00:1 desta seção;
+> - **com o patch**: os cinco aparecem legíveis e a barra clareia;
+> - **controle do ardósia**: as duas telas diferem em **0,000%** fora da barra
+>   de estado (o que difere é o relógio, 52×22 px).
+>
+> Bateria 731 ok / 0 falhas nos dois estados do arquivo de exames; firmware
+> 0 errors, 7 warnings, `text 488.688` (+208 bytes). Vai no pacote
+> `MetabolixM1_simulador_v1.0.4.zip`.
+>
+> ⚠️ **O `reproduz-A01.ps1` ganhou uma guarda no mesmo dia.** Ele ativava a
+> janela com `AppActivate` e fotografava sem conferir: nesta rodada fotografou
+> o **Firefox** quatro vezes, e o `F7` que ele manda abriu a "Navegação com
+> cursor do teclado" do navegador. Agora ele traz a janela para a frente e
+> **aborta** se ela não vier.
+
+### O achado original — o tema salvo é aplicado tarde demais
 
 ### O mecanismo
 

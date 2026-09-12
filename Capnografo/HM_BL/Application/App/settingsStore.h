@@ -62,6 +62,19 @@ void settingsStoreInstall(const settingsBackend_t * backend);
 bool settingsStoreLoad(void);
 
 /**
+ * Le SO o tema gravado, sem aplicar nada ao modelo.
+ *
+ * Existe porque o tema tem de ser conhecido ANTES de themeInstallLvgl() e do
+ * appInit() -- que criam o tema da LVGL, o estilo dos botoes, a StatusBar e os
+ * estilos compartilhados --, e o settingsStoreLoad() completo so roda depois,
+ * dentro do SplashInit(). Mesmas checagens do load: magic, versao, tamanho, CRC
+ * e plausibilidade.
+ *
+ * @return true e *out preenchido se houver bloco valido.
+ */
+bool settingsStorePeekTheme(uint8_t * out);
+
+/**
  * Grava se algo mudou desde a ultima gravacao.
  *
  * Chamar ao SAIR das telas de ajuste, e nao a cada alteracao: o slider de

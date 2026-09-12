@@ -14,6 +14,7 @@
 #include "civilTime.h"
 #include "gui/splash.h"
 #include "gui/mdiTheme.h"
+#include "settingsStore.h"
 #include "alarms.h"
 #include "examFlow.h"
 #include <stdio.h>
@@ -533,6 +534,24 @@ void main_app(void)
      *
      * As cores primaria e secundaria vem dos tokens, e nao mais do azul e do
      * vermelho de fabrica da LVGL. */
+    /* O TEMA GRAVADO TEM DE SER RESOLVIDO AQUI, e nao no SplashInit().
+     *
+     * themeInstallLvgl() e o appInit() -- tema da LVGL, estilo dos botoes,
+     * StatusStyle, mainPageStyle -- leem o tema ATIVO no momento em que rodam.
+     * O settingsStoreLoad() completo so roda depois, dentro do SplashInit(), e
+     * ate a auditoria de 10/09/2026 era ele quem chamava themeSet(): tudo isso
+     * ficava resolvido no ardosia e so as telas montadas depois pegavam o tema
+     * salvo. Com "claro" gravado, a tela de configuracoes saia com os cinco
+     * botoes em contraste 1,00:1. As capturas nao pegaram porque o HM_BL_THEME
+     * chama themeSet() antes do main_app() -- caminho que a producao nunca toma.
+     *
+     * Tem de ser ANTES do themeInstallLvgl(), e nao mover este para depois: o
+     * lv_display_set_theme() so re-tematiza a tela ativa enquanto ela nao tem
+     * filhos. */
+    {
+        uint8_t salvo;
+        if(settingsStorePeekTheme(&salvo)) themeSet((themeId_t)salvo);
+    }
     themeInstallLvgl(lv_display_get_default());
 
     appInit();

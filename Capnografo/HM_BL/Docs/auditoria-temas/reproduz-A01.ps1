@@ -31,7 +31,35 @@ function Foto($arq) {
     $g.Dispose(); $bmp.Dispose()
 }
 
-$sh = New-Object -ComObject WScript.Shell
+# TRAZER A JANELA PARA A FRENTE, E CONFERIR QUE VEIO.
+#
+# O AppActivate sozinho nao vence a trava de foco do Windows: em 11/09/2026
+# este script fotografou o FIREFOX quatro vezes achando que era o simulador, e
+# o F7 que ele manda abriu a "Navegacao com cursor do teclado" do navegador.
+# Sem a conferencia, o resultado e uma foto da janela errada -- e o teclado vai
+# para o programa de outra pessoa.
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class Frente {
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
+}
+'@
+
+function TrazParaFrente($proc) {
+    $proc.WaitForInputIdle(5000) | Out-Null
+    for ($i = 0; $i -lt 20 -and $proc.MainWindowHandle -eq 0; $i++) { Start-Sleep -Milliseconds 250; $proc.Refresh() }
+    [Frente]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero)          # Alt: libera a trava de foco
+    [Frente]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+    [Frente]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 600
+    $pid2 = 0; [void][Frente]::GetWindowThreadProcessId([Frente]::GetForegroundWindow(), [ref]$pid2)
+    return $pid2 -eq $proc.Id
+}
+
 foreach ($par in @(@("claro", 1), @("ardosia", 0))) {
     $nome, $id = $par
     $pasta = Join-Path $Saida "persist-$nome"
@@ -40,7 +68,10 @@ foreach ($par in @(@("claro", 1), @("ardosia", 0))) {
     $p = Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe) -PassThru
     try {
         Start-Sleep -Seconds 8
-        [void]$sh.AppActivate($p.Id); Start-Sleep -Milliseconds 400
+        if (-not (TrazParaFrente $p)) {
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            throw "ABORTADO: o simulador nao esta na frente. Sem isto o F7 iria para outro programa e a foto seria da janela errada."
+        }
         [System.Windows.Forms.SendKeys]::SendWait("{F7}"); Start-Sleep -Milliseconds 1800
         Foto (Join-Path $Saida "config-$nome.png")
         "$nome : $(Join-Path $Saida "config-$nome.png")"

@@ -1983,6 +1983,127 @@ static void runTouchTests()
         _lvglSimulator->cancelTouch();
         lv_indev_reset(NULL, NULL);
     }
+
+    /* --- cursor e SAIDA SEM TECLADO -----------------------------------------
+     *
+     * Na Advantech nao ha teclado: Ctrl+F e Alt+F4 nao existem. Dedo parado 3 s
+     * no canto da bateria, e SOLTO, alterna tela cheia <-> janela
+     * (MainWindow::dedoParaLvgl).
+     *
+     * Roda SEM laco de eventos -- a bateria mora dentro do tick() e girar o laco
+     * aqui reentraria nele. Por isso espera com msleep e chama direto o que os
+     * timers chamariam (verificaGestoSaida, executaSaidaPendente); que os timers
+     * o facam no app de verdade, quem prova e o toque real
+     * (tools/toque-real-windows.py --saida). */
+    {
+        MainWindow * mw = NULL;
+        for(QWidget * w : QApplication::topLevelWidgets())
+            if(MainWindow * m = qobject_cast<MainWindow *>(w)) mw = m;
+        navCheck("a janela principal foi encontrada para o gesto de saida", mw != NULL);
+
+        if(mw) {
+            static QPointingDevice dedoSaida(QStringLiteral("saida-da-bateria"), 4343,
+                                             QInputDevice::DeviceType::TouchScreen,
+                                             QPointingDevice::PointerType::Finger,
+                                             QInputDevice::Capability::Position, 1, 0);
+            auto dedo = [&](QEvent::Type t, QEventPoint::State st, int lx, int ly) {
+                const double e = _lvglSimulator->displayScale();
+                const QPoint gl = _lvglSimulator->mapToGlobal(
+                                      QPoint((int)(lx * e + e / 2), (int)(ly * e + e / 2)));
+                QTouchEvent ev(t, &dedoSaida, Qt::NoModifier,
+                               { QEventPoint(0, st, mw->mapFromGlobal(QPointF(gl)), QPointF(gl)) });
+                QApplication::sendEvent(mw, &ev);
+            };
+            const int zx = 770, zy = 20;          /* sobre a bateria */
+            const bool cheia0 = mw->isFullScreen();
+            if(!cheia0) mw->alternaTelaCheia();
+
+            navCheck("em tela cheia o cursor e invisivel",
+                     mw->isFullScreen() && mw->cursor().shape() == Qt::BlankCursor);
+
+            /* controles: o que NAO pode armar */
+            _lvglSimulator->cancelTouch();
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, 400, 20);            /* relogio */
+            navCheck("dedo no relogio nao arma a saida", !mw->saidaArmada());
+            dedo(QEvent::TouchUpdate, QEventPoint::Updated, zx, zy);
+            navCheck("arrastar de fora para dentro do canto nao arma", !mw->saidaArmada());
+            dedo(QEvent::TouchEnd, QEventPoint::Released, zx, zy);
+
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
+            navCheck("dedo no canto da bateria arma a saida", mw->saidaArmada());
+            dedo(QEvent::TouchUpdate, QEventPoint::Updated, 600, 200);
+            navCheck("sair do canto arrastando desarma", !mw->saidaArmada());
+            dedo(QEvent::TouchEnd, QEventPoint::Released, 600, 200);
+
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
+            QThread::msleep(1000);
+            navCheck("1 s no canto nao fica pronto", !mw->verificaGestoSaida());
+            dedo(QEvent::TouchEnd, QEventPoint::Released, zx, zy);
+            navCheck("e soltar com 1 s nao agenda saida",
+                     !mw->saidaPendente() && !mw->saidaArmada() && mw->isFullScreen());
+
+            /* botao direito: o Windows o gera ao soltar um dedo segurado */
+            _lvglSimulator->cancelTouch();
+            {
+                const double e = _lvglSimulator->displayScale();
+                const QPoint gl = _lvglSimulator->mapToGlobal(QPoint((int)(300 * e), (int)(300 * e)));
+                const QPointF lp = mw->mapFromGlobal(QPointF(gl));
+                QMouseEvent dir(QEvent::MouseButtonPress, lp, QPointF(gl), Qt::RightButton,
+                                Qt::RightButton, Qt::NoModifier);
+                QApplication::sendEvent(mw, &dir);
+                navCheck("botao direito nao aperta a tela",
+                         !_lvglSimulator->m_left_button_down && !_lvglSimulator->m_press_latched);
+                QMouseEvent dirSolta(QEvent::MouseButtonRelease, lp, QPointF(gl), Qt::RightButton,
+                                     Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(mw, &dirSolta);
+            }
+
+            /* pronto, mas arrastado para fora antes de soltar: nao sai */
+            _lvglSimulator->cancelTouch();
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
+            QThread::msleep(MainWindow::SAIDA_MS + 200);
+            navCheck("3 s no canto deixa pronto", mw->verificaGestoSaida());
+            dedo(QEvent::TouchUpdate, QEventPoint::Updated, 600, 200);
+            dedo(QEvent::TouchEnd, QEventPoint::Released, 600, 200);
+            navCheck("pronto, mas arrastado para fora antes de soltar, nao sai",
+                     !mw->saidaPendente() && mw->isFullScreen());
+
+            /* o gesto de verdade */
+            _lvglSimulator->cancelTouch();
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
+            QThread::msleep(MainWindow::SAIDA_MS + 200);
+            const bool pronto = mw->verificaGestoSaida();
+            navCheck("com o dedo ainda encostado, continua em tela cheia",
+                     pronto && mw->isFullScreen() && !mw->saidaPendente());
+            dedo(QEvent::TouchEnd, QEventPoint::Released, zx, zy);
+            navCheck("ao soltar, a saida e agendada e a tela ainda nao trocou",
+                     mw->saidaPendente() && mw->isFullScreen());
+            navCheck("e a troca acontece: sai da tela cheia",
+                     mw->executaSaidaPendente() && !mw->isFullScreen());
+            navCheck("fora da tela cheia o cursor volta", mw->cursor().shape() != Qt::BlankCursor);
+            navCheck("a troca nao deixa aperto no LVGL",
+                     !_lvglSimulator->m_left_button_down && !_lvglSimulator->m_press_latched);
+
+            /* e um toque normal depois disso volta a funcionar */
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, 300, 300);
+            navCheck("depois de soltar, o toque seguinte volta a chegar",
+                     _lvglSimulator->m_left_button_down);
+            dedo(QEvent::TouchEnd, QEventPoint::Released, 300, 300);
+
+            /* o mesmo gesto volta */
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
+            QThread::msleep(MainWindow::SAIDA_MS + 200);
+            mw->verificaGestoSaida();
+            dedo(QEvent::TouchEnd, QEventPoint::Released, zx, zy);
+            navCheck("o mesmo gesto volta para a tela cheia",
+                     mw->executaSaidaPendente() && mw->isFullScreen());
+            navCheck("e o cursor some de novo", mw->cursor().shape() == Qt::BlankCursor);
+
+            if(!cheia0 && mw->isFullScreen()) mw->alternaTelaCheia();
+            _lvglSimulator->cancelTouch();
+            lv_indev_reset(NULL, NULL);
+        }
+    }
 }
 
 static void runNavTest()
@@ -5167,7 +5288,7 @@ static void runNavTest()
      * cresceu muito desde 10/08 — limites de alarme, fatores, resultado, busca
      * de paciente, licencas e os dois estados novos do cartao entraram depois. */
     {
-        int total = 0, pequenos = 0;
+        int total = 0, pequenos = 0, zonaRuim = 0;
         for(int i = 0; i < S_TOUR_N; i++) {
             if(s_tour[i].modal) continue;   /* ver o comentario em s_tour */
 
@@ -5209,6 +5330,34 @@ static void runNavTest()
 
             total += sweepTouch(alvo, alvo, s_tour[i].name);
             pequenos += sweepTouchSize(alvo, alvo, s_tour[i].name);
+
+            /* A ZONA DO GESTO DE SAIDA TEM DE SER NEUTRA EM TODA TELA.
+             *
+             * O dedo fica 3 s ali, e o LVGL recebe esse aperto. Se houver algo
+             * que reaja a toque no canto -- o sino silencia alarme, e mora ao
+             * lado --, sair da tela cheia acionaria junto. Neutro = ninguem, a
+             * propria barra de estado, ou um clicavel SEM nenhum callback.
+             *
+             * Com lv_indev_search_obj, e NAO com o hitScan desta bateria: e a
+             * funcao que o LVGL usa para decidir quem recebe o aperto, e ela
+             * respeita o recorte dos ancestrais. O hitScan nao respeita, e
+             * acusava na tela 10 o grafico do quadro de CIMA do tileview, com
+             * coordenada logica ate y=75 mas fora da area do tileview. */
+            for(int zy = 2; zy < MainWindow::SAIDA_Y1; zy += 9)
+                for(int zx = MainWindow::SAIDA_X0 + 1; zx < 800; zx += 9) {
+                    lv_point_t zp = { zx, zy };
+                    lv_obj_t * q = lv_indev_search_obj(lv_screen_active(), &zp);
+                    if(q && q != StatusBar && lv_obj_get_event_count(q) > 0) {
+                        if(zonaRuim++ < 6) {
+                            lv_area_t qa; lv_obj_get_coords(q, &qa);
+                            navLog << QString("      zona de saida ocupada em %1: (%2,%3) cai em "
+                                              "(%4,%5)-(%6,%7), com %8 callback(s)")
+                                          .arg(s_tour[i].name).arg(zx).arg(zy)
+                                          .arg(qa.x1).arg(qa.y1).arg(qa.x2).arg(qa.y2)
+                                          .arg(lv_obj_get_event_count(q));
+                        }
+                    }
+                }
         }
         simSensorsSetMute(false);
         navCheck(qPrintable(QString("todo clicavel das %1 telas recebe o proprio toque "
@@ -5217,6 +5366,9 @@ static void runNavTest()
         navCheck(qPrintable(QString("todo comando tem alvo de %1 px (%2 menor)")
                                 .arg(TOUCH_MIN).arg(pequenos)),
                  pequenos == 0);
+        navCheck(qPrintable(QString("a zona do gesto de saida e neutra nas %1 telas "
+                                    "(%2 ponto(s) sobre algo que reage)").arg(S_TOUR_N).arg(zonaRuim)),
+                 zonaRuim == 0);
     }
 
     /* --- os tres destinos da tela de ajustes ---

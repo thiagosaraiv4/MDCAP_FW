@@ -1,10 +1,86 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **10/09/2026** — **o simulador exigia dois toques no painel de toque: corrigido e provado com toque real do Windows** (mouse 6/6, toque 0/6 → 6/6). Firmware: sem a demo "não melhorou tanto", ~30 fps com período 16 — o custo é o desenho, não o backend. Antes, no mesmo dia: **o pacote A rodou em placa, "com menos desempenho"**: a demo NÃO explica (o `.bat 3` fluido também a tem); entre o `.bat 3` e o A sobram a disposição na RAM e o jeito de gravar. Antes, no mesmo dia: o `.project` estava sem as naturezas de STM32 (corrigido; **não** era a causa do "sem target", que foi procedimento do Ricardo); o pacote B rodou pesado; auditoria dos temas registrada (tema claro NÃO liberado, A-01 pronto e não aplicado)
+> Última atualização: **12/09/2026** — **pacote final do simulador para a Advantech (1.0.6)**: seta do mouse escondida em tela cheia e saída sem teclado (segurar 3 s sobre a bateria e soltar); a primeira versão do gesto trocava a janela com o dedo encostado e foi refeita. Antes, em 11/09: A-01 aplicado, interface que encolhe, toque/arrasto/dropdown/slider/teclado provados por dedo.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖥️ PACOTE FINAL DA ADVANTECH: seta escondida e saída sem teclado (12/09/2026)
+
+> **Decisões do Thiago:** A-04 fica como está (3,7–4,1:1 no claro, mencionado no
+> LEIA-ME); esconder a seta do mouse em tela cheia; saída de emergência por toque,
+> sem teclado.
+>
+> **Pacote: `C:/dev/MetabolixM1_simulador_v1.0.6.zip`**, SHA-1
+> `b4b37cc1b8f39f6ab5a47751ccb1e648182793d8`, com o binário `b8aac489`. Substitui
+> a 1.0.5, que foi apagada de `C:/dev`.
+>
+> **Nada disto rodou no painel Advantech.** Tudo foi medido neste PC, com toque
+> injetado pela pilha do Windows. O driver de toque e a escala do Windows do
+> painel continuam desconhecidos.
+
+### O que entrou
+
+- **Seta escondida:** `setCursor(Qt::BlankCursor)` na janela em tela cheia e
+  `unsetCursor()` fora dela. Ctrl+F e o gesto passam pelo mesmo
+  `MainWindow::alternaTelaCheia()`, então a seta acompanha os dois.
+- **Saída sem teclado:** dedo parado **3 s sobre a bateria** (LVGL x ≥ 728,
+  y < 40) e **solto** alterna tela cheia ↔ janela. **Alterna, não fecha**: é
+  reversível, e disparado por engano não perde exame em andamento. Na janela, o X
+  fecha por toque.
+- **Botão direito do mouse deixou de valer como toque.** O Windows transforma
+  "segurar o dedo" em clique direito ao soltar.
+
+**Por que a zona começa em 728:** o sino, logo à esquerda, **silencia alarme** e é
+clicável até ~716 (a área de clique dele é estendida em 12 px). A bateria ganhou
+uma checagem: em **todas as 35 telas**, nenhum ponto da zona cai sobre algo que
+reaja a toque.
+
+### Três defeitos que os testes pegaram antes de entregar
+
+1. **A primeira versão trocava a janela com o dedo encostado.** Aos 3 s a janela
+   encolhia debaixo do dedo, e o soltar caiu **fora dela**: em x=1732, com a
+   janela nova terminando em ~1702. O Windows deu a frente para a janela de trás
+   (era o Steam). No painel seria pior, porque o canto superior direito de uma
+   janela normal é o **X de fechar**. A bateria não viu: ela manda evento
+   sintético e chama a verificação direto. **Quem viu foi o toque real**, pela
+   guarda de janela da ferramenta. Correção: 3 s só deixa **pronto**, e a troca
+   vem **300 ms depois de soltar**, para o clique direito que o Windows gera ao
+   soltar ainda cair na tela cheia.
+2. **A checagem de zona neutra deu falso positivo na tela 10**, apontando o
+   gráfico do quadro de cima do tileview, cuja coordenada lógica vai até y=75. O
+   `hitScan` da bateria não respeita o recorte dos ancestrais. Trocado por
+   `lv_indev_search_obj`, que é a função com que o LVGL decide quem recebe o
+   toque.
+3. **A primeira medida da seta dizia "visível" com a correção aplicada.** O
+   `Qt::BlankCursor` do Qt no Windows é um cursor **transparente com handle de
+   verdade**. Olhar só `hCursor` e `CURSOR_SHOWING` não distingue; a medida
+   passou a ler os **pixels** do cursor. A bateria confere só o modelo
+   (`cursor().shape()`); quem prova a tela é `tools/toque-real-windows.py --saida`.
+
+### Verificado
+
+| verificação | resultado |
+|---|---|
+| bateria, dois estados do arquivo de exames | **752 ok / 0 falhas**; igual na cópia extraída, sem Qt no PATH, e nenhum `lv_assert.txt` |
+| zona neutra, 35 telas | **0 pontos**. Contra-prova com a zona sobre o sino: acusa o sino, (670,12)–(681,27), 1 callback |
+| toque real `--saida`, **cópia extraída da 1.0.6** | **10 de 10**: seta some em tela cheia e continua sumida depois de clique e toque; toque curto e arrasto que entra no canto não saem; com o dedo encostado não troca; ao soltar sai; o simulador segue na frente; na janela a seta volta; o mesmo gesto volta; a seta some de novo |
+| controle: build anterior à seta e ao gesto | seta **visível** em tela cheia (2 FALHOU) e gesto ausente (FALHOU): a medida separa os dois |
+| contra-prova: troca com o dedo encostado | toque real: "não troca com o dedo encostado" e "segue na frente" **FALHAM** (o defeito volta). Bateria: 3 falhas, a primeira em "pronto, mas arrastado para fora antes de soltar, não sai". O caso "com o dedo ainda encostado" passou por coincidência, porque a janela trocou duas vezes |
+| contra-prova tripla da versão 1 (zona sobre o sino, sem engolir o dedo, sem seta) | 5 falhas, cada uma na sua checagem |
+| não-interferência | toque padrão 6 de 6 e `--widgets` 6 de 6 no build; toque padrão 6 de 6 na cópia extraída |
+
+> ⚠️ Uma rodada do `--saida` no build **abortou no início** ("o simulador saiu da
+> frente"), antes de qualquer checagem. O mesmo binário passou nas 10 logo
+> depois, na cópia extraída. Não se sabe o que tomou a frente naquele instante;
+> a guarda recusou mandar input, que é o trabalho dela.
+
+> ⚠️ **Tropeço meu na ferramenta:** um heredoc comeu barras invertidas e gravou
+> **3 bytes NUL** em `tools/toque-real-windows.py`. Consertado sem nenhuma barra,
+> e `tools/verifica-nul.sh` limpo. Ver a memória do heredoc.
 
 ---
 
@@ -235,6 +311,8 @@ estados sem Qt no PATH, toque real 6 de 6 em escala normal e a 0,8, e os seis
 controles respondendo. **Os zips 1.0.3 e 1.0.4 foram apagados de `C:\dev`**
 para não circular versão velha; os dois já tinham sido enviados ao Thiago e
 saem do commit se precisarem voltar.
+
+> **12/09/2026: a 1.0.6 substituiu a 1.0.5**, e a 1.0.5 foi apagada de `C:/dev`. Ver a seção do topo.
 
 Reverificado inteiro na cópia extraída pelo Explorer, com o Qt fora do PATH:
 22 de 22 arquivos, bateria **731 ok / 0 falhas** com o arquivo de exames vazio

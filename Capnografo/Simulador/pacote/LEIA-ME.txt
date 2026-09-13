@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.5 — 11/09/2026
+Versão 1.0.6 — 12/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -31,10 +31,24 @@ Windows diferente de 100%, por exemplo), a interface ENCOLHE para caber
 inteira — antes disso ela era cortada, e sumia a última faixa, que é onde
 ficam "Continuar" e "Iniciar gravação".
 
+--- Sair da tela cheia SEM TECLADO -----------------------------------------
+
+  Encoste o dedo no canto superior DIREITO, sobre a bateria, SEGURE PARADO
+  por 3 segundos e SOLTE. Ao soltar, a tela cheia sai: volta a barra de
+  tarefas do Windows, e a janela ganha o X para fechar. O mesmo gesto, na
+  janela, volta para a tela cheia.
+
+  Não fecha o programa, só sai da tela cheia — um exame em andamento não se
+  perde se alguém fizer o gesto sem querer. Toque rápido no canto não faz
+  nada, e o sino ao lado (que silencia o alarme) não é afetado.
+
+Com teclado:
   Ctrl+F ........... sai da tela cheia (e volta)
   Alt+F4 ........... fecha
 
-Funciona com mouse e com tela de toque. No toque, UM toque basta.
+Funciona com mouse e com tela de toque. No toque, UM toque basta. Em tela
+cheia a seta do mouse fica escondida, para não ficar parada sobre a
+interface; fora da tela cheia ela aparece normalmente.
 
 --- Se o Windows bloquear -------------------------------------------------
 
@@ -152,6 +166,17 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.6
+===========================================================================
+
+- SAÍDA SEM TECLADO: segurar o dedo 3 segundos sobre a bateria, no canto
+  superior direito, e soltar sai da tela cheia (e volta). Antes, sem teclado,
+  não havia como sair.
+- A seta do mouse some em tela cheia.
+- O botão direito do mouse deixou de valer como toque. (O Windows transforma
+  "segurar o dedo" em clique direito ao soltar.)
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.5

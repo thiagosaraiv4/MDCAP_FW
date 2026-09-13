@@ -101,6 +101,100 @@ MainWindow::MainWindow(QWidget *parent)
      * Aceitando o toque aqui (ver event()), o Qt nao sintetiza mais o mouse para
      * ele, e o aperto chega quando o dedo encosta. */
     setAttribute(Qt::WA_AcceptTouchEvents);
+
+    /* SEM CURSOR EM TELA CHEIA. No painel de toque a seta do mouse ficava
+     * parada no meio da interface, onde o Windows a deixou. Cursor de WIDGET, e
+     * nao setOverrideCursor(): este vale so para esta janela e sai junto com a
+     * tela cheia (ver alternaTelaCheia), entao quem desenvolve com mouse, fora
+     * da tela cheia, continua vendo a seta. O LvglSimulator herda: nenhum
+     * widget abaixo define cursor proprio. */
+    setCursor(Qt::BlankCursor);
+
+    m_saidaPoll.setInterval(100);
+    connect(&m_saidaPoll, &QTimer::timeout, this, [this]() { verificaGestoSaida(); });
+}
+
+void MainWindow::alternaTelaCheia()
+{
+    if(isFullScreen()) { showNormal();     aplicaEscala(false); unsetCursor(); }
+    else               { showFullScreen();  aplicaEscala(true);  setCursor(Qt::BlankCursor); }
+}
+
+/**
+ * SAIDA SEM TECLADO -- dedo parado 3 s no canto da bateria, e SOLTO.
+ *
+ * Na Advantech, sem teclado, a tela cheia nao tinha saida: Ctrl+F e Alt+F4
+ * precisam de teclas. O gesto alterna para janela (barra de tarefas e o X de
+ * volta) e o mesmo gesto volta para a tela cheia. ALTERNA, e nao fecha: e
+ * reversivel, e disparado por engano nao perde exame em andamento.
+ *
+ * A TROCA E DEPOIS DE SOLTAR, e nao aos 3 s com o dedo encostado. Na primeira
+ * versao (12/09/2026) ela vinha aos 3 s: a janela encolhia debaixo do dedo, e o
+ * soltar caia FORA dela -- no teste, em x=1732 com a janela nova terminando em
+ * ~1702 -- e o Windows deu a frente para a janela de tras. No painel e pior: o
+ * canto superior direito de uma janela normal e o X de fechar. Segurar 3 s so
+ * deixa PRONTO; soltar troca, SAIDA_ATRASO_MS depois, para o que o Windows gera
+ * ao soltar um dedo segurado (o clique direito) ainda cair na tela cheia.
+ *
+ * ONDE: x >= 728 e y < 40, sobre o percentual e o icone da bateria. Nenhum dos
+ * dois reage a toque. O sino, a esquerda, SILENCIA ALARME e e clicavel ate
+ * ~716 (a area de clique dele e estendida em 12 px), por isso a zona comeca
+ * depois dele, com folga. A bateria confere em TODAS as telas que a zona
+ * continua neutra -- se alguem puser um botao ali, ela acusa.
+ *
+ * O QUE NAO DISPARA: toque curto; dedo que comeca fora e entra arrastando
+ * (arrasto de grafico passando pelo canto); dedo que sai da zona; perder o
+ * foco. So conta o dedo que ENCOSTA na zona e fica nela.
+ */
+bool MainWindow::dedoParaLvgl(bool dedo, const QPoint & p)
+{
+    const bool naZona = p.x() >= SAIDA_X0 && p.x() < DISPLAY_HOR &&
+                        p.y() >= 0 && p.y() < SAIDA_Y1;
+
+    if(dedo && !m_dedoAnterior) {                 /* encostou agora */
+        m_saidaArmado = naZona;
+        m_saidaPronta = false;
+        if(naZona) { m_saidaDesde.start(); m_saidaPoll.start(); }
+    }
+    else if(dedo && !naZona) {                    /* arrastou para fora do canto */
+        m_saidaArmado = false;
+        m_saidaPronta = false;
+        m_saidaPoll.stop();
+    }
+    else if(!dedo) {                              /* soltou */
+        if(m_saidaArmado && (m_saidaPronta || m_saidaDesde.elapsed() >= SAIDA_MS)) {
+            m_saidaPendente = true;
+            QTimer::singleShot(SAIDA_ATRASO_MS, this, [this]() { executaSaidaPendente(); });
+        }
+        m_saidaArmado = false;
+        m_saidaPronta = false;
+        m_saidaPoll.stop();
+    }
+    m_dedoAnterior = dedo;
+
+    /* Tudo vai ao LVGL, inclusive o dedo do gesto: a zona e neutra (a bateria
+     * confere) e, como a troca so vem depois de soltar, nao existe mais dedo
+     * encostado sobre a janela ja redimensionada. */
+    return true;
+}
+
+bool MainWindow::verificaGestoSaida()
+{
+    if(!m_saidaArmado || m_saidaPronta || m_saidaDesde.elapsed() < SAIDA_MS) return false;
+    m_saidaPronta = true;
+    m_saidaPoll.stop();
+    qDebug() << "gesto de saida: pronto, soltar troca";
+    return true;
+}
+
+bool MainWindow::executaSaidaPendente()
+{
+    if(!m_saidaPendente) return false;
+    m_saidaPendente = false;
+    qDebug() << "gesto de saida:" << (isFullScreen() ? "tela cheia -> janela" : "janela -> tela cheia");
+    lvgl->cancelTouch();
+    alternaTelaCheia();
+    return true;
 }
 
 void MainWindow::aplicaEscala(bool telaCheia)
@@ -147,6 +241,10 @@ bool MainWindow::event(QEvent *e)
 {
     if(e->type() == QEvent::WindowDeactivate || e->type() == QEvent::TouchCancel) {
         lvgl->cancelTouch();   /* solta E descarta aperto nao lido: sem clique fantasma */
+        m_saidaArmado = false; /* e o gesto de saida nao sobrevive a um toque perdido */
+        m_saidaPronta = false;
+        m_saidaPoll.stop();
+        m_dedoAnterior = false;
     }
 
     /* O dedo, direto para o LVGL -- ver o WA_AcceptTouchEvents no construtor.
@@ -164,7 +262,11 @@ bool MainWindow::event(QEvent *e)
             const QPoint p = toLvgl(mapFromGlobal(pt.globalPosition()).toPoint());
             const bool dedo = e->type() != QEvent::TouchEnd &&
                               pt.state() != QEventPoint::Released;
-            lvgl->setLeft_button_down(dedo, p.x(), p.y());
+            /* So no primeiro contato, para nao encher o log: e o que a
+             * ferramenta de toque le para saber onde a interface esta. */
+            if(e->type() == QEvent::TouchBegin)
+                qDebug() << "dedo janela" << mapFromGlobal(pt.globalPosition()).toPoint() << "-> lvgl" << p;
+            if(dedoParaLvgl(dedo, p)) lvgl->setLeft_button_down(dedo, p.x(), p.y());
         }
         e->accept();
         return true;
@@ -209,23 +311,29 @@ QPoint MainWindow::toLvgl(const QPoint &windowPos) const
     return p;
 }
 
+/* SO O BOTAO ESQUERDO APERTA A TELA. O Windows transforma "segurar o dedo" em
+ * clique DIREITO ao soltar; sem este filtro, cada gesto de saida mandaria um
+ * aperto a mais para o LVGL. E botao direito nunca foi toque. */
 void MainWindow::mousePressEvent(QMouseEvent *event)
 {
+    if(event->button() != Qt::LeftButton) return;
     QPoint p = toLvgl(event->pos());
-    lvgl->setLeft_button_down(true, p.x(), p.y());
+    if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
     qDebug() << "toque janela" << event->pos() << "-> lvgl" << p;
 }
 
 void MainWindow::mouseReleaseEvent(QMouseEvent *event)
 {
+    if(event->button() != Qt::LeftButton) return;
     QPoint p = toLvgl(event->pos());
-    lvgl->setLeft_button_down(false, p.x(), p.y());
+    if(dedoParaLvgl(false, p)) lvgl->setLeft_button_down(false, p.x(), p.y());
 }
 
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
+    if(!(event->buttons() & Qt::LeftButton)) return;
     QPoint p = toLvgl(event->pos());
-    lvgl->setLeft_button_down(true, p.x(), p.y());
+    if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
 }
 
 extern "C"
@@ -252,8 +360,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      * titulo rouba altura justamente onde ela e escassa, num projetor. */
     if(event->key() == Qt::Key_F &&
        (event->modifiers() & Qt::ControlModifier)) {
-        if(isFullScreen()) { showNormal();     aplicaEscala(false); }
-        else               { showFullScreen();  aplicaEscala(true);  }
+        alternaTelaCheia();
         return;
     }
 

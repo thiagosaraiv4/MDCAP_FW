@@ -54,6 +54,16 @@ Uso:
                        padrao, que isola um toque por vez. Use este para
                        responder "o dropdown/slider/teclado reagem ao dedo?",
                        e o padrao para "um toque basta?".
+    --saida            prova o cursor escondido e a SAIDA SEM TECLADO (dedo
+                       parado 3 s no canto da bateria, e SOLTO, alterna tela
+                       cheia <-> janela), com os controles que nao podem
+                       disparar -- inclusive "com o dedo ainda encostado nao
+                       troca" e "depois da troca o simulador segue na frente",
+                       que foi o que a primeira versao do gesto errou: toque
+                       curto no canto e arrasto que entra no canto vindo de
+                       fora. Cursor medido por GetCursorInfo depois de mover e
+                       clicar o MOUSE -- depois de toque o Windows ja esconde a
+                       seta sozinho, e medir so ali passaria sem a correcao.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -75,6 +85,7 @@ if not args or args[0].startswith('-'):
 exe = os.path.abspath(args[0])
 com_qt = '--sem-qt-no-path' not in args
 so_widgets = '--widgets' in args
+so_saida = '--saida' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
@@ -211,6 +222,157 @@ try:
     bx, by = int(ox + 570 * s), int(oy + 352 * s)   # "Calibracao": 300x44 em (420,330) -> centro (570,352)
     print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
           % (W, H, s, ox, oy, bx, by))
+
+    if so_saida:
+        class CURSORINFO(ctypes.Structure):
+            _fields_ = [('cbSize', wt.DWORD), ('flags', wt.DWORD),
+                        ('hCursor', wt.HANDLE), ('ptScreenPos', wt.POINT)]
+        hwnd = janelas[0]
+
+        def tela_cheia():
+            r = wt.RECT(); user32.GetWindowRect(hwnd, ctypes.byref(r))
+            return (r.left, r.top, r.right, r.bottom) == (0, 0, W, H)
+
+        class ICONINFO(ctypes.Structure):
+            _fields_ = [('fIcon', wt.BOOL), ('xHotspot', wt.DWORD), ('yHotspot', wt.DWORD),
+                        ('hbmMask', wt.HBITMAP), ('hbmColor', wt.HBITMAP)]
+
+        class BITMAP(ctypes.Structure):
+            _fields_ = [('bmType', ctypes.c_long), ('bmWidth', ctypes.c_long), ('bmHeight', ctypes.c_long),
+                        ('bmWidthBytes', ctypes.c_long), ('bmPlanes', wt.WORD), ('bmBitsPixel', wt.WORD),
+                        ('bmBits', ctypes.c_void_p)]
+
+        class BITMAPINFOHEADER(ctypes.Structure):
+            _fields_ = [('biSize', wt.DWORD), ('biWidth', ctypes.c_long), ('biHeight', ctypes.c_long),
+                        ('biPlanes', wt.WORD), ('biBitCount', wt.WORD), ('biCompression', wt.DWORD),
+                        ('biSizeImage', wt.DWORD), ('biXPelsPerMeter', ctypes.c_long),
+                        ('biYPelsPerMeter', ctypes.c_long), ('biClrUsed', wt.DWORD), ('biClrImportant', wt.DWORD)]
+
+        gdi32 = ctypes.WinDLL('gdi32')
+        # ASSINATURAS DECLARADAS: sem elas o ctypes passa handle de 64 bits como
+        # int de 32 e estoura ("int too long to convert") -- foi o que derrubou
+        # a primeira rodada desta medida em 12/09/2026, antes de qualquer veredito.
+        user32.GetDC.restype = wt.HDC
+        user32.GetDC.argtypes = [wt.HWND]
+        user32.ReleaseDC.argtypes = [wt.HWND, wt.HDC]
+        user32.GetIconInfo.argtypes = [wt.HANDLE, ctypes.c_void_p]
+        user32.GetCursorInfo.argtypes = [ctypes.c_void_p]
+        gdi32.GetObjectW.argtypes = [wt.HANDLE, ctypes.c_int, ctypes.c_void_p]
+        gdi32.GetDIBits.argtypes = [wt.HDC, wt.HANDLE, wt.UINT, wt.UINT, ctypes.c_void_p, ctypes.c_void_p, wt.UINT]
+        gdi32.DeleteObject.argtypes = [wt.HANDLE]
+
+        def pixels(hbm):
+            bm = BITMAP(); gdi32.GetObjectW(hbm, ctypes.sizeof(BITMAP), ctypes.byref(bm))
+            w, h = bm.bmWidth, bm.bmHeight
+            bi = BITMAPINFOHEADER(); bi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+            bi.biWidth, bi.biHeight, bi.biPlanes, bi.biBitCount = w, -h, 1, 32
+            buf = (ctypes.c_ubyte * (w * h * 4))()
+            hdc = user32.GetDC(None)
+            gdi32.GetDIBits(hdc, hbm, 0, h, buf, ctypes.byref(bi), 0)
+            user32.ReleaseDC(None, hdc)
+            return w, h, bytes(buf)
+
+        def cursor_desenha_algo(hcur):
+            # OLHA OS PIXELS DO CURSOR, e nao so se ele existe. O Qt::BlankCursor
+            # do Qt no Windows e um cursor TRANSPARENTE, com handle de verdade --
+            # a primeira versao desta checagem (so hCursor e CURSOR_SHOWING) dizia
+            # "seta visivel" com a correcao aplicada, e o teste acusava o
+            # simulador em vez da propria medida.
+            ii = ICONINFO()
+            if not user32.GetIconInfo(hcur, ctypes.byref(ii)):
+                return True                                    # na duvida, visivel
+            try:
+                w, h, mascara = pixels(ii.hbmMask)
+                if ii.hbmColor:                                # cursor colorido
+                    _, _, cor = pixels(ii.hbmColor)
+                    if any(cor[i + 3] for i in range(0, len(cor), 4)):
+                        return True                            # alfa > 0: desenha
+                    e, x, n = mascara, cor, w * h
+                else:                                          # monocromatico: AND em cima, XOR embaixo
+                    n = w * (h // 2)
+                    e, x = mascara[:n * 4], mascara[n * 4:]
+                for i in range(n):
+                    if e[i * 4:i * 4 + 3] != bytes((255, 255, 255)) or x[i * 4:i * 4 + 3] != bytes(3):
+                        return True                            # AND preto ou XOR aceso: desenha
+                return False
+            finally:
+                if ii.hbmMask: gdi32.DeleteObject(ii.hbmMask)
+                if ii.hbmColor: gdi32.DeleteObject(ii.hbmColor)
+
+        def seta_visivel(x, y):
+            # mexe o MOUSE de verdade sobre a janela: e isso que faz o Windows
+            # pedir o cursor a ela (WM_SETCURSOR)
+            user32.SetCursorPos(x, y); time.sleep(0.05)
+            user32.mouse_event(0x1, 1, 0, 0, 0); time.sleep(0.05)
+            user32.mouse_event(0x1, -1, 0, 0, 0); time.sleep(0.25)
+            ci = CURSORINFO(); ci.cbSize = ctypes.sizeof(CURSORINFO)
+            user32.GetCursorInfo(ctypes.byref(ci))
+            return bool(ci.hCursor) and bool(ci.flags & 0x1) and cursor_desenha_algo(ci.hCursor)
+
+        def segura(x, y, ms):
+            toque(int(x), int(y), ms)
+
+        L = lambda lx, ly: (int(ox + lx * s), int(oy + ly * s))    # LVGL -> tela, em tela cheia
+        checagens = []
+        guarda = lambda: pid_da_frente() == p.pid or sys.exit('ABORTADO: o simulador saiu da frente')
+
+        guarda()
+        checagens.append(('em tela cheia, a seta do mouse some', not seta_visivel(*L(400, 240))))
+        clique_mouse(*L(400, 20), 80); time.sleep(0.4)             # clique no relogio: neutro
+        toque(*L(400, 20), 80); time.sleep(0.4)
+        checagens.append(('e continua sumida depois de clique e toque', not seta_visivel(*L(420, 250))))
+
+        guarda()
+        toque(*L(770, 20), 150); time.sleep(3.6)
+        checagens.append(('toque curto no canto NAO sai da tela cheia', tela_cheia()))
+
+        guarda()                                                   # arrasto que entra no canto vindo de fora
+        x0, y0 = L(400, 20); x1, y1 = L(770, 20)
+        _contato(x0, y0, F_DOWN | F_INRANGE | F_INCONTACT)
+        for i in range(1, 21):
+            time.sleep(0.01); _contato(int(x0 + (x1 - x0) * i / 20), y0, F_UPDATE | F_INRANGE | F_INCONTACT)
+        fim = time.perf_counter() + 3.6
+        while time.perf_counter() < fim:
+            time.sleep(0.008); _contato(x1, y1, F_UPDATE | F_INRANGE | F_INCONTACT)
+        _contato(x1, y1, F_UP); time.sleep(0.8)
+        checagens.append(('arrastar de fora para o canto e segurar NAO sai', tela_cheia()))
+
+        guarda()                                                   # segura 3,6 s, confere, e so entao solta
+        xz, yz = L(770, 20)
+        _contato(xz, yz, F_DOWN | F_INRANGE | F_INCONTACT)
+        fim = time.perf_counter() + 3.6
+        while time.perf_counter() < fim:
+            time.sleep(0.008); _contato(xz, yz, F_UPDATE | F_INRANGE | F_INCONTACT)
+        checagens.append(('com o dedo ainda encostado, NAO troca', tela_cheia()))
+        _contato(xz, yz, F_UP); time.sleep(1.2)
+        saiu = not tela_cheia()
+        checagens.append(('ao soltar, SAI da tela cheia', saiu))
+        checagens.append(('e o simulador segue na frente (o soltar nao caiu fora)', pid_da_frente() == p.pid))
+
+        if saiu:
+            r = wt.RECT(); user32.GetClientRect(hwnd, ctypes.byref(r))
+            org = wt.POINT(0, 0); user32.ClientToScreen(hwnd, ctypes.byref(org))
+            sj = r.right / 800.0                                   # a janela abraca a interface
+            J = lambda lx, ly: (int(org.x + lx * sj), int(org.y + ly * sj))
+            print('  janela: origem (%d,%d), %dx%d, escala %.3f' % (org.x, org.y, r.right, r.bottom, sj))
+            checagens.append(('fora da tela cheia, a seta do mouse volta', seta_visivel(*J(400, 240))))
+            if pid_da_frente() == p.pid:
+                segura(*J(770, 20), 3600); time.sleep(1.2)
+                checagens.append(('o mesmo gesto VOLTA para a tela cheia', tela_cheia()))
+            else:
+                checagens.append(('o mesmo gesto VOLTA (nao testado: simulador fora da frente)', False))
+            checagens.append(('e a seta some de novo', not seta_visivel(*L(400, 240))))
+
+        log.flush()
+        texto = io.open(logp, encoding='utf-8', errors='replace').read()
+        for linha in re.findall(r'(dedo janela .*|gesto de saida: .*)', texto)[-4:]:
+            print('  log: ' + linha.strip())
+        ruins = 0
+        for nome, ok in checagens:
+            ruins += not ok
+            print('  %-50s %s' % (nome, 'ok' if ok else 'FALHOU'))
+        print('CURSOR E SAIDA OK' if not ruins else '%d CHECAGEM(ENS) FALHARAM' % ruins)
+        sys.exit(1 if ruins else 0)
 
     if so_widgets:
         def foto(x0, y0, x1, y1):

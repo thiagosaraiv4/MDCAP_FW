@@ -2058,6 +2058,33 @@ static void runTouchTests()
                 QApplication::sendEvent(mw, &dirSolta);
             }
 
+            /* clique de mouse que o Windows fabrica a partir do toque */
+            _lvglSimulator->cancelTouch();
+            {
+                const double e = _lvglSimulator->displayScale();
+                const QPoint gl = _lvglSimulator->mapToGlobal(QPoint((int)(300 * e), (int)(300 * e)));
+                const QPointF lp = mw->mapFromGlobal(QPointF(gl));
+                QMouseEvent doToque(QEvent::MouseButtonPress, lp, QPointF(gl), Qt::LeftButton,
+                                    Qt::LeftButton, Qt::NoModifier, &dedoSaida);
+                QApplication::sendEvent(mw, &doToque);
+                navCheck("clique de mouse vindo da tela de toque nao aperta a tela",
+                         !_lvglSimulator->m_left_button_down && !_lvglSimulator->m_press_latched);
+                QMouseEvent doToqueSolta(QEvent::MouseButtonRelease, lp, QPointF(gl), Qt::LeftButton,
+                                         Qt::NoButton, Qt::NoModifier, &dedoSaida);
+                QApplication::sendEvent(mw, &doToqueSolta);
+
+                /* controle: o mesmo clique, vindo do MOUSE, aperta */
+                QMouseEvent doMouse(QEvent::MouseButtonPress, lp, QPointF(gl), Qt::LeftButton,
+                                    Qt::LeftButton, Qt::NoModifier);
+                QApplication::sendEvent(mw, &doMouse);
+                navCheck("e o mesmo clique vindo do mouse aperta (controle)",
+                         _lvglSimulator->m_left_button_down);
+                QMouseEvent doMouseSolta(QEvent::MouseButtonRelease, lp, QPointF(gl), Qt::LeftButton,
+                                         Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(mw, &doMouseSolta);
+            }
+            _lvglSimulator->cancelTouch();
+
             /* pronto, mas arrastado para fora antes de soltar: nao sai */
             _lvglSimulator->cancelTouch();
             dedo(QEvent::TouchBegin, QEventPoint::Pressed, zx, zy);
@@ -2078,6 +2105,12 @@ static void runTouchTests()
             dedo(QEvent::TouchEnd, QEventPoint::Released, zx, zy);
             navCheck("ao soltar, a saida e agendada e a tela ainda nao trocou",
                      mw->saidaPendente() && mw->isFullScreen());
+
+            /* encostar de novo ANTES da troca: com o dedo na tela ela nao vem */
+            dedo(QEvent::TouchBegin, QEventPoint::Pressed, 300, 300);
+            navCheck("encostar de novo antes da troca: com o dedo encostado ela nao acontece",
+                     !mw->executaSaidaPendente() && mw->isFullScreen() && mw->saidaPendente());
+            dedo(QEvent::TouchEnd, QEventPoint::Released, 300, 300);
             navCheck("e a troca acontece: sai da tela cheia",
                      mw->executaSaidaPendente() && !mw->isFullScreen());
             navCheck("fora da tela cheia o cursor volta", mw->cursor().shape() != Qt::BlankCursor);
@@ -5288,7 +5321,7 @@ static void runNavTest()
      * cresceu muito desde 10/08 — limites de alarme, fatores, resultado, busca
      * de paciente, licencas e os dois estados novos do cartao entraram depois. */
     {
-        int total = 0, pequenos = 0, zonaRuim = 0;
+        int total = 0, pequenos = 0, zonaRuim = 0, telasZona = 0;
         for(int i = 0; i < S_TOUR_N; i++) {
             if(s_tour[i].modal) continue;   /* ver o comentario em s_tour */
 
@@ -5343,8 +5376,16 @@ static void runNavTest()
              * respeita o recorte dos ancestrais. O hitScan nao respeita, e
              * acusava na tela 10 o grafico do quadro de CIMA do tileview, com
              * coordenada logica ate y=75 mas fora da area do tileview. */
-            for(int zy = 2; zy < MainWindow::SAIDA_Y1; zy += 9)
-                for(int zx = MainWindow::SAIDA_X0 + 1; zx < 800; zx += 9) {
+            telasZona++;
+            /* Com as BORDAS: x=728 e x=799, y=0 e y=39. A grade de antes comecava
+             * em x=729 e y=2 e parava antes da ultima linha (revisao, 14/09). */
+            QList<int> zxs, zys;
+            for(int v = MainWindow::SAIDA_X0; v < 800; v += 9) zxs << v;
+            if(zxs.last() != 799) zxs << 799;
+            for(int v = 0; v < MainWindow::SAIDA_Y1; v += 9) zys << v;
+            if(zys.last() != MainWindow::SAIDA_Y1 - 1) zys << (MainWindow::SAIDA_Y1 - 1);
+            for(int zy : zys)
+                for(int zx : zxs) {
                     lv_point_t zp = { zx, zy };
                     lv_obj_t * q = lv_indev_search_obj(lv_screen_active(), &zp);
                     if(q && q != StatusBar && lv_obj_get_event_count(q) > 0) {
@@ -5366,8 +5407,10 @@ static void runNavTest()
         navCheck(qPrintable(QString("todo comando tem alvo de %1 px (%2 menor)")
                                 .arg(TOUCH_MIN).arg(pequenos)),
                  pequenos == 0);
-        navCheck(qPrintable(QString("a zona do gesto de saida e neutra nas %1 telas "
-                                    "(%2 ponto(s) sobre algo que reage)").arg(S_TOUR_N).arg(zonaRuim)),
+        /* Conta as telas VARRIDAS, e nao o tamanho do tour: as modais ficam de
+         * fora, e a mensagem dizia "35" varrendo 33 (revisao, 14/09). */
+        navCheck(qPrintable(QString("a zona do gesto de saida e neutra nas %1 telas varridas "
+                                    "(%2 ponto(s) sobre algo que reage)").arg(telasZona).arg(zonaRuim)),
                  zonaRuim == 0);
     }
 

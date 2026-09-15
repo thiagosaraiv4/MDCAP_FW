@@ -1,10 +1,79 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **12/09/2026** — **pacote final do simulador para a Advantech (1.0.6)**: seta do mouse escondida em tela cheia e saída sem teclado (segurar 3 s sobre a bateria e soltar); a primeira versão do gesto trocava a janela com o dedo encostado e foi refeita. Antes, em 11/09: A-01 aplicado, interface que encolhe, toque/arrasto/dropdown/slider/teclado provados por dedo.
+> Última atualização: **14/09/2026** — **revisão independente do simulador (Opus 5) e pacote 1.0.7**: o X da janela ficava fora da tela, cada toque chegava também como clique de mouse, e o gesto de saída trocava com o dedo na tela se encostasse de novo nos 300 ms. Corrigidos e medidos, com controle na 1.0.6. Antes, em 12/09: seta escondida e saída sem teclado (1.0.6).
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🔎 REVISÃO INDEPENDENTE DO SIMULADOR, e o pacote 1.0.7 (14/09/2026)
+
+> A pedido do Thiago, um agente com Opus 5 revisou **só o simulador da
+> Advantech**: caminho do toque, gesto de saída, seta, escala, testes, ferramenta
+> e LEIA-ME. Sem mexer no repositório nem injetar entrada.
+>
+> **Veredito dele: pronto para a apresentação, com ressalvas.** Nenhum defeito
+> impeditivo.
+>
+> **Pacote: `C:/dev/MetabolixM1_simulador_v1.0.7.zip`**, SHA-1
+> `4903a4882aa6f054191b36e1957405b637b68fe4`, binário `baea8110`. Substitui a
+> 1.0.6, apagada de `C:/dev`.
+
+### Corrigido nesta rodada (decisão do Thiago)
+
+| achado | o defeito | a correção |
+|---|---|---|
+| **X fora da tela** | `setGeometry()` numa janela de topo posiciona a **área interna**: com y=0, a barra de título ia para y=-31. Depois do gesto de saída, o X que o LEIA-ME prometia não era alcançável | `resize()` + `move()`, que posiciona a **moldura**, na `availableGeometry()` |
+| **clique de mouse duplicando o toque** | o Windows gera um clique esquerdo para cada toque, e o código aceitava. Num PC mais lento, um toque podia virar dois cliques, e no arrasto o ponteiro saltava para o ponto de partida | os três handlers de mouse descartam o que vem da tela de toque (origem sintetizada ou dispositivo `TouchScreen`) |
+| **gesto repetido nos 300 ms** | soltar pronto e encostar de novo antes da troca fazia a janela trocar com o dedo na tela — o defeito da primeira versão, voltando | a troca não acontece com dedo encostado e é **reagendada pelo último soltar**; só o agendamento mais novo dispara |
+| **LEIA-ME** | dizia 31 telas (são 35) e começava o percurso em F4, tecla que o painel não tem | lista completa; o percurso começa tocando em "Novo exame" |
+| **ferramenta: guarda com brechas** | o clique de calibração saía antes de conferir a janela da frente (e cairia no canto de outro programa, onde fica o X), o `--widgets` não tinha guarda, e aborto saía com o mesmo código de falha | a conferência mora **dentro** de toda entrada sintética; a janela vem para a frente **sem Alt** (`AttachThreadInput`); aborto sai com **4**; pega a maior janela do processo |
+| **zona neutra** | dizia "35 telas" varrendo menos, e sem as bordas | conta as telas varridas (**32**) e inclui x=728, x=799, y=0 e y=39 |
+
+### Verificado, com controle
+
+| verificação | build 1.0.7 | controle |
+|---|---|---|
+| bateria, dois estados do arquivo de exames | **755 ok / 0 falhas**; igual na cópia extraída, sem Qt no PATH, e nenhum `lv_assert.txt` | `sab7` (mouse do toque aceito + troca com dedo encostado): falham os dois casos, mais "e a troca acontece", que depende do segundo |
+| cliques de mouse aceitos num toque padrão | **7** (1 de calibração + 6 do modo mouse); os 30 vindos dos toques foram descartados | **1.0.6: 37 aceitos, 30 a mais** — a mesma conta do revisor |
+| moldura da janela depois do gesto | **(99,0)–(1687,984)**, dentro da área útil (0,0)–(1920,1032) | **1.0.6: (99,-31)**, a checagem FALHA |
+| `--saida` completo | **11 de 11**, no build e na cópia extraída | — |
+| toque padrão e `--widgets` | 6 de 6 | — |
+
+A medida do clique duplicado agora existe: "a tela mudou" nunca distinguiu um
+clique de dois, e a contagem de linhas do log distingue.
+
+### Afirmações minhas que a revisão corrigiu
+
+- **"Na janela, o X fecha por toque"** — falso até a 1.0.7. Eu escrevi sem
+  medir a moldura.
+- **"Zona neutra nas 35 telas"** — eram 32 varridas, e sem as bordas.
+- **"Um toque basta"** — verdade, mas a medida não distinguia um clique de
+  dois, e cada toque gerava dois apertos.
+- **"Seta escondida"** — a bateria confere só o modelo; a prova de tela é a
+  ferramenta (`--saida`), que o revisor não rodou e eu rodei.
+
+### Em aberto — decidido não corrigir agora
+
+- **Escala do Windows diferente de 100%**: o toque cai certo, mas a imagem é
+  reamostrada duas vezes e o texto sai borrado. Conferir 100% no painel.
+- **Painel multitoque**: só o primeiro ponto do evento é usado, e "primeiro" não
+  é "primeiro dedo". Um polegar apoiado no vidro pode tirar o toque do
+  indicador. Conferir se o painel é resistivo ou capacitivo.
+- **Perder o foco no meio do toque ainda entrega CLICKED** ao objeto apertado
+  (`cancelTouch` solta, e o LVGL clica).
+- **Sem aviso de "pronto" aos 3 s**; o círculo de "tocar e segurar" do Windows
+  aparece por volta de 1 s e pode induzir a soltar cedo.
+- `lv_assert.txt` sai no diretório de trabalho, que só é o do `.exe` quando se
+  abre por duplo clique.
+- **Sem cobertura**: os timers do gesto (a bateria chama as funções direto),
+  toque e mouse misturados, gestos de borda do Windows, a CPU do painel.
+
+**Conferir no painel antes da apresentação:** escala do Windows em 100%; toque
+resistivo ou capacitivo; gestos de borda do Windows (a zona de saída fica na
+borda).
 
 ---
 
@@ -29,15 +98,17 @@
   `MainWindow::alternaTelaCheia()`, então a seta acompanha os dois.
 - **Saída sem teclado:** dedo parado **3 s sobre a bateria** (LVGL x ≥ 728,
   y < 40) e **solto** alterna tela cheia ↔ janela. **Alterna, não fecha**: é
-  reversível, e disparado por engano não perde exame em andamento. Na janela, o X
-  fecha por toque.
+  reversível, e disparado por engano não perde exame em andamento. ~~Na janela, o X
+  fecha por toque.~~ **Falso até a 1.0.7** (revisão de 14/09): a barra de título
+  ficava em y=-31, fora da tela, e o X não era alcançável.
 - **Botão direito do mouse deixou de valer como toque.** O Windows transforma
   "segurar o dedo" em clique direito ao soltar.
 
 **Por que a zona começa em 728:** o sino, logo à esquerda, **silencia alarme** e é
 clicável até ~716 (a área de clique dele é estendida em 12 px). A bateria ganhou
-uma checagem: em **todas as 35 telas**, nenhum ponto da zona cai sobre algo que
-reaja a toque.
+uma checagem: ~~em **todas as 35 telas**~~ nas telas **varridas** (32: as modais e
+uma sem página ficam de fora; e sem as bordas da zona até 14/09), nenhum ponto da
+zona cai sobre algo que reaja a toque.
 
 ### Três defeitos que os testes pegaram antes de entregar
 
@@ -66,7 +137,7 @@ reaja a toque.
 | verificação | resultado |
 |---|---|
 | bateria, dois estados do arquivo de exames | **752 ok / 0 falhas**; igual na cópia extraída, sem Qt no PATH, e nenhum `lv_assert.txt` |
-| zona neutra, 35 telas | **0 pontos**. Contra-prova com a zona sobre o sino: acusa o sino, (670,12)–(681,27), 1 callback |
+| zona neutra, ~~35~~ 32 telas varridas | **0 pontos**. Contra-prova com a zona sobre o sino: acusa o sino, (670,12)–(681,27), 1 callback |
 | toque real `--saida`, **cópia extraída da 1.0.6** | **10 de 10**: seta some em tela cheia e continua sumida depois de clique e toque; toque curto e arrasto que entra no canto não saem; com o dedo encostado não troca; ao soltar sai; o simulador segue na frente; na janela a seta volta; o mesmo gesto volta; a seta some de novo |
 | controle: build anterior à seta e ao gesto | seta **visível** em tela cheia (2 FALHOU) e gesto ausente (FALHOU): a medida separa os dois |
 | contra-prova: troca com o dedo encostado | toque real: "não troca com o dedo encostado" e "segue na frente" **FALHAM** (o defeito volta). Bateria: 3 falhas, a primeira em "pronto, mas arrastado para fora antes de soltar, não sai". O caso "com o dedo ainda encostado" passou por coincidência, porque a janela trocou duas vezes |

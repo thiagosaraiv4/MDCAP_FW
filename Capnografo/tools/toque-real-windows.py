@@ -28,9 +28,13 @@ Medido em 10/09/2026, monitor 1920x1080:
     depois              mouse 6/6   toque 10/80/150 ms 6/6 6/6 6/6   duplo 6/6
     correcao sabotada   igual ao antes -- o script ve o defeito
 
-GUARDA. So injeta toque se a janela da frente for a do simulador; senao aborta.
-Toque injetado cai onde estiver na tela -- sem a guarda, cairia em outro
-programa.
+GUARDA. Toda entrada sintetica -- toque, clique, tecla, mover o mouse -- confere
+ANTES que a janela da frente e a do simulador, e aborta se nao for. A conferencia
+mora dentro das funcoes que injetam, e nao entre as checagens: a revisao de
+14/09/2026 achou o clique de calibracao saindo antes de qualquer conferencia (ele
+cai no canto superior direito da janela da frente, que numa janela maximizada e
+o X de fechar) e o modo --widgets sem guarda nenhuma. E a janela vem para a
+frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
     python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--sem-qt-no-path] [--fotos PASTA]
@@ -74,7 +78,9 @@ Uso:
                         notificacoes do Windows inclusive)
 
 Precisa de Pillow. A janela abre em tela cheia por ~1 min e move o cursor.
-Saida: 0 = todo toque clicou; 1 = algum toque se perdeu; 3 = invalido.
+Saida: 0 = ok; 1 = alguma checagem falhou; 3 = invalido (alvo, geometria ou
+calibracao); 4 = ABORTADO (a janela da frente nao era o simulador). O 4 existe
+separado para uma contra-prova que ABORTA nao passar por uma que FALHOU.
 """
 import ctypes, ctypes.wintypes as wt, io, os, re, subprocess, sys, tempfile, time
 from PIL import ImageChops, ImageGrab
@@ -123,6 +129,7 @@ if not user32.InitializeTouchInjection(1, 0x3):          # 1 dedo, sem feedback 
 
 
 def _contato(x, y, flags):
+    exige_frente()
     c = POINTER_TOUCH_INFO()
     c.pointerInfo.pointerType = PT_TOUCH
     c.pointerInfo.pointerFlags = flags
@@ -145,12 +152,14 @@ def toque(x, y, segura_ms):
 
 
 def clique_mouse(x, y, segura_ms):
+    exige_frente()
     user32.SetCursorPos(x, y); time.sleep(0.05)
     user32.mouse_event(0x2, 0, 0, 0, 0); time.sleep(segura_ms / 1000.0)
     user32.mouse_event(0x4, 0, 0, 0, 0)
 
 
 def tecla(vk):
+    exige_frente()
     user32.keybd_event(vk, 0, 0, 0); time.sleep(0.03); user32.keybd_event(vk, 0, 2, 0)
 
 
@@ -158,6 +167,19 @@ def pid_da_frente():
     pid = wt.DWORD()
     user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), ctypes.byref(pid))
     return pid.value
+
+
+ALVO = {'pid': None}
+
+
+def aborta(motivo):
+    print('ABORTADO: ' + motivo, flush=True)
+    sys.exit(4)
+
+
+def exige_frente():
+    if ALVO['pid'] is not None and pid_da_frente() != ALVO['pid']:
+        aborta('a janela da frente (pid %d) nao e o simulador; nada foi mandado' % pid_da_frente())
 
 
 # Escala: a mesma conta do displayScaleFor() em tela cheia. ONDE fica a
@@ -188,7 +210,8 @@ resultado = []
 try:
     time.sleep(9)                                           # o splash monta as telas
     if p.poll() is not None:
-        sys.exit('o simulador saiu sozinho (codigo %s)' % p.returncode)
+        print('INVALIDO: o simulador saiu sozinho (codigo %s)' % p.returncode)
+        sys.exit(3)
 
     # Traz a janela para a frente: processo de fundo nao rouba o foco, e o Alt
     # apertado durante o SetForegroundWindow e o jeito aceito de liberar isso.
@@ -200,11 +223,28 @@ try:
         return True
     user32.EnumWindows(CB(_cada), 0)
     if not janelas:
-        sys.exit('ABORTADO: nenhuma janela visivel do simulador')
-    user32.keybd_event(0x12, 0, 0, 0)
+        aborta('nenhuma janela visivel do simulador')
+
+    # A MAIOR janela visivel do processo, e nao a primeira que o EnumWindows devolve.
+    def _area(h):
+        r = wt.RECT(); user32.GetWindowRect(h, ctypes.byref(r))
+        return (r.right - r.left) * (r.bottom - r.top)
+    janelas.sort(key=_area, reverse=True)
+
+    # PARA A FRENTE SEM TECLA: anexa a fila de entrada do thread da janela da
+    # frente, o que libera o SetForegroundWindow, e desanexa.
+    kernel32 = ctypes.WinDLL('kernel32')
+    fg_tid = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    eu_tid = kernel32.GetCurrentThreadId()
+    anexou = bool(fg_tid) and fg_tid != eu_tid and bool(user32.AttachThreadInput(eu_tid, fg_tid, True))
+    user32.BringWindowToTop(janelas[0])
     user32.SetForegroundWindow(janelas[0])
-    user32.keybd_event(0x12, 0, 2, 0)
+    if anexou:
+        user32.AttachThreadInput(eu_tid, fg_tid, False)
     time.sleep(0.6)
+    if pid_da_frente() != p.pid:
+        aborta('o simulador nao veio para a frente; nenhum clique nem toque foi mandado')
+    ALVO['pid'] = p.pid     # daqui em diante, toda entrada sintetica confere a frente
 
     # CALIBRACAO: um clique no canto superior direito, que e a barra de estado
     # (nao faz nada), so para ler no log do proprio app onde a superficie esta.
@@ -215,7 +255,8 @@ try:
     texto = io.open(logp, encoding='utf-8', errors='replace').read()
     casos = list(re.finditer(r'toque janela QPoint\((-?\d+),(-?\d+)\) -> lvgl QPoint\((-?\d+),(-?\d+)\)', texto))
     if not casos:
-        sys.exit('nao consegui calibrar: o app nao registrou o clique')
+        print('INVALIDO: nao consegui calibrar, o app nao registrou o clique')
+        sys.exit(3)
     sx, sy, lx, ly = map(int, casos[-1].groups())
     ox, oy = sx - lx * s, sy - ly * s
     area = (int(ox), int(oy), int(ox + 800 * s), int(oy + 480 * s))
@@ -302,6 +343,7 @@ try:
         def seta_visivel(x, y):
             # mexe o MOUSE de verdade sobre a janela: e isso que faz o Windows
             # pedir o cursor a ela (WM_SETCURSOR)
+            exige_frente()
             user32.SetCursorPos(x, y); time.sleep(0.05)
             user32.mouse_event(0x1, 1, 0, 0, 0); time.sleep(0.05)
             user32.mouse_event(0x1, -1, 0, 0, 0); time.sleep(0.25)
@@ -314,7 +356,7 @@ try:
 
         L = lambda lx, ly: (int(ox + lx * s), int(oy + ly * s))    # LVGL -> tela, em tela cheia
         checagens = []
-        guarda = lambda: pid_da_frente() == p.pid or sys.exit('ABORTADO: o simulador saiu da frente')
+        guarda = exige_frente
 
         guarda()
         checagens.append(('em tela cheia, a seta do mouse some', not seta_visivel(*L(400, 240))))
@@ -347,6 +389,22 @@ try:
         _contato(xz, yz, F_UP); time.sleep(1.2)
         saiu = not tela_cheia()
         checagens.append(('ao soltar, SAI da tela cheia', saiu))
+        if saiu:
+            # A MOLDURA INTEIRA NA AREA UTIL: barra de titulo e X alcancaveis. A
+            # revisao de 14/09/2026 mediu a barra em y=-31. Moldura VISIVEL (DWM),
+            # sem a borda invisivel de redimensionar que o GetWindowRect inclui.
+            dwm = ctypes.WinDLL('dwmapi')
+            dwm.DwmGetWindowAttribute.argtypes = [wt.HWND, wt.DWORD, ctypes.c_void_p, wt.DWORD]
+            user32.SystemParametersInfoW.argtypes = [wt.UINT, wt.UINT, ctypes.c_void_p, wt.UINT]
+            fr = wt.RECT()
+            if dwm.DwmGetWindowAttribute(hwnd, 9, ctypes.byref(fr), ctypes.sizeof(fr)) != 0:
+                user32.GetWindowRect(hwnd, ctypes.byref(fr))
+            wa = wt.RECT(); user32.SystemParametersInfoW(0x30, 0, ctypes.byref(wa), 0)   # SPI_GETWORKAREA
+            print('  moldura (%d,%d)-(%d,%d), area util (%d,%d)-(%d,%d)'
+                  % (fr.left, fr.top, fr.right, fr.bottom, wa.left, wa.top, wa.right, wa.bottom))
+            checagens.append(('na janela, a barra de titulo e o X ficam dentro da tela',
+                              fr.top >= wa.top and fr.left >= wa.left and
+                              fr.right <= wa.right and fr.bottom <= wa.bottom))
         checagens.append(('e o simulador segue na frente (o soltar nao caiu fora)', pid_da_frente() == p.pid))
 
         if saiu:
@@ -436,7 +494,7 @@ try:
         ok = 0
         for n in range(6):
             if pid_da_frente() != p.pid:
-                sys.exit('ABORTADO: a janela da frente nao e o simulador')
+                aborta('a janela da frente nao e o simulador')
             tecla(0x76); time.sleep(0.8)                    # F7 = Configuracoes
             a = ImageGrab.grab(bbox=area)
             if modo == 'mouse':
@@ -463,4 +521,17 @@ if resultado and resultado[0][2] != 6:
     sys.exit(3)
 perdidos = [r for r in resultado[1:] if r[2] != 6]
 print('TODO TOQUE CLICOU' if not perdidos else 'TOQUE PERDIDO: %s' % perdidos)
-sys.exit(1 if perdidos else 0)
+
+# CLIQUE DE MOUSE FABRICADO PELO WINDOWS A PARTIR DO TOQUE. A revisao de
+# 14/09/2026 contou, num log desta ferramenta, 30 toques e 30 cliques de mouse
+# extras ACEITOS. "Tela mudou" nao distingue um clique de dois; a contagem sim.
+# Aceitos esperados: 1 de calibracao + 6 do modo mouse.
+texto = io.open(logp, encoding='utf-8', errors='replace').read()
+aceitos = texto.count('toque janela')
+toques = texto.count('dedo janela')
+ignorados = texto.count('mouse vindo do toque, ignorado')
+extras = max(0, aceitos - 7)
+print('cliques de mouse aceitos: %d (esperado 7) | toques: %d | mouse do toque ignorado: %d'
+      % (aceitos, toques, ignorados))
+print('NENHUM CLIQUE DE MOUSE DUPLICANDO TOQUE' if not extras else 'CLIQUES DE MOUSE A MAIS, ACEITOS: %d' % extras)
+sys.exit(1 if (perdidos or extras) else 0)

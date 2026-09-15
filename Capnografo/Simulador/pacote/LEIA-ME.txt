@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.6 — 12/09/2026
+Versão 1.0.7 — 14/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -71,7 +71,7 @@ Nem todas as telas têm caminho de toque até elas, então o simulador tem
 atalhos de teclado:
 
   F1 a F12 ........ abrem as telas 1 a 12
-  PageDown ........ avança uma tela (passa por todas as 31)
+  PageDown ........ avança uma tela (passa por todas as 35)
   PageUp .......... volta uma tela
 
    1  Tela inicial                     17  Confirmação de apagar exame
@@ -91,6 +91,9 @@ atalhos de teclado:
   15  Cadastro incompleto (aviso)      31  Trecho inválido no gráfico
   16  Abertura
 
+  32  Gráfico com o exame inteiro      34  Alarme durante a gravação
+  33  Licenças, no fim da página       35  Gráfico afastado, sem arquivo
+
 O nome da tela não aparece na tela; use a lista acima.
 
 A tela 8 tem o idioma (português, inglês e espanhol, na hora, sem
@@ -101,7 +104,8 @@ partir da próxima abertura — o aviso na própria tela diz isso.
 PERCURSO COMPLETO — vale fazer nesta ordem
 ===========================================================================
 
-1. F4 ................. Paciente e modo
+1. Novo exame ......... Na tela inicial, toque em "Novo exame" (com teclado,
+                        F4 leva direto). Abre Paciente e modo.
                         Toque num campo: o teclado sobe.
                         Preencha nome, nascimento (dd/mm/aaaa), peso,
                         altura e sexo. Escolha o modo.
@@ -166,6 +170,20 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.7
+===========================================================================
+
+- Na janela (depois do gesto de saída), a barra de título e o X ficam
+  dentro da tela. Antes a barra ficava acima da borda, e o X não era
+  alcançável pelo dedo.
+- Cada toque valia também como um clique de mouse que o próprio Windows
+  gera. Esse clique a mais agora é descartado.
+- Encostar de novo logo depois de fazer o gesto de saída não troca mais a
+  janela com o dedo na tela: a troca espera o dedo sair.
+- Lista de telas completa (35), e o percurso começa tocando em "Novo exame",
+  sem precisar de teclado.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.6

@@ -55,6 +55,7 @@ private:
     bool m_saidaPronta   = false;        /**< ja segurou SAIDA_MS: soltar agora troca */
     bool m_saidaPendente = false;        /**< soltou pronto: a troca vem em SAIDA_ATRASO_MS */
     bool m_dedoAnterior  = false;
+    int  m_saidaGeracao  = 0;            /**< so o agendamento mais novo dispara */
 
 protected:
     virtual void mousePressEvent(QMouseEvent *event) override;
@@ -73,5 +74,8 @@ private:
 
     /** Todo dedo e mouse passa por aqui. Devolve true se o evento deve ir para o LVGL. */
     bool dedoParaLvgl(bool dedo, const QPoint & lvglPt);
+
+    /** (Re)agenda a troca pendente para SAIDA_ATRASO_MS a partir de agora. */
+    void agendaSaida();
 };
 #endif // MAINWINDOW_H

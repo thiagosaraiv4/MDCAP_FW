@@ -162,10 +162,12 @@ bool MainWindow::dedoParaLvgl(bool dedo, const QPoint & p)
         m_saidaPoll.stop();
     }
     else if(!dedo) {                              /* soltou */
-        if(m_saidaArmado && (m_saidaPronta || m_saidaDesde.elapsed() >= SAIDA_MS)) {
+        if(m_saidaArmado && (m_saidaPronta || m_saidaDesde.elapsed() >= SAIDA_MS))
             m_saidaPendente = true;
-            QTimer::singleShot(SAIDA_ATRASO_MS, this, [this]() { executaSaidaPendente(); });
-        }
+        /* Agenda -- ou REAGENDA -- a partir DESTE soltar. Reagendar cobre o dedo
+         * que volta a encostar nos 300 ms depois do gesto: a troca espera ele
+         * sair, e so vem SAIDA_ATRASO_MS depois do ultimo soltar. */
+        if(m_saidaPendente) agendaSaida();
         m_saidaArmado = false;
         m_saidaPronta = false;
         m_saidaPoll.stop();
@@ -187,9 +189,24 @@ bool MainWindow::verificaGestoSaida()
     return true;
 }
 
+void MainWindow::agendaSaida()
+{
+    /* So o agendamento mais novo vale: um singleShot antigo, disparando logo
+     * depois de um soltar mais recente, trocaria a janela cedo demais. */
+    const int geracao = ++m_saidaGeracao;
+    QTimer::singleShot(SAIDA_ATRASO_MS, this, [this, geracao]() {
+        if(geracao == m_saidaGeracao) executaSaidaPendente();
+    });
+}
+
 bool MainWindow::executaSaidaPendente()
 {
     if(!m_saidaPendente) return false;
+    /* DEDO ENCOSTADO DE NOVO: nao troca. Seria o defeito da primeira versao do
+     * gesto voltando pela porta dos 300 ms -- soltar pronto e encostar de novo
+     * antes da troca. Achado pela revisao de 14/09/2026. O soltar desse dedo
+     * reagenda (dedoParaLvgl). */
+    if(m_dedoAnterior) return false;
     m_saidaPendente = false;
     qDebug() << "gesto de saida:" << (isFullScreen() ? "tela cheia -> janela" : "janela -> tela cheia");
     lvgl->cancelTouch();
@@ -207,20 +224,27 @@ void MainWindow::aplicaEscala(bool telaCheia)
     const int larg = (int)(DISPLAY_HOR * s);
     const int alt  = (int)(DISPLAY_VER * s);
 
-    /* A origem (100,100) so serve em tela grande. Num painel de 800x480 ela
-     * jogaria a janela para fora; encosta no canto quando nao couber. */
-    const QScreen * scr = screen() ? screen() : QGuiApplication::primaryScreen();
-    QSize util = scr ? scr->availableSize() : QSize(larg, alt);
-    int x = (util.width()  >= larg + 100) ? 100 : 0;
-    int y = (util.height() >= alt  + 100) ? 100 : 0;
-
-    QRect size;
-    size.setRect(x, y, larg, alt);
-    setGeometry(size);
     /* A janela acompanha o widget e nao o contrario: o LvglSimulator tem
      * tamanho fixo depois da escala, e deixar a janela redimensionavel so
      * criaria faixa cinza em volta. */
+    resize(larg, alt);
     adjustSize();
+
+    /* MOVE, E NAO setGeometry. Numa janela de topo, setGeometry() posiciona a
+     * AREA INTERNA: com y=0, a barra de titulo -- e o X de fechar -- ia para
+     * y=-31, fora da tela. Medido pela revisao de 14/09/2026 neste PC, e pela
+     * conta o mesmo no painel 800x480: la, depois do gesto de saida, o X que o
+     * LEIA-ME prometia nao era alcancavel por dedo. move() posiciona a MOLDURA.
+     *
+     * availableGeometry(), e nao availableSize(): a barra de tarefas pode estar
+     * em cima ou a esquerda, e a origem da area util deixa de ser (0,0).
+     *
+     * A origem +100 so serve em tela grande; num painel encosta no canto. */
+    const QScreen * scr = screen() ? screen() : QGuiApplication::primaryScreen();
+    const QRect util = scr ? scr->availableGeometry() : QRect(0, 0, larg, alt);
+    const int x = util.left() + ((util.width()  >= larg + 100) ? 100 : 0);
+    const int y = util.top()  + ((util.height() >= alt  + 100) ? 100 : 0);
+    move(x, y);
 }
 
 /**
@@ -311,12 +335,42 @@ QPoint MainWindow::toLvgl(const QPoint &windowPos) const
     return p;
 }
 
+/**
+ * O MOUSE QUE O WINDOWS FABRICA A PARTIR DO TOQUE fica de fora.
+ *
+ * O toque ja chega inteiro por event() (TouchBegin/Update/End). Mas o Windows
+ * gera tambem um clique esquerdo de mouse para cada toque, e o Qt o entrega
+ * marcado como sintetizado pelo sistema. A revisao de 14/09/2026 contou, nos
+ * logs dos testes de toque real: 30 toques e 30 cliques de mouse extras
+ * ACEITOS. Neste PC eles se fundiam com o toque (tres toques escreveram tres
+ * letras), mas isso dependia de o LVGL nao ler o dedo entre os dois -- num PC
+ * mais lento, um toque podia virar dois cliques, e no arrasto o ponteiro
+ * saltava de volta ao ponto de partida.
+ *
+ * Duas marcas, porque o Qt usa uma ou outra conforme a versao: a origem do
+ * evento (source) e o tipo do dispositivo apontador.
+ */
+static bool mouseVemDoToque(const QMouseEvent * e)
+{
+    QT_WARNING_PUSH
+    QT_WARNING_DISABLE_DEPRECATED
+    const bool sintetizado = e->source() != Qt::MouseEventNotSynthesized;
+    QT_WARNING_POP
+    const bool dispositivoDeToque = e->pointingDevice() &&
+        e->pointingDevice()->type() == QInputDevice::DeviceType::TouchScreen;
+    return sintetizado || dispositivoDeToque;
+}
+
 /* SO O BOTAO ESQUERDO APERTA A TELA. O Windows transforma "segurar o dedo" em
  * clique DIREITO ao soltar; sem este filtro, cada gesto de saida mandaria um
  * aperto a mais para o LVGL. E botao direito nunca foi toque. */
 void MainWindow::mousePressEvent(QMouseEvent *event)
 {
     if(event->button() != Qt::LeftButton) return;
+    if(mouseVemDoToque(event)) {
+        qDebug() << "mouse vindo do toque, ignorado" << event->pos();
+        return;
+    }
     QPoint p = toLvgl(event->pos());
     if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
     qDebug() << "toque janela" << event->pos() << "-> lvgl" << p;
@@ -324,14 +378,14 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
 
 void MainWindow::mouseReleaseEvent(QMouseEvent *event)
 {
-    if(event->button() != Qt::LeftButton) return;
+    if(event->button() != Qt::LeftButton || mouseVemDoToque(event)) return;
     QPoint p = toLvgl(event->pos());
     if(dedoParaLvgl(false, p)) lvgl->setLeft_button_down(false, p.x(), p.y());
 }
 
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
-    if(!(event->buttons() & Qt::LeftButton)) return;
+    if(!(event->buttons() & Qt::LeftButton) || mouseVemDoToque(event)) return;
     QPoint p = toLvgl(event->pos());
     if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
 }

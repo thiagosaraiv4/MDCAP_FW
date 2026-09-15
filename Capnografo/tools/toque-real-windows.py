@@ -37,7 +37,8 @@ o X de fechar) e o modo --widgets sem guarda nenhuma. E a janela vem para a
 frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
-    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--sem-qt-no-path] [--fotos PASTA]
+    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida]
+                                       [--escala N] [--sem-qt-no-path] [--fotos PASTA]
 
     --widgets          em vez dos seis toques por modo, exercita os controles
                        que a apresentacao usa e que o toque pode quebrar

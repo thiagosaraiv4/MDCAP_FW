@@ -19,12 +19,16 @@ dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
 | `i18n-coluna.py` | A coluna de um idioma mudou desde tal commit? |
 | `font-cmap.py` | A fonte cobre os glifos que a interface usa? |
 | `toque-real-windows.py` | Um toque de dedo no simulador vira clique? |
+| `toque-real-windows.py --widgets` | Dropdown, slider, teclado e gráfico reagem ao dedo? (fumaça) |
+| `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
+| `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
 python tools/i18n-coluna.py en HEAD~1     # código 1 se o inglês mudou
 python tools/font-cmap.py nova.ttf --compara
 python tools/toque-real-windows.py caminho/QtLvgl.exe   # código 0 se todo toque clicou
+python tools/toque-real-windows.py pacote/MetabolixM1.exe --saida --sem-qt-no-path
 ```
 
 ## Por que existem
@@ -68,6 +72,14 @@ Windows (`InjectTouchInput`) e conta cliques, com o **mouse como controle
 positivo**: se o mouse não clica 6 de 6, o alvo está errado e o resultado sai
 INVÁLIDO. Abre o simulador em tela cheia por ~1 min e mexe no cursor. Guarda:
 só toca se a janela da frente for a do simulador.
+
+> Ganhou modos depois disso, e o cabeçalho do script descreve cada um: `--widgets`
+> (controles da apresentação — é **fumaça**, não guarda de regressão: o binário
+> sabotado passa nele), `--saida` (seta do mouse e saída sem teclado, medida pelos
+> **pixels** do cursor), `--escala N` (interface encolhida), `--sem-qt-no-path`
+> (pacote do `windeployqt`, sem Qt no PATH). Códigos: 0 ok, 1 falhou, 3 inválido,
+> 4 **abortado** — este último separado de propósito, para uma contra-prova que
+> aborta não ser lida como uma que falhou.
 
 Ver também `verifica-nul.sh`, aqui nesta pasta: procura byte NUL em arquivo de
 texto — um NUL faz `grep` e `ripgrep` pularem o arquivo **calados**, e "nenhum

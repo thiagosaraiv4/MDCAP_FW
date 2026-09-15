@@ -2082,6 +2082,26 @@ static void runTouchTests()
                 QMouseEvent doMouseSolta(QEvent::MouseButtonRelease, lp, QPointF(gl), Qt::LeftButton,
                                          Qt::NoButton, Qt::NoModifier);
                 QApplication::sendEvent(mw, &doMouseSolta);
+
+                /* A SETA SEGUE A ENTRADA (14/09/2026): mouse de verdade a traz,
+                 * toque a esconde, e o mouse que o Windows fabrica do toque nao a
+                 * traz. Confere o modelo; a tela, quem confere e a ferramenta. */
+                navCheck("em tela cheia, clique de mouse de verdade traz a seta",
+                         mw->isFullScreen() && mw->cursor().shape() != Qt::BlankCursor);
+                dedo(QEvent::TouchBegin, QEventPoint::Pressed, 300, 300);
+                dedo(QEvent::TouchEnd, QEventPoint::Released, 300, 300);
+                navCheck("um toque em tela cheia esconde a seta",
+                         mw->cursor().shape() == Qt::BlankCursor);
+                QMouseEvent moveDoToque(QEvent::MouseMove, lp, QPointF(gl), Qt::NoButton,
+                                        Qt::NoButton, Qt::NoModifier, &dedoSaida);
+                QApplication::sendEvent(mw, &moveDoToque);
+                navCheck("movimento de mouse vindo do toque nao traz a seta",
+                         mw->cursor().shape() == Qt::BlankCursor);
+                QMouseEvent moveMouse(QEvent::MouseMove, lp, QPointF(gl), Qt::NoButton,
+                                      Qt::NoButton, Qt::NoModifier);
+                QApplication::sendEvent(mw, &moveMouse);
+                navCheck("mexer o mouse de verdade, sem apertar, traz a seta",
+                         mw->cursor().shape() != Qt::BlankCursor);
             }
             _lvglSimulator->cancelTouch();
 

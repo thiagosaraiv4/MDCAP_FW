@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.7 — 14/09/2026
+Versão 1.0.8 — 14/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -47,8 +47,8 @@ Com teclado:
   Alt+F4 ........... fecha
 
 Funciona com mouse e com tela de toque. No toque, UM toque basta. Em tela
-cheia a seta do mouse fica escondida, para não ficar parada sobre a
-interface; fora da tela cheia ela aparece normalmente.
+cheia a seta do mouse some quando se usa o toque, para não ficar parada
+sobre a interface, e volta assim que o mouse se mexe.
 
 --- Se o Windows bloquear -------------------------------------------------
 
@@ -170,6 +170,14 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.8
+===========================================================================
+
+- O mouse voltou a ser usável em tela cheia. A seta some quando se usa o
+  toque e volta assim que o mouse se mexe. Na 1.0.6 e na 1.0.7 ela sumia
+  sempre em tela cheia, e no PC não dava para ver onde se clicava.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.7

@@ -65,9 +65,12 @@ Uso:
                        troca" e "depois da troca o simulador segue na frente",
                        que foi o que a primeira versao do gesto errou: toque
                        curto no canto e arrasto que entra no canto vindo de
-                       fora. Cursor medido por GetCursorInfo depois de mover e
-                       clicar o MOUSE -- depois de toque o Windows ja esconde a
-                       seta sozinho, e medir so ali passaria sem a correcao.
+                       fora. A SETA SEGUE A ENTRADA desde 14/09/2026: mexer o
+                       mouse de verdade a mostra; depois de um toque ela nao
+                       desenha nada. Medida pelos PIXELS do cursor corrente, e
+                       nao pelo CURSOR_SHOWING -- depois de toque o Windows marca
+                       a seta como suprimida sozinho, e so os pixels dizem se o
+                       BlankCursor do simulador esta la.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -351,6 +354,16 @@ try:
             user32.GetCursorInfo(ctypes.byref(ci))
             return bool(ci.hCursor) and bool(ci.flags & 0x1) and cursor_desenha_algo(ci.hCursor)
 
+        def seta_parada():
+            # SEM MEXER O MOUSE: o que o cursor corrente desenharia. Ignora o
+            # CURSOR_SHOWING de proposito (ver a docstring do --saida).
+            exige_frente()
+            ci = CURSORINFO(); ci.cbSize = ctypes.sizeof(CURSORINFO)
+            user32.GetCursorInfo(ctypes.byref(ci))
+            desenha = bool(ci.hCursor) and cursor_desenha_algo(ci.hCursor)
+            print('  seta parada: flags=%d, handle=%s, desenha algo=%s' % (ci.flags, bool(ci.hCursor), desenha))
+            return desenha
+
         def segura(x, y, ms):
             toque(int(x), int(y), ms)
 
@@ -359,10 +372,11 @@ try:
         guarda = exige_frente
 
         guarda()
-        checagens.append(('em tela cheia, a seta do mouse some', not seta_visivel(*L(400, 240))))
-        clique_mouse(*L(400, 20), 80); time.sleep(0.4)             # clique no relogio: neutro
-        toque(*L(400, 20), 80); time.sleep(0.4)
-        checagens.append(('e continua sumida depois de clique e toque', not seta_visivel(*L(420, 250))))
+        # A SETA SEGUE A ENTRADA: mouse de verdade a traz, toque a esconde.
+        checagens.append(('em tela cheia, mexer o MOUSE mostra a seta', seta_visivel(*L(400, 240))))
+        toque(*L(400, 20), 80); time.sleep(0.6)                     # toque no relogio: neutro
+        checagens.append(('depois de um TOQUE, a seta nao desenha nada', not seta_parada()))
+        checagens.append(('e mexer o mouse de novo traz a seta', seta_visivel(*L(420, 250))))
 
         guarda()
         toque(*L(770, 20), 150); time.sleep(3.6)
@@ -419,7 +433,7 @@ try:
                 checagens.append(('o mesmo gesto VOLTA para a tela cheia', tela_cheia()))
             else:
                 checagens.append(('o mesmo gesto VOLTA (nao testado: simulador fora da frente)', False))
-            checagens.append(('e a seta some de novo', not seta_visivel(*L(400, 240))))
+            checagens.append(('de volta a tela cheia pelo toque, a seta nao desenha nada', not seta_parada()))
 
         log.flush()
         texto = io.open(logp, encoding='utf-8', errors='replace').read()

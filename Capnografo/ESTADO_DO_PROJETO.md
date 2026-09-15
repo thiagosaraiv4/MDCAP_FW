@@ -1,10 +1,54 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/09/2026** — **revisão independente do simulador (Opus 5) e pacote 1.0.7**: o X da janela ficava fora da tela, cada toque chegava também como clique de mouse, e o gesto de saída trocava com o dedo na tela se encostasse de novo nos 300 ms. Corrigidos e medidos, com controle na 1.0.6. Antes, em 12/09: seta escondida e saída sem teclado (1.0.6).
+> Última atualização: **14/09/2026** — **pacote 1.0.8: o mouse volta a ser usável em tela cheia** (a seta some com o toque e volta com o mouse). Antes, no mesmo dia: revisão independente do simulador e pacote 1.0.7 (X da janela na tela, toque sem clique de mouse duplicado, gesto de saída blindado).
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖱️ A SETA SEGUE A ENTRADA: pacote 1.0.8 (14/09/2026)
+
+> O Thiago: *"quero poder usar o mouse no qt de novo"*. Na 1.0.6 e na 1.0.7 a
+> seta sumia **sempre** em tela cheia — pedido para o painel de toque. Mas o
+> simulador abre em tela cheia também no PC, e ali os cliques funcionavam sem se
+> ver onde.
+>
+> **Pacote: `C:/dev/MetabolixM1_simulador_v1.0.8.zip`**, SHA-1
+> `8e503109a24e220aa240d702f90c6d30bcf46cd8`, binário `a74c74af`. Substitui a
+> 1.0.7, apagada de `C:/dev`.
+
+**Agora, em tela cheia:** a seta some quando se usa o toque e volta assim que o
+mouse de verdade se mexe (`MainWindow::setaDoMouse`). O movimento de mouse que o
+Windows fabrica a partir do toque **não** a traz de volta. Fora da tela cheia ela
+fica sempre visível. Nasce escondida: no painel ninguém mexe mouse, e no PC o
+primeiro movimento a traz. O rastreamento de mouse ficou ligado nos três níveis
+da janela, para o movimento **sem botão** chegar até o `mouseMoveEvent`.
+
+| verificação | resultado |
+|---|---|
+| bateria, dois estados | **759 ok / 0 falhas**; igual na cópia extraída, sem Qt no PATH |
+| casos novos (modelo) | clique de mouse traz a seta; toque a esconde; movimento vindo do toque não a traz; movimento de mouse sem botão a traz |
+| contra-prova `sab8` (mouse não traz a seta) | falham **exatamente** os dois casos do mouse |
+| toque real `--saida`, **cópia extraída** | **12 de 12**: mexer o mouse mostra a seta; depois de um toque ela não desenha nada; mexer de novo a traz; o gesto de saída, a moldura na tela e o gesto de volta seguem certos |
+| toque padrão, cópia extraída | 6 de 6, com **7** cliques de mouse aceitos e os 30 do toque descartados |
+| controle: 1.0.7 (seta sempre escondida) | "mexer o mouse mostra a seta" **FALHA** |
+
+> ⚠️ **"Depois de um toque a seta não desenha nada" não separa o nosso código do
+> Windows.** No build de antes da seta, que nunca a esconde, a checagem também
+> passou: depois de um toque o próprio Windows zera o cursor (handle nulo). No
+> painel o efeito visível é o mesmo; a lógica nossa só é provada na bateria, pelo
+> modelo. O que o nosso código acrescenta de observável é a seta escondida
+> **antes** do primeiro toque, e isso não foi medido.
+
+> ⚠️ **Duas medições que não se explicam, registradas como aconteceram.**
+> A rodada `--saida` no build **abortou** com código 4: outro processo tomou a
+> frente no meio do teste, e a guarda não mandou mais nada. O mesmo binário
+> passou nas 12 na cópia extraída. E no controle da 1.0.7, "fora da tela cheia,
+> a seta volta" **falhou**, embora a 1.0.6, com o mesmo código de cursor,
+> tenha passado nela em 12/09. Essa medida não é estável naquele caso, e não sei
+> por quê. Na 1.0.8 ela passou.
 
 ---
 
@@ -96,6 +140,8 @@ borda).
 - **Seta escondida:** `setCursor(Qt::BlankCursor)` na janela em tela cheia e
   `unsetCursor()` fora dela. Ctrl+F e o gesto passam pelo mesmo
   `MainWindow::alternaTelaCheia()`, então a seta acompanha os dois.
+  **Até a 1.0.7.** Desde a 1.0.8 (14/09), em tela cheia a seta some com o
+  toque e volta com o mouse — ver a seção do topo.
 - **Saída sem teclado:** dedo parado **3 s sobre a bateria** (LVGL x ≥ 728,
   y < 40) e **solto** alterna tela cheia ↔ janela. **Alterna, não fecha**: é
   reversível, e disparado por engano não perde exame em andamento. ~~Na janela, o X

@@ -102,13 +102,22 @@ MainWindow::MainWindow(QWidget *parent)
      * ele, e o aperto chega quando o dedo encosta. */
     setAttribute(Qt::WA_AcceptTouchEvents);
 
-    /* SEM CURSOR EM TELA CHEIA. No painel de toque a seta do mouse ficava
-     * parada no meio da interface, onde o Windows a deixou. Cursor de WIDGET, e
-     * nao setOverrideCursor(): este vale so para esta janela e sai junto com a
-     * tela cheia (ver alternaTelaCheia), entao quem desenvolve com mouse, fora
-     * da tela cheia, continua vendo a seta. O LvglSimulator herda: nenhum
-     * widget abaixo define cursor proprio. */
+    /* A SETA SEGUE A ENTRADA, em tela cheia: some com o toque, volta assim que
+     * o mouse de verdade se mexe (setaDoMouse).
+     *
+     * Na 1.0.6 e na 1.0.7 ela sumia SEMPRE em tela cheia -- pedido para o painel
+     * de toque, onde a seta ficava parada no meio da interface. Mas o simulador
+     * abre em tela cheia tambem no PC, e ali o mouse ficou inusavel: os cliques
+     * funcionavam, sem se ver onde (Thiago, 14/09/2026).
+     *
+     * Nasce escondida: no painel ninguem mexe mouse, e no PC o primeiro
+     * movimento a traz. Cursor de WIDGET, e nao setOverrideCursor(): vale so
+     * para esta janela. O LvglSimulator herda, e o rastreamento de mouse ligado
+     * nos tres niveis faz o movimento SEM botao chegar ate mouseMoveEvent. */
     setCursor(Qt::BlankCursor);
+    setMouseTracking(true);
+    if(centralWidget()) centralWidget()->setMouseTracking(true);
+    lvgl->setMouseTracking(true);
 
     m_saidaPoll.setInterval(100);
     connect(&m_saidaPoll, &QTimer::timeout, this, [this]() { verificaGestoSaida(); });
@@ -146,6 +155,15 @@ void MainWindow::alternaTelaCheia()
  * (arrasto de grafico passando pelo canto); dedo que sai da zona; perder o
  * foco. So conta o dedo que ENCOSTA na zona e fica nela.
  */
+void MainWindow::setaDoMouse(bool mostra)
+{
+    if(!isFullScreen()) return;                   /* fora da tela cheia, sempre visivel */
+    const bool mostrando = cursor().shape() != Qt::BlankCursor;
+    if(mostra == mostrando) return;               /* nao repete a chamada a cada movimento */
+    if(mostra) unsetCursor();
+    else       setCursor(Qt::BlankCursor);
+}
+
 bool MainWindow::dedoParaLvgl(bool dedo, const QPoint & p)
 {
     const bool naZona = p.x() >= SAIDA_X0 && p.x() < DISPLAY_HOR &&
@@ -288,8 +306,10 @@ bool MainWindow::event(QEvent *e)
                               pt.state() != QEventPoint::Released;
             /* So no primeiro contato, para nao encher o log: e o que a
              * ferramenta de toque le para saber onde a interface esta. */
-            if(e->type() == QEvent::TouchBegin)
+            if(e->type() == QEvent::TouchBegin) {
                 qDebug() << "dedo janela" << mapFromGlobal(pt.globalPosition()).toPoint() << "-> lvgl" << p;
+                setaDoMouse(false);               /* toque: a seta sai de cima da interface */
+            }
             if(dedoParaLvgl(dedo, p)) lvgl->setLeft_button_down(dedo, p.x(), p.y());
         }
         e->accept();
@@ -371,6 +391,7 @@ void MainWindow::mousePressEvent(QMouseEvent *event)
         qDebug() << "mouse vindo do toque, ignorado" << event->pos();
         return;
     }
+    setaDoMouse(true);                            /* mouse de verdade: a seta volta */
     QPoint p = toLvgl(event->pos());
     if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
     qDebug() << "toque janela" << event->pos() << "-> lvgl" << p;
@@ -385,7 +406,12 @@ void MainWindow::mouseReleaseEvent(QMouseEvent *event)
 
 void MainWindow::mouseMoveEvent(QMouseEvent *event)
 {
-    if(!(event->buttons() & Qt::LeftButton) || mouseVemDoToque(event)) return;
+    /* O movimento que o Windows fabrica a partir do toque NAO traz a seta:
+     * sem este filtro vindo primeiro, cada toque a esconderia e a traria de
+     * volta no mesmo instante. */
+    if(mouseVemDoToque(event)) return;
+    setaDoMouse(true);                            /* mouse de verdade: a seta volta */
+    if(!(event->buttons() & Qt::LeftButton)) return;
     QPoint p = toLvgl(event->pos());
     if(dedoParaLvgl(true, p)) lvgl->setLeft_button_down(true, p.x(), p.y());
 }

@@ -77,5 +77,8 @@ private:
 
     /** (Re)agenda a troca pendente para SAIDA_ATRASO_MS a partir de agora. */
     void agendaSaida();
+
+    /** Em tela cheia, mostra ou esconde a seta conforme a ultima entrada. */
+    void setaDoMouse(bool mostra);
 };
 #endif // MAINWINDOW_H

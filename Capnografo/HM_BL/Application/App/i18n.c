@@ -82,6 +82,16 @@ static const strLang_t str[STR_COUNT] = {
                          "Tap to return to monitoring.",
                          "Toque para volver al monitoreo."},
 
+    /* Desenho 1b: o painel de estado da tela inicial. */
+    [STR_HOME_BATTERY] = {"Bateria", "Battery", "Batería"},
+    [STR_HOME_CAL_GAS] = {"Calibração de gás", "Gas calibration",
+                          "Calibración de gas"},
+    /* Sem "agora": o botao nao calibra, leva aos fatores — ver calEvent()
+     * em calHome.c. Prometer a acao e nao entregá-la é pior que o rótulo
+     * mais fraco. */
+    [STR_HOME_CALIBRATE] = {"Ver calibração", "View calibration",
+                            "Ver calibración"},
+
     /* ----- paciente e modo ----- */
     [STR_PATIENT_TITLE] = {"Paciente e modo de teste", "Patient and test mode",
                            "Paciente y modo de prueba"},

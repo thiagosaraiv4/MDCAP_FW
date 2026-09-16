@@ -1476,6 +1476,7 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_ALARM,      "ardosia/ALARM",        0xd02c28 },
         { THEME_ARDOSIA,   T_WARN,       "ardosia/WARN",         0xd09810 },
         { THEME_ARDOSIA,   T_OK,         "ardosia/OK",           0x289c58 },
+        { THEME_ARDOSIA,   T_ON_ACCENT,  "ardosia/ON_ACCENT",    0x000000 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
         { THEME_CLARO,     T_BG_SURFACE, "claro/BG_SURFACE",     0xe8ecf0 },
@@ -1489,6 +1490,7 @@ static void runThemeTests()
         { THEME_CLARO,     T_ALARM,      "claro/ALARM",          0xd02c28 },
         { THEME_CLARO,     T_WARN,       "claro/WARN",           0x985810 },
         { THEME_CLARO,     T_OK,         "claro/OK",             0x187840 },
+        { THEME_CLARO,     T_ON_ACCENT,  "claro/ON_ACCENT",      0xf8fcf8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
         { THEME_CONTRASTE, T_BG_SURFACE, "contraste/BG_SURFACE", 0x101418 },
@@ -1502,6 +1504,7 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_ALARM,      "contraste/ALARM",      0xe85048 },
         { THEME_CONTRASTE, T_WARN,       "contraste/WARN",       0xd09810 },
         { THEME_CONTRASTE, T_OK,         "contraste/OK",         0x289c58 },
+        { THEME_CONTRASTE, T_ON_ACCENT,  "contraste/ON_ACCENT",  0x000000 },
     };
 
     navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
@@ -1561,6 +1564,30 @@ static void runThemeTests()
             navCheck(b.constData(), piorSem >= 3.0);
         }
         themeSet(THEME_ARDOSIA);
+    }
+
+    /* A TINTA SOBRE O ACENTO, medida, para TODO tema.
+     *
+     * Existe porque o desenho 1b pinta o cartao de "Novo exame" COM o acento, e
+     * a primeira versao dele usava o BG_APP como tinta — raciocinio de que o
+     * fundo do app e sempre o oposto do acento. No ardosia da 6,63 e passa; no
+     * CLARO da 3,90 e reprova, porque ali o acento e um teal escuro. Ninguem
+     * viu na captura: o texto continua legivel para quem sabe o que esta
+     * escrito. So a medida pegou.
+     *
+     * Piso de 4,5: o que se le sobre o acento e texto corrido de 16 px (a dica
+     * do cartao), e nao so o titulo de 28. */
+    {
+        double piorOnAccent = 1e9;
+        for(int t = 0; t < THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            double c = contrasteWcag(themeCol(T_ON_ACCENT), themeCol(T_ACCENT));
+            if(c < piorOnAccent) piorOnAccent = c;
+        }
+        themeSet(THEME_ARDOSIA);
+        QByteArray a = QString("tinta sobre o acento >= 4,5:1 em todo tema (pior %1)")
+                           .arg(piorOnAccent, 0, 'f', 2).toLatin1();
+        navCheck(a.constData(), piorOnAccent >= 4.5);
     }
 
     /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.

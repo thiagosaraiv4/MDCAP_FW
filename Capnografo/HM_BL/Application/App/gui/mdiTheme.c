@@ -53,6 +53,10 @@
 #define ARDOSIA_ALARM       0xd02c28
 #define ARDOSIA_WARN        0xd09810
 #define ARDOSIA_OK          0x289c58
+/* Tinta sobre o acento. Preto puro, e nao o BG_APP: sobre o teal claro do
+ * ardosia ele da 7,09 contra 6,63, e os dois sao escuros — nenhum motivo para
+ * abrir mao da margem maior. */
+#define ARDOSIA_ON_ACCENT   0x000000
 
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
@@ -84,6 +88,11 @@
  * quente, 4,07 sobre o fundo do app. */
 #define CLARO_WARN          0x985810
 #define CLARO_OK            0x187840
+/* MEU, como os tres marcados acima: o desenho nao previa cartao preenchido de
+ * acento. Quase branco, porque o acento do claro e um teal ESCURO (#107868).
+ * Medido: 5,19. O BG_APP, que e o que serve no ardosia, daria 3,90 — reprova
+ * o piso de texto corrido. */
+#define CLARO_ON_ACCENT     0xf8fcf8
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -107,6 +116,8 @@
 /* MEU. Ausente no desenho; o ambar do ardosia passa folgado aqui (8,18/7,21). */
 #define CONTRASTE_WARN          0xd09810
 #define CONTRASTE_OK            0x289c58
+/* Preto, coerente com o fundo do tema. Medido: 9,17. */
+#define CONTRASTE_ON_ACCENT     0x000000
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */
@@ -121,11 +132,11 @@
  * prefixo do tema, entao valor que falta vira identificador inexistente. */
 #define THEME_CELULA(tema, papel)  [T_##papel] = THEME_HEX(tema##_##papel),
 
-/* Uma linha: varre os doze papeis com o prefixo deste tema.
+/* Uma linha: varre todos os papeis com o prefixo deste tema.
  *
  * O ## em THEME_LINHA_##n faz o prefixo virar o nome de um macro por tema; a
  * expansao seguinte aplica THEME_TOKENS sobre ele. Tema declarado em
- * THEME_LIST sem os doze valores nao chega a linkar: para na pre-compilacao. */
+ * THEME_LIST sem todos os valores nao chega a linkar: para na pre-compilacao. */
 #define THEME_LINHA_ARDOSIA(papel)    THEME_CELULA(ARDOSIA, papel)
 #define THEME_LINHA_CLARO(papel)      THEME_CELULA(CLARO, papel)
 #define THEME_LINHA_CONTRASTE(papel)  THEME_CELULA(CONTRASTE, papel)

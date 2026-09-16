@@ -1,10 +1,121 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/09/2026** — **pacote 1.0.8: o mouse volta a ser usável em tela cheia** (a seta some com o toque e volta com o mouse). Antes, no mesmo dia: revisão independente do simulador e pacote 1.0.7 (X da janela na tela, toque sem clique de mouse duplicado, gesto de saída blindado).
+> Última atualização: **15/09/2026** — **tela inicial no desenho 1b**: coluna de destinos à esquerda, painel de estado do aparelho à direita. Saiu daí um 13º papel de cor (`T_ON_ACCENT`), que é o que o **A-04** pedia. Antes, em 14/09: pacote 1.0.8 (o mouse volta a ser usável em tela cheia) e a revisão independente do simulador.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🧭 TELA INICIAL, DESENHO 1b — e o papel de cor que faltava (15/09/2026)
+
+> O Thiago mandou o mockup **1b** ("coluna de destinos à esquerda · estado do
+> aparelho à direita") e pediu: *"vamos implementar 1b para ver como ficaria"*.
+>
+> **É uma prova visual, não uma decisão.** Está em `main` porque é assim que se
+> olha; desfazer é `git revert` do commit, e a tela anterior volta inteira.
+
+**O que mudou.** Os três destinos deixaram de ficar lado a lado e empilham numa
+coluna de 300 px à esquerda; o estado do aparelho, que era uma faixa de 72 px no
+rodapé, virou um painel de 424×394 à direita, com quatro células de leitura, uma
+linha e um botão. O título "Metabolix M1" saiu da página — já estava na
+StatusBar, oito pixels acima, e repeti-lo custava 80 px de altura.
+
+O que **não** mudou: os três destinos, o que cada um faz, o gesto de retomar
+exame (agora o painel inteiro é que vira o botão) e os textos de estado que a
+bateria lê por `calHomeStateLabel()`.
+
+### ⚠ Três números do mockup não têm fonte no aparelho
+
+O 1b pedia **"O2 ambiente 20,94"**, **"CO2 ambiente 0,04"**, **"Fluxo do
+soprador 0,9 L/min"** e um carimbo **"autoteste 14:28"**. Fui procurar a fonte de
+cada um:
+
+| o mockup pede | existe no código? | o que entrou no lugar |
+|---|---|---|
+| O2 ambiente | **não** — o aparelho não mede ar ambiente | `hmbl.sensorData.FiO2`, rotulado "Oxigênio (O2)" |
+| CO2 ambiente | **não** | `hmbl.sensorData.FeCO2`, rotulado "Gás carbônico (CO2)" |
+| fluxo do soprador | **não** — não há leitura exposta | `hmbl.sensorData.VE`, rotulado "Fluxo" |
+| autoteste 14:28 | **não** — não há autoteste com hora | a dica de estado, que existe |
+| bateria 82% | **sim** | `hmbl.batt.soc` |
+| 14 registros | **sim** | `examStoreCount()` |
+| calibração há 6 h | **sim** | `calibrationLastEpoch()` |
+
+`calFactorsRefO2()` devolve 20,94? **Não**: devolve a referência do CILINDRO de
+calibração (nominal 16%, faixa 12–20,5). O 20,94 do mockup é o O2 do ar
+atmosférico, que ninguém mede aqui. Escrever "ambiente" sobre uma leitura de
+FiO2 seria inventar uma medida — que num aparelho médico é o defeito, não o
+detalhe. Sem enlace do sensor as três células vão para `--`, e não para 0,0.
+
+### O defeito que EU introduzi, e a medida que o pegou
+
+O cartão "Novo exame" é preenchido com a cor de acento, e eu escolhi
+`COL_BG_APP` como tinta, com este raciocínio: *o fundo do app é sempre o oposto
+de luminância do acento, então o contraste se mantém nos três temas sem precisar
+de cor por tema*. Escrevi isso no comentário da função, com ar de quem sabe.
+
+Medi depois. **É falso no tema claro:**
+
+| tema | acento | tinta `BG_APP` | contraste |
+|---|---|---|---|
+| ardósia | `#18a898` claro | `#080c10` escuro | 6,63 ✅ |
+| **claro** | `#107868` **escuro** | `#d8dce0` **claro** | **3,90** ❌ |
+| contraste | `#20c0a8` claro | `#000000` | 9,17 ✅ |
+
+E a dica do cartão, que eu tinha posto a 70% de opacidade, caía para **3,38**.
+Nada disso aparece na captura: o texto continua legível para quem já sabe o que
+está escrito. Só a medida pega.
+
+**A correção é um 13º papel de cor, `T_ON_ACCENT`** — a tinta que vai SOBRE
+preenchimento de acento, uma por tema: `#000000` no ardósia (7,09), `#f8fcf8` no
+claro (5,19), `#000000` no contraste (9,17). A dica deixou de ser apagada: o
+máximo de opacidade que passa nos três temas é 90%, apagamento que ninguém
+enxerga — a hierarquia fica com o tamanho, 28 px contra 16.
+
+> 🔗 **Isto é exatamente o A-04.** A auditoria de 10/09 já se chamava "*Falta um
+> papel de tinta sobre preenchimento*", já apontava os **8 lugares** onde
+> `COL_BG_APP` é tinta sobre cor sólida (3,98 no claro), já propunha o nome
+> `T_ON_ACCENT` e já dizia que "*o X-macro foi feito para isso*". Ela também
+> apontava **um buraco na bateria**: a asserção de contraste conferia tinta
+> sobre FUNDO, nunca sobre PREENCHIMENTO — "foi assim que os 3,98 passaram".
+>
+> O que esta rodada fez: criou o papel, fechou o buraco da bateria para o caso
+> do acento, e usou o papel no cartão novo. O que ela **não** fez: trocar os 8
+> lugares antigos. **O A-04 continua aberto.** Fechá-lo é uma linha em cada um
+> dos 8, mais um `T_ON_ALARM` e um `T_ON_OK` para os outros dois preenchimentos
+> (Anotar sobre OK, Apagar exame sobre ALARM).
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria, depois da mudança | **763 ok / 0 falhas** (eram 759; entraram 3 travas de valor e 1 de contraste) |
+| contraste tinta-sobre-acento, os três temas | pior caso **5,19** (piso 4,5) |
+| **contra-prova**: devolver `CLARO_ON_ACCENT` ao valor errado | reprova em **2** casos, com **3,90** — o número calculado à mão antes de compilar |
+| capturas | 36 telas × 3 temas, pelos pixels do LVGL (`HM_BL_SHOTS`) |
+| avisos de compilação nos arquivos mexidos | nenhum |
+
+A contra-prova importa mais que o verde: o caso novo foi escrito DEPOIS de eu já
+saber a resposta, e caso assim passa verde sozinho com facilidade. Ele reprovou
+exatamente onde tinha de reprovar, com o valor que eu tinha previsto.
+
+### O que ficou de dívida
+
+- **Terceira cópia da formatação de decimal.** `fmt1()` em `calHome.c` faz o que
+  `fmtNum()` de `calCalib.c` e `formatBR()` de `calorimeter.c` já fazem, as três
+  estáticas. Se o 1b for adotado, viram uma só — senão um arredondamento vai ser
+  corrigido em dois lugares de três.
+- **"Ver calibração" não calibra.** A calibração dos três sensores só existe
+  dentro do fluxo de exame (`loadCalibrationScreen`, em `testFlow.c`): termina em
+  "Iniciar teste" e pressupõe paciente cadastrado. O botão leva aos FATORES. O
+  rótulo diz "Ver", e não "Calibrar agora" como o mockup, porque prometer a ação
+  e não entregá-la é pior que o rótulo mais fraco.
+- **As dicas dos cartões quebram em duas linhas** em português ("Intervalo de
+  amostra, brilho e volume."), enquanto o mockup mostra uma linha curta. Encurtar
+  é mexer no texto do produto, e isso é decisão do Thiago, não minha.
+- **Nada disto rodou em placa.** É o simulador, com os valores do backend de
+  demonstração (FiO2 40%, que é paciente ventilado, e não ar de sala).
 
 ---
 

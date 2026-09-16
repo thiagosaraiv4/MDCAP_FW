@@ -23,7 +23,14 @@ extern "C" {
 #endif
 
 /**
- * A LISTA DOS DOZE PAPEIS DE COR — a unica fonte.
+ * A LISTA DOS PAPEIS DE COR — a unica fonte.
+ *
+ * Eram doze ate 15/09/2026, quando o desenho 1b da tela inicial pintou um
+ * cartao COM a cor de acento e precisou de uma tinta que se lesse sobre ela.
+ * Nao da para reusar papel existente: no ardosia o acento e claro e pede tinta
+ * escura; no claro ele e escuro e pede tinta clara. O BG_APP, que parecia
+ * servir nos dois por ser sempre o oposto do acento, foi MEDIDO e da 3,90 no
+ * tema claro — abaixo dos 4,5 de texto corrido. Dai o decimo terceiro papel.
  *
  * O enum abaixo e a tabela de mdiTheme.c saem DAQUI, das mesmas doze linhas.
  * Nao ha como um crescer sem o outro, e e por isso que a lista existe: a
@@ -48,9 +55,10 @@ extern "C" {
     X(ACCENT_2)         \
     X(ALARM)            \
     X(WARN)             \
-    X(OK)
+    X(OK)               \
+    X(ON_ACCENT)
 
-/** Os doze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os treze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -67,8 +75,8 @@ typedef enum {
  * PARA SOMAR UM TEMA sao dois passos, e esquecer qualquer um dos dois NAO
  * compila:
  *   1. uma linha aqui,      X(CLARO, "claro")
- *   2. os doze #define de valor em mdiTheme.c, com o prefixo do tema:
- *      CLARO_BG_APP, CLARO_BG_SURFACE, ... CLARO_OK.
+ *   2. um #define de valor por papel em mdiTheme.c, com o prefixo do tema:
+ *      CLARO_BG_APP, CLARO_BG_SURFACE, ... CLARO_ON_ACCENT.
  *
  * Faltando um valor, o gerador da tabela referencia um macro inexistente e o
  * compilador para. Faltando a linha 1, o tema nao existe para ninguem.
@@ -202,6 +210,9 @@ const char * themeName(themeId_t t);
 #define COL_ALARM         themeCol(T_ALARM)
 #define COL_WARN          themeCol(T_WARN)
 #define COL_OK            themeCol(T_OK)
+/** A tinta que vai SOBRE fundo de acento — cartao ou botao preenchido.
+ *  NAO e cor de texto para fundo normal: sobre BG_PANEL ela some. */
+#define COL_ON_ACCENT     themeCol(T_ON_ACCENT)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

@@ -94,9 +94,15 @@ Uso:
                           agora. A tela 30 do tour deixa a janela no comeco do
                           exame, e dali arrastar para o passado nao move nada --
                           corretamente;
-                        - a deriva: gravando, a curva anda sozinha. O criterio e
-                          o botao AO VIVO aparecer (a janela saiu do agora), e a
-                          curva mudar MAIS que a deriva medida sem tocar.
+                        - a deriva: gravando, a curva anda sozinha, entao
+                          "a curva mudou" NAO serve de criterio -- os dois
+                          numeros ficam da mesma ordem e o resultado vira sorte.
+                          Quem decide e o botao AO VIVO, que so aparece fora do
+                          agora; a deriva fica no relatorio como informacao.
+
+                       Cobre os tres caminhos: dedo, MOUSE (o relato de
+                       17/09/2026 era com mouse) e um arrasto comecando na faixa
+                       da escala, fora do retangulo do grafico.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -409,10 +415,51 @@ try:
         f_plot, _ = mudou(antes_plot, foto(*PLOT), 1.0)
         f_live, ok_live = mudou(antes_live, foto(*LIVE), 0.02)
 
+        # O MESMO ARRASTO, COM O MOUSE. Relatado em 17/09/2026 sobre o pacote
+        # 1.0.9: "pelo menos com o mouse o arraste para a direita nao vai, so
+        # para cima e para baixo para trocar de grafico". O caminho do mouse no
+        # simulador e outro (mouseMoveEvent), entao o toque passar nao prova
+        # nada sobre ele.
+        def arrasta_mouse(x0, y0, x1, y1, passos=25, ms=12):
+            exige_frente()
+            user32.SetCursorPos(int(ox + x0 * s), int(oy + y0 * s))
+            time.sleep(0.08)
+            user32.mouse_event(0x2, 0, 0, 0, 0)            # botao esquerdo desce
+            for i in range(1, passos + 1):
+                time.sleep(ms / 1000.0)
+                exige_frente()
+                user32.SetCursorPos(int(ox + (x0 + (x1 - x0) * i / passos) * s),
+                                    int(oy + (y0 + (y1 - y0) * i / passos) * s))
+            time.sleep(0.05)
+            user32.mouse_event(0x4, 0, 0, 0, 0)            # e sobe
+
+        toque(int(ox + 594 * s), int(oy + 60 * s), 80)     # AO VIVO: volta ao agora
+        time.sleep(1.2)
+        antes_mouse = foto(*LIVE)
+        arrasta_mouse(400, 260, 700, 260)
+        time.sleep(1.0)
+        f_mouse, ok_mouse = mudou(antes_mouse, foto(*LIVE), 0.02)
+
+        # NA FAIXA DA ESCALA, fora do retangulo do grafico: ate 17/09/2026 o
+        # arrasto ali nao fazia nada, porque o dedo caia no tile.
+        toque(int(ox + 594 * s), int(oy + 60 * s), 80)     # AO VIVO: volta ao agora
+        time.sleep(1.2)
+        antes_escala = foto(*LIVE)
+        arrasta(25, 260, 325, 260)                         # comeca sobre os numeros
+        time.sleep(1.0)
+        f_escala, ok_escala = mudou(antes_escala, foto(*LIVE), 0.02)
+
         checagens = [('o botao AO VIVO aparece, ou seja a janela saiu do agora (%.1f%%)'
                       % (f_live * 100), ok_live),
-                     ('e a curva mudou MAIS que a deriva do exame correndo (%.1f%% contra %.1f%%)'
-                      % (f_plot * 100, f_deriva * 100), f_plot > max(0.01, f_deriva * 2.0))]
+                     ('e o MOUSE arrasta igual ao dedo (%.1f%%)' % (f_mouse * 100), ok_mouse),
+                     ('e arrastar na faixa da escala tambem anda no tempo (%.1f%%)'
+                      % (f_escala * 100), ok_escala),
+                     # INFORMATIVO, e nao criterio: com o exame gravando a curva
+                     # anda sozinha, e os dois numeros ficam da mesma ordem. Quem
+                     # decide e o botao AO VIVO, que so aparece fora do agora.
+                     ('(informativo) curva %.1f%% contra deriva %.1f%%'
+                      % (f_plot * 100, f_deriva * 100), True),
+                     ]
         ruins = [n for n, ok in checagens if not ok]
         for n, ok in checagens:
             print('  %-58s %s' % (n, 'ok' if ok else 'FALHOU'), flush=True)

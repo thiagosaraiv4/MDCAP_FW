@@ -1,10 +1,50 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — relato do Thiago: *"o exame contínuo não consigo puxar para ver o que já saiu da tela"*. Investigado: **o arrasto funciona pelo dedo**, provado com toque real. Três "defeitos" que achei pelo caminho eram erro da minha medição. O que sobra são duas arestas de uso, descritas abaixo. Antes, no mesmo dia: pacote 1.0.9.
+> Última atualização: **17/09/2026** — **achado o que faltava no arrasto**: ele só pegava dentro do retângulo do gráfico. Começando na faixa dos números, ou na margem, o dedo caía no tile e nada acontecia — só a troca de gráfico, na vertical. Agora vale a área inteira. O gráfico de ENERGIA continua sem arrasto, de propósito.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖐️ O ARRASTO SÓ PEGAVA DENTRO DO GRÁFICO (17/09/2026)
+
+> Continuação do relato. O Thiago insistiu: *"o zip 1.0.9 não está arrastando
+> mesmo já tendo pontos do passado, pelo menos com o mouse; para a direita não
+> vai, só para cima e para baixo para trocar de gráfico"*.
+
+**O que eu media estava certo, e mesmo assim faltava caso.** No pacote 1.0.9, na
+tela ampliada, o arrasto anda no tempo — medido com o dedo **e com o mouse**
+(74,5% da região do botão AO VIVO muda nos dois). O que não andava:
+
+| onde o dedo começa | antes | agora |
+|---|---|---|
+| dentro do retângulo do gráfico | anda | anda |
+| na **faixa dos números** (46 px à esquerda), na legenda, na margem | **nada** | anda |
+| no gráfico de **energia acumulada** (4º) | nada | **continua nada**, de propósito |
+
+O press na faixa caía no objeto da **escala**, que fica por cima do tile e não
+repassa evento. Duas linhas: o arrasto passou a ser ligado ao **tile** inteiro
+(t0, t1, t2), e a escala deixou de ser clicável — ela é decoração.
+
+**A energia fica de fora porque `fillFromFile()` não a reconstrói**: a curva dela
+é acumulada desde o início do exame, e não lida do arquivo. Arrastar ali moveria
+a janela sem mover a curva, que é pior que não arrastar.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **819 ok / 0 falhas**, sem mudança de contagem |
+| toque real `--arrasto` (modo ganhou duas fases) | dedo **74,6%**, mouse **74,5%**, faixa da escala **74,6%** — o botão AO VIVO aparece nos três |
+| a faixa da escala, antes da correção | **0,0%** — reproduzido antes de consertar |
+| `--widgets` (regressão do gesto vertical) | 6 de 6, inclusive "arrastar para cima troca de gráfico" |
+
+> O critério do modo era "a curva mudou mais que a deriva". **Não serve**: com o
+> exame gravando a curva anda sozinha, e os dois números ficam da mesma ordem —
+> na mesma rodada ele passou e falhou. Quem decide é o botão AO VIVO, que só
+> existe fora do agora. A deriva ficou no relatório como informação.
 
 ---
 

@@ -141,6 +141,11 @@ static lv_obj_t * makeScale(lv_obj_t * parent, int32_t lo, int32_t hi,
     lv_obj_set_style_pad_ver(sc, 8, 0);
     lv_obj_set_size(sc, SCALE_W2 - 4, PLOT_H);
     lv_obj_align(sc, right ? LV_ALIGN_RIGHT_MID : LV_ALIGN_LEFT_MID, 0, 0);
+
+    /* A escala e DECORACAO: sem o clique, o arrasto que comeca sobre os numeros
+     * atravessa para o tile, que anda no tempo. Com ele, a faixa de 46 px ficava
+     * muda -- o dedo caia aqui e nada acontecia. */
+    lv_obj_remove_flag(sc, LV_OBJ_FLAG_CLICKABLE);
     return sc;
 }
 
@@ -899,6 +904,22 @@ void calChartsInit(void)
     lv_obj_set_style_pad_all(t1, 0, 0);
     lv_obj_set_style_pad_all(t2, 0, 0);
     lv_obj_set_style_pad_all(t3, 0, 0);
+
+    /* O TEMPO ANDA ARRASTANDO EM QUALQUER PONTO DO TILE, e nao so dentro do
+     * retangulo do grafico.
+     *
+     * A faixa da escala (46 px de numeros, a esquerda), a legenda e a margem
+     * ficavam mudas ao arrasto: ali o dedo cai no tile, e o tile so rola na
+     * vertical -- trocando de grafico. Quem tentasse puxar o passado por ali
+     * via a tela trocar de grandeza e concluia que o arrasto nao existe.
+     * Relatado por uso em 17/09/2026.
+     *
+     * A ENERGIA (t3) fica de fora de proposito: a curva dela e acumulada, e
+     * fillFromFile() nao a reconstroi do arquivo -- arrastar ali moveria a
+     * janela sem mover a curva, que e pior que nao arrastar. */
+    attachPan(t0);
+    attachPan(t1);
+    attachPan(t2);
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
     buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);

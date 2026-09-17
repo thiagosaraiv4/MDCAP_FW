@@ -1,10 +1,53 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **pacote 1.0.9**: tela inicial 1b, exame real em loop, exames do pendrive (em qualquer USB), contraste do claro corrigido. Bateria 819/0 na cópia extraída; toque real padrão 6/6 e pendrive 6/6; na saída sem teclado, as 3 checagens da seta falharam **e falham igual na 1.0.8 hoje**.
+> Última atualização: **17/09/2026** — relato do Thiago: *"o exame contínuo não consigo puxar para ver o que já saiu da tela"*. Investigado: **o arrasto funciona pelo dedo**, provado com toque real. Três "defeitos" que achei pelo caminho eram erro da minha medição. O que sobra são duas arestas de uso, descritas abaixo. Antes, no mesmo dia: pacote 1.0.9.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🔍 "NÃO CONSIGO PUXAR O GRÁFICO PARA VER O PASSADO" (17/09/2026)
+
+> O Thiago, no gráfico ampliado e com gravação em curso. A bateria dizia que o
+> arrasto funciona — mas ela chama `calChartsPanForTest()`, que é a CONTA. O
+> caminho do dedo, que passa pelo `lv_indev`, não tinha teste nenhum.
+
+**O arrasto funciona pelo dedo.** Provado com toque real do Windows
+(`toque-real-windows.py --arrasto`, modo novo): partindo do agora, um arrasto de
+300 px para a direita tira a janela do agora — o botão **AO VIVO** aparece (74,5%
+daquela região muda) e a curva muda 1,5% contra **0,0%** de deriva medida sem
+tocar. Instrumentando o gráfico, chegam `PRESSED`, 24 × `PRESSING`, `RELEASED`:
+nada é sequestrado por rolagem.
+
+### Três vezes em que eu "achei o defeito" e o defeito era meu
+
+| o que eu vi | o que era |
+|---|---|
+| "arrastei e nada mudou (0,0%)" | eu estava na tela de **calibração**: mandei 29 PageDown a 0,35 s e o app ficou para trás. A foto do fim do teste mostrou a tela errada |
+| "a curva mudou 3,9%, então funciona" | era o exame **correndo**: gravando, a curva anda sozinha. Sem medir a deriva, esse número não diz nada |
+| "o botão AO VIVO não aparece (0,0%)" | eu fotografava a **barra de estado**: a página dos gráficos começa em y=40, e o botão está em y=44, não em y=4 |
+
+E a quarta: cheguei à tela com a janela já em `viewBack=88`, no começo do exame,
+e arrastei **para o passado**. Não se move — corretamente. O modo `--arrasto`
+agora toca em AO VIVO antes de medir, confere a tela pelo log do app e mede a
+deriva. As três armadilhas estão escritas no cabeçalho dele.
+
+### O que sobra, e é de uso
+
+1. **Arrastar para a ESQUERDA no agora não faz nada** — e não avisa. A janela já
+   está no presente; o gesto natural de quem quer "puxar o que passou" pode ser
+   esse, e a tela fica muda. Quem arrasta para a **direita** traz o passado.
+2. **Abrir o gráfico ampliado não volta para o agora.** `loadCalChartsScreen()`
+   mantém o `viewBack` de antes; só o botão AO VIVO devolve. Quem deixou a janela
+   no passado, saiu e voltou, encontra a tela parada no passado — parecendo
+   travada.
+
+Nenhuma das duas foi mexida: são decisões de interface, e o aparelho é clínico.
+Direções possíveis, para decidir: aceitar o arrasto nos dois sentidos com um
+aviso curto quando não há para onde ir; voltar ao agora ao abrir a tela; ou uma
+alça visível dizendo que dá para arrastar.
 
 ---
 

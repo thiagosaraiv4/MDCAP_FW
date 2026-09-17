@@ -38,7 +38,7 @@ frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
     python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida] [--usb]
-                                       [--escala N] [--sem-qt-no-path] [--fotos PASTA]
+                                       [--arrasto] [--escala N] [--sem-qt-no-path] [--fotos PASTA]
 
     --widgets          em vez dos seis toques por modo, exercita os controles
                        que a apresentacao usa e que o toque pode quebrar
@@ -80,6 +80,23 @@ Uso:
                        linhas vem do log, nao de conta daqui. Pendrive de
                        verdade nao e testado: a deteccao da unidade removivel
                        (usb_win.cpp) fica de fora.
+    --arrasto          o ARRASTO NO TEMPO do grafico ampliado, pelo dedo. A
+                       bateria prova a CONTA (calChartsPanForTest); este prova o
+                       caminho do dedo, que passa pelo lv_indev.
+
+                       Tres armadilhas, todas ja caidas em 17/09/2026, e por
+                       isso o modo confere cada uma:
+                        - a tela: anda pelo tour UMA tecla por vez, esperando o
+                          log do app dizer que chegou. Mandando 29 PageDown a
+                          0,35 s o app fica para tras, e o teste arrastou na
+                          tela de CALIBRACAO achando que era o grafico;
+                        - o estado: toca em AO VIVO antes, para comecar no
+                          agora. A tela 30 do tour deixa a janela no comeco do
+                          exame, e dali arrastar para o passado nao move nada --
+                          corretamente;
+                        - a deriva: gravando, a curva anda sozinha. O criterio e
+                          o botao AO VIVO aparecer (a janela saiu do agora), e a
+                          curva mudar MAIS que a deriva medida sem tocar.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -105,6 +122,7 @@ com_qt = '--sem-qt-no-path' not in args
 so_widgets = '--widgets' in args
 so_saida = '--saida' in args
 so_usb = '--usb' in args
+so_arrasto = '--arrasto' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
@@ -230,6 +248,7 @@ logp = os.path.join(env['HM_BL_EXAMS'], 'simulador.log')
 log = open(logp, 'w', encoding='utf-8', errors='replace')
 p = subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env,
                      stdout=log, stderr=subprocess.STDOUT)
+print('log do app: %s' % logp)
 
 resultado = []
 try:
@@ -288,6 +307,119 @@ try:
     bx, by = int(ox + 570 * s), int(oy + 352 * s)   # "Calibracao": 300x44 em (420,330) -> centro (570,352)
     print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
           % (W, H, s, ox, oy, bx, by))
+
+    if so_arrasto:
+        # ARRASTAR O GRAFICO AMPLIADO PARA VER O PASSADO, com o dedo.
+        #
+        # A bateria prova a CONTA do deslocamento chamando calChartsPanForTest();
+        # o que ela nao prova e o caminho do dedo, que passa pelo lv_indev e pode
+        # ser tomado por rolagem antes de virar arrasto. Relatado por uso em
+        # 17/09/2026: "o exame continuo nao consigo puxar para ver o que ja saiu
+        # da tela", no grafico ampliado e com gravacao em curso.
+        def foto(x0, y0, x1, y1):
+            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                        int(ox + x1 * s), int(oy + y1 * s)))
+
+        def mudou(a, b, pct):
+            d = ImageChops.difference(a.convert('L'), b.convert('L')).point(lambda v: 255 if v > 24 else 0)
+            frac = d.histogram()[255] / float(d.size[0] * d.size[1])
+            return frac, frac > pct
+
+        def arrasta(x0, y0, x1, y1, passos=30, ms=12):
+            _contato(int(ox + x0 * s), int(oy + y0 * s), F_DOWN | F_INRANGE | F_INCONTACT)
+            for i in range(1, passos + 1):
+                time.sleep(ms / 1000.0)
+                _contato(int(ox + (x0 + (x1 - x0) * i / passos) * s),
+                         int(oy + (y0 + (y1 - y0) * i / passos) * s), F_UPDATE | F_INRANGE | F_INCONTACT)
+            time.sleep(0.02)
+            _contato(int(ox + x1 * s), int(oy + y1 * s), F_UP)
+
+        # A tela 30 do tour GRAVA 130 amostras (mais que uma janela de 10 min);
+        # dali, F9 abre o grafico ampliado de gases no AGORA.
+        #
+        # QUAL TELA ESTA NA FRENTE SAI DO LOG DO APP, e nao da conta de quantas
+        # teclas foram mandadas: na primeira tentativa o teste arrastou na tela de
+        # CALIBRACAO achando que estava no grafico, e "nao mexeu nada" nao queria
+        # dizer nada. Os loaders do tour gravam exame e rodam animacao; ir rapido
+        # demais deixa a tela para tras.
+        def log_agora():
+            log.flush()
+            return io.open(logp, encoding='utf-8', errors='replace').read()
+
+        def tela_atual():
+            t = re.findall(r'tela (\d+) ([\w-]+)', log_agora())
+            return t[-1] if t else None
+
+        def espera_tela(n, limite=25.0):
+            fim = time.time() + limite
+            while time.time() < fim:
+                t = tela_atual()
+                if t and int(t[0]) == n:
+                    return True
+                time.sleep(0.1)
+            return False
+
+        # UMA TECLA POR VEZ, esperando a tela chegar. Os loaders do tour gravam
+        # exame e animam; mandando 29 PageDown a 0,35 s o app ficou para tras e
+        # o teste arrastou noutra tela achando que estava no grafico.
+        chegou = True
+        for alvo in range(2, 31):                         # telas 2 ate 30
+            tecla(0x22)                                   # PageDown
+            if not espera_tela(alvo):
+                chegou = False
+                break
+        if chegou:
+            tecla(0x78)                                   # F9 = grafico de gases
+            chegou = espera_tela(9)
+        t = tela_atual()
+        print('  tela na frente: ' + (' '.join(t) if t else '(nada no log)'))
+        na_certa = chegou and bool(t) and t[1].startswith('09-grafico')
+        if not na_certa:
+            print('INVALIDO: nao cheguei ao grafico ampliado de gases; nada foi arrastado.')
+            if fotos:
+                ImageGrab.grab(bbox=area).save(os.path.join(fotos, 'arrasto-tela-errada.png'))
+            sys.exit(3)
+
+        # COORDENADAS DE TELA, e nao da pagina: a pagina dos graficos comeca em
+        # y=40 (a StatusBar fica acima). Na primeira tentativa eu fotografei a
+        # barra de estado achando que era o botao AO VIVO, e o "0%" nao queria
+        # dizer nada. Botao: 132x32 no canto direito da pagina, y=4 -> tela 44.
+        # Grafico: tileview em y=40 da pagina -> tela 80, altura PLOT_H=370.
+        LIVE = (524, 40, 666, 80)
+        PLOT = (60, 90, 740, 440)
+
+        # COMECAR NO AGORA. A tela 30 do tour deixa a janela no passado, e o F9
+        # nao a devolve: cheguei com viewBack=88, no comeco do exame, e arrastar
+        # para o passado dali nao move NADA -- corretamente. A primeira versao
+        # deste teste acusou defeito que nao existia. O botao AO VIVO volta ao
+        # agora; ele fica no canto direito da pagina (tela x 528..660, y 44..76).
+        toque(int(ox + 594 * s), int(oy + 60 * s), 80)
+        time.sleep(1.2)
+
+        # DERIVA: gravando, a curva anda sozinha. Sem medir isso, "mudou 4% da
+        # area" nao distingue o meu dedo do proprio exame correndo.
+        base1 = foto(*PLOT)
+        time.sleep(2.5)
+        f_deriva, _ = mudou(base1, foto(*PLOT), 1.0)
+
+        antes_live = foto(*LIVE)
+        antes_plot = foto(*PLOT)
+        arrasta(400, 260, 700, 260)                       # para a DIREITA = passado
+        time.sleep(1.0)
+        f_plot, _ = mudou(antes_plot, foto(*PLOT), 1.0)
+        f_live, ok_live = mudou(antes_live, foto(*LIVE), 0.02)
+
+        checagens = [('o botao AO VIVO aparece, ou seja a janela saiu do agora (%.1f%%)'
+                      % (f_live * 100), ok_live),
+                     ('e a curva mudou MAIS que a deriva do exame correndo (%.1f%% contra %.1f%%)'
+                      % (f_plot * 100, f_deriva * 100), f_plot > max(0.01, f_deriva * 2.0))]
+        ruins = [n for n, ok in checagens if not ok]
+        for n, ok in checagens:
+            print('  %-58s %s' % (n, 'ok' if ok else 'FALHOU'), flush=True)
+        if fotos:
+            foto(0, 0, 800, 480).save(os.path.join(fotos, 'arrasto-depois.png'))
+        print('ARRASTO NO TEMPO OK PELO DEDO' if not ruins else 'FALHOU: %s' % ruins)
+        sys.exit(1 if ruins else 0)
 
     if so_usb:
         # O seletor abre SOZINHO ao achar o pendrive (3 s de arranque + a volta

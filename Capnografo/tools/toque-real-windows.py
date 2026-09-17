@@ -37,7 +37,7 @@ o X de fechar) e o modo --widgets sem guarda nenhuma. E a janela vem para a
 frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
-    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida]
+    python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida] [--usb]
                                        [--escala N] [--sem-qt-no-path] [--fotos PASTA]
 
     --widgets          em vez dos seis toques por modo, exercita os controles
@@ -72,6 +72,14 @@ Uso:
                        nao pelo CURSOR_SHOWING -- depois de toque o Windows marca
                        a seta como suprimida sozinho, e so os pixels dizem se o
                        BlankCursor do simulador esta la.
+    --usb              o SELETOR DE EXAMES DO PENDRIVE pelo toque. Cria uma pasta
+                       com um CSV ruim na raiz e um bom em METABOLIX, passa como
+                       pendrive (HM_BL_USB), e confere pelo log do app: o
+                       seletor abre sozinho; toque no ruim nao troca nem fecha;
+                       UM toque no bom troca o exame e fecha. As posicoes das
+                       linhas vem do log, nao de conta daqui. Pendrive de
+                       verdade nao e testado: a deteccao da unidade removivel
+                       (usb_win.cpp) fica de fora.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -96,6 +104,7 @@ exe = os.path.abspath(args[0])
 com_qt = '--sem-qt-no-path' not in args
 so_widgets = '--widgets' in args
 so_saida = '--saida' in args
+so_usb = '--usb' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
@@ -205,6 +214,18 @@ if com_qt:
     env['PATH'] = r'C:\Qt\6.11.1\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;' + env['PATH']
 else:
     env['PATH'] = ';'.join(p for p in env['PATH'].split(';') if 'qt' not in p.lower())
+if so_usb:
+    # Um "pendrive" de mentira: pasta passada por HM_BL_USB, que o simulador
+    # trata como unidade removivel. Um CSV RUIM na raiz e um BOM em METABOLIX,
+    # com valores que nao existem no exame embutido (VO2 415), para a troca ser
+    # inconfundivel no log.
+    usb = tempfile.mkdtemp(prefix='usb-')
+    os.makedirs(os.path.join(usb, 'METABOLIX'))
+    with open(os.path.join(usb, 'ruim.csv'), 'w', encoding='utf-8') as f:
+        f.write('FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n11;8.32;360;350\n10;7.98;abc;330\n')
+    with open(os.path.join(usb, 'METABOLIX', 'exame-b.csv'), 'w', encoding='utf-8') as f:
+        f.write('FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n14;9.10;415;372\n13;8.80;402;360\n')
+    env['HM_BL_USB'] = usb
 logp = os.path.join(env['HM_BL_EXAMS'], 'simulador.log')
 log = open(logp, 'w', encoding='utf-8', errors='replace')
 p = subprocess.Popen([exe], cwd=os.path.dirname(exe), env=env,
@@ -267,6 +288,50 @@ try:
     bx, by = int(ox + 570 * s), int(oy + 352 * s)   # "Calibracao": 300x44 em (420,330) -> centro (570,352)
     print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
           % (W, H, s, ox, oy, bx, by))
+
+    if so_usb:
+        # O seletor abre SOZINHO ao achar o pendrive (3 s de arranque + a volta
+        # de 2 s). As posicoes das linhas saem do log do proprio app, e nao de
+        # conta feita aqui: o painel e flex, e supor a altura do titulo erraria
+        # a linha sem aviso.
+        def log_agora():
+            log.flush()
+            return io.open(logp, encoding='utf-8', errors='replace').read()
+
+        fim = time.time() + 10
+        while 'seletor aberto:' not in log_agora() and time.time() < fim:
+            time.sleep(0.25)
+        texto = log_agora()
+        linhas_sel = {int(m.group(1)): tuple(map(int, m.group(2, 3, 4, 5)))
+                      for m in re.finditer(r'seletor linha (\d+) area (-?\d+),(-?\d+),(-?\d+),(-?\d+)', texto)}
+        checagens = [('o seletor abriu sozinho ao achar o pendrive', 'seletor aberto:' in texto),
+                     ('com o embutido, o ruim e o bom (3 linhas)', len(linhas_sel) == 3)]
+
+        def centro(i):
+            x1, y1, x2, y2 = linhas_sel[i]
+            return int(ox + (x1 + x2) / 2.0 * s), int(oy + (y1 + y2) / 2.0 * s)
+
+        if len(linhas_sel) == 3:
+            antes = ImageGrab.grab(bbox=area)
+            toque(*centro(1), 80); time.sleep(0.8)          # ruim.csv: nao pode fazer nada
+            t1 = log_agora()
+            checagens.append(('toque no arquivo ruim nao troca nada', 'seletor: simulando' not in t1))
+            checagens.append(('e o seletor continua aberto', 'seletor fechado' not in t1))
+
+            toque(*centro(2), 80); time.sleep(0.8)          # METABOLIX/exame-b.csv
+            depois = ImageGrab.grab(bbox=area)
+            t2 = log_agora()
+            checagens.append(('UM toque no arquivo bom troca o exame', t2.count('seletor: simulando exame-b.csv') == 1))
+            checagens.append(('e fecha o seletor', 'seletor fechado' in t2))
+            if fotos:
+                antes.save(os.path.join(fotos, 'usb-seletor.png'))
+                depois.save(os.path.join(fotos, 'usb-depois.png'))
+
+        ruins = [n for n, ok in checagens if not ok]
+        for n, ok in checagens:
+            print('  %-50s %s' % (n, 'ok' if ok else 'FALHOU'), flush=True)
+        print('SELETOR DO PENDRIVE OK PELO TOQUE' if not ruins else 'FALHOU: %s' % ruins)
+        sys.exit(1 if ruins else 0)
 
     if so_saida:
         class CURSORINFO(ctypes.Structure):

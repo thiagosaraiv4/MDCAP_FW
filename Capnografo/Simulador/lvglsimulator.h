@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QTimer>
 #include <QElapsedTimer>
+#include <QStringList>
 #include <lvgl.h>
 
 /*
@@ -65,6 +66,15 @@ public:
      */
     void cancelTouch();
 
+    /**
+     * Abre o seletor de exames do pendrive (Ctrl+E na janela).
+     *
+     * Sem pendrive com CSV, abre assim mesmo, so com o exame embutido: e o
+     * unico caminho de VOLTA a ele depois de tirar o pendrive, ja que o exame
+     * escolhido continua na memoria.
+     */
+    void abrirSeletorUsb();
+
     int32_t m_last_x = 0;
     int32_t m_last_y = 0;
     bool m_left_button_down = false;
@@ -83,6 +93,12 @@ private:
 
     /** Registra cada novo maximo de render; ativo so com HM_BL_PERF definido. */
     void perfReportMax();
+
+    /** Procura pendrive novo com CSV e, achando, abre o seletor. */
+    void usbVerifica();
+    QTimer        m_usbTimer;
+    QElapsedTimer m_desdeInicio;
+    QStringList   m_usbVistos;
 
     QElapsedTimer m_titleTimer;
     uint32_t m_framesSinceTitle = 0;

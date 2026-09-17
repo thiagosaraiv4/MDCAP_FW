@@ -19,6 +19,8 @@
 #include <QVector>
 #include <cmath>
 
+#include "exames_usb.h"
+
 extern void examStoreInstallSimBackend();
 
 void initPowerManager()
@@ -51,80 +53,77 @@ void initPowerManager()
  * definicao, e nao um chute -- mas e medio, nao respiracao a respiracao.
  *
  * O TEMPO e o das chamadas, e nao o do relogio: cada poll vale 500 ms, que e o
- * dt que todo chamador de sensorsTick() passa; 20 polls = 1 linha = 10 s. Com
- * isso a gravacao de demonstracao, que chama sensorsTick() em laco apertado,
- * anda pelos dados na mesma cadencia que a tela ao vivo. A coluna t_s do
- * arquivo tem um passo de 11 s (da linha 69 para a 70): ignorado, a propria
- * origem declara 106 x 10 s.
+ * dt que todo chamador de sensorsTick() passa; com amostras de 10 s, 20 polls =
+ * 1 amostra. Com isso a gravacao de demonstracao, que chama sensorsTick() em
+ * laco apertado, anda pelos dados na mesma cadencia que a tela ao vivo. O passo
+ * sai do proprio arquivo (a mediana da coluna t_s: um passo de 11 s entre 105
+ * de 10 s nao estica o exame).
+ *
+ * DESDE 17/09/2026 A FONTE E TROCAVEL: um exame em CSV escolhido num pendrive
+ * (exames_usb.cpp) toma o lugar deste, e o seletor pode voltar a ele. A leitura
+ * e a conferencia do arquivo moram la, e o embutido passa pelo MESMO leitor --
+ * dois leitores para o mesmo formato divergiriam no primeiro ajuste.
  * ------------------------------------------------------------------------- */
 static uint32_t simSeq;
 
+/* Sequencial em que a fonte corrente comecou. Trocar de exame recomeca a
+ * reproducao da amostra 1 SEM voltar o sequencial: o sensor de verdade nao
+ * reinicia a contagem porque o paciente mudou, e o sensors.c contaria um
+ * sequencial que anda para tras como enlace esquisito. */
+static uint32_t simSeqInicio;
+
 namespace {
 
-struct LoopRow {
-    float FR, VE, VO2, VCO2, FiO2, FeO2, FeCO2;
-};
+const uint32_t LOOP_POLL_MS = 500u;
 
-QVector<LoopRow> loopRows;
+ExameCsv fonte;
+bool     fonteEmbutida = true;
 
-const uint32_t LOOP_POLL_MS  = 500u;
-const uint32_t LOOP_ROW_MS   = 10000u;
-const uint32_t POLLS_PER_ROW = LOOP_ROW_MS / LOOP_POLL_MS;
-
-/* Carrega e CONFERE o arquivo. Qualquer coisa fora do lugar para o simulador
- * com mensagem, em vez de seguir com zeros: leitura de sensor errada e calada
- * e justamente o que este simulador existe para nao mostrar. Como o arquivo
- * esta dentro do executavel, se falhar aqui falha em toda maquina, e a bateria
- * pega antes de qualquer pacote sair. */
-void loadLoop()
+/* Carrega o embutido, se ainda nao ha fonte. Aqui, e so aqui, falha PARA o
+ * simulador: o arquivo esta dentro do executavel, entao se falhar falha em toda
+ * maquina, e a bateria pega antes de qualquer pacote sair. Arquivo de pendrive
+ * nunca chega aqui -- o dele volta com ok=false e vira mensagem no seletor. */
+void garanteFonte()
 {
-    if(!loopRows.isEmpty()) return;
+    if(fonte.ok) return;
 
     QFile f(QStringLiteral(":/dados/simulador_loop.csv"));
     if(!f.open(QIODevice::ReadOnly))
         qFatal("simulador_loop.csv nao esta no executavel -- dados.qrc fora do .pro?");
 
-    /* SkipEmptyParts + trimmed(): o arquivo sai do git com CRLF nesta maquina
-     * e LF em outras, e a ultima linha termina em quebra. */
-    const QStringList linhas = QString::fromUtf8(f.readAll())
-                                   .split(QLatin1Char('\n'), Qt::SkipEmptyParts);
-    if(linhas.size() < 3)
-        qFatal("simulador_loop.csv: menos de duas linhas de dados");
+    fonte = exameCsvLer(f.readAll(), QStringLiteral("simulador_loop.csv"));
+    if(!fonte.ok)
+        qFatal("simulador_loop.csv embutido recusado: %s", qPrintable(fonte.erro));
+    fonteEmbutida = true;
+}
 
-    /* Colunas pelo NOME, e nao pela posicao: a planilha de origem tem outra
-     * ordem (la o VI vem depois do VCO2), e uma exportacao nova que trocasse a
-     * ordem faria VE virar VI sem erro nenhum. */
-    const QStringList cab = linhas[0].trimmed().split(QLatin1Char(';'));
-    static const char * const NOMES[7] = {
-        "FR_rpm", "VE_Lmin", "VO2_mLmin", "VCO2_mLmin",
-        "FiO2_pct", "FeO2_pct", "FeCO2_pct",
-    };
-    int col[7];
-    for(int i = 0; i < 7; i++) {
-        col[i] = (int)cab.indexOf(QLatin1String(NOMES[i]));
-        if(col[i] < 0) qFatal("simulador_loop.csv: falta a coluna %s", NOMES[i]);
-    }
-
-    for(int n = 1; n < linhas.size(); n++) {
-        const QStringList c = linhas[n].trimmed().split(QLatin1Char(';'));
-        if(c.size() != cab.size())
-            qFatal("simulador_loop.csv linha %d: %d campos, o cabecalho tem %d",
-                   n + 1, (int)c.size(), (int)cab.size());
-        float v[7];
-        for(int i = 0; i < 7; i++) {
-            bool ok = false;
-            /* QString::toFloat nao depende de locale: ponto decimal, que e o
-             * que o arquivo usa. Um "8,32" viria !ok e pararia aqui. */
-            v[i] = c[col[i]].toFloat(&ok);
-            if(!ok || !std::isfinite(v[i]) || v[i] < 0.0f)
-                qFatal("simulador_loop.csv linha %d: %s invalido (\"%s\")",
-                       n + 1, NOMES[i], qPrintable(c[col[i]]));
-        }
-        loopRows.append(LoopRow{ v[0], v[1], v[2], v[3], v[4], v[5], v[6] });
-    }
+uint32_t quadrosPorAmostra()
+{
+    return qMax<uint32_t>(1u, fonte.passoMs / LOOP_POLL_MS);
 }
 
 } // namespace
+
+bool simLoopUsar(const ExameCsv & e)
+{
+    if(!e.ok || e.linhas.isEmpty()) return false;
+    fonte = e;
+    fonteEmbutida = false;
+    simSeqInicio = simSeq;
+    return true;
+}
+
+void simLoopUsarEmbutido(void)
+{
+    fonte = ExameCsv();
+    garanteFonte();
+    simSeqInicio = simSeq;
+}
+
+QString  simLoopNome(void)       { garanteFonte(); return fonte.nome; }
+QString  simLoopOrigem(void)     { garanteFonte(); return fonteEmbutida ? QString() : fonte.origem; }
+bool     simLoopEhEmbutido(void) { garanteFonte(); return fonteEmbutida; }
+uint32_t simLoopPassoMs(void)    { garanteFonte(); return fonte.passoMs; }
 
 /* Enlace mudo, para a captura conseguir fotografar um alarme tecnico.
  *
@@ -142,10 +141,11 @@ void simSensorsSetMute(bool on) { simMuted = on; }
 
 static bool simPoll(sensorReading_t * out)
 {
-    loadLoop();
+    garanteFonte();
     uint32_t k = ++simSeq;
-    const LoopRow & r =
-        loopRows[(int)(((k - 1u) / POLLS_PER_ROW) % (uint32_t)loopRows.size())];
+    const uint32_t amostra = ((k - simSeqInicio - 1u) / quadrosPorAmostra())
+                             % (uint32_t)fonte.linhas.size();
+    const ExameLinha & r = fonte.linhas[(int)amostra];
 
     out->VO2   = r.VO2;
     out->VCO2  = r.VCO2;
@@ -162,8 +162,10 @@ static bool simPoll(sensorReading_t * out)
 
 static void simSensorInit(void)
 {
-    loadLoop();
-    simSeq = 0;   /* reiniciar a camada de sensores recomeca o exame do inicio */
+    garanteFonte();
+    /* reiniciar a camada de sensores recomeca o exame corrente do inicio */
+    simSeq = 0;
+    simSeqInicio = 0;
 }
 
 static const sensorBackend_t simSensorBackend = {
@@ -182,8 +184,8 @@ void simSensorsUseLoop(void)
 
 uint32_t simLoopRowCount(void)
 {
-    loadLoop();
-    return (uint32_t)loopRows.size();
+    garanteFonte();
+    return (uint32_t)fonte.linhas.size();
 }
 
 /* CV populacional em %, a mesma conta de coefVariation() em calorimeter.c. */
@@ -229,7 +231,7 @@ void simulateExamRecording(const char * csvPath)
         /* Uma amostra do exame = 10 s = 20 quadros de 500 ms. Chamar uma vez so
          * por amostra andaria um vigesimo de linha por amostra, e o exame de
          * demonstracao sairia com a mesma linha repetida vinte vezes. */
-        for(uint32_t q = 0; q < POLLS_PER_ROW; q++) sensorsTick(LOOP_POLL_MS);
+        for(uint32_t q = 0; q < quadrosPorAmostra(); q++) sensorsTick(LOOP_POLL_MS);
 
         examSample_t s = {};
         s.t_s   = i * 10;

@@ -22,6 +22,7 @@ dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
 | `toque-real-windows.py --widgets` | Dropdown, slider, teclado e gráfico reagem ao dedo? (fumaça) |
 | `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
 | `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
+| `toque-real-windows.py --usb` | O seletor de exames do pendrive abre sozinho, e um toque escolhe? |
 | `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
 
 ```bash
@@ -78,7 +79,8 @@ só toca se a janela da frente for a do simulador.
 > Ganhou modos depois disso, e o cabeçalho do script descreve cada um: `--widgets`
 > (controles da apresentação — é **fumaça**, não guarda de regressão: o binário
 > sabotado passa nele), `--saida` (seta do mouse e saída sem teclado, medida pelos
-> **pixels** do cursor), `--escala N` (interface encolhida), `--sem-qt-no-path`
+> **pixels** do cursor), `--usb` (seletor de exames do pendrive, com um CSV ruim e
+> um bom; pendrive de verdade fica de fora), `--escala N` (interface encolhida), `--sem-qt-no-path`
 > (pacote do `windeployqt`, sem Qt no PATH). Códigos: 0 ok, 1 falhou, 3 inválido,
 > 4 **abortado** — este último separado de propósito, para uma contra-prova que
 > aborta não ser lida como uma que falhou.

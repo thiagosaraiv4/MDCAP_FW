@@ -132,7 +132,9 @@ SOURCES += \
     Devices/Spo2/SensorSpo2.cpp \
     lvglsimulator.cpp \
     main.cpp \
-    mainwindow.cpp
+    mainwindow.cpp \
+    exames_usb.cpp \
+    usb_win.cpp
 
 HEADERS += \
     ../HM_BL/Application/App/app.h \
@@ -162,7 +164,8 @@ HEADERS += \
     Devices/Spo2/SensorSpo2.hpp \
     lvglsimulator.h \
     main.h \
-    mainwindow.h
+    mainwindow.h \
+    exames_usb.h
 
 FORMS += \
     mainwindow.ui

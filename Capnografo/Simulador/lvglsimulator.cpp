@@ -1,6 +1,8 @@
 #include "lvglsimulator.h"
+#include "exames_usb.h"
 #include <mainwindow.h>
 #include <QApplication>
+#include <QTemporaryDir>
 #include <QTouchEvent>
 #include <QPointingDevice>
 #include <QLayout>
@@ -2578,6 +2580,207 @@ static void runNavTest()
                  d.FR == 11);
         navCheck("loop: 2121 quadros sem nenhum perdido",
                  sensorsLostCount() == 0 && sensorsLinkUp());
+    }
+
+    /* --- exames do pendrive (so do simulador; ver exames_usb.h) ---
+     *
+     * O que se prova: os dois formatos sao lidos (o do loop e o que o proprio
+     * aparelho exporta), arquivo ruim volta com o motivo e a LINHA em vez de
+     * derrubar o simulador, trocar de exame recomeca da amostra 1 na cadencia
+     * do passo DELE, a lista pega raiz e METABOLIX e nada mais, e o seletor
+     * recebe o toque sem deixa-lo atravessar -- e nao troca com gravacao em
+     * curso. Valores escritos a mao. */
+    {
+        auto perto = [](float a, float b, float tol) { return fabsf(a - b) <= tol; };
+        auto escreve = [](const QString & caminho, const QByteArray & conteudo) {
+            QFile f(caminho);
+            if(f.open(QIODevice::WriteOnly)) f.write(conteudo);
+        };
+        const auto & d = hmbl.sensorData;
+
+        /* 1. o minimo: quatro colunas, frações por Haldane. Sao as duas
+         *    primeiras linhas do exame embutido, cuja planilha diz FeO2 16,63
+         *    e FeCO2 4,25 na primeira. */
+        ExameCsv m = exameCsvLer(QByteArray(
+            "FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n11;8.32;360;350\n10;7.98;370;330\n"), "min.csv");
+        navCheck("usb: CSV so com FR, VE, VO2 e VCO2 e aceito",
+                 m.ok && m.linhas.size() == 2 && m.calculouFe);
+        navCheck("usb: FeO2/FeCO2 por Haldane batem com a planilha (16,63 e 4,25)",
+                 m.ok && perto(m.linhas[0].FeO2, 16.63f, 0.01f) &&
+                 perto(m.linhas[0].FeCO2, 4.25f, 0.01f) && perto(m.linhas[0].FiO2, 20.93f, 0.001f));
+        navCheck("usb: sem coluna de tempo o passo e 10 s", m.passoMs == 10000u);
+
+        /* 2. o CSV que o aparelho exporta: bloco de cabecalho, lista de eventos
+         *    com "Tempo (s)" no MEIO da linha, virgula decimal, nota com
+         *    virgula, e o passo em "Intervalo (s)". */
+        ExameCsv x = exameCsvLer(QByteArray(
+            "Paciente;Teste\r\nModo;Espontaneo\r\nIntervalo (s);30\r\n\r\n"
+            "EVENTOS MARCADOS\r\nNumero;Tempo (s);Tempo (h:mm:ss);Nota\r\n1;60;0:01:00;\r\n\r\n"
+            "Tempo (s);REE (kcal/dia);RQ;VO2 (mL/min);VCO2 (mL/min);FiO2 (%);FeO2 (%);"
+            "FeCO2 (%);VT (mL);VE (L/min);FR (irpm);Estavel;Marcador;Nota;Motivo\r\n"
+            "0;2090;0,83;300;250;20,9;16,7;3,9;542;6,5;12;nao;;;\r\n"
+            "30;2955;0,93;410;380;20,9;16,4;4,2;643;9,0;14;nao;;;\r\n"
+            "60;1942;0,86;280;240;20,9;16,5;4,0;469;6,1;13;nao;sim;extubado, sem queixa;\r\n"),
+            "exportado.csv");
+        navCheck("usb: o CSV exportado pelo aparelho e reconhecido",
+                 x.ok && x.formato == QLatin1String("exportacao") && x.linhas.size() == 3);
+        navCheck("usb: o passo do exportado vem de Intervalo (s): 30 s", x.passoMs == 30000u);
+        navCheck("usb: virgula decimal lida (amostra 2: VE 9,0, FeO2 16,4) e fracoes nao recalculadas",
+                 x.ok && perto(x.linhas[1].VE, 9.0f, 0.001f) &&
+                 perto(x.linhas[1].FeO2, 16.4f, 0.001f) && !x.calculouFe);
+
+        /* 3. separador virgula com ponto decimal, e o passo pela MEDIANA */
+        ExameCsv v = exameCsvLer(QByteArray(
+            "t_s,FR_rpm,VE_Lmin,VO2_mLmin,VCO2_mLmin\n0,11,8.32,360,350\n5,10,7.98,370,330\n"
+            "10,10,7.98,370,330\n60,12,8.10,365,340\n"), "virg.csv");
+        navCheck("usb: separador virgula com ponto decimal", v.ok && perto(v.linhas[0].VE, 8.32f, 0.001f));
+        navCheck("usb: passo pela mediana de t_s (5 s; o salto de 50 s nao estica)", v.passoMs == 5000u);
+
+        /* 4. o que o Excel produz: BOM, CRLF, virgula decimal, colunas em outra ordem */
+        ExameCsv b = exameCsvLer(QByteArray(
+            "\xEF\xBB\xBF" "VCO2_mLmin;VO2_mLmin;VE_Lmin;FR_rpm\r\n350;360;8,32;11\r\n330;370;7,98;10\r\n"),
+            "bom.csv");
+        navCheck("usb: BOM do Excel, CRLF, virgula decimal e colunas fora de ordem",
+                 b.ok && perto(b.linhas[0].VO2, 360.0f, 0.01f) &&
+                 perto(b.linhas[0].VCO2, 350.0f, 0.01f) && perto(b.linhas[1].VE, 7.98f, 0.001f));
+
+        /* 5. arquivo ruim: recusado com o motivo e a linha DO ARQUIVO */
+        const QByteArray ruim("FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n11;8.32;360;350\n10;7.98;abc;330\n");
+        ExameCsv r1 = exameCsvLer(ruim, "ruim.csv");
+        navCheck("usb: valor invalido e recusado apontando a linha 3 e a coluna",
+                 !r1.ok && r1.erro.contains(QLatin1String("linha 3")) &&
+                 r1.erro.contains(QLatin1String("VO2_mLmin")) && r1.linhas.isEmpty());
+        ExameCsv r2 = exameCsvLer(QByteArray("FR_rpm;VE_Lmin;VO2_mLmin\n11;8.32;360\n10;7.98;370\n"), "x.csv");
+        navCheck("usb: coluna obrigatoria faltando e dita pelo nome",
+                 !r2.ok && r2.erro.contains(QLatin1String("VCO2_mLmin")));
+        ExameCsv r3 = exameCsvLer(QByteArray(
+            "FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin;FeO2_pct\n11;8.32;360;350;16.6\n10;7.98;370;330;16.4\n"), "x.csv");
+        navCheck("usb: FeO2 sem FeCO2 e recusado, em vez de misturar medido e calculado", !r3.ok);
+        ExameCsv r4 = exameCsvLer(QByteArray("nome;idade;peso\nJoao;30;97\nMaria;40;60\n"), "x.csv");
+        navCheck("usb: CSV de outra coisa e recusado", !r4.ok);
+        ExameCsv r5 = exameCsvLer(QByteArray("FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n11;8.32;360;350\n"), "x.csv");
+        navCheck("usb: uma amostra so e recusada", !r5.ok);
+        ExameCsv r6 = exameCsvLer(QByteArray(
+            "FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n11;0;360;350\n10;7.98;370;330\n"), "x.csv");
+        navCheck("usb: VE zero sem fracoes e recusado na linha 2 (Haldane dividiria por zero)",
+                 !r6.ok && r6.erro.contains(QLatin1String("linha 2")));
+
+        /* 6. trocar a fonte */
+        simSensorsSetMute(false);
+        simSensorsUseLoop();
+        sensorsTick(500);
+        navCheck("usb: antes de trocar, o embutido", simLoopEhEmbutido() && perto(d.VO2, 360.0f, 0.05f));
+        navCheck("usb: trocar recusa exame invalido e fica onde estava",
+                 !simLoopUsar(r1) && simLoopEhEmbutido());
+        navCheck("usb: trocar aceita o exportado",
+                 simLoopUsar(x) && !simLoopEhEmbutido() && simLoopNome() == QLatin1String("exportado.csv"));
+        sensorsTick(500);
+        navCheck("usb: o quadro seguinte ja e a amostra 1 do novo (VO2 300, FR 12, VE 6,5)",
+                 perto(d.VO2, 300.0f, 0.05f) && d.FR == 12 && perto(d.VE, 6.5f, 0.01f));
+        for(int i = 1; i < 60; i++) sensorsTick(500);
+        navCheck("usb: com passo de 30 s, o 60o quadro ainda e a amostra 1", perto(d.VO2, 300.0f, 0.05f));
+        sensorsTick(500);
+        navCheck("usb: o 61o quadro e a amostra 2 (VO2 410)", perto(d.VO2, 410.0f, 0.05f));
+        navCheck("usb: trocar de exame nao conta quadro perdido nem derruba o enlace",
+                 sensorsLostCount() == 0 && sensorsLinkUp());
+        simLoopUsarEmbutido();
+        sensorsTick(500);
+        navCheck("usb: voltar ao embutido recomeca da amostra 1 dele (VO2 360)",
+                 simLoopEhEmbutido() && perto(d.VO2, 360.0f, 0.05f));
+
+        /* 7. onde procurar: raiz e METABOLIX, so .csv, sem descer mais */
+        QTemporaryDir tmpLista;
+        {
+            QDir dl(tmpLista.path());
+            dl.mkpath(QStringLiteral("metabolix"));          /* caixa trocada de proposito */
+            dl.mkpath(QStringLiteral("outra/funda"));
+            escreve(tmpLista.path() + "/b.csv", "x");
+            escreve(tmpLista.path() + "/metabolix/a.CSV", "x");
+            escreve(tmpLista.path() + "/outra/funda/c.csv", "x");
+            escreve(tmpLista.path() + "/notas.txt", "x");
+        }
+        const QStringList lst = exameUsbListar(tmpLista.path());
+        navCheck("usb: lista os CSV da raiz e da pasta METABOLIX (qualquer caixa), e so eles",
+                 lst.size() == 2 && lst[0].endsWith(QLatin1String("/b.csv")) &&
+                 lst[1].endsWith(QLatin1String("/a.CSV")));
+
+        qputenv("HM_BL_USB", (tmpLista.path() + ";C:/nao/existe/mesmo").toLocal8Bit());
+        const QStringList rz = exameUsbRaizes();
+        qunsetenv("HM_BL_USB");
+        navCheck("usb: HM_BL_USB entra como pendrive, e pasta que nao existe fica de fora",
+                 rz.contains(QDir::cleanPath(tmpLista.path())) &&
+                 !rz.contains(QStringLiteral("C:/nao/existe/mesmo")));
+
+        /* 8. o seletor */
+        QTemporaryDir tmpSel;
+        escreve(tmpSel.path() + "/ruim.csv", ruim);
+        escreve(tmpSel.path() + "/valido.csv",
+                "FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin\n14;9.10;415;372\n13;8.80;402;360\n");
+
+        exameUsbSeletorAbrir(tmpSel.path());
+        lv_obj_update_layout(exameUsbSeletorFundo());
+        navCheck("usb seletor: abre com o embutido e os dois arquivos",
+                 exameUsbSeletorAberto() && exameUsbSeletorLinhas() == 3);
+
+        lv_obj_t * lRuim = exameUsbSeletorLinha(1);      /* ordem alfabetica */
+        lv_obj_t * lBom  = exameUsbSeletorLinha(2);
+        navCheck("usb seletor: arquivo ruim aparece, mas sem clique",
+                 lRuim && !lv_obj_has_flag(lRuim, LV_OBJ_FLAG_CLICKABLE));
+        navCheck("usb seletor: arquivo bom e clicavel", lBom && lv_obj_has_flag(lBom, LV_OBJ_FLAG_CLICKABLE));
+
+        /* Pelo caminho de verdade do toque (lv_indev_search_obj), e nao pelo
+         * modelo: a linha recebe o dedo, e fora do painel quem recebe e o
+         * FUNDO -- se fosse ninguem, o toque atravessaria para o botao da tela
+         * de baixo. */
+        if(lBom) {
+            lv_area_t a;
+            lv_obj_get_coords(lBom, &a);
+            lv_point_t pBom = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+            navCheck("usb seletor: o toque no meio da linha chega nela",
+                     lv_indev_search_obj(lv_layer_top(), &pBom) == lBom);
+        }
+        lv_point_t pFora = { 20, 240 };
+        navCheck("usb seletor: o toque fora do painel fica no fundo e nao atravessa",
+                 lv_indev_search_obj(lv_layer_top(), &pFora) == exameUsbSeletorFundo());
+
+        /* Com gravacao em curso NAO troca: dois pacientes no mesmo exame. */
+        examFlowEnterMonitoring();
+        const bool gravando = examFlowStartRecording();
+        if(lBom) lv_obj_send_event(lBom, LV_EVENT_CLICKED, NULL);
+        navCheck("usb seletor: com gravacao em curso nao troca, fica aberto e diz por que",
+                 gravando && exameUsbSeletorAberto() && simLoopEhEmbutido() &&
+                 exameUsbSeletorMensagem() &&
+                 !lv_obj_has_flag(exameUsbSeletorMensagem(), LV_OBJ_FLAG_HIDDEN));
+        examFlowAbort();
+
+        /* Sem gravacao troca -- e zera a historia da monitoracao.
+         *
+         * A linha e buscada DE NOVO: se o bloqueio acima falhasse, o seletor
+         * teria fechado e apagado a linha, e reusar o ponteiro derrubaria a
+         * bateria inteira em vez de reprovar um caso. */
+        lBom = exameUsbSeletorAberto() ? exameUsbSeletorLinha(2) : nullptr;
+        if(!lBom) { simLoopUsarEmbutido(); exameUsbSeletorAbrir(tmpSel.path()); lBom = exameUsbSeletorLinha(2); }
+        for(int i = 0; i < 10; i++) { sensorsTick(500); calorimeterTaskForTest(); }
+        const bool tinhaHistoria = calorimeterVarCount() > 0;
+        if(lBom) lv_obj_send_event(lBom, LV_EVENT_CLICKED, NULL);
+        lBom = lRuim = nullptr;                           /* o seletor fechou: apagados */
+        navCheck("usb seletor: sem gravacao, tocar troca o exame e fecha o seletor",
+                 !exameUsbSeletorAberto() && !simLoopEhEmbutido() &&
+                 simLoopNome() == QLatin1String("valido.csv"));
+        navCheck("usb seletor: e a janela de variabilidade recomeca do zero",
+                 tinhaHistoria && calorimeterVarCount() == 0);
+        sensorsTick(500);
+        navCheck("usb seletor: o exame escolhido e o que chega (VO2 415)", perto(d.VO2, 415.0f, 0.05f));
+
+        /* 9. sem pendrive, o seletor abre so com o embutido: o caminho de volta */
+        exameUsbSeletorAbrir(QString());
+        navCheck("usb seletor: sem pendrive abre so com o embutido",
+                 exameUsbSeletorAberto() && exameUsbSeletorLinhas() == 1);
+        if(exameUsbSeletorLinha(0)) lv_obj_send_event(exameUsbSeletorLinha(0), LV_EVENT_CLICKED, NULL);
+        navCheck("usb seletor: e tocar nele volta ao embutido", !exameUsbSeletorAberto() && simLoopEhEmbutido());
+
+        exameUsbLimpa();
+        simSensorsUseLoop();
     }
 
     /* --- camada de sensores (FW06) ---
@@ -6208,6 +6411,16 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     m_shotDir = QString::fromLocal8Bit(qgetenv("HM_BL_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);
 
+    /* Pendrive com exames (exames_usb.h). Fora da captura e da bateria, que
+     * precisam ser deterministicas: um pendrive esquecido na porta mudaria o
+     * que as duas veem, e a bateria passaria ou falharia conforme a mesa. */
+    if(m_shotDir.isEmpty() && !m_navTest) {
+        m_desdeInicio.start();
+        m_usbTimer.setInterval(2000);
+        connect(&m_usbTimer, &QTimer::timeout, this, &LvglSimulator::usbVerifica);
+        m_usbTimer.start();
+    }
+
     /* Agendamento dirigido pelo proprio LVGL.
      *
      * Um QTimer periodico nao funciona bem aqui. Com 16 ms (igual a
@@ -6400,6 +6613,38 @@ void LvglSimulator::showTourScreen(int idx)
 
     s_tour[idx].load();
     lv_obj_invalidate(lv_screen_active());
+}
+
+/* A cada 2 s. Barato: GetLogicalDrives e uma listagem de uma ou duas pastas. */
+void LvglSimulator::usbVerifica()
+{
+    /* So depois do splash: antes disso as telas ainda estao sendo montadas uma
+     * por tick, e escolher um exame zeraria curvas que nao existem. */
+    if(m_desdeInicio.elapsed() < 3000) return;
+
+    const QStringList raizes = exameUsbRaizes();
+
+    /* Esquece o que saiu: tirar e espetar de novo reabre o seletor. */
+    for(int i = m_usbVistos.size() - 1; i >= 0; i--)
+        if(!raizes.contains(m_usbVistos[i])) m_usbVistos.removeAt(i);
+
+    for(const QString & r : raizes) {
+        if(m_usbVistos.contains(r)) continue;
+        m_usbVistos << r;
+        if(exameUsbListar(r).isEmpty()) continue;   /* pendrive sem CSV: nada */
+        if(!exameUsbSeletorAberto()) exameUsbSeletorAbrir(r);
+        break;
+    }
+}
+
+void LvglSimulator::abrirSeletorUsb()
+{
+    for(const QString & r : exameUsbRaizes()) {
+        if(exameUsbListar(r).isEmpty()) continue;
+        exameUsbSeletorAbrir(r);
+        return;
+    }
+    exameUsbSeletorAbrir(QString());
 }
 
 void LvglSimulator::captureStep()

@@ -45,6 +45,7 @@ ficam "Continuar" e "Iniciar gravação".
 
 Com teclado:
   Ctrl+F ........... sai da tela cheia (e volta)
+  Ctrl+E ........... abre a lista de exames do pendrive
   Alt+F4 ........... fecha
 
 Funciona com mouse e com tela de toque. No toque, UM toque basta. Em tela
@@ -63,6 +64,57 @@ O programa não tem assinatura digital, então o Windows pode reclamar.
       Windows 11. Ele não aceita exceção por arquivo. Nesse caso vale mais
       pedir capturas de tela do que desligá-lo: desligar é IRREVERSÍVEL
       sem reinstalar o Windows.
+
+===========================================================================
+EXAMES DO PENDRIVE
+===========================================================================
+
+O simulador reproduz um exame gravado, em loop. Vem um embutido; outros
+podem vir num pendrive.
+
+1. Copie os arquivos .csv para a raiz do pendrive, ou para uma pasta
+   METABOLIX dentro dele.
+2. Espete o pendrive com o simulador aberto. Em poucos segundos abre a
+   lista "Exames no pendrive".
+3. Toque no exame. Ele começa da primeira amostra, e as curvas recomeçam
+   do zero.
+
+Arquivo que não serve aparece na lista apagado, com o motivo e a linha
+do arquivo onde está o problema. Nada é trocado.
+
+Durante uma GRAVAÇÃO a troca é recusada: finalize ou cancele o exame
+antes. Trocar no meio gravaria dois pacientes no mesmo exame.
+
+Tirar o pendrive não para a reprodução: o exame escolhido já está na
+memória. Para voltar ao exame embutido, espete de novo e toque em "Exame
+de demonstração", ou use Ctrl+E no teclado.
+
+--- O que o arquivo precisa ter -------------------------------------------
+
+Dois formatos servem:
+
+  a) Uma linha de cabeçalho e uma linha por amostra, com as colunas
+     (nesta grafia, em qualquer ordem):
+        FR_rpm  VE_Lmin  VO2_mLmin  VCO2_mLmin      obrigatórias
+        FiO2_pct  FiCO2_pct                         (ar ambiente se faltar)
+        FeO2_pct  FeCO2_pct                         (calculadas se faltar)
+        t_s                                         (10 s por amostra se faltar)
+     Outras colunas são ignoradas.
+
+  b) O CSV que o próprio simulador exporta em "Exames" > "Exportar CSV".
+     Serve para reproduzir de novo um exame gravado. Ele tem menos casas
+     decimais que o original, então a reprodução é aproximada.
+
+Separador ";" com vírgula decimal (o do Excel em português), ou "," com
+ponto decimal. RQ, REE e substratos que venham no arquivo são ignorados:
+quem calcula é a aplicação, como no aparelho.
+
+O pendrive tem de aparecer no Windows como unidade REMOVÍVEL. HD e SSD
+externos costumam aparecer como disco fixo, e não são procurados.
+
+Se o Windows abrir uma janela ou notificação ao espetar o pendrive, ela
+fica por cima da tela cheia: desligue a Reprodução Automática nas
+configurações do Windows do painel.
 
 ===========================================================================
 NAVEGAÇÃO

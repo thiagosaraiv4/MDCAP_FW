@@ -132,6 +132,19 @@ uint32_t calorimeterTrendStart(calTrendId_t id);
 
 /** kcal acumulados no exame corrente. Zera quando uma gravacao comeca. */
 void  calorimeterResetEnergy(void);
+
+/**
+ * Esquece a historia inteira da monitoracao: curvas, janela de variabilidade e
+ * energia acumulada.
+ *
+ * Existe para o SIMULADOR, que pode trocar o exame que reproduz no meio da
+ * sessao. Sem isto os primeiros dez minutos mostrariam dois pacientes emendados
+ * na mesma curva, e o "estavel" julgaria uma janela metade de cada um.
+ *
+ * NAO chamar no firmware: no aparelho o paciente nao muda por baixo da tela, e
+ * apagar a historia de um exame em curso seria perder medida.
+ */
+void  calorimeterRestartHistory(void);
 float calorimeterEnergyKcal(void);
 
 /** Quantos pontos da serie de energia ja existem (o resto e POINT_NONE). */

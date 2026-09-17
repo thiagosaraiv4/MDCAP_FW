@@ -1825,6 +1825,19 @@ void calorimeterResetEnergy(void)
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendEnergy[i] = LV_CHART_POINT_NONE;
 }
 
+void calorimeterRestartHistory(void)
+{
+    /* varCount a zero basta para a janela: coefVariation() so le as varCount
+     * primeiras posicoes, e varIdx volta ao inicio junto. */
+    varIdx     = 0;
+    varCount   = 0;
+    lastCvVO2  = 0.0f;
+    lastCvVCO2 = 0.0f;
+    trendSinceMs = 0;
+    calorimeterResetTrends();
+    calorimeterResetEnergy();
+}
+
 float    calorimeterEnergyKcal(void)  { return energyKcal; }
 uint32_t calorimeterEnergyCount(void) { return energyCount; }
 

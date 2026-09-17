@@ -1,10 +1,85 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **o simulador passou a reproduzir um exame real em loop** (dados do pai do Thiago), no lugar do gerador senoidal. Os dados reais expuseram três coisas que a senoide escondia: nenhum trecho do exame é estável pela regra do aparelho, os substratos são calculados por outro método que o da planilha, e o eixo do gráfico corta 10 das 106 amostras de VO2. Antes, em 16/09: A-04 e A-03 fechados.
+> Última atualização: **17/09/2026** — **exames do pendrive no simulador**: espetar um pendrive com CSVs abre uma lista, e um toque escolhe qual exame o simulador reproduz. Só no simulador; provado por toque real do Windows, mas **não com um pendrive de verdade**. Antes, no mesmo dia: o exame real em loop (dados do pai do Thiago) e os três achados que ele expôs.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 💾 EXAMES DO PENDRIVE NO SIMULADOR DA ADVANTECH (17/09/2026)
+
+> O Thiago: *"no simulador da advantec espetar um pen-drive com exames em csv e
+> poder selecionar para simular"*.
+
+**Como fica.** Com o simulador aberto, espetar um pendrive (ou abrir o simulador
+com ele espetado) abre, em até ~5 s, a lista **"Exames no pendrive"** por cima de
+qualquer tela: o exame embutido, e cada `.csv` da raiz e da pasta `METABOLIX`. Um
+toque escolhe; o exame começa da primeira amostra e as curvas recomeçam do zero.
+Arquivo que não serve aparece apagado, com o motivo e a linha ("linha 3:
+VO2_mLmin inválido"). No PC, `Ctrl+E` abre a lista — e abre mesmo sem pendrive,
+só com o embutido: é o caminho de volta a ele, já que tirar o pendrive não para a
+reprodução.
+
+**Com gravação em curso a troca é recusada**, com a mensagem na lista. Trocar no
+meio gravaria dois pacientes no mesmo exame.
+
+### Os formatos aceitos
+
+1. **O do loop** (o que o pai mandou): cabeçalho com nomes. Obrigatórias `FR_rpm`,
+   `VE_Lmin`, `VO2_mLmin`, `VCO2_mLmin`. `FiO2_pct`/`FiCO2_pct` viram ar ambiente
+   se faltarem; `FeO2_pct`/`FeCO2_pct` saem **por Haldane**, com as mesmas fórmulas
+   da planilha, se faltarem as duas (uma só é recusada). `t_s` dá o passo pela
+   **mediana** (sem ela, 10 s).
+2. **O CSV que o próprio aparelho exporta** — reconhecido pela tabela "Tempo (s);…",
+   passo em "Intervalo (s)". Sai com menos casas decimais que o original, então
+   a reprodução de um exame exportado é aproximada.
+
+Separador `;` com vírgula decimal, ou `,` com ponto. BOM do Excel e CRLF aceitos.
+RQ, REE e substratos do arquivo são ignorados, como no loop.
+
+### Como está feito
+
+- **Só no simulador**: `Simulador/exames_usb.{h,cpp}` (leitura, lista, seletor) e
+  `Simulador/usb_win.cpp` (unidades removíveis do Windows; arquivo próprio porque
+  `<windows.h>` define macros que colidem com o LVGL). O firmware ganhou **uma**
+  função, `calorimeterRestartHistory()`, documentada como "não chamar no firmware".
+- **O exame embutido passa pelo mesmo leitor.** Dois leitores para o mesmo formato
+  divergiriam no primeiro ajuste. Só o embutido derruba o simulador se estiver
+  errado; arquivo de pendrive nunca derruba.
+- **Detecção**: a cada 2 s, unidades `DRIVE_REMOVABLE` com mídia, mais as pastas de
+  `HM_BL_USB` (que servem para usar no PC e para testar sem pendrive). Leitor de
+  cartão vazio não abre a caixa "não há disco" por cima da tela cheia
+  (`SetThreadErrorMode`). Desligada na captura e na bateria, que precisam ser
+  determinísticas.
+- Trocar de exame **não** reinicia o sequencial do sensor: `sensors.c` não vê quadro
+  perdido nem enlace caindo.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **819 ok / 0 falhas** (eram 783; +36). Os 12 do loop continuam verdes depois de o embutido passar pelo leitor novo |
+| leitura | os dois formatos, Haldane batendo com a planilha (16,63 e 4,25), vírgula e ponto, BOM+CRLF+colunas fora de ordem, seis arquivos ruins recusados com a linha certa |
+| troca | amostra 1 no quadro seguinte; passo de 30 s respeitado (60 quadros); volta ao embutido |
+| seletor, pelo caminho real do toque (`lv_indev_search_obj`) | a linha recebe o dedo; fora do painel, o **fundo** recebe — o toque não atravessa para a tela de baixo |
+| **5 contra-provas**, uma por vez | tirar o zeramento da história, tirar o bloqueio da gravação, fundo sem clique, Haldane sem FiCO2, média no lugar da mediana: **cada uma derrubou exatamente o seu caso, e só ele** |
+| **toque real do Windows** (`toque-real-windows.py --usb`) | **6 de 6**: a lista abre sozinha; toque no CSV ruim não troca nem fecha; **um** toque no bom troca e fecha. Posições das linhas lidas do log do app |
+
+> ⚠️ **Não testado com um pendrive de verdade.** A pasta de mentira entra por
+> `HM_BL_USB`; a detecção da unidade removível (`usb_win.cpp`) compilou e roda a
+> cada 2 s nesta máquina sem pendrive, mas nunca viu um. Também não foi visto o que
+> a Reprodução Automática do Windows faz por cima da tela cheia — o LEIA-ME do
+> pacote manda desligá-la. E nada disto rodou no painel da Advantech.
+
+### O que ficou para decidir
+
+- **Pacote.** O pacote 1.0.9 levaria junto a **tela inicial 1b**, que foi feita
+  "para ver como ficaria" e não foi aprovada. Não gerei: é preciso decidir se vai
+  com ela ou se ela sai do pacote.
+- O aviso "Simulando: …" aparece por 3,5 s sobre o rodapé da tela inicial,
+  cobrindo a idade da calibração. Não recebe toque.
 
 ---
 

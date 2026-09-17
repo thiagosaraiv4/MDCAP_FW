@@ -444,6 +444,14 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
         return;
     }
 
+    /* Ctrl+E: exames do pendrive. No painel o seletor abre sozinho ao espetar;
+     * a tecla e para o PC, e para voltar ao exame embutido sem pendrive. */
+    if(event->key() == Qt::Key_E &&
+       (event->modifiers() & Qt::ControlModifier)) {
+        lvgl->abrirSeletorUsb();
+        return;
+    }
+
     if(event->key() == Qt::Key_PageDown || event->key() == Qt::Key_PageUp)
     {
         int n = LvglSimulator::tourCount();

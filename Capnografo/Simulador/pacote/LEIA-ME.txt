@@ -10,9 +10,10 @@ O QUE É ISTO
 código que vão para o equipamento. Serve para ver e criticar o desenho e o
 fluxo das telas.
 
-NÃO é o aparelho. Não há sensores: os números são gerados por software para
-que as telas tenham o que mostrar. Nenhum valor aqui tem significado
-clínico.
+NÃO é o aparelho. Não há sensores: os números vêm de um exame real gravado,
+reproduzido em loop — 106 amostras de 10 s, 17 min 40 s, e recomeça. Não são
+de nenhum paciente presente nem deste momento. Nenhum valor aqui tem
+significado clínico.
 
 ===========================================================================
 COMO RODAR
@@ -109,6 +110,11 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         Toque num campo: o teclado sobe.
                         Preencha nome, nascimento (dd/mm/aaaa), peso,
                         altura e sexo. Escolha o modo.
+
+                        O exame gravado é de respiração ESPONTÂNEA em ar
+                        ambiente: escolha "Espontâneo". Para o predito
+                        fazer sentido com ele: masculino, 30 anos, 97 kg,
+                        183 cm.
                         Continuar.
 
                         Deixando campos em branco, o aparelho avisa o que
@@ -159,9 +165,16 @@ LIMITAÇÕES CONHECIDAS
   3,7 e 4,1, abaixo dos 4,5 que a norma pede para texto. Dá para ler, mas é
   o ponto fraco do tema, e está na fila para corrigir. O resto do claro está
   medido e dentro da norma.
-- Sem sensores: os valores são simulados.
-- Estado estacionário só aparece após 5 minutos de exame, que é o critério
-  da calorimetria indireta. Em exame curto ele fica em "não" — está certo.
+- Sem sensores: os valores são um exame real reproduzido em loop.
+- ESTADO ESTACIONÁRIO: com este exame ele fica em "não" do começo ao fim, e
+  os dois arcos de variabilidade ficam âmbar. Está certo pela regra do
+  aparelho: 5 minutos com variação (CV) de VO2 e VCO2 até 10%, medida a cada
+  meio segundo. Nenhum trecho de 5 minutos deste exame passa — o melhor fica
+  em 12%. É um achado sobre a regra, e não defeito da tela: está registrado
+  para a equipe clínica decidir.
+- Picos acima de 400 mL/min no gráfico de VO2/VCO2, e acima de 3.000 kcal/dia
+  no de energia, encostam na borda do gráfico. O número exato continua certo
+  na célula ao lado.
 - Os limiares de alarme sugeridos NÃO são valores clínicos validados.
   Aguardam definição da equipe clínica.
 - O inglês e o espanhol NÃO foram revisados por falante nativo nem por

@@ -109,6 +109,11 @@ SOURCES += \
     ../HM_BL/Application/App/alarmStore.c \
     ../HM_BL/Application/Commons/perf_measure.c
 
+# Os dados de sensor que o simulador reproduz em loop: um exame real, 106
+# amostras de 10 s. Recurso do Qt, e nao arquivo ao lado do .exe -- ver o
+# comentario em dados.qrc e em sim_stubs.cpp.
+RESOURCES += dados.qrc
+
 # powerManager.cpp fica de fora de proposito: fala com os CIs BQ24295/BQ27441
 # por I2C. sim_stubs.cpp fornece initPowerManager() e BatteryStats() no lugar.
 #

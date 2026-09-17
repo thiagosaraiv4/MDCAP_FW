@@ -75,18 +75,43 @@ extern void alarmStoreInstallSimBackend();
 extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 
+extern void simSensorsSetMute(bool on);
+extern void simSensorsUseLoop(void);
+
+/**
+ * Avanca o exame real pelo caminho de verdade, sem esperar o relogio.
+ *
+ * Cada volta e um quadro do sensor (500 ms) e uma rodada da tarefa da tela,
+ * que e quem empurra um ponto no grafico a cada 10 s e acumula a janela de
+ * variabilidade. Dez minutos = 1200 voltas = o grafico cheio (60 pontos).
+ *
+ * Ate 17/09/2026 as capturas usavam calorimeterSeedTrend(): uma rampa suave
+ * calculada a partir do valor do instante. Com o gerador senoidal dava no
+ * mesmo; com um exame real nao, porque a rampa escondia justamente o que o
+ * exame tem -- VO2 indo de 170 a 486 em minutos, e CV acima de 10%.
+ */
+static void avancaExameReal(uint32_t minutos)
+{
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    for(uint32_t i = 0; i < minutos * 120u; i++) {
+        sensorsTick(500);
+        calorimeterTaskForTest();
+    }
+}
+
 static void loadCalVentilator(void)
 {
     calorimeterSetMode(MODE_VENTILATOR);
     examFlowEnterMonitoring();
-    calorimeterSeedTrend();
+    avancaExameReal(10);
 }
 
 static void loadCalSpontaneous(void)
 {
     calorimeterSetMode(MODE_SPONTANEOUS);
     examFlowEnterMonitoring();
-    calorimeterSeedTrend();
+    avancaExameReal(10);
 }
 
 /* A ordem aqui E o mapa das teclas: indice 0 = F1, indice 1 = F2, e assim por
@@ -226,6 +251,8 @@ static void loadCalChartsEnergyDemo(void)
 }
 
 extern void simSensorsSetMute(bool on);
+extern void simSensorsUseLoop(void);
+extern uint32_t simLoopRowCount(void);
 
 /**
  * Cala o enlace e envelhece a camada de sensores de uma vez.
@@ -2498,6 +2525,60 @@ static void runNavTest()
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
     alarmsTick(100);
     navCheck("condicao resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* --- os dados do simulador: o exame real em loop ---
+     *
+     * Os valores abaixo estao escritos A MAO, copiados do CSV, e nao lidos
+     * dele: um caso que le o mesmo arquivo que confere nao confere nada.
+     *
+     * O que se prova: (1) o arquivo inteiro entrou; (2) cada linha chega ao
+     * hmbl.sensorData pela camada de sensores de verdade; (3) uma linha dura
+     * 20 quadros de 500 ms, ou seja 10 s -- nem 19, nem 21; (4) depois da
+     * ultima vem a primeira, sem linha perdida nem repetida; e (5) o REE e o
+     * RQ que a APLICACAO calcula a partir das entradas batem com os que a
+     * planilha de origem calculou. Os substratos NAO batem, e de proposito nao
+     * ha caso afirmando que batem -- ver o ESTADO de 17/09/2026. */
+    {
+        auto perto = [](float a, float b, float tol) { return fabsf(a - b) <= tol; };
+        simSensorsSetMute(false);
+        simSensorsUseLoop();
+
+        navCheck("loop: o arquivo tem as 106 linhas do exame", simLoopRowCount() == 106);
+
+        sensorsTick(500);                                   /* quadro 1 = linha 1 */
+        const auto & d = hmbl.sensorData;
+        navCheck("loop: linha 1 chega inteira (VO2 360, VCO2 350, FR 11, VE 8,32)",
+                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f) &&
+                 d.FR == 11 && perto(d.VE, 8.32f, 0.005f));
+        navCheck("loop: e as fracoes de gas (FiO2 20,93, FeO2 16,63, FeCO2 4,25)",
+                 perto(d.FiO2, 20.93f, 0.005f) && perto(d.FeO2, 16.63f, 0.005f) &&
+                 perto(d.FeCO2, 4.25f, 0.005f));
+        navCheck("loop: VT sai como VE/FR (8,32 L/min / 11 = 756 mL)", d.VT == 756);
+        navCheck("loop: o REE da aplicacao bate com o da planilha (2600 kcal/d)",
+                 perto(d.REE, 2600.0f, 1.0f));
+        navCheck("loop: o RQ da aplicacao bate com o da planilha (0,972)",
+                 perto(d.RQ, 0.972f, 0.001f));
+        navCheck("loop: o enlace esta de pe", sensorsLinkUp());
+
+        for(int i = 1; i < 20; i++) sensorsTick(500);      /* quadro 20 */
+        navCheck("loop: no 20o quadro (10 s) ainda e a linha 1",
+                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f));
+
+        sensorsTick(500);                                   /* quadro 21 = linha 2 */
+        navCheck("loop: no 21o quadro chega a linha 2 (VO2 370, VCO2 330)",
+                 perto(d.VO2, 370.0f, 0.05f) && perto(d.VCO2, 330.0f, 0.05f));
+
+        for(int i = 21; i < 106 * 20; i++) sensorsTick(500);   /* quadro 2120 */
+        navCheck("loop: o quadro 2120 e a ultima linha (VO2 366,7, VCO2 350)",
+                 perto(d.VO2, 366.7f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f));
+
+        sensorsTick(500);                                   /* quadro 2121 */
+        navCheck("loop: depois da ultima vem a primeira, sem buraco",
+                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f) &&
+                 d.FR == 11);
+        navCheck("loop: 2121 quadros sem nenhum perdido",
+                 sensorsLostCount() == 0 && sensorsLinkUp());
+    }
 
     /* --- camada de sensores (FW06) ---
      *

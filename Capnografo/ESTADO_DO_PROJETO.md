@@ -1,10 +1,114 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **16/09/2026** — **A-04 e A-03 fechados**: nenhum papel de fundo é mais usado como tinta sobre cor sólida, em **15** sítios (a auditoria contava 8). Pior par tinta/preenchimento, medido como o painel mostra: de **3,72** para **4,94**. E a bateria passou a medir contraste pelo PAINEL, não pela tabela. Antes, em 15/09: a tela inicial no desenho 1b.
+> Última atualização: **17/09/2026** — **o simulador passou a reproduzir um exame real em loop** (dados do pai do Thiago), no lugar do gerador senoidal. Os dados reais expuseram três coisas que a senoide escondia: nenhum trecho do exame é estável pela regra do aparelho, os substratos são calculados por outro método que o da planilha, e o eixo do gráfico corta 10 das 106 amostras de VO2. Antes, em 16/09: A-04 e A-03 fechados.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 📈 O SIMULADOR REPRODUZ UM EXAME REAL EM LOOP (17/09/2026)
+
+> O pai do Thiago mandou uma planilha e um CSV: *"agora preciso te mandar um
+> arquivo com dados mais reais que aqueles, pra ter umas curvas mais corretas de
+> alguns minutos e dai tu fica lendo em loop"*.
+
+**O que é o arquivo.** Um exame real do HandyMET, em respiração espontânea e ar
+ambiente: **106 amostras de 10 s**, 17 min 40 s. Paciente masculino, 30 anos,
+97 kg, 183 cm. As entradas são FR, VE, VO2 e VCO2; o resto sai por fórmula
+(Haldane para VI e frações expiradas, Weir abreviada, Frayn sem proteína). As
+seis últimas amostras foram ajustadas na origem para a volta ao início não dar
+degrau.
+
+> 🔒 O repositório é privado, e ainda assim só entrou o CSV, que tem apenas
+> números: `Simulador/dados/simulador_loop.csv`, idêntico ao enviado (SHA-1
+> `d745ccdb`). A planilha, que traz o nome do arquivo de origem e a data do
+> exame, ficou **fora** do repositório.
+
+### Os dados foram conferidos antes de entrar
+
+| o que | resultado |
+|---|---|
+| CSV x planilha, célula a célula | 11 divergências em 1.696 células, **todas** nas linhas da rampa (102 a 106): o CSV foi calculado com VO2 sem arredondar (443,333…), a planilha guarda 443,3. Arredondamento |
+| fórmulas da planilha, recalculadas | fecham em **zero** |
+| Haldane de volta (VI·FiO2 − VE·FeO2 = VO2) | fecha em 3·10⁻¹³ |
+| REE que a **aplicação** calcula das mesmas entradas (`sensors.c`) | igual ao da planilha, **0,00 kcal/d** de diferença |
+
+### Como entrou
+
+- **Recurso do Qt** (`Simulador/dados.qrc`), compilado dentro do executável, e não
+  arquivo ao lado do `.exe`: o pacote é copiado de máquina em máquina, e um CSV
+  esquecido deixaria o simulador sem dados sem ninguém perceber.
+- O backend em `sim_stubs.cpp` lê as colunas **pelo nome** (a planilha tem outra
+  ordem que o CSV) e confere cada campo; qualquer coisa fora do lugar para o
+  simulador com mensagem, em vez de seguir com zeros.
+- **Só entra o que o MAG4 entrega no quadro**: FR, VE, VO2, VCO2, FiO2, FeO2,
+  FeCO2. RQ, REE e substratos o CSV também traz prontos, e **não** entram: no
+  aparelho quem os calcula é a aplicação, e copiá-los esconderia justamente a
+  diferença de método dos substratos (abaixo).
+- VT não existe no arquivo: sai como VE/FR, que é o volume corrente **médio**.
+- O tempo é o das chamadas, não o do relógio: cada quadro vale 500 ms, 20 quadros
+  = 1 linha = 10 s.
+- As capturas das telas 2 e 3 deixaram de usar `calorimeterSeedTrend()` — uma
+  rampa suave calculada do valor do instante — e passaram a **avançar 10 minutos
+  do exame pelo caminho de verdade** (sensor + tarefa da tela). A função da rampa
+  ficou sem chamador e foi removida.
+- A gravação de demonstração (`HM_BL_EXAM_CSV`) marcava "estável" a partir da 19ª
+  amostra, escrito à mão. Passou a usar a regra do aparelho.
+
+### ⚠️ Três achados que a senoide escondia
+
+**1. Pela regra do aparelho, este exame NUNCA fica estável.** A regra
+(`calorimeter.c`): 5 minutos com CV de VO2 **e** VCO2 até 10%, sobre leituras a
+cada 500 ms. Das 106 janelas de 5 minutos deste exame, **nenhuma** passa; a melhor
+tem CV de 11,9% e 12,1%. Se o CV fosse calculado sobre **médias de 1 minuto** — uma
+convenção que também existe — passariam **72 de 106**. Qual convenção vale é
+decisão clínica, e não foi mexida. Na tela: "estável: não" o exame inteiro e os
+dois arcos em âmbar.
+
+**2. Os substratos são calculados por outro método que o da planilha.** A
+planilha usa Frayn (gramas) e converte em energia com 4,18 e 9,46 kcal/g. A
+aplicação (`updateSubstrates`, `calorimeter.c`) interpola o RQ em linha reta entre
+0,707 e 1,000. Com as mesmas entradas, a aplicação dá **em média 3,9 pontos a
+menos** de carboidrato; em 88 das 106 amostras a diferença é de 3 pontos ou mais,
+e chega a 5,4 (RQ 0,829: aplicação 41%, planilha 46,4%). Nenhum caso da bateria
+afirma que batem. É decisão de método para a equipe clínica.
+
+**3. O eixo do gráfico corta o exame.** O gráfico de VO2/VCO2 vai de 100 a 400
+**de propósito**, com um comentário dizendo que em UTI o VO2 fica entre ~150 e
+~350 mL/min. Este paciente (97 kg, espontâneo) passa disso: **10 de 106** amostras
+de VO2 acima de 400 (até 486,7), **4** de VCO2 (até 450), e **7** de REE acima do
+teto de 3.000 kcal/d (até 3.479). Os picos encostam na borda. O número exato
+continua certo na célula. A premissa do comentário é que não vale para todo
+paciente — decisão de desenho, não foi mexida.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **783 ok / 0 falhas** (eram 771; +12 casos do loop, e nenhum caso antigo dependia do gerador) |
+| valores dos casos | escritos **à mão** a partir do CSV, não lidos dele |
+| contra-prova: 19 quadros por linha em vez de 20 | reprova **exatamente** os 3 casos previstos antes de rodar; o "21º quadro chega à linha 2" continua passando, como devia |
+| contra-prova: travar na última linha em vez de recomeçar | reprova **só** o caso da volta |
+| gravação de demonstração exportada | **180 de 180** amostras iguais ao arquivo (amostra i = linha i mod 106); 0 marcadas estáveis; marcador em 600 s |
+| capturas | 35 telas; telas 2 e 3 com 10 min reais; gráficos ampliados de gases e FiO2 cheios |
+
+> 🔍 **Na conferência das 180 amostras, sete pareceram divergir, e o erro era meu.**
+> Todas caem exatamente no meio: VT de 612,5 mL, VE de 7,35 L/min. O C arredonda
+> 612,5 para 613 (para longe do zero); o `round()` do Python arredonda para o par
+> (612). A exportação estava certa.
+
+### O que NÃO foi mexido
+
+- **O demo do firmware** (`HM_BL/Core/Src/demo_backends.c`) continua com o gerador
+  dele: está na lista do que não se sobrescreve. Se o Ricardo precisar dos dados
+  reais na placa, é outra conversa.
+- **O paciente de demonstração** continua "Demo Ventilador", 80 kg, 170 cm, e o
+  modo padrão continua Ventilador. O LEIA-ME do pacote agora orienta a escolher
+  "Espontâneo" e preencher o paciente do exame.
+- **Nenhum pacote novo foi gerado.** O LEIA-ME do pacote já descreve os dados
+  reais; a seção "o que mudou" entra quando sair a próxima versão.
 
 ---
 

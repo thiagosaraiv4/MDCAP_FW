@@ -159,16 +159,6 @@ bool calorimeterIsSteady(void);
  */
 bool calorimeterSignalOk(void);
 
-/**
- * @brief Preenche a tendencia com o valor corrente em todos os pontos.
- *
- * Existe para o simulador: uma captura feita segundos apos abrir a tela pega o
- * grafico quase vazio e nao permite julgar a diagramacao. NAO chamar no
- * firmware — no equipamento a curva tem de crescer com a medicao real, e
- * historico inventado numa tela clinica seria mentira.
- */
-void calorimeterSeedTrend(void);
-
 #ifdef __cplusplus
 }
 #endif

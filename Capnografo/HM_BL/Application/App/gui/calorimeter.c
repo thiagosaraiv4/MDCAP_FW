@@ -1809,24 +1809,6 @@ bool calorimeterIsSteady(void)
            lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;
 }
 
-void calorimeterSeedTrend(void)
-{
-    for(uint32_t i = 0; i < TREND_POINTS; i++) {
-        float t = (float)i / (float)TREND_POINTS;
-        float ramp = 0.55f + 0.45f * t;   /* sobe ate o patamar, como um teste real */
-        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)(hmbl.sensorData.VO2 * ramp));
-        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)(hmbl.sensorData.VCO2 * ramp));
-        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f * (0.85f + 0.15f * t)));
-        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(hmbl.sensorData.REE * ramp));
-
-        /* FiO2 junto: sem isto a tela ampliada de FiO2 abriria em branco na
-         * captura, porque a 10 s por ponto uma corrida inteira de captura mal
-         * empilha dois. */
-        for(uint32_t j = 1; j < TREND_POINTS; j++) trendFiO2[j - 1] = trendFiO2[j];
-        trendFiO2[TREND_POINTS - 1] = (int32_t)(hmbl.sensorData.FiO2 + 0.5f);
-    }
-}
-
 uint32_t calorimeterTrendPoints(void)
 {
     return TREND_POINTS;

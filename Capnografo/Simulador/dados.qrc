@@ -1,0 +1,14 @@
+<!DOCTYPE RCC>
+<!--
+  Dados embutidos no executavel do simulador.
+
+  Recurso do Qt, e nao arquivo solto ao lado do .exe: o pacote de apresentacao
+  e copiado de maquina em maquina, e um CSV que ficasse para tras deixaria o
+  simulador sem dados sem que ninguem percebesse. Compilado para dentro, ou o
+  binario tem os dados, ou nao compila.
+-->
+<RCC version="1.0">
+    <qresource prefix="/">
+        <file>dados/simulador_loop.csv</file>
+    </qresource>
+</RCC>

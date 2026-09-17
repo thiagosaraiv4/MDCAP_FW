@@ -19,7 +19,7 @@
 #include <gui/calorimeter.h>
 #include <gui/mdiTheme.h>
 
-extern QStringList usbUnidadesRemoviveis();   /* usb_win.cpp */
+extern QStringList usbUnidadesExternas();     /* usb_win.cpp */
 
 /* ===========================================================================
  * Leitura
@@ -276,7 +276,7 @@ ExameCsv exameCsvAbrir(const QString & caminho)
 
 QStringList exameUsbRaizes()
 {
-    QStringList r = usbUnidadesRemoviveis();
+    QStringList r = usbUnidadesExternas();
     const QString extra = QString::fromLocal8Bit(qgetenv("HM_BL_USB"));
     for(const QString & p : extra.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
         const QString d = QDir::cleanPath(p.trimmed());

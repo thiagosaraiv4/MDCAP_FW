@@ -67,9 +67,11 @@ ExameCsv exameCsvLer(const QByteArray & bytes, const QString & nome);
 /** Idem, a partir de um caminho, respeitando EXAME_CSV_BYTES_MAX. */
 ExameCsv exameCsvAbrir(const QString & caminho);
 
-/** Onde procurar: as unidades REMOVIVEIS do Windows, mais as pastas de
- *  HM_BL_USB (separadas por ";"), que servem para usar o recurso no PC e para
- *  a bateria testar sem pendrive. So entram as que existem agora. */
+/** Onde procurar: toda unidade do Windows que seja REMOVIVEL ou esteja num
+ *  disco no barramento USB (pendrive, HD e SSD externos, cartao SD), menos a
+ *  do proprio Windows; mais as pastas de HM_BL_USB (separadas por ";"), que
+ *  servem para usar o recurso no PC e para a bateria testar sem pendrive. So
+ *  entram as que existem agora. */
 QStringList exameUsbRaizes();
 
 /** Os *.csv da raiz e da pasta METABOLIX dela, sem descer mais. Caminhos

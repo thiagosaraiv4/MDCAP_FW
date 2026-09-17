@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.8 — 14/09/2026
+Versão 1.0.9 — 17/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -109,8 +109,9 @@ Separador ";" com vírgula decimal (o do Excel em português), ou "," com
 ponto decimal. RQ, REE e substratos que venham no arquivo são ignorados:
 quem calcula é a aplicação, como no aparelho.
 
-O pendrive tem de aparecer no Windows como unidade REMOVÍVEL. HD e SSD
-externos costumam aparecer como disco fixo, e não são procurados.
+Serve qualquer porta USB, e qualquer armazenamento USB: pendrive, HD ou
+SSD externo, cartão SD. Os discos internos do computador não são
+procurados, nem o disco do Windows.
 
 Se o Windows abrir uma janela ou notificação ao espetar o pendrive, ela
 fica por cima da tela cheia: desligue a Reprodução Automática nas
@@ -212,11 +213,6 @@ O QUE OLHAR COM ATENÇÃO
 LIMITAÇÕES CONHECIDAS
 ===========================================================================
 
-- TEMA CLARO: no claro, os rótulos escritos SOBRE botão colorido (Iniciar
-  gravação, Iniciar teste, Anotar, Apagar exame) ficam com contraste entre
-  3,7 e 4,1, abaixo dos 4,5 que a norma pede para texto. Dá para ler, mas é
-  o ponto fraco do tema, e está na fila para corrigir. O resto do claro está
-  medido e dentro da norma.
 - Sem sensores: os valores são um exame real reproduzido em loop.
 - ESTADO ESTACIONÁRIO: com este exame ele fica em "não" do começo ao fim, e
   os dois arcos de variabilidade ficam âmbar. Está certo pela regra do
@@ -235,6 +231,23 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.9
+===========================================================================
+
+- TELA INICIAL NOVA. Os três destinos (Novo exame, Exames, Ajustes) ficam
+  numa coluna à esquerda, e o estado do aparelho num painel à direita, com
+  as leituras de oxigênio, gás carbônico, fluxo e bateria, e a idade da
+  calibração.
+- DADOS DE UM EXAME REAL. Os números deixaram de ser gerados: é um exame
+  gravado, em respiração espontânea, repetido em loop. Ver LIMITAÇÕES
+  sobre o estado estacionário.
+- EXAMES DO PENDRIVE. Espetar um pendrive com arquivos .csv abre a lista
+  para escolher qual exame o simulador reproduz. Ver a seção própria.
+- TEMA CLARO: os textos sobre botão colorido (Iniciar gravação, Iniciar
+  teste, Anotar, Apagar exame e os botões de escolha de modo) passaram a
+  ter contraste dentro da norma. O "Apagar exame" também no tema escuro.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.8

@@ -49,7 +49,13 @@ RQ, REE e substratos do arquivo são ignorados, como no loop.
   divergiriam no primeiro ajuste. Só o embutido derruba o simulador se estiver
   errado; arquivo de pendrive nunca derruba.
 - **Detecção**: a cada 2 s, unidades `DRIVE_REMOVABLE` com mídia, mais as pastas de
-  `HM_BL_USB` (que servem para usar no PC e para testar sem pendrive). Leitor de
+  `HM_BL_USB` (que servem para usar no PC e para testar sem pendrive).
+  **Ampliada no mesmo dia**, a pedido ("em qualquer usb ele já acharia sozinho"):
+  entra também disco FIXO que esteja no **barramento USB** — HD/SSD externo e
+  pendrive que se declara fixo —, perguntado ao disco por
+  `IOCTL_STORAGE_QUERY_PROPERTY`; nunca a unidade do Windows. Nesta máquina a
+  consulta responde **11 (SATA)** para C: e D:, igual ao `Get-Disk`, e as duas
+  ficam de fora. O log registra, quando muda, por que cada unidade entrou ou não. Leitor de
   cartão vazio não abre a caixa "não há disco" por cima da tela cheia
   (`SetThreadErrorMode`). Desligada na captura e na bateria, que precisam ser
   determinísticas.

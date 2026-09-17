@@ -29,8 +29,14 @@ extern "C" {
  * cartao COM a cor de acento e precisou de uma tinta que se lesse sobre ela.
  * Nao da para reusar papel existente: no ardosia o acento e claro e pede tinta
  * escura; no claro ele e escuro e pede tinta clara. O BG_APP, que parecia
- * servir nos dois por ser sempre o oposto do acento, foi MEDIDO e da 3,90 no
- * tema claro — abaixo dos 4,5 de texto corrido. Dai o decimo terceiro papel.
+ * servir nos dois por ser sempre o oposto do acento, foi MEDIDO e da 3,98 no
+ * tema claro — abaixo dos 4,5 de texto corrido.
+ *
+ * Os TRES ultimos (ON_ACCENT, ON_OK, ON_ALARM) sao "tinta sobre
+ * PREENCHIMENTO", e nao sobre fundo. Sao o que o A-04 pediu, e fecharam os 10
+ * sitios em que COL_BG_APP servia de tinta sobre cor solida — o pior deles, o
+ * "Apagar exame" em branco sobre vermelho, dava 3,72 no claro e 3,97 ate no
+ * ardosia, que e o tema que vai para a placa.
  *
  * O enum abaixo e a tabela de mdiTheme.c saem DAQUI, das mesmas doze linhas.
  * Nao ha como um crescer sem o outro, e e por isso que a lista existe: a
@@ -56,9 +62,11 @@ extern "C" {
     X(ALARM)            \
     X(WARN)             \
     X(OK)               \
-    X(ON_ACCENT)
+    X(ON_ACCENT)        \
+    X(ON_OK)            \
+    X(ON_ALARM)
 
-/** Os treze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os quinze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -210,9 +218,18 @@ const char * themeName(themeId_t t);
 #define COL_ALARM         themeCol(T_ALARM)
 #define COL_WARN          themeCol(T_WARN)
 #define COL_OK            themeCol(T_OK)
-/** A tinta que vai SOBRE fundo de acento — cartao ou botao preenchido.
- *  NAO e cor de texto para fundo normal: sobre BG_PANEL ela some. */
+/* AS TRES TINTAS SOBRE PREENCHIMENTO.
+ *
+ * Vao sobre cor solida (ACCENT, OK, ALARM), e NAO sobre fundo: num fundo de
+ * painel elas somem. A regra pratica e simples — se voce acabou de escrever
+ * bg_color(X), a tinta e COL_ON_X, nunca COL_BG_APP.
+ *
+ * Por que nao uma so: o par tinta/preenchimento muda de sentido entre temas.
+ * Sobre o acento a tinta e preta no ardosia e quase branca no claro; sobre o
+ * alarme e quase branca nos dois e preta no contraste. */
 #define COL_ON_ACCENT     themeCol(T_ON_ACCENT)
+#define COL_ON_OK         themeCol(T_ON_OK)
+#define COL_ON_ALARM      themeCol(T_ON_ALARM)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

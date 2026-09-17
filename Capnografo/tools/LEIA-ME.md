@@ -22,6 +22,7 @@ dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
 | `toque-real-windows.py --widgets` | Dropdown, slider, teclado e gráfico reagem ao dedo? (fumaça) |
 | `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
 | `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
+| `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
@@ -29,6 +30,7 @@ python tools/i18n-coluna.py en HEAD~1     # código 1 se o inglês mudou
 python tools/font-cmap.py nova.ttf --compara
 python tools/toque-real-windows.py caminho/QtLvgl.exe   # código 0 se todo toque clicou
 python tools/toque-real-windows.py pacote/MetabolixM1.exe --saida --sem-qt-no-path
+python tools/tinta-sobre-preenchimento.py --prova   # código 1 se achou
 ```
 
 ## Por que existem
@@ -80,6 +82,17 @@ só toca se a janela da frente for a do simulador.
 > (pacote do `windeployqt`, sem Qt no PATH). Códigos: 0 ok, 1 falhou, 3 inválido,
 > 4 **abortado** — este último separado de propósito, para uma contra-prova que
 > aborta não ser lida como uma que falhou.
+
+**`tinta-sobre-preenchimento.py`** — a auditoria A-04 achou `COL_BG_APP`
+servindo de **tinta sobre cor sólida** em botões: "Apagar exame" dava 3,72 no
+tema claro e 3,97 no ardósia, que é o tema que vai para a placa. O raciocínio
+por trás do defeito é sedutor — o fundo do app é o oposto de luminância do
+acento, logo serve de tinta sobre ele — e é falso, porque no tema claro o
+acento é um teal ESCURO. A bateria não pegava: ela varre tinta sobre **fundo**,
+e preenchimento não é fundo. Captura de tela também não pega: texto com
+contraste ruim continua legível para quem já sabe o que está escrito. A busca
+atravessa quebra de linha de propósito — na correção, **quatro dos quinze**
+sítios escaparam do primeiro grep só por estarem escritos em duas linhas.
 
 Ver também `verifica-nul.sh`, aqui nesta pasta: procura byte NUL em arquivo de
 texto — um NUL faz `grep` e `ripgrep` pularem o arquivo **calados**, e "nenhum

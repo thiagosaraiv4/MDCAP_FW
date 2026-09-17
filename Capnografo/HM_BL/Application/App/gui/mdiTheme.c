@@ -53,10 +53,20 @@
 #define ARDOSIA_ALARM       0xd02c28
 #define ARDOSIA_WARN        0xd09810
 #define ARDOSIA_OK          0x289c58
-/* Tinta sobre o acento. Preto puro, e nao o BG_APP: sobre o teal claro do
- * ardosia ele da 7,09 contra 6,63, e os dois sao escuros — nenhum motivo para
+/* AS TINTAS SOBRE PREENCHIMENTO (ON_*). Os contrastes citados daqui para baixo
+ * sao os do PAINEL — cor expandida de RGB565 de volta a 8 bits, que e o que se
+ * ve e o que a bateria confere. Os da tabela crua erram em ate 0,31.
+ *
+ * Tinta sobre o acento. Preto puro, e nao o BG_APP: sobre o teal claro do
+ * ardosia ele da 7,27 contra 6,79, e os dois sao escuros — nenhum motivo para
  * abrir mao da margem maior. */
 #define ARDOSIA_ON_ACCENT   0x000000
+#define ARDOSIA_ON_OK       0x000000   /* 6,13 sobre o verde #289c58 */
+/* Branco sobre o vermelho, e nao preto: o escuro de antes dava 3,97 e REPROVA
+ * no tema que vai para a placa. Era o "Apagar exame". 4,94 e a melhor marca que este
+ * vermelho aceita — quem quiser folga tem de mexer no ALARM, que e cor
+ * normativa e nao se mexe sem decisao de projeto. */
+#define ARDOSIA_ON_ALARM    0xf8fcf8   /* 4,94 */
 
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
@@ -90,9 +100,11 @@
 #define CLARO_OK            0x187840
 /* MEU, como os tres marcados acima: o desenho nao previa cartao preenchido de
  * acento. Quase branco, porque o acento do claro e um teal ESCURO (#107868).
- * Medido: 5,19. O BG_APP, que e o que serve no ardosia, daria 3,90 — reprova
+ * Medido: 5,29. O BG_APP, que e o que serve no ardosia, daria 3,98 — reprova
  * o piso de texto corrido. */
 #define CLARO_ON_ACCENT     0xf8fcf8
+#define CLARO_ON_OK         0xf8fcf8   /* 5,45 sobre o verde #187840 */
+#define CLARO_ON_ALARM      0xf8fcf8   /* 4,94; o ALARM e o mesmo do ardosia */
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -116,8 +128,10 @@
 /* MEU. Ausente no desenho; o ambar do ardosia passa folgado aqui (8,18/7,21). */
 #define CONTRASTE_WARN          0xd09810
 #define CONTRASTE_OK            0x289c58
-/* Preto, coerente com o fundo do tema. Medido: 9,17. */
+/* Preto, coerente com o fundo do tema. Medido: 9,47. */
 #define CONTRASTE_ON_ACCENT     0x000000
+#define CONTRASTE_ON_OK         0x000000   /* 6,13 */
+#define CONTRASTE_ON_ALARM      0x000000   /* 5,95; aqui o ALARM e mais claro */
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */

@@ -1425,6 +1425,29 @@ static void runCivilTimeTests()
  *
  * Feita aqui, e nao lida de tabela: se o piso viesse pre-calculado, mudar uma
  * cor da paleta e esquecer de recalcular passaria verde. */
+/**
+ * A cor como o PAINEL a mostra, e nao como a paleta a declara.
+ *
+ * O painel tem 5 bits de R, 6 de G e 5 de B. A volta para 8 bits replica os
+ * bits altos nos baixos -- e o que a LVGL faz, e e o que o simulador desenha.
+ * O vermelho de alarme #d02c28 chega a tela como #d62c29, e a tinta #f8fcf8
+ * como #ffffff.
+ *
+ * NAO e detalhe de arredondamento. Medido nos PIXELS de uma captura em
+ * 15/09/2026: o botao "Apagar exame" no ardosia da 3,81 pela paleta e 3,97
+ * pelo painel -- e 3,97 e exatamente o numero que a auditoria A-04 registrou.
+ * Ela media a tela; eu media a tabela, e foi so por isso que os dois numeros
+ * "nao batiam". Medir a tabela subestima o contraste em ate 0,31.
+ */
+static lv_color_t comoOPainelMostra(lv_color_t c)
+{
+    lv_color_t o = c;
+    o.red   = (uint8_t)((c.red   & 0xF8) | ((c.red   & 0xF8) >> 5));
+    o.green = (uint8_t)((c.green & 0xFC) | ((c.green & 0xFC) >> 6));
+    o.blue  = (uint8_t)((c.blue  & 0xF8) | ((c.blue  & 0xF8) >> 5));
+    return o;
+}
+
 static double contrasteWcag(lv_color_t a, lv_color_t b)
 {
     double la = 0.0, lb = 0.0;
@@ -1440,6 +1463,13 @@ static double contrasteWcag(lv_color_t a, lv_color_t b)
     }
     if(la < lb) { double t = la; la = lb; lb = t; }
     return (la + 0.05) / (lb + 0.05);
+}
+
+/** Contraste do que se VE. E este que os casos usam; o contrasteWcag cru so
+ *  existe por baixo dele. */
+static double contrastePainel(lv_color_t a, lv_color_t b)
+{
+    return contrasteWcag(comoOPainelMostra(a), comoOPainelMostra(b));
 }
 
 static bool corEh(lv_color_t c, uint32_t hex)
@@ -1477,6 +1507,8 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_WARN,       "ardosia/WARN",         0xd09810 },
         { THEME_ARDOSIA,   T_OK,         "ardosia/OK",           0x289c58 },
         { THEME_ARDOSIA,   T_ON_ACCENT,  "ardosia/ON_ACCENT",    0x000000 },
+        { THEME_ARDOSIA,   T_ON_OK,      "ardosia/ON_OK",        0x000000 },
+        { THEME_ARDOSIA,   T_ON_ALARM,   "ardosia/ON_ALARM",     0xf8fcf8 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
         { THEME_CLARO,     T_BG_SURFACE, "claro/BG_SURFACE",     0xe8ecf0 },
@@ -1491,6 +1523,8 @@ static void runThemeTests()
         { THEME_CLARO,     T_WARN,       "claro/WARN",           0x985810 },
         { THEME_CLARO,     T_OK,         "claro/OK",             0x187840 },
         { THEME_CLARO,     T_ON_ACCENT,  "claro/ON_ACCENT",      0xf8fcf8 },
+        { THEME_CLARO,     T_ON_OK,      "claro/ON_OK",          0xf8fcf8 },
+        { THEME_CLARO,     T_ON_ALARM,   "claro/ON_ALARM",       0xf8fcf8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
         { THEME_CONTRASTE, T_BG_SURFACE, "contraste/BG_SURFACE", 0x101418 },
@@ -1505,6 +1539,8 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_WARN,       "contraste/WARN",       0xd09810 },
         { THEME_CONTRASTE, T_OK,         "contraste/OK",         0x289c58 },
         { THEME_CONTRASTE, T_ON_ACCENT,  "contraste/ON_ACCENT",  0x000000 },
+        { THEME_CONTRASTE, T_ON_OK,      "contraste/ON_OK",      0x000000 },
+        { THEME_CONTRASTE, T_ON_ALARM,   "contraste/ON_ALARM",   0x000000 },
     };
 
     navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
@@ -1545,11 +1581,11 @@ static void runThemeTests()
             for(int f = 0; f < 3; f++) {
                 lv_color_t bg = themeCol(FUNDO[f]);
                 for(unsigned k = 0; k < sizeof(TINTA)/sizeof(TINTA[0]); k++) {
-                    double c = contrasteWcag(themeCol(TINTA[k]), bg);
+                    double c = contrastePainel(themeCol(TINTA[k]), bg);
                     if(c < piorTinta) piorTinta = c;
                 }
                 for(unsigned k = 0; k < sizeof(SEMANT)/sizeof(SEMANT[0]); k++) {
-                    double c = contrasteWcag(themeCol(SEMANT[k]), bg);
+                    double c = contrastePainel(themeCol(SEMANT[k]), bg);
                     if(c < piorSem) piorSem = c;
                 }
             }
@@ -1566,29 +1602,43 @@ static void runThemeTests()
         themeSet(THEME_ARDOSIA);
     }
 
-    /* A TINTA SOBRE O ACENTO, medida, para TODO tema.
+    /* TINTA SOBRE PREENCHIMENTO, medida, para TODO tema — o buraco do A-04.
      *
-     * Existe porque o desenho 1b pinta o cartao de "Novo exame" COM o acento, e
-     * a primeira versao dele usava o BG_APP como tinta — raciocinio de que o
-     * fundo do app e sempre o oposto do acento. No ardosia da 6,63 e passa; no
-     * CLARO da 3,90 e reprova, porque ali o acento e um teal escuro. Ninguem
-     * viu na captura: o texto continua legivel para quem sabe o que esta
-     * escrito. So a medida pegou.
+     * A varredura logo acima confere tinta sobre FUNDO. Preenchimento nao e
+     * fundo, e era exatamente por isso que os 3,72 do "Apagar exame" passavam
+     * verde: nenhum caso olhava o par tinta/cor-solida.
      *
-     * Piso de 4,5: o que se le sobre o acento e texto corrido de 16 px (a dica
-     * do cartao), e nao so o titulo de 28. */
+     * O defeito reapareceu em 15/09/2026, comigo: pintei o cartao de "Novo
+     * exame" com o acento e usei COL_BG_APP de tinta, escrevendo no comentario
+     * que o fundo do app e sempre o oposto de luminancia do acento. E falso no
+     * tema claro (3,98). Captura de tela nao mostra isso — texto com contraste
+     * ruim continua legivel para quem ja sabe o que esta escrito.
+     *
+     * Piso de 4,5 e nao 3,0: o que se le sobre essas cores sao rotulos de
+     * botao de 16 a 20 px, que nao se qualificam como "texto grande". */
     {
-        double piorOnAccent = 1e9;
-        for(int t = 0; t < THEME_COUNT; t++) {
-            themeSet((themeId_t)t);
-            double c = contrasteWcag(themeCol(T_ON_ACCENT), themeCol(T_ACCENT));
-            if(c < piorOnAccent) piorOnAccent = c;
+        static const struct { themeColorId_t tinta, fundo; const char * nome; }
+        PARES[] = {
+            { T_ON_ACCENT, T_ACCENT, "acento" },
+            { T_ON_OK,     T_OK,     "ok"     },
+            { T_ON_ALARM,  T_ALARM,  "alarme" },
+        };
+
+        for(unsigned k = 0; k < sizeof(PARES)/sizeof(PARES[0]); k++) {
+            double pior = 1e9;
+            for(int t = 0; t < THEME_COUNT; t++) {
+                themeSet((themeId_t)t);
+                double c = contrastePainel(themeCol(PARES[k].tinta),
+                                           themeCol(PARES[k].fundo));
+                if(c < pior) pior = c;
+            }
+            QByteArray a = QString("tinta sobre %1 >= 4,5:1 em todo tema (pior %2)")
+                               .arg(PARES[k].nome).arg(pior, 0, 'f', 2).toLatin1();
+            navCheck(a.constData(), pior >= 4.5);
         }
         themeSet(THEME_ARDOSIA);
-        QByteArray a = QString("tinta sobre o acento >= 4,5:1 em todo tema (pior %1)")
-                           .arg(piorOnAccent, 0, 'f', 2).toLatin1();
-        navCheck(a.constData(), piorOnAccent >= 4.5);
     }
+
 
     /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.
      *

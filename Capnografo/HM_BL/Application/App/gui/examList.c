@@ -121,7 +121,7 @@ static void refreshSelection(void)
     if(on) lv_obj_remove_state(bt_export, LV_STATE_DISABLED);
     else   lv_obj_add_state(bt_export, LV_STATE_DISABLED);
     lv_obj_set_style_bg_color(bt_export, on ? COL_ACCENT : COL_BG_PANEL, 0);
-    lv_obj_set_style_text_color(lb_export, on ? COL_BG_APP : COL_TEXT_TER, 0);
+    lv_obj_set_style_text_color(lb_export, on ? COL_ON_ACCENT : COL_TEXT_TER, 0);
 
     if(on) lv_obj_remove_state(bt_open, LV_STATE_DISABLED);
     else   lv_obj_add_state(bt_open, LV_STATE_DISABLED);
@@ -441,7 +441,7 @@ static void buildConfirmPanel(void)
     lv_obj_set_style_bg_color(btYes, COL_ALARM, 0);
     lb_confirmYes = lv_label_create(btYes);
     lv_obj_set_style_text_font(lb_confirmYes, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_confirmYes, COL_BG_APP, 0);
+    lv_obj_set_style_text_color(lb_confirmYes, COL_ON_ALARM, 0);
     lv_obj_center(lb_confirmYes);
     lv_obj_add_event_cb(btYes, deleteDoEvent, LV_EVENT_CLICKED, NULL);
 }

@@ -182,7 +182,7 @@ static void resumeEvent(lv_event_t * e)
  *                tinta e COL_ON_ACCENT, o papel de cor que existe so para
  *                isto. A primeira versao usava COL_BG_APP, no raciocinio de
  *                que o fundo do app e sempre o oposto do acento — MEDIDO,
- *                da 3,90 no tema claro e reprova. Ver mdiTheme.h.
+ *                da 3,98 no tema claro e reprova. Ver mdiTheme.h.
  */
 static lv_obj_t * makeCard(lv_coord_t y, const char * icon, bool primary,
                            lv_obj_t ** outTitle, lv_obj_t ** outHint)
@@ -218,9 +218,10 @@ static lv_obj_t * makeCard(lv_coord_t y, const char * icon, bool primary,
     lv_obj_set_style_text_font(hi, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(hi, primary ? COL_ON_ACCENT : COL_TEXT_TER, 0);
     /* No cartao primario a dica NAO e apagada: a hierarquia vem do tamanho
-     * (28 px contra 16), e nao da opacidade. Medido: a 70% ela cai para 3,38
-     * no tema claro, e o maximo que passa nos tres temas e 90% — apagamento
-     * que ninguem enxerga. Nao vale a pena trocar legibilidade por isso. */
+     * (28 px contra 16), e nao da opacidade. Medido como o painel mostra: a
+     * 70% ela cai para 3,44 no tema claro, e o maximo que passa nos tres temas
+     * e 90% (4,68) — apagamento que ninguem enxerga. Nao vale a pena trocar
+     * legibilidade por isso. */
     lv_obj_set_width(hi, LEFT_W - 76);
     lv_label_set_long_mode(hi, LV_LABEL_LONG_WRAP);
     /* Do TOPO, e nao do meio: a dica quebra em duas linhas em portugues

@@ -75,7 +75,7 @@ static lv_obj_t * makeButton(lv_obj_t * parent, const char * txt, bool primary,
     lv_obj_t * l = lv_label_create(b);
     lv_label_set_text(l, txt);
     lv_obj_set_style_text_font(l, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(l, primary ? COL_BG_APP : COL_TEXT, 0);
+    lv_obj_set_style_text_color(l, primary ? COL_ON_ACCENT : COL_TEXT, 0);
     lv_obj_center(l);
     return b;
 }
@@ -343,12 +343,12 @@ static void refreshModeButtons(void)
     lv_obj_set_style_bg_color(bt_modeVent,  vent ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_border_width(bt_modeVent, vent ? 0 : 1, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(bt_modeVent, 0),
-                                vent ? COL_BG_APP : COL_TEXT, 0);
+                                vent ? COL_ON_ACCENT : COL_TEXT, 0);
 
     lv_obj_set_style_bg_color(bt_modeSpont, vent ? COL_BG_PANEL : COL_ACCENT, 0);
     lv_obj_set_style_border_width(bt_modeSpont, vent ? 1 : 0, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(bt_modeSpont, 0),
-                                vent ? COL_TEXT : COL_BG_APP, 0);
+                                vent ? COL_TEXT : COL_ON_ACCENT, 0);
 }
 
 static void modeEvent(lv_event_t * e)
@@ -367,12 +367,12 @@ static void refreshTypeButtons(void)
     lv_obj_set_style_bg_color(bt_typeSpot, spot ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_border_width(bt_typeSpot, spot ? 0 : 1, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(bt_typeSpot, 0),
-                                spot ? COL_BG_APP : COL_TEXT, 0);
+                                spot ? COL_ON_ACCENT : COL_TEXT, 0);
 
     lv_obj_set_style_bg_color(bt_typeCont, spot ? COL_BG_PANEL : COL_ACCENT, 0);
     lv_obj_set_style_border_width(bt_typeCont, spot ? 1 : 0, 0);
     lv_obj_set_style_text_color(lv_obj_get_child(bt_typeCont, 0),
-                                spot ? COL_TEXT : COL_BG_APP, 0);
+                                spot ? COL_TEXT : COL_ON_ACCENT, 0);
 }
 
 static void typeEvent(lv_event_t * e)
@@ -1065,7 +1065,7 @@ static void refreshCalibration(void)
     if(ready) {
         lv_obj_remove_state(bt_start, LV_STATE_DISABLED);
         lv_obj_set_style_bg_color(bt_start, COL_ACCENT, 0);
-        lv_obj_set_style_text_color(lb_start, COL_BG_APP, 0);
+        lv_obj_set_style_text_color(lb_start, COL_ON_ACCENT, 0);
     }
     else {
         lv_obj_add_state(bt_start, LV_STATE_DISABLED);

@@ -2,9 +2,9 @@
 
 > **Commit auditado:** `e3f2190` (tag `tres-temas`) · **Data:** 10/09/2026
 >
-> **Estado: REGISTRADA, NADA APLICADO.** O conserto do achado crítico está
-> escrito e **validado**, mas não entrou na árvore — decisão de 10/09/2026:
-> "depois voltamos nisso". Para retomar, ver [Como retomar](#como-retomar).
+> **Estado: TRÊS APLICADOS.** A-01 em 11/09/2026, A-03 e A-04 em 15/09/2026.
+> O resto continua registrado e não aplicado — para retomar, ver
+> [Como retomar](#como-retomar).
 >
 > Artefatos em [`HM_BL/Docs/auditoria-temas/`](HM_BL/Docs/auditoria-temas/):
 > o patch, o arnês de reprodução e a foto antes/depois.
@@ -16,7 +16,7 @@
 | | |
 |---|---|
 | **Firmware, caminho A — bancada** | ✅ **LIBERADO, com ressalvas** |
-| **Tema claro** | ⚠️ **A-01 CORRIGIDO em 11/09/2026**; A-04 em aberto (rótulo sobre preenchimento colorido, 3,7–4,1) |
+| **Tema claro** | ✅ **A-01, A-03 e A-04 CORRIGIDOS** (11 e 15/09/2026). Nenhum papel de fundo é mais usado como tinta; pior par tinta/preenchimento agora **4,94** |
 | **Apresentação na Advantech** | ✅ liberado — o A-01 foi aplicado e provado pelo caminho de produção |
 | **Pacote B (port do Ricardo) — bancada** | ⚠️ não recomendado — A-06 |
 
@@ -37,8 +37,8 @@ nada disto rodou em placa.
 |---|---|---|---|---|
 | ~~**A-01**~~ | ~~**CRÍTICO**~~ | `app.cpp:536-538`, `splash.c:287` | tema "claro" gravado + reinício | ~~cinco botões em **1,00:1**, barra de status escura~~ ✅ **CORRIGIDO 11/09/2026** |
 | A-02 | Médio | `demo_backends.c:22` | escolher tema no MCU | escolha perdida no reinício; o aviso da tela é falso |
-| A-03 | Médio | `examList.c:444` | confirmar "Apagar exame" | ação destrutiva em **3,97:1 no ardósia** (produção) |
-| A-04 | Médio | 8 pontos, `text_color = COL_BG_APP` | tema claro | texto sobre acento 3,98 · OK 4,11 · alarme 3,72 |
+| ~~A-03~~ | ~~Médio~~ | `examList.c:444` | confirmar "Apagar exame" | ~~ação destrutiva em **3,97:1 no ardósia**~~ ✅ **CORRIGIDO 15/09/2026** — 4,94 com `COL_ON_ALARM` |
+| ~~A-04~~ | ~~Médio~~ | **15** pontos (não 8), `text_color = COL_BG_APP` | tema claro | ~~acento 3,98 · OK 4,11 · alarme 3,72~~ ✅ **CORRIGIDO 15/09/2026** — três papéis novos |
 | A-05 | Médio | barra de status, tela 11 | alarme ativo | mensagem de alarme **3,74 ardósia / 4,32 claro** |
 | A-06 | Médio | pacote B (fora da tag) | UART no pacote B | UART 1.6.3 sobre cabeçalhos DMA/RCC 1.5.0 que diferem |
 | A-07 | Baixo | `mdiTheme.c:228` | edição por teclado/encoder | contorno de foco **vermelho de alarme** |
@@ -182,6 +182,22 @@ trocar o aviso. O backend em flash/Octo-SPI já é pendência conhecida.
 `COL_BG_APP`. No ardósia isso dá **3,97:1**, abaixo de 4,5 para texto de 20 px.
 É uma ação **destrutiva**. Anterior aos temas.
 
+> ✅ **CORRIGIDO em 15/09/2026**, junto com o A-04 e pelo mesmo mecanismo: a
+> tinta passou a ser `COL_ON_ALARM`, que é branco (`#f8fcf8`) no ardósia e no
+> claro — e chega à tela como `#ffffff`. Medido nos pixels: **4,94** nos dois,
+> 5,95 no contraste.
+>
+> 🔍 **Um número parecia não bater, e a explicação virou teste.** Ao refazer a
+> conta pela paleta deu **3,81**, e não os 3,97 daqui. A causa: esta auditoria
+> mediu a **tela**, e eu medi a **tabela**. O painel tem 5/6/5 bits, e a volta
+> para 8 bits replica os bits altos nos baixos — `#d02c28` chega ao olho como
+> `#d62c29`. Confirmado lendo os pixels de uma captura: **3,97**, o número
+> desta auditoria, ao decimal.
+>
+> Medir a paleta **subestima** o contraste em até 0,31. A asserção da bateria
+> passou a expandir para RGB565 antes de medir, e os seis casos de contraste
+> agora reportam o que se vê: pior par tinta/preenchimento **4,94**.
+
 ### A-04 · Falta um papel de "tinta sobre preenchimento"
 
 O `COL_BG_APP` é usado como tinta sobre cor sólida em **8 lugares**:
@@ -197,6 +213,37 @@ sentido inverte. Branco daria 5,29 sobre o acento e 4,94 sobre o alarme no claro
 
 **Direção:** um 13º papel (`T_ON_ACCENT`, talvez `T_ON_ALARM`). O X-macro foi
 feito para isso — esquecer o valor num tema vira erro de compilação.
+
+> ✅ **CORRIGIDO em 15/09/2026**, na direção que este item apontou e com os
+> nomes que ele propôs: três papéis novos — `T_ON_ACCENT`, `T_ON_OK` e
+> `T_ON_ALARM` — levando a lista de doze para quinze.
+>
+> Contrastes como o painel os mostra (RGB565 expandido), que é a medida que
+> esta auditoria usou:
+>
+> | preenchimento | tinta ardósia | claro | contraste | pior caso |
+> |---|---|---|---|---|
+> | `ACCENT` | `#000000` 7,27 | `#f8fcf8` 5,29 | `#000000` 9,47 | **5,29** |
+> | `OK` | `#000000` 6,13 | `#f8fcf8` 5,45 | `#000000` 6,13 | **5,45** |
+> | `ALARM` | `#f8fcf8` 4,94 | `#f8fcf8` 4,94 | `#000000` 5,95 | **4,94** |
+>
+> Antes o pior caso era **3,72**. O `ALARM` é o que tem menos folga: 4,94 é o
+> melhor que este vermelho aceita com qualquer tinta da grade, e abrir mais
+> exigiria mexer no `COL_ALARM`, que é cor normativa.
+>
+> **Eram 15 sítios, e não 8.** Este item contou 8; a varredura achou 15. Os
+> sete a mais: o "Exportar" da lista de exames, o botão primário do
+> `testFlow.c`, os quatro pares de alternância (Ventilador/Espontâneo,
+> Pontual/Contínuo) e o **ícone** do botão de gravar — cujo comentário dizia,
+> textualmente, "o escuro sobre o botão de acento", que é a suposição do
+> ardósia escrita no código. Quatro deles escaparam do primeiro grep só por
+> estarem quebrados em duas linhas.
+>
+> O buraco da bateria também fechou: ela agora mede os três pares
+> tinta/preenchimento, e não só tinta sobre fundo. E a regra ganhou uma
+> ferramenta própria, `tools/tinta-sobre-preenchimento.py`, com controle
+> negativo — a asserção trava os VALORES da paleta, mas não impede alguém de
+> escrever `COL_BG_APP` num botão novo; o script impede.
 
 **E um buraco na bateria:** a asserção de contraste confere tinta sobre
 **fundo**, nunca tinta sobre **preenchimento**. Foi assim que os 3,98 passaram.

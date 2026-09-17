@@ -1,10 +1,109 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **15/09/2026** — **tela inicial no desenho 1b**: coluna de destinos à esquerda, painel de estado do aparelho à direita. Saiu daí um 13º papel de cor (`T_ON_ACCENT`), que é o que o **A-04** pedia. Antes, em 14/09: pacote 1.0.8 (o mouse volta a ser usável em tela cheia) e a revisão independente do simulador.
+> Última atualização: **16/09/2026** — **A-04 e A-03 fechados**: nenhum papel de fundo é mais usado como tinta sobre cor sólida, em **15** sítios (a auditoria contava 8). Pior par tinta/preenchimento, medido como o painel mostra: de **3,72** para **4,94**. E a bateria passou a medir contraste pelo PAINEL, não pela tabela. Antes, em 15/09: a tela inicial no desenho 1b.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🎨 A-04 FECHADO, e o A-03 junto — e a auditoria estava certa (16/09/2026)
+
+> *"fecha o A-04 nos 8 lugares tbm"*. Eram **15**. E no caminho apareceu que os
+> números que EU vinha calculando estavam errados, e os da auditoria, certos.
+
+Depois do desenho 1b criar o papel `T_ON_ACCENT`, os lugares antigos continuavam
+com `COL_BG_APP` como tinta sobre cor sólida. Agora não resta nenhum, e a lista
+de papéis de cor foi de doze para quinze: `T_ON_ACCENT`, `T_ON_OK`, `T_ON_ALARM`.
+
+### Os três papéis, medidos como o painel mostra
+
+| preenchimento | ardósia | claro | contraste | antes (pior) | depois (pior) |
+|---|---|---|---|---|---|
+| `ACCENT` | `#000000` 7,27 | `#f8fcf8` 5,29 | `#000000` 9,47 | 3,98 | **5,29** |
+| `OK` | `#000000` 6,13 | `#f8fcf8` 5,45 | `#000000` 6,13 | 4,11 | **5,45** |
+| `ALARM` | `#f8fcf8` 4,94 | `#f8fcf8` 4,94 | `#000000` 5,95 | 3,72 | **4,94** |
+
+O `ALARM` é o que tem menos folga: 4,94 é o melhor que aquele vermelho aceita
+com qualquer tinta da grade RGB565. Abrir mais exigiria mexer no `COL_ALARM`, que
+é cor normativa e não se mexe sem decisão de projeto.
+
+**O A-03 fechou junto porque é o mesmo botão.** "Apagar exame" (`examList.c:444`)
+é o sítio de `ALARM` do A-04. No ardósia, o tema que vai para a placa, foi de
+**3,97** para **4,94**.
+
+### Eram 15 sítios, e não 8
+
+| onde | preenchimento | por que não estava na conta |
+|---|---|---|
+| Iniciar gravação, Iniciar teste, Ao vivo, Melhores, rolete e lista selecionados | `ACCENT` | estavam |
+| Anotar | `OK` | estava |
+| Apagar exame | `ALARM` | estava (e é o A-03) |
+| Exportar, na lista de exames | `ACCENT` | não listado |
+| botão primário de `testFlow.c` | `ACCENT` | não listado |
+| 4 alternâncias: Ventilador/Espontâneo, Pontual/Contínuo | `ACCENT` | **quebradas em duas linhas** |
+| **ícone** do botão de gravar | `ACCENT` | pintado por `footerIcon()`, não por `text_color` |
+
+Os quatro pares escaparam do meu primeiro `grep` porque o `text_color(` está numa
+linha e o `COL_BG_APP` na seguinte. O ícone escapou porque eu procurava
+`text_color`. O comentário da função dele dizia, textualmente, *"o escuro sobre
+o botao de acento"* — a suposição do ardósia, escrita no código.
+
+### Os números: eu medi a tabela, a auditoria mediu a tela
+
+Refazendo a conta, o "Apagar exame" no ardósia deu **3,81**, e a auditoria dizia
+**3,97**. Em vez de anotar "não sei explicar", fui ler os **pixels** de uma
+captura: **3,97**, ao decimal.
+
+A causa: o painel tem 5 bits de R, 6 de G e 5 de B. Na volta para 8 bits a LVGL
+replica os bits altos nos baixos, e o vermelho `#d02c28` da tabela chega ao olho
+como `#d62c29`; a tinta `#f8fcf8` chega como `#ffffff`. Refeitos pelo painel, os
+**nove** números "antes" da tabela do A-04 batem com a auditoria ao decimal
+(6,79 · 3,98 · 9,47 · 5,73 · 4,11 · 6,13 · 3,97 · 3,72 · 5,95). Os imprecisos eram
+os meus: medir a tabela erra até **0,31**.
+
+**Consequência na bateria:** ela ganhou `comoOPainelMostra()` e
+`contrastePainel()`, e os **seis** casos de contraste — os antigos de tinta sobre
+fundo e os três novos de tinta sobre preenchimento — passaram a medir o que se
+vê. Nenhum mudou de veredito (conferido antes de trocar: a varredura antiga passa
+pelos dois métodos), mas os números que ela reporta agora são os da tela.
+
+### A regra virou ferramenta, e não só asserção
+
+A asserção trava os **valores** da paleta; ela não impede ninguém de escrever
+`COL_BG_APP` num botão novo amanhã. Para isso existe
+**`tools/tinta-sobre-preenchimento.py`**: varre os fontes de tela atrás de papel
+de fundo dentro de chamada que pinta texto ou ícone, atravessando quebra de linha
+de propósito. O `--prova` planta um sítio ruim, em duas linhas, e exige que o
+detector o ache antes de reportar árvore limpa.
+
+> A varredura de fontes ficou **fora** da bateria de propósito: a bateria roda
+> também na cópia extraída do pacote, que não leva os fontes. Lá ela acusaria
+> "não abriu" e reprovaria sem defeito nenhum.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **771 ok / 0 falhas** (eram 763: +6 travas de valor, +2 pares de contraste) |
+| ferramenta contra o código **de antes** (tirado do git) | acha **15 de 15** |
+| ferramenta contra o código de agora | **0** |
+| controle da ferramenta (`--prova`) | acha o sítio plantado em duas linhas |
+| **contra-prova** na paleta: `ARDOSIA_ON_ALARM` de volta ao escuro | reprova em 2 casos — refeita DEPOIS de a asserção passar a medir o painel |
+| pixels de captura, "Apagar", claro | antes **3,72**, depois **4,94** — iguais à asserção |
+| pixels de captura, "Apagar", ardósia | antes **3,97**, depois **4,94** |
+
+### O que isto NÃO fechou
+
+- **A-05** (mensagem de alarme na barra de status, 3,74 no ardósia) continua
+  aberto: é `COL_ALARM` como texto sobre **fundo**, não tinta sobre
+  preenchimento. Outro defeito, outra correção.
+- Os comentários **mais antigos** de `mdiTheme.c` que citam contraste de texto
+  sobre fundo (os do ALARM do claro e do contraste) foram calculados pela
+  tabela e não foram refeitos. Erram na casa de décimos, não de veredito.
+- **Nada disto rodou em placa.** No MCU o tema é sempre ardósia; lá a mudança
+  que se vê é o "Apagar exame", de 3,97 para 4,94.
 
 ---
 
@@ -56,6 +155,12 @@ de luminância do acento, então o contraste se mantém nos três temas sem prec
 de cor por tema*. Escrevi isso no comentário da função, com ar de quem sabe.
 
 Medi depois. **É falso no tema claro:**
+
+> ⚠️ **Os números desta seção são da PALETA, e erram um pouco.** Foram
+> calculados sobre os valores da tabela de cores; o painel mostra a cor
+> expandida de RGB565, que é outra. Pelo painel o cartão errado dava **3,98**
+> (e não 3,90), e a tinta certa dá **5,29** (e não 5,19). A conclusão não muda;
+> o método mudou em 16/09 — ver a seção do A-04, acima.
 
 | tema | acento | tinta `BG_APP` | contraste |
 |---|---|---|---|

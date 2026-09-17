@@ -513,7 +513,7 @@ void calResultsInit(void)
     lv_obj_set_style_bg_color(bt_best, COL_ACCENT, 0);
     lb_best = lv_label_create(bt_best);
     lv_obj_set_style_text_font(lb_best, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_best, COL_BG_APP, 0);
+    lv_obj_set_style_text_color(lb_best, COL_ON_ACCENT, 0);
     lv_obj_center(lb_best);
     lv_obj_add_event_cb(bt_best, bestEvent, LV_EVENT_CLICKED, NULL);
 

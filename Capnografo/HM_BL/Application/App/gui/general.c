@@ -135,7 +135,7 @@ static void applyMdiTheme(void)
             lv_obj_set_style_text_font(list, &lv_font_tt_20, 0);
             lv_obj_set_style_text_color(list, COL_TEXT, 0);
             lv_obj_set_style_bg_color(list, COL_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
-            lv_obj_set_style_text_color(list, COL_BG_APP, LV_PART_SELECTED | LV_STATE_CHECKED);
+            lv_obj_set_style_text_color(list, COL_ON_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
         }
     }
 
@@ -160,7 +160,7 @@ static void applyMdiTheme(void)
         /* Teal e nao o azul padrao: o azul do LVGL tem saturacao de cor de
          * alarme e disputa atencao com o vermelho na mesma tela. */
         lv_obj_set_style_bg_color(rollers[i], COL_ACCENT, LV_PART_SELECTED);
-        lv_obj_set_style_text_color(rollers[i], COL_BG_APP, LV_PART_SELECTED);
+        lv_obj_set_style_text_color(rollers[i], COL_ON_ACCENT, LV_PART_SELECTED);
         lv_obj_set_style_border_width(rollers[i], 0, LV_PART_SELECTED);
     }
 

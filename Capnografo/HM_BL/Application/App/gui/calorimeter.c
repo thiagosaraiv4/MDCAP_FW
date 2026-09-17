@@ -683,7 +683,7 @@ static void buildNotePanel(void)
     lv_obj_set_style_bg_color(bt, COL_OK, 0);
     lb_noteSave = lv_label_create(bt);
     lv_obj_set_style_text_font(lb_noteSave, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_noteSave, COL_BG_APP, 0);
+    lv_obj_set_style_text_color(lb_noteSave, COL_ON_OK, 0);
     lv_obj_center(lb_noteSave);
     lv_obj_add_event_cb(bt, noteSaveEvent, LV_EVENT_CLICKED, NULL);
 
@@ -825,7 +825,10 @@ static lv_obj_t * footerIcon(lv_obj_t * btn, const lv_image_dsc_t * icon, lv_col
     lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(btn, 8, 0);
     /* A cor entra aqui e nao no dado: o A8 guarda so o alfa, entao o mesmo
-     * icone serve o vermelho do abortar e o escuro sobre o botao de acento. */
+     * icone serve o vermelho do abortar e a tinta sobre o botao de acento.
+     * Essa tinta e COL_ON_ACCENT, e nao COL_BG_APP: ate 15/09/2026 este
+     * comentario dizia "o escuro", que e verdade so no ardosia — no tema claro
+     * a tinta sobre o acento e quase branca. */
     return lucideIcon(btn, icon, color);
 }
 
@@ -1254,10 +1257,10 @@ void calorimeterInit(void)
     lv_obj_align(bt_record, LV_ALIGN_RIGHT_MID, -8, 0);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
     lv_obj_set_style_radius(bt_record, 6, 0);
-    footerIcon(bt_record, lucide_save, COL_BG_APP);
+    footerIcon(bt_record, lucide_save, COL_ON_ACCENT);
     lb_record = lv_label_create(bt_record);
     lv_obj_set_style_text_font(lb_record, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_record, COL_BG_APP, 0);
+    lv_obj_set_style_text_color(lb_record, COL_ON_ACCENT, 0);
     lv_obj_add_event_cb(bt_record, recordEvent, LV_EVENT_CLICKED, NULL);
 
     calorimeterSetMode(MODE_VENTILATOR);

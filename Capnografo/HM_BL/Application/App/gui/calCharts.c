@@ -847,7 +847,7 @@ void calChartsInit(void)
     lv_obj_set_style_border_width(bt_live, 0, 0);
     lb_live = lv_label_create(bt_live);
     lv_obj_set_style_text_font(lb_live, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_live, COL_BG_APP, 0);
+    lv_obj_set_style_text_color(lb_live, COL_ON_ACCENT, 0);
     lv_obj_center(lb_live);
     lv_obj_add_event_cb(bt_live, liveEvent, LV_EVENT_CLICKED, NULL);
     lv_obj_add_flag(bt_live, LV_OBJ_FLAG_HIDDEN);

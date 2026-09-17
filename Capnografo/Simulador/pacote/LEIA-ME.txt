@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.9 — 17/09/2026
+Versão 1.0.10 — 17/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -187,7 +187,17 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         Ampliado, o dedo tem dois gestos:
                           para CIMA e para BAIXO troca de grandeza
                           (VO2/VCO2, RQ/EE, FiO2, energia);
-                          para o LADO anda no tempo, trazendo o passado.
+                          para a DIREITA anda para trás no tempo, e
+                          traz os pontos que já saíram da tela; para a
+                          ESQUERDA volta em direção ao ao vivo.
+                        Quando você sai do presente aparece o botão
+                        "AO VIVO" no alto: ele devolve de uma vez.
+                        No gráfico de ENERGIA acumulada não há arrasto
+                        no tempo: a curva dela é somada desde o início
+                        do exame.
+                        Para um exame longo, o botão de janela no alto
+                        (10 min, 1 h, 6 h, 24 h, tudo) mostra mais de
+                        uma vez do que o arrasto.
                         Os pontinhos na lateral dizem em qual você está.
                         "Marcador de evento" marca a próxima amostra.
                         "Info" mostra paciente, predito e qualidade da
@@ -235,6 +245,16 @@ LIMITAÇÕES CONHECIDAS
   diz "nunca calibrado" até que um procedimento real aconteça.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.10
+===========================================================================
+
+- ARRASTAR O GRÁFICO PARA VER O PASSADO agora funciona começando em
+  QUALQUER ponto da área do gráfico. Antes só valia dentro do retângulo
+  da curva: quem começasse o gesto sobre os números da escala, na legenda
+  ou na margem não via nada acontecer — só a troca de gráfico, que é o
+  arrasto vertical. Vale para o dedo e para o mouse.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.9

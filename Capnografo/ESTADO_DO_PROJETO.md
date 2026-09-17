@@ -1,10 +1,34 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **achado o que faltava no arrasto**: ele só pegava dentro do retângulo do gráfico. Começando na faixa dos números, ou na margem, o dedo caía no tile e nada acontecia — só a troca de gráfico, na vertical. Agora vale a área inteira. O gráfico de ENERGIA continua sem arrasto, de propósito.
+> Última atualização: **17/09/2026** — **pacote 1.0.10**: o arrasto no tempo passa a valer na área inteira do gráfico (antes só dentro do retângulo da curva). Verificado na cópia extraída: bateria 819/0 nos dois estados, toque padrão 6/6, arrasto 3 de 3 (dedo, mouse e faixa da escala), pendrive 6/6.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 📦 PACOTE 1.0.10 (17/09/2026)
+
+**`C:/dev/MetabolixM1_simulador_v1.0.10.zip`** — 16,0 MB, 23 arquivos, SHA-1
+`07895fce920d71bae99129dcef531946aaf5b19c`. `MetabolixM1.exe` SHA-1
+`7bccef12615c256a4b68ca35cbd9c609410a3f88`, idêntico ao build release de
+`2860440`. A 1.0.9 foi para a Lixeira, conferida antes pelo SHA-1.
+
+**Muda uma coisa só:** arrastar o gráfico ampliado para ver o passado funciona
+começando em qualquer ponto da área — inclusive sobre os números da escala, onde
+antes não acontecia nada. O LEIA-ME passou a dizer o sentido (direita = passado,
+esquerda = volta ao vivo), que o botão AO VIVO devolve de uma vez, que a ENERGIA
+não tem arrasto, e que para exame longo o botão de janela responde melhor.
+
+| verificado na cópia extraída pelo Explorer, sem Qt no PATH | resultado |
+|---|---|
+| arquivos | 23 de 23 |
+| bateria, pasta de exames vazia | **819 ok / 0 falhas**, sem `lv_assert.txt` |
+| bateria, arquivo deste computador | **819 ok / 0 falhas**, sem `lv_assert.txt` |
+| toque padrão | 6 de 6 em mouse e toque de 10/80/150 ms e duplo; 7 cliques aceitos, 30 do toque descartados |
+| `--arrasto` | dedo 74,5%, mouse 74,5%, faixa da escala 74,6% |
+| `--usb` | 6 de 6 |
 
 ---
 

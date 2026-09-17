@@ -74,6 +74,10 @@ podem vir num pendrive.
 
 1. Copie os arquivos .csv para a raiz do pendrive, ou para uma pasta
    METABOLIX dentro dele.
+
+   Para experimentar: a pasta exemplo-pendrive deste pacote tem uma pasta
+   METABOLIX com um arquivo pronto (o mesmo exame embutido). Copie essa
+   pasta METABOLIX para o pendrive.
 2. Espete o pendrive com o simulador aberto. Em poucos segundos abre a
    lista "Exames no pendrive".
 3. Toque no exame. Ele começa da primeira amostra, e as curvas recomeçam

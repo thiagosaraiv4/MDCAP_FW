@@ -48,6 +48,15 @@ tela ampliada, o arrasto anda no tempo — medido com o dedo **e com o mouse**
 | na **faixa dos números** (46 px à esquerda), na legenda, na margem | **nada** | anda |
 | no gráfico de **energia acumulada** (4º) | nada | **continua nada**, de propósito |
 
+> ⚠️ **CORREÇÃO, no mesmo dia: a zona morta é real, mas NÃO ficou provado que
+> era ela que o Thiago encontrou.** Ele retestou o 1.0.9 e conseguiu arrastar
+> ("era algum erro meu"). O que está medido é só isto: começando sobre os
+> números, o 1.0.9 não anda (0,0%) e depois da correção anda (74,6%). Se foi
+> essa a causa do relato, ou o gráfico de energia, ou outra coisa, não se sabe —
+> e eu tinha escrito "achei o defeito, você estava certo", que afirma causa sem
+> ter medido. A correção continua valendo pelo que ela é: um lugar da tela que
+> não respondia ao dedo e agora responde.
+
 O press na faixa caía no objeto da **escala**, que fica por cima do tile e não
 repassa evento. Duas linhas: o arrasto passou a ser ligado ao **tile** inteiro
 (t0, t1, t2), e a escala deixou de ser clicável — ela é decoração.

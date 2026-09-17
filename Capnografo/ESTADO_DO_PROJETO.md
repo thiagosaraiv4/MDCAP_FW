@@ -1,10 +1,67 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **exames do pendrive no simulador**: espetar um pendrive com CSVs abre uma lista, e um toque escolhe qual exame o simulador reproduz. Só no simulador; provado por toque real do Windows, mas **não com um pendrive de verdade**. Antes, no mesmo dia: o exame real em loop (dados do pai do Thiago) e os três achados que ele expôs.
+> Última atualização: **17/09/2026** — **pacote 1.0.9**: tela inicial 1b, exame real em loop, exames do pendrive (em qualquer USB), contraste do claro corrigido. Bateria 819/0 na cópia extraída; toque real padrão 6/6 e pendrive 6/6; na saída sem teclado, as 3 checagens da seta falharam **e falham igual na 1.0.8 hoje**.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 📦 PACOTE 1.0.9 (17/09/2026)
+
+> O Thiago: *"gera com a 1b e o pendrive em qualquer usb o simulador já acharia
+> sozinho os exames"*. A tela inicial 1b, que era prova visual, **entra no pacote
+> por decisão dele**.
+
+**`C:/dev/MetabolixM1_simulador_v1.0.9.zip`** — 16,0 MB, 23 arquivos, SHA-1
+`a22c424bb3075f15ea4b9bac04c420f1d27311f9`. `MetabolixM1.exe` SHA-1
+`56f8518cc1b3fbfbc3b7a945eee0c12374926a7e`, idêntico ao build release de
+`3b30e14`; o LEIA-ME é o de `f64b7f9`. A 1.0.8 foi para a **Lixeira** (recuperável),
+não apagada de vez.
+
+**O que tem de novo:** tela inicial 1b; o exame real em loop; exames do pendrive
+(em qualquer USB — ver a nota na seção abaixo); contraste do tema claro (A-04/A-03).
+E a pasta **`exemplo-pendrive/METABOLIX/`** com o exame embutido em CSV, para
+experimentar o fluxo no painel com um arquivo que se sabe bom.
+
+### Verificação na cópia extraída
+
+| o que | resultado |
+|---|---|
+| zip | magic `PK`; extraído pelo **Explorer** (`Shell.Application`), e não pelo `zipfile` que o criou: **23 de 23** |
+| bateria, **sem Qt no PATH**, pasta de exames vazia | **819 ok / 0 falhas**, código 0, sem `lv_assert.txt` |
+| bateria, sem Qt no PATH, arquivo de exames deste computador | **819 ok / 0 falhas**, código 0, sem `lv_assert.txt` |
+| toque real, modo padrão | mouse e toque de 10/80/150 ms e duplo: **6 de 6** cada; **7** cliques de mouse aceitos (esperados 7), os 30 do toque descartados |
+| toque real, `--usb` | **6 de 6** |
+| toque real, `--saida` | **9 de 12** — ver abaixo |
+
+> ⚠️ **As três checagens da SETA falharam, e não é regressão — mas também não
+> ficou provado que a seta funciona na 1.0.9.**
+>
+> Falharam: "em tela cheia, mexer o mouse mostra a seta", "mexer o mouse de novo
+> traz a seta" e "fora da tela cheia, a seta volta". As nove do gesto de saída e da
+> moldura passaram.
+>
+> **Controle:** o pacote **1.0.8**, que passou 12 de 12 em 14/09, rodado logo em
+> seguida na mesma máquina, falha **exatamente as mesmas três**. E o código da seta
+> não mudou: entre `420cc37` (1.0.8) e agora, o `mainwindow.cpp` ganhou só o Ctrl+E.
+>
+> O que o arnês viu: `flags=2` (seta suprimida pelo Windows) e o movimento de mouse
+> **sintético** não a devolve. Suspeita, não medida: as 30 injeções de toque do modo
+> padrão, rodado antes, deixaram o Windows no "modo toque", que só sai com mouse de
+> verdade. Em 14/09 a ordem ou o estado da máquina foi outro. Fica registrado como
+> medida que depende do estado da sessão — a mesma instabilidade que o controle da
+> 1.0.7 já tinha mostrado em 14/09.
+
+### O que não foi testado
+
+- **Pendrive, HD ou SSD USB de verdade**: não há nenhum nesta máquina. A consulta
+  de barramento foi provada só pelo lado negativo (C: e D: respondem SATA e ficam
+  de fora).
+- **O painel da Advantech**: nada disto rodou lá. Nem a Reprodução Automática do
+  Windows ao espetar o pendrive.
+- A seta do mouse na 1.0.9, pelo motivo acima.
 
 ---
 
@@ -81,9 +138,10 @@ RQ, REE e substratos do arquivo são ignorados, como no loop.
 
 ### O que ficou para decidir
 
-- **Pacote.** O pacote 1.0.9 levaria junto a **tela inicial 1b**, que foi feita
+- ~~**Pacote.** O pacote 1.0.9 levaria junto a **tela inicial 1b**, que foi feita
   "para ver como ficaria" e não foi aprovada. Não gerei: é preciso decidir se vai
-  com ela ou se ela sai do pacote.
+  com ela ou se ela sai do pacote.~~ **Decidido no mesmo dia: vai com a 1b** — ver
+  a seção do pacote 1.0.9, acima.
 - O aviso "Simulando: …" aparece por 3,5 s sobre o rodapé da tela inicial,
   cobrindo a idade da calibração. Não recebe toque.
 

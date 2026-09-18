@@ -1,10 +1,89 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **pacote 1.0.10**: o arrasto no tempo passa a valer na área inteira do gráfico (antes só dentro do retângulo da curva). Verificado na cópia extraída: bateria 819/0 nos dois estados, toque padrão 6/6, arrasto 3 de 3 (dedo, mouse e faixa da escala), pendrive 6/6.
+> Última atualização: **17/09/2026** — **as telas do William** entraram no repositório (`HM_BL/Docs/desenho-william/`) com a análise de fidelidade: dá para ficar visualmente equivalente, **não** pixel a pixel, por três motivos medidos. Três itens do desenho não devem ser copiados — um deles inventa uma medida clínica. Nada foi implementado ainda. Antes, no mesmo dia: pacote **1.0.10**.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🎨 AS TELAS DO WILLIAM, e a pergunta dos 100% (17/09/2026)
+
+> *"Essa é uma das telas que o William [fez]; veja as diferenças e analise se é
+> possível executar com 100% de fidelidade."* Três telas, em
+> **`HM_BL/Docs/desenho-william/`** — com um LEIA-ME próprio, porque anexo de
+> conversa se perde. **Nada foi implementado.**
+
+**Resposta: visualmente equivalente sim, pixel a pixel não**, por três motivos
+que foram medidos e não estimados:
+
+| motivo | medida |
+|---|---|
+| o painel é RGB565 | as cores do desenho andam até **7 níveis** ao chegar na tela: `#161616` vira `#101410` |
+| a tipografia não é a do aparelho | hoje é um subconjunto da Ubuntu com os ícones dentro; tamanho novo é uma linha (`Fonts/tt_font.c`), família nova exige o arquivo, licença e cobertura de acentos |
+| suavização de borda | a ferramenta de desenho e a LVGL suavizam texto de jeitos diferentes |
+
+**A favor:** as três telas são **800×480**, a resolução exata do painel — não há
+reinterpretação de tamanho. E quase tudo que elas usam já existe montado: cartão
+arredondado, gráfico com escala dos dois lados, arco com número dentro, diálogo
+modal com fundo escurecido, e os ícones de lixeira, casa e alerta.
+
+**Único item com custo de CPU:** a sombra desfocada atrás do cartão do diálogo.
+A LVGL faz; com ~30 fps já relatados na placa, é para medir com `g_perf` antes de
+prometer.
+
+### ⚠️ Três coisas do desenho que não devem ser copiadas
+
+1. **"PROT 13"** — o aparelho não mede oxidação proteica (exige nitrogênio
+   urinário de 24 h) e a tela de hoje mostra "n/d" de propósito. Número ali é
+   medida inventada.
+2. **"1.63 cm"** de altura — são 163 cm.
+3. **"10 minutos" com o eixo até 20:00** numa tela e até 10:00 na outra, com o
+   mesmo rótulo.
+
+### Proposta, ainda sem resposta do Thiago
+
+Implementar **uma** tela — o diálogo de apagar, que é a menor e já existe —,
+capturar por `HM_BL_SHOTS` e comparar com o JPEG por diferença de imagem. Aí
+"fidelidade" vira percentual em vez de opinião.
+
+---
+
+## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (fim de 17/09/2026)
+
+**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.10.zip` (SHA-1
+`07895fce…`, binário `7bccef12…`). As anteriores foram para a Lixeira, conferidas
+pelo SHA-1 antes. Bateria: **819 ok / 0 falhas**, também na cópia extraída sem Qt
+no PATH.
+
+**Decisões pendentes, em ordem de quem depende delas:**
+
+1. **Telas do William** — implementar? Por qual? (proposta acima)
+2. **Tela inicial 1b** — foi para o pacote por decisão do Thiago, mas segue sendo
+   um desenho de prova; não houve "aprovado" formal.
+3. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
+   carboidrato que a da planilha do pai (Frayn + kcal/g). Decisão clínica.
+4. **Estado estacionário**: pela regra do aparelho (CV ≤ 10% a cada 500 ms)
+   nenhuma janela do exame real passa; com médias de 1 min, 72 de 106 passariam.
+   Decisão clínica sobre a convenção.
+5. **Eixo do gráfico**: VO2 corta em 400 e o exame real chega a 486 (10 de 106
+   amostras); REE corta em 3.000 e chega a 3.479 (7 de 106).
+6. **Gráfico de energia não arrasta no tempo** — a curva é acumulada e
+   `fillFromFile()` não a reconstrói. Avisar na tela, reconstruir, ou deixar.
+
+**Auditoria de temas:** A-01, A-03 e A-04 corrigidos. Seguem abertos A-02, A-05,
+A-06 e os baixos A-07 a A-13 — a lista com local e tamanho está em
+`AUDITORIA_TEMAS.md`.
+
+**Sem hardware para provar, ainda:** pendrive/HD USB de verdade (a detecção nunca
+viu um), o painel da Advantech, e a placa com os dados reais (o demo do firmware
+segue com o gerador antigo, por causa da regra do `demo_backends.*`).
+
+**Ferramentas de verificação** (todas em `tools/`, com o porquê no cabeçalho de
+cada uma): `toque-real-windows.py` nos modos padrão, `--widgets`, `--saida`,
+`--usb`, `--arrasto`, `--escala`; `tinta-sobre-preenchimento.py --prova`;
+`verifica-nul.sh`; `i18n-*.py`; `font-cmap.py`.
 
 ---
 

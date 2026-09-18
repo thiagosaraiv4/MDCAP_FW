@@ -38,7 +38,18 @@ frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
     python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida] [--usb]
-                                       [--arrasto] [--escala N] [--sem-qt-no-path] [--fotos PASTA]
+                                       [--arrasto] [--barra] [--escala N] [--sem-qt-no-path]
+                                       [--fotos PASTA]
+
+    --barra            os dois botoes que a monitoracao poe na BARRA DE STATUS
+                       (17/09/2026): o de sair, no canto superior esquerdo, e o
+                       de info, a esquerda do sino. Eles moram fora da pagina,
+                       num objeto que guiShowPage nunca esconde -- entao alem
+                       de "o dedo chega neles" este modo checa o oposto, que e
+                       o risco de verdade: DEPOIS de sair da monitoracao, tocar
+                       no mesmo ponto nao pode fazer nada. Um botao de abortar
+                       exame clicavel de dentro da tela de ajustes seria o
+                       defeito, e ele nao aparece em captura nenhuma.
 
     --widgets          em vez dos seis toques por modo, exercita os controles
                        que a apresentacao usa e que o toque pode quebrar
@@ -129,6 +140,7 @@ so_widgets = '--widgets' in args
 so_saida = '--saida' in args
 so_usb = '--usb' in args
 so_arrasto = '--arrasto' in args
+so_barra = '--barra' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
@@ -689,6 +701,66 @@ try:
             ruins += not ok
             print('  %-50s %s' % (nome, 'ok' if ok else 'FALHOU'))
         print('CURSOR E SAIDA OK' if not ruins else '%d CHECAGEM(ENS) FALHARAM' % ruins)
+        sys.exit(1 if ruins else 0)
+
+    if so_barra:
+        def foto(x0, y0, x1, y1):
+            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
+
+        def mudou(a, b):
+            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
+            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
+
+        def toca(x, y, ms=80):
+            toque(int(ox + x * s), int(oy + y * s), ms)
+
+        # Coordenadas de TELA. A barra de status ocupa y 0..40 e e a mesma em
+        # todas as telas; os dois botoes tem 36x30 centrados nela.
+        # MEDIDO, e nao lido do codigo. O alinhamento na barra e relativo a
+        # area de CONTEUDO dela, e o recuo empurra os dois botoes 22 px: o
+        # codigo pede x=6 e o botao nasce em 28..63. A primeira versao deste
+        # modo tocou em 24 e 646 -- 4 e 5 px fora -- e acusou "o dedo nao abre o
+        # painel" com o dedo chegando certinho na barra, ao lado do botao.
+        CASA = (45, 20)         # botao de sair: 28..63
+        INFO = (623, 20)        # botao de info: 606..641
+        FECHAR = (592, 392)     # botao "Fechar" do painel de info
+        TUDO = (0, 0, 800, 480)
+
+        tecla(0x71)             # F2 = tela 02, a monitoracao
+        time.sleep(1.4)
+        checagens = []
+
+        a = foto(*TUDO)
+        toca(*INFO); time.sleep(1.0)
+        b = foto(*TUDO)
+        checagens.append(('o dedo abre o painel de info', mudou(a, b), 5.0, True))
+
+        toca(*FECHAR); time.sleep(1.0)
+        checagens.append(('e fecha', mudou(b, foto(*TUDO)), 5.0, True))
+
+        c = foto(*TUDO)
+        toca(*CASA); time.sleep(1.4)
+        d = foto(*TUDO)
+        checagens.append(('o dedo sai pela casa', mudou(c, d), 10.0, True))
+
+        # O CONTROLE QUE IMPORTA: fora da monitoracao, o mesmo ponto e barra
+        # vazia. Se o botao tivesse ficado para tras, este numero subiria.
+        toca(*CASA); time.sleep(1.2)
+        checagens.append(('fora dela, o mesmo ponto nao faz nada',
+                          mudou(d, foto(*TUDO)), 1.0, False))
+
+        ruins = 0
+        for nome, medido, limiar, minimo in checagens:
+            ok = (medido >= limiar) if minimo else (medido <= limiar)
+            ruins += not ok
+            print('  %-38s %5.1f%%  (%s %.1f%%)  %s'
+                  % (nome, medido, 'minimo' if minimo else 'maximo', limiar,
+                     'ok' if ok else 'FALHOU'))
+        if fotos:
+            foto(*TUDO).save(os.path.join(fotos, 'barra-fim.png'))
+        print('OS DOIS BOTOES DA BARRA SAO DA MONITORACAO E SO DELA' if not ruins
+              else '%d CHECAGEM(NS) FALHARAM' % ruins)
         sys.exit(1 if ruins else 0)
 
     if so_widgets:

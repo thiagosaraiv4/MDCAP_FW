@@ -4,6 +4,10 @@ Três telas que o William desenhou para o Metabolix M1, entregues em 17/09/2026.
 Guardadas aqui porque chegaram como anexo de conversa, e anexo de conversa se
 perde.
 
+> **A `02-monitoracao-painel.jpg` foi implementada em 17/09/2026.** O que não
+> foi copiado dela — e o porquê de cada item — está no fim deste arquivo e no
+> `ESTADO_DO_PROJETO.md`.
+
 | arquivo | tela |
 |---|---|
 | `01-monitoracao-larga.jpg` | monitoração com os dois gráficos ocupando a largura toda |
@@ -60,9 +64,20 @@ Menores: a data "Abr 24, 2026" está na ordem do inglês; e as curvas saem do ze
 em rampa, que é forma de dado sintético — o exame real do loop nunca começa
 assim.
 
-## Como medir a fidelidade, quando for a hora
+## Como medir a fidelidade — feito, em 17/09/2026
 
-Implementar UMA tela, capturar pelos pixels do LVGL (`HM_BL_SHOTS`) e comparar
-com o JPEG daqui por diferença de imagem. Aí "fidelidade" deixa de ser opinião e
-vira percentual. O diálogo de apagar é o candidato natural: é a menor das três e
-já existe uma versão dela.
+A tela `02-monitoracao-painel.jpg` **está implementada**, e a medida existe:
+`tools/fidelidade-desenho.py`, com controle negativo próprio (`--prova`).
+
+    python tools/fidelidade-desenho.py <captura>.png HM_BL/Docs/desenho-william/02-monitoracao-painel.jpg
+
+Ela NÃO compara pixel a pixel — as duas imagens têm pacientes, curvas e horários
+diferentes, e isso dominaria o número sem dizer nada sobre layout. Compara a
+geometria dos blocos pelo perfil de brilho, que sobrevive ao RGB565 e ao JPEG.
+
+Resultado da tela 02: coluna da direita a **4 px** do desenho; primeiro cartão
+**15 px** abaixo, por causa de uma faixa de estado e cronômetro que o desenho
+não tem e o aparelho precisa. O que ficou de fora do desenho, e por quê, está no
+`ESTADO_DO_PROJETO.md` de 17/09/2026.
+
+As outras duas telas seguem sem implementação.

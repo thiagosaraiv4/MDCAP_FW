@@ -48,6 +48,8 @@ uint16_t calorimeterVarWindow(void);
 
 lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
+/** O botao de sair/abortar, que mora na barra de status e nao na pagina. */
+lv_obj_t * calorimeterHomeButton(void);
 lv_obj_t * calorimeterInfoPanel(void);
 lv_obj_t * calorimeterNotePanel(void);
 lv_obj_t * calorimeterNoteTextarea(void);

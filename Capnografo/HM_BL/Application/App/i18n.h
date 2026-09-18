@@ -79,6 +79,8 @@ typedef enum {
     /* tipo de exame: pontual ou continuo */
     STR_EXAM_TYPE, STR_TYPE_SPOT, STR_TYPE_CONT, STR_TYPE_HINT,
     STR_SUBSTRATES, STR_FAT, STR_CARB, STR_PROT_NA,
+    /* rotulos da linha de identificacao da monitoracao */
+    STR_HDR_PATIENT, STR_HDR_AGE, STR_HDR_HEIGHT, STR_HDR_WEIGHT,
     STR_PRED_NA, STR_PRED_PCT, STR_RQ_NORMAL,
 
     /* ----- painel de informacoes ----- */

@@ -37,6 +37,28 @@ extern "C" {
  */
 void guiShowPage(lv_obj_t * page);
 
+/**
+ * @brief Registra um objeto da BARRA DE STATUS que pertence a UMA pagina.
+ *
+ * A barra e o unico chrome que guiShowPage nunca esconde — e por isso que um
+ * botao colocado nela continuaria visivel, e CLICAVEL, em todas as outras
+ * telas. Foi o que a monitoracao passou a precisar em 17/09/2026, quando os
+ * botoes de sair e de info sairam do rodape para a barra: sem este registro, o
+ * "Abortar" da monitoracao ficaria acessivel de dentro da tela de ajustes.
+ *
+ * Com onlyOnPage = true o objeto so aparece quando `page` estiver na frente;
+ * com false ele so DESAPARECE quando ela estiver — que e como a identificacao
+ * do paciente sai da barra na tela que ja a mostra inteira.
+ *
+ * Passando do teto o registro e ignorado, e o objeto fica com a visibilidade
+ * que tinha: perder um botao e melhor que escrever fora do vetor.
+ *
+ * @param page       pagina dona do objeto.
+ * @param obj        objeto na StatusBar.
+ * @param onlyOnPage true = so nesta pagina; false = em todas menos nesta.
+ */
+void guiRegisterChrome(lv_obj_t * page, lv_obj_t * obj, bool onlyOnPage);
+
 /* ---------------------------------------------------------------------------
  * Pilha de retorno
  *

@@ -1,10 +1,118 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **as telas do William** entraram no repositório (`HM_BL/Docs/desenho-william/`) com a análise de fidelidade: dá para ficar visualmente equivalente, **não** pixel a pixel, por três motivos medidos. Três itens do desenho não devem ser copiados — um deles inventa uma medida clínica. Nada foi implementado ainda. Antes, no mesmo dia: pacote **1.0.10**.
+> Última atualização: **17/09/2026** — **a tela de monitoração do William está implementada e medida**: a coluna da direita cai a 4 px do desenho, e o único desvio grande de geometria (15 px) é uma faixa que o desenho não tem e o aparelho precisa. O rodapé deixou de existir; Início/Abortar e Info foram para a barra de status, com registro de dono — botão de abortar exame não pode ficar clicável dentro dos ajustes, e há controle negativo provando que a bateria pega isso. Bateria **825 ok / 0 falhas**, toque real nos dois botões, e o firmware do U5 continua compilando.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖼️ A TELA 02 DO WILLIAM, IMPLEMENTADA (17/09/2026)
+
+> *"vamos começar com essa tela"* — a de monitoração com gráficos à esquerda e
+> painel de números à direita (`HM_BL/Docs/desenho-william/02-monitoracao-painel.jpg`).
+> Duas decisões do Thiago antes de começar: **Início/Abortar e Info na barra do
+> topo**, e **só GORD e CARB** nos substratos.
+
+### O que mudou de estrutura
+
+| antes | agora |
+|---|---|
+| cabeçalho de 34 px com modo, estado e cronômetro | **linha de identificação** com nome, sexo, idade, altura e peso — só na largura dos gráficos |
+| rodapé de 48 px com quatro botões | **sem rodapé**: Marcar/Gravar no pé da coluna direita, Início e Info na barra de status |
+| grade de números em 416 px à direita, abaixo do cabeçalho | **coluna de 360 px** do alto ao pé, em seis faixas |
+| faixa de qualidade sob os gráficos (2 arcos + barra empilhada de 3 segmentos) | **quatro arcos** na coluna: VO2, VCO2 (variação) e GORD, CARB (substratos) |
+| REE com borda de acento | REE **preenchida** de acento, com tinta `COL_ON_ACCENT` (só ficou seguro depois do A-04) |
+| gráfico de cima com 145 px de altura | **191 px** — os 82 px do cabeçalho e do rodapé voltaram para as curvas |
+
+**Mecanismo novo, e é o que tinha risco:** `guiRegisterChrome(página, objeto,
+onlyOnPage)` em `guiNav.c`. A barra de status é o único objeto que
+`guiShowPage` nunca esconde — botão posto ali **sem dono** continuaria clicável
+em todas as outras telas. São quatro registros: os dois botões e o rótulo do
+modo aparecem só na monitoração; a identificação do paciente **sai** da barra
+enquanto ela está na frente (senão o nome apareceria duas vezes, e por baixo do
+botão de sair).
+
+### Fidelidade, em número e não em opinião
+
+Ferramenta nova: **`tools/fidelidade-desenho.py`**. Ela **não** compara pixel a
+pixel — as duas imagens mostram pacientes, curvas e horários diferentes, então
+a maior parte da divergência seria conteúdo. Mede a geometria dos blocos, a
+partir do perfil de brilho (que sobrevive ao RGB565 e ao JPEG; cor não):
+
+| medida | captura | desenho | diferença |
+|---|---|---|---|
+| início da coluna da direita | x=444 | x=440 | **4 px** |
+| início do primeiro cartão | y=72 | y=57 | **15 px** |
+| diferença média por bloco de 50x30 | — | — | 22,6 de 255 (quase tudo conteúdo) |
+
+> **Controle negativo do medidor:** `--prova` compara o desenho com ele mesmo
+> deslocado 20 px. Acusa 20 px na vertical e 0 na horizontal — ou seja, o
+> detector enxerga. Sem isso, "bate com o desenho" poderia ser o script
+> devolvendo sempre a mesma coisa.
+
+Os 15 px são **uma faixa que o desenho não tem**: estado do exame e cronômetro.
+O desenho traz o relógio de parede na barra, que não diz há quanto tempo o
+paciente está sendo medido, e não tem onde dizer "SINAL RUIM" — que é o rótulo
+que informa se os números ao lado valem alguma coisa.
+
+### O que do desenho NÃO foi copiado, e por quê
+
+1. **O arco "PROT 13"** — o aparelho não mede oxidação proteica. O aviso "n/d"
+   não sumiu: passou para o painel de Info, porque dois arcos somando 100% sem
+   essa frase se leem como "a energia veio só de gordura e carboidrato".
+2. **"1.63 cm"** de altura — a tela escreve **170 cm**.
+3. **"Gênero"** — a tela escreve **Sexo**, que é como a tela de cadastro chama o
+   mesmo campo. Dois nomes para o mesmo dado no mesmo aparelho é pior que
+   divergir do desenho.
+4. **Eixo de tempo sob os gráficos** (0, 2:00, ... 10:00) — ficou de fora; a
+   janela continua escrita na legenda ("10 min"). Não medido, não prometido.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **825 ok / 0 falhas** (819 + 6 novas, todas da barra) |
+| toque REAL do Windows, modo novo `--barra` | info abre **12,0%**, fecha **12,0%**, casa sai **23,0%**, e fora da tela o mesmo ponto **0,0%** |
+| `--widgets` (regressão dos controles) | 6 de 6 |
+| firmware do STM32U5 | compila: 491.140 B de texto |
+| capturas do tour | 35 telas, sem tela quebrada |
+
+**Dois controles negativos**, porque um não bastava:
+
+| sabotagem | o que a bateria disse |
+|---|---|
+| tirar o `guiRegisterChrome` dos dois botões | falharam as duas checagens de "o dedo chega no botão" (eles nascem escondidos e nunca aparecem) |
+| ...e ainda fazê-los nascer VISÍVEIS | falharam as duas que importam: "fora da monitoração os dois botões somem" e "o mesmo ponto não chega em botão nenhum" |
+
+O segundo é o que prova o caso: com a primeira sabotagem, a checagem do
+vazamento passava **pelo motivo errado**.
+
+### Dois defeitos meus, achados por medida e não por leitura
+
+1. **"kcal/d" por cima de "predito indisponível"**: no rodapé do cartão as duas
+   dividem a linha, e a frase tem 150 px num cartão de 168. A unidade subiu para
+   debaixo do valor. *Apareceu na captura, não na conta.*
+2. **O nome do paciente sumindo sem reticência**: `LV_LABEL_LONG_DOT` com altura
+   automática **quebra a linha** em vez de cortar — "Demo Ventilador" virava
+   "Demo", com o resto escondido embaixo. Altura fixa de uma linha resolve.
+
+E um terceiro que era meu e não do código: o `--barra` acusou "o dedo não abre o
+painel" com o dedo chegando **4 px ao lado** do botão. O alinhamento na barra é
+relativo à área de CONTEÚDO dela, e o recuo empurra os botões 22 px adiante do
+que o código pede: `LEFT_MID, 6` nasce em x=28. As coordenadas da ferramenta
+agora são as **medidas**, e a bateria tira o ponto do próprio botão.
+
+### ⚠️ Armadilha de build desta máquina
+
+O `make` liga direto em `debug/QtLvgl.exe` e **isso falha calado**: o `ld` sai
+com erro sem mensagem e deixa um arquivo do TAMANHO CERTO cheio de zeros, que o
+Windows depois recusa com "arquivo corrompido e ilegível". Ligar com outro nome
+e copiar por cima funciona sempre. Antes disso ainda foi preciso **rodar o
+qmake de novo** no diretório de build: o Makefile era de 10/09 e não conhecia
+`exames_usb.cpp` nem `usb_win.cpp` — 61 referências indefinidas que não apontam
+o culpado (é a mesma lição do glob do qmake, já registrada).
 
 ---
 

@@ -173,7 +173,10 @@ static const strLang_t str[STR_COUNT] = {
     [STR_HOME]   = {"Início", "Home", "Inicio"},
     [STR_ABORT]  = {"Abortar", "Abort", "Abortar"},
     [STR_INFO]   = {"Info", "Info", "Info"},
-    [STR_MARKER] = {"Marcador de evento", "Event marker", "Marcador de evento"},
+    /* "Marcar evento" e nao "Marcador de evento": e botao, e botao diz o que
+     * faz. Encurtou junto com a mudanca de layout de 17/09/2026, quando ele
+     * passou de 230 px de rodape para ~170 na coluna da direita. */
+    [STR_MARKER] = {"Marcar evento", "Mark event", "Marcar evento"},
     [STR_MARKER_NEXT] = {"marcador na próxima amostra", "marker on next sample",
                          "marcador en la próxima muestra"},
     [STR_MARKER_NEED_REC] = {"grave o exame para marcar", "record the exam to mark",
@@ -222,13 +225,23 @@ static const strLang_t str[STR_COUNT] = {
                        "Puntual: medición de decenas de minutos.\n"
                        "Continuo: hasta que el paciente deje la cama."},
     [STR_START_REC]    = {"Iniciar gravação", "Start recording", "Iniciar grabación"},
-    [STR_SAVE_FINISH]  = {"Salvar / Finalizar teste", "Save / Finish test",
-                          "Guardar / Finalizar prueba"},
+    /* Encurtado em 17/09/2026 pelo mesmo motivo do STR_MARKER. Finalizar o
+     * teste JA salva — a barra dupla anunciava duas acoes onde ha uma. */
+    [STR_SAVE_FINISH]  = {"Finalizar teste", "Finish test",
+                          "Finalizar prueba"},
     [STR_NEW_EXAM_BTN] = {"Novo exame", "New exam", "Nuevo examen"},
     [STR_SUBSTRATES]   = {"SUBSTRATOS", "SUBSTRATES", "SUSTRATOS"},
     [STR_FAT]  = {"GORD", "FAT", "GRASA"},
     [STR_CARB] = {"CARB", "CARB", "CARB"},
     [STR_PROT_NA] = {"PROT n/d", "PROT n/a", "PROT n/d"},
+
+    /* Curtos de proposito: a linha de identificacao tem 452 px para cinco
+     * pares, e o rotulo da tela de cadastro traz a unidade dentro dele
+     * ("Peso (kg)") — aqui a unidade ja esta no valor, "65 kg". */
+    [STR_HDR_PATIENT] = {"Paciente", "Patient", "Paciente"},
+    [STR_HDR_AGE]     = {"Idade", "Age", "Edad"},
+    [STR_HDR_HEIGHT]  = {"Altura", "Height", "Altura"},
+    [STR_HDR_WEIGHT]  = {"Peso", "Weight", "Peso"},
     [STR_PRED_NA]  = {"predito indisponível", "predicted unavailable",
                       "predicho no disponible"},
     [STR_PRED_PCT] = {"do predito", "of predicted", "de lo predicho"},

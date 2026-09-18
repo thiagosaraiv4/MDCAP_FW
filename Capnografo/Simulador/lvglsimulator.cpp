@@ -3051,6 +3051,53 @@ static void runNavTest()
     navCheck("botao Info abre o painel",
              !lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN));
 
+    /* --- os dois botoes que a monitoracao poe na BARRA DE STATUS ---
+     *
+     * Eles moram FORA da pagina, num objeto que guiShowPage nunca esconde.
+     * Duas coisas podem dar errado e nenhuma aparece em captura:
+     *
+     * 1. o dedo nao chegar neles, por algo por cima;
+     * 2. eles sobreviverem a saida da tela -- um "Abortar exame" clicavel de
+     *    dentro dos ajustes.
+     *
+     * O ponto do toque sai das COORDENADAS DO PROPRIO BOTAO e nao de um numero
+     * escrito aqui: numero escrito aqui envelhece com o layout, e o que se quer
+     * saber e se o centro do botao chega nele -- ou seja, se ha algo por cima.
+     * O x de verdade, para a ferramenta de toque real, e outro: o alinhamento
+     * na barra e relativo a AREA DE CONTEUDO, e o recuo dela empurra os dois
+     * botoes 22 px adiante do que o codigo pede. Foi assim que o primeiro
+     * --barra bateu 4 px ao lado e acusou defeito que nao existia. */
+    {
+        lv_obj_update_layout(lv_screen_active());
+
+        lv_area_t a;
+        lv_obj_get_coords(calorimeterHomeButton(), &a);
+        lv_point_t pCasa = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+        navCheck("barra: o dedo no botao de sair chega nele",
+                 lv_indev_search_obj(lv_screen_active(), &pCasa) == calorimeterHomeButton());
+
+        lv_obj_get_coords(calorimeterInfoButton(), &a);
+        lv_point_t pInfo = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+        navCheck("barra: o dedo no botao de info chega nele",
+                 lv_indev_search_obj(lv_screen_active(), &pInfo) == calorimeterInfoButton());
+
+        navCheck("barra: na monitoracao, a identificacao do paciente sai da barra",
+                 lv_obj_has_flag(appStatusPatientLabel(), LV_OBJ_FLAG_HIDDEN));
+
+        /* Sai da tela: os dois tem de sumir e o paciente tem de voltar. */
+        loadCalHomeScreen();
+        lv_obj_update_layout(lv_screen_active());
+        navCheck("barra: fora da monitoracao, os dois botoes somem",
+                 lv_obj_has_flag(calorimeterHomeButton(), LV_OBJ_FLAG_HIDDEN) &&
+                 lv_obj_has_flag(calorimeterInfoButton(), LV_OBJ_FLAG_HIDDEN));
+        navCheck("barra: fora dela, o mesmo ponto nao chega em botao nenhum",
+                 lv_indev_search_obj(lv_screen_active(), &pCasa) != calorimeterHomeButton() &&
+                 lv_indev_search_obj(lv_screen_active(), &pInfo) != calorimeterInfoButton());
+        navCheck("barra: fora dela, a identificacao do paciente volta",
+                 !lv_obj_has_flag(appStatusPatientLabel(), LV_OBJ_FLAG_HIDDEN));
+        examFlowEnterMonitoring();
+    }
+
     /* Sair e voltar nao pode deixar o painel aberto por cima das curvas. */
     loadCalHomeScreen();
     examFlowEnterMonitoring();

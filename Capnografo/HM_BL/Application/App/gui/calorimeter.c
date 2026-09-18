@@ -35,19 +35,44 @@
 #include "examList.h"
 #include <math.h>
 #include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
+#include "alarms.h"        /* alarmsHighest: quem divide a barra com o modo */
 #include <string.h>
 
-/* Geometria. A StatusBar ocupa os 40px do topo; sobram 440. */
+/* Geometria. A StatusBar ocupa os 40px do topo; sobram 440.
+ *
+ * O arranjo e o do desenho do William, em
+ * HM_BL/Docs/desenho-william/02-monitoracao-painel.jpg: os dois graficos a
+ * esquerda, uma coluna de numeros a direita do alto ao pe, e a linha de
+ * identificacao do paciente ocupando SO a largura dos graficos — a coluna da
+ * direita comeca colada no topo da area util.
+ *
+ * O RODAPE DEIXOU DE EXISTIR. Os dois botoes de acao (marcar evento e gravar)
+ * foram para o pe da coluna direita; os dois de navegacao (inicio/abortar e
+ * info) subiram para a BARRA DE STATUS, por decisao do Thiago em 17/09/2026.
+ * A barra aparece em todas as telas, entao botao dela tem de dizer a qual
+ * pagina pertence — ver guiRegisterChrome, no fim de calorimeterInit.
+ *
+ * Os 48px do rodape e os 34 do cabecalho voltaram para os graficos e para os
+ * cartoes: o grafico de cima era 145px de altura e agora e 191. */
 #define CAL_Y0        40
 #define CAL_H         440
-#define HEADER_H      34
-#define FOOTER_H      48
-#define BODY_H        (CAL_H - HEADER_H - FOOTER_H)   /* 358 */
-#define CHART_W       384
-#define GRID_W        (800 - CHART_W)                 /* 416 */
-#define ROW1_H        130
-#define ROW2_H        114
-#define ROW3_H        (BODY_H - ROW1_H - ROW2_H)      /* 114 */
+#define PAT_H         46    /**< Linha paciente/sexo/idade/altura/peso.        */
+/* 440 e nao 452: e onde a coluna da direita comeca NO DESENHO, medido com
+ * tools/fidelidade-desenho.py. Com 452 a medida acusava 16 px de desvio. */
+#define CHART_W       440   /**< Coluna esquerda: os dois graficos.            */
+#define CHART_H       (CAL_H - PAT_H)                 /* 394 */
+#define PANEL_W       (800 - CHART_W)                 /* 348 */
+
+/* As seis faixas da coluna direita. Somam 412; com os cinco vaos de 4px e os
+ * 4px de recuo em cima e embaixo fecham exatamente os 440 da area util. A
+ * conta esta aqui porque uma faixa a mais sem tirar de outra nao estoura nada
+ * visivel — ela simplesmente empurra a ultima para fora da tela, calada. */
+#define PROW0_H        24   /**< estado do exame e cronometro                  */
+#define PROW1_H       122   /**< REE e RQ                                      */
+#define PROW2_H        86   /**< VO2 e VCO2                                    */
+#define PROW3_H        66   /**< os quatro arcos                               */
+#define PROW4_H        64   /**< FiO2/VT/VE/RF, ou FiO2/FeO2/FeCO2             */
+#define PROW5_H        50   /**< marcar evento e gravar                        */
 
 /* Periodo do calorimeterTask. Estava escrito 500 em tres lugares — na criacao
  * do timer, no examFlowTick e no comentario que os ligava. */
@@ -98,12 +123,11 @@ _Static_assert(TREND_POINTS <= CAL_TREND_POINTS_MAX,
  * o exame todo, com resolucao caindo pela metade a cada dobra. */
 #define ENERGY_STEP_MS0 10000u
 #define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
-/* 70 e nao 76. Os seis pixels vao para os graficos, que sao flex-grow e
- * crescem sozinhos. Nao sai de graca: o rotulo do arco ficava em y=60 com
- * fonte de 16px, ou seja exigia os 76 — baixar a faixa sem mexer nele cortava
- * "VO2" e "VCO2" pela metade. O arco encolheu de 56 para 50 e os dois rotulos
- * subiram junto. */
-#define BAND_H        70   /**< Faixa de qualidade da medida, sob os graficos. */
+/* A faixa de qualidade sob os graficos (BAND_H, 70px) saiu em 17/09/2026: os
+ * dois arcos de variabilidade e a barra empilhada dos substratos passaram para
+ * a fileira de arcos da coluna direita, que e onde o desenho do William os
+ * poe. Quem procurar o histerico dela: era um painel com dois arcos de 50px e
+ * uma barra de tres segmentos com rotulo proprio. */
 
 /** Janela da variabilidade: 5 minutos a 500 ms.
  *
@@ -158,9 +182,36 @@ typedef struct
 
 static metricCell_t cell[CELL_COUNT];
 
-static lv_obj_t * lb_headerPatient;
-static lv_obj_t * lb_headerMode;
-static lv_obj_t * lb_headerElapsed;
+/* Onde cada um desses tres mora, depois de 17/09/2026:
+ *
+ * - lb_barMode  vai para a BARRA DE STATUS, no lugar onde o desenho do William
+ *               escreve "Modo ventilador".
+ * - lb_state    fica na coluna da direita, na faixa fina do topo. E o rotulo
+ *               que diz se os numeros valem ("Coletando", "SINAL RUIM").
+ * - lb_elapsed  ao lado dele, a direita.
+ *
+ * Os NOMES mudaram junto: ate esta data lb_headerPatient guardava o MODO (a
+ * identificacao ja tinha subido para a barra em agosto) e lb_headerMode
+ * guardava o ESTADO. Com o modo indo para a barra e o estado ficando na
+ * pagina, os dois nomes passariam a apontar para o lugar errado ao mesmo
+ * tempo — e o comentario que explicava a troca ja tinha sido escrito uma vez. */
+static lv_obj_t * lb_barMode;
+static lv_obj_t * lb_state;
+static lv_obj_t * lb_elapsed;
+
+/* Linha de identificacao: cinco pares rotulo/valor, nesta ordem. */
+enum { PAT_NAME, PAT_SEX, PAT_AGE, PAT_HEIGHT, PAT_WEIGHT, PAT_FIELDS };
+
+static lv_obj_t * lb_patTag[PAT_FIELDS];
+static lv_obj_t * lb_patVal[PAT_FIELDS];
+
+/* O rotulo de cada campo, na ordem do enum. "Sexo" reaproveita a string da
+ * tela de cadastro de proposito: o desenho do William escreve "Genero", e o
+ * mesmo campo com dois nomes diferentes em duas telas do mesmo aparelho e pior
+ * que divergir do desenho. */
+static const strId_t patTagId[PAT_FIELDS] = {
+    STR_HDR_PATIENT, STR_SEX, STR_HDR_AGE, STR_HDR_HEIGHT, STR_HDR_WEIGHT
+};
 
 /* Quanto tempo a confirmacao do marcador ainda tem de ficar na tela.
  *
@@ -168,15 +219,13 @@ static lv_obj_t * lb_headerElapsed;
  * cada 500 ms — sem esta contagem a mensagem sumia antes de ser lida, e o
  * operador concluia que o botao nao fazia nada. */
 static uint32_t markerMsgMs;
-static lv_obj_t * bt_avgToggle;
-static lv_obj_t * lb_avgToggle;
-static lv_obj_t * ic_avgToggle;
-static lv_obj_t * lb_info;
+static lv_obj_t * bt_avgToggle;   /**< Inicio / Abortar, na barra de status. */
+static lv_obj_t * ic_avgHome;     /**< Glifo de casa (fonte).                 */
+static lv_obj_t * ic_avgToggle;   /**< Imagem de parar (lucide).              */
+static lv_obj_t * bt_info;        /**< Info, tambem na barra de status.       */
 static lv_obj_t * lb_marker;
-static lv_obj_t * lb_substTitle;
 static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
-static lv_obj_t * bt_info;
 static lv_obj_t * bt_marker;
 
 static lv_obj_t * chartTop;
@@ -198,9 +247,13 @@ typedef struct
 
 static varArc_t arcVO2;
 static varArc_t arcVCO2;
-
-static lv_obj_t * segBar[3];    /**< FAT, CHO, PRO — segmentos da barra. */
-static lv_obj_t * segLabel[3];
+/* Os substratos eram uma barra empilhada de tres segmentos (FAT, CHO, PRO).
+ * Viraram dois arcos, do mesmo tipo dos de variabilidade — e DOIS, nao tres:
+ * o desenho do William traz um "PROT 13" e este aparelho nao mede oxidacao
+ * proteica. Decisao do Thiago em 17/09/2026. O "n/d" que deixava isso explicito
+ * na tela passou para o painel de Info, que e onde ainda cabe uma frase. */
+static varArc_t arcFat;
+static varArc_t arcCho;
 
 /* Historico curto para o coeficiente de variacao. Circular, sem realocacao. */
 static float varHistVO2[VAR_WINDOW];
@@ -339,41 +392,143 @@ static void buildCell(metricCell_t * c, lv_obj_t * parent,
     c->lb_sub = NULL;
 }
 
-/** Anel de variabilidade, 56px. Sem o "botao" de arrastar do lv_arc: isto e
- *  indicador, nao controle — deixar o knob visivel convida a arrastar. */
-static void buildVarArc(varArc_t * v, lv_obj_t * parent, const char * name, lv_coord_t x)
+/**
+ * Reempilha uma celula para caber em faixa baixa: rotulo em cima a esquerda,
+ * valor a direita logo abaixo, unidade no rodape a direita.
+ *
+ * O arranjo padrao do buildCell centraliza o valor na vertical e poe a unidade
+ * no canto inferior direito — os dois ALINHADOS A DIREITA. Isso so funciona
+ * com cartao alto: com os 86px da fileira de VO2/VCO2 o valor de 44px ocupa de
+ * 26 a 70 e a unidade comeca em 66, e os dois se sobrepoem no canto. Empilhar
+ * e o que o desenho do William ja fazia.
+ */
+static void stackCell(metricCell_t * c, const lv_font_t * labelFont, lv_coord_t valueY)
 {
-    v->arc = lv_arc_create(parent);
-    lv_obj_set_size(v->arc, 50, 50);
-    lv_obj_set_pos(v->arc, x + 3, 2);
+    lv_obj_set_style_text_font(c->lb_label, labelFont, 0);
+    lv_obj_align(c->lb_label, LV_ALIGN_TOP_LEFT, 8, 2);
+    lv_obj_align(c->lb_value, LV_ALIGN_TOP_RIGHT, -8, valueY);
+    lv_obj_set_style_text_font(c->lb_unit, &lv_font_tt_16, 0);
+    lv_obj_align(c->lb_unit, LV_ALIGN_BOTTOM_RIGHT, -8, -2);
+}
+
+/** Anel indicador de 46px, com o valor dentro e o nome embaixo. Sem o "botao"
+ *  de arrastar do lv_arc: isto e indicador, nao controle — deixar o knob
+ *  visivel convida a arrastar.
+ *
+ *  Cada arco mora numa celula transparente de largura igual dentro da fileira,
+ *  em vez de receber um x em pixel. Assim acrescentar ou tirar um arco nao
+ *  exige recalcular a posicao dos outros — que foi exatamente o que aconteceu
+ *  quando o quinto arco do desenho (PROT) nao entrou.
+ *
+ *  @param max faixa do arco: 20 para coeficiente de variacao (acima disso a
+ *             leitura ja nao importa), 100 para fracao de substrato.
+ */
+static void buildVarArc(varArc_t * v, lv_obj_t * row, const char * name,
+                        int32_t max, lv_color_t col)
+{
+    lv_obj_t * cel = lv_obj_create(row);
+    lv_obj_remove_flag(cel, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_height(cel, LV_PCT(100));
+    lv_obj_set_flex_grow(cel, 1);
+    lv_obj_set_style_bg_opa(cel, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(cel, 0, 0);
+    lv_obj_set_style_pad_all(cel, 0, 0);
+
+    v->arc = lv_arc_create(cel);
+    lv_obj_set_size(v->arc, 46, 46);
+    lv_obj_align(v->arc, LV_ALIGN_TOP_MID, 0, 0);
     lv_arc_set_rotation(v->arc, 135);
     lv_arc_set_bg_angles(v->arc, 0, 270);
-    lv_arc_set_range(v->arc, 0, 20);   /* acima de 20% a leitura ja nao importa */
+    lv_arc_set_range(v->arc, 0, max);
     lv_arc_set_value(v->arc, 0);
     lv_obj_remove_flag(v->arc, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_remove_style(v->arc, NULL, LV_PART_KNOB);
     lv_obj_set_style_arc_width(v->arc, 5, LV_PART_MAIN);
     lv_obj_set_style_arc_width(v->arc, 5, LV_PART_INDICATOR);
     lv_obj_set_style_arc_color(v->arc, COL_BORDER, LV_PART_MAIN);
-    lv_obj_set_style_arc_color(v->arc, COL_ACCENT, LV_PART_INDICATOR);
+    lv_obj_set_style_arc_color(v->arc, col, LV_PART_INDICATOR);
 
-    v->lb_value = lv_label_create(parent);
+    v->lb_value = lv_label_create(cel);
     lv_label_set_text(v->lb_value, "--");
     lv_obj_set_style_text_font(v->lb_value, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(v->lb_value, COL_TEXT, 0);
-    /* Largura igual a do arco com texto centralizado: assim "1%" e "12%"
-     * ficam ambos no meio, sem recalcular posicao a cada atualizacao. */
-    lv_obj_set_width(v->lb_value, 56);
-    lv_obj_set_style_text_align(v->lb_value, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(v->lb_value, x, 20);
+    lv_obj_align(v->lb_value, LV_ALIGN_TOP_MID, 0, 15);
 
-    v->lb_name = lv_label_create(parent);
+    v->lb_name = lv_label_create(cel);
     lv_label_set_text(v->lb_name, name);
     lv_obj_set_style_text_font(v->lb_name, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(v->lb_name, COL_TEXT_TER, 0);
-    lv_obj_set_width(v->lb_name, 56);
-    lv_obj_set_style_text_align(v->lb_name, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(v->lb_name, x, 54);
+    lv_obj_align(v->lb_name, LV_ALIGN_TOP_MID, 0, 50);
+}
+
+/** Um par rotulo/valor da linha de identificacao, na posicao x e com a largura
+ *  dada. So o valor muda depois; o rotulo muda com o idioma. */
+static void patPair(lv_obj_t * parent, int i, lv_coord_t x, lv_coord_t w)
+{
+    lb_patTag[i] = lv_label_create(parent);
+    lv_obj_set_style_text_font(lb_patTag[i], &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_patTag[i], COL_TEXT_TER, 0);
+    lv_obj_set_pos(lb_patTag[i], x, 3);
+
+    lb_patVal[i] = lv_label_create(parent);
+    lv_label_set_text(lb_patVal[i], "--");
+    lv_obj_set_style_text_font(lb_patVal[i], &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_patVal[i], COL_TEXT, 0);
+    /* Largura fixa com reticencias: nome de paciente nao tem tamanho maximo, e
+     * sem isto ele atravessa os outros quatro campos. Mesma licao da barra de
+     * status, onde o nome passava por cima do relogio. */
+    lv_obj_set_width(lb_patVal[i], w);
+    /* Altura de uma linha, e nao automatica: com altura automatica o
+     * LV_LABEL_LONG_DOT QUEBRA a linha em vez de cortar, e o nome
+     * "Demo Ventilador" virou "Demo" com o resto escondido embaixo da linha —
+     * sem reticencia nenhuma para avisar. Fixando a altura, o corte aparece. */
+    lv_obj_set_height(lb_patVal[i], 22);
+    lv_label_set_long_mode(lb_patVal[i], LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(lb_patVal[i], x, 21);
+}
+
+/**
+ * Reescreve a linha de identificacao.
+ *
+ * Chamada por calorimeterTranslateWidgets, que roda ao ENTRAR na tela e a cada
+ * troca de idioma. Nao entra no ciclo de 500 ms porque o paciente nao muda com
+ * esta tela aberta: trocar de paciente passa pela tela de cadastro, e voltar
+ * de la reentra aqui.
+ *
+ * A altura sai em CENTIMETROS inteiros. O desenho do William escreve "1.63 cm",
+ * que erra a unidade por duas ordens de grandeza; hmbl.patient.heightCm ja
+ * guarda 163.
+ */
+static void refreshPatientRow(void)
+{
+    for(int i = 0; i < PAT_FIELDS; i++)
+        lv_label_set_text(lb_patTag[i], TXT(patTagId[i]));
+
+    lv_label_set_text(lb_patVal[PAT_NAME],
+                      hmbl.patient.name[0] ? hmbl.patient.name
+                                           : TXT(STR_NO_PATIENT));
+
+    /* "--" e nao "Nao informado": o campo tem 86px e a frase tem o dobro. Onde
+     * cabe a frase inteira e no painel de Info, que ja a escreve. */
+    lv_label_set_text(lb_patVal[PAT_SEX],
+                      hmbl.patient.gender == FEMALE ? TXT(STR_SEX_FEMALE) :
+                      hmbl.patient.gender == MALE   ? TXT(STR_SEX_MALE) : "--");
+
+    uint16_t age = patientAgeYears();
+    if(age) lv_label_set_text_fmt(lb_patVal[PAT_AGE], "%u", (unsigned)age);
+    else    lv_label_set_text(lb_patVal[PAT_AGE], "--");
+
+    if(hmbl.patient.heightCm)
+        lv_label_set_text_fmt(lb_patVal[PAT_HEIGHT], "%u cm",
+                              (unsigned)hmbl.patient.heightCm);
+    else
+        lv_label_set_text(lb_patVal[PAT_HEIGHT], "--");
+
+    if(hmbl.patient.weightKg)
+        lv_label_set_text_fmt(lb_patVal[PAT_WEIGHT], "%u kg",
+                              (unsigned)hmbl.patient.weightKg);
+    else
+        lv_label_set_text(lb_patVal[PAT_WEIGHT], "--");
 }
 
 /* ---------------------------------------------------------------------------
@@ -472,6 +627,11 @@ static void infoRefresh(void)
                                                : STR_INFO_NOT_STEADY),
                      TXT(signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
 
+    /* O "n/d" da proteina vive aqui desde que os substratos viraram dois arcos
+     * na tela de monitoracao. Ver o comentario de updateSubstrates. */
+    n += lv_snprintf(buf + n, sizeof(buf) - n, "\n\n%s: %s",
+                     TXT(STR_SUBSTRATES), TXT(STR_PROT_NA));
+
     lv_label_set_text(lb_infoBody, buf);
 }
 
@@ -526,8 +686,8 @@ static void buildInfoPanel(void)
  * cada chamador escolhe sua cor e seu tempo e a tela fica incoerente. */
 static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
 {
-    lv_label_set_text(lb_headerElapsed, TXT(id));
-    lv_obj_set_style_text_color(lb_headerElapsed, col, 0);
+    lv_label_set_text(lb_elapsed, TXT(id));
+    lv_obj_set_style_text_color(lb_elapsed, col, 0);
     markerMsgMs = ms;
 }
 
@@ -954,43 +1114,39 @@ void calorimeterInit(void)
     lv_obj_set_style_pad_all(wd_calorimeterPage, 0, 0);
     lv_obj_set_style_radius(wd_calorimeterPage, 0, 0);
 
-    /* ----- cabecalho: quem, em que modo, ha quanto tempo ----- */
-    lv_obj_t * header = lv_obj_create(wd_calorimeterPage);
-    lv_obj_remove_flag(header, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(header, 800, HEADER_H);
-    lv_obj_set_pos(header, 0, 0);
-    lv_obj_set_style_bg_color(header, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_width(header, 0, 0);
-    lv_obj_set_style_radius(header, 0, 0);
-    lv_obj_set_style_pad_all(header, 0, 0);
-
-    /* O modo, e nao o paciente. A identificacao subiu para a barra de status,
-     * que aparece em todas as telas; mante-la aqui tambem punha o mesmo nome
-     * duas vezes, uma embaixo da outra.
+    /* ----- linha de identificacao: quem esta sendo medido -----
      *
-     * O modo ganha o lugar porque decide QUAIS parametros a tela mostra —
-     * VT/VE/RF so existem com ventilador — e ate agora so aparecia de relance
-     * no texto de estado, quando nao havia exame em curso. */
-    lb_headerPatient = lv_label_create(header);
-    lv_obj_set_style_text_font(lb_headerPatient, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_headerPatient, COL_TEXT_SEC, 0);
-    lv_obj_align(lb_headerPatient, LV_ALIGN_LEFT_MID, 12, 0);
+     * Ocupa so a largura dos graficos, como no desenho: a coluna de numeros da
+     * direita comeca colada no topo.
+     *
+     * A identificacao VOLTA para a pagina depois de ter subido para a barra em
+     * agosto. O motivo de la era duplicacao — o cabecalho mostrava so o nome, e
+     * o nome ja estava na barra. Aqui nao ha duplicacao, porque a barra deixa
+     * de mostrar o paciente enquanto esta tela estiver na frente (ver o
+     * registro de chrome no fim desta funcao) e porque a linha nao repete um
+     * nome: ela traz sexo, idade, altura e peso, que sao o que faz um REE de
+     * 1.800 kcal/dia ser alto ou baixo para ESTE paciente. */
+    lv_obj_t * patRow = lv_obj_create(wd_calorimeterPage);
+    lv_obj_remove_flag(patRow, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(patRow, CHART_W, PAT_H);
+    lv_obj_set_pos(patRow, 0, 0);
+    lv_obj_set_style_bg_color(patRow, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_width(patRow, 0, 0);
+    lv_obj_set_style_radius(patRow, 0, 0);
+    lv_obj_set_style_pad_all(patRow, 0, 0);
 
-    lb_headerMode = lv_label_create(header);
-    lv_obj_set_style_text_font(lb_headerMode, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_headerMode, COL_ACCENT, 0);
-    lv_obj_align(lb_headerMode, LV_ALIGN_CENTER, 0, 0);
-
-    lb_headerElapsed = lv_label_create(header);
-    lv_obj_set_style_text_font(lb_headerElapsed, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_headerElapsed, COL_TEXT_SEC, 0);
-    lv_obj_align(lb_headerElapsed, LV_ALIGN_RIGHT_MID, -12, 0);
+    /* x e largura de cada campo. O ultimo termina em 446, seis pixels antes da
+     * borda da coluna: os valores tem largura fixa, entao o que nao couber vira
+     * reticencia dentro do proprio campo e nao invade o vizinho. */
+    static const lv_coord_t patX[PAT_FIELDS] = {  12, 152, 244, 290, 364 };
+    static const lv_coord_t patW[PAT_FIELDS] = { 134,  86,  40,  68,  70 };
+    for(int i = 0; i < PAT_FIELDS; i++) patPair(patRow, i, patX[i], patW[i]);
 
     /* ----- tendencias ----- */
     lv_obj_t * chartCol = lv_obj_create(wd_calorimeterPage);
     lv_obj_remove_flag(chartCol, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(chartCol, CHART_W, BODY_H);
-    lv_obj_set_pos(chartCol, 0, HEADER_H);
+    lv_obj_set_size(chartCol, CHART_W, CHART_H);
+    lv_obj_set_pos(chartCol, 0, PAT_H);
     lv_obj_set_style_bg_opa(chartCol, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(chartCol, 0, 0);
     lv_obj_set_style_pad_all(chartCol, 4, 0);
@@ -1092,80 +1248,45 @@ void calorimeterInit(void)
     lv_obj_add_event_cb(chartBottom, chartTapEvent, LV_EVENT_CLICKED,
                         (void *)(uintptr_t)CAL_CHART_METAB);
 
-    /* ----- faixa de qualidade da medida -----
+    /* ----- coluna dos numeros, a direita -----
      *
-     * Entra sob os graficos, do lado das tendencias e nao dos numeros
-     * instantaneos, porque as duas coisas aqui descrevem a MEDIDA e nao o
-     * paciente: quanto ela variou e de que substrato veio a energia.
+     * Ordem de leitura de cima para baixo, como no desenho do William: o que
+     * decide conduta primeiro (REE e RQ), depois o que foi medido de fato
+     * (VO2 e VCO2), depois quanto a medida merece confianca e de onde veio a
+     * energia (os quatro arcos), e por ultimo os parametros de ventilacao. Os
+     * dois botoes de acao fecham a coluna. */
+    lv_obj_t * panelCol = lv_obj_create(wd_calorimeterPage);
+    lv_obj_remove_flag(panelCol, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(panelCol, PANEL_W, CAL_H);
+    lv_obj_set_pos(panelCol, CHART_W, 0);
+    lv_obj_set_style_bg_opa(panelCol, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(panelCol, 0, 0);
+    lv_obj_set_style_pad_all(panelCol, 4, 0);
+    lv_obj_set_style_pad_row(panelCol, 4, 0);
+    lv_obj_set_flex_flow(panelCol, LV_FLEX_FLOW_COLUMN);
+
+    /* Faixa fina de estado e cronometro.
      *
-     * Como os dois graficos sao flex-grow, acrescentar esta faixa de altura
-     * fixa faz os dois encolherem sozinhos. */
-    lv_obj_t * band = lv_obj_create(chartCol);
-    lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(band, LV_PCT(100), BAND_H);
-    lv_obj_set_style_bg_color(band, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_color(band, COL_BORDER, 0);
-    lv_obj_set_style_border_width(band, 1, 0);
-    lv_obj_set_style_radius(band, 6, 0);
-    lv_obj_set_style_pad_all(band, 0, 0);
+     * NAO esta no desenho, e entra assim mesmo. O desenho poe o relogio de
+     * PAREDE na barra do topo, que nao diz ha quanto tempo o paciente esta
+     * sendo medido, e nao tem onde dizer o estado ("Coletando", "SINAL RUIM") —
+     * que e justamente o rotulo que informa se os numeros abaixo valem alguma
+     * coisa. Vinte e quatro pixels e o preco. */
+    lv_obj_t * strip = buildRow(panelCol, PROW0_H);
 
-    buildVarArc(&arcVO2,  band, "VO2",  6);
-    buildVarArc(&arcVCO2, band, "VCO2", 72);
+    lb_state = lv_label_create(strip);
+    lv_obj_set_style_text_font(lb_state, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_state, COL_TEXT_SEC, 0);
+    lv_obj_set_flex_grow(lb_state, 1);
 
-    lb_substTitle = lv_label_create(band);
-    lv_obj_set_style_text_font(lb_substTitle, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lb_substTitle, COL_TEXT_TER, 0);
-    lv_obj_set_pos(lb_substTitle, 146, 6);
+    lb_elapsed = lv_label_create(strip);
+    lv_obj_set_style_text_font(lb_elapsed, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_elapsed, COL_TEXT_SEC, 0);
 
-    /* Barra empilhada de tres segmentos. A largura de cada um e definida em
-     * porcentagem, entao a soma preenche a barra sem calculo de pixel. */
-    lv_obj_t * bar = lv_obj_create(band);
-    lv_obj_remove_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(bar, 190, 14);
-    lv_obj_set_pos(bar, 146, 26);
-    lv_obj_set_style_bg_color(bar, COL_BG_APP, 0);
-    lv_obj_set_style_border_width(bar, 0, 0);
-    lv_obj_set_style_radius(bar, 7, 0);
-    lv_obj_set_style_pad_all(bar, 0, 0);
-    lv_obj_set_style_clip_corner(bar, true, 0);
-    lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
-
-    /* PRO fica em cinza, nao num terceiro acento: o design system permite dois,
-     * e a proteina e a fracao que o aparelho nao mede (ver abaixo). */
-    const lv_color_t segColor[3] = { COL_ACCENT, COL_ACCENT_2, COL_TEXT_TER };
-    for(int i = 0; i < 3; i++) {
-        segBar[i] = lv_obj_create(bar);
-        lv_obj_remove_flag(segBar[i], LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_height(segBar[i], LV_PCT(100));
-        lv_obj_set_style_bg_color(segBar[i], segColor[i], 0);
-        lv_obj_set_style_border_width(segBar[i], 0, 0);
-        lv_obj_set_style_radius(segBar[i], 0, 0);
-        lv_obj_set_style_pad_all(segBar[i], 0, 0);
-
-        segLabel[i] = lv_label_create(band);
-        lv_obj_set_style_text_font(segLabel[i], &lv_font_tt_16, 0);
-        lv_obj_set_style_text_color(segLabel[i], segColor[i], 0);
-        lv_obj_set_pos(segLabel[i], 146 + i * 79, 46);
-    }
-
-    /* ----- grade numerica ----- */
-    lv_obj_t * grid = lv_obj_create(wd_calorimeterPage);
-    lv_obj_remove_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(grid, GRID_W, BODY_H);
-    lv_obj_set_pos(grid, CHART_W, HEADER_H);
-    lv_obj_set_style_bg_opa(grid, LV_OPA_TRANSP, 0);
-    lv_obj_set_style_border_width(grid, 0, 0);
-    lv_obj_set_style_pad_all(grid, 4, 0);
-    lv_obj_set_style_pad_row(grid, 4, 0);
-    lv_obj_set_flex_flow(grid, LV_FLEX_FLOW_COLUMN);
-
-    lv_obj_t * row1 = buildRow(grid, ROW1_H - 4);
+    /* ----- os dois parametros de decisao ----- */
+    lv_obj_t * row1 = buildRow(panelCol, PROW1_H);
     buildCell(&cell[CELL_REE], row1, "REE", "kcal/d", &lv_font_tt_44);
     buildCell(&cell[CELL_RQ],  row1, "RQ",  "",       &lv_font_tt_44);
-    /* A REE leva mais largura que a RQ: e o parametro que decide a prescricao
-     * (ERU-P01), carrega quatro digitos e ainda a linha do predito embaixo. */
-    lv_obj_set_flex_grow(cell[CELL_REE].box, 3);
-    lv_obj_set_flex_grow(cell[CELL_RQ].box, 2);
 
     /* REE e RQ ganham linha de contexto: o numero sozinho nao decide nada.
      * 1800 kcal/dia e muito ou pouco conforme o predito do paciente, e um RQ
@@ -1179,89 +1300,155 @@ void calorimeterInit(void)
     }
     lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
 
-    /* A REE e o parametro que orienta a prescricao (ERU-P01). Ganha borda de
-     * acento para se destacar sem precisar de cor no numero — assim o valor
-     * continua em texto primario e vermelho/ambar seguem livres para alarme. */
-    lv_obj_set_style_border_color(cell[CELL_REE].box, COL_ACCENT, 0);
-    lv_obj_set_style_border_width(cell[CELL_REE].box, 2, 0);
+    /* A unidade sobe para debaixo do valor, em vez de ficar no rodape.
+     *
+     * No rodape ela divide a linha com a frase do predito, e "predito
+     * indisponivel" tem 150px num cartao de 168: as duas se sobrepunham. Nao
+     * era conta errada, era conta que eu nao fiz — apareceu na captura. */
+    for(int i = 0; i < 2; i++) {
+        calCell_t id = (i == 0) ? CELL_REE : CELL_RQ;
+        lv_obj_set_style_text_font(cell[id].lb_label, &lv_font_tt_20, 0);
+        lv_obj_align(cell[id].lb_label, LV_ALIGN_TOP_LEFT, 8, 2);
+        lv_obj_align(cell[id].lb_value, LV_ALIGN_TOP_RIGHT, -8, 22);
+        lv_obj_align(cell[id].lb_unit,  LV_ALIGN_TOP_RIGHT, -8, 68);
+    }
 
-    lv_obj_t * row2 = buildRow(grid, ROW2_H - 4);
+    /* A REE e o parametro que orienta a prescricao (ERU-P01), e no desenho do
+     * William ela e o unico cartao PREENCHIDO com a cor de acento — nao um
+     * cartao escuro com borda colorida, que era como ela se destacava aqui.
+     *
+     * Preencher so ficou seguro depois do A-04: a tinta sobre o acento e
+     * COL_ON_ACCENT, que existe justamente porque no tema claro texto claro
+     * sobre o acento dava 3,98 de contraste, abaixo do piso de 4,5. */
+    lv_obj_set_style_bg_color(cell[CELL_REE].box, COL_ACCENT, 0);
+    lv_obj_set_style_border_color(cell[CELL_REE].box, COL_ACCENT, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_label, COL_ON_ACCENT, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_value, COL_ON_ACCENT, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_unit,  COL_ON_ACCENT, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_sub,   COL_ON_ACCENT, 0);
+
+    /* ----- o par medido diretamente ----- */
+    lv_obj_t * row2 = buildRow(panelCol, PROW2_H);
     buildCell(&cell[CELL_VO2],  row2, "VO2",  "mL/min", &lv_font_tt_44);
     buildCell(&cell[CELL_VCO2], row2, "VCO2", "mL/min", &lv_font_tt_44);
+    stackCell(&cell[CELL_VO2],  &lv_font_tt_20, 20);
+    stackCell(&cell[CELL_VCO2], &lv_font_tt_20, 20);
 
-    lv_obj_t * row3 = buildRow(grid, ROW3_H - 4);
-    buildCell(&cell[CELL_S1], row3, "", "", &lv_font_tt_28);
-    buildCell(&cell[CELL_S2], row3, "", "", &lv_font_tt_28);
-    buildCell(&cell[CELL_S3], row3, "", "", &lv_font_tt_28);
-    buildCell(&cell[CELL_S4], row3, "", "", &lv_font_tt_28);
+    /* ----- quanto a medida variou, e de onde veio a energia -----
+     *
+     * Os dois primeiros arcos sao COEFICIENTE DE VARIACAO, onde menor e melhor
+     * e o limite de 10% troca a cor. Os dois ultimos sao COMPOSICAO, somam 100%
+     * e nao tem limite para trocar cor nenhuma. Ficam lado a lado porque o
+     * desenho os poe assim e porque as quatro leituras descrevem a MEDIDA, e
+     * nao o paciente.
+     *
+     * Sao QUATRO e nao cinco: o desenho traz um quinto, "PROT 13", e este
+     * aparelho nao mede oxidacao proteica — ela exige nitrogenio urinario de
+     * 24 horas. Numero ali seria medida inventada. Decisao do Thiago em
+     * 17/09/2026: so GORD e CARB. */
+    lv_obj_t * row3 = buildRow(panelCol, PROW3_H);
+    buildVarArc(&arcVO2,  row3, "VO2",          20,  COL_ACCENT);
+    buildVarArc(&arcVCO2, row3, "VCO2",         20,  COL_ACCENT);
+    buildVarArc(&arcFat,  row3, TXT(STR_FAT),  100,  COL_ACCENT);
+    buildVarArc(&arcCho,  row3, TXT(STR_CARB), 100,  COL_ACCENT_2);
 
-    /* ----- barra de comandos ----- */
-    lv_obj_t * footer = lv_obj_create(wd_calorimeterPage);
-    lv_obj_remove_flag(footer, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_size(footer, 800, FOOTER_H);
-    lv_obj_set_pos(footer, 0, HEADER_H + BODY_H);
-    lv_obj_set_style_bg_color(footer, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_width(footer, 0, 0);
-    lv_obj_set_style_radius(footer, 0, 0);
-    lv_obj_set_style_pad_all(footer, 0, 0);
+    /* ----- os quatro que mudam com o modo ----- */
+    lv_obj_t * row4 = buildRow(panelCol, PROW4_H);
+    buildCell(&cell[CELL_S1], row4, "", "", &lv_font_tt_28);
+    buildCell(&cell[CELL_S2], row4, "", "", &lv_font_tt_28);
+    buildCell(&cell[CELL_S3], row4, "", "", &lv_font_tt_28);
+    buildCell(&cell[CELL_S4], row4, "", "", &lv_font_tt_28);
+    for(int i = CELL_S1; i <= CELL_S4; i++)
+        stackCell(&cell[i], &lv_font_tt_16, 13);
 
-    /* 44px de altura = 8,4mm na tela de 7". Os calorimetros de referencia
-     * usam ~9mm nesta barra; abaixo disso fica ruim de acertar com luva. */
+    /* ----- as duas acoes -----
+     *
+     * 44px de altura = 8,4mm na tela de 7". Os calorimetros de referencia usam
+     * ~9mm nesta barra; abaixo disso fica ruim de acertar com luva. Por isso a
+     * faixa tem 50: os botoes sao TOUCH_MIN e sobram 3px de respiro. */
+    lv_obj_t * row5 = buildRow(panelCol, PROW5_H);
 
-    /* Abortar tem contorno vermelho, nao preenchimento: descarta o exame
-     * inteiro e nao deve ser o botao mais chamativo da barra. Quem domina e
-     * "Salvar / Finalizar", que e a acao esperada ao fim de um teste. */
-    /* As larguras cresceram ~20px em relacao ao layout so-texto para acomodar
-     * o icone e o espaco entre ele e o rotulo; os X foram reajustados para
-     * manter os 8px de respiro entre botoes. */
-    bt_avgToggle = lv_button_create(footer);
-    lv_obj_set_size(bt_avgToggle, 150, 44);
-    lv_obj_align(bt_avgToggle, LV_ALIGN_LEFT_MID, 8, 0);
-    lv_obj_set_style_bg_color(bt_avgToggle, COL_BG_PANEL, 0);
-    lv_obj_set_style_border_color(bt_avgToggle, COL_ALARM, 0);
-    lv_obj_set_style_border_width(bt_avgToggle, 1, 0);
-    lv_obj_set_style_radius(bt_avgToggle, 6, 0);
-    ic_avgToggle = footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
-    lb_avgToggle = lv_label_create(bt_avgToggle);
-    lv_label_set_text(lb_avgToggle, TXT(STR_ABORT));
-    lv_obj_set_style_text_font(lb_avgToggle, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_avgToggle, COL_ALARM, 0);
-    lv_obj_add_event_cb(bt_avgToggle, abortEvent, LV_EVENT_CLICKED, NULL);
-
-    bt_info = lv_button_create(footer);
-    lv_obj_set_size(bt_info, 120, 44);
-    lv_obj_align(bt_info, LV_ALIGN_LEFT_MID, 166, 0);
-    lv_obj_set_style_bg_color(bt_info, COL_BG_PANEL, 0);
-    lv_obj_set_style_border_color(bt_info, COL_BORDER, 0);
-    lv_obj_set_style_border_width(bt_info, 1, 0);
-    lv_obj_set_style_radius(bt_info, 6, 0);
-    footerIcon(bt_info, lucide_info, COL_TEXT);
-    lb_info = lv_label_create(bt_info);
-    lv_obj_set_style_text_font(lb_info, &lv_font_tt_20, 0);
-    lv_obj_add_event_cb(bt_info, infoEvent, LV_EVENT_CLICKED, NULL);
-
-    bt_marker = lv_button_create(footer);
-    lv_obj_set_size(bt_marker, 230, 44);
-    lv_obj_align(bt_marker, LV_ALIGN_LEFT_MID, 294, 0);
+    bt_marker = lv_button_create(row5);
+    lv_obj_set_height(bt_marker, TOUCH_MIN);
+    lv_obj_set_flex_grow(bt_marker, 1);
     lv_obj_set_style_bg_color(bt_marker, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_marker, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_marker, 1, 0);
     lv_obj_set_style_radius(bt_marker, 6, 0);
     footerIcon(bt_marker, lucide_flag, COL_TEXT);
     lb_marker = lv_label_create(bt_marker);
-    lv_obj_set_style_text_font(lb_marker, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(lb_marker, &lv_font_tt_16, 0);
     lv_obj_add_event_cb(bt_marker, markerEvent, LV_EVENT_CLICKED, NULL);
 
-    bt_record = lv_button_create(footer);
-    lv_obj_set_size(bt_record, 260, 44);
-    lv_obj_align(bt_record, LV_ALIGN_RIGHT_MID, -8, 0);
+    bt_record = lv_button_create(row5);
+    lv_obj_set_height(bt_record, TOUCH_MIN);
+    lv_obj_set_flex_grow(bt_record, 1);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
     lv_obj_set_style_radius(bt_record, 6, 0);
     footerIcon(bt_record, lucide_save, COL_ON_ACCENT);
     lb_record = lv_label_create(bt_record);
-    lv_obj_set_style_text_font(lb_record, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(lb_record, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_record, COL_ON_ACCENT, 0);
     lv_obj_add_event_cb(bt_record, recordEvent, LV_EVENT_CLICKED, NULL);
+
+    /* ----- o que esta tela poe na barra de status -----
+     *
+     * Decisao do Thiago em 17/09/2026, e e o que o desenho mostra: o canto
+     * superior esquerdo leva o botao de sair e a barra leva o modo do teste.
+     *
+     * A barra e o unico objeto que guiShowPage nunca esconde, entao quem poe
+     * algo ali tem de dizer a qual pagina aquilo pertence — senao o Abortar da
+     * monitoracao fica clicavel de dentro da tela de ajustes. Os tres nascem
+     * escondidos porque esta funcao roda na partida, com outra tela na frente. */
+    bt_avgToggle = lv_button_create(StatusBar);
+    lv_obj_set_size(bt_avgToggle, 36, 30);
+    lv_obj_align(bt_avgToggle, LV_ALIGN_LEFT_MID, 6, 0);
+    lv_obj_set_style_bg_color(bt_avgToggle, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_avgToggle, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_avgToggle, 1, 0);
+    lv_obj_set_style_radius(bt_avgToggle, 6, 0);
+    lv_obj_set_style_pad_all(bt_avgToggle, 0, 0);
+    /* Dois icones no mesmo botao, um visivel por vez: a casa e glifo de FONTE
+     * (ICON_HOME) e o parar e IMAGEM (lucide_square) — nao ha casa no conjunto
+     * lucide embarcado nem quadrado na fonte. Objeto escondido nao entra no
+     * layout flex, entao o que sobra fica centralizado sozinho. */
+    ic_avgHome = lv_label_create(bt_avgToggle);
+    lv_label_set_text(ic_avgHome, ICON_HOME);
+    lv_obj_set_style_text_font(ic_avgHome, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(ic_avgHome, COL_TEXT_SEC, 0);
+    ic_avgToggle = footerIcon(bt_avgToggle, lucide_square, COL_ALARM);
+    lv_obj_add_flag(ic_avgToggle, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(bt_avgToggle, abortEvent, LV_EVENT_CLICKED, NULL);
+
+    bt_info = lv_button_create(StatusBar);
+    lv_obj_set_size(bt_info, 36, 30);
+    /* -136 e nao -96: o sino do silenciar mora em -96 e tem 20px de largura. */
+    lv_obj_align(bt_info, LV_ALIGN_RIGHT_MID, -136, 0);
+    lv_obj_set_style_bg_color(bt_info, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_info, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_info, 1, 0);
+    lv_obj_set_style_radius(bt_info, 6, 0);
+    lv_obj_set_style_pad_all(bt_info, 0, 0);
+    footerIcon(bt_info, lucide_info, COL_TEXT);
+    lv_obj_add_event_cb(bt_info, infoEvent, LV_EVENT_CLICKED, NULL);
+
+    lb_barMode = lv_label_create(StatusBar);
+    lv_obj_set_style_text_font(lb_barMode, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_barMode, COL_TEXT_SEC, 0);
+    lv_obj_align(lb_barMode, LV_ALIGN_LEFT_MID, 52, 0);
+
+    lv_obj_add_flag(bt_avgToggle, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(bt_info,      LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(lb_barMode,   LV_OBJ_FLAG_HIDDEN);
+
+    guiRegisterChrome(wd_calorimeterPage, bt_avgToggle, true);
+    guiRegisterChrome(wd_calorimeterPage, bt_info,      true);
+    guiRegisterChrome(wd_calorimeterPage, lb_barMode,   true);
+    /* E a identificacao do paciente SAI da barra enquanto esta tela estiver na
+     * frente: aqui ela aparece inteira, com sexo, idade, altura e peso. Sem
+     * isto o nome apareceria duas vezes — e por baixo do botao de sair, que
+     * ocupa justamente o canto onde ele mora. */
+    guiRegisterChrome(wd_calorimeterPage, appStatusPatientLabel(), false);
 
     calorimeterSetMode(MODE_VENTILATOR);
     calorimeterTranslateWidgets();
@@ -1333,8 +1520,8 @@ void calorimeterTranslateWidgets(void)
                              col = COL_TEXT_SEC;       break;
     }
 
-    lv_label_set_text(lb_headerMode, txt);
-    lv_obj_set_style_text_color(lb_headerMode, col, 0);
+    lv_label_set_text(lb_state, txt);
+    lv_obj_set_style_text_color(lb_state, col, 0);
 
     /* O botao primario muda de significado com o estado: antes de gravar ele
      * inicia, durante ele finaliza. Dois botoes separados dariam ao operador a
@@ -1353,14 +1540,28 @@ void calorimeterTranslateWidgets(void)
     bool rec = (examFlowState() == EXAM_RECORDING);
     lv_color_t abortCol = rec ? COL_ALARM : COL_TEXT_SEC;
 
-    lv_label_set_text(lb_avgToggle, TXT(rec ? STR_ABORT : STR_HOME));
-    lv_obj_set_style_text_color(lb_avgToggle, abortCol, 0);
+    /* Na barra o botao troca de ICONE e nao de rotulo — nao cabe texto ali.
+     * Casa quando ele so sai da tela; quadrado de parar quando ele descarta o
+     * exame, e vermelho so nesse caso, que e o unico em que ha dado a perder. */
+    if(rec) {
+        lv_obj_add_flag(ic_avgHome, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(ic_avgToggle, LV_OBJ_FLAG_HIDDEN);
+    }
+    else {
+        lv_obj_remove_flag(ic_avgHome, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ic_avgToggle, LV_OBJ_FLAG_HIDDEN);
+    }
+    lv_obj_set_style_text_color(ic_avgHome, abortCol, 0);
     lv_obj_set_style_border_color(bt_avgToggle, rec ? COL_ALARM : COL_BORDER, 0);
     lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
 
-    lv_label_set_text(lb_info,       TXT(STR_INFO));
-    lv_label_set_text(lb_marker,     TXT(STR_MARKER));
-    lv_label_set_text(lb_substTitle, TXT(STR_SUBSTRATES));
+    lv_label_set_text(lb_marker, TXT(STR_MARKER));
+
+    /* Os dois arcos de substrato levam rotulo traduzido; os de variabilidade
+     * sao siglas de grandeza e nao mudam de idioma. */
+    lv_label_set_text(arcFat.lb_name, TXT(STR_FAT));
+    lv_label_set_text(arcCho.lb_name, TXT(STR_CARB));
+    refreshPatientRow();
 
     /* Estes dois sao escritos na criacao dos widgets e nao por nenhuma tarefa
      * periodica, entao sem reaplicar aqui ficariam no idioma em que a tela
@@ -1483,10 +1684,13 @@ static void updateVarArc(varArc_t * v, float cv)
  * RQ 0,707 = oxidacao de gordura pura; RQ 1,00 = carboidrato puro. A fracao de
  * carboidrato e a posicao do RQ medido entre os dois extremos.
  *
- * PRO fica sempre em 0: a fracao proteica exige nitrogenio urinario, que este
- * aparelho nao mede. Mostrar zero e honesto — estimar sem a coleta produziria
- * um numero que parece medido e nao e. O rotulo diz "n/d" para nao passar por
- * "o paciente nao oxida proteina", que seria falso.
+ * A PROTEINA NAO APARECE. A fracao proteica exige nitrogenio urinario de 24
+ * horas, que este aparelho nao coleta: estimar sem ela produziria um numero que
+ * parece medido e nao e. Ate 17/09/2026 a tela mostrava um terceiro segmento
+ * escrito "PROT n/d", e agora sao dois arcos so — entao o aviso mudou de lugar
+ * e NAO sumiu: ele esta no painel de Info. Dois arcos que somam 100% sem essa
+ * frase em algum lugar se leem como "a energia veio so de gordura e
+ * carboidrato", que e uma afirmacao que este aparelho nao mede.
  */
 static void updateSubstrates(float rq)
 {
@@ -1495,15 +1699,11 @@ static void updateSubstrates(float rq)
 
     int cho = (int)(((rq - 0.707f) / (1.000f - 0.707f)) * 100.0f + 0.5f);
     int fat = 100 - cho;
-    int pro = 0;
 
-    lv_obj_set_width(segBar[0], LV_PCT(fat));
-    lv_obj_set_width(segBar[1], LV_PCT(cho));
-    lv_obj_set_width(segBar[2], LV_PCT(pro));
-
-    lv_label_set_text_fmt(segLabel[0], "%s %d%%", TXT(STR_FAT), fat);
-    lv_label_set_text_fmt(segLabel[1], "%s %d%%", TXT(STR_CARB), cho);
-    lv_label_set_text(segLabel[2], TXT(STR_PROT_NA));
+    lv_arc_set_value(arcFat.arc, fat);
+    lv_arc_set_value(arcCho.arc, cho);
+    lv_label_set_text_fmt(arcFat.lb_value, "%d%%", fat);
+    lv_label_set_text_fmt(arcCho.lb_value, "%d%%", cho);
 }
 
 /** Zera as quatro series de tendencia e a de FiO2, sem tocar na de energia.
@@ -1699,7 +1899,7 @@ static void calorimeterTask(lv_timer_t * timer)
     }
     else {
         markerMsgMs = 0;
-        lv_obj_set_style_text_color(lb_headerElapsed, COL_TEXT_SEC, 0);
+        lv_obj_set_style_text_color(lb_elapsed, COL_TEXT_SEC, 0);
         /* O relogio do exame CRESCE DE FORMATO com a duracao.
          *
          * Era sempre mm:ss, e `elapsedSec` conta meios-segundos: num exame de
@@ -1716,15 +1916,15 @@ static void calorimeterTask(lv_timer_t * timer)
          * do idioma desalinha o cabecalho inteiro. */
         uint32_t seg = hmbl.monitor.elapsedSec / 2u;
         if(seg < 3600u)
-            lv_label_set_text_fmt(lb_headerElapsed, "%02u:%02u",
+            lv_label_set_text_fmt(lb_elapsed, "%02u:%02u",
                                   (unsigned)(seg / 60u), (unsigned)(seg % 60u));
         else if(seg < 86400u)
-            lv_label_set_text_fmt(lb_headerElapsed, "%u:%02u:%02u",
+            lv_label_set_text_fmt(lb_elapsed, "%u:%02u:%02u",
                                   (unsigned)(seg / 3600u),
                                   (unsigned)((seg / 60u) % 60u),
                                   (unsigned)(seg % 60u));
         else
-            lv_label_set_text_fmt(lb_headerElapsed, "%ud %u:%02u",
+            lv_label_set_text_fmt(lb_elapsed, "%ud %u:%02u",
                                   (unsigned)(seg / 86400u),
                                   (unsigned)((seg / 3600u) % 24u),
                                   (unsigned)((seg / 60u) % 60u));
@@ -1732,9 +1932,28 @@ static void calorimeterTask(lv_timer_t * timer)
 
     /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda
      * era do tempo em que este rotulo mostrava a identificacao. */
-    lv_label_set_text(lb_headerPatient,
+    lv_label_set_text(lb_barMode,
                       TXT(hmbl.monitor.testMode == MODE_VENTILATOR
                               ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR));
+
+    /* DURANTE ALARME o modo sai da barra.
+     *
+     * A faixa de alarme comeca em x=200 e "Modo Espontaneo" chega justamente
+     * la: na captura 34 as duas frases sairam emendadas, "Modo
+     * EspontaneoCalibracao vencida". E a mesma regra que a identificacao do
+     * paciente ja segue em appTask e pelo mesmo motivo — a IEC 60601-1-8 quer o
+     * sinalizador legivel independentemente do que o operador esteja olhando. O
+     * modo continua dedutivel pelo conjunto de parametros da tela: VT/VE/RF so
+     * existem com ventilador.
+     *
+     * A guarda de visibilidade da pagina nao e enfeite: este timer NAO e pausado
+     * ao sair da tela, entao sem ela o rotulo do modo voltaria a aparecer na
+     * barra de todas as outras telas 500 ms depois de guiShowPage o esconder. */
+    bool naFrente = !lv_obj_has_flag(wd_calorimeterPage, LV_OBJ_FLAG_HIDDEN);
+    if(naFrente && alarmsHighest() == ALARM_PRIO_NONE)
+        lv_obj_remove_flag(lb_barMode, LV_OBJ_FLAG_HIDDEN);
+    else
+        lv_obj_add_flag(lb_barMode, LV_OBJ_FLAG_HIDDEN);
 }
 
 /**
@@ -2017,7 +2236,7 @@ const int32_t * calorimeterTrendData(calTrendId_t id)
     }
 }
 
-lv_obj_t * calorimeterHeaderMsg(void)   { return lb_headerElapsed; }
+lv_obj_t * calorimeterHeaderMsg(void)   { return lb_elapsed; }
 lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;
@@ -2030,6 +2249,7 @@ uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
+lv_obj_t * calorimeterHomeButton(void) { return bt_avgToggle; }
 lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 
 /* Para o teste olhar o WIDGET e nao so o modelo: um caso que confere apenas

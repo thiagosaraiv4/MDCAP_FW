@@ -160,6 +160,47 @@ void guiBack(void)
     s_inBack = false;
 }
 
+/* ----------------------------- chrome por pagina --------------------------
+ *
+ * Oito entradas: hoje sao quatro (os dois botoes da monitoracao, o modo, e a
+ * identificacao do paciente que sai da barra). O teto existe para nao alocar;
+ * estourando, o registro e ignorado em vez de escrever fora do vetor. */
+#define GUI_CHROME_MAX 8
+
+typedef struct
+{
+    lv_obj_t * page;
+    lv_obj_t * obj;
+    bool       onlyOnPage;
+} guiChrome_t;
+
+static guiChrome_t s_chrome[GUI_CHROME_MAX];
+static uint8_t     s_chromeN;
+
+void guiRegisterChrome(lv_obj_t * page, lv_obj_t * obj, bool onlyOnPage)
+{
+    if(page == NULL || obj == NULL) return;
+    if(s_chromeN >= GUI_CHROME_MAX) return;
+
+    s_chrome[s_chromeN].page       = page;
+    s_chrome[s_chromeN].obj        = obj;
+    s_chrome[s_chromeN].onlyOnPage = onlyOnPage;
+    s_chromeN++;
+}
+
+/* Roda ANTES do retorno de page == NULL: apagar a tela toda tem de apagar
+ * tambem o que a barra carrega por conta de uma pagina. */
+static void applyChrome(lv_obj_t * page)
+{
+    for(uint8_t i = 0; i < s_chromeN; i++) {
+        bool aqui  = (s_chrome[i].page == page);
+        bool most  = s_chrome[i].onlyOnPage ? aqui : !aqui;
+
+        if(most) lv_obj_remove_flag(s_chrome[i].obj, LV_OBJ_FLAG_HIDDEN);
+        else     lv_obj_add_flag(s_chrome[i].obj, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
 void guiShowPage(lv_obj_t * page)
 {
     lv_obj_t * scr = lv_screen_active();
@@ -179,6 +220,8 @@ void guiShowPage(lv_obj_t * page)
          * fade, ela ficaria meio transparente na proxima vez que aparecesse. */
         lv_obj_set_style_opa(ch, LV_OPA_COVER, 0);
     }
+
+    applyChrome(page);
 
     if(page == NULL) return;
 

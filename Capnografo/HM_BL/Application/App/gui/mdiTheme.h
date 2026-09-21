@@ -32,7 +32,11 @@ extern "C" {
  * servir nos dois por ser sempre o oposto do acento, foi MEDIDO e da 3,98 no
  * tema claro — abaixo dos 4,5 de texto corrido.
  *
- * Os TRES ultimos (ON_ACCENT, ON_OK, ON_ALARM) sao "tinta sobre
+ * ON_WARN chegou em 21/09/2026, pela faixa ambar do dialogo de apagar exame
+ * (desenho do William). O ambar do ardosia e CLARO e pede tinta preta; o do
+ * claro e escuro e pede quase branco — o mesmo desencontro do acento.
+ *
+ * Os QUATRO ultimos (ON_ACCENT, ON_OK, ON_ALARM, ON_WARN) sao "tinta sobre
  * PREENCHIMENTO", e nao sobre fundo. Sao o que o A-04 pediu, e fecharam os 10
  * sitios em que COL_BG_APP servia de tinta sobre cor solida — o pior deles, o
  * "Apagar exame" em branco sobre vermelho, dava 3,72 no claro e 3,97 ate no
@@ -64,9 +68,10 @@ extern "C" {
     X(OK)               \
     X(ON_ACCENT)        \
     X(ON_OK)            \
-    X(ON_ALARM)
+    X(ON_ALARM)         \
+    X(ON_WARN)
 
-/** Os quinze papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os dezesseis papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -230,6 +235,7 @@ const char * themeName(themeId_t t);
 #define COL_ON_ACCENT     themeCol(T_ON_ACCENT)
 #define COL_ON_OK         themeCol(T_ON_OK)
 #define COL_ON_ALARM      themeCol(T_ON_ALARM)
+#define COL_ON_WARN       themeCol(T_ON_WARN)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

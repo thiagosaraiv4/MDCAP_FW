@@ -67,6 +67,8 @@
  * vermelho aceita — quem quiser folga tem de mexer no ALARM, que e cor
  * normativa e nao se mexe sem decisao de projeto. */
 #define ARDOSIA_ON_ALARM    0xf8fcf8   /* 4,94 */
+/* Preto sobre o ambar claro (#d09810): 8,18. Branco daria 2,3. */
+#define ARDOSIA_ON_WARN     0x000000
 
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
@@ -105,6 +107,8 @@
 #define CLARO_ON_ACCENT     0xf8fcf8
 #define CLARO_ON_OK         0xf8fcf8   /* 5,45 sobre o verde #187840 */
 #define CLARO_ON_ALARM      0xf8fcf8   /* 4,94; o ALARM e o mesmo do ardosia */
+/* O ambar do claro e ESCURO (#985810): quase branco da 5,35, preto daria 3,8. */
+#define CLARO_ON_WARN       0xf8fcf8
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -132,6 +136,7 @@
 #define CONTRASTE_ON_ACCENT     0x000000
 #define CONTRASTE_ON_OK         0x000000   /* 6,13 */
 #define CONTRASTE_ON_ALARM      0x000000   /* 5,95; aqui o ALARM e mais claro */
+#define CONTRASTE_ON_WARN       0x000000   /* 8,18; mesmo ambar do ardosia */
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */

@@ -41,6 +41,12 @@ Uso:
                                        [--arrasto] [--barra] [--escala N] [--sem-qt-no-path]
                                        [--fotos PASTA]
 
+    --nota             a Nota do evento (desenho 05, 21/09/2026): o painel abre
+                       SEM teclado, e tocar no campo tem de subir o teclado e
+                       levar o painel para cima; depois "Anotar" fecha tudo.
+                       Chega na tela 27 do tour uma tecla por vez, como o
+                       --arrasto, lendo a tela da frente no log do app.
+
     --barra            os dois botoes que a monitoracao poe na BARRA DE STATUS
                        (17/09/2026): o de sair, no canto superior esquerdo, e o
                        de info, a esquerda do sino. Eles moram fora da pagina,
@@ -141,6 +147,7 @@ so_saida = '--saida' in args
 so_usb = '--usb' in args
 so_arrasto = '--arrasto' in args
 so_barra = '--barra' in args
+so_nota = '--nota' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
@@ -703,6 +710,78 @@ try:
         print('CURSOR E SAIDA OK' if not ruins else '%d CHECAGEM(ENS) FALHARAM' % ruins)
         sys.exit(1 if ruins else 0)
 
+    if so_nota:
+        def foto(x0, y0, x1, y1):
+            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
+
+        def mudou(a, b):
+            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
+            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
+
+        def toca(x, y, ms=80):
+            toque(int(ox + x * s), int(oy + y * s), ms)
+
+        def log_agora():
+            log.flush()
+            return io.open(logp, encoding='utf-8', errors='replace').read()
+
+        def tela_atual():
+            t_ = re.findall(r'tela (\d+) ([\w-]+)', log_agora())
+            return t_[-1] if t_ else None
+
+        def espera_tela(n, limite=25.0):
+            fim = time.time() + limite
+            while time.time() < fim:
+                t_ = tela_atual()
+                if t_ and int(t_[0]) == n:
+                    return True
+                time.sleep(0.1)
+            return False
+
+        chegou = True
+        for alvo in range(2, 28):                          # telas 2 ate 27
+            tecla(0x22)                                    # PageDown
+            if not espera_tela(alvo):
+                chegou = False
+                break
+        t_ = tela_atual()
+        print('  tela na frente: ' + (' '.join(t_) if t_ else '(nada no log)'))
+        if not (chegou and t_ and t_[1].startswith('27-nota')):
+            print('INVALIDO: nao cheguei na nota do evento; nada foi tocado.')
+            sys.exit(3)
+        time.sleep(1.2)
+
+        # Coordenadas de TELA. Sem teclado o painel comeca em y=133; o campo
+        # fica em 222..266. Com teclado o painel sobe para y=44 e o Anotar
+        # fica em 410..675 x 178..226.
+        CAMPO = (400, 244)
+        ANOTAR = (542, 202)
+        TECLADO = (0, 248, 800, 480)
+        TUDO = (0, 0, 800, 480)
+
+        checagens = []
+        a = foto(*TECLADO)
+        toca(*CAMPO); time.sleep(1.2)
+        b = foto(*TECLADO)
+        checagens.append(('tocar no campo sobe o teclado', mudou(a, b), 10.0, True))
+        c = foto(*TUDO)
+        toca(*ANOTAR); time.sleep(1.2)
+        checagens.append(('e Anotar fecha painel e teclado', mudou(c, foto(*TUDO)), 10.0, True))
+        texto = log_agora()
+
+        ruins = 0
+        for nome, medido, limiar, minimo in checagens:
+            ok = (medido >= limiar) if minimo else (medido <= limiar)
+            ruins += not ok
+            print('  %-38s %5.1f%%  (%s %.1f%%)  %s'
+                  % (nome, medido, 'minimo' if minimo else 'maximo', limiar,
+                     'ok' if ok else 'FALHOU'))
+        if fotos:
+            foto(*TUDO).save(os.path.join(fotos, 'nota-fim.png'))
+        print('A NOTA RESPONDE AO DEDO' if not ruins else '%d CHECAGEM(NS) FALHARAM' % ruins)
+        sys.exit(1 if ruins else 0)
+
     if so_barra:
         def foto(x0, y0, x1, y1):
             return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
@@ -724,7 +803,8 @@ try:
         # painel" com o dedo chegando certinho na barra, ao lado do botao.
         CASA = (45, 20)         # botao de sair: 28..63
         INFO = (623, 20)        # botao de info: 606..641
-        FECHAR = (592, 392)     # botao "Fechar" do painel de info
+        # (o "Fechar" do painel de info mudou de lugar com o Resumo diario;
+        # a coordenada dele esta mais abaixo, junto do seletor de data)
         TUDO = (0, 0, 800, 480)
 
         tecla(0x71)             # F2 = tela 02, a monitoracao
@@ -734,10 +814,33 @@ try:
         a = foto(*TUDO)
         toca(*INFO); time.sleep(1.0)
         b = foto(*TUDO)
-        checagens.append(('o dedo abre o painel de info', mudou(a, b), 5.0, True))
+        checagens.append(('o dedo abre o resumo diario', mudou(a, b), 5.0, True))
+
+        # O RESUMO DIARIO (21/09/2026) tem um seletor de data: a lista tem de
+        # abrir pelo dedo. Ela e um objeto separado do campo, e objeto
+        # separado e onde o toque costuma nao chegar.
+        SELETOR = (500, 88)     # campo de data do resumo: 408..592, 66..110
+        FECHAR = (652, 88)      # "Fechar" do resumo: 602..702, 66..110
+        antes = foto(*TUDO)
+        toca(*SELETOR); time.sleep(0.9)
+        checagens.append(('o seletor de data abre a lista', mudou(antes, foto(*TUDO)), 1.0, True))
+        aberta = foto(*TUDO)
+        toca(*SELETOR); time.sleep(0.9)
+        checagens.append(('e fecha pelo mesmo toque', mudou(aberta, foto(*TUDO)), 1.0, True))
 
         toca(*FECHAR); time.sleep(1.0)
-        checagens.append(('e fecha', mudou(b, foto(*TUDO)), 5.0, True))
+        checagens.append(('e o Fechar fecha o resumo', mudou(b, foto(*TUDO)), 5.0, True))
+
+        # A VISTA LARGA (desenho 01): o cartao de REE recolhe a coluna da
+        # direita, e a pilula de REE a traz de volta.
+        CARTAO_REE = (530, 130)  # cartao de REE: 444..617, 72..193
+        PILULA_REE = (543, 75)   # pilula de REE na larga: 456..629, 57..92
+        antes = foto(*TUDO)
+        toca(*CARTAO_REE); time.sleep(1.0)
+        larga = foto(*TUDO)
+        checagens.append(('o cartao de REE abre a vista larga', mudou(antes, larga), 10.0, True))
+        toca(*PILULA_REE); time.sleep(1.0)
+        checagens.append(('e a pilula volta ao painel', mudou(larga, foto(*TUDO)), 10.0, True))
 
         c = foto(*TUDO)
         toca(*CASA); time.sleep(1.4)
@@ -759,7 +862,7 @@ try:
                      'ok' if ok else 'FALHOU'))
         if fotos:
             foto(*TUDO).save(os.path.join(fotos, 'barra-fim.png'))
-        print('OS DOIS BOTOES DA BARRA SAO DA MONITORACAO E SO DELA' if not ruins
+        print('BARRA, RESUMO DIARIO E VISTA LARGA RESPONDEM AO DEDO' if not ruins
               else '%d CHECAGEM(NS) FALHARAM' % ruins)
         sys.exit(1 if ruins else 0)
 

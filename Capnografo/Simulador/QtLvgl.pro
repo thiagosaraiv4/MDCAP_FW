@@ -102,6 +102,7 @@ SOURCES += \
     ../HM_BL/Application/App/i18n.c \
     ../HM_BL/Application/App/examStore.c \
     ../HM_BL/Application/App/examFlow.c \
+    ../HM_BL/Application/App/examDaily.c \
     ../HM_BL/Application/App/civilTime.c \
     ../HM_BL/Application/App/crc32.c \
     ../HM_BL/Application/App/settingsStore.c \

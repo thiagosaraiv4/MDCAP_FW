@@ -1,20 +1,23 @@
 # As telas do William — o que são e o que muda
 
-Três telas que o William desenhou para o Metabolix M1, entregues em 17/09/2026.
-Guardadas aqui porque chegaram como anexo de conversa, e anexo de conversa se
-perde.
+Cinco telas que o William desenhou para o Metabolix M1: três entregues em
+17/09/2026 e duas em 21/09/2026, com a mensagem de que o Paulo as aprovou para
+os alinhamentos de espaçamento, tipografia e cor. Guardadas aqui porque chegaram
+como anexo de conversa, e anexo de conversa se perde.
 
-> **A `02-monitoracao-painel.jpg` foi implementada em 17/09/2026.** O que não
-> foi copiado dela — e o porquê de cada item — está no fim deste arquivo e no
-> `ESTADO_DO_PROJETO.md`.
+> **As cinco estão implementadas** — a 02 em 17/09, as outras quatro em 21/09 —
+> e cada uma foi MEDIDA contra o desenho (tabela abaixo). O que não foi copiado,
+> e o porquê de cada item, está no fim deste arquivo e no `ESTADO_DO_PROJETO.md`.
 
-| arquivo | tela |
-|---|---|
-| `01-monitoracao-larga.jpg` | monitoração com os dois gráficos ocupando a largura toda |
-| `02-monitoracao-painel.jpg` | monitoração com gráficos à esquerda e painel de números à direita |
-| `03-apagar-exame.jpg` | diálogo de confirmação de apagar exame |
+| arquivo | tela | captura do tour | medida contra o desenho |
+|---|---|---|---|
+| `01-monitoracao-larga.jpg` | monitoração com os gráficos na largura toda | 37 | pílula de REE a **1 px** |
+| `02-monitoracao-painel.jpg` | monitoração com gráficos à esquerda e números à direita | 02 | coluna da direita a **4 px**; 1º cartão 15 px abaixo (faixa de estado) |
+| `03-apagar-exame.jpg` | diálogo de apagar exame | 17 | caixa a **1 px**, botão vermelho a **2 px**, faixa âmbar a **3 px** |
+| `04-resumo-diario.jpg` | o painel do botão Info, agora "Resumo diário" | 14 | laterais e base a **até 2 px**; topo 19 px abaixo (barra de status acesa) |
+| `05-nota-do-evento.jpg` | nota do marcador de evento | 27 (e 36, com teclado) | caixa **exata**, botão verde a **1 px** |
 
-As três são **800×480**, a resolução exata do painel. É o melhor que um desenho
+As cinco são **800×480**, a resolução exata do painel. É o melhor que um desenho
 pode trazer: não há reinterpretação de tamanho no caminho.
 
 ## Dá para executar com 100% de fidelidade?
@@ -51,7 +54,7 @@ RQ no topo, eixo de VO2/VCO2 de 0 a 800 (hoje 100–400), RQ 0–1,6 com EE
 desenha, mas com desfoque; e o Ricardo já relatou ~30 fps na placa. Medir com
 `g_perf` antes de prometer.
 
-## Três coisas do desenho que NÃO devem ser copiadas
+## Três coisas dos desenhos de 17/09 que NÃO devem ser copiadas
 
 1. **"PROT 13"** — o aparelho não mede oxidação proteica: exige nitrogênio
    urinário de 24 h. A tela de hoje mostra "n/d" de propósito
@@ -80,4 +83,32 @@ Resultado da tela 02: coluna da direita a **4 px** do desenho; primeiro cartão
 não tem e o aparelho precisa. O que ficou de fora do desenho, e por quê, está no
 `ESTADO_DO_PROJETO.md` de 17/09/2026.
 
-As outras duas telas seguem sem implementação.
+Para os diálogos há o modo `--dialogo`, que acha a caixa do diálogo (pela borda
+de 1 px na captura; pelo degrau do véu no desenho, onde o véu é quase preto) e
+os blocos de cor — botão vermelho, faixa âmbar, botão verde, bloco de acento —
+por CLASSE de cor e não por valor, porque o desenho usa tons que a paleta do
+aparelho não tem. Controles negativos: `--prova-dialogo` e
+`--prova-borda <captura>`, ambos acusando os 12 px plantados.
+
+    python tools/fidelidade-desenho.py <captura>.png HM_BL/Docs/desenho-william/03-apagar-exame.jpg --dialogo
+
+## O que dos desenhos de 21/09 NÃO foi copiado, e por quê
+
+1. **A barra de status escurecida atrás dos diálogos.** Ela fica acesa: é ela
+   que carrega a faixa de alarme, e a IEC 60601-1-8 quer o sinalizador visível
+   com qualquer coisa aberta. É daí o topo 19 px abaixo no Resumo diário.
+2. **O âmbar escuro com texto branco** da faixa do apagar. A paleta do aparelho
+   tem âmbar CLARO no ardósia, e a tinta sobre ele é preta (papel novo,
+   `ON_WARN`, 8,18:1). O vermelho do "Apagar exame" também é o da paleta, que é
+   cor normativa de alarme.
+3. **A sombra desfocada** dos cartões de diálogo: custo de CPU sem medida na
+   placa. Borda de 1 px e véu fazem a separação.
+4. **O texto de 8–10 px das pílulas da vista larga** ("predito indisponível",
+   "normal 0,70–1,00"). Nesse tamanho não se lê a um metro num 7". As pílulas
+   ficam com nome, valor e unidade; o contexto está nos cartões da vista de
+   painel, a um toque.
+5. **"VO₂" com subscrito e o "⚠" desenhado**: a fonte do aparelho não tem esses
+   glifos (conferido com `tools/font-cmap.py`). Sai "VO2" e o ícone de alerta da
+   própria fonte.
+6. **O eixo de tempo sob os gráficos** (0, 2:00 … 20:00), nas duas monitorações.
+   Continua de fora — e o desenho 01 diz "10 minutos" com o eixo indo a 20:00.

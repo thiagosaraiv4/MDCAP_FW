@@ -51,6 +51,7 @@
 #include <i18n.h>
 #include <settingsStore.h>
 #include <examFlow.h>
+#include <examDaily.h>
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
@@ -159,9 +160,18 @@ static void loadPatientIncompleteDemo(void)
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
 }
 
+/* O resumo diario AO VIVO, que e o estado que o desenho do William mostra:
+ * exame gravando, o dia de hoje com a variacao dos ultimos minutos e a linha
+ * de estado. Sem gravar, o painel mostraria o dia do exame que a tela anterior
+ * do tour deixou — passado, e sem a linha ambar que se quer revisar. */
 static void loadInfoDemo(void)
 {
+    examFlowAbort();
+    examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    examFlowStartRecording();
+    calorimeterTranslateWidgets();
+    for(int i = 0; i < 12; i++) examFlowTick(10000);
     lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
 }
 
@@ -399,8 +409,28 @@ static void loadMarkerNoteDemo(void)
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
     examFlowStartRecording();
+    /* O atalho grava sem passar pelo botao, entao ninguem redesenha a tela: a
+     * captura mostrava "Iniciar gravacao" com o exame gravando. */
+    calorimeterTranslateWidgets();
     lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
-    lv_textarea_set_text(calorimeterNoteTextarea(), "extubacao as 14h20");
+    /* O mesmo texto do desenho do William, com acento: e o que se compara. */
+    lv_textarea_set_text(calorimeterNoteTextarea(), "Extubação às 14h20");
+}
+
+/* A nota com o teclado aberto. Desde 21/09/2026 o painel abre SEM teclado e
+ * sobe quando se toca no campo — este e o estado de risco (painel no alto,
+ * teclado embaixo), e sem captura dele ninguem o revisa. */
+/* A vista larga do desenho 01, com o mesmo exame em loop da tela 02. */
+static void loadWideDemo(void)
+{
+    loadCalVentilator();
+    calorimeterSetWide(true);
+}
+
+static void loadMarkerNoteKbDemo(void)
+{
+    loadMarkerNoteDemo();
+    lv_obj_send_event(calorimeterNoteTextarea(), LV_EVENT_FOCUSED, NULL);
 }
 
 /* `modal` marca a tela que a captura abre COM um painel e o teclado por cima.
@@ -566,6 +596,8 @@ static const struct {
     {"33-licencas-fim",            loadCalLicensesEndDemo, false},
     {"34-alarme-gravando",         loadRecordingAlarmDemo, false},
     {"35-afastado-sem-arquivo",    loadSpanNoFileDemo, false},
+    {"36-nota-com-teclado",        loadMarkerNoteKbDemo, true},
+    {"37-monitoracao-larga",       loadWideDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1167,6 +1199,124 @@ static void runMagTests(void)
     navCheck("magReset zera o contador de falhas", magFalhasEnvio() == 0u);
 }
 
+/* ---- RESUMO DIARIO: examDaily.c e o painel do botao Info ------------------
+ *
+ * DATA E FUSO FORCADOS. Caso que dependesse de hoje passaria sozinho amanha —
+ * e o defeito do "teste verde conforme o calendario". 1790042400 e 22/09/2026
+ * 02:00 UTC, ou seja 21/09/2026 23:00 no fuso -03:00: duas horas de exame a
+ * partir dai cruzam a meia-noite LOCAL, e nao a de UTC, que caiu tres horas
+ * antes. Se a conta usasse UTC, os dois dias sairiam 22/09 e nada mais. */
+static void runDailyTests()
+{
+    const int16_t fusoAntes = appUtcOffsetMin();
+    appSetUtcOffsetMin(-180);
+
+    const uint32_t T0 = 1790042400u;
+    examSample_t s;
+
+    examDailyReset(T0, 10000u);
+    for(uint32_t i = 0; i < 720; i++) {           /* 23:00 ate 00:59:50 */
+        memset(&s, 0, sizeof(s));
+        s.t_s = i * 10u;
+        const bool dia1 = (i < 360);
+        s.REE = dia1 ? 2000.0f : 1800.0f;
+        if(dia1 && i < 180) s.flags |= EXAM_FLAG_STEADY;
+        if(i == 100 || i == 500) s.flags |= EXAM_FLAG_MARKER;
+        /* 60 invalidas no segundo dia, com REE absurdo: se a media as contasse,
+         * o 1800 viraria ~2.400. */
+        if(!dia1 && i >= 400 && i < 460) {
+            s.invalidWhy = 1u;
+            s.REE = 9999.0f;
+            s.flags |= EXAM_FLAG_SUSPECT;
+        }
+        examDailyAdd(&s);
+    }
+
+    const examDay_t * d1 = examDailyDay(0);
+    const examDay_t * d2 = examDailyDay(1);
+    navCheck("diario: duas horas cruzando a meia-noite viram dois dias",
+             examDailyCount() == 2 && d1 && d2);
+    if(d1 && d2) {
+        navCheck("diario: o primeiro dia e 21/09/2026 (hora LOCAL, nao UTC)",
+                 d1->year == 2026 && d1->month == 9 && d1->mday == 21);
+        navCheck("diario: o segundo e 22/09/2026",
+                 d2->year == 2026 && d2->month == 9 && d2->mday == 22);
+        navCheck("diario: 360 amostras em cada um",
+                 d1->samples == 360 && d2->samples == 360);
+        float m1 = 0, m2 = 0;
+        navCheck("diario: media do primeiro dia 2000",
+                 examDailyMeanREE(d1, &m1) && fabsf(m1 - 2000.0f) < 0.5f);
+        navCheck("diario: a media do segundo ignora as 60 invalidas (1800, nao ~2.400)",
+                 examDailyMeanREE(d2, &m2) && fabsf(m2 - 1800.0f) < 0.5f && d2->valid == 300);
+        navCheck("diario: um marcador em cada dia", d1->markers == 1 && d2->markers == 1);
+        navCheck("diario: estavel conta so entre as validas (180 de 360)",
+                 d1->steady == 180 && d1->valid == 360);
+        navCheck("diario: uma hora coberta no primeiro dia", examDailyCoveredSec(d1) == 3600u);
+    }
+
+    /* O PAINEL, pelo botao Info. Sem gravacao: os dois dias sao passado. */
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_t * dd = calorimeterDailyDropdown();
+    char op[32] = {0};
+    lv_dropdown_get_selected_str(dd, op, sizeof(op));
+    navCheck("diario: o seletor tem os dois dias", lv_dropdown_get_option_count(dd) == 2);
+    navCheck("diario: e abre no mais recente, 22/09/2026", strcmp(op, "22/09/2026") == 0);
+    navCheck("diario: o painel mostra a media DESSE dia (1.800)",
+             strstr(lv_label_get_text(calorimeterDailyEnergy()), "1.800") != NULL);
+    lv_dropdown_set_selected(dd, 1);
+    lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, NULL);
+    navCheck("diario: escolher o outro dia troca o numero (2.000)",
+             strstr(lv_label_get_text(calorimeterDailyEnergy()), "2.000") != NULL);
+    navCheck("diario: dia passado mostra amostras validas, e nao a variacao de agora",
+             strstr(lv_label_get_text(calorimeterDailyQuality()), TXT(STR_DAILY_VALID)) != NULL &&
+             strstr(lv_label_get_text(calorimeterDailyQuality()), TXT(STR_INFO_VARIATION)) == NULL);
+    loadCalorimeterScreen();              /* fecha o painel */
+
+    /* SEM RELOGIO: nada de data inventada, dias por blocos de 24 h. */
+    examDailyReset(0u, 10000u);
+    for(uint32_t t = 0; t <= 90000u; t += 10000u) {
+        memset(&s, 0, sizeof(s));
+        s.t_s = t;
+        s.REE = 1500.0f;
+        examDailyAdd(&s);
+    }
+    navCheck("diario: sem relogio, 'Dia 1' e 'Dia 2' por blocos de 24 h e sem data",
+             examDailyCount() == 2 && examDailyDay(0)->year == 0 &&
+             examDailyDay(0)->dayNumber == 1 && examDailyDay(1)->dayNumber == 2);
+
+    /* MAIS DE UM MES: soma no ultimo e avisa, em vez de perder amostra calado. */
+    examDailyReset(T0, 10000u);
+    for(uint32_t dia = 0; dia < 40; dia++) {
+        memset(&s, 0, sizeof(s));
+        s.t_s = dia * 86400u;
+        s.REE = 1500.0f;
+        examDailyAdd(&s);
+    }
+    navCheck("diario: passando de 31 dias, fica em 31, avisa e nao perde amostra",
+             examDailyCount() == EXAM_DAILY_MAX && examDailyOverflow() &&
+             examDailyDay(EXAM_DAILY_MAX - 1)->samples == 10);
+
+    /* PELO CAMINHO DE VERDADE: examFlowTick grava e o diario acompanha.
+     *
+     * Soma de todos os dias, e nao "um dia com 3": o relogio aqui e o de
+     * agora, e tres amostras a partir de 23:59:50 caem em dois dias. O caso
+     * nao pode depender da hora em que a bateria roda. */
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    for(int i = 0; i < 3; i++) examFlowTick(10000);
+    uint32_t total = 0;
+    for(uint16_t i = 0; i < examDailyCount(); i++) total += examDailyDay(i)->samples;
+    navCheck("diario: gravando, cada amostra gravada entra no resumo", total == 3);
+    examFlowAbort();
+
+    appSetUtcOffsetMin(fusoAntes);
+    navCheck("diario: fuso restaurado ao final", appUtcOffsetMin() == fusoAntes);
+}
+
 static void runCivilTimeTests()
 {
     /* --- 1. tabela explicita, conferida contra timegm() --- */
@@ -1538,6 +1688,7 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_ON_ACCENT,  "ardosia/ON_ACCENT",    0x000000 },
         { THEME_ARDOSIA,   T_ON_OK,      "ardosia/ON_OK",        0x000000 },
         { THEME_ARDOSIA,   T_ON_ALARM,   "ardosia/ON_ALARM",     0xf8fcf8 },
+        { THEME_ARDOSIA,   T_ON_WARN,    "ardosia/ON_WARN",      0x000000 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
         { THEME_CLARO,     T_BG_SURFACE, "claro/BG_SURFACE",     0xe8ecf0 },
@@ -1554,6 +1705,7 @@ static void runThemeTests()
         { THEME_CLARO,     T_ON_ACCENT,  "claro/ON_ACCENT",      0xf8fcf8 },
         { THEME_CLARO,     T_ON_OK,      "claro/ON_OK",          0xf8fcf8 },
         { THEME_CLARO,     T_ON_ALARM,   "claro/ON_ALARM",       0xf8fcf8 },
+        { THEME_CLARO,     T_ON_WARN,    "claro/ON_WARN",        0xf8fcf8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
         { THEME_CONTRASTE, T_BG_SURFACE, "contraste/BG_SURFACE", 0x101418 },
@@ -1570,6 +1722,7 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_ON_ACCENT,  "contraste/ON_ACCENT",  0x000000 },
         { THEME_CONTRASTE, T_ON_OK,      "contraste/ON_OK",      0x000000 },
         { THEME_CONTRASTE, T_ON_ALARM,   "contraste/ON_ALARM",   0x000000 },
+        { THEME_CONTRASTE, T_ON_WARN,    "contraste/ON_WARN",    0x000000 },
     };
 
     navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
@@ -1651,6 +1804,7 @@ static void runThemeTests()
             { T_ON_ACCENT, T_ACCENT, "acento" },
             { T_ON_OK,     T_OK,     "ok"     },
             { T_ON_ALARM,  T_ALARM,  "alarme" },
+            { T_ON_WARN,   T_WARN,   "aviso"  },
         };
 
         for(unsigned k = 0; k < sizeof(PARES)/sizeof(PARES[0]); k++) {
@@ -3098,6 +3252,55 @@ static void runNavTest()
         examFlowEnterMonitoring();
     }
 
+    /* --- a vista larga (desenho 01), pelo toque no bloco REE/RQ ---
+     *
+     * Mesma tela, mesmos graficos, outra largura. O que pode dar errado: a
+     * troca nao voltar, os dois graficos ficarem com larguras diferentes (o
+     * tempo cairia em x diferentes em cima e embaixo), e — o sutil — a faixa
+     * de estado, que na larga mora DENTRO do grafico de cima, engolir o toque
+     * que abre o grafico ampliado. */
+    {
+        calorimeterSetWide(false);
+        lv_obj_update_layout(lv_screen_active());
+        navCheck("larga: a monitoracao abre na vista de painel",
+                 !calorimeterIsWide() &&
+                 !lv_obj_has_flag(calorimeterPanelColumn(), LV_OBJ_FLAG_HIDDEN));
+
+        lv_obj_send_event(calorimeterREECard(), LV_EVENT_CLICKED, NULL);
+        lv_obj_update_layout(lv_screen_active());
+        const int32_t wTop = lv_obj_get_width(calorimeterTopChart());
+        const int32_t wBot = lv_obj_get_width(calorimeterBottomChart());
+        navCheck("larga: tocar no cartao de REE recolhe a coluna da direita",
+                 calorimeterIsWide() &&
+                 lv_obj_has_flag(calorimeterPanelColumn(), LV_OBJ_FLAG_HIDDEN) &&
+                 !lv_obj_has_flag(calorimeterPillREE(), LV_OBJ_FLAG_HIDDEN));
+        navCheck("larga: os dois graficos com a MESMA largura, e passando de 700",
+                 wTop == wBot && wTop > 700);
+
+        lv_area_t a;
+        lv_obj_get_coords(calorimeterPillREE(), &a);
+        lv_point_t pPill = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+        navCheck("larga: o dedo na pilula de REE chega nela",
+                 lv_indev_search_obj(lv_screen_active(), &pPill) == calorimeterPillREE());
+
+        /* O estado e o cronometro no canto de cima do grafico: tocar ali tem
+         * de chegar NO GRAFICO, que e quem abre o ampliado. */
+        lv_obj_get_coords(calorimeterTopChart(), &a);
+        lv_point_t pEstado = { a.x2 - 60, a.y1 + 12 };
+        navCheck("larga: o toque sobre o estado, dentro do grafico, chega no grafico",
+                 lv_indev_search_obj(lv_screen_active(), &pEstado) == calorimeterTopChart());
+
+        lv_obj_send_event(calorimeterPillREE(), LV_EVENT_CLICKED, NULL);
+        lv_obj_update_layout(lv_screen_active());
+        navCheck("larga: tocar na pilula volta ao painel",
+                 !calorimeterIsWide() &&
+                 !lv_obj_has_flag(calorimeterPanelColumn(), LV_OBJ_FLAG_HIDDEN) &&
+                 lv_obj_has_flag(calorimeterPillREE(), LV_OBJ_FLAG_HIDDEN));
+        navCheck("larga: e o grafico de cima recupera a largura da escala que nao tem",
+                 lv_obj_get_width(calorimeterTopChart()) >
+                 lv_obj_get_width(calorimeterBottomChart()));
+    }
+
     /* Sair e voltar nao pode deixar o painel aberto por cima das curvas. */
     loadCalHomeScreen();
     examFlowEnterMonitoring();
@@ -3167,8 +3370,23 @@ static void runNavTest()
     lv_obj_send_event(calorimeterMarkerButton(), LV_EVENT_CLICKED, NULL);
     navCheck("marcar abre o painel da nota",
              !lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
-    navCheck("e abre o teclado junto",
+    /* Desde 21/09/2026 o teclado NAO sobe junto: o desenho do William abre o
+     * painel sozinho, e o teclado vem quando se toca no campo. */
+    navCheck("e abre SEM o teclado, como no desenho",
+             lv_obj_has_flag(calorimeterNoteKeyboard(), LV_OBJ_FLAG_HIDDEN));
+    lv_obj_send_event(calorimeterNoteTextarea(), LV_EVENT_FOCUSED, NULL);
+    lv_obj_update_layout(lv_screen_active());
+    navCheck("tocar no campo sobe o teclado",
              !lv_obj_has_flag(calorimeterNoteKeyboard(), LV_OBJ_FLAG_HIDDEN));
+    {
+        /* O teclado esta DESLIZANDO: a posicao dele agora e a do meio da
+         * animacao. A conta e contra onde ele TERMINA, rente ao pe da tela. */
+        lv_area_t pa;
+        lv_obj_get_coords(calorimeterNotePanel(), &pa);
+        const int32_t topoTeclado = 480 - lv_obj_get_height(calorimeterNoteKeyboard());
+        navCheck("e o painel sobe para ficar inteiro acima dele",
+                 pa.y2 < topoTeclado && pa.y1 >= 44);
+    }
     navCheck("o campo abre vazio, nao com a nota anterior",
              QString::fromUtf8(lv_textarea_get_text(calorimeterNoteTextarea())).isEmpty());
 
@@ -5866,6 +6084,23 @@ static void runNavTest()
         lv_obj_t * pn = calorimeterNotePanel();
         lv_obj_t * btSalvar = lv_obj_get_child(pn, 3);   /* Anotar */
         lv_obj_t * btSem    = lv_obj_get_child(pn, 4);   /* Sem nota */
+
+        /* Fechado o teclado, o painel esta no meio da tela e o veu cobre o
+         * resto: o toque nos graficos de tras tem de parar no veu. */
+        lv_obj_update_layout(lv_screen_active());
+        lv_area_t gc;
+        lv_obj_get_coords(calorimeterNotePanel(), &gc);
+        lv_point_t pFora = { 60, 400 };   /* grafico de baixo, fora do painel */
+        lv_obj_t * quem = lv_indev_search_obj(lv_screen_active(), &pFora);
+        navCheck("com a nota aberta, o toque fora do painel para no veu",
+                 quem != NULL && quem != calorimeterNotePanel() &&
+                 lv_obj_get_parent(quem) == wd_calorimeterPage &&
+                 lv_obj_has_flag(quem, LV_OBJ_FLAG_CLICKABLE) &&
+                 lv_obj_get_width(quem) == 800);
+
+        /* E o caso de risco: teclado aberto, painel no alto. */
+        lv_obj_send_event(calorimeterNoteTextarea(), LV_EVENT_FOCUSED, NULL);
+        lv_obj_update_layout(lv_screen_active());
         navCheck("o painel da nota tem os dois botoes",
                  btSalvar != NULL && btSem != NULL);
         navCheck("o botao Anotar recebe o proprio toque",
@@ -6207,6 +6442,8 @@ static void runNavTest()
     runMagTests();
 
     runCivilTimeTests();
+
+    runDailyTests();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

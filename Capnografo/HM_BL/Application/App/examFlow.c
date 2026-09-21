@@ -6,6 +6,7 @@
 #include "app.h"
 #include "mag.h"
 #include "examFlow.h"
+#include "examDaily.h"
 #include "examStore.h"
 #include "gui/calorimeter.h"
 #include "gui/testFlow.h"
@@ -163,10 +164,15 @@ bool examFlowStartRecording(void)
     intervalMs = (uint32_t)hmbl.settings.general.sampleIntervalS * 1000u;
     if(intervalMs == 0u) intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
 
-    if(!examStoreBegin(appNowEpoch(), intervalMs)) {
+    /* Um so instante para o arquivo e para o resumo diario: lido duas vezes,
+     * um segundo de diferenca na virada da meia-noite poria a primeira
+     * amostra num dia no arquivo e noutro no resumo. */
+    const uint32_t inicio = appNowEpoch();
+    if(!examStoreBegin(inicio, intervalMs)) {
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
         return false;
     }
+    examDailyReset(inicio, intervalMs);
 
     /* So aqui a condicao se apaga: exame novo, arquivo novo. */
     alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
@@ -368,4 +374,7 @@ void examFlowTick(uint32_t dtMs)
      * que continua no arquivo — o operador precisa saber que aquele exame tem
      * falha, mesmo que a memoria tenha voltado a aceitar. */
     if(!examStoreAppend(&s)) alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+    /* So o que FOI gravado entra no resumo diario: o painel e o CSV contam a
+     * mesma historia, inclusive quando a memoria falha no meio. */
+    else                     examDailyAdd(&s);
 }

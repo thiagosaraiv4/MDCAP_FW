@@ -1,10 +1,91 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/09/2026** — **a tela de monitoração do William está implementada e medida**: a coluna da direita cai a 4 px do desenho, e o único desvio grande de geometria (15 px) é uma faixa que o desenho não tem e o aparelho precisa. O rodapé deixou de existir; Início/Abortar e Info foram para a barra de status, com registro de dono — botão de abortar exame não pode ficar clicável dentro dos ajustes, e há controle negativo provando que a bateria pega isso. Bateria **825 ok / 0 falhas**, toque real nos dois botões, e o firmware do U5 continua compilando.
+> Última atualização: **21/09/2026** — **as cinco telas do William estão implementadas e medidas** (o Paulo aprovou os desenhos). As quatro novas: monitoração larga, diálogo de apagar, **Resumo diário** (o seletor de data tem dado de verdade por dia — módulo novo `examDaily.c`) e Nota do evento. A pior medida entre as partes comparáveis é 3 px; os dois desvios maiores (15 e 19 px) são escolhas com motivo escrito. Bateria **857 ok / 0 falhas**, toque real em tudo que é novo, firmware do U5 compilando.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🖼️ AS OUTRAS QUATRO TELAS DO WILLIAM (21/09/2026)
+
+> Mensagem do William, repassada pelo Thiago: *"O Paulo aprovou as telas que
+> montei para alguns alinhamentos de espaçamentos, tipografia e cores"*, com
+> cinco imagens. Três já estavam no repositório (idênticas, diferença só de
+> recompressão do JPEG); duas eram novas e entraram em
+> `HM_BL/Docs/desenho-william/` como `04-resumo-diario.jpg` e
+> `05-nota-do-evento.jpg`. *"Já fizemos a primeira, certo? Vamos fazer as
+> outras."*
+
+### O que foi feito, e quanto ficou do desenho
+
+| tela | o que mudou | medida (`tools/fidelidade-desenho.py`) |
+|---|---|---|
+| **01 monitoração larga** | segundo arranjo da MESMA tela: coluna da direita recolhida, gráficos na largura toda com os dois do mesmo tamanho, REE e RQ em pílulas na linha do paciente, estado + cronômetro no canto do gráfico | pílula de REE a **1 px** |
+| **03 apagar exame** | cartão com nome e três campos (data e hora, tipo, duração), faixa âmbar sólida, dois botões iguais | caixa **1 px**, botão **2 px**, faixa **3 px** |
+| **04 Resumo diário** | o painel do botão Info virou diálogo: seletor de data, linha do paciente, linha do tempo, blocos de gasto energético, exame e qualidade | laterais e base **≤ 2 px**; topo 19 px abaixo (barra acesa) |
+| **05 Nota do evento** | véu, ícone, dica, campo, "Sem nota"/"Anotar" iguais; abre SEM teclado | caixa **exata**, botão verde **1 px** |
+| **02 (ajuste)** | bloco do paciente desceu ao y do desenho (`PAT_H` 46 → 58); "Iniciar gravação" escuro com o ponto vermelho do desenho | — |
+
+### Três coisas novas que não são só visual
+
+1. **`examDaily.c` — o resumo por dia.** O seletor de data do desenho não podia
+   ser enfeite. O módulo acumula cada amostra no MESMO instante em que ela é
+   gravada no arquivo (e só se a gravação deu certo), agrupada pela data LOCAL:
+   média do REE das amostras válidas, marcadores, tempo coberto, fração estável
+   pelo critério da própria tela. Relógio sem hora vira "Dia 1", "Dia 2" — data
+   não se inventa. Não relê o arquivo (1,5 MB num exame de quatro dias). Custo:
+   992 bytes de RAM. **Não sobrevive a reinício e não lê exame antigo.**
+2. **Papel de cor `ON_WARN`** (16 papéis agora): tinta sobre o âmbar. Preta no
+   ardósia e no contraste (8,18:1), quase branca no claro (5,35:1). Entrou com
+   trava na bateria e no par de contraste, como os outros três do A-04.
+3. **A nota do predito nomeia a equação escolhida.** O texto antigo escrevia
+   "Harris-Benedict" fixo desde antes de existirem seis equações selecionáveis
+   — com Mifflin escolhida, o painel nomeava a errada. Achado de passagem.
+
+### Mudança de COMPORTAMENTO, para o Thiago saber
+
+- **A Nota do evento abre sem teclado**, como no desenho. Quem vai digitar paga
+  um toque a mais (no campo); quem não vai decide "Sem nota" sem meia tela de
+  teclas por cima. Tocando no campo, o teclado sobe e o painel sobe junto,
+  inteiro acima dele. Até hoje o teclado subia junto — é reversível se preferir.
+- **A vista larga se abre tocando no cartão de REE ou de RQ**, e volta tocando
+  numa pílula. O desenho não diz como se chega nela; a escolha é minha, e o toque
+  nos gráficos continua abrindo o gráfico ampliado nas duas vistas. Alternativa
+  óbvia: um botão na barra de status — que durante alarme não tem folga.
+- **Os três diálogos e a nota têm véu** sobre a página (não sobre a barra): o
+  toque atrás dele não chega mais nos gráficos. Antes a nota não era modal.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **857 ok / 0 falhas** (825 → 857: ON_WARN 4, nota 3, resumo diário 18, vista larga 7) |
+| toque real `--barra` (ampliado) | resumo abre 15,0%, lista do seletor abre e fecha 1,8%/1,8%, Fechar 15,0%, cartão → larga 12,9%, pílula → painel 12,9%, casa 21,3%, fora dela 0,0% |
+| toque real `--nota` (modo novo) | campo sobe o teclado 17,9%, "Anotar" fecha 16,1% — e a faixa diz "Nota registrada" |
+| `--widgets` | 6 de 6 |
+| firmware do U5 | compila e liga: +7,8 KB de código, +1,1 KB de RAM |
+| `tinta-sobre-preenchimento.py` | limpo |
+
+**Controles negativos**, um por afirmação que não se vê na tela:
+
+| sabotagem | o que reprovou |
+|---|---|
+| resumo usando a data UTC em vez da local | 4 checagens (os dois dias viram um) |
+| média somando as amostras inválidas | 4 checagens (módulo e tela) |
+| faixa de estado clicável dentro do gráfico, na larga | "o toque sobre o estado chega no gráfico" |
+| medidor: desenho deslocado 12 px / captura deslocada 12 px | as duas caixas acusaram 12 |
+
+> **As duas primeiras sabotagens juntas esconderam uma à outra**: com a data
+> errada os dois dias viraram um, e as checagens de média, que estão dentro de
+> "se há dois dias", nem rodaram. A de média só foi provada rodando sozinha.
+
+### ⚠️ Build: o qmake de novo
+
+`examDaily.c` é arquivo novo em `App/`, que o `.pro` lista à mão — entrou na
+lista e o qmake foi rodado de novo no diretório de build. O firmware pega
+sozinho (o Makefile varre `App/`).
 
 ---
 
@@ -121,7 +202,8 @@ o culpado (é a mesma lição do glob do qmake, já registrada).
 > *"Essa é uma das telas que o William [fez]; veja as diferenças e analise se é
 > possível executar com 100% de fidelidade."* Três telas, em
 > **`HM_BL/Docs/desenho-william/`** — com um LEIA-ME próprio, porque anexo de
-> conversa se perde. **Nada foi implementado.**
+> conversa se perde. **Nada foi implementado** — naquele dia. *Atualizado em
+> 21/09/2026: as cinco estão implementadas e medidas; ver as duas seções acima.*
 
 **Resposta: visualmente equivalente sim, pixel a pixel não**, por três motivos
 que foram medidos e não estimados:
@@ -150,7 +232,10 @@ prometer.
 3. **"10 minutos" com o eixo até 20:00** numa tela e até 10:00 na outra, com o
    mesmo rótulo.
 
-### Proposta, ainda sem resposta do Thiago
+### Proposta — superada
+
+*O Thiago pediu a tela 02 em 17/09 e as outras quatro em 21/09; a medida foi
+feita, com ferramenta própria (`tools/fidelidade-desenho.py`).* O texto original:
 
 Implementar **uma** tela — o diálogo de apagar, que é a menor e já existe —,
 capturar por `HM_BL_SHOTS` e comparar com o JPEG por diferença de imagem. Aí
@@ -158,16 +243,20 @@ capturar por `HM_BL_SHOTS` e comparar com o JPEG por diferença de imagem. Aí
 
 ---
 
-## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (fim de 17/09/2026)
+## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (fim de 17/09/2026, revisto em 21/09)
 
 **Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.10.zip` (SHA-1
 `07895fce…`, binário `7bccef12…`). As anteriores foram para a Lixeira, conferidas
-pelo SHA-1 antes. Bateria: **819 ok / 0 falhas**, também na cópia extraída sem Qt
-no PATH.
+pelo SHA-1 antes. ⚠️ **O 1.0.10 é de ANTES das telas do William** — nenhum
+pacote foi gerado com elas ainda. Bateria de hoje: **857 ok / 0 falhas** (era
+819 no pacote).
 
 **Decisões pendentes, em ordem de quem depende delas:**
 
-1. **Telas do William** — implementar? Por qual? (proposta acima)
+1. **Telas do William: feitas** (17 e 21/09). O que ficou em aberto delas: como
+   se chega à vista larga (hoje, toque no cartão de REE/RQ — escolha minha); se
+   a nota deve voltar a abrir com teclado; o eixo de tempo sob os gráficos; e as
+   faixas dos eixos, que o desenho põe em VO2 0–800 e EE 1.000–5.000 (item 5).
 2. **Tela inicial 1b** — foi para o pacote por decisão do Thiago, mas segue sendo
    um desenho de prova; não houve "aprovado" formal.
 3. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de

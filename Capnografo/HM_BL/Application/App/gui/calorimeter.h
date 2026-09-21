@@ -50,6 +50,21 @@ lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
 /** O botao de sair/abortar, que mora na barra de status e nao na pagina. */
 lv_obj_t * calorimeterHomeButton(void);
+/** O resumo diario, para a bateria: o seletor de data e as duas linhas que
+ *  mudam com o dia escolhido. */
+lv_obj_t * calorimeterDailyDropdown(void);
+lv_obj_t * calorimeterDailyEnergy(void);
+lv_obj_t * calorimeterDailyQuality(void);
+
+/** Vista larga (desenho 01): graficos na largura toda, REE e RQ em pilulas.
+ *  Alterna tambem tocando no bloco REE/RQ. */
+void calorimeterSetWide(bool wide);
+bool calorimeterIsWide(void);
+lv_obj_t * calorimeterPillREE(void);
+lv_obj_t * calorimeterREECard(void);
+lv_obj_t * calorimeterTopChart(void);
+lv_obj_t * calorimeterBottomChart(void);
+lv_obj_t * calorimeterPanelColumn(void);
 lv_obj_t * calorimeterInfoPanel(void);
 lv_obj_t * calorimeterNotePanel(void);
 lv_obj_t * calorimeterNoteTextarea(void);

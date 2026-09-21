@@ -36,6 +36,7 @@
 #include <math.h>
 #include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
 #include "alarms.h"        /* alarmsHighest: quem divide a barra com o modo */
+#include "examDaily.h"     /* o resumo diario do botao Info */
 #include <string.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440.
@@ -56,7 +57,11 @@
  * cartoes: o grafico de cima era 145px de altura e agora e 191. */
 #define CAL_Y0        40
 #define CAL_H         440
-#define PAT_H         46    /**< Linha paciente/sexo/idade/altura/peso.        */
+/* 58 e nao 46, desde 21/09/2026. Nos DOIS desenhos o bloco do paciente
+ * comeca em y=62 da tela, e na vista larga as pilulas de REE e RQ (36 px)
+ * moram nesta mesma linha. Com 46 o rotulo ficava 19 px acima do desenho — o
+ * medidor nao pegava porque olhava a coluna da direita, e ela e outra. */
+#define PAT_H         58    /**< Linha paciente/sexo/idade/altura/peso.        */
 /* 440 e nao 452: e onde a coluna da direita comeca NO DESENHO, medido com
  * tools/fidelidade-desenho.py. Com 452 a medida acusava 16 px de desvio. */
 #define CHART_W       440   /**< Coluna esquerda: os dois graficos.            */
@@ -318,6 +323,25 @@ static uint16_t varCount;
 static float lastCvVO2, lastCvVCO2;
 static bool  signalOk = true;
 
+/* ----- a vista larga (desenho 01-monitoracao-larga) -----
+ *
+ * NAO e outra tela: e o MESMO conjunto de graficos e numeros com a coluna da
+ * direita recolhida. Tela separada exigiria graficos duplicados — duas copias
+ * de cada serie para manter iguais, que e a situacao que a regra "uma fonte
+ * so" existe para evitar. Aqui os mesmos objetos mudam de largura. */
+static bool       s_wide;
+static lv_obj_t * wd_patRow;
+static lv_obj_t * wd_chartCol;
+static lv_obj_t * wd_panelCol;
+static lv_obj_t * wd_strip;       /* estado + cronometro; muda de pai na larga */
+static lv_obj_t * scVO2R;         /* escala da direita do grafico de cima, so na larga */
+static lv_obj_t * pillREE;
+static lv_obj_t * pillRQ;
+static lv_obj_t * lb_pillREE;
+static lv_obj_t * lb_pillRQ;
+static lv_obj_t * dot_record;     /* ponto vermelho de "gravar", fora da gravacao */
+static lv_obj_t * ic_record;      /* disquete de "finalizar", durante */
+
 static void calorimeterTask(lv_timer_t * timer);
 static void calorimeterResetTrends(void);
 static void refreshTrendLegend(void);
@@ -468,7 +492,7 @@ static void patPair(lv_obj_t * parent, int i, lv_coord_t x, lv_coord_t w)
     lb_patTag[i] = lv_label_create(parent);
     lv_obj_set_style_text_font(lb_patTag[i], &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_patTag[i], COL_TEXT_TER, 0);
-    lv_obj_set_pos(lb_patTag[i], x, 3);
+    lv_obj_set_pos(lb_patTag[i], x, 19);
 
     lb_patVal[i] = lv_label_create(parent);
     lv_label_set_text(lb_patVal[i], "--");
@@ -484,7 +508,7 @@ static void patPair(lv_obj_t * parent, int i, lv_coord_t x, lv_coord_t w)
      * sem reticencia nenhuma para avisar. Fixando a altura, o corte aparece. */
     lv_obj_set_height(lb_patVal[i], 22);
     lv_label_set_long_mode(lb_patVal[i], LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(lb_patVal[i], x, 21);
+    lv_obj_set_pos(lb_patVal[i], x, 33);
 }
 
 /**
@@ -550,131 +574,449 @@ static lv_obj_t * lb_noteTitle;
 static lv_obj_t * lb_noteHint;
 static lv_obj_t * lb_noteSave;
 static lv_obj_t * lb_noteSkip;
-static lv_obj_t * lb_infoBody;
+/* Resumo diario: o painel que o botao Info abre. Ver buildInfoPanel. */
+static lv_obj_t * wd_infoScrim;
+static lv_obj_t * dd_infoDay;
+static lv_obj_t * lb_dTitle;
+static lv_obj_t * lb_dHint;
+static lv_obj_t * lb_dPatient;
+static lv_obj_t * lb_dDay;
+static lv_obj_t * lb_dYear;
+static lv_obj_t * lb_dEnergyT;
+static lv_obj_t * lb_dEnergy;
+static lv_obj_t * lb_dNote;
+static lv_obj_t * lb_dExamT;
+static lv_obj_t * lb_dExam;
+static lv_obj_t * lb_dQualT;
+static lv_obj_t * lb_dQual;
+static lv_obj_t * ic_dStatus;
+static lv_obj_t * lb_dStatus;
 static lv_obj_t * lb_infoClose;
 static lv_obj_t * lb_kcalDayLeg;
+
+/* formatBR mora mais abaixo, junto da atualizacao dos numeros. */
+static void formatBR(char * buf, size_t n, float v, int decimals);
 
 static void infoCloseEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_infoScrim, LV_OBJ_FLAG_HIDDEN);
 }
 
-/** Monta o texto do painel no momento da abertura. */
-static void infoRefresh(void)
+/* A opcao k do seletor e o dia (n - 1 - k): o mais recente vem PRIMEIRO, que e
+ * o que se quer ver ao abrir. Sem dia nenhum ha uma opcao so, a de agora. */
+static const examDay_t * dailyDayOf(uint32_t k)
 {
-    /* 800 e nao 640: as traducoes en/es sao mais longas que o portugues, e o
-     * nome do paciente sozinho pode levar 50. No pior caso o texto dava ~540,
-     * e o que o lv_snprintf cortaria em silencio seria a ULTIMA linha — a que
-     * diz se o sinal esta plausivel. Truncar ali e pior que gastar 160 bytes. */
-    char buf[800];
-    char tmp[48];
+    uint16_t n = examDailyCount();
+    if(n == 0u || k >= n) return NULL;
+    return examDailyDay((uint16_t)(n - 1u - k));
+}
 
-    uint16_t age = patientAgeYears();
-    float    pred = predictedREE();
-    uint32_t el  = examFlowElapsedSec();
+/* "24 abr", a partir da lista de meses que o seletor de data dos Ajustes ja
+ * traduz. Tres letras, com a inicial minuscula como no desenho — os meses de
+ * pt, en e es comecam todos com tres letras ASCII, entao cortar em tres bytes
+ * nunca parte um caractere acentuado ao meio. */
+static void monthAbbrev(uint8_t month, char * out, size_t n)
+{
+    const char * p = TXT(STR_GEN_MONTHS);
+    for(uint8_t i = 1; i < month && *p; i++) {
+        while(*p && *p != '\n') p++;
+        if(*p == '\n') p++;
+    }
+    size_t k = 0;
+    while(k < 3 && k + 1 < n && p[k] && p[k] != '\n') {
+        char c = p[k];
+        out[k] = (k == 0 && c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+        k++;
+    }
+    out[k] = 0;
+}
 
-    int n = 0;
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n%s\n", TXT(STR_INFO_PATIENT),
-                     hmbl.patient.name[0] ? hmbl.patient.name
-                                           : TXT(STR_INFO_NOT_ID));
+/** Escreve o painel para a opcao k do seletor. */
+static void dailyShow(uint32_t k)
+{
+    char tmp[160], a[24], b[24];
+    const examDay_t * d = dailyDayOf(k);
 
-    if(age) lv_snprintf(tmp, sizeof(tmp), "%u %s", (unsigned)age, TXT(STR_INFO_AGE));
-    else    lv_snprintf(tmp, sizeof(tmp), "%s", TXT(STR_INFO_NO_AGE));
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s   %s   %u kg   %u cm\n\n",
-                     TXT(hmbl.patient.gender == FEMALE ? STR_SEX_FEMALE :
-                         hmbl.patient.gender == MALE   ? STR_SEX_MALE
-                                                        : STR_SEX_UNKNOWN),
-                     tmp,
-                     (unsigned)hmbl.patient.weightKg, (unsigned)hmbl.patient.heightCm);
+    /* AO VIVO = nao ha dia gravado, ou e o dia de hoje de um exame que ainda
+     * esta gravando. So nesse caso a variacao dos ultimos 5 minutos e o estado
+     * do sinal descrevem o dia mostrado — num dia passado eles descreveriam
+     * AGORA com a data de ontem em cima. */
+    const bool gravando = (examFlowState() == EXAM_RECORDING);
+    const bool aoVivo   = (d == NULL) || (k == 0u && gravando);
 
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n", TXT(STR_INFO_ENERGY));
-    if(pred > 0.0f) {
-        n += lv_snprintf(buf + n, sizeof(buf) - n,
-                         "%s %d kcal/d   %s %d kcal/d   (%d%%)\n",
-                         TXT(STR_INFO_MEASURED), (int)(hmbl.sensorData.REE + 0.5f),
-                         TXT(STR_INFO_PREDICTED), (int)(pred + 0.5f),
-                         (int)((hmbl.sensorData.REE / pred) * 100.0f + 0.5f));
-        n += lv_snprintf(buf + n, sizeof(buf) - n, "%s\n\n",
-                         TXT(STR_INFO_PRED_NOTE));
+    /* ----- a data, na linha do tempo ----- */
+    if(d != NULL && d->year != 0u) {
+        char m[8];
+        monthAbbrev(d->month, m, sizeof(m));
+        lv_label_set_text_fmt(lb_dDay, "%u %s", (unsigned)d->mday, m);
+        lv_label_set_text_fmt(lb_dYear, "%u", (unsigned)d->year);
+    }
+    else if(d != NULL) {
+        lv_label_set_text_fmt(lb_dDay, "%s %u", TXT(STR_DAILY_DAY_N), (unsigned)d->dayNumber);
+        lv_label_set_text(lb_dYear, "");
     }
     else {
-        n += lv_snprintf(buf + n, sizeof(buf) - n, "%s %d kcal/d\n%s\n\n",
-                         TXT(STR_INFO_MEASURED),
-                         (int)(hmbl.sensorData.REE + 0.5f),
-                         TXT(STR_INFO_PRED_MISSING));
+        struct tm tmv;
+        if(appLocalTimeFromEpoch(appNowEpoch(), &tmv)) {
+            char m[8];
+            monthAbbrev((uint8_t)(tmv.tm_mon + 1), m, sizeof(m));
+            lv_label_set_text_fmt(lb_dDay, "%d %s", tmv.tm_mday, m);
+            lv_label_set_text_fmt(lb_dYear, "%d", tmv.tm_year + 1900);
+        }
+        else {
+            lv_label_set_text(lb_dDay, TXT(STR_DAILY_TODAY));
+            lv_label_set_text(lb_dYear, "");
+        }
     }
 
-    n += lv_snprintf(buf + n, sizeof(buf) - n,
-                     "%s\n%s %02u:%02u   %s %u s\n%s: %u\n\n",
-                     TXT(STR_INFO_EXAM),
-                     TXT(STR_INFO_ELAPSED),
-                     (unsigned)(el / 60), (unsigned)(el % 60),
-                     TXT(STR_INFO_INTERVAL),
-                     /* Do EXAME, e nao do ajuste. Enquanto grava, o ajuste pode
-                      * ja ter sido mudado para o proximo exame — mostrar ele
-                      * aqui faria o painel descrever um exame que nao e este. */
-                     (unsigned)(examFlowSampleIntervalMs() / 1000u),
-                     TXT(STR_INFO_MARKERS),
-                     (unsigned)examFlowMarkerCount());
+    /* ----- gasto energetico -----
+     *
+     * Num dia gravado, MEDIDO e a media do REE das amostras VALIDAS daquele
+     * dia — e e esse o numero que conversa com a prescricao diaria. Sem dia
+     * gravado so ha o valor instantaneo, e ele sai marcado "agora" para nao se
+     * passar por media. */
+    float med = 0.0f;
+    bool temMed = false;
+    bool instantaneo = false;
+    if(d != NULL) temMed = examDailyMeanREE(d, &med);
+    else if(signalOk) { med = hmbl.sensorData.REE; temMed = true; instantaneo = true; }
 
-    n += lv_snprintf(buf + n, sizeof(buf) - n,
-                     "%s\n%s VO2 %d%%   VCO2 %d%%\n%s\n%s",
-                     TXT(STR_INFO_QUALITY),
-                     TXT(STR_INFO_VARIATION),
-                     (int)(lastCvVO2 + 0.5f), (int)(lastCvVCO2 + 0.5f),
-                     TXT(calorimeterIsSteady() ? STR_INFO_STEADY
-                                               : STR_INFO_NOT_STEADY),
-                     TXT(signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
+    if(temMed) formatBR(a, sizeof(a), med, 0);
+    else       lv_snprintf(a, sizeof(a), "--");
 
-    /* O "n/d" da proteina vive aqui desde que os substratos viraram dois arcos
-     * na tela de monitoracao. Ver o comentario de updateSubstrates. */
-    n += lv_snprintf(buf + n, sizeof(buf) - n, "\n\n%s: %s",
-                     TXT(STR_SUBSTRATES), TXT(STR_PROT_NA));
+    const float pred = predictedREE();
+    int n = lv_snprintf(tmp, sizeof(tmp), "%s%s%s %s kcal/d \xC2\xB7 ",
+                        TXT(STR_INFO_MEASURED),
+                        instantaneo ? " " : "", instantaneo ? TXT(STR_DAILY_NOW) : "",
+                        a);
+    if(pred > 0.0f) {
+        formatBR(b, sizeof(b), pred, 0);
+        if(temMed)
+            lv_snprintf(tmp + n, sizeof(tmp) - n, "%s %s kcal/d (%d%%)",
+                        TXT(STR_INFO_PREDICTED), b, (int)(med / pred * 100.0f + 0.5f));
+        else
+            lv_snprintf(tmp + n, sizeof(tmp) - n, "%s %s kcal/d", TXT(STR_INFO_PREDICTED), b);
+    }
+    else {
+        lv_snprintf(tmp + n, sizeof(tmp) - n, "%s", TXT(STR_PRED_NA));
+    }
+    lv_label_set_text(lb_dEnergy, tmp);
 
-    lv_label_set_text(lb_infoBody, buf);
+    lv_snprintf(tmp, sizeof(tmp), TXT(STR_DAILY_PRED_NOTE), predictedName(predictedSelected()));
+    lv_label_set_text(lb_dNote, tmp);
+
+    /* ----- exame ----- */
+    char dur[24];
+    uint32_t marcadores;
+    if(d != NULL) {
+        examListFormatDuration(examDailyCoveredSec(d), dur, sizeof(dur));
+        marcadores = d->markers;
+    }
+    else {
+        examListFormatDuration(examFlowElapsedSec(), dur, sizeof(dur));
+        marcadores = examFlowMarkerCount();
+    }
+    const uint32_t intervaloS = (d != NULL ? examDailyIntervalMs()
+                                           : examFlowSampleIntervalMs()) / 1000u;
+    lv_label_set_text_fmt(lb_dExam, "%s %s \xC2\xB7 %s %u s \xC2\xB7 %s: %u",
+                          TXT(STR_INFO_ELAPSED), dur,
+                          TXT(STR_INFO_INTERVAL), (unsigned)intervaloS,
+                          TXT(STR_INFO_MARKERS), (unsigned)marcadores);
+
+    /* ----- qualidade da medida ----- */
+    if(aoVivo) {
+        lv_label_set_text_fmt(lb_dQual, "%s VO2 %d%% \xC2\xB7 VCO2 %d%%",
+                              TXT(STR_INFO_VARIATION),
+                              (int)(lastCvVO2 + 0.5f), (int)(lastCvVCO2 + 0.5f));
+
+        const bool estavel = calorimeterIsSteady();
+        lv_label_set_text_fmt(lb_dStatus, "%s \xC2\xB7 %s",
+                              TXT(estavel ? STR_INFO_STEADY : STR_INFO_NOT_STEADY),
+                              TXT(signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
+        /* Ambar quando ha o que olhar, verde quando nao ha. O icone de alerta
+         * so aparece no primeiro caso: alerta em linha que diz "tudo certo"
+         * ensina a ignorar o icone. */
+        const bool bom = estavel && signalOk;
+        lv_obj_set_style_text_color(lb_dStatus, bom ? COL_OK : COL_WARN, 0);
+        if(bom) lv_obj_add_flag(ic_dStatus, LV_OBJ_FLAG_HIDDEN);
+        else    lv_obj_remove_flag(ic_dStatus, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_x(lb_dStatus, bom ? 140 : 164);
+        lv_obj_remove_flag(lb_dStatus, LV_OBJ_FLAG_HIDDEN);
+    }
+    else {
+        /* Dia passado: o que se sabe dele e quanto dele vale e quanto dele foi
+         * estavel — pelo MESMO criterio da tela (a flag da amostra), e nao por
+         * um coeficiente de variacao sobre 24 h, que mistura sono, dieta e
+         * banho e nao cabe no limite de 10% de ninguem. */
+        const unsigned pv = d->samples ? (unsigned)((d->valid * 100u + d->samples / 2u) / d->samples) : 0u;
+        const unsigned pe = d->valid   ? (unsigned)((d->steady * 100u + d->valid / 2u) / d->valid) : 0u;
+        lv_label_set_text_fmt(lb_dQual, "%s %u%% \xC2\xB7 %s %u%%",
+                              TXT(STR_DAILY_VALID), pv, TXT(STR_DAILY_STEADY), pe);
+        lv_obj_add_flag(ic_dStatus, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(lb_dStatus, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+/* Refaz as opcoes do seletor. Chamado ao ABRIR o painel: o exame anda com ele
+ * fechado, e um dia pode ter virado desde a ultima vez. */
+static void dailyRefreshOptions(void)
+{
+    char opts[EXAM_DAILY_MAX * 12 + 16];
+    int n = 0;
+    uint16_t dias = examDailyCount();
+
+    opts[0] = 0;
+    if(dias == 0u) {
+        struct tm tmv;
+        if(appLocalTimeFromEpoch(appNowEpoch(), &tmv))
+            n = lv_snprintf(opts, sizeof(opts), "%02d/%02d/%04d",
+                            tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+        else
+            n = lv_snprintf(opts, sizeof(opts), "%s", TXT(STR_DAILY_TODAY));
+    }
+    for(uint16_t k = 0; k < dias && n < (int)sizeof(opts) - 12; k++) {
+        const examDay_t * d = dailyDayOf(k);
+        if(d->year != 0u)
+            n += lv_snprintf(opts + n, sizeof(opts) - n, "%s%02u/%02u/%04u",
+                             k ? "\n" : "", (unsigned)d->mday, (unsigned)d->month,
+                             (unsigned)d->year);
+        else
+            n += lv_snprintf(opts + n, sizeof(opts) - n, "%s%s %u", k ? "\n" : "",
+                             TXT(STR_DAILY_DAY_N), (unsigned)d->dayNumber);
+    }
+    lv_dropdown_set_options(dd_infoDay, opts);
+    lv_dropdown_set_selected(dd_infoDay, 0);
+}
+
+static void dailyPickEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    dailyShow(lv_dropdown_get_selected(dd_infoDay));
+}
+
+/** Monta o painel no momento da abertura. */
+static void infoRefresh(void)
+{
+    /* Paciente: nome e tipo | sexo, idade, peso, altura — a linha do desenho. */
+    char idade[24];
+    uint16_t age = patientAgeYears();
+    if(age) lv_snprintf(idade, sizeof(idade), "%u %s", (unsigned)age, TXT(STR_INFO_AGE));
+    else    lv_snprintf(idade, sizeof(idade), "%s", TXT(STR_INFO_NO_AGE));
+
+    lv_label_set_text_fmt(lb_dPatient,
+                          "%s \xC2\xB7 %s   |   %s \xC2\xB7 %s \xC2\xB7 %u kg \xC2\xB7 %u cm",
+                          hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_INFO_NOT_ID),
+                          TXT(hmbl.monitor.examType == EXAM_CONTINUOUS ? STR_TYPE_CONT
+                                                                       : STR_TYPE_SPOT),
+                          TXT(hmbl.patient.gender == FEMALE ? STR_SEX_FEMALE :
+                              hmbl.patient.gender == MALE   ? STR_SEX_MALE
+                                                             : STR_SEX_UNKNOWN),
+                          idade,
+                          (unsigned)hmbl.patient.weightKg, (unsigned)hmbl.patient.heightCm);
+
+    dailyRefreshOptions();
+    dailyShow(0);
 }
 
 static void infoEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     infoRefresh();
+    lv_obj_remove_flag(wd_infoScrim, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_infoScrim);
     lv_obj_move_foreground(wd_info);
 }
 
+/* Titulo de secao do resumo, e o valor dela embaixo. */
+static lv_obj_t * dailyLabel(lv_obj_t * p, lv_coord_t x, lv_coord_t y,
+                             const lv_font_t * f, lv_color_t c)
+{
+    lv_obj_t * l = lv_label_create(p);
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, c, 0);
+    lv_obj_set_pos(l, x, y);
+    return l;
+}
+
+/*
+ * O painel do botao Info, no desenho do William: "Resumo diario"
+ * (HM_BL/Docs/desenho-william/04-resumo-diario.jpg).
+ *
+ * Era um rotulo so com o texto inteiro em linhas. Virou um dialogo com
+ * seletor de data, linha do paciente, uma linha do tempo a esquerda e tres
+ * blocos — gasto energetico, exame, qualidade — e o seletor tem dado de verdade
+ * por tras: examDaily.c acumula o exame dia a dia enquanto ele grava.
+ *
+ * 640x402, com o topo em y=8 da pagina (48 da tela). O desenho comeca em 30 e
+ * termina em 450: a borda de baixo bate, a de cima fica 18 px abaixo porque a
+ * barra de status NAO e coberta — e ela que carrega a faixa de alarme.
+ */
 static void buildInfoPanel(void)
 {
+    wd_infoScrim = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_infoScrim, 800, CAL_H);
+    lv_obj_set_pos(wd_infoScrim, 0, 0);
+    lv_obj_remove_flag(wd_infoScrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(wd_infoScrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(wd_infoScrim, COL_BG_APP, 0);
+    lv_obj_set_style_bg_opa(wd_infoScrim, LV_OPA_70, 0);
+    lv_obj_set_style_border_width(wd_infoScrim, 0, 0);
+    lv_obj_set_style_radius(wd_infoScrim, 0, 0);
+    lv_obj_add_flag(wd_infoScrim, LV_OBJ_FLAG_HIDDEN);
+
     wd_info = lv_obj_create(wd_calorimeterPage);
-    lv_obj_set_size(wd_info, 560, 340);
-    lv_obj_center(wd_info);
+    lv_obj_set_size(wd_info, 640, 402);
+    lv_obj_align(wd_info, LV_ALIGN_TOP_MID, 0, 8);
     lv_obj_remove_flag(wd_info, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(wd_info, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_color(wd_info, COL_ACCENT, 0);
-    lv_obj_set_style_border_width(wd_info, 2, 0);
-    lv_obj_set_style_radius(wd_info, 8, 0);
-    lv_obj_set_style_pad_all(wd_info, 16, 0);
+    lv_obj_set_style_border_color(wd_info, COL_BORDER, 0);
+    lv_obj_set_style_border_width(wd_info, 1, 0);
+    lv_obj_set_style_radius(wd_info, 12, 0);
+    lv_obj_set_style_pad_all(wd_info, 0, 0);
     lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
 
-    lb_infoBody = lv_label_create(wd_info);
-    lv_obj_set_width(lb_infoBody, 528);
-    lv_label_set_long_mode(lb_infoBody, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_font(lb_infoBody, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lb_infoBody, COL_TEXT, 0);
-    lv_obj_align(lb_infoBody, LV_ALIGN_TOP_LEFT, 0, 0);
+    lb_dTitle = dailyLabel(wd_info, 24, 14, &lv_font_tt_28, COL_TEXT);
+    lb_dHint  = dailyLabel(wd_info, 24, 50, &lv_font_tt_14, COL_TEXT_SEC);
+
+    /* ----- o seletor de data -----
+     *
+     * O icone de calendario e um rotulo DENTRO do campo, com recuo a esquerda
+     * para o texto: posto nas opcoes ele apareceria tambem em cada linha da
+     * lista aberta. */
+    dd_infoDay = lv_dropdown_create(wd_info);
+    lv_obj_set_size(dd_infoDay, 184, TOUCH_MIN);
+    lv_obj_set_pos(dd_infoDay, 328, 18);
+    lv_dropdown_set_symbol(dd_infoDay, ICON_DOWN_OPEN);
+    lv_obj_set_style_bg_color(dd_infoDay, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(dd_infoDay, COL_BORDER, 0);
+    lv_obj_set_style_border_width(dd_infoDay, 1, 0);
+    lv_obj_set_style_radius(dd_infoDay, 8, 0);
+    lv_obj_set_style_text_font(dd_infoDay, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(dd_infoDay, COL_TEXT, 0);
+    lv_obj_set_style_pad_left(dd_infoDay, 40, 0);
+    lv_obj_t * cal = lv_label_create(dd_infoDay);
+    lv_label_set_text(cal, ICON_CALENDAR);
+    lv_obj_set_style_text_font(cal, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(cal, COL_TEXT_SEC, 0);
+    lv_obj_align(cal, LV_ALIGN_LEFT_MID, -28, 0);
+    lv_obj_add_event_cb(dd_infoDay, dailyPickEvent, LV_EVENT_VALUE_CHANGED, NULL);
+    /* A lista aberta e um objeto separado e nao herda o estilo do campo — a
+     * mesma nota de general.c, onde isso ja tinha custado uma lista branca. */
+    lv_obj_t * lista = lv_dropdown_get_list(dd_infoDay);
+    if(lista) {
+        lv_obj_set_style_bg_color(lista, COL_BG_PANEL, 0);
+        lv_obj_set_style_border_color(lista, COL_BORDER, 0);
+        lv_obj_set_style_text_font(lista, &lv_font_tt_20, 0);
+        lv_obj_set_style_text_color(lista, COL_TEXT, 0);
+        lv_obj_set_style_bg_color(lista, COL_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
+        lv_obj_set_style_text_color(lista, COL_ON_ACCENT, LV_PART_SELECTED | LV_STATE_CHECKED);
+    }
 
     lv_obj_t * bt = lv_button_create(wd_info);
-    lv_obj_set_size(bt, 140, TOUCH_MIN);
-    lv_obj_align(bt, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
-    lv_obj_set_style_radius(bt, 6, 0);
-    lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
+    lv_obj_set_size(bt, 100, TOUCH_MIN);
+    lv_obj_set_pos(bt, 522, 18);
+    lv_obj_set_style_radius(bt, 8, 0);
+    lv_obj_set_style_bg_color(bt, COL_BG_SURFACE, 0);
     lv_obj_set_style_border_color(bt, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt, 1, 0);
     lb_infoClose = lv_label_create(bt);
     lv_label_set_text(lb_infoClose, TXT(STR_CLOSE));
     lv_obj_set_style_text_font(lb_infoClose, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_infoClose, COL_TEXT, 0);
     lv_obj_center(lb_infoClose);
     lv_obj_add_event_cb(bt, infoCloseEvent, LV_EVENT_CLICKED, NULL);
+
+    /* ----- quem ----- */
+    lv_obj_t * faixa = lv_obj_create(wd_info);
+    lv_obj_remove_flag(faixa, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(faixa, 592, 34);
+    lv_obj_set_pos(faixa, 24, 78);
+    lv_obj_set_style_bg_color(faixa, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(faixa, 0, 0);
+    lv_obj_set_style_radius(faixa, 6, 0);
+    lv_obj_set_style_pad_all(faixa, 0, 0);
+    lb_dPatient = lv_label_create(faixa);
+    lv_obj_set_width(lb_dPatient, 568);
+    lv_label_set_long_mode(lb_dPatient, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_dPatient, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_dPatient, COL_TEXT_SEC, 0);
+    lv_obj_align(lb_dPatient, LV_ALIGN_LEFT_MID, 14, 0);
+
+    /* ----- a linha do tempo: o dia, um ponto, e o fio descendo ----- */
+    lb_dDay = lv_label_create(wd_info);
+    lv_obj_set_width(lb_dDay, 92);
+    lv_obj_set_style_text_align(lb_dDay, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(lb_dDay, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_dDay, COL_ACCENT, 0);
+    lv_obj_set_pos(lb_dDay, 16, 134);
+
+    lb_dYear = lv_label_create(wd_info);
+    lv_obj_set_width(lb_dYear, 92);
+    lv_obj_set_style_text_align(lb_dYear, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(lb_dYear, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(lb_dYear, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_dYear, 16, 160);
+
+    lv_obj_t * ponto = lv_obj_create(wd_info);
+    lv_obj_remove_flag(ponto, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(ponto, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(ponto, 12, 12);
+    lv_obj_set_pos(ponto, 56, 186);
+    lv_obj_set_style_radius(ponto, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ponto, COL_ACCENT, 0);
+    lv_obj_set_style_border_width(ponto, 0, 0);
+
+    lv_obj_t * fio = lv_obj_create(wd_info);
+    lv_obj_remove_flag(fio, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(fio, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(fio, 2, 196);
+    lv_obj_set_pos(fio, 61, 200);
+    lv_obj_set_style_radius(fio, 0, 0);
+    lv_obj_set_style_bg_color(fio, COL_BORDER, 0);
+    lv_obj_set_style_border_width(fio, 0, 0);
+
+    /* ----- gasto energetico: o bloco em destaque ----- */
+    lv_obj_t * card = lv_obj_create(wd_info);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(card, 492, 98);
+    lv_obj_set_pos(card, 124, 130);
+    lv_obj_set_style_bg_color(card, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_radius(card, 8, 0);
+    lv_obj_set_style_pad_all(card, 0, 0);
+
+    lb_dEnergyT = dailyLabel(card, 16, 10, &lv_font_tt_16, COL_TEXT);
+    lb_dEnergy  = dailyLabel(card, 16, 32, &lv_font_tt_20, COL_TEXT);
+    lv_obj_set_width(lb_dEnergy, 464);
+    lv_label_set_long_mode(lb_dEnergy, LV_LABEL_LONG_DOT);
+    lb_dNote    = dailyLabel(card, 16, 58, &lv_font_tt_14, COL_TEXT_SEC);
+    lv_obj_set_width(lb_dNote, 464);
+    lv_label_set_long_mode(lb_dNote, LV_LABEL_LONG_WRAP);
+
+    /* ----- exame e qualidade ----- */
+    lb_dExamT = dailyLabel(wd_info, 140, 244, &lv_font_tt_16, COL_TEXT);
+    lb_dExam  = dailyLabel(wd_info, 140, 268, &lv_font_tt_16, COL_TEXT_SEC);
+    lb_dQualT = dailyLabel(wd_info, 140, 302, &lv_font_tt_16, COL_TEXT);
+    lb_dQual  = dailyLabel(wd_info, 140, 326, &lv_font_tt_16, COL_TEXT_SEC);
+
+    ic_dStatus = dailyLabel(wd_info, 140, 354, &lv_font_tt_16, COL_WARN);
+    lv_label_set_text(ic_dStatus, ICON_ATTENTION);
+    lb_dStatus = dailyLabel(wd_info, 164, 356, &lv_font_tt_14, COL_WARN);
+    lv_obj_set_width(lb_dStatus, 452);
+    lv_label_set_long_mode(lb_dStatus, LV_LABEL_LONG_DOT);
+}
+
+/* Textos fixos do resumo, no idioma corrente. */
+static void dailyApplyTexts(void)
+{
+    lv_label_set_text(lb_dTitle,   TXT(STR_DAILY_TITLE));
+    lv_label_set_text(lb_dHint,    TXT(STR_DAILY_HINT));
+    lv_label_set_text(lb_dEnergyT, TXT(STR_DAILY_ENERGY));
+    lv_label_set_text(lb_dExamT,   TXT(STR_DAILY_EXAM));
+    lv_label_set_text(lb_dQualT,   TXT(STR_DAILY_QUALITY));
 }
 
 #define MARKER_MSG_MS 2500
@@ -688,6 +1030,12 @@ static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
 {
     lv_label_set_text(lb_elapsed, TXT(id));
     lv_obj_set_style_text_color(lb_elapsed, col, 0);
+    /* O estado sai de cena enquanto a mensagem dura. Desde 17/09 os dois
+     * dividem uma faixa de 348 px, e "marcador na proxima amostra" ao lado de
+     * "Pronto para iniciar" nao cabe: a captura 27 mostrou as duas frases
+     * encavaladas. Mesma regra do cabecalho antigo — a mensagem, que so
+     * aparece uma vez, tem a prioridade; o estado volta sozinho. */
+    lv_obj_add_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
     markerMsgMs = ms;
 }
 
@@ -702,11 +1050,48 @@ static void headerMsg(strId_t id, lv_color_t col, uint32_t ms)
  * NAO cobre a barra superior: com o teclado aberto durante a gravacao, a barra
  * de alarme continua sendo o unico anunciador da tela, e escondê-la para pedir
  * um texto opcional contraria a IEC 60601-1-8. */
+/* Geometria do desenho do William (HM_BL/Docs/desenho-william/
+ * 05-nota-do-evento.jpg): 600x215, centrado na tela, SEM teclado.
+ *
+ * DOIS ARRANJOS, porque o desenho nao previa o teclado. Com ele aberto o
+ * painel sobe para y=4 da pagina, e 4 + 215 passaria dos 208 onde o teclado
+ * de 232 comeca. Entao, com teclado, os respiros encolhem e o painel fica com
+ * 198 — termina em 202. A primeira versao usava 200 nos DOIS estados, e o
+ * medidor de fidelidade acusou o botao Anotar 13 px acima do desenho.
+ *
+ * O desenho tambem escurece a barra de status. Aqui ela fica acesa, pelo mesmo
+ * motivo do comentario acima: e ela que carrega a faixa de alarme. */
+#define NOTE_W           600
+#define NOTE_H           215   /* sem teclado: a do desenho */
+#define NOTE_H_TECLADO   198   /* com teclado: termina em 202, acima dos 208 */
+#define NOTE_Y_CALMO      93   /* sem teclado: y=133 da tela, o do desenho */
+#define NOTE_Y_TECLADO     4
+#define NOTE_KB_H        232
+
+static lv_obj_t * wd_noteScrim;
+static lv_obj_t * bt_noteSave;
+static lv_obj_t * bt_noteSkip;
+
+/** Posiciona o painel e o que ha dentro dele para um dos dois estados. */
+static void noteLayout(bool teclado)
+{
+    const lv_coord_t yCampo = teclado ? 74 : 89;
+    const lv_coord_t yBotao = teclado ? 134 : 150;
+
+    lv_obj_set_height(wd_note, teclado ? NOTE_H_TECLADO : NOTE_H);
+    lv_obj_align(wd_note, LV_ALIGN_TOP_MID, 0, teclado ? NOTE_Y_TECLADO : NOTE_Y_CALMO);
+    lv_obj_set_y(ta_note, yCampo);
+    lv_obj_set_y(bt_noteSave, yBotao);
+    lv_obj_set_y(bt_noteSkip, yBotao);
+}
+
 static void noteClose(void)
 {
     lv_keyboard_set_textarea(kb_note, NULL);
-    guiSlideOut(kb_note, 232);
+    lv_obj_remove_state(ta_note, LV_STATE_FOCUSED);
+    if(!lv_obj_has_flag(kb_note, LV_OBJ_FLAG_HIDDEN)) guiSlideOut(kb_note, NOTE_KB_H);
     lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_noteScrim, LV_OBJ_FLAG_HIDDEN);
 }
 
 static void noteSkipEvent(lv_event_t * e)
@@ -743,18 +1128,35 @@ static void noteSaveEvent(lv_event_t * e)
     }
 }
 
+/* Tocar no campo sobe o teclado, e o painel sobe junto para nao ficar atras
+ * dele. Mesmo cuidado da tela de cadastro com o deslize que ja estava saindo:
+ * ver o terceiro caso em testFlow.c, achado na placa em 29/08/2026. */
+static void noteFocusEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(lv_obj_has_flag(kb_note, LV_OBJ_FLAG_HIDDEN)) guiSlideIn(kb_note, NOTE_KB_H);
+    else                                             guiSlideAbortOut(kb_note);
+    noteLayout(true);
+    lv_obj_move_foreground(kb_note);
+    lv_keyboard_set_textarea(kb_note, ta_note);
+}
+
+/* O painel abre SEM teclado, como no desenho.
+ *
+ * ATE 21/09/2026 O TECLADO SUBIA JUNTO. Mudou com o desenho aprovado pelo
+ * Paulo, e a troca tem custo e ganho que precisam ficar escritos: quem vai
+ * digitar paga um toque a mais (no campo); quem nao vai — o caso comum, porque
+ * a nota e opcional e o marcador ja entrou — decide "Sem nota" sem meia tela de
+ * teclas por cima da monitoracao. */
 static void noteOpen(void)
 {
     lv_textarea_set_text(ta_note, "");
+    noteLayout(false);
+    lv_obj_remove_flag(wd_noteScrim, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
-    /* O teclado sobe deslizando; o painel aparece de uma vez, no alto. Sao
-     * papeis diferentes: o painel e o que se le, e texto que desliza para
-     * dentro se le pior; o teclado e o que ocupa metade da tela e precisa
-     * dizer de onde veio. */
-    guiSlideIn(kb_note, 232);
+    lv_obj_move_foreground(wd_noteScrim);
     lv_obj_move_foreground(wd_note);
     lv_obj_move_foreground(kb_note);
-    lv_keyboard_set_textarea(kb_note, ta_note);
 }
 
 /* Um so caminho para os textos do painel: usado na criacao E na retraducao.
@@ -773,60 +1175,50 @@ static void noteApplyTexts(void)
 
 static void buildNotePanel(void)
 {
+    /* Veu por cima da PAGINA, e nao da tela: escurece a monitoracao e, por ser
+     * clicavel, engole o toque que chegaria nos graficos e nos botoes de tras.
+     * Sem ele o painel parecia modal e nao era — mesma licao do dialogo de
+     * apagar exame, em examList.c. */
+    wd_noteScrim = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_noteScrim, 800, CAL_H);
+    lv_obj_set_pos(wd_noteScrim, 0, 0);
+    lv_obj_remove_flag(wd_noteScrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(wd_noteScrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(wd_noteScrim, COL_BG_APP, 0);
+    lv_obj_set_style_bg_opa(wd_noteScrim, LV_OPA_70, 0);
+    lv_obj_set_style_border_width(wd_noteScrim, 0, 0);
+    lv_obj_set_style_radius(wd_noteScrim, 0, 0);
+    lv_obj_add_flag(wd_noteScrim, LV_OBJ_FLAG_HIDDEN);
+
+    /* A ORDEM DOS FILHOS E CONTRATO: a bateria acha os dois botoes por
+     * lv_obj_get_child(painel, 3) e (painel, 4). Titulo, dica, campo, Anotar,
+     * Sem nota — e o icone por ULTIMO, para nao empurrar os indices. */
     wd_note = lv_obj_create(wd_calorimeterPage);
-    /* 184 e nao 176, e o preenchimento 10 e nao 14 — as duas medidas foram
-     * CORRIGIDAS em 29/08/2026 depois de uso real na placa: "os botoes Sem
-     * nota e Anotar estao invadindo um pouco o espaco da escrita".
-     *
-     * Estava invadindo por DOIS PIXELS, e a conta explica o "um pouco":
-     *
-     *   util = 176 - 2*14 (pad) - 2*2 (borda) = 144
-     *   o campo ocupa    50..98
-     *   os botoes, alinhados ao rodape, 144-48 = 96..144
-     *
-     * O campo e os botoes foram posicionados um por cima e outro por baixo,
-     * sem ninguem conferir se as duas contas se encontravam. Com 184/10 a
-     * util vira 160, os botoes caem em 112..160 e sobram 14 px de folga.
-     *
-     * O mesmo erro tinha um irmao na horizontal: a util era 688 e o campo tem
-     * 690 — dois pixels para fora, do outro lado. Com pad 10 a util vira 696.
-     *
-     * ⚠ O TETO CONTINUA SENDO O TECLADO. O painel comeca por volta de y=52 e o
-     * teclado em 480-232=248: com 184 ele termina em 236, doze pixels acima.
-     * Nao cresca mais sem mexer no teclado junto. */
-    lv_obj_set_size(wd_note, 720, 184);
-    /* Encostado abaixo da barra de status, e nao centralizado: com o teclado
-     * ocupando 232 px embaixo, o centro da tela ficaria atras dele.
-     *
-     * O 8 e medido, nao escolhido: a area util da pagina ja comeca abaixo da
-     * barra de status, entao o painel nasce por volta de y=52 e termina em
-     * 228 — vinte pixels acima do teclado, que comeca em 480-232=248. Com o
-     * 52 que estava aqui antes, a borda de baixo do painel ficava ATRAS do
-     * teclado, e os dois botoes encostavam na primeira fileira de teclas. */
-    lv_obj_align(wd_note, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_set_size(wd_note, NOTE_W, NOTE_H);
+    lv_obj_align(wd_note, LV_ALIGN_TOP_MID, 0, NOTE_Y_CALMO);
     lv_obj_remove_flag(wd_note, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(wd_note, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_color(wd_note, COL_OK, 0);
-    lv_obj_set_style_border_width(wd_note, 2, 0);
-    lv_obj_set_style_radius(wd_note, 8, 0);
-    lv_obj_set_style_pad_all(wd_note, 10, 0);   /* ver a conta no set_size */
+    lv_obj_set_style_border_color(wd_note, COL_BORDER, 0);
+    lv_obj_set_style_border_width(wd_note, 1, 0);
+    lv_obj_set_style_radius(wd_note, 12, 0);
+    lv_obj_set_style_pad_all(wd_note, 0, 0);
     lv_obj_add_flag(wd_note, LV_OBJ_FLAG_HIDDEN);
 
-    lb_noteTitle = lv_label_create(wd_note);
+    lb_noteTitle = lv_label_create(wd_note);                 /* filho 0 */
     lv_obj_set_style_text_font(lb_noteTitle, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_noteTitle, COL_TEXT, 0);
-    lv_obj_align(lb_noteTitle, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_pos(lb_noteTitle, 58, 16);
 
-    lb_noteHint = lv_label_create(wd_note);
-    lv_obj_set_width(lb_noteHint, 690);
-    lv_label_set_long_mode(lb_noteHint, LV_LABEL_LONG_WRAP);
+    lb_noteHint = lv_label_create(wd_note);                  /* filho 1 */
+    lv_obj_set_width(lb_noteHint, 540);
+    lv_label_set_long_mode(lb_noteHint, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_noteHint, &lv_font_tt_14, 0);
     lv_obj_set_style_text_color(lb_noteHint, COL_TEXT_SEC, 0);
-    lv_obj_align(lb_noteHint, LV_ALIGN_TOP_LEFT, 0, 26);
+    lv_obj_set_pos(lb_noteHint, 30, 48);
 
-    ta_note = lv_textarea_create(wd_note);
-    lv_obj_set_size(ta_note, 690, 48);
-    lv_obj_align(ta_note, LV_ALIGN_TOP_LEFT, 0, 50);
+    ta_note = lv_textarea_create(wd_note);                   /* filho 2 */
+    lv_obj_set_size(ta_note, 550, 44);
+    lv_obj_set_pos(ta_note, 25, 89);
     lv_textarea_set_one_line(ta_note, true);
     /* O teto e o do arquivo, cobrado aqui: deixar digitar 200 caracteres para
      * cortar em 59 na gravacao entrega um texto pela metade sem avisar. */
@@ -834,12 +1226,18 @@ static void buildNotePanel(void)
     lv_obj_set_style_text_font(ta_note, &lv_font_tt_20, 0);
     lv_obj_set_style_bg_color(ta_note, COL_BG_PANEL, 0);
     lv_obj_set_style_text_color(ta_note, COL_TEXT, 0);
-    lv_obj_set_style_border_color(ta_note, COL_BORDER, 0);
+    lv_obj_set_style_border_width(ta_note, 0, 0);
+    lv_obj_set_style_radius(ta_note, 8, 0);
+    lv_obj_set_style_pad_left(ta_note, 20, 0);
+    lv_obj_add_event_cb(ta_note, noteFocusEvent, LV_EVENT_FOCUSED, NULL);
 
-    /* 48 px de altura: o minimo de toque do projeto e 44. */
-    lv_obj_t * bt = lv_button_create(wd_note);
-    lv_obj_set_size(bt, 200, 48);
-    lv_obj_align(bt, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    /* 48 px de altura: o minimo de toque do projeto e 44. Mesma largura nos
+     * dois, como no desenho. */
+    lv_obj_t * bt = lv_button_create(wd_note);               /* filho 3 */
+    bt_noteSave = bt;
+    lv_obj_set_size(bt, 266, 48);
+    lv_obj_set_pos(bt, 309, 150);
+    lv_obj_set_style_radius(bt, 8, 0);
     lv_obj_set_style_bg_color(bt, COL_OK, 0);
     lb_noteSave = lv_label_create(bt);
     lv_obj_set_style_text_font(lb_noteSave, &lv_font_tt_20, 0);
@@ -847,18 +1245,25 @@ static void buildNotePanel(void)
     lv_obj_center(lb_noteSave);
     lv_obj_add_event_cb(bt, noteSaveEvent, LV_EVENT_CLICKED, NULL);
 
-    bt = lv_button_create(wd_note);
-    lv_obj_set_size(bt, 200, 48);
-    lv_obj_align(bt, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-    lv_obj_set_style_bg_color(bt, COL_BG_PANEL, 0);
+    bt = lv_button_create(wd_note);                          /* filho 4 */
+    bt_noteSkip = bt;
+    lv_obj_set_size(bt, 268, 48);
+    lv_obj_set_pos(bt, 25, 150);
+    lv_obj_set_style_radius(bt, 8, 0);
+    lv_obj_set_style_bg_color(bt, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(bt, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt, 1, 0);
     lb_noteSkip = lv_label_create(bt);
     lv_obj_set_style_text_font(lb_noteSkip, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_noteSkip, COL_TEXT, 0);
     lv_obj_center(lb_noteSkip);
     lv_obj_add_event_cb(bt, noteSkipEvent, LV_EVENT_CLICKED, NULL);
 
+    lv_obj_t * ic = lucideIcon(wd_note, lucide_flag, COL_TEXT);   /* filho 5 */
+    lv_obj_set_pos(ic, 30, 19);
+
     kb_note = lv_keyboard_create(wd_calorimeterPage);
-    lv_obj_set_size(kb_note, 800, 232);
+    lv_obj_set_size(kb_note, 800, NOTE_KB_H);
     lv_obj_align(kb_note, LV_ALIGN_BOTTOM_MID, 0, 0);
     lv_obj_set_style_bg_color(kb_note, COL_BG_SURFACE, 0);
     lv_obj_set_style_text_font(kb_note, &lv_font_tt_20, 0);
@@ -1094,6 +1499,114 @@ static lv_obj_t * chartLegend(lv_obj_t * chart, const char * txt, lv_color_t c, 
     return l;
 }
 
+/** Pilula da vista larga: nome, valor e unidade numa fileira, 36 px de altura.
+ *
+ *  A area de toque estende 4 px para cada lado — 36 + 8 = 44, o minimo de toque
+ *  do projeto. O desenho tem 36 de altura, e engordar a pilula para 44 a
+ *  deixaria mais alta que o bloco do paciente ao lado. */
+static lv_obj_t * buildPill(lv_obj_t * parent, lv_coord_t x, lv_coord_t w,
+                            lv_color_t bg, lv_color_t tinta, lv_color_t tintaSec,
+                            const char * nome, const char * unidade, lv_obj_t ** outValor)
+{
+    lv_obj_t * p = lv_obj_create(parent);
+    lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(p, w, 36);
+    lv_obj_set_pos(p, x, 17);
+    lv_obj_set_style_bg_color(p, bg, 0);
+    lv_obj_set_style_border_width(p, 0, 0);
+    lv_obj_set_style_radius(p, 6, 0);
+    lv_obj_set_style_pad_all(p, 0, 0);
+    lv_obj_set_style_pad_left(p, 12, 0);
+    lv_obj_set_style_pad_column(p, 10, 0);
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(p, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_ext_click_area(p, 4);
+
+    lv_obj_t * l = lv_label_create(p);
+    lv_label_set_text(l, nome);
+    lv_obj_set_style_text_font(l, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(l, tintaSec, 0);
+
+    *outValor = lv_label_create(p);
+    lv_label_set_text(*outValor, "--");
+    lv_obj_set_style_text_font(*outValor, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(*outValor, tinta, 0);
+
+    if(unidade[0]) {
+        l = lv_label_create(p);
+        lv_label_set_text(l, unidade);
+        lv_obj_set_style_text_font(l, &lv_font_tt_14, 0);
+        lv_obj_set_style_text_color(l, tintaSec, 0);
+    }
+    lv_obj_add_flag(p, LV_OBJ_FLAG_HIDDEN);
+    return p;
+}
+
+/*
+ * Troca entre a vista de painel (desenho 02) e a larga (desenho 01).
+ *
+ * COMO SE CHEGA NELA: tocando no bloco REE/RQ — nos cartoes grandes para
+ * recolher, nas pilulas para voltar. O desenho nao diz; a escolha e minha, de
+ * 21/09/2026, e tem dois motivos: nao pede botao novo numa barra que ja nao tem
+ * folga durante alarme, e o gesto e simetrico — o que encolhe e o que se toca.
+ * O toque nos GRAFICOS continua abrindo o grafico ampliado, nas duas vistas.
+ *
+ * Persiste enquanto o aparelho estiver ligado: quem escolheu a larga e sai
+ * para os Ajustes volta para a larga.
+ */
+void calorimeterSetWide(bool wide)
+{
+    s_wide = wide;
+
+    const lv_coord_t larguraCol = wide ? 800 : CHART_W;
+    const lv_coord_t desenho = larguraCol - 8 - (SCALE_W - 4) - (SCALE_W + 6);
+
+    lv_obj_set_width(wd_patRow, larguraCol);
+    lv_obj_set_width(wd_chartCol, larguraCol);
+    /* De painel, o grafico de cima nao tem escala a direita e ganha a largura
+     * dela; na larga os dois tem, e ficam com o MESMO desenho. */
+    lv_obj_set_width(chartTop, wide ? desenho : (CHART_W - 8 - (SCALE_W - 4)));
+    lv_obj_set_width(chartBottom, desenho);
+
+    if(wide) {
+        lv_obj_add_flag(wd_panelCol, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(scVO2R, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(pillREE, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(pillRQ, LV_OBJ_FLAG_HIDDEN);
+        /* Estado e cronometro vao para o canto de cima do grafico: a coluna
+         * que os mostrava sumiu, e eles sao o que diz se os numeros valem. */
+        lv_obj_set_parent(wd_strip, chartTop);
+        lv_obj_set_size(wd_strip, 320, PROW0_H);
+        lv_obj_align(wd_strip, LV_ALIGN_TOP_RIGHT, 0, -6);
+        /* Encostado no cronometro: com a faixa de 320 e o estado alinhado a
+         * esquerda, "Coletando dados" ficava solto no meio do grafico. */
+        lv_obj_set_style_text_align(lb_state, LV_TEXT_ALIGN_RIGHT, 0);
+        lv_obj_set_style_pad_column(wd_strip, 14, 0);
+    }
+    else {
+        lv_obj_remove_flag(wd_panelCol, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(scVO2R, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(pillREE, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(pillRQ, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_parent(wd_strip, wd_panelCol);
+        lv_obj_move_to_index(wd_strip, 0);
+        lv_obj_set_size(wd_strip, LV_PCT(100), PROW0_H);
+        lv_obj_set_style_text_align(lb_state, LV_TEXT_ALIGN_LEFT, 0);
+        lv_obj_set_style_pad_column(wd_strip, 4, 0);
+    }
+}
+
+bool calorimeterIsWide(void)
+{
+    return s_wide;
+}
+
+static void wideToggleEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    calorimeterSetWide(!s_wide);
+}
+
 void calorimeterInit(void)
 {
     /* POINT_NONE e nao zero: com zero as duas series desenhariam uma reta no
@@ -1127,6 +1640,7 @@ void calorimeterInit(void)
      * nome: ela traz sexo, idade, altura e peso, que sao o que faz um REE de
      * 1.800 kcal/dia ser alto ou baixo para ESTE paciente. */
     lv_obj_t * patRow = lv_obj_create(wd_calorimeterPage);
+    wd_patRow = patRow;
     lv_obj_remove_flag(patRow, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(patRow, CHART_W, PAT_H);
     lv_obj_set_pos(patRow, 0, 0);
@@ -1142,8 +1656,17 @@ void calorimeterInit(void)
     static const lv_coord_t patW[PAT_FIELDS] = { 134,  86,  40,  68,  70 };
     for(int i = 0; i < PAT_FIELDS; i++) patPair(patRow, i, patX[i], patW[i]);
 
+    /* As duas pilulas da vista larga, onde o desenho 01 as poe: REE preenchida
+     * de acento (como o cartao da vista de painel) e RQ neutra. Escondidas na
+     * vista de painel — la os cartoes grandes dizem o mesmo. */
+    pillREE = buildPill(patRow, 456, 174, COL_ACCENT, COL_ON_ACCENT, COL_ON_ACCENT,
+                        "REE", "kcal/d", &lb_pillREE);
+    pillRQ  = buildPill(patRow, 636, 156, COL_BG_PANEL, COL_TEXT, COL_TEXT_SEC,
+                        "RQ", "", &lb_pillRQ);
+
     /* ----- tendencias ----- */
     lv_obj_t * chartCol = lv_obj_create(wd_calorimeterPage);
+    wd_chartCol = chartCol;
     lv_obj_remove_flag(chartCol, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(chartCol, CHART_W, CHART_H);
     lv_obj_set_pos(chartCol, 0, PAT_H);
@@ -1188,6 +1711,28 @@ void calorimeterInit(void)
      * do passo. Escrever "10 min" nesta linha foi o defeito que o comentario do
      * TREND_STEP ja registrava — rotulo fixo sobre cadencia variavel. */
     lb_trendWindow = chartLegend(chartTop, "", COL_TEXT_TER, 208);
+
+    /* A escala da DIREITA do grafico de cima, so na vista larga. O desenho 01
+     * poe VO2 a esquerda e VCO2 a direita, ambas 0-800 — o mesmo eixo nos
+     * dois lados. Aqui as duas curvas ja dividem o eixo da esquerda, entao a
+     * da direita repete a mesma faixa: serve para os dois graficos terem a
+     * MESMA largura de desenho e o tempo cair no mesmo x em cima e embaixo. */
+    scVO2R = lv_scale_create(lv_obj_get_parent(chartTop));
+    lv_scale_set_mode(scVO2R, LV_SCALE_MODE_VERTICAL_RIGHT);
+    lv_scale_set_range(scVO2R, 100, 400);
+    lv_scale_set_total_tick_count(scVO2R, 5);
+    lv_scale_set_major_tick_every(scVO2R, 2);
+    lv_scale_set_label_show(scVO2R, true);
+    lv_obj_set_style_text_font(scVO2R, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(scVO2R, COL_TEXT_TER, 0);
+    lv_obj_set_style_line_color(scVO2R, COL_BORDER, LV_PART_MAIN);
+    lv_obj_set_style_line_color(scVO2R, COL_BORDER, LV_PART_ITEMS);
+    lv_obj_set_style_line_color(scVO2R, COL_BORDER, LV_PART_INDICATOR);
+    lv_obj_set_style_pad_ver(scVO2R, 8, 0);
+    lv_obj_set_size(scVO2R, SCALE_W + 6, LV_PCT(100));
+    lv_obj_align(scVO2R, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_remove_flag(scVO2R, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(scVO2R, LV_OBJ_FLAG_HIDDEN);
 
     /* RQ (adimensional, 0..1,6) e REE (kcal/d, 0..4000) nao cabem num eixo so.
      * Forcar as duas na mesma escala — que era o que este grafico fazia —
@@ -1256,6 +1801,7 @@ void calorimeterInit(void)
      * energia (os quatro arcos), e por ultimo os parametros de ventilacao. Os
      * dois botoes de acao fecham a coluna. */
     lv_obj_t * panelCol = lv_obj_create(wd_calorimeterPage);
+    wd_panelCol = panelCol;
     lv_obj_remove_flag(panelCol, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(panelCol, PANEL_W, CAL_H);
     lv_obj_set_pos(panelCol, CHART_W, 0);
@@ -1273,6 +1819,10 @@ void calorimeterInit(void)
      * que e justamente o rotulo que informa se os numeros abaixo valem alguma
      * coisa. Vinte e quatro pixels e o preco. */
     lv_obj_t * strip = buildRow(panelCol, PROW0_H);
+    wd_strip = strip;
+    /* Nao clicavel: na vista larga esta faixa vai para dentro do grafico de
+     * cima, e clicavel ela engoliria o toque que abre o grafico ampliado. */
+    lv_obj_remove_flag(strip, LV_OBJ_FLAG_CLICKABLE);
 
     lb_state = lv_label_create(strip);
     lv_obj_set_style_text_font(lb_state, &lv_font_tt_20, 0);
@@ -1385,7 +1935,18 @@ void calorimeterInit(void)
     lv_obj_set_flex_grow(bt_record, 1);
     lv_obj_set_style_bg_color(bt_record, COL_ACCENT, 0);
     lv_obj_set_style_radius(bt_record, 6, 0);
-    footerIcon(bt_record, lucide_save, COL_ON_ACCENT);
+    /* O ponto vermelho do desenho: e o simbolo universal de GRAVAR, e fica so
+     * enquanto nao se grava. Durante a gravacao o botao vira "Finalizar
+     * teste", preenchido de acento e com o disquete — a acao principal da
+     * hora. Tres objetos no mesmo botao e o flex centraliza os visiveis. */
+    dot_record = lv_obj_create(bt_record);
+    lv_obj_remove_flag(dot_record, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(dot_record, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(dot_record, 14, 14);
+    lv_obj_set_style_radius(dot_record, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(dot_record, COL_ALARM, 0);
+    lv_obj_set_style_border_width(dot_record, 0, 0);
+    ic_record = footerIcon(bt_record, lucide_save, COL_ON_ACCENT);
     lb_record = lv_label_create(bt_record);
     lv_obj_set_style_text_font(lb_record, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_record, COL_ON_ACCENT, 0);
@@ -1449,6 +2010,13 @@ void calorimeterInit(void)
      * isto o nome apareceria duas vezes — e por baixo do botao de sair, que
      * ocupa justamente o canto onde ele mora. */
     guiRegisterChrome(wd_calorimeterPage, appStatusPatientLabel(), false);
+
+    /* O bloco REE/RQ alterna as vistas — ver calorimeterSetWide. */
+    lv_obj_t * const alterna[] = { cell[CELL_REE].box, cell[CELL_RQ].box, pillREE, pillRQ };
+    for(unsigned i = 0; i < sizeof(alterna) / sizeof(alterna[0]); i++) {
+        lv_obj_add_flag(alterna[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(alterna[i], wideToggleEvent, LV_EVENT_CLICKED, NULL);
+    }
 
     calorimeterSetMode(MODE_VENTILATOR);
     calorimeterTranslateWidgets();
@@ -1538,6 +2106,18 @@ void calorimeterTranslateWidgets(void)
      * gravacao ele so sai da tela: vermelho ali sugeriria perda de dado onde
      * nao ha nenhuma. */
     bool rec = (examFlowState() == EXAM_RECORDING);
+
+    /* Gravar e finalizar nao se parecem: fora da gravacao o botao e escuro com
+     * o ponto vermelho (desenho 02); durante, preenchido de acento com o
+     * disquete. Quem olha de relance sabe em que estado esta sem ler. */
+    lv_obj_set_style_bg_color(bt_record, rec ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_record, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_record, rec ? 0 : 1, 0);
+    lv_obj_set_style_text_color(lb_record, rec ? COL_ON_ACCENT : COL_TEXT, 0);
+    if(rec) { lv_obj_add_flag(dot_record, LV_OBJ_FLAG_HIDDEN);
+              lv_obj_remove_flag(ic_record, LV_OBJ_FLAG_HIDDEN); }
+    else    { lv_obj_remove_flag(dot_record, LV_OBJ_FLAG_HIDDEN);
+              lv_obj_add_flag(ic_record, LV_OBJ_FLAG_HIDDEN); }
     lv_color_t abortCol = rec ? COL_ALARM : COL_TEXT_SEC;
 
     /* Na barra o botao troca de ICONE e nao de rotulo — nao cabe texto ali.
@@ -1569,6 +2149,7 @@ void calorimeterTranslateWidgets(void)
      * decimal: "normal 0,70-1,00" em portugues, "normal 0.70-1.00" em ingles. */
     lv_label_set_text(cell[CELL_RQ].lb_sub, TXT(STR_RQ_NORMAL));
     lv_label_set_text(lb_infoClose,         TXT(STR_CLOSE));
+    dailyApplyTexts();
     lv_label_set_text(lb_kcalDayLeg,        TXT(STR_KCAL_DAY));
     noteApplyTexts();
 
@@ -1765,6 +2346,12 @@ static void calorimeterTask(lv_timer_t * timer)
         lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;
         lv_obj_set_style_text_color(cell[CELL_RQ].lb_value, c, 0);
     }
+    /* As pilulas COPIAM o texto dos cartoes, em vez de formatar de novo: uma
+     * fonte so, e a mesma regra de "--" sem sinal que os cartoes ja seguem. */
+    lv_label_set_text(lb_pillREE, lv_label_get_text(cell[CELL_REE].lb_value));
+    lv_label_set_text(lb_pillRQ,  lv_label_get_text(cell[CELL_RQ].lb_value));
+    lv_obj_set_style_text_color(lb_pillRQ,
+                                lv_obj_get_style_text_color(cell[CELL_RQ].lb_value, 0), 0);
     setValue(CELL_VO2,  hmbl.sensorData.VO2,  0);
     setValue(CELL_VCO2, hmbl.sensorData.VCO2, 0);
 
@@ -1899,6 +2486,7 @@ static void calorimeterTask(lv_timer_t * timer)
     }
     else {
         markerMsgMs = 0;
+        lv_obj_remove_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_color(lb_elapsed, COL_TEXT_SEC, 0);
         /* O relogio do exame CRESCE DE FORMATO com a duracao.
          *
@@ -2250,6 +2838,14 @@ uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
 lv_obj_t * calorimeterHomeButton(void) { return bt_avgToggle; }
+lv_obj_t * calorimeterDailyDropdown(void) { return dd_infoDay; }
+lv_obj_t * calorimeterDailyEnergy(void)   { return lb_dEnergy; }
+lv_obj_t * calorimeterDailyQuality(void)  { return lb_dQual; }
+lv_obj_t * calorimeterPillREE(void)       { return pillREE; }
+lv_obj_t * calorimeterREECard(void)       { return cell[CELL_REE].box; }
+lv_obj_t * calorimeterTopChart(void)      { return chartTop; }
+lv_obj_t * calorimeterBottomChart(void)   { return chartBottom; }
+lv_obj_t * calorimeterPanelColumn(void)   { return wd_panelCol; }
 lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 
 /* Para o teste olhar o WIDGET e nao so o modelo: um caso que confere apenas
@@ -2261,6 +2857,7 @@ lv_obj_t * calorimeterNoteKeyboard(void)  { return kb_note; }
 void loadCalorimeterScreen(void)
 {
     if(wd_info) lv_obj_add_flag(wd_info, LV_OBJ_FLAG_HIDDEN);
+    if(wd_infoScrim) lv_obj_add_flag(wd_infoScrim, LV_OBJ_FLAG_HIDDEN);
     /* O painel da nota fecha pelo mesmo motivo do de Info, e com um agravante:
      * ele vem acompanhado de um teclado de 232 px. Sair da tela com ele aberto
      * e voltar deixaria metade da monitoracao coberta por um pedido de texto

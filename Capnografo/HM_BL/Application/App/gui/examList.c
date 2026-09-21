@@ -101,10 +101,21 @@ static lv_obj_t * wd_confirm;
  * aparecendo ao lado do painel. */
 static uint32_t   confirmId;
 static lv_obj_t * lb_confirmAsk;
-static lv_obj_t * lb_confirmWhat;
 static lv_obj_t * lb_confirmWarn;
+static lv_obj_t * lb_confirmWarnSub;
 static lv_obj_t * lb_confirmNo;
 static lv_obj_t * lb_confirmYes;
+
+/* O cartao do exame: nome em destaque e tres pares rotulo/valor embaixo.
+ *
+ * Era UM rotulo de duas linhas montado com formatMain/formatMeta, a mesma
+ * frase da linha da lista. O desenho do William separa em campos — e a
+ * separacao ajuda quem confirma: "Duracao 2 h" se le sem procurar numa frase
+ * qual dos numeros e a duracao. */
+enum { CF_WHEN, CF_TYPE, CF_DUR, CF_FIELDS };
+static lv_obj_t * lb_confirmName;
+static lv_obj_t * lb_cfTag[CF_FIELDS];
+static lv_obj_t * lb_cfVal[CF_FIELDS];
 
 static void refreshSelection(void)
 {
@@ -336,11 +347,30 @@ static void deleteAskEvent(lv_event_t * e)
     confirmId = rows[selected].id;
     /* Monta do DADO e nao do texto da etiqueta: a da esquerda tem reticencia,
      * e confirmar "apagar Maria Apareci..." e pior do que nao repetir nada.
-     * Aqui o rotulo quebra em duas linhas, entao cabe inteiro. */
-    char main[96], meta[64];
-    formatMain(&rows[selected], main, sizeof(main));
-    formatMeta(&rows[selected], meta, sizeof(meta));
-    lv_label_set_text_fmt(lb_confirmWhat, "%s\n%s", main, meta);
+     * O nome aqui quebra linha em vez de cortar, entao cabe inteiro. */
+    const examInfo_t * r = &rows[selected];
+    lv_label_set_text(lb_confirmName,
+                      r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED));
+
+    struct tm tmv;
+    char hora[16];
+    appLocalTimeFromEpoch(r->startEpoch, &tmv);
+    appFormatClock(&tmv, hora, sizeof(hora), false);
+    lv_label_set_text_fmt(lb_cfVal[CF_WHEN], "%02d/%02d/%04d  %s",
+                          tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
+
+    /* Tipo e modo juntos, como no desenho ("Continuo espontaneo"), mas com o
+     * ponto no meio: juntar as duas palavras em minuscula exigiria rebaixar a
+     * inicial de uma string traduzida, e isso quebra no primeiro idioma cuja
+     * palavra comece com letra acentuada. */
+    lv_label_set_text_fmt(lb_cfVal[CF_TYPE], "%s \xC2\xB7 %s",
+                          TXT(r->examType == (uint16_t)EXAM_CONTINUOUS ? STR_TYPE_CONT
+                                                                      : STR_TYPE_SPOT),
+                          TXT(r->testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT));
+
+    char dur[24];
+    examListFormatDuration(examSeconds(r), dur, sizeof(dur));
+    lv_label_set_text(lb_cfVal[CF_DUR], dur);
     lv_obj_remove_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 }
@@ -390,53 +420,127 @@ static void buildConfirmPanel(void)
     lv_obj_set_style_radius(wd_scrim, 0, 0);
     lv_obj_add_flag(wd_scrim, LV_OBJ_FLAG_HIDDEN);
 
+    /* Geometria do desenho do William (HM_BL/Docs/desenho-william/
+     * 03-apagar-exame.jpg): 600x356, com o topo em y=62 da TELA — que e y=22
+     * da pagina, abaixo da barra de status. O desenho escurece a barra junto;
+     * aqui ela fica acesa, porque a faixa de alarme mora nela e a IEC
+     * 60601-1-8 quer o sinalizador visivel com qualquer coisa aberta. */
     wd_confirm = lv_obj_create(wd_examListPage);
-    lv_obj_set_size(wd_confirm, 560, 260);
-    lv_obj_center(wd_confirm);
+    lv_obj_set_size(wd_confirm, 600, 356);
+    lv_obj_align(wd_confirm, LV_ALIGN_TOP_MID, 0, 22);
     lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(wd_confirm, COL_BG_SURFACE, 0);
-    lv_obj_set_style_border_color(wd_confirm, COL_ALARM, 0);
-    lv_obj_set_style_border_width(wd_confirm, 2, 0);
-    lv_obj_set_style_radius(wd_confirm, 8, 0);
-    lv_obj_set_style_pad_all(wd_confirm, 16, 0);
+    /* Borda discreta, e nao vermelha como era: quem carrega o perigo e o
+     * botao de apagar e a faixa ambar. Vermelho em volta de tudo dilui os dois. */
+    lv_obj_set_style_border_color(wd_confirm, COL_BORDER, 0);
+    lv_obj_set_style_border_width(wd_confirm, 1, 0);
+    lv_obj_set_style_radius(wd_confirm, 12, 0);
+    lv_obj_set_style_pad_all(wd_confirm, 0, 0);
     lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
 
+    lv_obj_t * ic = lv_label_create(wd_confirm);
+    lv_label_set_text(ic, ICON_TRASH);
+    lv_obj_set_style_text_font(ic, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(ic, COL_TEXT, 0);
+    lv_obj_set_pos(ic, 36, 30);
+
     lb_confirmAsk = lv_label_create(wd_confirm);
-    lv_obj_set_style_text_font(lb_confirmAsk, &lv_font_tt_28, 0);
+    lv_obj_set_style_text_font(lb_confirmAsk, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_confirmAsk, COL_TEXT, 0);
-    lv_obj_align(lb_confirmAsk, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_set_pos(lb_confirmAsk, 72, 30);
 
-    lb_confirmWhat = lv_label_create(wd_confirm);
-    lv_obj_set_width(lb_confirmWhat, 528);
-    lv_label_set_long_mode(lb_confirmWhat, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_font(lb_confirmWhat, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(lb_confirmWhat, COL_ACCENT, 0);
-    lv_obj_align(lb_confirmWhat, LV_ALIGN_TOP_LEFT, 0, 48);
+    /* ----- o cartao do exame ----- */
+    lv_obj_t * card = lv_obj_create(wd_confirm);
+    lv_obj_remove_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(card, 550, 118);
+    lv_obj_set_pos(card, 25, 76);
+    lv_obj_set_style_bg_color(card, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_radius(card, 10, 0);
+    lv_obj_set_style_pad_all(card, 0, 0);
 
-    lb_confirmWarn = lv_label_create(wd_confirm);
-    lv_obj_set_width(lb_confirmWarn, 528);
-    lv_label_set_long_mode(lb_confirmWarn, LV_LABEL_LONG_WRAP);
+    lb_confirmName = lv_label_create(card);
+    lv_obj_set_width(lb_confirmName, 510);
+    lv_label_set_long_mode(lb_confirmName, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_confirmName, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_confirmName, COL_TEXT, 0);
+    lv_obj_set_pos(lb_confirmName, 20, 16);
+
+    /* As tres colunas nas posicoes do desenho. Largura fixa com reticencia:
+     * "Continuo · Espontaneo" em espanhol e a mais longa, e nao pode empurrar
+     * a duracao para fora do cartao. */
+    static const lv_coord_t cfX[CF_FIELDS] = {  20, 226, 430 };
+    static const lv_coord_t cfW[CF_FIELDS] = { 196, 196, 100 };
+    for(int i = 0; i < CF_FIELDS; i++) {
+        lb_cfTag[i] = lv_label_create(card);
+        lv_obj_set_style_text_font(lb_cfTag[i], &lv_font_tt_14, 0);
+        lv_obj_set_style_text_color(lb_cfTag[i], COL_TEXT_SEC, 0);
+        lv_obj_set_pos(lb_cfTag[i], cfX[i], 56);
+
+        lb_cfVal[i] = lv_label_create(card);
+        lv_obj_set_size(lb_cfVal[i], cfW[i], 22);
+        lv_label_set_long_mode(lb_cfVal[i], LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_font(lb_cfVal[i], &lv_font_tt_16, 0);
+        lv_obj_set_style_text_color(lb_cfVal[i], COL_TEXT, 0);
+        lv_obj_set_pos(lb_cfVal[i], cfX[i], 80);
+    }
+
+    /* ----- a faixa de irreversibilidade -----
+     *
+     * Ambar SOLIDO com tinta COL_ON_WARN, e nao ambar translucido com texto
+     * normal por cima: translucido e cor que nenhuma checagem de contraste
+     * enxerga (depende do que esta atras), e foi por tinta sobre preenchimento
+     * que o A-04 achou dez sitios reprovados. O papel ON_WARN nasceu para isto.
+     *
+     * No ardosia o ambar e claro e a tinta e PRETA; o desenho usa ambar escuro
+     * com texto branco. A cor e a da paleta do aparelho, nao a do desenho. */
+    lv_obj_t * band = lv_obj_create(wd_confirm);
+    lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(band, 550, 48);
+    lv_obj_set_pos(band, 25, 216);
+    lv_obj_set_style_bg_color(band, COL_WARN, 0);
+    lv_obj_set_style_border_width(band, 0, 0);
+    lv_obj_set_style_radius(band, 6, 0);
+    lv_obj_set_style_pad_all(band, 0, 0);
+
+    lv_obj_t * icW = lv_label_create(band);
+    lv_label_set_text(icW, ICON_ATTENTION);
+    lv_obj_set_style_text_font(icW, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(icW, COL_ON_WARN, 0);
+    lv_obj_align(icW, LV_ALIGN_LEFT_MID, 12, 0);
+
+    lb_confirmWarn = lv_label_create(band);
     lv_obj_set_style_text_font(lb_confirmWarn, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lb_confirmWarn, COL_TEXT_SEC, 0);
-    lv_obj_align(lb_confirmWarn, LV_ALIGN_TOP_LEFT, 0, 112);
+    lv_obj_set_style_text_color(lb_confirmWarn, COL_ON_WARN, 0);
+    lv_obj_set_pos(lb_confirmWarn, 46, 4);
+
+    lb_confirmWarnSub = lv_label_create(band);
+    lv_obj_set_width(lb_confirmWarnSub, 494);
+    lv_label_set_long_mode(lb_confirmWarnSub, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_confirmWarnSub, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(lb_confirmWarnSub, COL_ON_WARN, 0);
+    lv_obj_set_pos(lb_confirmWarnSub, 46, 25);
 
     /* Cancelar a esquerda, neutro; apagar a direita, vermelho. Quem so quer
-     * fechar o painel acerta sem ler; quem vai apagar precisa mirar. */
+     * fechar o painel acerta sem ler; quem vai apagar precisa mirar. Os dois
+     * com a mesma largura, como no desenho: o tamanho nao pode ser a pista de
+     * qual e qual — a cor e o lado ja sao. */
     lv_obj_t * btNo = lv_button_create(wd_confirm);
-    lv_obj_set_size(btNo, 160, TOUCH_MIN);
-    lv_obj_align(btNo, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-    lv_obj_set_style_radius(btNo, 6, 0);
-    lv_obj_set_style_bg_color(btNo, COL_BG_PANEL, 0);
+    lv_obj_set_size(btNo, 266, 48);
+    lv_obj_set_pos(btNo, 25, 288);
+    lv_obj_set_style_radius(btNo, 8, 0);
+    lv_obj_set_style_bg_color(btNo, COL_BG_SURFACE, 0);
     lv_obj_set_style_border_color(btNo, COL_BORDER, 0);
     lv_obj_set_style_border_width(btNo, 1, 0);
     lb_confirmNo = lv_label_create(btNo);
     lv_obj_set_style_text_font(lb_confirmNo, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_confirmNo, COL_TEXT, 0);
     lv_obj_center(lb_confirmNo);
     lv_obj_add_event_cb(btNo, confirmCloseEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * btYes = lv_button_create(wd_confirm);
-    lv_obj_set_size(btYes, 200, TOUCH_MIN);
-    lv_obj_align(btYes, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+    lv_obj_set_size(btYes, 266, 48);
+    lv_obj_set_pos(btYes, 309, 288);
     lv_obj_set_style_radius(btYes, 6, 0);
     lv_obj_set_style_bg_color(btYes, COL_ALARM, 0);
     lb_confirmYes = lv_label_create(btYes);
@@ -627,10 +731,14 @@ void examListTranslateWidgets(void)
     lv_label_set_text(lb_delete, TXT(STR_DELETE));
     lv_label_set_text(lb_open,   TXT(STR_OPEN));
 
-    lv_label_set_text(lb_confirmAsk,  TXT(STR_DELETE_ASK));
-    lv_label_set_text(lb_confirmWarn, TXT(STR_DELETE_WARN));
-    lv_label_set_text(lb_confirmNo,   TXT(STR_CANCEL));
-    lv_label_set_text(lb_confirmYes,  TXT(STR_DELETE));
+    lv_label_set_text(lb_confirmAsk,     TXT(STR_DELETE_ASK));
+    lv_label_set_text(lb_confirmWarn,    TXT(STR_DELETE_WARN));
+    lv_label_set_text(lb_confirmWarnSub, TXT(STR_DELETE_WARN_SUB));
+    lv_label_set_text(lb_confirmNo,      TXT(STR_CANCEL));
+    lv_label_set_text(lb_confirmYes,     TXT(STR_DELETE_EXAM));
+    lv_label_set_text(lb_cfTag[CF_WHEN], TXT(STR_DEL_WHEN));
+    lv_label_set_text(lb_cfTag[CF_TYPE], TXT(STR_EXAM_TYPE));
+    lv_label_set_text(lb_cfTag[CF_DUR],  TXT(STR_DEL_DURATION));
 
     /* Setas sao simbolos, iguais em qualquer idioma; so o rotulo da faixa muda,
      * e ele se refaz em refreshPager. */

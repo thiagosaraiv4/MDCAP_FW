@@ -274,6 +274,29 @@ static const strLang_t str[STR_COUNT] = {
     [STR_INFO_INTERVAL] = {"Intervalo", "Interval", "Intervalo"},
     [STR_INFO_MARKERS]  = {"Marcadores gravados", "Markers recorded",
                            "Marcadores grabados"},
+    /* O RESUMO DIARIO usa titulos em caixa normal, como o desenho, e por isso
+     * tem os proprios: STR_INFO_ENERGY em maiusculas continua servindo a
+     * legenda dos graficos ampliados e a celula da tela de resultado. */
+    [STR_DAILY_TITLE]   = {"Resumo diário", "Daily summary", "Resumen diario"},
+    [STR_DAILY_HINT]    = {"Selecione uma data para visualizar", "Select a date to view",
+                           "Seleccione una fecha para ver"},
+    [STR_DAILY_ENERGY]  = {"Gasto energético", "Energy expenditure", "Gasto energético"},
+    [STR_DAILY_EXAM]    = {"Exame", "Exam", "Examen"},
+    [STR_DAILY_QUALITY] = {"Qualidade da medida", "Measurement quality",
+                           "Calidad de la medición"},
+    /* %s e a equacao ESCOLHIDA nos ajustes. O texto antigo (STR_INFO_PRED_NOTE)
+     * escrevia "Harris-Benedict" fixo desde antes de existirem seis equacoes
+     * selecionaveis — com Mifflin escolhida, o painel nomeava a errada. */
+    [STR_DAILY_PRED_NOTE] = {"%s é referência, não meta. Sua baixa confiabilidade no paciente crítico é o motivo para medir.",
+                             "%s is a reference, not a target. Its poor reliability in the critically ill is why we measure.",
+                             "%s es referencia, no meta. Su baja fiabilidad en el paciente crítico es el motivo para medir."},
+    [STR_DAILY_VALID]   = {"Amostras válidas", "Valid samples", "Muestras válidas"},
+    [STR_DAILY_STEADY]  = {"estável", "steady", "estable"},
+    /* Exame sem data (relogio sem hora valida): os dias viram "Dia 1", "Dia 2".
+     * Nunca se inventa data. */
+    [STR_DAILY_DAY_N]   = {"Dia", "Day", "Día"},
+    [STR_DAILY_TODAY]   = {"Hoje", "Today", "Hoy"},
+    [STR_DAILY_NOW]     = {"agora", "now", "ahora"},
     [STR_INFO_QUALITY]  = {"QUALIDADE DA MEDIDA", "MEASUREMENT QUALITY",
                            "CALIDAD DE LA MEDICIÓN"},
     [STR_INFO_VARIATION] = {"Variação", "Variation", "Variación"},
@@ -465,10 +488,21 @@ static const strLang_t str[STR_COUNT] = {
     [STR_DELETE_ASK] = {"Apagar este exame?", "Delete this exam?",
                         "¿Borrar este examen?"},
     /* Diz que e irreversivel ANTES, nao depois. Nao ha lixeira nem desfazer:
-     * o arquivo sai da memoria e o exame do paciente vai junto. */
-    [STR_DELETE_WARN] = {"Não há como desfazer. O exame sai da memória do aparelho.",
-                         "This cannot be undone. The exam leaves the device memory.",
-                         "No se puede deshacer. El examen sale de la memoria del equipo."},
+     * o arquivo sai da memoria e o exame do paciente vai junto.
+     *
+     * Em DUAS frases desde 21/09/2026, porque o desenho do William poe a
+     * primeira em destaque na faixa ambar e a segunda em letra menor embaixo. */
+    [STR_DELETE_WARN] = {"Esta ação não pode ser desfeita.",
+                         "This action cannot be undone.",
+                         "Esta acción no se puede deshacer."},
+    [STR_DELETE_WARN_SUB] = {"O exame será apagado permanentemente da memória do aparelho.",
+                             "The exam will be permanently erased from the device memory.",
+                             "El examen se borrará de forma permanente de la memoria del equipo."},
+    /* "Apagar exame" e nao so "Apagar": no dialogo o botao e o fim de uma
+     * pergunta, e o verbo sozinho deixa o objeto para quem leu o titulo. */
+    [STR_DELETE_EXAM]  = {"Apagar exame", "Delete exam", "Borrar examen"},
+    [STR_DEL_WHEN]     = {"Data e hora", "Date and time", "Fecha y hora"},
+    [STR_DEL_DURATION] = {"Duração", "Duration", "Duración"},
     [STR_DELETED]     = {"Exame apagado", "Exam deleted", "Examen borrado"},
     [STR_DELETE_FAIL] = {"Falha ao apagar - o exame continua na memória",
                          "Delete failed - the exam is still in memory",

@@ -16,6 +16,8 @@ firmware_backup/
 *.pro.user
 .qmake.stash
 Capnografo/HM_BL/Docs/__pycache__/
+# cache do Python em qualquer pasta: entrou por engano em 21/09/2026 (tools/)
+__pycache__/
 
 # Capturas de tela e renders de proposta de design.
 #

@@ -1651,6 +1651,126 @@ static double contrastePainel(lv_color_t a, lv_color_t b)
     return contrasteWcag(comoOPainelMostra(a), comoOPainelMostra(b));
 }
 
+/* ---- separacao de cor em visao normal e com daltonismo -------------------
+ *
+ * Para a curva de RQ (21/09/2026): o criterio do Thiago e que ela se distinga
+ * da curva de EE tambem em protanopia e deuteranopia. "Distinguir" aqui e
+ * Delta-E 2000 entre as duas cores SIMULADAS (Machado, Oliveira e Fernandes,
+ * 2009, severidade 1,0, em RGB linear) — a mesma conta de
+ * tools/cor-de-curva.py, que e onde a cor foi escolhida. As duas implementacoes
+ * sao independentes de proposito: a ferramenta escolhe, a bateria trava. */
+static void linearDoPainel(lv_color_t c, double out[3])
+{
+    const lv_color_t p = comoOPainelMostra(c);
+    const uint8_t v[3] = { p.red, p.green, p.blue };
+    for(int i = 0; i < 3; i++) {
+        double x = v[i] / 255.0;
+        out[i] = (x <= 0.04045) ? x / 12.92 : pow((x + 0.055) / 1.055, 2.4);
+    }
+}
+
+enum { VIS_NORMAL, VIS_PROTAN, VIS_DEUTAN, VIS_TRITAN, VIS_N };
+
+static void simulaVisao(const double in[3], int vis, double out[3])
+{
+    static const double M[3][3][3] = {
+        { { 0.152286, 1.052583, -0.204868 }, { 0.114503, 0.786281, 0.099216 },
+          { -0.003882, -0.048116, 1.051998 } },                           /* protan */
+        { { 0.367322, 0.860646, -0.227968 }, { 0.280085, 0.672501, 0.047413 },
+          { -0.011820, 0.042940, 0.968881 } },                            /* deutan */
+        { { 1.255528, -0.076749, -0.178779 }, { -0.078411, 0.930809, 0.147602 },
+          { 0.004733, 0.691367, 0.303900 } },                             /* tritan */
+    };
+    if(vis == VIS_NORMAL) { for(int i = 0; i < 3; i++) out[i] = in[i]; return; }
+    const double (*m)[3] = M[vis - 1];
+    for(int i = 0; i < 3; i++) {
+        double s = m[i][0] * in[0] + m[i][1] * in[1] + m[i][2] * in[2];
+        out[i] = s < 0.0 ? 0.0 : (s > 1.0 ? 1.0 : s);
+    }
+}
+
+static void labDeLinear(const double rl[3], double lab[3])
+{
+    const double x = (0.4124 * rl[0] + 0.3576 * rl[1] + 0.1805 * rl[2]) / 0.95047;
+    const double y =  0.2126 * rl[0] + 0.7152 * rl[1] + 0.0722 * rl[2];
+    const double z = (0.0193 * rl[0] + 0.1192 * rl[1] + 0.9505 * rl[2]) / 1.08883;
+    auto f = [](double t) {
+        return t > 216.0 / 24389.0 ? cbrt(t) : (24389.0 / 27.0 * t + 16.0) / 116.0;
+    };
+    const double fx = f(x), fy = f(y), fz = f(z);
+    lab[0] = 116.0 * fy - 16.0;
+    lab[1] = 500.0 * (fx - fy);
+    lab[2] = 200.0 * (fy - fz);
+}
+
+/* Delta-E 2000 (Sharma, Wu e Dalal, 2005). */
+static double deltaE2000(const double l1[3], const double l2[3])
+{
+    const double PI = 3.14159265358979323846;
+    auto rad = [PI](double g) { return g * PI / 180.0; };
+    auto grau = [PI](double r) { return r * 180.0 / PI; };
+    const double C1 = hypot(l1[1], l1[2]), C2 = hypot(l2[1], l2[2]);
+    const double Cm = (C1 + C2) / 2.0;
+    const double G = 0.5 * (1.0 - sqrt(pow(Cm, 7) / (pow(Cm, 7) + pow(25.0, 7))));
+    const double a1p = (1.0 + G) * l1[1], a2p = (1.0 + G) * l2[1];
+    const double C1p = hypot(a1p, l1[2]), C2p = hypot(a2p, l2[2]);
+    double h1p = fmod(grau(atan2(l1[2], a1p)) + 360.0, 360.0);
+    double h2p = fmod(grau(atan2(l2[2], a2p)) + 360.0, 360.0);
+    const double dLp = l2[0] - l1[0];
+    const double dCp = C2p - C1p;
+    double dhp;
+    if(C1p * C2p == 0.0)               dhp = 0.0;
+    else if(fabs(h2p - h1p) <= 180.0)  dhp = h2p - h1p;
+    else if(h2p - h1p > 180.0)         dhp = h2p - h1p - 360.0;
+    else                               dhp = h2p - h1p + 360.0;
+    const double dHp = 2.0 * sqrt(C1p * C2p) * sin(rad(dhp / 2.0));
+    const double Lm = (l1[0] + l2[0]) / 2.0;
+    const double Cmp = (C1p + C2p) / 2.0;
+    double hm;
+    if(C1p * C2p == 0.0)               hm = h1p + h2p;
+    else if(fabs(h1p - h2p) <= 180.0)  hm = (h1p + h2p) / 2.0;
+    else if(h1p + h2p < 360.0)         hm = (h1p + h2p + 360.0) / 2.0;
+    else                               hm = (h1p + h2p - 360.0) / 2.0;
+    const double T = 1.0 - 0.17 * cos(rad(hm - 30.0)) + 0.24 * cos(rad(2.0 * hm))
+                   + 0.32 * cos(rad(3.0 * hm + 6.0)) - 0.20 * cos(rad(4.0 * hm - 63.0));
+    const double dtheta = 30.0 * exp(-pow((hm - 275.0) / 25.0, 2));
+    const double Rc = 2.0 * sqrt(pow(Cmp, 7) / (pow(Cmp, 7) + pow(25.0, 7)));
+    const double Sl = 1.0 + (0.015 * pow(Lm - 50.0, 2)) / sqrt(20.0 + pow(Lm - 50.0, 2));
+    const double Sc = 1.0 + 0.045 * Cmp;
+    const double Sh = 1.0 + 0.015 * Cmp * T;
+    const double Rt = -sin(rad(2.0 * dtheta)) * Rc;
+    return sqrt(pow(dLp / Sl, 2) + pow(dCp / Sc, 2) + pow(dHp / Sh, 2)
+                + Rt * (dCp / Sc) * (dHp / Sh));
+}
+
+/* Delta-E 2000 entre duas cores do painel, na visao pedida. */
+static double deltaEVisao(lv_color_t a, lv_color_t b, int vis)
+{
+    double la[3], lb[3], sa[3], sb[3], La[3], Lb[3];
+    linearDoPainel(a, la);
+    linearDoPainel(b, lb);
+    simulaVisao(la, vis, sa);
+    simulaVisao(lb, vis, sb);
+    labDeLinear(sa, La);
+    labDeLinear(sb, Lb);
+    return deltaE2000(La, Lb);
+}
+
+/* Matiz HSV, em graus, da cor como o painel mostra. */
+static double matizPainel(lv_color_t c)
+{
+    const lv_color_t p = comoOPainelMostra(c);
+    const double r = p.red / 255.0, g = p.green / 255.0, b = p.blue / 255.0;
+    const double mx = fmax(r, fmax(g, b)), mn = fmin(r, fmin(g, b)), d = mx - mn;
+    if(d <= 0.0) return -1.0;
+    double h;
+    if(mx == r)      h = fmod((g - b) / d, 6.0);
+    else if(mx == g) h = (b - r) / d + 2.0;
+    else             h = (r - g) / d + 4.0;
+    h *= 60.0;
+    return h < 0.0 ? h + 360.0 : h;
+}
+
 static bool corEh(lv_color_t c, uint32_t hex)
 {
     return c.red   == (uint8_t)((hex >> 16) & 0xFF)
@@ -1660,7 +1780,9 @@ static bool corEh(lv_color_t c, uint32_t hex)
 
 static void runThemeTests()
 {
-    /* OS TRINTA E SEIS LITERAIS, um por papel de cada tema.
+    /* OS LITERAIS, um por papel de cada tema — 17 x 3 = 51 desde 21/09/2026
+     * (eram 36 quando este comentario foi escrito; cresceu com os ON_* e a
+     * CURVE_RQ).
      *
      * Escritos A MAO aqui, e nao lidos da tabela: um teste que le a mesma fonte
      * que verifica nao verifica nada. Sao a trava contra alguem "ajustar" uma
@@ -1689,6 +1811,7 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_ON_OK,      "ardosia/ON_OK",        0x000000 },
         { THEME_ARDOSIA,   T_ON_ALARM,   "ardosia/ON_ALARM",     0xf8fcf8 },
         { THEME_ARDOSIA,   T_ON_WARN,    "ardosia/ON_WARN",      0x000000 },
+        { THEME_ARDOSIA,   T_CURVE_RQ,   "ardosia/CURVE_RQ",     0xd8b4f8 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
         { THEME_CLARO,     T_BG_SURFACE, "claro/BG_SURFACE",     0xe8ecf0 },
@@ -1706,6 +1829,7 @@ static void runThemeTests()
         { THEME_CLARO,     T_ON_OK,      "claro/ON_OK",          0xf8fcf8 },
         { THEME_CLARO,     T_ON_ALARM,   "claro/ON_ALARM",       0xf8fcf8 },
         { THEME_CLARO,     T_ON_WARN,    "claro/ON_WARN",        0xf8fcf8 },
+        { THEME_CLARO,     T_CURVE_RQ,   "claro/CURVE_RQ",       0x7810f8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
         { THEME_CONTRASTE, T_BG_SURFACE, "contraste/BG_SURFACE", 0x101418 },
@@ -1723,6 +1847,7 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_ON_OK,      "contraste/ON_OK",      0x000000 },
         { THEME_CONTRASTE, T_ON_ALARM,   "contraste/ON_ALARM",   0x000000 },
         { THEME_CONTRASTE, T_ON_WARN,    "contraste/ON_WARN",    0x000000 },
+        { THEME_CONTRASTE, T_CURVE_RQ,   "contraste/CURVE_RQ",   0xe8d8f8 },
     };
 
     navCheck("o tema de arranque e o ardosia", themeActive() == THEME_ARDOSIA);
@@ -1822,6 +1947,76 @@ static void runThemeTests()
         themeSet(THEME_ARDOSIA);
     }
 
+
+    /* A CURVA DE RQ, para TODO tema (21/09/2026). Os tres criterios do
+     * pedido, cada um com o seu caso, e os pisos que valem hoje:
+     *
+     * - semantica: violeta (matiz 250-285). Abaixo e o azul do EE, acima e
+     *   magenta, que e familia do alarme;
+     * - contraste: >= 3 (grafico) e >= 4,5 (a legenda e texto nesta cor) sobre
+     *   fundo, superficie e painel;
+     * - separacao da curva de EE, vizinha no mesmo grafico: Delta-E 2000 >= 20
+     *   em visao normal e >= 15 simulada em protan, deutan e tritan. O 15 nao e
+     *   de livro: e o que o ALTO CONTRASTE alcanca mantendo a legenda legivel,
+     *   porque la o EE e um azul claro (15,6 no pior caso). Fica como trava
+     *   contra piorar, e o motivo esta em mdiTheme.c;
+     * - e >= 15 do VO2, do OK, do alarme e do aviso em qualquer visao — era o
+     *   defeito de origem: Delta-E 0,0 do VO2. */
+    {
+        bool violeta = true, graf = true, texto = true, sepEE = true, sepOutras = true;
+        double piorGraf = 99.0, piorEEn = 99.0, piorEEdalt = 99.0, piorOutras = 99.0;
+        for(int t = 0; t < THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            const lv_color_t rq = themeCol(T_CURVE_RQ);
+            const double h = matizPainel(rq);
+            if(h < 250.0 || h > 285.0) violeta = false;
+
+            const themeColorId_t fundos[] = { T_BG_APP, T_BG_SURFACE, T_BG_PANEL };
+            for(unsigned f = 0; f < 3; f++) {
+                const double c = contrastePainel(rq, themeCol(fundos[f]));
+                if(c < piorGraf) piorGraf = c;
+            }
+
+            const double eeN = deltaEVisao(rq, themeCol(T_ACCENT_2), VIS_NORMAL);
+            if(eeN < piorEEn) piorEEn = eeN;
+            for(int v = VIS_PROTAN; v < VIS_N; v++) {
+                const double e = deltaEVisao(rq, themeCol(T_ACCENT_2), v);
+                if(e < piorEEdalt) piorEEdalt = e;
+            }
+
+            const themeColorId_t outras[] = { T_ACCENT, T_OK, T_ALARM, T_WARN };
+            for(unsigned o = 0; o < 4; o++)
+                for(int v = 0; v < VIS_N; v++) {
+                    const double e = deltaEVisao(rq, themeCol(outras[o]), v);
+                    if(e < piorOutras) piorOutras = e;
+                }
+        }
+        themeSet(THEME_ARDOSIA);
+        graf  = piorGraf >= 3.0;
+        texto = piorGraf >= 4.5;
+        sepEE = piorEEn >= 20.0 && piorEEdalt >= 15.0;
+        sepOutras = piorOutras >= 15.0;
+
+        navCheck("curva de RQ: violeta em todo tema (matiz 250-285)", violeta);
+        QByteArray a = QString("curva de RQ: contraste >= 3:1 sobre fundo, superficie e painel (pior %1)")
+                           .arg(piorGraf, 0, 'f', 2).toLatin1();
+        navCheck(a.constData(), graf);
+        navCheck("curva de RQ: e >= 4,5:1, porque a legenda e escrita nessa cor", texto);
+        QByteArray b = QString("curva de RQ: separa do EE, normal >= 20 (%1) e com daltonismo >= 15 (%2)")
+                           .arg(piorEEn, 0, 'f', 1).arg(piorEEdalt, 0, 'f', 1).toLatin1();
+        navCheck(b.constData(), sepEE);
+        QByteArray c = QString("curva de RQ: separa do VO2, do OK, do alarme e do aviso >= 15 (pior %1)")
+                           .arg(piorOutras, 0, 'f', 1).toLatin1();
+        navCheck(c.constData(), sepOutras);
+
+        /* O controle da propria conta: vermelho de alarme x verde de OK e o par
+         * de livro da deuteranopia. Se a simulacao estivesse desligada, este
+         * Delta-E ficaria perto dos ~69 da visao normal. */
+        const double livro = deltaEVisao(themeCol(T_ALARM), themeCol(T_OK), VIS_DEUTAN);
+        QByteArray d = QString("curva de RQ: a simulacao enxerga o par alarme x OK em deuteranopia (%1 < 15)")
+                           .arg(livro, 0, 'f', 1).toLatin1();
+        navCheck(d.constData(), livro < 15.0);
+    }
 
     /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.
      *

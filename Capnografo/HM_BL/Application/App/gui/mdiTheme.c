@@ -70,6 +70,17 @@
 /* Preto sobre o ambar claro (#d09810): 8,18. Branco daria 2,3. */
 #define ARDOSIA_ON_WARN     0x000000
 
+/* A CURVA DE RQ (21/09/2026). Os numeros de cada tema, com a cor como o painel
+ * mostra (RGB565 expandido), sao de tools/cor-de-curva.py: contraste minimo
+ * sobre fundo, superficie e painel; Delta-E 2000 ate a curva de EE (ACCENT_2),
+ * vizinha no mesmo grafico, em visao normal e simulada (Machado 2009) em
+ * protanopia, deuteranopia e tritanopia; e ate o VO2 e o OK.
+ *
+ * Ardosia: lavanda. Contraste 9,58; EE 34,7 / 21,5 / 26,4 / 48,8; VO2 19,7;
+ * OK 40,8. Clara porque o EE e um azul medio: em daltonismo o violeta vira
+ * azul, e o que separa as duas passa a ser a claridade. */
+#define ARDOSIA_CURVE_RQ    0xd8b4f8
+
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
  *
@@ -109,6 +120,11 @@
 #define CLARO_ON_ALARM      0xf8fcf8   /* 4,94; o ALARM e o mesmo do ardosia */
 /* O ambar do claro e ESCURO (#985810): quase branco da 5,35, preto daria 3,8. */
 #define CLARO_ON_WARN       0xf8fcf8
+/* Curva de RQ no claro: violeta saturado. Contraste 4,71 — o piso de TEXTO,
+ * porque a legenda "RQ" e escrita nesta cor; EE 20,0 / 18,5 / 17,7 / 22,4;
+ * VO2 25,2; OK 26,4. A busca sem piso de claridade devolvia indigo quase preto
+ * (L* 6), que separa mais no numero e se le como texto preto na tela. */
+#define CLARO_CURVE_RQ      0x7810f8
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -137,6 +153,16 @@
 #define CONTRASTE_ON_OK         0x000000   /* 6,13 */
 #define CONTRASTE_ON_ALARM      0x000000   /* 5,95; aqui o ALARM e mais claro */
 #define CONTRASTE_ON_WARN       0x000000   /* 8,18; mesmo ambar do ardosia */
+/* Curva de RQ no alto contraste: lilas bem claro. Contraste 14,31; EE 32,6 /
+ * 15,6 / 20,7 / 44,9; VO2 16,6; OK 38,0.
+ *
+ * E O TEMA QUE LIMITA. O EE daqui e um azul CLARO (#58a8d8): qualquer violeta
+ * com contraste de texto sobre o preto fica na mesma claridade dele, e em
+ * protanopia os dois se aproximam. O melhor violeta medio (#8860f0) dava 13,5
+ * em deuteranopia; este lilas, mais claro que o EE, da 15,6 no pior caso.
+ * Passar disso exige escurecer o ACCENT_2 deste tema — decisao que nao cabe a
+ * uma troca de cor de curva. */
+#define CONTRASTE_CURVE_RQ      0xe8d8f8
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */

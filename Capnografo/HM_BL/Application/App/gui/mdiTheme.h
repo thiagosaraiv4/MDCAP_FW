@@ -69,9 +69,10 @@ extern "C" {
     X(ON_ACCENT)        \
     X(ON_OK)            \
     X(ON_ALARM)         \
-    X(ON_WARN)
+    X(ON_WARN)          \
+    X(CURVE_RQ)
 
-/** Os dezesseis papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os dezessete papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -236,6 +237,23 @@ const char * themeName(themeId_t t);
 #define COL_ON_OK         themeCol(T_ON_OK)
 #define COL_ON_ALARM      themeCol(T_ON_ALARM)
 #define COL_ON_WARN       themeCol(T_ON_WARN)
+
+/** A cor da CURVA DE RQ — so dela, e por isso o nome e o da grandeza.
+ *
+ *  Ate 21/09/2026 o RQ era desenhado no ACCENT, o mesmo verde-azulado da curva
+ *  de VO2 no grafico de cima, e vizinho do verde de "normal" (OK): Delta-E 0,0
+ *  do VO2 e 2,6 do OK no tema claro. Uma cor, dois significados — pedido do
+ *  Thiago para trocar.
+ *
+ *  Violeta nos tres temas (matiz 266 a 273 graus): fora do vermelho/magenta do
+ *  alarme e do ambar do aviso, que a IEC 60601-1-8 reserva, e fora do verde e
+ *  do azul das outras curvas. E a cor que o desenho do William ja dava ao RQ.
+ *  Os valores e os numeros de cada tema estao em mdiTheme.c, e a escolha e
+ *  refeita por tools/cor-de-curva.py.
+ *
+ *  NAO reusar para outra grandeza: o nome existe justamente para que "roxo"
+ *  continue querendo dizer RQ em toda tela. */
+#define COL_CURVE_RQ      themeCol(T_CURVE_RQ)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

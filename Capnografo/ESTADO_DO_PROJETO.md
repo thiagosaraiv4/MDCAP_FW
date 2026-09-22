@@ -1,10 +1,80 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **21/09/2026** — **as cinco telas do William estão implementadas e medidas** (o Paulo aprovou os desenhos). As quatro novas: monitoração larga, diálogo de apagar, **Resumo diário** (o seletor de data tem dado de verdade por dia — módulo novo `examDaily.c`) e Nota do evento. A pior medida entre as partes comparáveis é 3 px; os dois desvios maiores (15 e 19 px) são escolhas com motivo escrito. Bateria **857 ok / 0 falhas**, toque real em tudo que é novo, firmware do U5 compilando.
+> Última atualização: **21/09/2026** — **a curva de RQ ganhou cor própria** (violeta, papel `CURVE_RQ`): usava o mesmo verde-azulado do VO₂ (ΔE 0,0) e ficava a 2,6 do verde de OK no tema Claro. Escolhida por ferramenta (`tools/cor-de-curva.py`), com contraste WCAG e separação simulada em protanopia/deuteranopia/tritanopia, e travada na bateria (**866 ok / 0 falhas**). Decisões dos diálogos e da vista larga aprovadas pelo Thiago. **O ZIP 1.0.11 NÃO foi gerado** — pedido dele.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 🟣 A CURVA DE RQ GANHOU COR PRÓPRIA (21/09/2026)
+
+> O Thiago aprovou as decisões dos diálogos e da vista larga, e pediu, **antes
+> de qualquer empacotamento** (o ZIP 1.0.11 não foi gerado), para trocar a cor
+> da curva "verde" do gráfico de RQ/EE: ela conflitava com o status de
+> normalidade (`OK`) e com a curva de VO₂. Três critérios: nada de
+> vermelho/magenta nem âmbar/amarelo (IEC 60601-1-8); separar da outra curva
+> do gráfico, inclusive em protanopia e deuteranopia; e contraste ≥ 3:1 sobre
+> fundo e painel nos três temas.
+
+### O defeito, medido antes de mexer
+
+| tema | RQ era | ΔE ao VO₂ | ΔE ao OK | pior ΔE ao EE (qualquer visão) |
+|---|---|---|---|---|
+| Ardósia | `#18a898` (o ACCENT) | **0,0** | 6,2 | 12,8 (tritan) |
+| Claro | `#107868` | **0,0** | **2,6** | 10,1 (tritan) |
+| Alto Contraste | `#20c0a8` | **0,0** | 12,5 | 6,6 (tritan) |
+
+### A escolha: violeta, papel novo `CURVE_RQ`
+
+| tema | cor | contraste mín. | ΔE ao EE normal / prot / deut / trit | ao VO₂ | ao OK |
+|---|---|---|---|---|---|
+| Ardósia | `#d8b4f8` lavanda | 9,58 | 34,7 / 21,5 / 26,4 / 48,8 | 19,7 | 40,8 |
+| Claro | `#7810f8` violeta | 4,71 | 20,0 / 18,5 / 17,7 / 22,4 | 25,2 | 26,4 |
+| Alto Contraste | `#e8d8f8` lilás | 14,31 | 32,6 / 15,6 / 20,7 / 44,9 | 16,6 | 38,0 |
+
+Matiz 266–273° nos três (fora do vermelho/magenta e do âmbar), na grade RGB565,
+com a cor **como o painel mostra**. O contraste pedido era 3:1; os três passam
+de **4,5:1**, porque a legenda "RQ" é escrita na cor da curva e é texto. É
+também a cor que o desenho do William já dava ao RQ. Aplicada no gráfico pequeno
+da monitoração e no ampliado — a mesma grandeza não troca de cor ao ampliar.
+
+**Como foi escolhida**: `tools/cor-de-curva.py --busca` varre a grade do
+painel, lendo a paleta direto de `mdiTheme.c`; ΔE 2000 entre cores simuladas
+(Machado 2009, severidade 1,0). `--confere` aplica as regras; `--prova` é o
+controle negativo (vermelho de alarme × verde de OK cai de 68,6 para 10,7 em
+deuteranopia).
+
+### ⚠️ Dois limites, e o que eles pedem de você
+
+1. **Alto Contraste: o lilás parece quase branco na tela.** É o único violeta
+   que separa do EE em daltonismo mantendo a legenda legível, porque lá o EE é
+   um azul CLARO (`#58a8d8`): violeta médio fica na mesma claridade dele e, em
+   deuteranopia, vira azul. Opções: (a) ficar assim; (b) violeta de verdade
+   (`#8860f0`), com separação em deuteranopia caindo para 13,5; (c) escurecer o
+   azul do EE nesse tema, que libera espaço — mas mexe numa cor usada em outros
+   lugares.
+2. **O piso de separação com daltonismo é 15, não 20.** Em visão normal os
+   três passam de 20; simulado, o Alto Contraste chega a 15,6 pelo motivo acima.
+   O 15 está na bateria como trava contra piorar, com a justificativa escrita.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **866 ok / 0 falhas** (+9: três travas de valor e seis de critério) |
+| as contas da bateria (C++) × da ferramenta (Python) | iguais até a 1ª casa: 4,71 · 20,0 · 15,6 · 16,6 · 10,7 |
+| sabotagem 1: o teal antigo de volta no Ardósia | 4 reprovações — matiz, EE em daltonismo (12,8), **VO₂ 0,0** e a trava |
+| sabotagem 2: violeta `#8860f0` no Alto Contraste | reprovam SÓ a separação com daltonismo (13,5) e a trava; matiz e contraste passam |
+| capturas nos três temas | 37 telas cada, com `HM_BL_THEME` |
+
+As duas sabotagens foram **uma por vez** — a lição do resumo diário.
+
+> Os testes desta rodada usaram uma cópia do executável (`QtLvglW.exe`) e dados
+> isolados (`HM_BL_EXAMS` numa pasta de rascunho): às 20:33 havia um
+> `QtLvgl.exe` aberto que não era meu, e o simulador guarda exames e ajustes
+> na mesma pasta que a bateria mexe.
 
 ---
 

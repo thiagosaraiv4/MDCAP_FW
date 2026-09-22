@@ -945,7 +945,9 @@ void calChartsInit(void)
     lb_window = legend(t0, "", COL_TEXT_TER, SCALE_W2 + 200);
 
     /* ----- grafico 2: RQ / EE ----- */
-    buildBig(&metab, t1, 60, 140, true, COL_ACCENT, COL_ACCENT_2);
+    /* O RQ no violeta dele, como no grafico pequeno: a mesma grandeza nao
+     * pode trocar de cor ao ampliar. Ver COL_CURVE_RQ. */
+    buildBig(&metab, t1, 60, 140, true, COL_CURVE_RQ, COL_ACCENT_2);
     calorimeterAttachBadBandsFrom(metab.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(metab.chart, viewMarksGet);
     attachPan(metab.chart);
@@ -963,7 +965,7 @@ void calChartsInit(void)
      * linha. align_to usa a geometria real, sem repetir a conta da largura. */
     lv_obj_t * scEE = makeScale(t1, 0, 3000, true, NULL);
     lv_obj_align_to(scEE, metab.chart, LV_ALIGN_OUT_RIGHT_MID, 2, 0);
-    legend(t1, "RQ",       COL_ACCENT,   SCALE_W2 + 8);
+    legend(t1, "RQ",       COL_CURVE_RQ, SCALE_W2 + 8);
     legend(t1, "/",        COL_TEXT_TER, SCALE_W2 + 36);
     legend(t1, "EE",       COL_ACCENT_2, SCALE_W2 + 48);
     lb_kcalDayLeg = legend(t1, TXT(STR_KCAL_DAY), COL_TEXT_TER, SCALE_W2 + 78);

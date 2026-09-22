@@ -1750,9 +1750,10 @@ void calorimeterInit(void)
     lv_obj_t * scRQ = NULL;
     chartBottom = buildChart(chartCol, 60, 140, &scRQ);
     lv_chart_set_range(chartBottom, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
-    srRQ  = lv_chart_add_series(chartBottom, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
+    /* RQ no seu proprio violeta, e nao mais no ACCENT: ver COL_CURVE_RQ. */
+    srRQ  = lv_chart_add_series(chartBottom, COL_CURVE_RQ, LV_CHART_AXIS_PRIMARY_Y);
     srREE = lv_chart_add_series(chartBottom, COL_ACCENT_2, LV_CHART_AXIS_SECONDARY_Y);
-    chartLegend(chartBottom, "RQ",       COL_ACCENT,   4);
+    chartLegend(chartBottom, "RQ",       COL_CURVE_RQ, 4);
     chartLegend(chartBottom, "/",        COL_TEXT_TER, 32);
     chartLegend(chartBottom, "EE",       COL_ACCENT_2, 44);
     lb_kcalDayLeg = chartLegend(chartBottom, TXT(STR_KCAL_DAY), COL_TEXT_TER, 74);

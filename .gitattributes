@@ -1,0 +1,4 @@
+# .bat PRECISA de CRLF: com LF o cmd.exe erra rotulo de goto e linha longa.
+# Sem esta regra, um clone com core.autocrlf=false entregaria .bat com LF.
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.10 — 17/09/2026
+Versão 1.0.11 — 21/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -66,6 +66,41 @@ O programa não tem assinatura digital, então o Windows pode reclamar.
       sem reinstalar o Windows.
 
 ===========================================================================
+LIGAR A ADVANTECH DIRETO NO SIMULADOR (MODO QUIOSQUE)
+===========================================================================
+
+Três arquivos na pasta do pacote fazem o painel abrir o simulador sozinho,
+em tela cheia, toda vez que o Windows liga:
+
+  iniciar_quiosque.bat
+      Abre o simulador em tela cheia a partir da pasta do pacote, venha de
+      onde vier a chamada. Não abre uma segunda cópia se ele já estiver
+      aberto. Dá para usar no lugar dos dois cliques no .exe.
+
+  instalar_inicializacao_automatica.bat
+      Dois cliques UMA VEZ. Cria o atalho "Metabolix M1 - simulador" na
+      pasta Inicializar do usuário que está no Windows. Daí em diante o
+      simulador abre sozinho a cada vez que esse usuário entra — com alguns
+      segundos de espera, para a área de trabalho terminar de montar.
+      Não precisa de administrador.
+
+  desinstalar_inicializacao_automatica.bat
+      Apaga esse atalho, para voltar ao uso normal da máquina. Não fecha o
+      simulador e não apaga exame nenhum.
+
+Para o painel ligar SEM pedir senha, o Windows precisa entrar sozinho num
+usuário (login automático) — isso é configuração do Windows do painel, não
+do simulador.
+
+O atalho aponta para ESTA pasta. Se ela for movida ou apagada depois, rode
+o instalar de novo a partir do novo lugar (ou o desinstalar).
+
+Com o simulador em tela cheia e sem teclado, a saída é o gesto da bateria
+(ver acima): segure o dedo 3 segundos sobre a bateria, no canto superior
+direito, e SOLTE — a tela cheia sai, volta a barra de tarefas, e a janela
+ganha o X para fechar. O mesmo gesto volta para a tela cheia.
+
+===========================================================================
 EXAMES DO PENDRIVE
 ===========================================================================
 
@@ -129,7 +164,7 @@ Nem todas as telas têm caminho de toque até elas, então o simulador tem
 atalhos de teclado:
 
   F1 a F12 ........ abrem as telas 1 a 12
-  PageDown ........ avança uma tela (passa por todas as 35)
+  PageDown ........ avança uma tela (passa por todas as 38)
   PageUp .......... volta uma tela
 
    1  Tela inicial                     17  Confirmação de apagar exame
@@ -145,12 +180,14 @@ atalhos de teclado:
   11  Monitoração com alarme ativo     27  Nota do marcador
   12  Serviço e diagnóstico            28  Cadastro com teclado aberto
   13  Limites de alarme                29  Marcador no gráfico de energia
-  14  Painel de informações            30  Gráfico arrastado para o passado
+  14  Resumo diário (botão Info)       30  Gráfico arrastado para o passado
   15  Cadastro incompleto (aviso)      31  Trecho inválido no gráfico
   16  Abertura
 
-  32  Gráfico com o exame inteiro      34  Alarme durante a gravação
-  33  Licenças, no fim da página       35  Gráfico afastado, sem arquivo
+  32  Gráfico com o exame inteiro      36  Nota do marcador, com teclado
+  33  Licenças, no fim da página       37  Monitoração na vista larga
+  34  Alarme durante a gravação        38  Cadastro com peso e altura
+  35  Gráfico afastado, sem arquivo        trazidos do exame anterior
 
 O nome da tela não aparece na tela; use a lista acima.
 
@@ -179,6 +216,14 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         proposital: peso desconhecido é comum à beira do
                         leito.
 
+                        "Buscar paciente" traz de volta um paciente que já
+                        tem exame gravado — nome, nascimento, sexo, e
+                        também PESO e ALTURA do exame mais recente dele.
+                        Nesse caso o primeiro Continuar marca os dois em
+                        âmbar e diz de que data vieram: confira e toque
+                        Continuar de novo. Se você digitar peso e altura
+                        ANTES de buscar o nome, o que digitou fica.
+
 2. Calibração ......... Roda sozinha. "Iniciar teste" só libera com os três
                         sensores aprovados.
 
@@ -199,9 +244,19 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         (10 min, 1 h, 6 h, 24 h, tudo) mostra mais de
                         uma vez do que o arrasto.
                         Os pontinhos na lateral dizem em qual você está.
-                        "Marcador de evento" marca a próxima amostra.
-                        "Info" mostra paciente, predito e qualidade da
-                        medida.
+                        "Marcar evento" marca a próxima amostra e abre a
+                        nota (opcional): toque no campo para o teclado
+                        subir, ou "Sem nota".
+                        Toque no cartão de REE ou de RQ: os gráficos
+                        passam a ocupar a largura toda (vista larga), com
+                        REE e RQ em duas pílulas no alto. Toque numa
+                        pílula para voltar.
+                        No alto, à esquerda, a casa sai da monitoração —
+                        durante a gravação ela vira um quadrado vermelho,
+                        e sair ABORTA o exame. À direita, o "i" abre o
+                        Resumo diário: gasto energético medido e predito,
+                        exame e qualidade da medida, dia a dia num exame
+                        que atravessa a meia-noite.
 
 4. Finalizar teste .... Cai na lista de exames.
 
@@ -243,8 +298,35 @@ LIMITAÇÕES CONHECIDAS
   profissional da área. O português é o idioma de referência.
 - Os fatores da tela 20 são valores de partida, NÃO uma calibração. A tela
   diz "nunca calibrado" até que um procedimento real aconteça.
+- Paciente SEM exame gravado ainda some se o aparelho reiniciar: a lista de
+  pacientes é montada a partir dos exames. Com um exame gravado, a busca
+  traz de volta tudo, inclusive peso e altura.
+- O Resumo diário vale para o exame que está gravando (ou o último desta
+  sessão). Não sobrevive a reiniciar e não abre exame antigo.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.11
+===========================================================================
+
+- MODO QUIOSQUE: iniciar_quiosque.bat e o instalador de um clique fazem
+  o painel abrir o simulador sozinho a cada boot. Ver a seção própria.
+- AS TELAS DO WILLIAM, alinhadas aos desenhos aprovados:
+    . monitoração com gráficos à esquerda e números à direita — o rodapé
+      saiu; casa e "i" (Info) foram para a barra do topo;
+    . vista larga: toque no cartão de REE ou de RQ;
+    . diálogo de apagar exame, com os campos do exame e a faixa âmbar;
+    . Resumo diário no lugar do painel de informações, com seletor de data
+      e o gasto energético MÉDIO de cada dia;
+    . nota do evento, que abre sem teclado.
+- A CURVA DE RQ ficou VIOLETA: lavanda no Ardósia, violeta forte no Claro,
+  lilás claro no Alto contraste.
+  Ela usava o mesmo verde da curva de VO2 e ficava quase igual ao verde de
+  "normal". A cor nova se distingue da curva de EE também em daltonismo.
+- PESO E ALTURA NÃO SE PERDEM MAIS. Depois de reiniciar, "Buscar paciente"
+  traz os dois do exame mais recente, com aviso de conferência e a data. E
+  o que for digitado antes de buscar o nome não some mais.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.10

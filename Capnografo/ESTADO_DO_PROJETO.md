@@ -1,10 +1,91 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **21/09/2026** — **corrigido: peso e altura não persistiam.** A gravação no exame sempre esteve certa; o dado se perdia ao trazer o paciente de volta pela busca (que zerava os dois, por uma regra antiga) e ao tocar "Buscar paciente" depois de digitar. Agora vêm do exame mais recente, com aviso de conferência. Reproduzido antes, três sabotagens depois. Bateria **877 ok / 0 falhas**. Paleta do RQ aprovada, incluindo o `#e8d8f8` do Alto Contraste. **ZIP 1.0.11 ainda não gerado.**
+> Última atualização: **21/09/2026** — **PACOTE 1.0.11 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.11.zip`, SHA-1 `52d722ad…`), com **modo quiosque** para a Advantech: três `.bat` que fazem o painel abrir o simulador sozinho a cada boot. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **877 ok / 0 falhas**, toque real em todos os modos, e os `.bat` testados inclusive pelo atalho da Inicializar e numa pasta com acento. Correção de peso e altura aprovada pelo Thiago.
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## 📦 PACOTE 1.0.11 — modo quiosque para a Advantech (21/09/2026)
+
+> O Thiago aprovou a correção de peso e altura (*"a confirmação em âmbar com a
+> data do último exame no primeiro Continuar é clinicamente impecável"*) e
+> aceitou o limite do paciente sem exame. Pediu a liberação da 1.0.11 com
+> **inicialização automática** no painel Advantech: três `.bat`, ZIP em
+> `C:\dev\`, LEIA-ME atualizado, e auditoria da cópia extraída.
+
+**`C:/dev/MetabolixM1_simulador_v1.0.11.zip`** — **15.917.084 bytes** (15,2 MiB),
+26 arquivos, SHA-1 **`52d722ad452e64363efc4c5cad1a57c34522263b`**.
+`MetabolixM1.exe` 1.575.936 bytes, SHA-1 `7b7703cc9c9f22b176c7c23cb389a1fef4306f8b`,
+build release (`CONFIG+=release`, pasta própria `Simulador/build/rel1011`) do
+commit `fe8b340`. Os 23 arquivos do 1.0.10 (mesma lista de DLLs e plugins do
+`windeployqt`) mais os três `.bat`. A 1.0.10 continua em `C:\dev\`.
+
+### Os três `.bat` (em `Simulador/pacote/`, ASCII e CRLF)
+
+| arquivo | o que faz |
+|---|---|
+| `iniciar_quiosque.bat` | `cd /d "%~dp0"` e abre o `MetabolixM1.exe` (que já abre em tela cheia). Não abre segunda cópia (`tasklist`). Sem o `.exe` ao lado, recusa e diz para extrair a pasta inteira. Com `/inicializacao`, espera ~8 s antes de abrir — precaução para a área de trabalho terminar de montar, **não medida no painel** |
+| `instalar_inicializacao_automatica.bat` | cria `Metabolix M1 - simulador.lnk` na pasta Inicializar do usuário (`[Environment]::GetFolderPath('Startup')`), apontando para o `iniciar_quiosque.bat` desta pasta com `/inicializacao`. PowerShell/WScript.Shell, com os caminhos por **variável de ambiente** — pasta com acento chega inteira. Sem administrador |
+| `desinstalar_inicializacao_automatica.bat` | apaga o atalho; rodar sem atalho é inofensivo |
+
+Cuidados de robustez que valem para os três: nada de `%~dp0` dentro de bloco
+entre parênteses (um caminho com `(x86)` fecharia o bloco), `PING` como pausa
+em vez de `TIMEOUT` (que recusa rodar sem console), `/silencioso` para uso por
+script, e só ASCII (acento em `.bat` depende da página de código do painel).
+`.gitattributes` novo força CRLF em `*.bat` no repositório.
+
+### Auditoria da cópia extraída
+
+Extraída com o **mecanismo do Explorer** (`Shell.Application.CopyHere`), e não
+com a ferramenta que criou o ZIP. PATH mínimo, só com pastas do Windows (nada
+de Qt, MinGW ou Git). Dados em pastas temporárias (`HM_BL_EXAMS`).
+
+| verificado | resultado |
+|---|---|
+| arquivos extraídos × montados | 26 de 26, **0 divergências** de SHA-1 |
+| bateria, pasta de exames **virgem** | **877 ok / 0 falhas**, sem `lv_assert.txt` |
+| bateria, **cópia** dos 48 arquivos reais deste PC | **877 ok / 0 falhas**; o original não foi tocado |
+| capturas do tour | 38 de 38, sem `lv_assert.txt`, nenhum arquivo a mais na pasta |
+| toque padrão | mouse e toque 10/80/150 ms e duplo, **6 de 6** cada; 7 cliques aceitos, 30 do toque descartados |
+| `--widgets` | 6 de 6 |
+| `--saida` (gesto da bateria, seta do mouse) | 12 de 12 |
+| `--barra` (casa, resumo diário, seletor, vista larga) | 8 de 8 |
+| `--nota` | 2 de 2 |
+| `--usb` | 6 de 6 |
+| `--arrasto` | dedo 74,6%, mouse 74,5%, faixa da escala 74,6% |
+| `.bat` | **25 de 25** — ver abaixo |
+
+**Os `.bat`, pela cópia extraída:** o `iniciar_quiosque.bat` chamado de
+`C:\Windows` abre o simulador com a pasta de trabalho no pacote (a prova é o
+`navtest.log`, que o simulador grava na pasta de trabalho — apareceu lá, com
+877/0, e não em `C:\Windows`); abre em tela cheia (janela 0,0–1920×1080, a tela
+inteira); uma segunda chamada não abre outra cópia e avisa; sozinho, sem o
+`.exe`, recusa com código 1. O instalar cria o atalho com alvo, argumento e
+pasta certos; o atalho, aberto como o Windows abre no login, sobe o simulador
+no pacote (877/0, 109 s incluindo a espera); o mesmo numa pasta chamada
+`Área de Teste (x86) & cia`. O desinstalar apaga, e repetir é inofensivo. **O PC
+ficou como estava**: sem atalho na Inicializar, sem simulador aberto.
+
+> O roteiro virou ferramenta: **`tools/auditoria-quiosque.ps1 -Pacote <pasta>`**.
+> A primeira versão travou na etapa da tela cheia — `Start-Process -Wait` no
+> PowerShell 5.1 espera também os processos FILHOS, e ali o simulador fica aberto
+> de propósito. Defeito do roteiro, não do `.bat`; a etapa foi refeita sem o
+> `-Wait` (5 de 5). A ferramenta, do jeito que está no repositório, rodou
+> depois contra o mesmo pacote: **24 de 24 numa passada só** (a etapa 2 junta
+> duas checagens em uma), e o PC ficou como estava.
+
+### O que NÃO foi verificado
+
+- **O painel Advantech de verdade**: nem o boot real, nem o login automático
+  (que é configuração do Windows do painel), nem se a espera de 8 s é
+  necessária ou suficiente lá.
+- **"Exames em estado virgem"** vale para o pacote (não leva dado nenhum) e
+  para um painel que nunca rodou o simulador. Num painel que já rodou, os
+  exames ficam em `%LOCALAPPDATA%\MetabolixM1\hmbl-exames`, fora do pacote — e
+  não são apagados sozinhos, porque são dado de quem usou.
 
 ---
 

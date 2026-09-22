@@ -11,6 +11,10 @@
 static patientEntry_t list[PATIENT_MAX];
 static uint32_t       count;
 
+/* O que o ultimo select trouxe de exame anterior, para a tela pedir conferencia. */
+static uint16_t s_restW, s_restH;
+static uint32_t s_restEpoch;
+
 /** Comparacao sem diferenciar maiuscula, so para A-Z. Acentos ficam de fora de
  *  proposito: comparar "Joao" com "João" sem tabela Unicode daria falso
  *  negativo silencioso, e melhor nao prometer o que nao se cumpre. */
@@ -72,6 +76,16 @@ uint32_t patientArchiveScan(const char * filtro)
                     list[k].exams++;
                     if(h.startEpoch > list[k].lastEpoch)
                         list[k].lastEpoch = h.startEpoch;
+                    /* A varredura vem do mais recente para o mais antigo: so
+                     * preenche o que o exame mais novo nao tinha. */
+                    if(list[k].weightKg == 0 && h.weightKg != 0) {
+                        list[k].weightKg    = h.weightKg;
+                        list[k].weightEpoch = h.startEpoch;
+                    }
+                    if(list[k].heightCm == 0 && h.heightCm != 0) {
+                        list[k].heightCm    = h.heightCm;
+                        list[k].heightEpoch = h.startEpoch;
+                    }
                     achou = true;
                     break;
                 }
@@ -84,6 +98,10 @@ uint32_t patientArchiveScan(const char * filtro)
             e->gender    = h.gender;
             e->exams     = 1;
             e->lastEpoch = h.startEpoch;
+            e->weightKg    = h.weightKg;
+            e->heightCm    = h.heightCm;
+            e->weightEpoch = h.weightKg ? h.startEpoch : 0;
+            e->heightEpoch = h.heightCm ? h.startEpoch : 0;
         }
     }
     return count;
@@ -106,18 +124,42 @@ bool patientArchiveSelect(uint32_t i)
                 "%s", e->dob);
     hmbl.patient.gender = (patientGender_t)e->gender;
 
-    /* Peso e altura NAO vem do arquivo, de proposito: mudam entre internacoes e
-     * sao justamente o que o operador tem de conferir a cada exame. Trazer os
-     * do exame anterior faria alguem medir com o peso de tres meses atras sem
-     * perceber.
+    /* PESO E ALTURA VEM DO EXAME MAIS RECENTE DELE (21/09/2026).
      *
-     * ZERADOS, e nao apenas nao-preenchidos: desde que a tela de cadastro passou
-     * a mostrar o modelo, deixar o valor anterior no lugar exibiria o peso do
-     * PACIENTE ANTERIOR no campo do recem-escolhido — que e pior que trazer o
-     * dele proprio de tres meses atras. Zero significa "nao informado" e a tela
-     * mostra o campo em branco. */
-    hmbl.patient.weightKg = 0;
-    hmbl.patient.heightCm = 0;
+     * Ate esta data eram ZERADOS aqui, de proposito — mudam entre internacoes,
+     * e trazer os de meses atras podia passar sem conferencia. O custo era o
+     * defeito relatado: depois de reiniciar, o operador buscava o paciente e o
+     * peso e a altura gravados no exame sumiam, e com eles o predito de REE.
+     *
+     * A intencao continua de pe por outro meio: a tela de cadastro pergunta,
+     * com a data, antes de seguir (patientArchiveRestored). E o que era o
+     * segundo motivo para zerar tambem continua coberto — o valor e SEMPRE o do
+     * paciente escolhido, nunca o do anterior: sem exame com peso, fica zero. */
+    hmbl.patient.weightKg = e->weightKg;
+    hmbl.patient.heightCm = e->heightCm;
+
+    s_restW = e->weightKg;
+    s_restH = e->heightCm;
+    s_restEpoch = 0;
+    if(e->weightEpoch) s_restEpoch = e->weightEpoch;
+    if(e->heightEpoch && (s_restEpoch == 0 || e->heightEpoch < s_restEpoch))
+        s_restEpoch = e->heightEpoch;
 
     return true;
+}
+
+bool patientArchiveRestored(uint16_t * weightKg, uint16_t * heightCm, uint32_t * epoch)
+{
+    if(s_restW == 0 && s_restH == 0) return false;
+    if(weightKg) *weightKg = s_restW;
+    if(heightCm) *heightCm = s_restH;
+    if(epoch)    *epoch    = s_restEpoch;
+    return true;
+}
+
+void patientArchiveForgetRestored(void)
+{
+    s_restW = 0;
+    s_restH = 0;
+    s_restEpoch = 0;
 }

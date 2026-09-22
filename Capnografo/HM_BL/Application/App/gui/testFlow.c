@@ -15,6 +15,7 @@
 #include "calHome.h"
 #include "calPatients.h"
 #include "calStore.h"
+#include "patientArchive.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -412,6 +413,31 @@ static void markField(lv_obj_t * f, bool ok)
     lv_obj_set_style_border_width(f, ok ? 1 : 2, 0);
 }
 
+/* O que o formulario mostrou ao abrir, e o que foi digitado e tem de
+ * sobreviver a uma ida a "Buscar paciente". Ver searchEvent. */
+static uint16_t s_formW, s_formH;
+static bool     s_keepW, s_keepH;
+static uint16_t s_typedW, s_typedH;
+
+/* A mesma regra de faixa do commit: fora dela vira zero, "nao informado". */
+static uint16_t pesoDoCampo(void)
+{
+    uint32_t w = (uint32_t)atoi(lv_textarea_get_text(ta_weight));
+    return (w >= 1 && w <= 400) ? (uint16_t)w : 0;
+}
+
+static uint16_t alturaDoCampo(void)
+{
+    uint32_t h = (uint32_t)atoi(lv_textarea_get_text(ta_height));
+    return (h >= 30 && h <= 250) ? (uint16_t)h : 0;
+}
+
+void patientSetupForgetTyped(void)
+{
+    s_keepW = false;
+    s_keepH = false;
+}
+
 static void commitPatientForm(void)
 {
     const char * s;
@@ -434,10 +460,8 @@ static void commitPatientForm(void)
     /* Antropometria fora de faixa vira zero em vez de entrar torta: o predito
      * de REE depende dela, e um peso de 800 kg produziria um alvo calorico
      * absurdo com cara de numero medido. */
-    uint32_t w = (uint32_t)atoi(lv_textarea_get_text(ta_weight));
-    uint32_t h = (uint32_t)atoi(lv_textarea_get_text(ta_height));
-    hmbl.patient.weightKg = (w >= 1 && w <= 400) ? (uint16_t)w : 0;
-    hmbl.patient.heightCm = (h >= 30 && h <= 250) ? (uint16_t)h : 0;
+    hmbl.patient.weightKg = pesoDoCampo();
+    hmbl.patient.heightCm = alturaDoCampo();
 
     hmbl.patient.gender = (patientGender_t)lv_dropdown_get_selected(dd_gender);
 }
@@ -464,9 +488,33 @@ static bool flagMissing(void)
     markField(ta_weight, wOk);
     markField(ta_height, hOk);
 
-    if(dobOk && wOk && hOk && sexOk) {
+    /* PESO E ALTURA TRAZIDOS DE EXAME ANTERIOR pedem conferencia (21/09/2026).
+     * So o que continua IGUAL ao trazido: se o operador digitou por cima, ele
+     * ja conferiu. A data e a do exame mais antigo entre os que forneceram. */
+    uint16_t rw = 0, rh = 0;
+    uint32_t re = 0;
+    bool trazido = false;
+    if(patientArchiveRestored(&rw, &rh, &re)) {
+        const bool pesoTrazido   = rw != 0 && hmbl.patient.weightKg == rw;
+        const bool alturaTrazida = rh != 0 && hmbl.patient.heightCm == rh;
+        trazido = pesoTrazido || alturaTrazida;
+        if(pesoTrazido)   markField(ta_weight, false);
+        if(alturaTrazida) markField(ta_height, false);
+    }
+
+    if(dobOk && wOk && hOk && sexOk && !trazido) {
         lv_label_set_text(lb_missing, "");
         return false;
+    }
+
+    if(trazido && dobOk && wOk && hOk && sexOk) {
+        struct tm tmv;
+        char data[16] = "--";
+        if(appLocalTimeFromEpoch(re, &tmv))
+            lv_snprintf(data, sizeof(data), "%02d/%02d/%04d",
+                        tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+        lv_label_set_text_fmt(lb_missing, TXT(STR_ANTHRO_FROM_EXAM), data);
+        return true;
     }
 
     /* Sem reaplicacao na troca de idioma, de proposito: esta funcao roda a cada
@@ -479,9 +527,23 @@ static bool flagMissing(void)
     return true;
 }
 
+/* "BUSCAR PACIENTE" NAO PODE LEVAR O QUE FOI DIGITADO (21/09/2026).
+ *
+ * O caminho natural a beira do leito e digitar peso e altura do prontuario e
+ * so depois buscar o nome. Ate aqui o formulario so ia ao modelo no Continuar:
+ * a busca saia sem gravar, a escolha escrevia o paciente no modelo, e a volta
+ * ao cadastro repreenchia os campos a partir dele — o digitado sumia.
+ *
+ * Guarda-se so o que MUDOU em relacao ao que o formulario mostrou ao abrir:
+ * campo intocado ainda e o valor do paciente anterior, e esse tem de ceder ao
+ * do escolhido. */
 static void searchEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    const uint16_t w = pesoDoCampo();
+    const uint16_t h = alturaDoCampo();
+    if(w != s_formW) { s_typedW = w; s_keepW = true; }
+    if(h != s_formH) { s_typedH = h; s_keepH = true; }
     loadCalPatientsScreen();
 }
 
@@ -501,6 +563,10 @@ static void patientBackEvent(lv_event_t * e)
      * fora dado de paciente. */
     if(examFlowState() == EXAM_SETUP) examFlowAbort();
 
+    /* Voltar e cancelar: o digitado nao sobrevive, nem o que veio de exame. */
+    patientSetupForgetTyped();
+    patientArchiveForgetRestored();
+
     if(guiCanGoBack()) guiBack();
     else               loadCalHomeScreen();
 }
@@ -517,6 +583,10 @@ static void continueEvent(lv_event_t * e)
         missingShown = true;
         return;
     }
+    /* Seguiu com o aviso visto: o que veio do exame anterior foi conferido, e
+     * nao ha mais digitado a guardar. */
+    patientArchiveForgetRestored();
+    patientSetupForgetTyped();
     examFlowSetupDone();
 }
 
@@ -773,6 +843,15 @@ void testFlowTranslateWidgets(void)
 static void fillFormFromModel(void)
 {
     char buf[16];
+
+    /* O que foi digitado antes de "Buscar paciente" vence o que a escolha
+     * trouxe — ver searchEvent. Consumido aqui, uma vez. */
+    if(s_keepW) hmbl.patient.weightKg = s_typedW;
+    if(s_keepH) hmbl.patient.heightCm = s_typedH;
+    s_keepW = false;
+    s_keepH = false;
+    s_formW = hmbl.patient.weightKg;
+    s_formH = hmbl.patient.heightCm;
 
     lv_textarea_set_text(ta_name, hmbl.patient.name);
     lv_textarea_set_text(ta_dob,  hmbl.patient.dateOfBirth);
@@ -1168,6 +1247,7 @@ lv_obj_t * patientDobField(void)    { return ta_dob; }
  * ele aberto ja cobriu tres comandos sem ninguem perceber. */
 lv_obj_t * patientKeyboard(void)    { return kb; }
 lv_obj_t * patientWeightField(void) { return ta_weight; }
+lv_obj_t * patientHeightField(void) { return ta_height; }
 
 lv_obj_t * patientSearchButton(void)   { return bt_search; }
 lv_obj_t * patientModeHint(void)       { return lb_modeHint; }

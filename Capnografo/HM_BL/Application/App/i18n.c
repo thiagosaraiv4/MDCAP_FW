@@ -129,6 +129,12 @@ static const strLang_t str[STR_COUNT] = {
      *
      * Cabem tres linhas no vao entre "Buscar paciente" e os botoes. Ao mexer
      * nestes textos, conferir na tela em INGLES, que e o mais longo. */
+    /* %s e a data do exame de onde peso e altura vieram. Aviso, e nao bloqueio:
+     * o paciente de UTI costuma ser o mesmo da vespera — o que se quer e que
+     * ninguem use o peso de meses atras SEM TER VISTO que e de meses atras. */
+    [STR_ANTHRO_FROM_EXAM] = {"Peso e altura vieram do exame de %s. Confira e toque Continuar.",
+                              "Weight and height came from the exam of %s. Check them and tap Continue.",
+                              "Peso y altura vienen del examen del %s. Verifique y toque Continuar."},
     [STR_INCOMPLETE] = {"Sem peso, altura, idade ou sexo não há predito de gasto "
                         "energético nem dose por quilo. A medida em si não é afetada.",
                         "Without weight, height, age or sex there is no predicted "

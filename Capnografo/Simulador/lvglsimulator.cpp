@@ -61,6 +61,7 @@
 #include <audio.h>
 #include <sensors.h>
 #include <QDir>
+#include <QDateTime>
 #include <QFile>
 #include <QTextStream>
 #include <QThread>
@@ -420,6 +421,35 @@ static void loadMarkerNoteDemo(void)
 /* A nota com o teclado aberto. Desde 21/09/2026 o painel abre SEM teclado e
  * sobe quando se toca no campo — este e o estado de risco (painel no alto,
  * teclado embaixo), e sem captura dele ninguem o revisa. */
+/* Paciente trazido da busca, e o primeiro Continuar pedindo para conferir o
+ * peso e a altura que vieram do exame anterior (21/09/2026). E um estado que
+ * so existe depois de uma busca e um toque — sem captura, ninguem o revisa. */
+static void loadAnthroFromExamDemo(void)
+{
+    examFlowAbort();
+    examStoreInstallSimBackend();
+
+    /* Um exame com peso e altura, e depois o "reinicio": sem isto a busca
+     * poderia trazer um paciente de demonstracao sem antropometria, e a
+     * captura mostraria o aviso de cadastro incompleto em vez deste. */
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Maria Conferencia");
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "%s", "12/03/1958");
+    hmbl.patient.gender   = FEMALE;
+    hmbl.patient.weightKg = 72;
+    hmbl.patient.heightCm = 161;
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    for(int i = 0; i < 2; i++) examFlowTick(10000);
+    examFlowFinish();
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+
+    loadCalPatientsScreen();
+    lv_textarea_set_text(calPatientsFilter(), "Maria Conferencia");
+    lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+}
+
 /* A vista larga do desenho 01, com o mesmo exame em loop da tela 02. */
 static void loadWideDemo(void)
 {
@@ -598,6 +628,7 @@ static const struct {
     {"35-afastado-sem-arquivo",    loadSpanNoFileDemo, false},
     {"36-nota-com-teclado",        loadMarkerNoteKbDemo, true},
     {"37-monitoracao-larga",       loadWideDemo, false},
+    {"38-cadastro-trazido-do-exame", loadAnthroFromExamDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -1315,6 +1346,114 @@ static void runDailyTests()
 
     appSetUtcOffsetMin(fusoAntes);
     navCheck("diario: fuso restaurado ao final", appUtcOffsetMin() == fusoAntes);
+}
+
+/* ---- PESO E ALTURA PERSISTEM (relato de 21/09/2026) ----------------------
+ *
+ * "A altura e o peso cadastrados nao ficam gravados ou se perdem apos o fluxo
+ * de salvamento/reinicializacao." O caminho inteiro, pela tela, na ordem em que
+ * o operador faz:
+ *
+ *   1. cadastra pelo formulario e toca Continuar;
+ *   2. grava um exame;
+ *   3. o aparelho reinicia — o paciente corrente vive so em RAM (o
+ *      settingsStore grava ajustes, nao paciente), entao ele some;
+ *   4. "Buscar paciente", escolhe o nome, volta ao cadastro.
+ *
+ * E o segundo caminho, dentro da mesma sessao: digita peso e altura e SO
+ * DEPOIS toca "Buscar paciente" para achar o nome. */
+static void runPatientPersistTests()
+{
+    examFlowAbort();
+    examStoreInstallSimBackend();
+
+    /* NOME UNICO POR RODADA, e o exame apagado no fim. A primeira versao usava
+     * "Persiste Silva" fixo, e a sabotagem de nao salvar o peso passou em quase
+     * tudo: a busca achava exames de RODADAS ANTERIORES, gravados direito, na
+     * pasta de dados que sobrevive entre execucoes. O caso tem de depender so
+     * do que ele mesmo grava. */
+    char nome[40];
+    lv_snprintf(nome, sizeof(nome), "Persiste %u",
+                (unsigned)(QDateTime::currentMSecsSinceEpoch() % 100000000));
+
+    /* 1. cadastro pelo formulario */
+    examFlowEnterSetup();
+    patientSetFieldsForTest(nome, "01/02/1960", 73, 168, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    if(examFlowState() == EXAM_SETUP)          /* primeiro toque so avisava */
+        lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: o Continuar leva 73 kg e 168 cm ao modelo",
+             hmbl.patient.weightKg == 73 && hmbl.patient.heightCm == 168);
+
+    /* 2. grava um exame */
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    for(int i = 0; i < 3; i++) examFlowTick(10000);
+    const uint32_t id = examFlowFinish();
+    examHeader_t h;
+    navCheck("persistencia: o cabecalho do exame grava 73 kg e 168 cm",
+             id != 0 && examStoreReadHeader(id, &h) && h.weightKg == 73 && h.heightCm == 168);
+
+    /* 3. reinicio */
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+
+    /* 4. buscar pela tela e escolher */
+    loadCalPatientsScreen();
+    lv_textarea_set_text(calPatientsFilter(), nome);
+    lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: depois de reiniciar, escolher o paciente traz o nome",
+             QString(hmbl.patient.name) == QString(nome));
+    navCheck("persistencia: e traz o peso gravado (73 kg)", hmbl.patient.weightKg == 73);
+    navCheck("persistencia: e a altura gravada (168 cm)", hmbl.patient.heightCm == 168);
+    navCheck("persistencia: e o cadastro MOSTRA os dois nos campos",
+             QString(lv_textarea_get_text(patientWeightField())) == "73" &&
+             QString(lv_textarea_get_text(patientHeightField())) == "168");
+
+    /* Trazer do exame anterior pede conferencia: o primeiro Continuar avisa de
+     * onde vieram, com a data, e so o segundo segue. */
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: o primeiro Continuar pede para conferir o que veio do exame",
+             examFlowState() == EXAM_SETUP &&
+             QString(lv_label_get_text(patientMissingLabel())).contains("/"));
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: e o segundo segue, com os valores intactos",
+             examFlowState() != EXAM_SETUP &&
+             hmbl.patient.weightKg == 73 && hmbl.patient.heightCm == 168);
+
+    /* O OUTRO CAMINHO: digitado antes de Buscar. O modelo guarda o paciente
+     * ANTERIOR (90 kg, 180 cm), que e o que o cadastro mostra ao abrir. */
+    examFlowAbort();
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Outro Paciente");
+    hmbl.patient.weightKg = 90;
+    hmbl.patient.heightCm = 180;
+    examFlowEnterSetup();
+    lv_textarea_set_text(patientWeightField(), "64");
+    lv_textarea_set_text(patientHeightField(), "159");
+    lv_obj_send_event(patientSearchButton(), LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(calPatientsFilter(), nome);
+    lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: peso digitado ANTES de Buscar sobrevive a escolha (64 kg)",
+             QString(lv_textarea_get_text(patientWeightField())) == "64");
+    navCheck("persistencia: e a altura digitada tambem (159 cm)",
+             QString(lv_textarea_get_text(patientHeightField())) == "159");
+
+    /* E o que NAO foi mexido nao pode ficar do paciente anterior. */
+    examFlowAbort();
+    hmbl.patient.weightKg = 90;
+    hmbl.patient.heightCm = 180;
+    examFlowEnterSetup();
+    lv_obj_send_event(patientSearchButton(), LV_EVENT_CLICKED, NULL);
+    lv_textarea_set_text(calPatientsFilter(), nome);
+    lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_send_event(calPatientsRow(0), LV_EVENT_CLICKED, NULL);
+    navCheck("persistencia: sem digitar, o peso do paciente ANTERIOR nao fica (vem 73, nao 90)",
+             QString(lv_textarea_get_text(patientWeightField())) == "73");
+
+    examFlowAbort();
+    patientArchiveForgetRestored();
+    if(id) examStoreDelete(id);
 }
 
 static void runCivilTimeTests()
@@ -5713,22 +5852,20 @@ static void runNavTest()
         navCheck("filtro sem correspondencia devolve vazio",
                  patientArchiveScan("zzzzz") == 0);
 
-        /* Escolher preenche o modelo — menos peso e altura, de proposito. */
+        /* Escolher preenche o modelo — inclusive peso e altura, desde 21/09. */
         patientArchiveScan("Paciente Um");
         hmbl.patient.weightKg = 123;
         navCheck("selecionar um paciente do arquivo", patientArchiveSelect(0));
         navCheck("o nome vem do arquivo",
                  QString(hmbl.patient.name) == QString("Paciente Um"));
 
-        /* ZERADO, e nao "preservado". Este caso conferia que o peso ficava em
-         * 123, o que codificava a versao anterior: select() nao tocava nele.
-         *
-         * Estava certo enquanto a tela de cadastro ignorava o modelo. Desde que
-         * ela passou a mostra-lo, preservar significaria exibir o peso do
-         * PACIENTE ANTERIOR no campo do recem-escolhido — pior que trazer o
-         * dele proprio de meses atras, que era o que se queria evitar. Zero
-         * significa "nao informado" e a tela mostra em branco. */
-        navCheck("peso e zerado para ser reconferido", hmbl.patient.weightKg == 0);
+        /* NUNCA O DO PACIENTE ANTERIOR. Este caso conferia que o peso era
+         * ZERADO, que era a regra ate 21/09/2026 — e era essa regra que fazia
+         * peso e altura "nao persistirem" (ver runPatientPersistTests). O que
+         * continua valendo dela e o segundo motivo: o 123 posto acima e do
+         * paciente de antes, e nao pode sobreviver a escolha. */
+        navCheck("o peso do paciente anterior nao sobrevive a escolha",
+                 hmbl.patient.weightKg != 123);
         navCheck("indice invalido nao carrega paciente",
                  !patientArchiveSelect(999));
 
@@ -5772,11 +5909,18 @@ static void runNavTest()
         navCheck("a data de nascimento tambem",
                  QString(lv_textarea_get_text(patientDobField())).length() > 0);
 
-        /* Peso e altura vem VAZIOS: mudam entre internacoes e sao o que o
-         * operador tem de conferir. Trazer o do paciente ANTERIOR seria pior
-         * que trazer o dele proprio de tres meses atras. */
-        navCheck("peso vem vazio para ser reconferido",
-                 QString(lv_textarea_get_text(patientWeightField())).isEmpty());
+        /* Peso e altura vem DO EXAME MAIS RECENTE DO ESCOLHIDO (21/09/2026) —
+         * nunca os do paciente anterior. Ate esta data este caso exigia o campo
+         * VAZIO, que era a regra que fazia peso e altura "nao persistirem"
+         * (runPatientPersistTests). A conferencia continua: agora e um aviso
+         * com a data no primeiro Continuar, e nao um campo em branco. */
+        {
+            const patientEntry_t * pe = patientArchiveAt(0);
+            const QString esperado = (pe && pe->weightKg) ? QString::number(pe->weightKg)
+                                                          : QString();
+            navCheck("peso vem do exame mais recente do escolhido",
+                     QString(lv_textarea_get_text(patientWeightField())) == esperado);
+        }
 
         /* E "Continuar" NAO pode apagar o que a busca acabou de carregar. Era
          * exatamente o que acontecia: campos vazios sobrescreviam o modelo no
@@ -6639,6 +6783,8 @@ static void runNavTest()
     runCivilTimeTests();
 
     runDailyTests();
+
+    runPatientPersistTests();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

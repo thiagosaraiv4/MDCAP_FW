@@ -30,6 +30,9 @@ extern lv_obj_t * wd_calibrationPage;
 
 void patientSetupInit(void);
 void loadPatientSetupScreen(void);
+/** Descarta peso e altura digitados antes de uma ida a "Buscar paciente".
+ *  Chamado ao comecar cadastro novo: o digitado era de outra sessao. */
+void patientSetupForgetTyped(void);
 void testFlowTranslateWidgets(void);
 void testFlowTranslateWidgets(void);
 
@@ -61,6 +64,7 @@ lv_obj_t * patientNameField(void);
 lv_obj_t * patientKeyboard(void);
 lv_obj_t * patientDobField(void);
 lv_obj_t * patientWeightField(void);
+lv_obj_t * patientHeightField(void);
 lv_obj_t * calibrationBackButton(void);
 lv_obj_t * patientBackButton(void);
 lv_obj_t * patientModeTitle(void);

@@ -1,10 +1,79 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **21/09/2026** — **a curva de RQ ganhou cor própria** (violeta, papel `CURVE_RQ`): usava o mesmo verde-azulado do VO₂ (ΔE 0,0) e ficava a 2,6 do verde de OK no tema Claro. Escolhida por ferramenta (`tools/cor-de-curva.py`), com contraste WCAG e separação simulada em protanopia/deuteranopia/tritanopia, e travada na bateria (**866 ok / 0 falhas**). Decisões dos diálogos e da vista larga aprovadas pelo Thiago. **O ZIP 1.0.11 NÃO foi gerado** — pedido dele.
+> Última atualização: **21/09/2026** — **corrigido: peso e altura não persistiam.** A gravação no exame sempre esteve certa; o dado se perdia ao trazer o paciente de volta pela busca (que zerava os dois, por uma regra antiga) e ao tocar "Buscar paciente" depois de digitar. Agora vêm do exame mais recente, com aviso de conferência. Reproduzido antes, três sabotagens depois. Bateria **877 ok / 0 falhas**. Paleta do RQ aprovada, incluindo o `#e8d8f8` do Alto Contraste. **ZIP 1.0.11 ainda não gerado.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+---
+
+## ⚖️ PESO E ALTURA NÃO PERSISTIAM — corrigido (21/09/2026)
+
+> **Decisões do Thiago antes deste item:** paleta violeta/lilás do RQ
+> aprovada nos três temas; no Alto Contraste fica o `#e8d8f8` — *"a alta
+> luminância e o contraste de 14,3:1 com ΔE ≥ 15 frente ao EE são a prioridade
+> clínica"*.
+>
+> O relato: *"a altura e o peso cadastrados não ficam gravados ou se perdem
+> após o fluxo de salvamento/reinicialização"*. Pedido: investigar a cadeia
+> inteira (captura na tela, gravação, carregamento), corrigir, testar e fazer
+> controle negativo. **Antes de empacotar a 1.0.11.**
+
+### A cadeia, elo por elo
+
+| elo | o que foi achado |
+|---|---|
+| **captura na tela** (`testFlow.c`) | o formulário só vai ao modelo no **Continuar** (`commitPatientForm`). O teclado (✓, desfoque, cancelar) só fecha, não grava — e não precisa, porque o Continuar relê os campos. Mas **"Buscar paciente" e "Voltar" saem sem gravar**, e ao voltar a tela é repreenchida a partir do modelo: o digitado some. |
+| **gravação** (`examStore.c`) | **certa.** Cabeçalho do exame com `uint16_t` em kg e cm, os mesmos tipos e escala do modelo; o `memset` vem ANTES da cópia; o CRC cobre os campos; o CSV exporta os dois. |
+| **o paciente corrente** | **vive só em RAM.** O `settingsStore` grava ajustes, não paciente. Depois de reiniciar, o caminho de volta é a busca. |
+| **carregamento** (`patientArchive.c`) | **aqui estava a perda.** A busca reconstrói o paciente a partir dos cabeçalhos dos exames — e `patientArchiveSelect()` **zerava peso e altura de propósito**, com um comentário explicando: "mudam entre internações". A bateria travava essa regra ("peso é zerado para ser reconferido"). |
+
+Reproduzido pelo caminho do operador ANTES de mexer: cadastro pelo formulário →
+Continuar → grava exame → "reinicia" → busca → escolhe. Passavam captura e
+gravação; **reprovavam** "traz o peso gravado", "traz a altura", "o cadastro
+mostra os dois" e os casos do digitado-antes-de-buscar — 8 reprovações.
+
+### A correção
+
+1. **Escolher o paciente traz peso e altura do exame mais recente dele** —
+   por campo: um exame sem altura não apaga a altura de um anterior. Nunca os
+   do paciente anterior (sem exame com peso, fica vazio).
+2. **A intenção da regra antiga continua, por outro meio:** o primeiro
+   Continuar marca os campos em âmbar e diz *"Peso e altura vieram do exame de
+   21/09/2026. Confira e toque Continuar."* O segundo segue. Se o operador
+   digitou por cima, ele já conferiu, e o aviso não aparece.
+3. **O digitado antes de "Buscar paciente" sobrevive à escolha** — só o que
+   MUDOU em relação ao que o formulário mostrou ao abrir (campo intocado ainda é
+   o valor do paciente anterior e tem de ceder). Cadastro novo, Voltar e
+   Continuar descartam esse digitado.
+4. **"Voltar" continua sendo cancelar**: o digitado não sobrevive a ele. Não
+   mudei — é a semântica de voltar.
+
+**Não muda:** o formato do arquivo, e a regra de que paciente é derivado dos
+exames (paciente sem exame ainda não existe depois de reiniciar).
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **877 ok / 0 falhas** (+11 de persistência; dois casos antigos que travavam o zero foram reescritos) |
+| captura nova, tela 38 do tour | paciente trazido pela busca com 72 kg / 161 cm e o aviso com a data |
+| firmware do U5 | compila e liga |
+
+**Três sabotagens, uma por vez:**
+
+| sabotagem | reprovaram |
+|---|---|
+| o cabeçalho do exame NÃO salva o peso ("se o dado não for salvo") | 6 — gravação, recarga, campos, aviso, sem-digitar |
+| a busca volta a ZERAR peso e altura (a regra antiga) | 7 |
+| "Buscar paciente" não guarda o digitado | as 2 do digitado-antes-de-buscar, e só elas |
+
+> **O primeiro controle negativo pegou uma fraqueza do meu teste:** com o nome
+> fixo "Persiste Silva", a sabotagem de não salvar o peso derrubou só 1
+> checagem — a busca achava exames de RODADAS ANTERIORES, gravados certo, na
+> pasta de dados que sobrevive entre execuções. Agora o nome é único por rodada
+> e o exame é apagado no fim; aí a mesma sabotagem derrubou 6.
 
 ---
 

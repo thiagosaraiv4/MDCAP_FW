@@ -7,6 +7,7 @@
 #include "mag.h"
 #include "examFlow.h"
 #include "examDaily.h"
+#include "patientArchive.h"
 #include "examStore.h"
 #include "gui/calorimeter.h"
 #include "gui/testFlow.h"
@@ -91,6 +92,10 @@ void examFlowStartSetup(void)
 
     examFlowInit();
     state = EXAM_SETUP;
+    /* Cadastro NOVO: peso e altura digitados numa busca abandonada, ou trazidos
+     * de exame para outro paciente, nao podem aparecer aqui. */
+    patientSetupForgetTyped();
+    patientArchiveForgetRestored();
     loadPatientSetupScreen();
 }
 

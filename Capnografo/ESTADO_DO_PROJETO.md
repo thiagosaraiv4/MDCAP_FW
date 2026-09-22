@@ -111,6 +111,16 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
   (memória "ligação falha calada").
 - Arquivo novo em `App/` ou `App/gui/` precisa entrar no `QtLvgl.pro` e pede um
   qmake de novo. O Makefile do firmware varre as pastas sozinho.
+- **O C: é um SSD de 224 GB e estava cheio.** Em 22/09 saíram dele 16 GB de
+  sobras de sessões: 41 sandboxes na raiz (`C:\t*`, `C:\aud*`, `C:\sbx*`…),
+  compilações velhas, capturas antigas e temporários. Foram **movidas**, não
+  apagadas, para `D:\arquivo-capnografo` (HD de 1 TB), que tem um LEIA-ME. Os
+  logs das auditorias da 1.0.11 e da 1.0.12 estão lá, no caminho de origem.
+  Sandbox de teste vai no scratchpad ou em `D:\`, **nunca na raiz do C:**, e
+  sai ao terminar (memória "sandbox não vai na raiz do C:").
+- **Para comparações:** `C:\dev\comparacoes` tem as 38 telas da 1.0.12, as sete
+  comparações da 1.0.11 e a folha da tinta branca. Os desenhos do William estão
+  no repositório, e as propostas do Claude Design em `C:\dev\Capnografo\design-william`.
 
 **Ferramentas de verificação** (todas em `tools/`, com o porquê no cabeçalho;
 índice em `tools/LEIA-ME.md`):

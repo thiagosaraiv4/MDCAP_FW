@@ -97,10 +97,12 @@ aparelho não tem. Controles negativos: `--prova-dialogo` e
 1. **A barra de status escurecida atrás dos diálogos.** Ela fica acesa: é ela
    que carrega a faixa de alarme, e a IEC 60601-1-8 quer o sinalizador visível
    com qualquer coisa aberta. É daí o topo 19 px abaixo no Resumo diário.
-2. **O âmbar escuro com texto branco** da faixa do apagar. A paleta do aparelho
-   tem âmbar CLARO no ardósia, e a tinta sobre ele é preta (papel novo,
-   `ON_WARN`, 8,18:1). O vermelho do "Apagar exame" também é o da paleta, que é
-   cor normativa de alarme.
+2. ~~**O âmbar escuro com texto branco** da faixa do apagar.~~ **Copiado em
+   22/09/2026**, a pedido do William, junto com o branco no cartão de REE. As
+   cores do desenho dão 4,27 e 4,22 com branco. Entraram as mais próximas delas
+   que passam de 4,5 (`#108070` e `#906c10`, a 4,71). O custo em deuteranopia
+   está no `ESTADO_DO_PROJETO.md`. O vermelho do "Apagar exame" continua sendo o
+   da paleta, que é cor normativa de alarme.
 3. **A sombra desfocada** dos cartões de diálogo: custo de CPU sem medida na
    placa. Borda de 1 px e véu fazem a separação.
 4. **O texto de 8–10 px das pílulas da vista larga** ("predito indisponível",

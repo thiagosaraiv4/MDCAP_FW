@@ -28,6 +28,9 @@ lv_obj_t * examListDeleteButton(void);
 lv_obj_t * examListConfirmPanel(void);
 lv_obj_t * examListConfirmYes(void);
 lv_obj_t * examListConfirmNo(void);
+/** O titulo da faixa ambar; a faixa e o pai dele. Para a bateria medir a
+ *  tinta sobre o preenchimento NA TELA, e nao so na paleta. */
+lv_obj_t * examListConfirmWarn(void);
 lv_obj_t * examListStatus(void);
 uint32_t   examListRowCount(void);
 uint32_t   examListRowId(uint32_t i);

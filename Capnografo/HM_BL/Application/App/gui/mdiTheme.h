@@ -33,10 +33,15 @@ extern "C" {
  * tema claro — abaixo dos 4,5 de texto corrido.
  *
  * ON_WARN chegou em 21/09/2026, pela faixa ambar do dialogo de apagar exame
- * (desenho do William). O ambar do ardosia e CLARO e pede tinta preta; o do
- * claro e escuro e pede quase branco — o mesmo desencontro do acento.
+ * (desenho do William), e SAIU em 22/09/2026: o William pediu tinta BRANCA na
+ * faixa e no cartao de REE, como no desenho dele. Branco sobre o ACCENT e o
+ * WARN do ardosia da 2,89 e 2,47 — reprova ate texto grande. O que deixa o
+ * branco legivel no desenho e o PREENCHIMENTO mais escuro, e dai os tres
+ * ultimos papeis: ACCENT_DEEP e WARN_DEEP (preenchimentos escuros, perto dos
+ * do desenho) e ON_DEEP (a tinta sobre os dois). Os valores estao em
+ * mdiTheme.c.
  *
- * Os QUATRO ultimos (ON_ACCENT, ON_OK, ON_ALARM, ON_WARN) sao "tinta sobre
+ * ON_ACCENT, ON_OK, ON_ALARM e ON_DEEP sao "tinta sobre
  * PREENCHIMENTO", e nao sobre fundo. Sao o que o A-04 pediu, e fecharam os 10
  * sitios em que COL_BG_APP servia de tinta sobre cor solida — o pior deles, o
  * "Apagar exame" em branco sobre vermelho, dava 3,72 no claro e 3,97 ate no
@@ -69,10 +74,12 @@ extern "C" {
     X(ON_ACCENT)        \
     X(ON_OK)            \
     X(ON_ALARM)         \
-    X(ON_WARN)          \
-    X(CURVE_RQ)
+    X(CURVE_RQ)         \
+    X(ACCENT_DEEP)      \
+    X(WARN_DEEP)        \
+    X(ON_DEEP)
 
-/** Os dezessete papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os dezenove papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -236,7 +243,6 @@ const char * themeName(themeId_t t);
 #define COL_ON_ACCENT     themeCol(T_ON_ACCENT)
 #define COL_ON_OK         themeCol(T_ON_OK)
 #define COL_ON_ALARM      themeCol(T_ON_ALARM)
-#define COL_ON_WARN       themeCol(T_ON_WARN)
 
 /** A cor da CURVA DE RQ — so dela, e por isso o nome e o da grandeza.
  *
@@ -254,6 +260,24 @@ const char * themeName(themeId_t t);
  *  NAO reusar para outra grandeza: o nome existe justamente para que "roxo"
  *  continue querendo dizer RQ em toda tela. */
 #define COL_CURVE_RQ      themeCol(T_CURVE_RQ)
+
+/** Os PREENCHIMENTOS ESCUROS que levam tinta branca (22/09/2026).
+ *
+ *  Pedido do William: branco no cartao de REE e na faixa ambar do apagar
+ *  exame, como no desenho. Sobre o ACCENT e o WARN do ardosia o branco da 2,89
+ *  e 2,47; estes dois sao as cores do desenho escurecidas ate o branco passar
+ *  de 4,5 (4,71 nos dois).
+ *
+ *  So para o que o desenho pinta assim: o cartao e a pilula de REE e a faixa
+ *  de irreversibilidade. Botao de acento continua COL_ACCENT com
+ *  COL_ON_ACCENT. A tinta sobre os dois e COL_ON_DEEP, nunca COL_ON_ACCENT —
+ *  no ardosia uma e branca e a outra preta.
+ *
+ *  No alto contraste os dois repetem o ACCENT e o WARN do tema, com tinta
+ *  preta (9,47 e 8,49): tema de legibilidade nao troca contraste por estilo. */
+#define COL_ACCENT_DEEP   themeCol(T_ACCENT_DEEP)
+#define COL_WARN_DEEP     themeCol(T_WARN_DEEP)
+#define COL_ON_DEEP       themeCol(T_ON_DEEP)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

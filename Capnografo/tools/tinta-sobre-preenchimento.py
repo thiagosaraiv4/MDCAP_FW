@@ -43,7 +43,7 @@ import sys
 
 # Os papeis que sao FUNDO. Nenhum deles e tinta: sobre cor solida eles somem
 # num tema ou no outro. A tinta sobre preenchimento e COL_ON_ACCENT,
-# COL_ON_OK, COL_ON_ALARM ou COL_ON_WARN.
+# COL_ON_OK, COL_ON_ALARM ou COL_ON_DEEP (sobre ACCENT_DEEP e WARN_DEEP).
 FUNDOS = ('COL_BG_APP', 'COL_BG_SURFACE', 'COL_BG_PANEL')
 
 # Chamadas que pintam algo que se LE. Um bg_color com COL_BG_APP e correto e
@@ -118,7 +118,7 @@ def main():
     for nome, linha, trecho in achados:
         print('  %s:%d' % (nome, linha))
         print('      %s' % trecho)
-    print('\nUse COL_ON_ACCENT, COL_ON_OK, COL_ON_ALARM ou COL_ON_WARN conforme o'
+    print('\nUse COL_ON_ACCENT, COL_ON_OK, COL_ON_ALARM ou COL_ON_DEEP conforme o'
           ' preenchimento.\nVer o A-04 em AUDITORIA_TEMAS.md.')
     return 1
 

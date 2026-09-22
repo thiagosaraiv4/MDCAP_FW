@@ -1659,7 +1659,7 @@ void calorimeterInit(void)
     /* As duas pilulas da vista larga, onde o desenho 01 as poe: REE preenchida
      * de acento (como o cartao da vista de painel) e RQ neutra. Escondidas na
      * vista de painel — la os cartoes grandes dizem o mesmo. */
-    pillREE = buildPill(patRow, 456, 174, COL_ACCENT, COL_ON_ACCENT, COL_ON_ACCENT,
+    pillREE = buildPill(patRow, 456, 174, COL_ACCENT_DEEP, COL_ON_DEEP, COL_ON_DEEP,
                         "REE", "kcal/d", &lb_pillREE);
     pillRQ  = buildPill(patRow, 636, 156, COL_BG_PANEL, COL_TEXT, COL_TEXT_SEC,
                         "RQ", "", &lb_pillRQ);
@@ -1868,15 +1868,16 @@ void calorimeterInit(void)
      * William ela e o unico cartao PREENCHIDO com a cor de acento — nao um
      * cartao escuro com borda colorida, que era como ela se destacava aqui.
      *
-     * Preencher so ficou seguro depois do A-04: a tinta sobre o acento e
-     * COL_ON_ACCENT, que existe justamente porque no tema claro texto claro
-     * sobre o acento dava 3,98 de contraste, abaixo do piso de 4,5. */
-    lv_obj_set_style_bg_color(cell[CELL_REE].box, COL_ACCENT, 0);
-    lv_obj_set_style_border_color(cell[CELL_REE].box, COL_ACCENT, 0);
-    lv_obj_set_style_text_color(cell[CELL_REE].lb_label, COL_ON_ACCENT, 0);
-    lv_obj_set_style_text_color(cell[CELL_REE].lb_value, COL_ON_ACCENT, 0);
-    lv_obj_set_style_text_color(cell[CELL_REE].lb_unit,  COL_ON_ACCENT, 0);
-    lv_obj_set_style_text_color(cell[CELL_REE].lb_sub,   COL_ON_ACCENT, 0);
+     * Tinta BRANCA, como no desenho, desde 22/09/2026 (pedido do William). Por
+     * isso o preenchimento e o ACCENT_DEEP, e nao o ACCENT: branco sobre o
+     * teal claro do ardosia dava 2,89. Tinta de papel ON_* e nao BG_APP — ver
+     * o A-04 em AUDITORIA_TEMAS.md. */
+    lv_obj_set_style_bg_color(cell[CELL_REE].box, COL_ACCENT_DEEP, 0);
+    lv_obj_set_style_border_color(cell[CELL_REE].box, COL_ACCENT_DEEP, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_label, COL_ON_DEEP, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_value, COL_ON_DEEP, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_unit,  COL_ON_DEEP, 0);
+    lv_obj_set_style_text_color(cell[CELL_REE].lb_sub,   COL_ON_DEEP, 0);
 
     /* ----- o par medido diretamente ----- */
     lv_obj_t * row2 = buildRow(panelCol, PROW2_H);

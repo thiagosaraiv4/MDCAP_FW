@@ -487,18 +487,19 @@ static void buildConfirmPanel(void)
 
     /* ----- a faixa de irreversibilidade -----
      *
-     * Ambar SOLIDO com tinta COL_ON_WARN, e nao ambar translucido com texto
+     * Ambar SOLIDO com tinta de papel ON_*, e nao ambar translucido com texto
      * normal por cima: translucido e cor que nenhuma checagem de contraste
      * enxerga (depende do que esta atras), e foi por tinta sobre preenchimento
-     * que o A-04 achou dez sitios reprovados. O papel ON_WARN nasceu para isto.
+     * que o A-04 achou dez sitios reprovados.
      *
-     * No ardosia o ambar e claro e a tinta e PRETA; o desenho usa ambar escuro
-     * com texto branco. A cor e a da paleta do aparelho, nao a do desenho. */
+     * Ambar ESCURO com tinta BRANCA, como no desenho, desde 22/09/2026 (pedido
+     * do William). Ate ali era o ambar claro da paleta com tinta preta: branco
+     * sobre ele dava 2,47. O preco, em deuteranopia, esta em mdiTheme.c. */
     lv_obj_t * band = lv_obj_create(wd_confirm);
     lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(band, 550, 48);
     lv_obj_set_pos(band, 25, 216);
-    lv_obj_set_style_bg_color(band, COL_WARN, 0);
+    lv_obj_set_style_bg_color(band, COL_WARN_DEEP, 0);
     lv_obj_set_style_border_width(band, 0, 0);
     lv_obj_set_style_radius(band, 6, 0);
     lv_obj_set_style_pad_all(band, 0, 0);
@@ -506,19 +507,19 @@ static void buildConfirmPanel(void)
     lv_obj_t * icW = lv_label_create(band);
     lv_label_set_text(icW, ICON_ATTENTION);
     lv_obj_set_style_text_font(icW, &lv_font_tt_20, 0);
-    lv_obj_set_style_text_color(icW, COL_ON_WARN, 0);
+    lv_obj_set_style_text_color(icW, COL_ON_DEEP, 0);
     lv_obj_align(icW, LV_ALIGN_LEFT_MID, 12, 0);
 
     lb_confirmWarn = lv_label_create(band);
     lv_obj_set_style_text_font(lb_confirmWarn, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lb_confirmWarn, COL_ON_WARN, 0);
+    lv_obj_set_style_text_color(lb_confirmWarn, COL_ON_DEEP, 0);
     lv_obj_set_pos(lb_confirmWarn, 46, 4);
 
     lb_confirmWarnSub = lv_label_create(band);
     lv_obj_set_width(lb_confirmWarnSub, 494);
     lv_label_set_long_mode(lb_confirmWarnSub, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_confirmWarnSub, &lv_font_tt_14, 0);
-    lv_obj_set_style_text_color(lb_confirmWarnSub, COL_ON_WARN, 0);
+    lv_obj_set_style_text_color(lb_confirmWarnSub, COL_ON_DEEP, 0);
     lv_obj_set_pos(lb_confirmWarnSub, 46, 25);
 
     /* Cancelar a esquerda, neutro; apagar a direita, vermelho. Quem so quer
@@ -555,6 +556,7 @@ lv_obj_t * examListDeleteButton(void)   { return bt_delete; }
 lv_obj_t * examListConfirmPanel(void)   { return wd_confirm; }
 lv_obj_t * examListConfirmYes(void)     { return lb_confirmYes; }
 lv_obj_t * examListConfirmNo(void)      { return lb_confirmNo; }
+lv_obj_t * examListConfirmWarn(void)    { return lb_confirmWarn; }
 lv_obj_t * examListStatus(void)         { return lb_status; }
 uint32_t   examListRowCount(void)       { return rowCount; }
 uint32_t   examListRowId(uint32_t i)     { return i < rowCount ? rows[i].id : 0; }

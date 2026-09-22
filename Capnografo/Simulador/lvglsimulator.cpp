@@ -1790,6 +1790,42 @@ static double contrastePainel(lv_color_t a, lv_color_t b)
     return contrasteWcag(comoOPainelMostra(a), comoOPainelMostra(b));
 }
 
+/** Tinta sobre preenchimento, lida dos OBJETOS: o pior contraste entre o
+ *  texto de cada rotulo dentro de `caixa` (a qualquer profundidade) e o
+ *  preenchimento da propria `caixa`. Em `clara` volta se TODA tinta e mais
+ *  clara que o preenchimento — o pedido do William de 22/09/2026, branco sobre
+ *  o cartao de REE e sobre a faixa ambar.
+ *
+ *  Existe porque os pares da paleta so provam que COL_ON_DEEP sobre
+ *  COL_WARN_DEEP passa. Nao provam que a tela usa esse par: o botao que pinta
+ *  COL_WARN e escreve COL_ON_DEEP passa em todo caso de paleta e da 2,47. */
+static double piorTintaNaCaixa(lv_obj_t * caixa, bool * clara)
+{
+    const lv_color_t fundo = lv_obj_get_style_bg_color(caixa, LV_PART_MAIN);
+    const double lFundo = contrastePainel(fundo, lv_color_black());
+    double pior = 1e9;
+    *clara = true;
+    int rotulos = 0;
+    /* Busca em largura, sem recursao: uma pilha pequena basta para um cartao. */
+    lv_obj_t * fila[64];
+    int ini = 0, fim = 0;
+    fila[fim++] = caixa;
+    while(ini < fim) {
+        lv_obj_t * o = fila[ini++];
+        if(o != caixa && lv_obj_check_type(o, &lv_label_class)) {
+            const lv_color_t t = lv_obj_get_style_text_color(o, LV_PART_MAIN);
+            const double c = contrastePainel(t, fundo);
+            if(c < pior) pior = c;
+            if(contrastePainel(t, lv_color_black()) <= lFundo) *clara = false;
+            rotulos++;
+        }
+        const uint32_t n = lv_obj_get_child_count(o);
+        for(uint32_t i = 0; i < n && fim < 64; i++) fila[fim++] = lv_obj_get_child(o, i);
+    }
+    if(rotulos == 0) { *clara = false; return 0.0; }
+    return pior;
+}
+
 /* ---- separacao de cor em visao normal e com daltonismo -------------------
  *
  * Para a curva de RQ (21/09/2026): o criterio do Thiago e que ela se distinga
@@ -1949,7 +1985,9 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_ON_ACCENT,  "ardosia/ON_ACCENT",    0x000000 },
         { THEME_ARDOSIA,   T_ON_OK,      "ardosia/ON_OK",        0x000000 },
         { THEME_ARDOSIA,   T_ON_ALARM,   "ardosia/ON_ALARM",     0xf8fcf8 },
-        { THEME_ARDOSIA,   T_ON_WARN,    "ardosia/ON_WARN",      0x000000 },
+        { THEME_ARDOSIA,   T_ACCENT_DEEP, "ardosia/ACCENT_DEEP", 0x108070 },
+        { THEME_ARDOSIA,   T_WARN_DEEP,  "ardosia/WARN_DEEP",   0x906c10 },
+        { THEME_ARDOSIA,   T_ON_DEEP,    "ardosia/ON_DEEP",     0xf8fcf8 },
         { THEME_ARDOSIA,   T_CURVE_RQ,   "ardosia/CURVE_RQ",     0xd8b4f8 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
@@ -1967,7 +2005,9 @@ static void runThemeTests()
         { THEME_CLARO,     T_ON_ACCENT,  "claro/ON_ACCENT",      0xf8fcf8 },
         { THEME_CLARO,     T_ON_OK,      "claro/ON_OK",          0xf8fcf8 },
         { THEME_CLARO,     T_ON_ALARM,   "claro/ON_ALARM",       0xf8fcf8 },
-        { THEME_CLARO,     T_ON_WARN,    "claro/ON_WARN",        0xf8fcf8 },
+        { THEME_CLARO,     T_ACCENT_DEEP, "claro/ACCENT_DEEP",   0x107868 },
+        { THEME_CLARO,     T_WARN_DEEP,  "claro/WARN_DEEP",     0x985810 },
+        { THEME_CLARO,     T_ON_DEEP,    "claro/ON_DEEP",       0xf8fcf8 },
         { THEME_CLARO,     T_CURVE_RQ,   "claro/CURVE_RQ",       0x7810f8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
@@ -1985,7 +2025,9 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_ON_ACCENT,  "contraste/ON_ACCENT",  0x000000 },
         { THEME_CONTRASTE, T_ON_OK,      "contraste/ON_OK",      0x000000 },
         { THEME_CONTRASTE, T_ON_ALARM,   "contraste/ON_ALARM",   0x000000 },
-        { THEME_CONTRASTE, T_ON_WARN,    "contraste/ON_WARN",    0x000000 },
+        { THEME_CONTRASTE, T_ACCENT_DEEP, "contraste/ACCENT_DEEP", 0x20c0a8 },
+        { THEME_CONTRASTE, T_WARN_DEEP,  "contraste/WARN_DEEP", 0xd09810 },
+        { THEME_CONTRASTE, T_ON_DEEP,    "contraste/ON_DEEP",   0x000000 },
         { THEME_CONTRASTE, T_CURVE_RQ,   "contraste/CURVE_RQ",   0xe8d8f8 },
     };
 
@@ -2017,8 +2059,11 @@ static void runThemeTests()
      * paleta que esta na placa e e decisao de projeto, nao de teste. */
     {
         static const themeColorId_t TINTA[]  = { T_TEXT, T_TEXT_SEC, T_TEXT_TER };
+        /* ACCENT_DEEP e WARN_DEEP entram aqui (22/09/2026): sao preenchimento
+         * de cartao e de faixa, e o que os separa do fundo e so a cor. */
         static const themeColorId_t SEMANT[] = { T_ACCENT, T_ACCENT_2,
-                                                 T_ALARM, T_WARN, T_OK };
+                                                 T_ALARM, T_WARN, T_OK,
+                                                 T_ACCENT_DEEP, T_WARN_DEEP };
         static const themeColorId_t FUNDO[]  = { T_BG_APP, T_BG_SURFACE, T_BG_PANEL };
 
         for(int t = 0; t < THEME_COUNT; t++) {
@@ -2068,7 +2113,8 @@ static void runThemeTests()
             { T_ON_ACCENT, T_ACCENT, "acento" },
             { T_ON_OK,     T_OK,     "ok"     },
             { T_ON_ALARM,  T_ALARM,  "alarme" },
-            { T_ON_WARN,   T_WARN,   "aviso"  },
+            { T_ON_DEEP,   T_ACCENT_DEEP, "acento escuro (REE)"  },
+            { T_ON_DEEP,   T_WARN_DEEP,   "ambar escuro (faixa)" },
         };
 
         for(unsigned k = 0; k < sizeof(PARES)/sizeof(PARES[0]); k++) {
@@ -3599,6 +3645,23 @@ static void runNavTest()
         navCheck("larga: a monitoracao abre na vista de painel",
                  !calorimeterIsWide() &&
                  !lv_obj_has_flag(calorimeterPanelColumn(), LV_OBJ_FLAG_HIDDEN));
+
+        /* Tinta BRANCA sobre o REE, pedido do William (22/09/2026) — medida
+         * no objeto. No ardosia, que e o tema da placa e do pacote, a tinta tem
+         * de ser clara E passar de 4,5; no alto contraste ela e preta, de
+         * proposito, e ai so o contraste vale. */
+        {
+            bool claraC = false, claraP = false;
+            const double cC = piorTintaNaCaixa(calorimeterREECard(), &claraC);
+            const double cP = piorTintaNaCaixa(calorimeterPillREE(), &claraP);
+            QByteArray a = QString("REE: a tinta do cartao e da pilula le a >= 4,5:1 NA TELA "
+                                   "(pior %1 e %2)").arg(cC, 0, 'f', 2).arg(cP, 0, 'f', 2)
+                               .toLatin1();
+            navCheck(a.constData(), cC >= 4.5 && cP >= 4.5);
+            if(themeActive() == THEME_ARDOSIA)
+                navCheck("REE: no ardosia a tinta do cartao e da pilula e CLARA (William)",
+                         claraC && claraP);
+        }
 
         lv_obj_send_event(calorimeterREECard(), LV_EVENT_CLICKED, NULL);
         lv_obj_update_layout(lv_screen_active());
@@ -5161,6 +5224,17 @@ static void runNavTest()
     navCheck("apagar pede confirmacao",
              !lv_obj_has_flag(examListConfirmPanel(), LV_OBJ_FLAG_HIDDEN));
     navCheck("pedir confirmacao ainda nao apaga", examListRowCount() == antes);
+    {
+        /* A faixa de irreversibilidade: tinta BRANCA sobre ambar escuro desde
+         * 22/09/2026 (William). Medida no objeto, com o dialogo aberto. */
+        bool clara = false;
+        const double c = piorTintaNaCaixa(lv_obj_get_parent(examListConfirmWarn()), &clara);
+        QByteArray a = QString("apagar: a faixa ambar le a >= 4,5:1 NA TELA (pior %1)")
+                           .arg(c, 0, 'f', 2).toLatin1();
+        navCheck(a.constData(), c >= 4.5);
+        if(themeActive() == THEME_ARDOSIA)
+            navCheck("apagar: no ardosia a tinta da faixa e CLARA (William)", clara);
+    }
 
     /* cancelar fecha e nao apaga */
     lv_obj_send_event(lv_obj_get_parent(examListConfirmNo()), LV_EVENT_CLICKED, NULL);

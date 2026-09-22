@@ -67,8 +67,6 @@
  * vermelho aceita — quem quiser folga tem de mexer no ALARM, que e cor
  * normativa e nao se mexe sem decisao de projeto. */
 #define ARDOSIA_ON_ALARM    0xf8fcf8   /* 4,94 */
-/* Preto sobre o ambar claro (#d09810): 8,18. Branco daria 2,3. */
-#define ARDOSIA_ON_WARN     0x000000
 
 /* A CURVA DE RQ (21/09/2026). Os numeros de cada tema, com a cor como o painel
  * mostra (RGB565 expandido), sao de tools/cor-de-curva.py: contraste minimo
@@ -80,6 +78,24 @@
  * OK 40,8. Clara porque o EE e um azul medio: em daltonismo o violeta vira
  * azul, e o que separa as duas passa a ser a claridade. */
 #define ARDOSIA_CURVE_RQ    0xd8b4f8
+
+/* OS PREENCHIMENTOS ESCUROS, com tinta BRANCA (22/09/2026). Pedido do William,
+ * que desenhou o cartao de REE e a faixa ambar assim. Branco sobre o ACCENT
+ * (#18a898) e o WARN (#d09810) daria 2,89 e 2,47; nem o desenho passa de 4,5
+ * (#018b7c da 4,27, #9b7719 da 4,22). Estes sao, na grade do painel, os mais
+ * proximos do desenho com branco acima de 4,5: Delta-E 2,9 e 3,1 dele,
+ * branco a 4,71 nos dois, 3,49 contra o fundo mais claro deste tema.
+ *
+ * O PRECO, medido: ambar escuro tem a claridade do vermelho de alarme, e em
+ * deuteranopia os dois viram a mesma cor. O WARN_DEEP fica a Delta-E 2,3 do
+ * ALARM simulado (o WARN claro ficava a 15,8), e o botao "Apagar exame" mora
+ * logo abaixo da faixa. Com claridade de ambar nao ha saida: separar exige
+ * marrom (Delta-E 10 pede #785c18, a 10,5 do desenho, e a faixa cai para 2,68
+ * contra o fundo do dialogo). O tema claro vive com isso desde 15/09 (5,5). O
+ * que separa os dois ali e texto, icone e forma, e nao cor. */
+#define ARDOSIA_ACCENT_DEEP 0x108070
+#define ARDOSIA_WARN_DEEP   0x906c10
+#define ARDOSIA_ON_DEEP     0xf8fcf8
 
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
@@ -118,13 +134,16 @@
 #define CLARO_ON_ACCENT     0xf8fcf8
 #define CLARO_ON_OK         0xf8fcf8   /* 5,45 sobre o verde #187840 */
 #define CLARO_ON_ALARM      0xf8fcf8   /* 4,94; o ALARM e o mesmo do ardosia */
-/* O ambar do claro e ESCURO (#985810): quase branco da 5,35, preto daria 3,8. */
-#define CLARO_ON_WARN       0xf8fcf8
 /* Curva de RQ no claro: violeta saturado. Contraste 4,71 — o piso de TEXTO,
  * porque a legenda "RQ" e escrita nesta cor; EE 20,0 / 18,5 / 17,7 / 22,4;
  * VO2 25,2; OK 26,4. A busca sem piso de claridade devolvia indigo quase preto
  * (L* 6), que separa mais no numero e se le como texto preto na tela. */
 #define CLARO_CURVE_RQ      0x7810f8
+/* Preenchimentos escuros: aqui o ACCENT e o WARN JA sao escuros e ja levavam
+ * quase branco (5,29 e 5,45). Repetem os dois — nada muda no claro. */
+#define CLARO_ACCENT_DEEP   0x107868
+#define CLARO_WARN_DEEP     0x985810
+#define CLARO_ON_DEEP       0xf8fcf8
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -152,7 +171,6 @@
 #define CONTRASTE_ON_ACCENT     0x000000
 #define CONTRASTE_ON_OK         0x000000   /* 6,13 */
 #define CONTRASTE_ON_ALARM      0x000000   /* 5,95; aqui o ALARM e mais claro */
-#define CONTRASTE_ON_WARN       0x000000   /* 8,18; mesmo ambar do ardosia */
 /* Curva de RQ no alto contraste: lilas bem claro. Contraste 14,31; EE 32,6 /
  * 15,6 / 20,7 / 44,9; VO2 16,6; OK 38,0.
  *
@@ -163,6 +181,12 @@
  * Passar disso exige escurecer o ACCENT_2 deste tema — decisao que nao cabe a
  * uma troca de cor de curva. */
 #define CONTRASTE_CURVE_RQ      0xe8d8f8
+/* Preenchimentos escuros: NAO escurecem aqui. O tema existe para legibilidade,
+ * e o par que ja estava (preto sobre o acento e o ambar claros, 9,47 e 8,49)
+ * vale o dobro do branco sobre qualquer escuro. Repetem o ACCENT e o WARN. */
+#define CONTRASTE_ACCENT_DEEP   0x20c0a8
+#define CONTRASTE_WARN_DEEP     0xd09810
+#define CONTRASTE_ON_DEEP       0x000000
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */

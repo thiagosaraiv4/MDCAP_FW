@@ -7,9 +7,9 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 31/08/2026 (1ª emissão 09/08/2026; anteriores em 26/08 e 27/08) |
+| **Data** | 22/09/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08 e 31/08) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
-| **Nesta emissão** | o firmware **rodou no alvo** (28/08) e ganhou a **interface serial com o analisador** (FW08) |
+| **Nesta emissão** | as **telas aprovadas do designer** (William) implementadas e medidas contra o desenho; **Resumo diário** com o gasto energético de cada dia; **peso e altura** que se perdiam ao recarregar o paciente; o simulador reproduzindo um **exame real** e exames de **pendrive**; o pacote **1.0.11** com **modo quiosque** para o painel de apresentação; **tinta branca** no cartão de REE e na faixa âmbar, pedida pelo designer depois do pacote. Na emissão de 31/08: o firmware rodou no alvo (28/08) e ganhou a interface serial com o analisador (FW08) |
 
 ---
 
@@ -43,7 +43,7 @@ foi encontrado e corrigido por esse caminho (§3.4). Mas:
 > gravação e observação remota, com atraso e sem instrumentação. Nenhuma
 > afirmação funcional deste relatório se apoia nele.
 
-O que mudou nesta emissão, e é preciso não exagerar: desde 21/08/2026 existe um
+O que mudou na emissão de 31/08, e é preciso não exagerar: desde 21/08/2026 existe um
 projeto de firmware para o **STM32U5G9J-DK2** — 477 KB de flash e 2.415 KB de
 RAM —, e em **28/08/2026, 22h40, ele foi gravado e a placa ligou**: a tela
 acendeu com a interface do aparelho, respondendo ao toque.
@@ -581,6 +581,47 @@ Nada nesta seção foi executado em hardware. Vale o que a seção 1.1 já diz. 
 projeto do U5 **já roda na placa desde 28/08**, mas isso não alcança esta seção:
 o que a gravação verificou foi vídeo e toque, não a lógica discutida aqui.
 
+### 3.5 Trabalho executado entre a 4ª e esta emissão (01 a 22/09/2026)
+
+O período teve dois eixos: o **simulador virou instrumento de apresentação**
+(pacotes 1.0.3 a 1.0.11, para um painel de toque Advantech) e a **interface foi
+alinhada aos desenhos aprovados** do designer. Datas e números de cada linha
+estão no `ESTADO_DO_PROJETO.md`.
+
+| Data | O que foi feito | Item | Como se confere |
+|---|---|---|---|
+| 09-10/09 | **Três temas de cor** (Ardósia, Claro, Alto contraste), com a paleta numa tabela única e cor fora da grade do RGB565 barrada | SW05 | bateria varre todo tema e toda cor |
+| 10/09 | **Um toque basta** na tela de toque do Windows: o primeiro toque se perdia | SW01 | toque real do Windows (`InjectTouchInput`): 0 de 6 → 6 de 6 |
+| 12/09 | **Saída da tela cheia sem teclado**: segurar 3 s sobre a bateria e soltar | SW01 | modo `--saida`, 12 checagens |
+| 14/09 | Clique de mouse que o Windows fabrica a cada toque, **descartado** | SW01 | contagem no log: 7 cliques aceitos, 30 descartados |
+| 15-16/09 | **Contraste de texto sobre cor sólida** nos três temas: papéis de "tinta sobre preenchimento"; os sítios apontados pela auditoria (A-03, A-04) corrigidos, o pior a 3,72:1 | SW05 | contraste medido com a cor **como o painel RGB565 mostra**; `tinta-sobre-preenchimento.py` |
+| 15/09 | **Tela inicial nova** (desenho 1b): destinos à esquerda, estado do aparelho à direita | FW01 | captura |
+| 16/09 | O simulador reproduz **um exame real gravado** (106 amostras), em loop, no lugar do gerador sintético | SW01 | três achados registrados sobre regras clínicas (estado estacionário, substratos, eixos) |
+| 16-17/09 | **Exames do pendrive** no simulador: qualquer armazenamento USB, escolha pelo toque | SW01 | modo `--usb`, 6 checagens |
+| 17/09 | Arrastar o gráfico no tempo vale na **área inteira** do gráfico, e não só no retângulo da curva | SW04 | modo `--arrasto`: dedo 74,6%, mouse 74,5% |
+| 17/09 | **Monitoração no desenho do designer**: gráficos à esquerda, números à direita; o rodapé saiu e os botões de sair e de informações foram para a barra de status, **com registro de dono por página** | SW04, FW01 | coluna da direita a **4 px** do desenho (`fidelidade-desenho.py`); `--barra` |
+| 21/09 | **Vista larga, diálogo de apagar, Resumo diário e nota do evento** no desenho do designer | SW04, SW06 | caixas e botões entre **0 e 3 px** do desenho |
+| 21/09 | **Resumo diário**: o exame em curso acumulado **por dia de calendário** — média do REE das amostras válidas, marcadores, fração estável (`examDaily.c`) | SW04 | 18 casos, com data e fuso forçados |
+| 21/09 | **Curva de RQ em cor própria** (violeta): usava a mesma cor do VO2 e ficava a ΔE 2,6 do verde de normalidade | SW04 | contraste WCAG e separação simulada em protanopia, deuteranopia e tritanopia (`cor-de-curva.py`); 9 casos |
+| 21/09 | **Peso e altura persistem**: a busca de paciente os zerava de propósito; agora vêm do exame mais recente, com aviso de conferência e data | SW02 | reproduzido antes da correção; 11 casos; 3 controles negativos |
+| 21/09 | **Pacote 1.0.11 com modo quiosque**: três `.bat` que fazem o painel abrir o simulador a cada boot | SW01 | cópia extraída pelo Explorer: bateria 877/0 e `auditoria-quiosque.ps1` 24/24 |
+| 22/09 | **Tinta branca no cartão de REE e na faixa âmbar**, pedido do designer: preenchimentos mais escuros (papéis `ACCENT_DEEP`, `WARN_DEEP`, `ON_DEEP`), porque branco sobre as cores anteriores dava 2,89 e 2,47:1. **Posterior ao pacote 1.0.11** | SW05 | 4,71:1 medido na paleta e **nos objetos da tela**; 3 controles negativos. Preço registrado: em deuteranopia a faixa fica a ΔE 2,3 do vermelho de alarme |
+
+> **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
+> opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
+> onde fica o botão vermelho, a faixa âmbar, a caixa do diálogo) e não pixel a
+> pixel — as duas imagens mostram pacientes e curvas diferentes. Cada detector
+> tem controle negativo próprio: o desenho deslocado 12 ou 20 px tem de acusar
+> exatamente o deslocamento.
+
+#### O que continua **não** verificado nesta emissão
+
+- **O painel Advantech real**: o modo quiosque foi testado inteiro neste PC —
+  atalho da Inicializar, pasta com acento, sem Qt no PATH —, mas não no painel,
+  nem com o login automático do Windows dele.
+- **O firmware com as telas novas na placa**: ele compila e liga (§4.2); não foi
+  gravado depois destas mudanças.
+
 ---
 
 ## 4. Verificação
@@ -590,7 +631,7 @@ o que a gravação verificou foi vídeo e toque, não a lógica discutida aqui.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `HM_BL_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 35 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 38 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Continua em 800×480 mesmo com o simulador ampliado para 1080p: a
 ampliação é de exibição, e a captura é anterior a ela — são os pixels exatos que
 o LVGL desenhou. Travamento faz o processo parar antes do fim. Foi o instrumento que
@@ -602,7 +643,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**654 verificações** (eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09 e 643 em 05/09): destinos de navegação,
+**888 verificações** (877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -630,19 +671,33 @@ como aviso o que o compilador ARM trata como erro. Também barra nomes de
 arquivo duplicados, que colidiriam num mesmo objeto e removeriam um fonte do
 binário em silêncio.
 
+**Toque real do Windows** — `tools/toque-real-windows.py <exe> [modo]`
+Injeta toque pela pilha do Windows (`InjectTouchInput`), com o mouse como
+controle, e confere pela tela e pelo log do próprio simulador. Modos: padrão
+(ordem do toque e cliques duplicados), `--widgets`, `--saida`, `--barra`,
+`--nota`, `--usb`, `--arrasto`. Existe porque evento montado dentro do Qt pula a
+camada onde o toque real se comporta diferente — foi assim que "um toque basta"
+passou em teste e falhou no painel.
+
+**Fidelidade ao desenho** — `tools/fidelidade-desenho.py`; **cor de curva** —
+`tools/cor-de-curva.py`; **modo quiosque** — `tools/auditoria-quiosque.ps1`.
+Cada um com controle negativo próprio, descrito no cabeçalho.
+
 ### 4.2 Resultados
 
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | **21-26/08/2026** |
-|---|---|---|---|---|
-| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | **35/35, código 0** |
-| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | **35/35 em cada, código 0** |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | **603/603, código 0** |
-| Toque alcançável | 3 botões | 25 telas | 35 telas | **35 telas, 0 inalcançável** |
-| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** |
-| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros |
+| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | 21-26/08/2026 | **01-21/09/2026** |
+|---|---|---|---|---|---|
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | **38/38, código 0**, do pacote 1.0.11 extraído |
+| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita nesta emissão |
+| Captura nos três temas | — | — | — | — | **37/37 em cada** (21/09) |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | **888/888, código 0**; 877/877 também da cópia extraída do pacote 1.0.11, **sem Qt no PATH** |
+| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | **38 telas, 0 inalcançável** |
+| Toque real do Windows | — | — | — | — | **7 modos, todos aprovados**, na cópia extraída |
+| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) |
+| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | **Makefile do U5 compila e liga**: 499.812 B de código |
 
 > A linha da compilação para o alvo é a única que muda de natureza entre
 > emissões: as outras medem o simulador, e esta mede se existe binário para o
@@ -1296,8 +1351,11 @@ SOUP (ver 2.2).
 
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
-HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 35 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 654 verificações, código 0
+HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 888 verificações, código 0
+HM_BL_THEME=claro|contraste                  # as capturas num tema
+python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
+powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
 ```
 
 Para reproduzir a partir de um estado limpo, aponte `HM_BL_EXAMS` para um
@@ -1318,10 +1376,15 @@ cadastro do paciente à exportação do exame em CSV.
 
 **Sobre o item de hardware HW06** (substituir o STM32H7 pelo STM32U5), que não é
 objeto deste relatório mas condiciona todo o firmware: o lado de software da
-troca está feito. Existe projeto para o STM32U5G9J-DK2 que compila e linka, com
-Chrom-ART ligado, e a camada de aplicação é **a mesma árvore** que o simulador
-compila — não há cópia a divergir. O que falta é físico: **o kit não chegou e
-nada foi gravado**. Ver 6.4.
+troca está feito. Existe projeto para o STM32U5G9J-DK2 que compila e linka, e a
+camada de aplicação é **a mesma árvore** que o simulador compila — não há cópia
+a divergir. **O firmware roda no kit desde 28/08/2026** (§1.1): tela, toque, GPU
+e porta serial. O que falta é o produto: placa própria, sensores e o formato
+dos dados do analisador. Ver 6.4.
+
+> *Corrigido nesta emissão:* até a de 31/08 este parágrafo ainda dizia "o kit
+> não chegou e nada foi gravado", escrito antes de 28/08 e nunca revisto — a
+> própria seção 1.1 do mesmo documento já dizia o contrário.
 
 **O que mudou entre a 1ª e esta emissão** não foi escopo: foram os mesmos onze
 itens levados de "a tela existe e o caso passa" a "o operador usa e o dado
@@ -1339,9 +1402,11 @@ interrupção e clock próprios — e que acelera nove tipos de tarefa, entre el
 139 rótulos, 100 bordas e 80 cantos arredondados. Custo medido: +21.440 bytes de
 flash e +10.736 de RAM.
 
-> 🔴 **Sem medição no alvo.** Nada foi gravado. O ganho é estruturalmente
-> provável e pode ser invisível se o tempo de quadro já estiver folgado. Há
-> chave para comparar (o binário 1, sem GPU) quando houver kit.
+> 🟡 **Rodou no alvo, sem medição em número.** A inicialização da GPU foi
+> provada na placa em 29/08, e o binário com a GPU "rodou fluido" no relato de
+> quem grava (02/09). Não houve medição de tempo de quadro contra o binário sem
+> GPU, que continua existindo para essa comparação. *(Até a emissão de 31/08
+> esta nota dizia "nada foi gravado" — ver a correção acima.)*
 
 **Sobre a revisão independente de 26/08/2026.** O projeto do U5 foi submetido a
 uma revisão feita por **outro modelo, em sessão sem memória do trabalho
@@ -1392,6 +1457,19 @@ premissa dependia do ambiente da máquina.
 > três execuções em que a coordenada medida não mudava por mais que o código
 > fosse corrigido. É a mesma família de engano — **acreditar num resultado sem
 > confirmar de qual execução ele veio**.
+
+**Nesta emissão (22/09/2026).** A interface foi alinhada aos cinco desenhos
+aprovados, e o alinhamento foi **medido**: caixas e botões entre 0 e 4 px do
+desenho, com dois desvios maiores (15 e 19 px) escolhidos e justificados — um
+deles para manter a faixa de alarme sempre visível, como pede a IEC 60601-1-8.
+Três defeitos de dado foram achados e corrigidos pelo caminho, e cada correção
+foi vista falhar sem ela: peso e altura que se perdiam ao recarregar o paciente,
+a curva de RQ com a mesma cor do VO2 e quase a do estado normal, e a nota do
+predito que citava Harris-Benedict qualquer que fosse a equação escolhida. Em
+22/09, a pedido do designer, o cartão de REE e a faixa âmbar passaram a levar
+tinta branca, sobre preenchimentos escurecidos até 4,71:1. A
+verificação chegou a **888 casos e 38 telas**, e o pacote de apresentação é
+auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **O que falta para declarar o software verificado não é trabalho de software: é
 hardware.** Desempenho no alvo, alarme audível, integridade de armazenamento em

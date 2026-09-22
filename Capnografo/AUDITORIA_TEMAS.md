@@ -6,6 +6,11 @@
 > O resto continua registrado e não aplicado — para retomar, ver
 > [Como retomar](#como-retomar).
 >
+> **Revisto em 22/09/2026:** nenhum item novo foi aplicado desde 15/09. Os
+> papéis de cor, que o A-04 levou a quinze, agora são **dezenove**. Em 21/09
+> entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram `ACCENT_DEEP`, `WARN_DEEP`
+> e `ON_DEEP`, e o `ON_WARN` saiu (ver a nota no fim do A-04).
+>
 > Artefatos em [`HM_BL/Docs/auditoria-temas/`](HM_BL/Docs/auditoria-temas/):
 > o patch, o arnês de reprodução e a foto antes/depois.
 
@@ -239,6 +244,27 @@ feito para isso — esquecer o valor num tema vira erro de compilação.
 > ardósia escrita no código. Quatro deles escaparam do primeiro grep só por
 > estarem quebrados em duas linhas.
 >
+> **Depois, os papéis foram a 19:**
+>
+> - **`ON_WARN`** (21/09, saiu em 22/09): tinta sobre o âmbar, para a faixa
+>   sólida do diálogo de apagar exame (desenho 03 do William). Era preta no
+>   ardósia e no contraste e quase branca no claro.
+> - **`ACCENT_DEEP`, `WARN_DEEP` e `ON_DEEP`** (22/09): o William pediu tinta
+>   BRANCA no cartão de REE e na faixa. Branco sobre o `ACCENT` e o `WARN` do
+>   ardósia dá 2,89 e 2,47, então os dois ganharam preenchimentos escuros perto
+>   dos do desenho (`#108070` e `#906c10`), com branco a **4,71**. No claro
+>   repetem o `ACCENT` e o `WARN`, que já eram escuros. No contraste também
+>   repetem, e a tinta continua preta (9,47 e 8,49). A bateria mede o par na
+>   paleta **e nos objetos da tela**. **Custo registrado:** em deuteranopia, o
+>   âmbar escuro fica a ΔE 2,3 do vermelho de alarme (o claro ficava a 15,8), e
+>   a decisão sobre a faixa ficou com o Thiago. O botão "Apagar" continua sendo
+>   `ALARM` com `ON_ALARM` (4,94), como fechado acima.
+> - **`CURVE_RQ`**: cor própria da curva do RQ. É lavanda `#d8b4f8` no ardósia,
+>   violeta `#7810f8` no claro e lilás `#e8d8f8` no contraste, com contraste
+>   mínimo de **4,71**. Ela se separa da curva EE em protan e em deutan (ΔE ≥ 15,6).
+>   Foi escolhida e conferida pela `tools/cor-de-curva.py`. Não resolve o
+>   **A-08**, que é sobre o par VO₂/VCO₂ e continua aberto.
+>
 > O buraco da bateria também fechou: ela agora mede os três pares
 > tinta/preenchimento, e não só tinta sobre fundo. E a regra ganhou uma
 > ferramenta própria, `tools/tinta-sobre-preenchimento.py`, com controle
@@ -323,23 +349,30 @@ exercitada — a bancada não revelaria.
 
 ## Como retomar
 
-1. **Aplicar o A-01:**
-   ```
-   git apply Capnografo/HM_BL/Docs/auditoria-temas/patch-A01.diff
-   ```
-   Se não aplicar limpo (a árvore andou), o comentário no próprio patch explica
-   o que ele faz e onde.
-2. **Tocar o `.pro`** se algum arquivo for acrescentado em `App/gui/` — ver a
-   memória do glob do qmake. O A-01 não acrescenta arquivo.
-3. **Validar pelo caminho real, e não pelo `HM_BL_THEME`:**
-   ```
-   powershell -File Capnografo/HM_BL/Docs/auditoria-temas/reproduz-A01.ps1 <QtLvgl.exe> <pasta>
-   ```
-   Esperado: "claro" acima de 13:1, "ardósia" sem mudança.
-4. **Rodar a bateria** (725, plataforma normal) e **o build do firmware** — este
-   último não foi feito na validação.
-5. Depois, na ordem de valor: A-04 (o 13º papel e a asserção de tinta sobre
-   preenchimento), A-02, A-03 e A-05 para o arquivo de risco.
+> **Atualizado em 22/09/2026.** A-01, A-03 e A-04 já estão na árvore; o
+> `patch-A01.diff` e o `reproduz-A01.ps1` ficam como registro do que foi feito
+> e **não** devem ser aplicados de novo.
+
+O que falta, na ordem de valor:
+
+1. **A-05**: a mensagem de alarme da barra de status (3,74 no ardósia). É o
+   único médio que ainda toca o tema de produção. A direção é a mesma do A-04:
+   tinta de papel `ON_*` sobre preenchimento, e não texto colorido sobre o fundo.
+2. **A-02**: tema no MCU guardado em RAM. O aviso "vale no próximo arranque" é
+   falso no aparelho. A correção mexe em `demo_backends.c`, que **não pode ser
+   sobrescrito** sem autorização do Thiago.
+3. **A-08** (tracejado na VCO₂) e **A-07** (contorno de foco que não seja o
+   vermelho de alarme).
+4. Os outros baixos (A-09 a A-13) e o A-06 (pacote B).
+
+Para qualquer um deles:
+
+- **Tocar o `.pro`** se algum arquivo for acrescentado em `App/gui/` (ver a
+  memória do glob do qmake).
+- **Validar pelo caminho real**, e não pelo `HM_BL_THEME`, que aplica o tema
+  antes do `main_app()`.
+- **Rodar a bateria** (888 em 22/09, plataforma normal),
+  `tools/tinta-sobre-preenchimento.py` e **o build do firmware**.
 
 ---
 

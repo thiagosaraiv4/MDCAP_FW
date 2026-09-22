@@ -4,9 +4,13 @@ Scripts que acham defeito que **compilação, `navtest` e captura de tela não
 acham**. Cada um nasceu de um defeito real; a razão está no cabeçalho do
 próprio script.
 
-Rodar a partir de `Capnografo/tools/`. Precisam só de Python 3 — sem
-dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
-`fontTools`, e `toque-real-windows.py`, que usa Pillow.
+Rodar a partir de `Capnografo/tools/`. Precisam só de Python 3, sem
+dependências, com estas exceções:
+
+- `font-vs-oficial.py` e `font-cmap.py` usam `fontTools`;
+- `toque-real-windows.py` usa Pillow;
+- `fidelidade-desenho.py` usa Pillow e numpy;
+- `auditoria-quiosque.ps1` é PowerShell 5.1, sem Python.
 
 > Vieram de `MDCAP_FW/tools/` em 04/09/2026, resgatados antes de a pasta do
 > H743 ser apagada: são da camada de **aplicação**, não do firmware antigo, e
@@ -23,7 +27,13 @@ dependências, exceto `font-vs-oficial.py` e `font-cmap.py`, que usam
 | `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
 | `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
 | `toque-real-windows.py --usb` | O seletor de exames do pendrive abre sozinho, e um toque escolhe? |
+| `toque-real-windows.py --arrasto` | O dedo arrasta o gráfico ampliado no tempo? |
+| `toque-real-windows.py --barra` | Os botões da barra de status respondem na monitoração e **só** nela? |
+| `toque-real-windows.py --nota` | A nota do evento abre sem teclado, e o campo sobe o teclado? |
 | `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
+| `fidelidade-desenho.py` | Quantos pixels a tela implementada está fora do desenho do William? |
+| `cor-de-curva.py` | A cor de uma curva cumpre semântica, separação em daltonismo e contraste nos três temas? |
+| `auditoria-quiosque.ps1` | Os `.bat` do modo quiosque funcionam a partir do pacote extraído, e o PC fica como estava? |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
@@ -32,6 +42,11 @@ python tools/font-cmap.py nova.ttf --compara
 python tools/toque-real-windows.py caminho/QtLvgl.exe   # código 0 se todo toque clicou
 python tools/toque-real-windows.py pacote/MetabolixM1.exe --saida --sem-qt-no-path
 python tools/tinta-sobre-preenchimento.py --prova   # código 1 se achou
+python tools/fidelidade-desenho.py captura.png desenho.jpg [--dialogo]
+python tools/fidelidade-desenho.py --prova          # controle negativo
+python tools/cor-de-curva.py --confere              # a CURVE_RQ de mdiTheme.c
+python tools/cor-de-curva.py --prova                # controle negativo
+powershell -File tools/auditoria-quiosque.ps1 -Pacote <pasta extraída do ZIP>
 ```
 
 ## Por que existem
@@ -81,7 +96,14 @@ só toca se a janela da frente for a do simulador.
 > sabotado passa nele), `--saida` (seta do mouse e saída sem teclado, medida pelos
 > **pixels** do cursor), `--usb` (seletor de exames do pendrive, com um CSV ruim e
 > um bom; pendrive de verdade fica de fora), `--escala N` (interface encolhida), `--sem-qt-no-path`
-> (pacote do `windeployqt`, sem Qt no PATH). Códigos: 0 ok, 1 falhou, 3 inválido,
+> (pacote do `windeployqt`, sem Qt no PATH). Em 17/09 ganhou `--arrasto`: anda
+> pelo tour uma tecla por vez e confere no log do app a tela da frente, porque
+> as teclas em rajada fizeram o teste arrastar a tela de calibração achando que
+> era o gráfico. Também ganhou `--barra`, que confere o oposto do óbvio: depois
+> de sair da monitoração, tocar no ponto do botão de abortar exame não pode
+> fazer nada. Em 21/09 ganhou `--nota`. Os pontos de toque saem do objeto na
+> tela; `lv_obj_align` é relativo à área de conteúdo do pai, e a coordenada
+> calculada à mão errou 22 px. Códigos: 0 ok, 1 falhou, 3 inválido,
 > 4 **abortado** — este último separado de propósito, para uma contra-prova que
 > aborta não ser lida como uma que falhou.
 
@@ -95,6 +117,51 @@ e preenchimento não é fundo. Captura de tela também não pega: texto com
 contraste ruim continua legível para quem já sabe o que está escrito. A busca
 atravessa quebra de linha de propósito — na correção, **quatro dos quinze**
 sítios escaparam do primeiro grep só por estarem escritos em duas linhas.
+
+**`fidelidade-desenho.py`** — em 17/09/2026 a pergunta era se as telas estavam
+"100% iguais" ao desenho do William. A resposta não sai de diferença pixel a
+pixel: as duas imagens mostram pacientes, curvas e horários diferentes. O
+script mede a **geometria dos blocos** por perfil de brilho, que sobrevive ao
+RGB565 e ao JPEG. Com `--dialogo`, mede a caixa de cada classe de cor (botão
+vermelho, faixa âmbar, botão verde, acento). Tem três controles negativos:
+
+- `--prova`: o desenho contra ele mesmo deslocado 20 px;
+- `--prova-dialogo`: deslocado 12 px;
+- `--prova-borda`: a captura deslocada 12 px.
+
+Cada detector tem de acusar o deslocamento, senão está cego. Os números de cada
+tela estão em `HM_BL/Docs/desenho-william/LEIA-ME.md`.
+
+**`cor-de-curva.py`** — em 21/09/2026 a curva de RQ usava o mesmo verde-azulado
+da curva de VO₂ (ΔE **0,0**), e verde é a cor de "normal". O script cobra em
+número os três critérios do Thiago:
+
+- matiz violeta (250–285°), fora do alarme e do aviso da IEC 60601-1-8;
+- ΔE 2000 ≥ 20 da curva de EE em visão normal e ≥ 15 simulada em protan,
+  deutan e tritan (Machado 2009);
+- contraste ≥ 4,5:1, porque a legenda é texto.
+
+A paleta é lida de `mdiTheme.c`, para nenhum número copiado envelhecer. O
+`--prova` simula vermelho de alarme × verde de OK em deuteranopia, e o ΔE tem
+de desabar. A bateria refaz as mesmas contas em C++, e as duas batem até a
+primeira casa.
+
+**`auditoria-quiosque.ps1`** — os três `.bat` do pacote 1.0.11 só podem ser
+provados a partir da cópia **extraída**, com PATH mínimo e dados isolados. Em
+24 verificações, confere:
+
+- que o simulador roda com a pasta de trabalho no pacote, venha a chamada de
+  onde vier (a prova é o `navtest.log` gravado lá);
+- tela cheia e uma cópia só;
+- a recusa sem o `.exe`;
+- o atalho na Inicializar, aberto como o Windows abre no login;
+- uma pasta com acento, espaço, parênteses e `&`;
+- o desinstalar.
+
+Recusa começar se já houver atalho ou simulador aberto, e termina conferindo
+que o PC ficou como estava. Armadilha registrada no cabeçalho: no PowerShell
+5.1, `Start-Process -Wait` espera também os processos filhos, e a primeira
+versão travou ali.
 
 Ver também `verifica-nul.sh`, aqui nesta pasta: procura byte NUL em arquivo de
 texto — um NUL faz `grep` e `ripgrep` pularem o arquivo **calados**, e "nenhum

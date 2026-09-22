@@ -383,9 +383,10 @@ PASSO 4  RODAR
   levar ate 10 segundos para acender. E normal.
 
   >>> ISTO FOI FEITO NA PLACA EM 01/09/2026, com o binario do
-      MAKEFILE -- a build gerenciada e de 02/09 e o .elf dela
-      ainda NAO foi gravado em silicio. O log confirma cada elo
-      da cadeia de gravacao, que nao mudou:
+      MAKEFILE. A build gerenciada e de 02/09, e o .elf dela
+      rodou em placa em 10/09/2026, na maquina do Ricardo (ver a
+      nota das naturezas, logo abaixo). O log de 01/09 confirma
+      cada elo da cadeia de gravacao, que nao mudou:
 
           Board       : STM32U5G9J-DK2
           Voltage     : 3.29V

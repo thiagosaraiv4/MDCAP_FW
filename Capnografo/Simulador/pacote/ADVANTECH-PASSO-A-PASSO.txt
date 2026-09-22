@@ -1,0 +1,100 @@
+﻿METABOLIX M1 — SIMULADOR NA ADVANTECH, PASSO A PASSO
+Como fazer o painel abrir o simulador sozinho, em tela cheia, a cada boot
+Escrito em 22/09/2026, depois do pacote 1.0.11
+
+Este arquivo NÃO está dentro do MetabolixM1_simulador_v1.0.11.zip: foi
+escrito depois dele. Entra no próximo pacote. Para a 1.0.11, vale o que está
+aqui; o LEIA-ME do pacote traz a versão curta (seção "MODO QUIOSQUE").
+
+Para o painel vai o MetabolixM1_simulador_v1.0.11.zip (15,2 MiB). Leve-o
+num pendrive.
+
+===========================================================================
+UMA VEZ SÓ, NA INSTALAÇÃO
+===========================================================================
+
+1. DESBLOQUEAR O ZIP, ANTES DE EXTRAIR
+   No painel, clique com o botão direito no ZIP > Propriedades > marque
+   "Desbloquear", embaixo, > OK. Isso evita que o Windows pergunte "Deseja
+   executar?" sobre o programa, o que atrapalharia na hora do boot. Se a
+   caixa não aparecer, tudo bem: é sinal de que não precisa.
+
+2. EXTRAIR PARA UMA PASTA FIXA
+   Botão direito no ZIP > "Extrair tudo..." > escolha C:\
+   Fica C:\MetabolixM1_simulador_v1.0.11
+   Não deixe na pasta Downloads nem no pendrive: o atalho de inicialização
+   vai apontar para essa pasta.
+
+3. TESTAR UMA VEZ À MÃO
+   Dois cliques em iniciar_quiosque.bat.
+   - Se aparecer "O Windows protegeu o computador", clique em "Mais
+     informações" > "Executar assim mesmo".
+   - Confira que abriu em tela cheia e que o toque funciona.
+   - Para sair da tela cheia: segure o dedo 3 segundos sobre a bateria, no
+     canto superior direito, e SOLTE. Depois feche no X.
+
+4. LIGAR A INICIALIZAÇÃO AUTOMÁTICA
+   Dois cliques em instalar_inicializacao_automatica.bat, uma vez só.
+   Deve aparecer "Pronto. O simulador vai abrir sozinho...". Aperte uma
+   tecla para fechar.
+
+5. FAZER O WINDOWS ENTRAR SEM SENHA
+   Só é preciso se o painel pede senha ou PIN ao ligar. Sem isso, o boot
+   para na tela de senha e o simulador só abre depois que alguém digitar.
+   - Win+R > digite netplwiz > Enter > desmarque "Os usuários devem digitar
+     um nome de usuário e uma senha para usar este computador" > OK >
+     digite a senha duas vezes.
+   - Se essa caixa não aparecer (Windows 11): Configurações > Contas >
+     Opções de entrada > desligue "Para maior segurança, permitir apenas a
+     entrada do Windows Hello para contas da Microsoft" > abra o netplwiz
+     de novo.
+
+6. EVITAR QUE ALGO APAREÇA POR CIMA DA TELA (recomendado, não obrigatório)
+   - Configurações > Sistema > Energia > Tela e suspensão: "Nunca" em todas
+     as opções, para a tela não apagar no meio da apresentação.
+   - Configurações > Bluetooth e dispositivos > Reprodução Automática:
+     desligue. Senão, ao espetar o pendrive de exames, abre uma janela por
+     cima do simulador.
+   - Ative o "Não incomodar", para esconder as notificações.
+
+7. REINICIAR PARA CONFERIR
+   A área de trabalho aparece e, uns 8 segundos depois, o simulador abre
+   sozinho em tela cheia.
+
+===========================================================================
+NO DIA A DIA
+===========================================================================
+
+- Sair da tela cheia sem teclado: segure 3 s sobre a bateria e solte. O
+  mesmo gesto volta para a tela cheia.
+- Parar de abrir sozinho: dois cliques em
+  desinstalar_inicializacao_automatica.bat. Não fecha o simulador e não
+  apaga exame nenhum.
+- Mudou a pasta de lugar: rode o instalar_inicializacao_automatica.bat de
+  novo, a partir da pasta nova.
+
+===========================================================================
+SE NÃO ABRIR SOZINHO
+===========================================================================
+
+1. Win+R > shell:startup
+   Tem de existir o atalho "Metabolix M1 - simulador". Se não existir,
+   repita o passo 4.
+2. Dois cliques no iniciar_quiosque.bat. Se ele não abrir o simulador, a
+   mensagem que aparece diz o que falta.
+3. Parou na tela de senha: é o passo 5.
+4. Mensagem "Uma política de Controle de Aplicativos bloqueou...": é o
+   Smart App Control do Windows 11. O LEIA-ME do pacote explica esse caso.
+
+===========================================================================
+O QUE FOI TESTADO, E ONDE
+===========================================================================
+
+Os passos 1 a 4, o atalho aberto como o Windows abre no login, e uma
+pasta com acento, espaço, parênteses e & no nome foram testados num PC de
+desenvolvimento, a partir da cópia extraída do ZIP, com a ferramenta
+tools\auditoria-quiosque.ps1 do repositório.
+
+NÃO foram testados na Advantech: o boot de verdade, o login automático
+(passo 5), as configurações do passo 6, e se a espera de ~8 s é necessária
+ou suficiente lá.

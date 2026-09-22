@@ -328,7 +328,11 @@ Os +10.736 de RAM batem com o previsto: a cola da ST reserva
 `NEMAGFX_MEM_POOL_SIZE`, que **sem vetorial** e 10.240 bytes, mais o *ring
 buffer* e o handle.
 
-> 🔴 **Nada foi medido no alvo, porque nada foi gravado.** O ganho e
+> 🔴 **O ganho nao foi medido no alvo.** *(Corrigido em 22/09/2026: esta nota
+> dizia "porque nada foi gravado", o que deixou de ser verdade em 29/08. A
+> variante COM GPU rodou na placa nesse dia, e a leitura por SWD de 01/09 deu
+> `g_gpu2dErro = 0`, ver acima. O que continua sem medida e a comparacao do
+> tempo de quadro com e sem GPU.)* O ganho e
 > estruturalmente provavel e **pode ser invisivel**: se o tempo de quadro ja
 > estiver folgado, acelerar nao muda o que alguem percebe. Para comparar quando
 > houver kit: o **binário 1** (sem GPU) **e** trocar `LV_USE_NEMA_GFX` para 0 no

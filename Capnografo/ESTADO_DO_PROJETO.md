@@ -1,10 +1,220 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **21/09/2026** — **PACOTE 1.0.11 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.11.zip`, SHA-1 `52d722ad…`), com **modo quiosque** para a Advantech: três `.bat` que fazem o painel abrir o simulador sozinho a cada boot. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **877 ok / 0 falhas**, toque real em todos os modos, e os `.bat` testados inclusive pelo atalho da Inicializar e numa pasta com acento. Correção de peso e altura aprovada pelo Thiago.
+> Última atualização: **22/09/2026** — **tinta BRANCA no cartão de REE e na faixa âmbar**, pedido do William: preenchimentos escurecidos até o branco passar de 4,5 (4,71), três papéis de cor novos, bateria **888 ok / 0 falhas**. ⚠️ **O código está à frente do pacote 1.0.11**, que não tem esta mudança. Também hoje: a documentação revista (este arquivo, `RELATORIO_SW_FW.md`, `AUDITORIA_TEMAS.md`, `tools/LEIA-ME.md`, passo a passo da Advantech). **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
 ---
+
+## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (22/09/2026)
+
+**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.11.zip`,
+SHA-1 `52d722ad452e64363efc4c5cad1a57c34522263b`, 15.917.084 bytes, 26 arquivos.
+Binário `MetabolixM1.exe` SHA-1 `7b7703cc…`, build release do commit `fe8b340`.
+Traz:
+
+- as cinco telas do William;
+- a curva de RQ violeta;
+- a correção de peso e altura;
+- o modo quiosque (três `.bat`).
+
+A 1.0.10 (anterior às telas do William) continua em `C:/dev/`.
+
+⚠️ **O código já está à frente da 1.0.11.** Em 22/09 entrou a tinta branca no
+cartão de REE e na faixa âmbar, a pedido do William (seção logo abaixo). Nenhum
+pacote foi gerado com ela.
+
+**Também entregue, na madrugada de 22/09:** `C:/dev/MetabolixM1_comparacao_telas.zip`,
+SHA-1 `167b0f7b…`, 3.078.924 bytes. Tem sete imagens: cada desenho do William
+à esquerda e a tela implementada à direita, 800×480 de cada lado, mais a folha
+com as cinco juntas. O ZIP é saída, não fonte: os desenhos estão em
+`HM_BL/Docs/desenho-william/` e as telas vêm das capturas do tour.
+
+**Verificação de hoje:**
+
+- bateria **888 ok / 0 falhas**, com 38 telas no tour (877 na 1.0.11);
+- firmware do U5 compila e liga, com 499.812 B de código;
+- toque real nos modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`,
+  `--usb` e `--arrasto`;
+- `.bat` 25 de 25 e `tools/auditoria-quiosque.ps1` 24 de 24.
+
+Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
+
+**Decidido pelo Thiago — não reabrir:**
+
+- **Telas do William (01 a 05)**: implementadas em 17 e 21/09.
+  - As decisões dos diálogos e da vista larga foram aprovadas em 21/09.
+  - A vista larga abre pelo toque no cartão de REE/RQ ou nas pílulas.
+  - A nota do evento abre sem teclado, como no desenho.
+  - A medida de cada tela contra o desenho está em
+    `HM_BL/Docs/desenho-william/LEIA-ME.md`.
+- **Curva de RQ**: a paleta violeta/lilás foi aprovada nos três temas. No Alto
+  Contraste **fica `#e8d8f8`**, mesmo parecendo quase branco: é o único violeta
+  que separa a curva da do EE em daltonismo mantendo a legenda legível.
+- **Peso e altura**: a correção foi aprovada. **Limite aceito**: um paciente sem
+  nenhum exame gravado não é lembrado depois de reiniciar, porque a lista de
+  pacientes sai dos cabeçalhos dos exames.
+- **Pacote 1.0.11 com modo quiosque**: liberado.
+
+**Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
+
+0. **A faixa âmbar escura, em deuteranopia** (22/09): a tinta branca pedida
+   pelo William só se lê sobre âmbar escuro, e âmbar escuro fica a ΔE **2,3** do
+   vermelho do botão "Apagar exame" logo abaixo (o âmbar claro ficava a 15,8).
+   O que separa os dois é texto, ícone e forma. As saídas são manter, ou voltar
+   só a faixa ao âmbar claro com tinta preta (o cartão de REE não tem esse custo).
+   É do Thiago.
+1. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
+   carboidrato que a planilha do pai (Frayn + kcal/g). É decisão clínica.
+2. **Estado estacionário**: pela regra do aparelho (CV ≤ 10% a cada 500 ms),
+   nenhuma janela do exame real passa; com médias de 1 min, passariam 72 de 106.
+   É decisão clínica sobre a convenção.
+3. **Faixas dos eixos**: VO2 corta em 400, e o exame real chega a 486 (10 de 106
+   amostras); REE corta em 3.000 e chega a 3.479 (7 de 106). O desenho do William
+   põe VO2 em 0–800 e EE em 1.000–5.000.
+4. **Eixo de tempo sob os gráficos**: o desenho tem, a tela não.
+5. **O gráfico de energia não arrasta no tempo**: a curva é acumulada, e
+   `fillFromFile()` não a reconstrói. As saídas são avisar na tela, reconstruir
+   a curva, ou deixar como está.
+6. **Tela inicial 1b**: foi para o pacote por decisão do Thiago, mas é um desenho
+   de prova sem "aprovado" formal.
+
+**Limites conhecidos:**
+
+- O resumo diário não sobrevive a reinício e não lê exame antigo.
+- No MCU, o tema escolhido se perde no reinício (A-02).
+- O demo do firmware segue com o gerador antigo, por causa da regra do
+  `demo_backends.*`.
+
+**Auditoria de temas:** A-01, A-03 e A-04 estão corrigidos, e os papéis de cor
+agora são 19. Em 21/09 entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram
+`ACCENT_DEEP`, `WARN_DEEP` e `ON_DEEP`, e o `ON_WARN` saiu. Seguem abertos A-02,
+A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
+`AUDITORIA_TEMAS.md`, na seção "Como retomar".
+
+**Sem hardware para provar, ainda:**
+
+- **O painel da Advantech**: o boot real, o login automático e se a espera de
+  ~8 s basta. O passo a passo para o Thiago está em
+  `Simulador/pacote/ADVANTECH-PASSO-A-PASSO.txt`, escrito depois do ZIP; **não**
+  está dentro da 1.0.11.
+- **Pendrive ou HD USB de verdade**: a detecção nunca viu um.
+- **A placa com as telas novas**: o firmware compila e liga, mas não foi gravado
+  nem visto com elas.
+
+**Antes de testar neste PC:**
+
+- O Thiago pode estar com o simulador aberto. Use uma cópia do executável
+  (`QtLvglW.exe`) e `HM_BL_EXAMS` numa pasta de rascunho. Exames e ajustes
+  moram em AppData, fora do build (memória "diretório novo não é estado limpo").
+- No build de depuração, o `ld` às vezes sai com erro calado e deixa um
+  `debug/QtLvgl.exe` zerado. A saída é ligar com outro nome e copiar por cima
+  (memória "ligação falha calada").
+- Arquivo novo em `App/` ou `App/gui/` precisa entrar no `QtLvgl.pro` e pede um
+  qmake de novo. O Makefile do firmware varre as pastas sozinho.
+
+**Ferramentas de verificação** (todas em `tools/`, com o porquê no cabeçalho;
+índice em `tools/LEIA-ME.md`):
+
+| ferramenta | uso |
+|---|---|
+| `toque-real-windows.py` | toque real nos modos padrão, `--widgets`, `--saida`, `--usb`, `--arrasto`, `--escala`, `--barra` e `--nota` |
+| `fidelidade-desenho.py` | medida contra os desenhos do William |
+| `cor-de-curva.py` | busca e confere cores de curva, com `--prova` |
+| `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
+| `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
+| `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 🤍 TINTA BRANCA NO REE E NA FAIXA ÂMBAR — pedido do William (22/09/2026)
+
+> Recado do William, repassado pelo Thiago à 00:53, sobre a imagem de
+> comparação: *"Pra mim ficou ótimo, só vou te pedir uma única alteração, que
+> seria a aplicação do branco nestes pontos aqui."* Os pontos circulados foram o
+> cartão de REE da monitoração e a faixa âmbar do diálogo de apagar exame, que
+> estavam com tinta preta.
+
+### Medido antes de mexer: branco sobre as cores de antes não passa
+
+| onde | preenchimento | branco | preto |
+|---|---|---|---|
+| cartão de REE (ardósia) | `#18a898` | **2,89** | 7,27 |
+| faixa âmbar (ardósia) | `#d09810` | **2,47** | 8,49 |
+| cartão de REE, **no desenho** | `#018b7c` | 4,27 | — |
+| faixa âmbar, **no desenho** | `#9b7719` | 4,22 | — |
+
+O piso é 4,5 (o texto é de 14 a 20 px). Nem os 3:1 de texto grande passam. O que
+deixa o branco legível no desenho é o **preenchimento mais escuro**. Mesmo
+assim, as cores do desenho ficam um pouco abaixo de 4,5.
+
+### A escolha
+
+Na grade RGB565, a cor mais próxima da do desenho com branco acima de 4,5 (busca
+com as funções de `tools/cor-de-curva.py`, cor como o painel mostra):
+
+| papel novo | ardósia | claro | alto contraste |
+|---|---|---|---|
+| `ACCENT_DEEP` (cartão e pílula de REE) | `#108070`, ΔE 2,9 do desenho | `#107868` (= ACCENT) | `#20c0a8` (= ACCENT) |
+| `WARN_DEEP` (faixa) | `#906c10`, ΔE 3,1 do desenho | `#985810` (= WARN) | `#d09810` (= WARN) |
+| `ON_DEEP` (tinta sobre os dois) | `#f8fcf8` → **4,71** e **4,71** | `#f8fcf8` → 5,29 e 5,45 | `#000000` → 9,47 e 8,49 |
+
+- **Claro**: nada muda. Lá o ACCENT e o WARN já eram escuros e já levavam branco.
+- **Alto contraste**: continua preto. O tema existe para legibilidade, e o par
+  que já estava vale o dobro do branco sobre qualquer escuro.
+- O `ON_WARN` (de 21/09) **saiu**: a faixa era o único uso dele. Os papéis foram
+  de 17 para 19.
+- O botão de acento (gravar, exportar, alternâncias) continua `ACCENT` com
+  `ON_ACCENT`. Só mudou o que o William circulou, mais a pílula de REE da vista
+  larga, que no desenho 01 é teal escuro (`#028774`) com branco.
+
+### ⚠️ O preço, medido: a faixa e o vermelho em deuteranopia
+
+Âmbar escuro tem a claridade do vermelho de alarme, e em deuteranopia o matiz
+some. Com isso, `WARN_DEEP` e `ALARM` ficam a **ΔE 2,3** no simulado (Machado
+2009). Antes, com o âmbar claro, eram 15,8. O botão "Apagar exame" fica logo
+abaixo da faixa.
+
+**Com a claridade de âmbar, não há saída.** Os âmbares mais próximos do desenho
+que aguentam branco ficam entre 1,3 e 2,7 do vermelho em deuteranopia, e o
+próprio desenho dá 0,9. Separar pela claridade exige marrom: ΔE 10 pede
+`#785c18`, a 10,5 do desenho, e aí a faixa cai para **2,68** contra o fundo do
+diálogo, abaixo dos 3:1 de elemento gráfico. O tema claro já vive com isso desde
+15/09 (5,5). O que separa faixa e botão é texto, ícone e
+forma. Está na lista de decisões do Thiago; voltar só a faixa é trocar
+`COL_WARN_DEEP` por `COL_WARN` e a tinta por preto.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **888 ok / 0 falhas** (877 → 888: +6 travas de valor, +1 par tinta/preenchimento, +4 **na tela**) |
+| conferência **na tela** (nova) | lê a cor de cada rótulo e o preenchimento **dos objetos**: cartão e pílula de REE 4,71, faixa 4,71; e, no ardósia, confere que a tinta é CLARA |
+| bateria (C++) × busca (Python) | iguais: 4,71 |
+| `tinta-sobre-preenchimento.py --prova` | limpo, com o controle achando o plantado |
+| `cor-de-curva.py --confere` | todas as regras passam |
+| capturas | 38 de 38 |
+| firmware do U5 | compila e liga: 499.812 B (+16) |
+
+**Controles negativos**, um por vez, cada um derrubando só o caso certo:
+
+| sabotagem | o que reprovou |
+|---|---|
+| A: faixa de volta ao âmbar claro, com a tinta branca nova | só "a faixa âmbar lê a ≥ 4,5 NA TELA" (2,47). Os casos de paleta passaram, e é esse o buraco que o caso novo fecha |
+| B: faixa como era (âmbar claro, tinta preta) | só "no ardósia a tinta da faixa é CLARA (William)" |
+| C: cartão de REE de volta ao teal claro, com a tinta branca | só "a tinta do cartão e da pílula lê a ≥ 4,5 NA TELA" (2,89) |
+
+> **Enum deslocado, cor errada sem erro.** Tirar o `ON_WARN` do meio da lista
+> mudou o índice de todo papel depois dele. Um objeto não recompilado pintaria
+> **outra cor** sem aviso. No simulador, os objetos da aplicação foram apagados
+> antes do build. No firmware (`-MMD`), conferi que todo objeto que depende de
+> `mdiTheme.h` e entra no `objects.rsp` é mais novo que ele. Os 16 "velhos" que
+> apareceram estão em `build/up/Aplicacao/`, sobra da árvore de 02/09, e não
+> entram na ligação.
+
+**Entregue ao Thiago:** a imagem `william-branco.png`, com três colunas (o
+desenho, a 1.0.11 e a versão de agora) nas três telas tocadas. É saída, e não
+está no repositório.
 
 ---
 
@@ -460,47 +670,6 @@ feita, com ferramenta própria (`tools/fidelidade-desenho.py`).* O texto origina
 Implementar **uma** tela — o diálogo de apagar, que é a menor e já existe —,
 capturar por `HM_BL_SHOTS` e comparar com o JPEG por diferença de imagem. Aí
 "fidelidade" vira percentual em vez de opinião.
-
----
-
-## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (fim de 17/09/2026, revisto em 21/09)
-
-**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.10.zip` (SHA-1
-`07895fce…`, binário `7bccef12…`). As anteriores foram para a Lixeira, conferidas
-pelo SHA-1 antes. ⚠️ **O 1.0.10 é de ANTES das telas do William** — nenhum
-pacote foi gerado com elas ainda. Bateria de hoje: **857 ok / 0 falhas** (era
-819 no pacote).
-
-**Decisões pendentes, em ordem de quem depende delas:**
-
-1. **Telas do William: feitas** (17 e 21/09). O que ficou em aberto delas: como
-   se chega à vista larga (hoje, toque no cartão de REE/RQ — escolha minha); se
-   a nota deve voltar a abrir com teclado; o eixo de tempo sob os gráficos; e as
-   faixas dos eixos, que o desenho põe em VO2 0–800 e EE 1.000–5.000 (item 5).
-2. **Tela inicial 1b** — foi para o pacote por decisão do Thiago, mas segue sendo
-   um desenho de prova; não houve "aprovado" formal.
-3. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
-   carboidrato que a da planilha do pai (Frayn + kcal/g). Decisão clínica.
-4. **Estado estacionário**: pela regra do aparelho (CV ≤ 10% a cada 500 ms)
-   nenhuma janela do exame real passa; com médias de 1 min, 72 de 106 passariam.
-   Decisão clínica sobre a convenção.
-5. **Eixo do gráfico**: VO2 corta em 400 e o exame real chega a 486 (10 de 106
-   amostras); REE corta em 3.000 e chega a 3.479 (7 de 106).
-6. **Gráfico de energia não arrasta no tempo** — a curva é acumulada e
-   `fillFromFile()` não a reconstrói. Avisar na tela, reconstruir, ou deixar.
-
-**Auditoria de temas:** A-01, A-03 e A-04 corrigidos. Seguem abertos A-02, A-05,
-A-06 e os baixos A-07 a A-13 — a lista com local e tamanho está em
-`AUDITORIA_TEMAS.md`.
-
-**Sem hardware para provar, ainda:** pendrive/HD USB de verdade (a detecção nunca
-viu um), o painel da Advantech, e a placa com os dados reais (o demo do firmware
-segue com o gerador antigo, por causa da regra do `demo_backends.*`).
-
-**Ferramentas de verificação** (todas em `tools/`, com o porquê no cabeçalho de
-cada uma): `toque-real-windows.py` nos modos padrão, `--widgets`, `--saida`,
-`--usb`, `--arrasto`, `--escala`; `tinta-sobre-preenchimento.py --prova`;
-`verifica-nul.sh`; `i18n-*.py`; `font-cmap.py`.
 
 ---
 

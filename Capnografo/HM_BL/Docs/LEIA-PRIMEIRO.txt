@@ -291,8 +291,17 @@ suspeita e a GPU - ver secao 6.
 ----------------------------------------------------------------
 
 O NeoChrom nao desenha nada diferente - a mesma imagem, so mais
-rapido. Em troca, e o unico trecho da cadeia que NUNCA rodou em
-silicio, e a falha dele e uma espera sem teto:
+rapido. Em troca, quando esta secao foi escrita, era o unico
+trecho da cadeia que nunca tinha rodado em silicio, e a falha
+dele e uma espera sem teto:
+
+>>> JA RODOU (corrigido em 22/09/2026). O binario 3, com a GPU
+    ligada, rodou na placa em 29/08, e a leitura por SWD de 01/09
+    deu g_gpu2dErro = 0 (secao 1 daqui; a leitura esta no
+    HM_BL/LEIA-ME.md). O que segue explica
+    por que ela foi a ultima a ser ligada, e a espera sem teto
+    continua existindo no codigo.
+
 
     nema_wait_irq_cl():  while(last_cl_id < cl_id) { ... }
 

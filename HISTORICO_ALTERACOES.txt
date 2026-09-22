@@ -157,3 +157,34 @@ ARMAZENAMENTO E FLUXO
   PC, no equipamento entra FatFS.
 - examFlow: maquina de estados do exame. As telas deixaram de ser desenhos
   soltos — os campos gravam no modelo e os botoes operam o exame de verdade.
+
+================================================================================
+08/08 a 22/09/2026 — este arquivo parou aqui; o historico continua em outro lugar
+================================================================================
+
+Desde 08/08/2026 o historico nao e mais escrito neste arquivo. Ele esta em:
+- Capnografo/ESTADO_DO_PROJETO.md: uma secao por rodada, a mais nova no topo,
+  com o que mudou, como foi verificado e o que ficou em aberto. A secao
+  "ONDE ESTAMOS" (logo no inicio) e o ponto de partida para retomar.
+- git log: todo commit a partir de 08/08.
+- Capnografo/RELATORIO_SW_FW.md: relatorio formal, com uma tabela por periodo
+  (secao 3).
+
+Marcos, para orientar a busca:
+- 10/08  pacote 1.0.2 do simulador
+- 26/08  pacote de porte para o STM32U5G9J-DK2
+- 28/08  a tela acendeu na placa
+- 01/09  o projeto passa a se chamar HM_BL, e "MDCAP" sai
+- 02-05/09  migracao para HM_BL, que fica autocontido; driver de LTDC pronto,
+            ainda sem estar ligado
+- 09/09  mecanismo de temas: ardosia, claro e alto contraste
+- 10/09  auditoria adversarial dos temas (AUDITORIA_TEMAS.md); pacote B rodou
+         em placa; simulador 1.0.3 com o toque de um dedo corrigido
+- 12-14/09  simulador 1.0.6, 1.0.7 e 1.0.8 (seta, saida sem teclado, revisao)
+- 15-16/09  tela inicial 1b; auditoria A-03 e A-04 corrigidos
+- 17/09  simulador 1.0.9 (exame real em loop, pendrive) e 1.0.10 (arrasto);
+         tela 02 do William
+- 21/09  telas 01, 03, 04 e 05 do William; curva de RQ violeta; peso e altura
+         voltam com o paciente; pacote 1.0.11 com modo quiosque
+- 22/09  documentacao revista para o estado do dia; tinta branca no cartao
+         de REE e na faixa ambar, pedido do William (depois do 1.0.11)

@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.11 — 21/09/2026
+Versão 1.0.12 — 22/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -91,6 +91,10 @@ em tela cheia, toda vez que o Windows liga:
 Para o painel ligar SEM pedir senha, o Windows precisa entrar sozinho num
 usuário (login automático) — isso é configuração do Windows do painel, não
 do simulador.
+
+O passo a passo completo — desbloquear o ZIP, onde extrair, o login
+automático, a energia da tela e o que fazer se não abrir sozinho — está em
+ADVANTECH-PASSO-A-PASSO.txt, nesta pasta.
 
 O atalho aponta para ESTA pasta. Se ela for movida ou apagada depois, rode
 o instalar de novo a partir do novo lugar (ou o desinstalar).
@@ -305,6 +309,21 @@ LIMITAÇÕES CONHECIDAS
   sessão). Não sobrevive a reiniciar e não abre exame antigo.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.12
+===========================================================================
+
+- TINTA BRANCA no cartão de REE da monitoração (e na pílula de REE da vista
+  larga) e na faixa âmbar do diálogo de apagar exame, como no desenho do
+  William. Para o branco se ler, o verde-azulado e o âmbar ficaram mais
+  ESCUROS no tema Ardósia. No tema Claro nada muda (já era branco); no Alto
+  contraste a tinta continua preta, que ali se lê melhor.
+  Em daltonismo do tipo deuteranopia, o âmbar escuro da faixa fica parecido
+  com o vermelho do botão "Apagar exame" logo abaixo; os dois continuam
+  separados pelo texto, pelo ícone e pelo formato. Está em avaliação.
+- NOVO ARQUIVO: ADVANTECH-PASSO-A-PASSO.txt, com a instalação no painel,
+  passo a passo.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.11

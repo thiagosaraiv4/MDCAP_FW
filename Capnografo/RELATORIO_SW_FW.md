@@ -9,7 +9,7 @@
 | **Versão do firmware** | 1.0.0 |
 | **Data** | 22/09/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08 e 31/08) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
-| **Nesta emissão** | as **telas aprovadas do designer** (William) implementadas e medidas contra o desenho; **Resumo diário** com o gasto energético de cada dia; **peso e altura** que se perdiam ao recarregar o paciente; o simulador reproduzindo um **exame real** e exames de **pendrive**; o pacote **1.0.11** com **modo quiosque** para o painel de apresentação; **tinta branca** no cartão de REE e na faixa âmbar, pedida pelo designer depois do pacote. Na emissão de 31/08: o firmware rodou no alvo (28/08) e ganhou a interface serial com o analisador (FW08) |
+| **Nesta emissão** | as **telas aprovadas do designer** (William) implementadas e medidas contra o desenho; **Resumo diário** com o gasto energético de cada dia; **peso e altura** que se perdiam ao recarregar o paciente; o simulador reproduzindo um **exame real** e exames de **pendrive**; o pacote **1.0.11** com **modo quiosque** para o painel de apresentação; **tinta branca** no cartão de REE e na faixa âmbar, pedida pelo designer, no pacote **1.0.12**. Na emissão de 31/08: o firmware rodou no alvo (28/08) e ganhou a interface serial com o analisador (FW08) |
 
 ---
 
@@ -605,7 +605,8 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 21/09 | **Curva de RQ em cor própria** (violeta): usava a mesma cor do VO2 e ficava a ΔE 2,6 do verde de normalidade | SW04 | contraste WCAG e separação simulada em protanopia, deuteranopia e tritanopia (`cor-de-curva.py`); 9 casos |
 | 21/09 | **Peso e altura persistem**: a busca de paciente os zerava de propósito; agora vêm do exame mais recente, com aviso de conferência e data | SW02 | reproduzido antes da correção; 11 casos; 3 controles negativos |
 | 21/09 | **Pacote 1.0.11 com modo quiosque**: três `.bat` que fazem o painel abrir o simulador a cada boot | SW01 | cópia extraída pelo Explorer: bateria 877/0 e `auditoria-quiosque.ps1` 24/24 |
-| 22/09 | **Tinta branca no cartão de REE e na faixa âmbar**, pedido do designer: preenchimentos mais escuros (papéis `ACCENT_DEEP`, `WARN_DEEP`, `ON_DEEP`), porque branco sobre as cores anteriores dava 2,89 e 2,47:1. **Posterior ao pacote 1.0.11** | SW05 | 4,71:1 medido na paleta e **nos objetos da tela**; 3 controles negativos. Preço registrado: em deuteranopia a faixa fica a ΔE 2,3 do vermelho de alarme |
+| 22/09 | **Tinta branca no cartão de REE e na faixa âmbar**, pedido do designer: preenchimentos mais escuros (papéis `ACCENT_DEEP`, `WARN_DEEP`, `ON_DEEP`), porque branco sobre as cores anteriores dava 2,89 e 2,47:1. Entrou no pacote **1.0.12** | SW05 | 4,71:1 medido na paleta e **nos objetos da tela**; 3 controles negativos. Preço registrado: em deuteranopia a faixa fica a ΔE 2,3 do vermelho de alarme |
+| 22/09 | **Pacote 1.0.12**: a tinta branca, e o passo a passo de instalação no painel dentro do ZIP | SW01 | cópia extraída pelo Explorer: bateria 888/0, toque real em todos os modos, `auditoria-quiosque.ps1` 24/24 |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -693,7 +694,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 | Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | **38/38, código 0**, do pacote 1.0.11 extraído |
 | Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita nesta emissão |
 | Captura nos três temas | — | — | — | — | **37/37 em cada** (21/09) |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | **888/888, código 0**; 877/877 também da cópia extraída do pacote 1.0.11, **sem Qt no PATH** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | **888/888, código 0**, também da cópia extraída do pacote 1.0.12, **sem Qt no PATH** |
 | Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | **38 telas, 0 inalcançável** |
 | Toque real do Windows | — | — | — | — | **7 modos, todos aprovados**, na cópia extraída |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) |

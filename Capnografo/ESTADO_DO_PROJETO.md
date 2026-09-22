@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **22/09/2026** — **tinta BRANCA no cartão de REE e na faixa âmbar**, pedido do William: preenchimentos escurecidos até o branco passar de 4,5 (4,71), três papéis de cor novos, bateria **888 ok / 0 falhas**. ⚠️ **O código está à frente do pacote 1.0.11**, que não tem esta mudança. Também hoje: a documentação revista (este arquivo, `RELATORIO_SW_FW.md`, `AUDITORIA_TEMAS.md`, `tools/LEIA-ME.md`, passo a passo da Advantech). **Comece por "ONDE ESTAMOS", logo abaixo.**
+> Última atualização: **22/09/2026** — **PACOTE 1.0.12 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.12.zip`, SHA-1 `9ab63e52…`), com a **tinta branca** no cartão de REE e na faixa âmbar que o William pediu e o passo a passo da Advantech dentro do ZIP. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **888 ok / 0 falhas**, toque real em todos os modos, `auditoria-quiosque.ps1` 24 de 24. **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -8,21 +8,19 @@
 
 ## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (22/09/2026)
 
-**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.11.zip`,
-SHA-1 `52d722ad452e64363efc4c5cad1a57c34522263b`, 15.917.084 bytes, 26 arquivos.
-Binário `MetabolixM1.exe` SHA-1 `7b7703cc…`, build release do commit `fe8b340`.
+**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.12.zip`,
+SHA-1 `9ab63e52328f81051503d80a17d9971b57ba131a`, 15.920.903 bytes, 27 arquivos.
+Binário `MetabolixM1.exe` SHA-1 `1c37372e…`, build release do commit `4d4783b`.
 Traz:
 
-- as cinco telas do William;
+- as cinco telas do William, com a **tinta branca** que ele pediu no cartão de
+  REE e na faixa âmbar;
 - a curva de RQ violeta;
 - a correção de peso e altura;
-- o modo quiosque (três `.bat`).
+- o modo quiosque (três `.bat`) e o `ADVANTECH-PASSO-A-PASSO.txt`.
 
-A 1.0.10 (anterior às telas do William) continua em `C:/dev/`.
-
-⚠️ **O código já está à frente da 1.0.11.** Em 22/09 entrou a tinta branca no
-cartão de REE e na faixa âmbar, a pedido do William (seção logo abaixo). Nenhum
-pacote foi gerado com ela.
+A 1.0.11 e a 1.0.10 continuam em `C:/dev/`. O código e o pacote estão em dia:
+nada mudou no programa depois do build da 1.0.12.
 
 **Também entregue, na madrugada de 22/09:** `C:/dev/MetabolixM1_comparacao_telas.zip`,
 SHA-1 `167b0f7b…`, 3.078.924 bytes. Tem sete imagens: cada desenho do William
@@ -32,11 +30,12 @@ com as cinco juntas. O ZIP é saída, não fonte: os desenhos estão em
 
 **Verificação de hoje:**
 
-- bateria **888 ok / 0 falhas**, com 38 telas no tour (877 na 1.0.11);
+- bateria **888 ok / 0 falhas**, com 38 telas no tour, também da cópia extraída da 1.0.12;
 - firmware do U5 compila e liga, com 499.812 B de código;
 - toque real nos modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`,
   `--usb` e `--arrasto`;
-- `.bat` 25 de 25 e `tools/auditoria-quiosque.ps1` 24 de 24.
+- `tools/auditoria-quiosque.ps1` 24 de 24 na 1.0.12 (na 1.0.11: `.bat` 25 de 25 e a
+  ferramenta 24 de 24).
 
 Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
 
@@ -96,8 +95,8 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 
 - **O painel da Advantech**: o boot real, o login automático e se a espera de
   ~8 s basta. O passo a passo para o Thiago está em
-  `Simulador/pacote/ADVANTECH-PASSO-A-PASSO.txt`, escrito depois do ZIP; **não**
-  está dentro da 1.0.11.
+  `Simulador/pacote/ADVANTECH-PASSO-A-PASSO.txt`, que vai **dentro** da 1.0.12
+  (com um trecho para atualizar um painel que já tem a 1.0.11).
 - **Pendrive ou HD USB de verdade**: a detecção nunca viu um.
 - **A placa com as telas novas**: o firmware compila e liga, mas não foi gravado
   nem visto com elas.
@@ -124,6 +123,59 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
 | `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
 | `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 📦 PACOTE 1.0.12 — a tinta branca do William (22/09/2026)
+
+> *"gera a 1.0.12 com a mesma auditoria"* — o Thiago, depois da tinta branca.
+
+**`C:/dev/MetabolixM1_simulador_v1.0.12.zip`** — **15.920.903 bytes** (15,2 MiB),
+27 arquivos, SHA-1 **`9ab63e52328f81051503d80a17d9971b57ba131a`**.
+`MetabolixM1.exe` 1.578.496 bytes, SHA-1 `1c37372e34469bd864f59e9492f03760c0f8be50`,
+build release (`CONFIG+=release`, pasta própria `Simulador/build/rel1012`) do
+commit `4d4783b`, árvore limpa.
+
+**Contra a 1.0.11:** 24 arquivos idênticos byte a byte (DLLs, plugins, `.bat`,
+exemplo do pendrive). Mudaram o `.exe` e o `LEIA-ME.txt`, e entrou o
+`ADVANTECH-PASSO-A-PASSO.txt`.
+
+- **LEIA-ME**: versão 1.0.12, "O que mudou na 1.0.12" (tinta branca, com a
+  nota sobre deuteranopia dita como "em avaliação") e a indicação do passo a
+  passo na seção do modo quiosque.
+- **Passo a passo da Advantech**: agora dentro do ZIP, com a seção "ATUALIZAR
+  DA 1.0.11". O `instalar` da pasta nova reescreve o atalho existente; a etapa 6
+  da `auditoria-quiosque.ps1` prova isso (instala de uma segunda pasta com o
+  atalho da primeira ainda lá e confere o alvo novo). Os exames gravados ficam
+  em `%LOCALAPPDATA%\MetabolixM1\hmbl-exames` e passam de uma versão à outra.
+
+### Auditoria da cópia extraída — a mesma da 1.0.11
+
+Extraída com o **mecanismo do Explorer** (`Shell.Application.CopyHere`). PATH
+mínimo, só com pastas do Windows. Dados em pastas temporárias (`HM_BL_EXAMS`).
+
+| verificado | resultado |
+|---|---|
+| arquivos extraídos × montados | 27 de 27, **0 divergências** de SHA-1 |
+| bateria, pasta de exames **virgem** | **888 ok / 0 falhas**, sem `lv_assert.txt`; as quatro conferências da tinta branca a 4,71 |
+| bateria, **cópia** dos 48 arquivos reais deste PC | **888 ok / 0 falhas**; o original conferido pelos SHA-1, não só pela contagem |
+| capturas do tour | 38 de 38, sem `lv_assert.txt`, nenhum arquivo a mais na pasta |
+| cores na captura do pacote | cartão e pílula de REE `#108273`, faixa `#946d10`: a expansão RGB565 exata de `#108070` e `#906c10`; regiões idênticas às do build de depuração |
+| toque padrão | mouse e toque 10/80/150 ms e duplo, **6 de 6** cada; 7 cliques aceitos, 30 do toque descartados |
+| `--widgets` | 6 de 6 |
+| `--saida` | 12 de 12 |
+| `--barra` | 8 de 8 |
+| `--nota` | 2 de 2 |
+| `--usb` | 6 de 6 |
+| `--arrasto` | dedo 74,5%, mouse 74,5%, faixa da escala 74,6% |
+| `tools/auditoria-quiosque.ps1` | **24 de 24**, e o PC ficou como estava |
+
+### O que NÃO foi verificado
+
+O mesmo da 1.0.11: o painel Advantech de verdade (boot, login automático, a
+espera de ~8 s) e a placa. E, agora, a atualização de um painel que **já tem** a
+1.0.11: o passo a passo foi escrito a partir do comportamento do `instalar`,
+provado neste PC, não repetido na Advantech.
 
 ---
 

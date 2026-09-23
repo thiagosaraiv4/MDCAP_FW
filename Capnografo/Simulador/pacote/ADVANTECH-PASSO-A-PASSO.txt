@@ -1,14 +1,14 @@
 ﻿METABOLIX M1 — SIMULADOR NA ADVANTECH, PASSO A PASSO
 Como fazer o painel abrir o simulador sozinho, em tela cheia, a cada boot
-Versão 1.0.12 — 22/09/2026
+Versão 1.0.13 — 22/09/2026
 
 O LEIA-ME desta pasta traz a versão curta (seção "MODO QUIOSQUE").
 
-Para o painel vai o MetabolixM1_simulador_v1.0.12.zip (cerca de 15 MiB).
+Para o painel vai o MetabolixM1_simulador_v1.0.13.zip (cerca de 15 MiB).
 Leve-o num pendrive.
 
-Se o painel JÁ TEM a 1.0.11 instalada, veja "ATUALIZAR DA 1.0.11", mais
-abaixo.
+Se o painel JÁ TEM uma versão anterior instalada (1.0.11 ou 1.0.12), veja
+"ATUALIZAR DE UMA VERSÃO ANTERIOR", mais abaixo.
 
 ===========================================================================
 UMA VEZ SÓ, NA INSTALAÇÃO
@@ -22,7 +22,7 @@ UMA VEZ SÓ, NA INSTALAÇÃO
 
 2. EXTRAIR PARA UMA PASTA FIXA
    Botão direito no ZIP > "Extrair tudo..." > escolha C:\
-   Fica C:\MetabolixM1_simulador_v1.0.12
+   Fica C:\MetabolixM1_simulador_v1.0.13
    Não deixe na pasta Downloads nem no pendrive: o atalho de inicialização
    vai apontar para essa pasta.
 
@@ -75,19 +75,20 @@ NO DIA A DIA
   novo, a partir da pasta nova.
 
 ===========================================================================
-ATUALIZAR DA 1.0.11
+ATUALIZAR DE UMA VERSÃO ANTERIOR
 ===========================================================================
 
-O atalho de inicialização da 1.0.11 aponta para a pasta da 1.0.11. Para
-passar a abrir a 1.0.12:
+O atalho de inicialização da versão anterior aponta para a pasta dela. Para
+passar a abrir a 1.0.13:
 
 1. Feche o simulador que está aberto: segure 3 s sobre a bateria, solte, e
    feche no X. (Com ele aberto, o iniciar_quiosque.bat da versão nova só
    avisa que já está aberto e não abre outra cópia.)
 2. Desbloqueie e extraia o ZIP novo para C:\, como nos passos 1 e 2 acima.
 3. Dois cliques no instalar_inicializacao_automatica.bat da pasta NOVA. Ele
-   troca o atalho existente pelo da 1.0.12; não precisa desinstalar antes.
-4. Reinicie para conferir. Depois disso, a pasta da 1.0.11 pode ser apagada.
+   troca o atalho existente pelo da 1.0.13; não precisa desinstalar antes.
+4. Reinicie para conferir. Depois disso, a pasta da versão anterior pode ser
+   apagada.
 
 Os exames já gravados no painel não ficam na pasta do pacote, e sim em
 %LOCALAPPDATA%\MetabolixM1\hmbl-exames. A versão nova encontra todos.

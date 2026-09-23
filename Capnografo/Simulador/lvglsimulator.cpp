@@ -2866,6 +2866,20 @@ static void runNavTest()
 {
     qDebug().noquote() << "== teste de navegacao ==";
 
+    /* Decisoes de 22/09/2026, conferidas ANTES de qualquer caso mexer no modo
+     * ou no paciente: o simulador abre em Espontaneo, e o paciente de
+     * demonstracao tem 42 anos com o predito valido. */
+    navCheck("o simulador abre em modo Espontaneo",
+             hmbl.monitor.testMode == MODE_SPONTANEOUS);
+    navCheck("o paciente de demonstracao tem 42 anos, 170 cm e 80 kg, masculino",
+             patientAgeYears() == 42 && hmbl.patient.heightCm == 170 &&
+             hmbl.patient.weightKg == 80 && hmbl.patient.gender == MALE);
+    {
+        QByteArray pr = QString("e o predito dele e valido (%1 kcal/d)")
+                            .arg(predictedREE(), 0, 'f', 0).toLatin1();
+        navCheck(pr.constData(), predictedMissingFields() == 0 && predictedREE() > 1000.0f);
+    }
+
     loadCalHomeScreen();               navExpect("inicial", "inicial");
 
     /* --- o cartao da tela inicial contra alarme tecnico ---

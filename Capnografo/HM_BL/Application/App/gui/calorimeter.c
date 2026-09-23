@@ -2047,7 +2047,15 @@ void calorimeterInit(void)
         lv_obj_add_event_cb(alterna[i], wideToggleEvent, LV_EVENT_CLICKED, NULL);
     }
 
+    /* No simulador, ESPONTANEO desde 22/09/2026 (decisao do Thiago): o exame
+     * que ele reproduz e de respiracao espontanea em ar ambiente e nao traz
+     * frequencia respiratoria, entao no modo Ventilador VT e FR sairiam zero.
+     * O aparelho continua abrindo em Ventilador. */
+#ifdef QT_SIM
+    calorimeterSetMode(MODE_SPONTANEOUS);
+#else
     calorimeterSetMode(MODE_VENTILATOR);
+#endif
     calorimeterTranslateWidgets();
 
     calTimer = lv_timer_create(calorimeterTask, CAL_TASK_MS, NULL);

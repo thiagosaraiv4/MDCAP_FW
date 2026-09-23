@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DE INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.12 — 22/09/2026
+Versão 1.0.13 — 22/09/2026
 
 ===========================================================================
 O QUE É ISTO
@@ -11,9 +11,14 @@ código que vão para o equipamento. Serve para ver e criticar o desenho e o
 fluxo das telas.
 
 NÃO é o aparelho. Não há sensores: os números vêm de um exame real gravado,
-reproduzido em loop — 106 amostras de 10 s, 17 min 40 s, e recomeça. Não são
-de nenhum paciente presente nem deste momento. Nenhum valor aqui tem
-significado clínico.
+reproduzido em loop — 56 amostras de 10 s, 9 min 20 s, e recomeça. É um exame
+de respiração espontânea em ar ambiente, de 19–20/09/2026. Não são de nenhum
+paciente presente nem deste momento. Nenhum valor aqui tem significado
+clínico.
+
+Sem exame em andamento, o simulador mostra o que o sensor leria sem paciente:
+o ar. Por isso a tela inicial diz CO2 0,03 % e fluxo 0,5 L/min. Os números
+do paciente aparecem quando um exame começa.
 
 ===========================================================================
 COMO RODAR
@@ -209,10 +214,11 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         Preencha nome, nascimento (dd/mm/aaaa), peso,
                         altura e sexo. Escolha o modo.
 
-                        O exame gravado é de respiração ESPONTÂNEA em ar
-                        ambiente: escolha "Espontâneo". Para o predito
-                        fazer sentido com ele: masculino, 30 anos, 97 kg,
-                        183 cm.
+                        O simulador já abre em modo "Espontâneo", que é o
+                        do exame gravado (respiração espontânea em ar
+                        ambiente). O paciente de demonstração já vem
+                        preenchido para o predito sair válido: masculino,
+                        42 anos, 170 cm, 80 kg.
                         Continuar.
 
                         Deixando campos em branco, o aparelho avisa o que
@@ -228,10 +234,14 @@ PERCURSO COMPLETO — vale fazer nesta ordem
                         Continuar de novo. Se você digitar peso e altura
                         ANTES de buscar o nome, o que digitou fica.
 
-2. Calibração ......... Roda sozinha. "Iniciar teste" só libera com os três
-                        sensores aprovados.
+2. Calibração ......... Roda sozinha, 1 segundo por sensor. "Iniciar teste"
+                        só libera com os três sensores aprovados. (No
+                        aparelho leva o tempo de aquecimento do analisador,
+                        40 segundos.)
 
-3. Monitoração ........ Iniciar gravação.
+3. Monitoração ........ Em cima, RQ (violeta) e gasto energético, EE
+                        (vermelho); embaixo, VO2 e VCO2.
+                        Iniciar gravação.
                         Toque num gráfico para vê-lo ampliado.
                         Ampliado, o dedo tem dois gestos:
                           para CIMA e para BAIXO troca de grandeza
@@ -287,15 +297,16 @@ LIMITAÇÕES CONHECIDAS
 ===========================================================================
 
 - Sem sensores: os valores são um exame real reproduzido em loop.
-- ESTADO ESTACIONÁRIO: com este exame ele fica em "não" do começo ao fim, e
-  os dois arcos de variabilidade ficam âmbar. Está certo pela regra do
-  aparelho: 5 minutos com variação (CV) de VO2 e VCO2 até 10%, medida a cada
-  meio segundo. Nenhum trecho de 5 minutos deste exame passa — o melhor fica
-  em 12%. É um achado sobre a regra, e não defeito da tela: está registrado
-  para a equipe clínica decidir.
-- Picos acima de 400 mL/min no gráfico de VO2/VCO2, e acima de 3.000 kcal/dia
-  no de energia, encostam na borda do gráfico. O número exato continua certo
-  na célula ao lado.
+- ESTADO ESTACIONÁRIO: pela regra do aparelho — 5 minutos com variação (CV)
+  de VO2 e VCO2 até 10% —, quase todo este exame fica em "não", com os arcos
+  de variabilidade em âmbar. Das 27 janelas de 5 minutos dentro do exame, uma
+  passa, com 9,8%. É um achado sobre a regra, e não defeito da tela: está
+  registrado para a equipe clínica decidir.
+- Este exame NÃO traz frequência respiratória. No modo Ventilador, VT e FR
+  aparecem 0. Use o modo Espontâneo, que é o padrão do simulador.
+- Faixas dos gráficos: VO2 e VCO2 de 100 a 500 mL/min, RQ de 0,6 a 1,4 e EE
+  de 1.000 a 4.000 kcal/dia. Valor fora delas encosta na borda; o número
+  exato continua certo na célula ao lado.
 - Os limiares de alarme sugeridos NÃO são valores clínicos validados.
   Aguardam definição da equipe clínica.
 - O inglês e o espanhol NÃO foram revisados por falante nativo nem por
@@ -309,6 +320,28 @@ LIMITAÇÕES CONHECIDAS
   sessão). Não sobrevive a reiniciar e não abre exame antigo.
 - Se a interface congelar, aparece um arquivo lv_assert.txt ao lado do .exe
   dizendo onde. Mande esse arquivo junto com o relato.
+
+===========================================================================
+O QUE MUDOU NA VERSÃO 1.0.13
+===========================================================================
+
+- EXAME NOVO: 56 amostras, de 19–20/09/2026, respiração espontânea em ar
+  ambiente. O arquivo de exemplo do pendrive é o mesmo exame.
+- OS GRÁFICOS TROCARAM DE LUGAR: RQ e gasto energético em cima, VO2 e VCO2
+  embaixo, na monitoração e na vista larga.
+- A CURVA DE EE ficou VERMELHA, como no desenho do William. Antes ela era do
+  mesmo azul do VCO2. O vermelho foi escolhido distinto do vermelho de
+  alarme e da curva de RQ, inclusive em daltonismo.
+- MAIS ESPAÇO PARA AS CURVAS: números das escalas menores e a linha do
+  paciente mais baixa.
+- FAIXAS NOVAS DOS EIXOS: VO2/VCO2 100–500 e EE 1.000–4.000 (eram 100–400 e
+  0–3.000, e o exame novo passava do teto).
+- TELA INICIAL SEM EXAME: mostra a leitura do ar (CO2 0,03 %, fluxo 0,5 L/min),
+  e não mais os números do paciente. O aviso "sinal implausível" deixou de
+  aparecer ali depois de um exame: ele só vale com exame em andamento.
+- CALIBRAÇÃO de 1 segundo por sensor no simulador.
+- ABRE EM MODO ESPONTÂNEO, com o paciente de demonstração "Demo Espontâneo":
+  masculino, 42 anos, 170 cm, 80 kg, e o predito aparece.
 
 ===========================================================================
 O QUE MUDOU NA VERSÃO 1.0.12

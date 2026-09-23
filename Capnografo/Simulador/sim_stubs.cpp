@@ -15,6 +15,7 @@
 #include <sensors.h>
 #include <examFlow.h>
 
+#include <QDate>
 #include <QFile>
 #include <QStringList>
 #include <QVector>
@@ -325,8 +326,18 @@ void simulateExamRecording(const char * csvPath)
 
 void simulateSensorsStart()
 {
-    /* Paciente de demonstracao, para o cabecalho e o predito nao ficarem vazios. */
-    snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Demo Ventilador");
+    /* Paciente de demonstracao, para o cabecalho e o predito nao ficarem vazios.
+     *
+     * Desde 22/09/2026 (decisao do Thiago): masculino, 42 anos, 170 cm, 80 kg,
+     * com o predito valido. Antes nao havia nascimento, e a tela dizia
+     * "predito indisponivel". O nascimento sai do ANO CORRENTE (1o de janeiro,
+     * 42 anos antes), e nao de uma data fixa: com data fixa o paciente faria 43
+     * sozinho no ano que vem, e a bateria que confere os 42 passaria hoje e
+     * quebraria depois. O nome deixou de ser "Demo Ventilador": o simulador
+     * abre em Espontaneo, e o nome contradizia a tela. */
+    snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Demo Espont\u00e2neo");
+    snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "01/01/%04d",
+             QDate::currentDate().year() - 42);
     hmbl.patient.gender   = MALE;
     hmbl.patient.weightKg = 80;
     hmbl.patient.heightCm = 170;

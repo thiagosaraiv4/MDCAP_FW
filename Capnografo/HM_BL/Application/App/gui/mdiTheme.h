@@ -77,9 +77,10 @@ extern "C" {
     X(CURVE_RQ)         \
     X(ACCENT_DEEP)      \
     X(WARN_DEEP)        \
-    X(ON_DEEP)
+    X(ON_DEEP)          \
+    X(CURVE_EE)
 
-/** Os dezenove papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
+/** Os vinte papeis. Gerado de THEME_TOKENS — nao escreva a mao. */
 typedef enum {
 #define THEME_X_ENUM(n) T_##n,
     THEME_TOKENS(THEME_X_ENUM)
@@ -278,6 +279,21 @@ const char * themeName(themeId_t t);
 #define COL_ACCENT_DEEP   themeCol(T_ACCENT_DEEP)
 #define COL_WARN_DEEP     themeCol(T_WARN_DEEP)
 #define COL_ON_DEEP       themeCol(T_ON_DEEP)
+
+/** A cor da CURVA DE EE (gasto energetico) — so dela, como a do RQ.
+ *
+ *  Ate 22/09/2026 o EE era desenhado no ACCENT_2, o MESMO azul do VCO2 no
+ *  grafico de cima: duas grandezas, uma cor. Pedido de 22/09: "mudar para nao
+ *  ficar parecido com os de cima, deixa que nem o do William" — e no desenho
+ *  dele o EE e vermelho-tijolo (#b3393b).
+ *
+ *  ⚠ E VERMELHO, e isso contraria a regra que valeu para o RQ em 21/09 (nada
+ *  de vermelho/magenta, que e a cor do alarme). Foi pedido explicito, e o que
+ *  se fez para nao virar o alarme foi medido: Delta-E >= 10 do ALARM em visao
+ *  normal nos tres temas, contraste de texto (a legenda "EE" e escrita nesta
+ *  cor) e separacao do RQ, que divide o grafico, inclusive em daltonismo. Os
+ *  numeros estao em mdiTheme.c; a bateria trava os pisos. */
+#define COL_CURVE_EE      themeCol(T_CURVE_EE)
 
 /** A StatusBar ocupa os 40px do topo; sobram 440 para as telas. */
 #define SCR_Y0        40

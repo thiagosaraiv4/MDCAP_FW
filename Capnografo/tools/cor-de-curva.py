@@ -191,7 +191,8 @@ def fundos(p):
 def avalia(v, p):
     """Numeros de uma cor candidata num tema."""
     cmin = min(contraste(v, f) for f in fundos(p))
-    sep = {vis: de(v, p['ACCENT_2'], vis) for vis in VISOES}
+    # a curva de EE tem cor propria desde 22/09/2026 (CURVE_EE); antes era ACCENT_2
+    sep = {vis: de(v, p.get('CURVE_EE', p['ACCENT_2']), vis) for vis in VISOES}
     vo2 = min(de(v, p['ACCENT'], vis) for vis in VISOES)
     ok = min(de(v, p['OK'], vis) for vis in VISOES)
     return cmin, sep, vo2, ok

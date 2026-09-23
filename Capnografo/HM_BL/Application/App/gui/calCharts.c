@@ -922,11 +922,11 @@ void calChartsInit(void)
     attachPan(t2);
 
     /* ----- grafico 1: VO2 / VCO2 ----- */
-    buildBig(&gases, t0, 100, 400, false, COL_ACCENT, COL_ACCENT_2);
+    buildBig(&gases, t0, 100, 500, false, COL_ACCENT, COL_ACCENT_2);
     calorimeterAttachBadBandsFrom(gases.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(gases.chart, viewMarksGet);
     attachPan(gases.chart);
-    makeScale(t0, 100, 400, false, NULL);
+    makeScale(t0, 100, 500, false, NULL);
     legend(t0, "VO2",    COL_ACCENT,   SCALE_W2 + 8);
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
     legend(t0, "VCO2",   COL_ACCENT_2, SCALE_W2 + 56);
@@ -947,11 +947,12 @@ void calChartsInit(void)
     /* ----- grafico 2: RQ / EE ----- */
     /* O RQ no violeta dele, como no grafico pequeno: a mesma grandeza nao
      * pode trocar de cor ao ampliar. Ver COL_CURVE_RQ. */
-    buildBig(&metab, t1, 60, 140, true, COL_CURVE_RQ, COL_ACCENT_2);
+    /* EE na cor dele, a mesma da monitoracao: ver COL_CURVE_EE. */
+    buildBig(&metab, t1, 60, 140, true, COL_CURVE_RQ, COL_CURVE_EE);
     calorimeterAttachBadBandsFrom(metab.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(metab.chart, viewMarksGet);
     attachPan(metab.chart);
-    lv_chart_set_range(metab.chart, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
+    lv_chart_set_range(metab.chart, LV_CHART_AXIS_SECONDARY_Y, 1000, 4000);
 
     /* Mesma razao da tela pequena: o lv_scale rotula em inteiros e a RQ tem uma
      * casa decimal, entao os rotulos sao texto. Sao 5 (9 tracos, major a cada
@@ -963,11 +964,11 @@ void calChartsInit(void)
      * sobrava um vao de ~28px entre a moldura e os numeros, e escala longe da
      * grade obriga o olho a atravessar espaco vazio para casar valor com
      * linha. align_to usa a geometria real, sem repetir a conta da largura. */
-    lv_obj_t * scEE = makeScale(t1, 0, 3000, true, NULL);
+    lv_obj_t * scEE = makeScale(t1, 1000, 4000, true, NULL);
     lv_obj_align_to(scEE, metab.chart, LV_ALIGN_OUT_RIGHT_MID, 2, 0);
     legend(t1, "RQ",       COL_CURVE_RQ, SCALE_W2 + 8);
     legend(t1, "/",        COL_TEXT_TER, SCALE_W2 + 36);
-    legend(t1, "EE",       COL_ACCENT_2, SCALE_W2 + 48);
+    legend(t1, "EE",       COL_CURVE_EE, SCALE_W2 + 48);
     lb_kcalDayLeg = legend(t1, TXT(STR_KCAL_DAY), COL_TEXT_TER, SCALE_W2 + 78);
 
     /* ----- grafico 3: FiO2 com a linha dos 60% -----

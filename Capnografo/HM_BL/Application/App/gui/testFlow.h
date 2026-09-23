@@ -88,6 +88,8 @@ void calibrationSetStatus(uint8_t sensorIdx, calStatus_t st);
 
 /* Duracao total da tela de calibracao. Ver a nota em testFlow.c. */
 uint32_t testFlowCalDuracaoMs(void);
+/* A do aparelho (MAG), igual em qualquer build. */
+uint32_t testFlowCalDuracaoAparelhoMs(void);
 
 #ifdef __cplusplus
 }

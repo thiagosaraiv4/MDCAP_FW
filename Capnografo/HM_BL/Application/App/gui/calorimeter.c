@@ -57,15 +57,17 @@
  * cartoes: o grafico de cima era 145px de altura e agora e 191. */
 #define CAL_Y0        40
 #define CAL_H         440
-/* 58 e nao 46, desde 21/09/2026. Nos DOIS desenhos o bloco do paciente
- * comeca em y=62 da tela, e na vista larga as pilulas de REE e RQ (36 px)
- * moram nesta mesma linha. Com 46 o rotulo ficava 19 px acima do desenho — o
- * medidor nao pegava porque olhava a coluna da direita, e ela e outra. */
-#define PAT_H         58    /**< Linha paciente/sexo/idade/altura/peso.        */
+/* 38 desde 22/09/2026. Era 58, pela medida do desenho do William (o bloco do
+ * paciente comeca em y=62 nos dois desenhos). Pedido da revisao de 22/09: a
+ * tela e lida a 1,5 m num painel de 7", e de longe o que se le e o grafico;
+ * sexo, idade, altura e peso so interessam de perto. Os 20 px foram para os
+ * dois graficos. Rotulo em 12 px, valor em 16, e as pilulas da vista larga
+ * (36 px) continuam cabendo na linha. */
+#define PAT_H         38    /**< Linha paciente/sexo/idade/altura/peso.        */
 /* 440 e nao 452: e onde a coluna da direita comeca NO DESENHO, medido com
  * tools/fidelidade-desenho.py. Com 452 a medida acusava 16 px de desvio. */
 #define CHART_W       440   /**< Coluna esquerda: os dois graficos.            */
-#define CHART_H       (CAL_H - PAT_H)                 /* 394 */
+#define CHART_H       (CAL_H - PAT_H)                 /* 402 */
 #define PANEL_W       (800 - CHART_W)                 /* 348 */
 
 /* As seis faixas da coluna direita. Somam 412; com os cinco vaos de 4px e os
@@ -127,7 +129,15 @@ _Static_assert(TREND_POINTS <= CAL_TREND_POINTS_MAX,
  * ponto sim outro nao e dobra o passo. Sessenta pontos passam a cobrir sempre
  * o exame todo, com resolucao caindo pela metade a cada dobra. */
 #define ENERGY_STEP_MS0 10000u
-#define SCALE_W       38   /**< Faixa reservada a escala numerica do eixo Y. */
+/* 32 desde 22/09/2026 (era 38). Os numeros das escalas foram de 20 para 12 px,
+ * a pedido — "minimizar bastante, para dar mais espaco para o grafico, mais no
+ * estilo do William" —, e a faixa encolheu junto: os 6 px de cada lado voltam
+ * para a curva. 28 cortava o primeiro algarismo de "500", "300" e "100" na
+ * escala da esquerda (visto na captura, ampliada). So nos graficos da
+ * monitoracao; no ampliado a escala continua em 20, porque la o grafico ja tem
+ * a tela toda. */
+#define SCALE_W       32   /**< Faixa reservada a escala numerica do eixo Y. */
+#define SCALE_FONT    (&lv_font_tt_12)
 /* A faixa de qualidade sob os graficos (BAND_H, 70px) saiu em 17/09/2026: os
  * dois arcos de variabilidade e a barra empilhada dos substratos passaram para
  * a fileira de arcos da coluna direita, que e onde o desenho do William os
@@ -233,8 +243,8 @@ static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
 static lv_obj_t * bt_marker;
 
-static lv_obj_t * chartTop;
-static lv_obj_t * chartBottom;
+static lv_obj_t * chartGas;
+static lv_obj_t * chartMetab;
 static lv_chart_series_t * srVO2;
 static lv_chart_series_t * srVCO2;
 static lv_chart_series_t * srRQ;
@@ -490,13 +500,14 @@ static void buildVarArc(varArc_t * v, lv_obj_t * row, const char * name,
 static void patPair(lv_obj_t * parent, int i, lv_coord_t x, lv_coord_t w)
 {
     lb_patTag[i] = lv_label_create(parent);
-    lv_obj_set_style_text_font(lb_patTag[i], &lv_font_tt_16, 0);
+    /* 12 e 16 px desde 22/09/2026 (eram 16 e 20): ver PAT_H. */
+    lv_obj_set_style_text_font(lb_patTag[i], &lv_font_tt_12, 0);
     lv_obj_set_style_text_color(lb_patTag[i], COL_TEXT_TER, 0);
-    lv_obj_set_pos(lb_patTag[i], x, 19);
+    lv_obj_set_pos(lb_patTag[i], x, 3);
 
     lb_patVal[i] = lv_label_create(parent);
     lv_label_set_text(lb_patVal[i], "--");
-    lv_obj_set_style_text_font(lb_patVal[i], &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(lb_patVal[i], &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_patVal[i], COL_TEXT, 0);
     /* Largura fixa com reticencias: nome de paciente nao tem tamanho maximo, e
      * sem isto ele atravessa os outros quatro campos. Mesma licao da barra de
@@ -506,9 +517,9 @@ static void patPair(lv_obj_t * parent, int i, lv_coord_t x, lv_coord_t w)
      * LV_LABEL_LONG_DOT QUEBRA a linha em vez de cortar, e o nome
      * "Demo Ventilador" virou "Demo" com o resto escondido embaixo da linha —
      * sem reticencia nenhuma para avisar. Fixando a altura, o corte aparece. */
-    lv_obj_set_height(lb_patVal[i], 22);
+    lv_obj_set_height(lb_patVal[i], 18);
     lv_label_set_long_mode(lb_patVal[i], LV_LABEL_LONG_DOT);
-    lv_obj_set_pos(lb_patVal[i], x, 33);
+    lv_obj_set_pos(lb_patVal[i], x, 18);
 }
 
 /**
@@ -1470,7 +1481,7 @@ static lv_obj_t * buildChart(lv_obj_t * parent, int32_t yMin, int32_t yMax, lv_o
     lv_scale_set_total_tick_count(sc, 5);
     lv_scale_set_major_tick_every(sc, 2);
     lv_scale_set_label_show(sc, true);
-    lv_obj_set_style_text_font(sc, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(sc, SCALE_FONT, 0);
     lv_obj_set_style_text_color(sc, COL_TEXT_TER, 0);
     lv_obj_set_style_line_color(sc, COL_BORDER, LV_PART_MAIN);
     lv_obj_set_style_line_color(sc, COL_BORDER, LV_PART_ITEMS);
@@ -1511,7 +1522,7 @@ static lv_obj_t * buildPill(lv_obj_t * parent, lv_coord_t x, lv_coord_t w,
     lv_obj_t * p = lv_obj_create(parent);
     lv_obj_remove_flag(p, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(p, w, 36);
-    lv_obj_set_pos(p, x, 17);
+    lv_obj_set_pos(p, x, (PAT_H - 36) / 2);
     lv_obj_set_style_bg_color(p, bg, 0);
     lv_obj_set_style_border_width(p, 0, 0);
     lv_obj_set_style_radius(p, 6, 0);
@@ -1563,10 +1574,10 @@ void calorimeterSetWide(bool wide)
 
     lv_obj_set_width(wd_patRow, larguraCol);
     lv_obj_set_width(wd_chartCol, larguraCol);
-    /* De painel, o grafico de cima nao tem escala a direita e ganha a largura
+    /* De painel, o grafico de gases nao tem escala a direita e ganha a largura
      * dela; na larga os dois tem, e ficam com o MESMO desenho. */
-    lv_obj_set_width(chartTop, wide ? desenho : (CHART_W - 8 - (SCALE_W - 4)));
-    lv_obj_set_width(chartBottom, desenho);
+    lv_obj_set_width(chartGas, wide ? desenho : (CHART_W - 8 - (SCALE_W - 4)));
+    lv_obj_set_width(chartMetab, desenho);
 
     if(wide) {
         lv_obj_add_flag(wd_panelCol, LV_OBJ_FLAG_HIDDEN);
@@ -1575,7 +1586,7 @@ void calorimeterSetWide(bool wide)
         lv_obj_remove_flag(pillRQ, LV_OBJ_FLAG_HIDDEN);
         /* Estado e cronometro vao para o canto de cima do grafico: a coluna
          * que os mostrava sumiu, e eles sao o que diz se os numeros valem. */
-        lv_obj_set_parent(wd_strip, chartTop);
+        lv_obj_set_parent(wd_strip, chartMetab);   /* o de cima desde 22/09 */
         lv_obj_set_size(wd_strip, 320, PROW0_H);
         lv_obj_align(wd_strip, LV_ALIGN_TOP_RIGHT, 0, -6);
         /* Encostado no cronometro: com a faixa de 320 e o estado alinhado a
@@ -1682,14 +1693,18 @@ void calorimeterInit(void)
      * altura era grade vazia e as duas curvas andavam coladas la em cima, onde
      * a variacao entre elas fica ilegivel.
      *
-     * O preco e que valor fora de 100..400 encosta na borda. E aceitavel:
+     * 100..500 desde 22/09/2026 (era 100..400): no exame que passou a rodar no
+     * simulador o VO2 vai de 310 a 463, e 20 das 56 amostras passavam de 400 —
+     * a curva ficava cortada no teto um terco do tempo.
+     *
+     * O preco e que valor fora de 100..500 encosta na borda. E aceitavel:
      * plausibilidade ja e vigiada a parte (PLAUS_VO2_*) e o numero exato esta
      * na celula ao lado — este grafico existe para mostrar tendencia. */
     lv_obj_t * scVO2 = NULL;
-    chartTop = buildChart(chartCol, 100, 400, &scVO2);
+    chartGas = buildChart(chartCol, 100, 500, &scVO2);
     LV_UNUSED(scVO2);
-    srVO2  = lv_chart_add_series(chartTop, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
-    srVCO2 = lv_chart_add_series(chartTop, COL_ACCENT_2, LV_CHART_AXIS_PRIMARY_Y);
+    srVO2  = lv_chart_add_series(chartGas, COL_ACCENT,   LV_CHART_AXIS_PRIMARY_Y);
+    srVCO2 = lv_chart_add_series(chartGas, COL_ACCENT_2, LV_CHART_AXIS_PRIMARY_Y);
     /* Titulo diz a grandeza, a unidade e a janela. Sem isso a curva mostra
      * forma mas nao diz de que nem de quando — e "ultimos 10 min" muda a
      * leitura tanto quanto o proprio desenho. */
@@ -1699,31 +1714,32 @@ void calorimeterInit(void)
     /* So o grafico de baixo tem escala a direita (REE); o de cima nao precisa
      * reservar esse espaco e recebe a largura de volta. Os dois comecam no
      * mesmo x; o de baixo termina 44px antes, que e onde a escala do REE mora. */
-    lv_obj_set_width(chartTop, CHART_W - 8 - (SCALE_W - 4));
+    lv_obj_set_width(chartGas, CHART_W - 8 - (SCALE_W - 4));
 
-    chartLegend(chartTop, "VO2",      COL_ACCENT,   4);
-    chartLegend(chartTop, "/",        COL_TEXT_TER, 40);
-    chartLegend(chartTop, "VCO2",     COL_ACCENT_2, 52);
-    chartLegend(chartTop, "mL/min",   COL_TEXT_TER, 104);
+    chartLegend(chartGas, "VO2",      COL_ACCENT,   4);
+    chartLegend(chartGas, "/",        COL_TEXT_TER, 40);
+    chartLegend(chartGas, "VCO2",     COL_ACCENT_2, 52);
+    chartLegend(chartGas, "mL/min",   COL_TEXT_TER, 104);
     /* A janela aparece so no grafico de cima: os dois compartilham a mesma, e
      * repetir embaixo colidia com a escala da direita. */
     /* Sem texto aqui: refreshTrendLegend() escreve a janela real, que depende
      * do passo. Escrever "10 min" nesta linha foi o defeito que o comentario do
      * TREND_STEP ja registrava — rotulo fixo sobre cadencia variavel. */
-    lb_trendWindow = chartLegend(chartTop, "", COL_TEXT_TER, 208);
+    /* (A janela mora no grafico de CIMA, que desde 22/09/2026 e o de
+     * RQ/EE: e criada la, logo depois da legenda dele.) */
 
     /* A escala da DIREITA do grafico de cima, so na vista larga. O desenho 01
      * poe VO2 a esquerda e VCO2 a direita, ambas 0-800 — o mesmo eixo nos
      * dois lados. Aqui as duas curvas ja dividem o eixo da esquerda, entao a
      * da direita repete a mesma faixa: serve para os dois graficos terem a
      * MESMA largura de desenho e o tempo cair no mesmo x em cima e embaixo. */
-    scVO2R = lv_scale_create(lv_obj_get_parent(chartTop));
+    scVO2R = lv_scale_create(lv_obj_get_parent(chartGas));
     lv_scale_set_mode(scVO2R, LV_SCALE_MODE_VERTICAL_RIGHT);
-    lv_scale_set_range(scVO2R, 100, 400);
+    lv_scale_set_range(scVO2R, 100, 500);
     lv_scale_set_total_tick_count(scVO2R, 5);
     lv_scale_set_major_tick_every(scVO2R, 2);
     lv_scale_set_label_show(scVO2R, true);
-    lv_obj_set_style_text_font(scVO2R, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(scVO2R, SCALE_FONT, 0);
     lv_obj_set_style_text_color(scVO2R, COL_TEXT_TER, 0);
     lv_obj_set_style_line_color(scVO2R, COL_BORDER, LV_PART_MAIN);
     lv_obj_set_style_line_color(scVO2R, COL_BORDER, LV_PART_ITEMS);
@@ -1746,17 +1762,22 @@ void calorimeterInit(void)
      * interessa ler.
      *
      * REE de UTI fica entre ~1000 e ~2500 kcal/d. O teto de 4000 deixava a
-     * curva rastejando no terco de baixo. */
+     * curva rastejando no terco de baixo — com o chao em zero. Desde 22/09/2026
+     * a faixa e 1000..4000: o exame do simulador vai de 2189 a 3218, e 9 das 56
+     * amostras passavam do teto de 3000. Com o chao em 1000, os 4000 nao
+     * achatam a curva, e o chao e o mesmo do desenho do William. */
     lv_obj_t * scRQ = NULL;
-    chartBottom = buildChart(chartCol, 60, 140, &scRQ);
-    lv_chart_set_range(chartBottom, LV_CHART_AXIS_SECONDARY_Y, 0, 3000);
+    chartMetab = buildChart(chartCol, 60, 140, &scRQ);
+    lv_chart_set_range(chartMetab, LV_CHART_AXIS_SECONDARY_Y, 1000, 4000);
     /* RQ no seu proprio violeta, e nao mais no ACCENT: ver COL_CURVE_RQ. */
-    srRQ  = lv_chart_add_series(chartBottom, COL_CURVE_RQ, LV_CHART_AXIS_PRIMARY_Y);
-    srREE = lv_chart_add_series(chartBottom, COL_ACCENT_2, LV_CHART_AXIS_SECONDARY_Y);
-    chartLegend(chartBottom, "RQ",       COL_CURVE_RQ, 4);
-    chartLegend(chartBottom, "/",        COL_TEXT_TER, 32);
-    chartLegend(chartBottom, "EE",       COL_ACCENT_2, 44);
-    lb_kcalDayLeg = chartLegend(chartBottom, TXT(STR_KCAL_DAY), COL_TEXT_TER, 74);
+    srRQ  = lv_chart_add_series(chartMetab, COL_CURVE_RQ, LV_CHART_AXIS_PRIMARY_Y);
+    /* EE na sua propria cor, e nao no azul do VCO2: ver COL_CURVE_EE. */
+    srREE = lv_chart_add_series(chartMetab, COL_CURVE_EE, LV_CHART_AXIS_SECONDARY_Y);
+    chartLegend(chartMetab, "RQ",       COL_CURVE_RQ, 4);
+    chartLegend(chartMetab, "/",        COL_TEXT_TER, 32);
+    chartLegend(chartMetab, "EE",       COL_CURVE_EE, 44);
+    lb_kcalDayLeg = chartLegend(chartMetab, TXT(STR_KCAL_DAY), COL_TEXT_TER, 74);
+    lb_trendWindow = chartLegend(chartMetab, "", COL_TEXT_TER, 208);
 
     /* O lv_scale rotula em inteiros e a RQ e lida com uma casa decimal, entao
      * a serie anda em centesimos e os rotulos sao texto fixo.
@@ -1769,13 +1790,13 @@ void calorimeterInit(void)
     static const char * rqTicks[] = {"0,6", "1,0", "1,4", NULL};
     lv_scale_set_text_src(scRQ, rqTicks);
 
-    lv_obj_t * scREE = lv_scale_create(lv_obj_get_parent(chartBottom));
+    lv_obj_t * scREE = lv_scale_create(lv_obj_get_parent(chartMetab));
     lv_scale_set_mode(scREE, LV_SCALE_MODE_VERTICAL_RIGHT);
-    lv_scale_set_range(scREE, 0, 3000);
+    lv_scale_set_range(scREE, 1000, 4000);
     lv_scale_set_total_tick_count(scREE, 5);
     lv_scale_set_major_tick_every(scREE, 2);
     lv_scale_set_label_show(scREE, true);
-    lv_obj_set_style_text_font(scREE, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_font(scREE, SCALE_FONT, 0);
     lv_obj_set_style_text_color(scREE, COL_TEXT_TER, 0);
     lv_obj_set_style_line_color(scREE, COL_BORDER, LV_PART_MAIN);
     lv_obj_set_style_line_color(scREE, COL_BORDER, LV_PART_ITEMS);
@@ -1784,14 +1805,20 @@ void calorimeterInit(void)
     lv_obj_set_size(scREE, SCALE_W + 6, LV_PCT(100));
     lv_obj_align(scREE, LV_ALIGN_RIGHT_MID, 0, 0);
 
+    /* RQ/EE EM CIMA, VO2/VCO2 EMBAIXO, desde 22/09/2026 (pedido: "inverte os
+     * graficos de posicao"). Os dois graficos continuam sendo o que eram —
+     * series, escalas, o toque que abre o ampliado —; so a ordem na coluna
+     * mudou. O de gases segue sem escala a direita na vista de painel. */
+    lv_obj_move_to_index(lv_obj_get_parent(chartMetab), 0);
+
     buildInfoPanel();
     buildNotePanel();
 
-    lv_obj_add_flag(chartTop, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(chartTop, chartTapEvent, LV_EVENT_CLICKED,
+    lv_obj_add_flag(chartGas, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(chartGas, chartTapEvent, LV_EVENT_CLICKED,
                         (void *)(uintptr_t)CAL_CHART_GASES);
-    lv_obj_add_flag(chartBottom, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_event_cb(chartBottom, chartTapEvent, LV_EVENT_CLICKED,
+    lv_obj_add_flag(chartMetab, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(chartMetab, chartTapEvent, LV_EVENT_CLICKED,
                         (void *)(uintptr_t)CAL_CHART_METAB);
 
     /* ----- coluna dos numeros, a direita -----
@@ -2296,10 +2323,10 @@ static void updateSubstrates(float rq)
  *  acumula desde o inicio do exame e tem passo proprio, que ja se adapta. */
 static void calorimeterResetTrends(void)
 {
-    lv_chart_set_all_value(chartTop,    srVO2,  LV_CHART_POINT_NONE);
-    lv_chart_set_all_value(chartTop,    srVCO2, LV_CHART_POINT_NONE);
-    lv_chart_set_all_value(chartBottom, srRQ,   LV_CHART_POINT_NONE);
-    lv_chart_set_all_value(chartBottom, srREE,  LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartGas,    srVO2,  LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartGas,    srVCO2, LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartMetab, srRQ,   LV_CHART_POINT_NONE);
+    lv_chart_set_all_value(chartMetab, srREE,  LV_CHART_POINT_NONE);
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
     memset(trendMark, 0, sizeof(trendMark));
     memset(trendBad, 0, sizeof(trendBad));
@@ -2320,15 +2347,38 @@ static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
 
-    varHistVO2[varIdx]  = hmbl.sensorData.VO2;
-    varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
-    varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
-    if(varCount < VAR_WINDOW) varCount++;
+    /* SEM EXAME, NADA ENTRA NO HISTORICO (22/09/2026). Esta tarefa nao para
+     * depois da primeira visita a monitoracao, e o historico (tendencia e
+     * janela de variabilidade) nao e zerado entre exames. Sem exame o sensor le
+     * o ar: os pontos de VO2 zero entravam no grafico do exame seguinte como
+     * uma queda ate o chao, e na janela de 5 min do estado estacionario como
+     * zeros. Apareceu quando o simulador passou a mandar o ar sem exame. */
+    const bool semExame = (examFlowState() == EXAM_IDLE);
+
+    if(!semExame) {
+        varHistVO2[varIdx]  = hmbl.sensorData.VO2;
+        varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
+        varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
+        if(varCount < VAR_WINDOW) varCount++;
+    }
 
     /* Valores implausiveis derrubam a confianca ANTES de qualquer calculo:
      * variabilidade de um sinal invalido nao significa nada. */
     bool prevOk = signalOk;
-    signalOk = valuesPlausible();
+    /* SO COM EXAME AO VIVO (22/09/2026). Sem exame nao ha paciente, e o sensor
+     * le o ar: VO2 zero ali e o esperado, e nao circuito desconectado. Julgar
+     * essa leitura acendia "sinal implausivel", alarme tecnico MEDIO, na tela
+     * inicial depois do primeiro exame -- esta tarefa nao para mais depois da
+     * primeira visita a monitoracao. Apareceu quando o simulador passou a
+     * mandar o ar sem exame; no aparelho, o MAG faria o mesmo com o paciente
+     * desconectado. Com exame pronto ou gravando, a regra e a de sempre: a
+     * bateria confere que o ar, ali, continua acendendo o alarme. A leitura
+     * NAO-FINITA segue barrada em sensors.c em qualquer estado. */
+    {
+        const examState_t st = examFlowState();
+        const bool aoVivo = (st == EXAM_READY || st == EXAM_RECORDING);
+        signalOk = !aoVivo || valuesPlausible();
+    }
     if(signalOk != prevOk) calorimeterTranslateWidgets();
 
     lastCvVO2  = coefVariation(varHistVO2,  varCount);
@@ -2456,14 +2506,14 @@ static void calorimeterTask(lv_timer_t * timer)
         refreshTrendLegend();
     }
 
-    trendSinceMs += CAL_TASK_MS;
+    if(!semExame) trendSinceMs += CAL_TASK_MS;   /* ver o comeco da tarefa */
     if(trendSinceMs >= trendStepMs) {
         trendSinceMs -= trendStepMs;
 
-        lv_chart_set_next_value(chartTop, srVO2,  (int32_t)hmbl.sensorData.VO2);
-        lv_chart_set_next_value(chartTop, srVCO2, (int32_t)hmbl.sensorData.VCO2);
-        lv_chart_set_next_value(chartBottom, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f));
-        lv_chart_set_next_value(chartBottom, srREE, (int32_t)(hmbl.sensorData.REE));
+        lv_chart_set_next_value(chartGas, srVO2,  (int32_t)hmbl.sensorData.VO2);
+        lv_chart_set_next_value(chartGas, srVCO2, (int32_t)hmbl.sensorData.VCO2);
+        lv_chart_set_next_value(chartMetab, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f));
+        lv_chart_set_next_value(chartMetab, srREE, (int32_t)(hmbl.sensorData.REE));
 
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
         trendFiO2[TREND_POINTS - 1] = (int32_t)(hmbl.sensorData.FiO2 + 0.5f);
@@ -2653,10 +2703,10 @@ uint32_t calorimeterEnergyCount(void) { return energyCount; }
 uint32_t calorimeterTrendStart(calTrendId_t id)
 {
     switch(id) {
-    case CAL_TREND_VO2:  return lv_chart_get_x_start_point(chartTop,    srVO2);
-    case CAL_TREND_VCO2: return lv_chart_get_x_start_point(chartTop,    srVCO2);
-    case CAL_TREND_RQ:   return lv_chart_get_x_start_point(chartBottom, srRQ);
-    case CAL_TREND_REE:  return lv_chart_get_x_start_point(chartBottom, srREE);
+    case CAL_TREND_VO2:  return lv_chart_get_x_start_point(chartGas,    srVO2);
+    case CAL_TREND_VCO2: return lv_chart_get_x_start_point(chartGas,    srVCO2);
+    case CAL_TREND_RQ:   return lv_chart_get_x_start_point(chartMetab, srRQ);
+    case CAL_TREND_REE:  return lv_chart_get_x_start_point(chartMetab, srREE);
     default:             return 0;   /* series proprias sao lineares */
     }
 }
@@ -2818,10 +2868,10 @@ const int32_t * calorimeterTrendData(calTrendId_t id)
     switch(id) {
     case CAL_TREND_FIO2:   return trendFiO2;
     case CAL_TREND_ENERGY: return trendEnergy;
-    case CAL_TREND_VO2:  return lv_chart_get_y_array(chartTop,    srVO2);
-    case CAL_TREND_VCO2: return lv_chart_get_y_array(chartTop,    srVCO2);
-    case CAL_TREND_RQ:   return lv_chart_get_y_array(chartBottom, srRQ);
-    case CAL_TREND_REE:  return lv_chart_get_y_array(chartBottom, srREE);
+    case CAL_TREND_VO2:  return lv_chart_get_y_array(chartGas,    srVO2);
+    case CAL_TREND_VCO2: return lv_chart_get_y_array(chartGas,    srVCO2);
+    case CAL_TREND_RQ:   return lv_chart_get_y_array(chartMetab, srRQ);
+    case CAL_TREND_REE:  return lv_chart_get_y_array(chartMetab, srREE);
     default:             return NULL;
     }
 }
@@ -2845,8 +2895,11 @@ lv_obj_t * calorimeterDailyEnergy(void)   { return lb_dEnergy; }
 lv_obj_t * calorimeterDailyQuality(void)  { return lb_dQual; }
 lv_obj_t * calorimeterPillREE(void)       { return pillREE; }
 lv_obj_t * calorimeterREECard(void)       { return cell[CELL_REE].box; }
-lv_obj_t * calorimeterTopChart(void)      { return chartTop; }
-lv_obj_t * calorimeterBottomChart(void)   { return chartBottom; }
+/* Pela POSICAO na tela: desde 22/09/2026 o de cima e o de RQ/EE. */
+lv_obj_t * calorimeterTopChart(void)      { return chartMetab; }
+lv_obj_t * calorimeterBottomChart(void)   { return chartGas; }
+lv_obj_t * calorimeterGasChart(void)      { return chartGas; }
+lv_obj_t * calorimeterMetabChart(void)    { return chartMetab; }
 lv_obj_t * calorimeterPanelColumn(void)   { return wd_panelCol; }
 lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 

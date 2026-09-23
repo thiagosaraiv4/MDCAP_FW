@@ -113,10 +113,16 @@ static void stateTask(lv_timer_t * t);
  * adotado, as tres viram uma so num cabecalho comum; deixar assim seria
  * garantir que um arredondamento seja corrigido em dois lugares de tres.
  */
-static void fmt1(char * buf, size_t n, float v)
+static void fmtDec(char * buf, size_t n, float v, uint8_t dec)
 {
     bool neg = (v < 0.0f);
     if(neg) v = -v;
+    if(dec >= 2) {
+        uint32_t s = (uint32_t)(v * 100.0f + 0.5f);
+        lv_snprintf(buf, n, "%s%u,%02u", neg ? "-" : "",
+                    (unsigned)(s / 100u), (unsigned)(s % 100u));
+        return;
+    }
     uint32_t s = (uint32_t)(v * 10.0f + 0.5f);
     lv_snprintf(buf, n, "%s%u,%u", neg ? "-" : "",
                 (unsigned)(s / 10u), (unsigned)(s % 10u));
@@ -438,7 +444,7 @@ static void setMetric(uint32_t i, bool valid, float v, uint8_t dec)
     }
     char buf[16];
     if(dec == 0) lv_snprintf(buf, sizeof(buf), "%d", (int)(v + 0.5f));
-    else         fmt1(buf, sizeof(buf), v);
+    else         fmtDec(buf, sizeof(buf), v, dec);
     lv_label_set_text(lb_metricVal[i], buf);
     lv_obj_set_style_text_color(lb_metricVal[i], COL_TEXT, 0);
 }
@@ -540,7 +546,10 @@ static void refreshState(void)
      * corrente seria mostrar um valor velho como se fosse de agora. */
     bool up = sensorsLinkUp();
     setMetric(0, up, hmbl.sensorData.FiO2,  1);
-    setMetric(1, up, hmbl.sensorData.FeCO2, 1);
+    /* CO2 com DUAS casas desde 22/09/2026: sem paciente o sensor le o CO2 do
+     * ar, na casa dos centesimos (0,03 %), e com uma casa isso viraria "0,0",
+     * que e outra leitura. Com paciente continua legivel (3,41). */
+    setMetric(1, up, hmbl.sensorData.FeCO2, 2);
     setMetric(2, up, hmbl.sensorData.VE,    1);
     setMetric(3, hmbl.batt.valido, (float)hmbl.batt.soc, 0);
 
@@ -579,6 +588,7 @@ static void stateTask(lv_timer_t * t)
 
 lv_obj_t * calHomeStateLabel(void) { return lb_state; }
 lv_obj_t * calHomeStateIcon(void)  { return ic_state; }
+lv_obj_t * calHomeMetricLabel(uint32_t i) { return (i < METRIC_N) ? lb_metricVal[i] : NULL; }
 
 void loadCalHomeScreen(void)
 {

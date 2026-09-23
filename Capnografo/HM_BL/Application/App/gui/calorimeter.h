@@ -64,6 +64,9 @@ lv_obj_t * calorimeterPillREE(void);
 lv_obj_t * calorimeterREECard(void);
 lv_obj_t * calorimeterTopChart(void);
 lv_obj_t * calorimeterBottomChart(void);
+/** Os mesmos dois, pela grandeza: a posicao mudou em 22/09/2026. */
+lv_obj_t * calorimeterGasChart(void);
+lv_obj_t * calorimeterMetabChart(void);
 lv_obj_t * calorimeterPanelColumn(void);
 lv_obj_t * calorimeterInfoPanel(void);
 lv_obj_t * calorimeterNotePanel(void);

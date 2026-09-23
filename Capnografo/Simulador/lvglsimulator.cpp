@@ -266,6 +266,7 @@ static void loadCalChartsEnergyDemo(void)
 extern void simSensorsSetMute(bool on);
 extern void simSensorsUseLoop(void);
 extern uint32_t simLoopRowCount(void);
+extern void simLoopPacienteSempre(bool on);
 
 /**
  * Cala o enlace e envelhece a camada de sensores de uma vez.
@@ -1127,8 +1128,12 @@ static void runMagTests(void)
      * lado com o 0xCB nunca saindo -- a recusa de magIniciaExame() e
      * descartada de proposito. Compara DURACAO com DURACAO; nao repete a
      * divisao, senao conferiria a conta contra ela mesma. */
-    navCheck("a tela de calibracao nao termina antes do MAG",
-             testFlowCalDuracaoMs() >= MAG_AUTOCAL_MS);
+    navCheck("a tela de calibracao DO APARELHO nao termina antes do MAG",
+             testFlowCalDuracaoAparelhoMs() >= MAG_AUTOCAL_MS);
+    /* No simulador, 1 s por sensor (22/09/2026): la nao ha MAG aquecendo. O
+     * caso de cima continua cobrando o aparelho, que nao mudou. */
+    navCheck("no simulador a calibracao leva 1 s por sensor (3 s)",
+             testFlowCalDuracaoMs() == 3000u);
 
     navCheck("durante a autocal o estado e CALIBRANDO",
              magEstado() == MAG_CALIBRANDO);
@@ -1988,6 +1993,7 @@ static void runThemeTests()
         { THEME_ARDOSIA,   T_ACCENT_DEEP, "ardosia/ACCENT_DEEP", 0x108070 },
         { THEME_ARDOSIA,   T_WARN_DEEP,  "ardosia/WARN_DEEP",   0x906c10 },
         { THEME_ARDOSIA,   T_ON_DEEP,    "ardosia/ON_DEEP",     0xf8fcf8 },
+        { THEME_ARDOSIA,   T_CURVE_EE,   "ardosia/CURVE_EE",    0xd85c58 },
         { THEME_ARDOSIA,   T_CURVE_RQ,   "ardosia/CURVE_RQ",     0xd8b4f8 },
 
         { THEME_CLARO,     T_BG_APP,     "claro/BG_APP",         0xd8dce0 },
@@ -2008,6 +2014,7 @@ static void runThemeTests()
         { THEME_CLARO,     T_ACCENT_DEEP, "claro/ACCENT_DEEP",   0x107868 },
         { THEME_CLARO,     T_WARN_DEEP,  "claro/WARN_DEEP",     0x985810 },
         { THEME_CLARO,     T_ON_DEEP,    "claro/ON_DEEP",       0xf8fcf8 },
+        { THEME_CLARO,     T_CURVE_EE,   "claro/CURVE_EE",      0xa83038 },
         { THEME_CLARO,     T_CURVE_RQ,   "claro/CURVE_RQ",       0x7810f8 },
 
         { THEME_CONTRASTE, T_BG_APP,     "contraste/BG_APP",     0x000000 },
@@ -2028,6 +2035,7 @@ static void runThemeTests()
         { THEME_CONTRASTE, T_ACCENT_DEEP, "contraste/ACCENT_DEEP", 0x20c0a8 },
         { THEME_CONTRASTE, T_WARN_DEEP,  "contraste/WARN_DEEP", 0xd09810 },
         { THEME_CONTRASTE, T_ON_DEEP,    "contraste/ON_DEEP",   0x000000 },
+        { THEME_CONTRASTE, T_CURVE_EE,   "contraste/CURVE_EE",  0xf07878 },
         { THEME_CONTRASTE, T_CURVE_RQ,   "contraste/CURVE_RQ",   0xe8d8f8 },
     };
 
@@ -2162,10 +2170,11 @@ static void runThemeTests()
                 if(c < piorGraf) piorGraf = c;
             }
 
-            const double eeN = deltaEVisao(rq, themeCol(T_ACCENT_2), VIS_NORMAL);
+            /* O EE tem cor propria desde 22/09/2026 (CURVE_EE); era o ACCENT_2. */
+            const double eeN = deltaEVisao(rq, themeCol(T_CURVE_EE), VIS_NORMAL);
             if(eeN < piorEEn) piorEEn = eeN;
             for(int v = VIS_PROTAN; v < VIS_N; v++) {
-                const double e = deltaEVisao(rq, themeCol(T_ACCENT_2), v);
+                const double e = deltaEVisao(rq, themeCol(T_CURVE_EE), v);
                 if(e < piorEEdalt) piorEEdalt = e;
             }
 
@@ -2201,6 +2210,60 @@ static void runThemeTests()
         QByteArray d = QString("curva de RQ: a simulacao enxerga o par alarme x OK em deuteranopia (%1 < 15)")
                            .arg(livro, 0, 'f', 1).toLatin1();
         navCheck(d.constData(), livro < 15.0);
+    }
+
+    /* A CURVA DE EE, para TODO tema (22/09/2026). Pedido: "mudar para nao ficar
+     * parecido com os de cima, deixa que nem o do William" (vermelho-tijolo).
+     * Como e vermelho, os pisos cobram o que impede de virar o alarme:
+     *
+     * - vermelho (matiz >= 350 ou <= 12), como no desenho;
+     * - contraste >= 4,5 sobre fundo, superficie e painel (a legenda e texto);
+     * - separa do RQ, que divide o grafico: >= 20 normal, >= 15 simulado;
+     * - nao e o ALARM: >= 10 em visao normal;
+     * - nao parece com VO2 e VCO2, o defeito de origem (o EE era o MESMO azul
+     *   do VCO2): >= 12 em qualquer visao. */
+    {
+        bool vermelho = true;
+        double piorTxt = 99.0, piorRQn = 99.0, piorRQd = 99.0, piorAl = 99.0, piorViz = 99.0;
+        for(int t = 0; t < THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            const lv_color_t ee = themeCol(T_CURVE_EE);
+            const double h = matizPainel(ee);
+            if(!(h >= 350.0 || h <= 12.0)) vermelho = false;
+            const themeColorId_t fundos[] = { T_BG_APP, T_BG_SURFACE, T_BG_PANEL };
+            for(unsigned f = 0; f < 3; f++) {
+                const double c = contrastePainel(ee, themeCol(fundos[f]));
+                if(c < piorTxt) piorTxt = c;
+            }
+            const double rn = deltaEVisao(ee, themeCol(T_CURVE_RQ), VIS_NORMAL);
+            if(rn < piorRQn) piorRQn = rn;
+            for(int v = VIS_PROTAN; v < VIS_N; v++) {
+                const double e = deltaEVisao(ee, themeCol(T_CURVE_RQ), v);
+                if(e < piorRQd) piorRQd = e;
+            }
+            const double al = deltaEVisao(ee, themeCol(T_ALARM), VIS_NORMAL);
+            if(al < piorAl) piorAl = al;
+            const themeColorId_t viz[] = { T_ACCENT, T_ACCENT_2 };
+            for(unsigned o = 0; o < 2; o++)
+                for(int v = 0; v < VIS_N; v++) {
+                    const double e = deltaEVisao(ee, themeCol(viz[o]), v);
+                    if(e < piorViz) piorViz = e;
+                }
+        }
+        themeSet(THEME_ARDOSIA);
+        navCheck("curva de EE: vermelho em todo tema, como no desenho do William", vermelho);
+        QByteArray a = QString("curva de EE: >= 4,5:1 sobre fundo, superficie e painel (pior %1)")
+                           .arg(piorTxt, 0, 'f', 2).toLatin1();
+        navCheck(a.constData(), piorTxt >= 4.5);
+        QByteArray b = QString("curva de EE: separa do RQ do mesmo grafico, normal >= 20 (%1) e com daltonismo >= 15 (%2)")
+                           .arg(piorRQn, 0, 'f', 1).arg(piorRQd, 0, 'f', 1).toLatin1();
+        navCheck(b.constData(), piorRQn >= 20.0 && piorRQd >= 15.0);
+        QByteArray c = QString("curva de EE: nao e o vermelho de alarme, >= 10 em visao normal (pior %1)")
+                           .arg(piorAl, 0, 'f', 1).toLatin1();
+        navCheck(c.constData(), piorAl >= 10.0);
+        QByteArray d = QString("curva de EE: nao parece com VO2 nem VCO2, >= 12 em qualquer visao (pior %1)")
+                           .arg(piorViz, 0, 'f', 1).toLatin1();
+        navCheck(d.constData(), piorViz >= 12.0);
     }
 
     /* A GRADE DO RGB565, para TODO tema — inclusive os que ainda nao existem.
@@ -3077,43 +3140,129 @@ static void runNavTest()
     {
         auto perto = [](float a, float b, float tol) { return fabsf(a - b) <= tol; };
         simSensorsSetMute(false);
+        /* O arquivo, sem montar um exame: o paciente fica ligado a forca aqui,
+         * e a regra de verdade (sem exame, o ar) tem o caso dela logo abaixo. */
+        simLoopPacienteSempre(true);
         simSensorsUseLoop();
 
-        navCheck("loop: o arquivo tem as 106 linhas do exame", simLoopRowCount() == 106);
+        /* Exame de 19-20/09/2026, desde 22/09 (era o de 106 linhas). */
+        navCheck("loop: o arquivo tem as 56 linhas do exame", simLoopRowCount() == 56);
 
         sensorsTick(500);                                   /* quadro 1 = linha 1 */
         const auto & d = hmbl.sensorData;
-        navCheck("loop: linha 1 chega inteira (VO2 360, VCO2 350, FR 11, VE 8,32)",
-                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f) &&
-                 d.FR == 11 && perto(d.VE, 8.32f, 0.005f));
-        navCheck("loop: e as fracoes de gas (FiO2 20,93, FeO2 16,63, FeCO2 4,25)",
-                 perto(d.FiO2, 20.93f, 0.005f) && perto(d.FeO2, 16.63f, 0.005f) &&
-                 perto(d.FeCO2, 4.25f, 0.005f));
-        navCheck("loop: VT sai como VE/FR (8,32 L/min / 11 = 756 mL)", d.VT == 756);
-        navCheck("loop: o REE da aplicacao bate com o da planilha (2600 kcal/d)",
-                 perto(d.REE, 2600.0f, 1.0f));
-        navCheck("loop: o RQ da aplicacao bate com o da planilha (0,972)",
-                 perto(d.RQ, 0.972f, 0.001f));
+        navCheck("loop: linha 1 chega inteira (VO2 340, VCO2 270, VE 11,39)",
+                 perto(d.VO2, 340.0f, 0.05f) && perto(d.VCO2, 270.0f, 0.05f) &&
+                 perto(d.VE, 11.39f, 0.005f));
+        navCheck("loop: e as fracoes de gas (FiO2 20,93, FeO2 18,07, FeCO2 2,41)",
+                 perto(d.FiO2, 20.93f, 0.005f) && perto(d.FeO2, 18.07f, 0.005f) &&
+                 perto(d.FeCO2, 2.41f, 0.005f));
+        /* Este arquivo nao traz FR (a coluna vem em zero): VT, que sai de
+         * VE/FR, fica zero em vez de dividir por zero. */
+        navCheck("loop: sem FR no arquivo, FR e VT saem zero (sem dividir por zero)",
+                 d.FR == 0 && d.VT == 0);
+        navCheck("loop: o REE da aplicacao bate com o da planilha (2360 kcal/d)",
+                 perto(d.REE, 2360.0f, 1.0f));
+        navCheck("loop: o RQ da aplicacao bate com o da planilha (0,794)",
+                 perto(d.RQ, 0.794f, 0.001f));
         navCheck("loop: o enlace esta de pe", sensorsLinkUp());
 
         for(int i = 1; i < 20; i++) sensorsTick(500);      /* quadro 20 */
         navCheck("loop: no 20o quadro (10 s) ainda e a linha 1",
-                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f));
+                 perto(d.VO2, 340.0f, 0.05f) && perto(d.VCO2, 270.0f, 0.05f));
 
         sensorsTick(500);                                   /* quadro 21 = linha 2 */
-        navCheck("loop: no 21o quadro chega a linha 2 (VO2 370, VCO2 330)",
-                 perto(d.VO2, 370.0f, 0.05f) && perto(d.VCO2, 330.0f, 0.05f));
+        navCheck("loop: no 21o quadro chega a linha 2 (VO2 362,5, VCO2 285)",
+                 perto(d.VO2, 362.5f, 0.05f) && perto(d.VCO2, 285.0f, 0.05f));
 
-        for(int i = 21; i < 106 * 20; i++) sensorsTick(500);   /* quadro 2120 */
-        navCheck("loop: o quadro 2120 e a ultima linha (VO2 366,7, VCO2 350)",
-                 perto(d.VO2, 366.7f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f));
+        for(int i = 21; i < 56 * 20; i++) sensorsTick(500);    /* quadro 1120 */
+        navCheck("loop: o quadro 1120 e a ultima linha (VO2 348,7, VCO2 281)",
+                 perto(d.VO2, 348.7f, 0.05f) && perto(d.VCO2, 281.0f, 0.05f));
 
-        sensorsTick(500);                                   /* quadro 2121 */
+        sensorsTick(500);                                   /* quadro 1121 */
         navCheck("loop: depois da ultima vem a primeira, sem buraco",
-                 perto(d.VO2, 360.0f, 0.05f) && perto(d.VCO2, 350.0f, 0.05f) &&
-                 d.FR == 11);
-        navCheck("loop: 2121 quadros sem nenhum perdido",
+                 perto(d.VO2, 340.0f, 0.05f) && perto(d.VCO2, 270.0f, 0.05f));
+        navCheck("loop: 1121 quadros sem nenhum perdido",
                  sensorsLostCount() == 0 && sensorsLinkUp());
+    }
+
+    /* --- sem exame, o sensor le o AR (22/09/2026) ---
+     *
+     * Pedido: a tela inicial, com "nenhum exame em andamento", mostrava CO2 3,9
+     * e fluxo 6,2 — o gas expirado do paciente do loop. Sem paciente o sensor
+     * le o ar: CO2 0,03 % e fluxo de repouso 0,5 L/min. Pelo caminho de
+     * verdade: o ESTADO do exame, e o rotulo da tela inicial lido do objeto. */
+    {
+        auto perto = [](float a, float b, float tol) { return fabsf(a - b) <= tol; };
+        const auto & d = hmbl.sensorData;
+        simLoopPacienteSempre(false);
+        simSensorsSetMute(false);
+        simSensorsUseLoop();
+        examFlowInit();                                     /* nenhum exame */
+        sensorsTick(500);
+        navCheck("ar: sem exame, CO2 0,03 % e fluxo 0,5 L/min",
+                 perto(d.FeCO2, 0.03f, 0.001f) && perto(d.VE, 0.5f, 0.001f));
+        navCheck("ar: e O2 do ar, sem consumo (FeO2 = FiO2, VO2 e VCO2 zero)",
+                 perto(d.FeO2, d.FiO2, 0.001f) && d.VO2 == 0.0f && d.VCO2 == 0.0f);
+        /* A tarefa da monitoracao, que julga a plausibilidade, nao para depois
+         * da primeira visita: roda aqui tambem, como na tela inicial de verdade. */
+        for(int i = 0; i < 4; i++) { calorimeterTaskForTest(); sensorsTick(500); }
+        alarmsTick(100);
+        /* E o historico da monitoracao nao recebe o ar: 22 s sem exame, com a
+         * tarefa rodando, e nenhum ponto novo na tendencia. */
+        const uint32_t inicioSemExame = calorimeterTrendStart(CAL_TREND_VO2);
+        for(int i = 0; i < 44; i++) { sensorsTick(500); calorimeterTaskForTest(); }
+        navCheck("ar: sem exame, a tendencia nao anda (22 s de ar e nenhum ponto novo)",
+                 calorimeterTrendStart(CAL_TREND_VO2) == inicioSemExame);
+        loadCalHomeScreen();
+        navCheck("ar: a tela inicial escreve 0,03 no CO2 (duas casas)",
+                 QString(lv_label_get_text(calHomeMetricLabel(1))) == QLatin1String("0,03"));
+        navCheck("ar: e 0,5 no fluxo",
+                 QString(lv_label_get_text(calHomeMetricLabel(2))) == QLatin1String("0,5"));
+        /* So os tres que a LEITURA pode acender: enlace, falha e sinal
+         * implausivel. Calibracao vencida, gravacao e limites nao dependem do
+         * que o sensor le, e o estado deles aqui vem de casos anteriores. */
+        {
+            static const char * nomes[] = { "enlace", "falha", "sinal", "calibracao",
+                                            "gravacao", "limites" };
+            QString ativos;
+            for(int t = 0; t < ALARM_TECH_COUNT && t < 6; t++)
+                if(alarmsTechActive((alarmTech_t)t)) ativos += QString(" ") + nomes[t];
+            QByteArray q = QString("ar: a leitura do ar nao acende enlace, falha nem sinal implausivel (ativos:%1)")
+                               .arg(ativos.isEmpty() ? QString(" nenhum") : ativos).toLatin1();
+            navCheck(q.constData(), !alarmsTechActive(ALARM_TECH_SENSOR_LINK) &&
+                                    !alarmsTechActive(ALARM_TECH_SENSOR_FAIL) &&
+                                    !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        }
+        navCheck("ar: e a tela diz Equipamento pronto",
+                 QString(lv_label_get_text(calHomeStateLabel())) == QString(TXT(STR_READY)));
+        examFlowEnterMonitoring();                          /* pronto: paciente ligado */
+        sensorsTick(500);
+        navCheck("ar: com o exame ao vivo, volta o paciente (VO2 > 0, CO2 > 1 %)",
+                 d.VO2 > 30.0f && d.FeCO2 > 1.0f);
+        {
+            const uint32_t inicioAoVivo = calorimeterTrendStart(CAL_TREND_VO2);
+            for(int i = 0; i < 44; i++) { sensorsTick(500); calorimeterTaskForTest(); }
+            navCheck("ar: e com exame a tendencia anda (o controle do caso acima)",
+                     calorimeterTrendStart(CAL_TREND_VO2) != inicioAoVivo);
+        }
+
+        /* O outro lado: COM exame ao vivo, ler o ar continua sendo o alarme de
+         * circuito desconectado. Um exame so de ar, pelo mesmo leitor. */
+        ExameCsv ar = exameCsvLer(QByteArray(
+            "FR_rpm;VE_Lmin;VO2_mLmin;VCO2_mLmin;FiO2_pct;FeO2_pct;FeCO2_pct\n"
+            "0;0.5;0;0;20.93;20.93;0.03\n0;0.5;0;0;20.93;20.93;0.03\n"), "ar.csv");
+        const bool usouAr = simLoopUsar(ar);
+        for(int i = 0; i < 4; i++) { sensorsTick(500); calorimeterTaskForTest(); }
+        sensorsTick(500); alarmsTick(100);
+        navCheck("ar: com exame ao vivo, ler o ar ACENDE sinal implausivel",
+                 usouAr && alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        simLoopUsarEmbutido();
+        examFlowInit();
+        for(int i = 0; i < 2; i++) { calorimeterTaskForTest(); sensorsTick(500); }
+        alarmsTick(100);
+        navCheck("ar: e sem exame ele apaga de novo",
+                 !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        loadCalHomeScreen();
     }
 
     /* --- exames do pendrive (so do simulador; ver exames_usb.h) ---
@@ -3201,9 +3350,10 @@ static void runNavTest()
 
         /* 6. trocar a fonte */
         simSensorsSetMute(false);
+        simLoopPacienteSempre(true);
         simSensorsUseLoop();
         sensorsTick(500);
-        navCheck("usb: antes de trocar, o embutido", simLoopEhEmbutido() && perto(d.VO2, 360.0f, 0.05f));
+        navCheck("usb: antes de trocar, o embutido", simLoopEhEmbutido() && perto(d.VO2, 340.0f, 0.05f));
         navCheck("usb: trocar recusa exame invalido e fica onde estava",
                  !simLoopUsar(r1) && simLoopEhEmbutido());
         navCheck("usb: trocar aceita o exportado",
@@ -3219,8 +3369,8 @@ static void runNavTest()
                  sensorsLostCount() == 0 && sensorsLinkUp());
         simLoopUsarEmbutido();
         sensorsTick(500);
-        navCheck("usb: voltar ao embutido recomeca da amostra 1 dele (VO2 360)",
-                 simLoopEhEmbutido() && perto(d.VO2, 360.0f, 0.05f));
+        navCheck("usb: voltar ao embutido recomeca da amostra 1 dele (VO2 340)",
+                 simLoopEhEmbutido() && perto(d.VO2, 340.0f, 0.05f));
 
         /* 7. onde procurar: raiz e METABOLIX, so .csv, sem descer mais */
         QTemporaryDir tmpLista;
@@ -3314,6 +3464,7 @@ static void runNavTest()
         navCheck("usb seletor: e tocar nele volta ao embutido", !exameUsbSeletorAberto() && simLoopEhEmbutido());
 
         exameUsbLimpa();
+        simLoopPacienteSempre(false);
         simSensorsUseLoop();
     }
 
@@ -3693,9 +3844,21 @@ static void runNavTest()
                  !calorimeterIsWide() &&
                  !lv_obj_has_flag(calorimeterPanelColumn(), LV_OBJ_FLAG_HIDDEN) &&
                  lv_obj_has_flag(calorimeterPillREE(), LV_OBJ_FLAG_HIDDEN));
-        navCheck("larga: e o grafico de cima recupera a largura da escala que nao tem",
-                 lv_obj_get_width(calorimeterTopChart()) >
-                 lv_obj_get_width(calorimeterBottomChart()));
+        /* Desde 22/09/2026 o de gases fica EMBAIXO, e e ele que nao tem
+         * escala a direita na vista de painel. */
+        navCheck("larga: e o grafico de gases recupera a largura da escala que nao tem",
+                 lv_obj_get_width(calorimeterGasChart()) >
+                 lv_obj_get_width(calorimeterMetabChart()));
+
+        /* Pedidos de 22/09/2026: RQ/EE em cima, e mais espaco para as curvas. */
+        lv_area_t am, ag;
+        lv_obj_get_coords(calorimeterMetabChart(), &am);
+        lv_obj_get_coords(calorimeterGasChart(), &ag);
+        navCheck("graficos: RQ/EE em cima e VO2/VCO2 embaixo",
+                 am.y2 < ag.y1 && calorimeterTopChart() == calorimeterMetabChart());
+        QByteArray alt = QString("graficos: cada um com >= 190 px de altura (%1 e %2; eram 185)")
+                             .arg(lv_area_get_height(&am)).arg(lv_area_get_height(&ag)).toLatin1();
+        navCheck(alt.constData(), lv_area_get_height(&am) >= 190 && lv_area_get_height(&ag) >= 190);
     }
 
     /* Sair e voltar nao pode deixar o painel aberto por cima das curvas. */
@@ -5685,6 +5848,10 @@ static void runNavTest()
      * Confere que o ultimo ponto do grafico ampliado e o mesmo ultimo ponto da
      * fonte. Com a copia crua do anel, batiam so quando start_point era zero. */
     {
+        /* Com exame ao vivo: desde 22/09/2026 a tendencia nao anda sem exame, e
+         * este caso vinha logo depois do examFlowAbort(). O grafico ampliado e
+         * visto com exame em curso, que e o caminho de verdade. */
+        examFlowEnterMonitoring();
         uint32_t n = calorimeterTrendPoints();
 
         /* Forca o anel a estar ROTACIONADO antes de comparar.

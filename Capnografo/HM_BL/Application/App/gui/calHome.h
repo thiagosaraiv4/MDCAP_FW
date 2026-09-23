@@ -23,6 +23,8 @@ void calHomeTranslateWidgets(void);
  *  interno provaria so que a variavel mudou. */
 lv_obj_t * calHomeStateLabel(void);
 lv_obj_t * calHomeStateIcon(void);
+/** O valor de uma das quatro leituras (0 O2, 1 CO2, 2 fluxo, 3 bateria). */
+lv_obj_t * calHomeMetricLabel(uint32_t i);
 
 #ifdef __cplusplus
 }

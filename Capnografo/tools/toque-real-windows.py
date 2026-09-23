@@ -834,7 +834,7 @@ try:
         # A VISTA LARGA (desenho 01): o cartao de REE recolhe a coluna da
         # direita, e a pilula de REE a traz de volta.
         CARTAO_REE = (530, 130)  # cartao de REE: 444..617, 72..193
-        PILULA_REE = (543, 75)   # pilula de REE na larga: 456..629, 57..92
+        PILULA_REE = (543, 59)   # pilula de REE na larga: 456..629, 41..77 (PAT_H 38 desde 22/09)
         antes = foto(*TUDO)
         toca(*CARTAO_REE); time.sleep(1.0)
         larga = foto(*TUDO)

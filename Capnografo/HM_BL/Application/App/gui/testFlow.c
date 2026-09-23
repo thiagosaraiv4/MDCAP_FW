@@ -928,7 +928,17 @@ void loadPatientSetupScreen(void)
  *
  * Se o tempo do MAG mudar, esta tela acompanha sozinha. */
 #define CAL_PASSOS  ((uint32_t)SENSOR_COUNT * 2u)
-#define CAL_TICK_MS ((MAG_AUTOCAL_MS + CAL_PASSOS - 1u) / CAL_PASSOS)
+#define CAL_TICK_MS_APARELHO ((MAG_AUTOCAL_MS + CAL_PASSOS - 1u) / CAL_PASSOS)
+
+/* NO SIMULADOR, 1 s POR SENSOR (22/09/2026, pedido: "diminuir estes tempos, 1
+ * segundo cada"). La nao ha MAG aquecendo, e os 40 s viravam espera de
+ * apresentacao sem nada por tras. So no simulador: no aparelho a regra acima
+ * continua, e a bateria cobra as duas (testFlowCalDuracaoAparelhoMs). */
+#ifdef QT_SIM
+#define CAL_TICK_MS 500u
+#else
+#define CAL_TICK_MS CAL_TICK_MS_APARELHO
+#endif
 
 /* Identificadores, e nao as strings: o nome do sensor tem de acompanhar a
  * troca de idioma. Guardar o id em vez do texto tambem deixa um lugar so para
@@ -1014,6 +1024,13 @@ static void calRunTick(lv_timer_t * t)
 uint32_t testFlowCalDuracaoMs(void)
 {
     return CAL_TICK_MS * CAL_PASSOS;
+}
+
+/** A duracao que o APARELHO usa, mesmo compilado para o simulador: a regra do
+ *  MAG continua cobrada pela bateria, que so roda no simulador. */
+uint32_t testFlowCalDuracaoAparelhoMs(void)
+{
+    return CAL_TICK_MS_APARELHO * CAL_PASSOS;
 }
 
 static void calRestart(void)

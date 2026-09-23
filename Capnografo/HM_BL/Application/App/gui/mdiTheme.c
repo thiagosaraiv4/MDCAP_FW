@@ -97,6 +97,16 @@
 #define ARDOSIA_WARN_DEEP   0x906c10
 #define ARDOSIA_ON_DEEP     0xf8fcf8
 
+/* A CURVA DE EE (22/09/2026), "que nem a do William" (#b3393b). Busca na grade
+ * do painel, cor como o painel mostra: o vermelho mais proximo do desenho que
+ * da >= 4,5:1 sobre os tres fundos (a legenda e texto), separa do RQ do mesmo
+ * grafico (Delta-E 35,1 normal, 30,3 no pior daltonismo) e fica a >= 10 do
+ * ALARM em visao normal (10,9; 9,3 em deuteranopia).
+ *
+ * Ardosia: coral-tijolo. Contraste 4,56; 13,5 do desenho. O tijolo do desenho
+ * da 2,8:1 sobre este fundo e nao passaria nem como grafico. */
+#define ARDOSIA_CURVE_EE    0xd85c58
+
 /* THEME_CLARO — a variante 1c do estudo do Claude Design, para sala de exame
  * com janela: num painel de 450 cd/m2, preto sobre branco reflete o teto.
  *
@@ -144,6 +154,9 @@
 #define CLARO_ACCENT_DEEP   0x107868
 #define CLARO_WARN_DEEP     0x985810
 #define CLARO_ON_DEEP       0xf8fcf8
+/* Curva de EE no claro: praticamente o tijolo do desenho (Delta-E 3,1).
+ * Contraste 4,85; RQ 37,1 / 39,7; ALARM 10,2. */
+#define CLARO_CURVE_EE      0xa83038
 
 /* THEME_CONTRASTE — a variante 1d, para olho presbita.
  *
@@ -187,6 +200,11 @@
 #define CONTRASTE_ACCENT_DEEP   0x20c0a8
 #define CONTRASTE_WARN_DEEP     0xd09810
 #define CONTRASTE_ON_DEEP       0x000000
+/* Curva de EE no alto contraste: salmao. O vermelho mais perto do desenho so
+ * dava 4,53:1, e aqui as outras curvas passam de 9 — num tema de legibilidade,
+ * contraste vale mais que fidelidade. Pedido 7:1: da 7,03. RQ 30,3 / 30,1;
+ * ALARM 10,2. Fica a 22 do desenho. */
+#define CONTRASTE_CURVE_EE      0xf07878
 
 /* ------------------------------------------------------------------------ */
 /* A GERACAO. Nada aqui embaixo se escreve a mao.                            */

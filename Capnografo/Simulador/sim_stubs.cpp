@@ -13,6 +13,7 @@
 #include <examStore.h>
 #include <examResults.h>
 #include <sensors.h>
+#include <examFlow.h>
 
 #include <QFile>
 #include <QStringList>
@@ -36,10 +37,20 @@ void initPowerManager()
  * para julgar se ela conta direito a historia de um exame -- uma senoide
  * suave nunca tira o paciente do estado estacionario nem leva o RQ acima de 1.
  *
- * Agora sao as 106 amostras de um exame real do HandyMET, em modo espontaneo e
- * ar ambiente, uma a cada 10 s: 17 min 40 s, e recomeca. As seis ultimas foram
- * ajustadas na origem para a volta ao inicio nao dar degrau. Arquivo em
- * dados/simulador_loop.csv, compilado para dentro do executavel (dados.qrc).
+ * Desde 22/09/2026 sao as 56 amostras de um exame real do fim de semana de
+ * 19-20/09 (antes eram 106, de outro exame), em ar ambiente, uma a cada 10 s:
+ * 9 min 20 s, e recomeca. Arquivo em dados/simulador_loop.csv, compilado para
+ * dentro do executavel (dados.qrc). Este arquivo NAO traz FR (coluna em zero),
+ * e VT sai zero junto: ver o calculo de VT abaixo.
+ *
+ * SEM EXAME, SEM PACIENTE (22/09/2026). Ate aqui o loop mandava o gas expirado
+ * o tempo todo, e a tela inicial mostrava CO2 3,9 % e fluxo 6,2 L/min com
+ * "nenhum exame em andamento". O que o sensor le sem paciente e o ar: O2 do
+ * ar, CO2 0,03 % e o fluxo de repouso, 0,5 L/min — valores da revisao de
+ * 22/09. O paciente entra quando um exame COMECA (do cadastro ao finalizado),
+ * que e o que a propria tela inicial chama de exame em curso.
+ * A tela do aparelho nao mudou: ela mostra a leitura corrente, e o que mudou
+ * foi o que o simulador diz que o sensor esta lendo.
  *
  * O ARQUIVO TRAZ MAIS DO QUE O APARELHO RECEBE, e o que sobra fica de fora de
  * proposito. Entram so as grandezas que o MAG4 entrega no quadro: FR, VE, VO2,
@@ -139,6 +150,27 @@ static bool simMuted = false;
 
 void simSensorsSetMute(bool on) { simMuted = on; }
 
+/* Paciente ligado = ha um exame, do cadastro ao finalizado. Sem exame (a tela
+ * inicial antes do primeiro, ou depois de abortar) o sensor le o ar.
+ *
+ * Primeiro foi "so pronto e gravando"; a captura do grafico ampliado, tirada
+ * depois de finalizar, mostrou as duas curvas despencando no ultimo ponto, e o
+ * historico da monitoracao nao e zerado entre exames -- o ar de cadastro e
+ * calibracao entraria no grafico do exame seguinte. A bateria pode pedir o
+ * paciente sempre, para conferir o arquivo sem montar um exame (ver
+ * simLoopPacienteSempre) -- e confere a regra de verdade a parte. */
+static bool simPacienteSempre = false;
+void simLoopPacienteSempre(bool on) { simPacienteSempre = on; }
+
+static bool simPacienteLigado(void)
+{
+    if(simPacienteSempre) return true;
+    return examFlowState() != EXAM_IDLE;
+}
+
+static const float SIM_CO2_AR_PCT      = 0.03f;   /* revisao de 22/09/2026 */
+static const float SIM_FLUXO_REPOUSO_L = 0.5f;    /* idem, L/min */
+
 static bool simPoll(sensorReading_t * out)
 {
     garanteFonte();
@@ -146,6 +178,21 @@ static bool simPoll(sensorReading_t * out)
     const uint32_t amostra = ((k - simSeqInicio - 1u) / quadrosPorAmostra())
                              % (uint32_t)fonte.linhas.size();
     const ExameLinha & r = fonte.linhas[(int)amostra];
+
+    if(!simPacienteLigado()) {
+        /* O ar, e nao o paciente: sem consumo, sem producao de CO2. */
+        out->VO2   = 0.0f;
+        out->VCO2  = 0.0f;
+        out->FiO2  = r.FiO2;
+        out->FeO2  = r.FiO2;
+        out->FeCO2 = SIM_CO2_AR_PCT;
+        out->VE    = SIM_FLUXO_REPOUSO_L;
+        out->FR    = 0u;
+        out->VT    = 0u;
+        out->seq   = k;
+        out->fault = false;
+        return !simMuted;
+    }
 
     out->VO2   = r.VO2;
     out->VCO2  = r.VCO2;

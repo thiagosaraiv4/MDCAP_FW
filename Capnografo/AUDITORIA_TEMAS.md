@@ -7,9 +7,11 @@
 > [Como retomar](#como-retomar).
 >
 > **Revisto em 22/09/2026:** nenhum item novo foi aplicado desde 15/09. Os
-> papéis de cor, que o A-04 levou a quinze, agora são **dezenove**. Em 21/09
+> papéis de cor, que o A-04 levou a quinze, agora são **vinte**. Em 21/09
 > entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram `ACCENT_DEEP`, `WARN_DEEP`
-> e `ON_DEEP`, e o `ON_WARN` saiu (ver a nota no fim do A-04).
+> e `ON_DEEP`, e o `ON_WARN` saiu (ver a nota no fim do A-04); à noite, `CURVE_EE`,
+> a cor da curva de EE, que era o mesmo azul do VCO2. É vermelha, a pedido, e a
+> bateria cobra que fique a ΔE ≥ 10 do `ALARM`.
 >
 > Artefatos em [`HM_BL/Docs/auditoria-temas/`](HM_BL/Docs/auditoria-temas/):
 > o patch, o arnês de reprodução e a foto antes/depois.

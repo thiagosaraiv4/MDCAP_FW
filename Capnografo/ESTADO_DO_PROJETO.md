@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **22/09/2026** — **PACOTE 1.0.12 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.12.zip`, SHA-1 `9ab63e52…`), com a **tinta branca** no cartão de REE e na faixa âmbar que o William pediu e o passo a passo da Advantech dentro do ZIP. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **888 ok / 0 falhas**, toque real em todos os modos, `auditoria-quiosque.ps1` 24 de 24. **Comece por "ONDE ESTAMOS", logo abaixo.**
+> Última atualização: **22/09/2026, noite** — **revisão pedida pelo pai do Thiago**: tela inicial com o ar (CO2 0,03, fluxo 0,5) quando não há exame, calibração de 1 s por sensor no simulador, escala em 12 px, linha do paciente menor, RQ/EE em cima, EE vermelho como no William, e o exame de 19–20/09 como dado. Bateria **910 ok / 0 falhas**. ⚠️ **O código está à frente do pacote 1.0.12.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -19,8 +19,10 @@ Traz:
 - a correção de peso e altura;
 - o modo quiosque (três `.bat`) e o `ADVANTECH-PASSO-A-PASSO.txt`.
 
-A 1.0.11 e a 1.0.10 continuam em `C:/dev/`. O código e o pacote estão em dia:
-nada mudou no programa depois do build da 1.0.12.
+A 1.0.11 e a 1.0.10 continuam em `C:/dev/`.
+
+⚠️ **O código já está à frente da 1.0.12.** Na noite de 22/09 entrou a revisão
+pedida pelo pai do Thiago (seção logo abaixo). Nenhum pacote foi gerado com ela.
 
 **Também entregue, na madrugada de 22/09:** `C:/dev/MetabolixM1_comparacao_telas.zip`,
 SHA-1 `167b0f7b…`, 3.078.924 bytes. Tem sete imagens: cada desenho do William
@@ -30,8 +32,9 @@ com as cinco juntas. O ZIP é saída, não fonte: os desenhos estão em
 
 **Verificação de hoje:**
 
-- bateria **888 ok / 0 falhas**, com 38 telas no tour, também da cópia extraída da 1.0.12;
-- firmware do U5 compila e liga, com 499.812 B de código;
+- bateria **910 ok / 0 falhas**, com 38 telas no tour (888 na 1.0.12, também da
+  cópia extraída);
+- firmware do U5 compila e liga, com 499.988 B de código;
 - toque real nos modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`,
   `--usb` e `--arrasto`;
 - `tools/auditoria-quiosque.ps1` 24 de 24 na 1.0.12 (na 1.0.11: `.bat` 25 de 25 e a
@@ -54,6 +57,10 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
   nenhum exame gravado não é lembrado depois de reiniciar, porque a lista de
   pacientes sai dos cabeçalhos dos exames.
 - **Pacote 1.0.11 com modo quiosque**: liberado.
+- **Revisão de 22/09, pedida pelo pai do Thiago** (a seção logo abaixo tem o
+  detalhe): a tela inicial com o ar quando não há exame; calibração de 1 s por
+  sensor no simulador; escala em 12 px; linha do paciente menor; RQ/EE em cima;
+  EE vermelho como no William; o exame de 19–20/09 como dado do simulador.
 
 **Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
 
@@ -63,14 +70,30 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
    O que separa os dois é texto, ícone e forma. As saídas são manter, ou voltar
    só a faixa ao âmbar claro com tinta preta (o cartão de REE não tem esse custo).
    É do Thiago.
+0a. **EE em vermelho** (22/09): foi pedido ("que nem o do William"), e contraria
+   a regra "nada de vermelho nas curvas" que o Thiago pôs para o RQ em 21/09.
+   Medido: ΔE ≥ 10 do vermelho de alarme em visão normal, e separado do RQ
+   inclusive em daltonismo. Trocar é mudar os três valores de `CURVE_EE`.
+0b. **Plausibilidade só com exame ao vivo** (22/09): é **mudança de
+   comportamento de alarme do aparelho**. Sem exame, a leitura de ar não acende
+   mais "sinal implausível", que antes subia na tela inicial depois do primeiro
+   exame. Com exame pronto ou gravando, continua acendendo. Confirmar.
+0c. **VT e RF em zero no modo Ventilador**: o exame de 19–20/09 não traz FR.
+   Apresentar em Espontâneo (é um exame em ar ambiente) ou pedir o arquivo com FR.
+0d. **Paciente do exame novo**: o LEIA-ME do pacote ensina 97 kg / 183 cm, que
+   são do exame antigo. Para o predito com o exame novo faltam sexo, idade, peso e
+   altura dele.
 1. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
-   carboidrato que a planilha do pai (Frayn + kcal/g). É decisão clínica.
-2. **Estado estacionário**: pela regra do aparelho (CV ≤ 10% a cada 500 ms),
-   nenhuma janela do exame real passa; com médias de 1 min, passariam 72 de 106.
-   É decisão clínica sobre a convenção.
-3. **Faixas dos eixos**: VO2 corta em 400, e o exame real chega a 486 (10 de 106
-   amostras); REE corta em 3.000 e chega a 3.479 (7 de 106). O desenho do William
-   põe VO2 em 0–800 e EE em 1.000–5.000.
+   carboidrato que a planilha do pai (Frayn + kcal/g), medido no exame antigo. É
+   decisão clínica.
+2. **Estado estacionário**: pela regra do aparelho (CV ≤ 10% em 5 min), no exame
+   antigo nenhuma janela passava (com médias de 1 min, 72 de 106). No de
+   19–20/09, **1 das 27** janelas passa, e a melhor fica em 9,8%. É decisão
+   clínica sobre a convenção.
+3. **Faixas dos eixos — mudadas em 22/09**: VO2/VCO2 100–500 (era 100–400, e 20
+   das 56 amostras do exame novo passavam) e EE 1.000–4.000 (era 0–3.000, e 9
+   passavam), na monitoração e no ampliado. O desenho do William põe VO2 em
+   0–800 e EE em 1.000–5.000. Confirmar.
 4. **Eixo de tempo sob os gráficos**: o desenho tem, a tela não.
 5. **O gráfico de energia não arrasta no tempo**: a curva é acumulada, e
    `fillFromFile()` não a reconstrói. As saídas são avisar na tela, reconstruir
@@ -86,8 +109,8 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
   `demo_backends.*`.
 
 **Auditoria de temas:** A-01, A-03 e A-04 estão corrigidos, e os papéis de cor
-agora são 19. Em 21/09 entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram
-`ACCENT_DEEP`, `WARN_DEEP` e `ON_DEEP`, e o `ON_WARN` saiu. Seguem abertos A-02,
+agora são 20. Em 21/09 entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram
+`ACCENT_DEEP`, `WARN_DEEP` e `ON_DEEP`, e o `ON_WARN` saiu; à noite, `CURVE_EE`. Seguem abertos A-02,
 A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 `AUDITORIA_TEMAS.md`, na seção "Como retomar".
 
@@ -133,6 +156,86 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
 | `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
 | `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 🩺 REVISÃO DO PAI DO THIAGO — sete pedidos, e duas regras do aparelho que eles expuseram (22/09/2026, noite)
+
+> Pedidos por WhatsApp, com capturas anotadas e o exame de 19–20/09 em CSV:
+> *"diminuir estes tempos 1 segundo cada"* (calibração); na tela inicial, CO2
+> 0,03 e fluxo 0,5 escritos à mão sobre o 3,9 e o 6,2; *"minimizar bastante estes
+> números de escala para dar mais espaço para gráfico, deixa mais estilo do
+> William"*; diminuir a linha do paciente (*"tem que pensar que vai estar
+> afastado de 1,5 m e tem uma tela de 7'"*; o Thiago lembrou que diminuir só
+> serve de perto, e a resposta foi *"este é tipo de dado que só interessa de
+> perto mesmo"*); *"inverte os gráficos de posição"*; *"a cor do gráfico REE pode
+> mudar para não ficar parecido com os de cima… deixa que nem o do William"*; e
+> *"usa estes arquivos como dados"* (o exame deste fim de semana).
+
+### O que mudou
+
+| pedido | como ficou |
+|---|---|
+| CO2 0,03 e fluxo 0,5 sem exame | a tela do aparelho não mudou: ela mostra a leitura corrente, e o comentário dela proíbe inventar "ar ambiente". Mudou o **simulador**: sem exame (estado `IDLE`) ele manda o que o sensor leria sem paciente — O2 do ar, CO2 0,03 %, fluxo 0,5 L/min, VO2 e VCO2 zero. Com exame (do cadastro ao finalizado), o paciente do loop. O CO2 da tela inicial passou a ter **duas casas** ("0,03"; com uma sairia "0,0") |
+| calibração de 1 s por sensor | **só no simulador** (`QT_SIM`): 500 ms por passo, 3 s no total. No aparelho a tela continua amarrada aos 40 s do MAG, pela regra de 31/08. A bateria cobra as duas: `testFlowCalDuracaoAparelhoMs() ≥ MAG_AUTOCAL_MS` e 3.000 ms no simulador |
+| números de escala menores | 20 → **12 px** (`lv_font_tt_12`, que já existia), faixa da escala 38 → 32 px. **28 cortava o primeiro algarismo** de "500"/"300"/"100" — visto na captura ampliada. Só na monitoração; o ampliado segue em 20 |
+| linha do paciente menor | `PAT_H` 58 → **38**: rótulo 12 px, valor 16 px. "Demo Ventilador" agora cabe inteiro. As pílulas da vista larga (36 px) cabem na linha |
+| gráficos invertidos | **RQ/EE em cima, VO2/VCO2 embaixo**, na vista de painel e na larga. Os gráficos continuam o que eram (séries, escalas, o toque que abre o ampliado); mudou a ordem, e a faixa de estado da vista larga e a legenda da janela foram para o de cima. Variáveis renomeadas por grandeza (`chartGas`, `chartMetab`); `calorimeterTopChart()` é pela posição |
+| EE na cor do William | papel novo **`CURVE_EE`**: `#d85c58` ardósia (4,56:1), `#a83038` claro (ΔE 3,1 do desenho), `#f07878` alto contraste (7,03:1). O EE usava o **mesmo azul do VCO2**. Vermelho: ver a decisão 0a |
+| o exame novo | `Simulador/dados/simulador_loop.csv` ← `simulador_loop_65053b70.csv`: **56 amostras de 10 s** (9 min 20 s), ar ambiente, **sem FR** (coluna em zero, e VT sai zero) |
+
+E uma que não foi pedida, mas o dado novo exigia: **faixas dos eixos** VO2/VCO2
+100–500 e EE 1.000–4.000 (decisão 3). Com 100–400, a curva de cima ficava cortada
+no teto em 36% do exame.
+
+### As duas regras do aparelho que o "ar sem exame" expôs
+
+Nenhuma aparecia antes porque o simulador nunca mandava ar. As duas valem para o
+aparelho, onde o MAG lê ar sempre que o paciente não está ligado:
+
+1. **"Sinal implausível" sem exame.** A plausibilidade (VO2 ≥ 30 etc.) era julgada
+   o tempo todo, e a tarefa da monitoração não para depois da primeira visita.
+   Resultado, medido na bateria: de volta à tela inicial, **alarme técnico médio**
+   "sinal implausível", e o cartão deixava de dizer "Equipamento pronto". Agora
+   `signalOk` só é julgado com exame pronto ou gravando. A leitura **não finita**
+   continua barrada no `sensors.c` em qualquer estado. É mudança de comportamento
+   de alarme: decisão 0b.
+2. **O histórico da monitoração recebia o ar.** Tendência e janela de
+   variabilidade **não são zeradas entre exames**. Sem exame, os pontos de VO2 zero
+   entravam como uma queda até o chão no fim do gráfico (visto no ampliado
+   capturado depois de finalizar) e como zeros na janela de 5 min do estado
+   estacionário do exame seguinte. Agora, sem exame, nada entra no histórico.
+
+A primeira versão ligava o paciente só em pronto e gravando; a queda no gráfico
+ampliado, capturado depois de finalizar, mostrou que era cedo demais. Ficou "do
+cadastro ao finalizado", que é o que a própria tela inicial chama de exame em
+curso.
+
+### Verificação
+
+| o que | resultado |
+|---|---|
+| bateria | **910 ok / 0 falhas** (888 → 910) |
+| casos novos | tela inicial com "0,03" e "0,5" lidos do rótulo; nenhum alarme de sensor e "Equipamento pronto" com a tarefa da monitoração rodando; com exame ao vivo, ler ar **acende** "sinal implausível" (um exame só de ar pelo mesmo leitor); sem exame a tendência não anda, com exame anda; RQ/EE acima de VO2/VCO2; cada gráfico com 195 px (eram 185); calibração do aparelho ≥ MAG e do simulador = 3 s; cor de EE (vermelho, 4,5:1, RQ ≥ 20/15, alarme ≥ 10, VO2/VCO2 ≥ 12); loop com os valores do arquivo novo |
+| controles negativos, um por build | A (plausibilidade sem a regra): 3 reprovações · B (paciente sempre): 4 · C (calibração com os 40 s): 1 · D (ordem antiga): 1 · E (tendência anda sem exame): 1 — cada um só nos casos dele |
+| toque real (`InjectTouchInput`) | padrão 6/6 em todo caso; `--barra` 8/8 (pílula de REE em (543, 59) desde a linha menor); `--arrasto` 74,5% |
+| capturas | 38 de 38 |
+| firmware do U5 | compila e liga: 499.988 B |
+
+Um teste antigo mudou: o do espelho do gráfico ampliado rodava logo depois de um
+`examFlowAbort()`, sem exame, e dependia da tendência andar. Passou a entrar na
+monitoração antes, que é o caminho de verdade.
+
+### Para o próximo pacote
+
+O LEIA-ME do pacote ainda descreve o exame antigo: "106 amostras de 10 s,
+17 min 40 s", o paciente para o predito (97 kg, 183 cm), o achado de estado
+estacionário (nenhum trecho passa, melhor 12%) e os picos acima de 400 e 3.000.
+Precisa ser reescrito com o exame novo, e faltam os dados do paciente dele
+(decisão 0d).
+
+**Entregue ao Thiago:** `revisao-22-09.png`, antes (1.0.12) e agora nas três
+telas. É saída, e não está no repositório.
 
 ---
 

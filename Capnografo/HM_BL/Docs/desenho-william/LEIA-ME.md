@@ -92,6 +92,22 @@ aparelho não tem. Controles negativos: `--prova-dialogo` e
 
     python tools/fidelidade-desenho.py <captura>.png HM_BL/Docs/desenho-william/03-apagar-exame.jpg --dialogo
 
+## Mudanças de 22/09/2026 que afastam a monitoração do desenho, a pedido
+
+Revisão clínica (pai do Thiago), com a tela vista a 1,5 m num painel de 7":
+
+- **Os gráficos trocaram de lugar**: RQ/EE em cima, VO2/VCO2 embaixo. No desenho
+  é o contrário.
+- **A linha do paciente é mais baixa** (38 px, em vez dos 58 medidos no desenho),
+  e os números das escalas estão em 12 px. O espaço foi para as curvas.
+- **O EE ficou vermelho, como no desenho** — esta aproxima. Antes era o azul do
+  VCO2.
+- As faixas dos eixos são VO2 100–500 e EE 1.000–4.000. O desenho põe 0–800 e
+  1.000–5.000.
+
+As medidas da tabela lá em cima são de 21/09 e valem para a coluna da direita e
+para os diálogos; o bloco do paciente não bate mais com o desenho, de propósito.
+
 ## O que dos desenhos de 21/09 NÃO foi copiado, e por quê
 
 1. **A barra de status escurecida atrás dos diálogos.** Ela fica acesa: é ela

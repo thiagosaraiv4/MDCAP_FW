@@ -192,3 +192,5 @@ Marcos, para orientar a busca:
 - 22/09  (noite) revisao clinica: ar na tela inicial sem exame, calibracao
          de 1 s no simulador, escala e paciente menores, RQ/EE em cima, EE
          vermelho, exame de 19-20/09 como dado (depois do 1.0.12)
+- 22/09  (noite) pacote 1.0.13: a revisao aprovada, modo Espontaneo e
+         paciente de demonstracao com 42 anos e predito valido

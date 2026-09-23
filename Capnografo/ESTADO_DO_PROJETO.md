@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **22/09/2026, noite** — **revisão pedida pelo pai do Thiago**: tela inicial com o ar (CO2 0,03, fluxo 0,5) quando não há exame, calibração de 1 s por sensor no simulador, escala em 12 px, linha do paciente menor, RQ/EE em cima, EE vermelho como no William, e o exame de 19–20/09 como dado. Bateria **910 ok / 0 falhas**. ⚠️ **O código está à frente do pacote 1.0.12.** **Comece por "ONDE ESTAMOS", logo abaixo.**
+> Última atualização: **22/09/2026, noite** — **PACOTE 1.0.13 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`), com a revisão do pai do Thiago **aprovada** (EE vermelho, plausibilidade só com exame, eixos 100–500 e 1.000–4.000), o simulador em **modo Espontâneo** e o paciente de demonstração com 42 anos e predito válido. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **913 ok / 0 falhas**, toque real em todos os modos, `auditoria-quiosque.ps1` 24 de 24. **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -8,21 +8,24 @@
 
 ## 🧭 ONDE ESTAMOS, PARA QUEM RETOMAR (22/09/2026)
 
-**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.12.zip`,
-SHA-1 `9ab63e52328f81051503d80a17d9971b57ba131a`, 15.920.903 bytes, 27 arquivos.
-Binário `MetabolixM1.exe` SHA-1 `1c37372e…`, build release do commit `4d4783b`.
+**Pacote na mão do Thiago:** `C:/dev/MetabolixM1_simulador_v1.0.13.zip`,
+SHA-1 `795c239b8b06d060a31c17d78cdf98773d2c27dd`, 15.923.037 bytes, 27 arquivos.
+Binário `MetabolixM1.exe` SHA-1 `0ff26847…`, build release do commit `1807cff`.
 Traz:
 
-- as cinco telas do William, com a **tinta branca** que ele pediu no cartão de
-  REE e na faixa âmbar;
-- a curva de RQ violeta;
-- a correção de peso e altura;
-- o modo quiosque (três `.bat`) e o `ADVANTECH-PASSO-A-PASSO.txt`.
+- as cinco telas do William, com a tinta branca no cartão de REE e na faixa
+  âmbar;
+- a **revisão do pai do Thiago**: RQ/EE em cima, EE vermelho, escala em 12 px,
+  linha do paciente menor, eixos 100–500 e 1.000–4.000, a tela inicial com o
+  ar quando não há exame, calibração de 1 s por sensor;
+- o exame de 19–20/09 como dado (56 amostras, sem FR);
+- **modo Espontâneo** na abertura e o paciente "Demo Espontâneo" (masculino,
+  42 anos, 170 cm, 80 kg, predito 1.738 kcal/d);
+- a curva de RQ violeta, a correção de peso e altura, o modo quiosque (três
+  `.bat`) e o `ADVANTECH-PASSO-A-PASSO.txt`.
 
-A 1.0.11 e a 1.0.10 continuam em `C:/dev/`.
-
-⚠️ **O código já está à frente da 1.0.12.** Na noite de 22/09 entrou a revisão
-pedida pelo pai do Thiago (seção logo abaixo). Nenhum pacote foi gerado com ela.
+A 1.0.12, a 1.0.11 e a 1.0.10 continuam em `C:/dev/`. O código e o pacote estão
+em dia: nada mudou no programa depois do build da 1.0.13.
 
 **Também entregue, na madrugada de 22/09:** `C:/dev/MetabolixM1_comparacao_telas.zip`,
 SHA-1 `167b0f7b…`, 3.078.924 bytes. Tem sete imagens: cada desenho do William
@@ -32,13 +35,13 @@ com as cinco juntas. O ZIP é saída, não fonte: os desenhos estão em
 
 **Verificação de hoje:**
 
-- bateria **910 ok / 0 falhas**, com 38 telas no tour (888 na 1.0.12, também da
-  cópia extraída);
+- bateria **913 ok / 0 falhas**, com 38 telas no tour, também da cópia extraída
+  da 1.0.13;
 - firmware do U5 compila e liga, com 499.988 B de código;
 - toque real nos modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`,
-  `--usb` e `--arrasto`;
-- `tools/auditoria-quiosque.ps1` 24 de 24 na 1.0.12 (na 1.0.11: `.bat` 25 de 25 e a
-  ferramenta 24 de 24).
+  `--usb` e `--arrasto` (no `--saida`, 1 checagem intermitente: ver a seção da
+  1.0.13);
+- `tools/auditoria-quiosque.ps1` 24 de 24 na 1.0.13.
 
 Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
 
@@ -61,6 +64,14 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
   detalhe): a tela inicial com o ar quando não há exame; calibração de 1 s por
   sensor no simulador; escala em 12 px; linha do paciente menor; RQ/EE em cima;
   EE vermelho como no William; o exame de 19–20/09 como dado do simulador.
+- **Aprovado pelo Thiago em 22/09, à noite:**
+  - a **curva de EE** vermelho/salmão, no estilo do William;
+  - **"sinal implausível" só com exame ativo**: sem exame, ler o ar é o
+    esperado, e a tela diz "Equipamento pronto";
+  - **eixos VO2/VCO2 100–500 e EE 1.000–4.000**;
+  - o **simulador abre em Espontâneo**, como o exame de ar ambiente que ele
+    reproduz;
+  - o **paciente de demonstração**: masculino, 42 anos, 170 cm, 80 kg.
 
 **Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
 
@@ -70,19 +81,6 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
    O que separa os dois é texto, ícone e forma. As saídas são manter, ou voltar
    só a faixa ao âmbar claro com tinta preta (o cartão de REE não tem esse custo).
    É do Thiago.
-0a. **EE em vermelho** (22/09): foi pedido ("que nem o do William"), e contraria
-   a regra "nada de vermelho nas curvas" que o Thiago pôs para o RQ em 21/09.
-   Medido: ΔE ≥ 10 do vermelho de alarme em visão normal, e separado do RQ
-   inclusive em daltonismo. Trocar é mudar os três valores de `CURVE_EE`.
-0b. **Plausibilidade só com exame ao vivo** (22/09): é **mudança de
-   comportamento de alarme do aparelho**. Sem exame, a leitura de ar não acende
-   mais "sinal implausível", que antes subia na tela inicial depois do primeiro
-   exame. Com exame pronto ou gravando, continua acendendo. Confirmar.
-0c. **VT e RF em zero no modo Ventilador**: o exame de 19–20/09 não traz FR.
-   Apresentar em Espontâneo (é um exame em ar ambiente) ou pedir o arquivo com FR.
-0d. **Paciente do exame novo**: o LEIA-ME do pacote ensina 97 kg / 183 cm, que
-   são do exame antigo. Para o predito com o exame novo faltam sexo, idade, peso e
-   altura dele.
 1. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
    carboidrato que a planilha do pai (Frayn + kcal/g), medido no exame antigo. É
    decisão clínica.
@@ -90,10 +88,9 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
    antigo nenhuma janela passava (com médias de 1 min, 72 de 106). No de
    19–20/09, **1 das 27** janelas passa, e a melhor fica em 9,8%. É decisão
    clínica sobre a convenção.
-3. **Faixas dos eixos — mudadas em 22/09**: VO2/VCO2 100–500 (era 100–400, e 20
-   das 56 amostras do exame novo passavam) e EE 1.000–4.000 (era 0–3.000, e 9
-   passavam), na monitoração e no ampliado. O desenho do William põe VO2 em
-   0–800 e EE em 1.000–5.000. Confirmar.
+3. **VT e RF em zero no modo Ventilador** com o exame de 19–20/09, que não traz
+   FR. O simulador abre em Espontâneo, onde esses campos nem aparecem; só vale
+   se alguém trocar o modo. Para sumir de vez, o arquivo precisa vir com FR.
 4. **Eixo de tempo sob os gráficos**: o desenho tem, a tela não.
 5. **O gráfico de energia não arrasta no tempo**: a curva é acumulada, e
    `fillFromFile()` não a reconstrói. As saídas são avisar na tela, reconstruir
@@ -156,6 +153,78 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
 | `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
 | `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 📦 PACOTE 1.0.13 — a revisão aprovada, em modo Espontâneo (22/09/2026, noite)
+
+> O Thiago aprovou as cinco decisões da revisão: EE vermelho/salmão, "sinal
+> implausível" só com exame ativo, eixos 100–500 e 1.000–4.000, abrir em modo
+> Espontâneo e o paciente masculino, 42 anos, 170 cm, 80 kg. Pediu o pacote
+> 1.0.13 com a mesma auditoria.
+
+**`C:/dev/MetabolixM1_simulador_v1.0.13.zip`** — **15.923.037 bytes** (15,2 MiB),
+27 arquivos, SHA-1 **`795c239b8b06d060a31c17d78cdf98773d2c27dd`**.
+`MetabolixM1.exe` 1.582.592 bytes, SHA-1 `0ff26847740b47f9ad7caf69eaf722c27a478bcb`,
+build release (`CONFIG+=release`, pasta própria `Simulador/build/rel1013`) do
+commit `1807cff`, árvore limpa.
+
+**Contra a 1.0.12:** 23 arquivos idênticos byte a byte (DLLs, plugins e os três
+`.bat`). Mudaram o `.exe`, o `LEIA-ME.txt`, o `ADVANTECH-PASSO-A-PASSO.txt` e o
+exame do pendrive, que é o mesmo embutido (conferido por SHA-1).
+
+### O que entrou depois da revisão
+
+- **Modo Espontâneo na abertura, só no simulador** (`QT_SIM` na escolha do modo
+  inicial): o aparelho continua abrindo em Ventilador.
+- **Paciente de demonstração "Demo Espontâneo"**, masculino, 42 anos, 170 cm,
+  80 kg. O nascimento sai do ano corrente (1º de janeiro, 42 anos antes), para
+  os 42 não virarem 43 sozinhos no ano que vem. O cartão de REE passou a dizer
+  "183% do predito" (predito 1.738 kcal/d) em vez de "predito indisponível". O
+  nome deixou de ser "Demo Ventilador", que contradizia a tela.
+- **LEIA-ME do pacote** com o exame novo (56 amostras, 9 min 20 s, sem FR), a
+  tela inicial com o ar, a calibração de 1 s, a troca dos gráficos, o EE
+  vermelho, as faixas novas, o estado estacionário deste exame (1 de 27 janelas
+  de 5 min passa, com 9,8%) e o paciente. O aviso de picos acima de 400 e 3.000
+  saiu. **Passo a passo da Advantech** na 1.0.13, com "atualizar de uma versão
+  anterior" (1.0.11 ou 1.0.12).
+- Bateria: 910 → **913** (abre em Espontâneo; 42 anos, 170 cm, 80 kg; predito
+  válido). Controles negativos F (volta ao Ventilador) e G (sem nascimento):
+  cada um derrubou só os casos dele.
+
+### Auditoria da cópia extraída
+
+Extraída com o **mecanismo do Explorer** (`Shell.Application.CopyHere`) em
+`%TEMP%`. PATH mínimo, só com pastas do Windows, **conferido**: sem `qmake` e sem
+`Qt6Core.dll` alcançáveis. Dados em pastas temporárias (`HM_BL_EXAMS`).
+
+| verificado | resultado |
+|---|---|
+| arquivos extraídos × montados | 27 de 27, **0 divergências** de SHA-1 |
+| bateria, pasta de exames **virgem** | **913 ok / 0 falhas**, sem `lv_assert.txt` |
+| bateria, **cópia** dos 48 arquivos reais deste PC | **913 ok / 0 falhas**; os originais com os mesmos SHA-1 |
+| capturas do tour | 38 de 38, sem `lv_assert.txt`, nenhum arquivo a mais; tela inicial, monitoração, cadastro, ampliado e vista larga idênticos às revisadas, fora o relógio |
+| toque padrão | 6 de 6 em cada caso; 7 cliques aceitos, 30 do toque descartados |
+| `--widgets` | 6 de 6 |
+| `--saida` | **1ª rodada: 11 de 12**; 2ª e 3ª: 12 de 12. Ver abaixo |
+| `--barra` | 8 de 8 |
+| `--arrasto` | dedo 74,5%, mouse 74,5%, faixa da escala 74,6% |
+| `--nota` | 2 de 2 |
+| `--usb` | 6 de 6 |
+| `tools/auditoria-quiosque.ps1` | **24 de 24** |
+
+**A falha intermitente do `--saida`.** Na primeira rodada falhou só "em tela
+cheia, mexer o MOUSE mostra a seta", a PRIMEIRA checagem, logo depois de o
+programa abrir. Na mesma rodada, "e mexer o mouse de novo traz a seta" passou,
+e as duas repetições deram 12 de 12. A checagem lê o cursor 250 ms depois de
+mexer o mouse; se o programa ainda estiver terminando de abrir, o Windows não
+pediu o cursor novo. Passou nas auditorias da 1.0.11 e da 1.0.12, e nada desta
+rodada mexe no cursor. **Não foi escondida** no teste: fica registrada. Para
+quem apresenta, o efeito seria a seta aparecer no segundo movimento do mouse.
+
+### O que NÃO foi verificado
+
+O mesmo da 1.0.12: o painel Advantech de verdade e a placa.
 
 ---
 

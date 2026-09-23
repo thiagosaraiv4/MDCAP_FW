@@ -606,7 +606,8 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 21/09 | **Peso e altura persistem**: a busca de paciente os zerava de propósito; agora vêm do exame mais recente, com aviso de conferência e data | SW02 | reproduzido antes da correção; 11 casos; 3 controles negativos |
 | 21/09 | **Pacote 1.0.11 com modo quiosque**: três `.bat` que fazem o painel abrir o simulador a cada boot | SW01 | cópia extraída pelo Explorer: bateria 877/0 e `auditoria-quiosque.ps1` 24/24 |
 | 22/09 | **Tinta branca no cartão de REE e na faixa âmbar**, pedido do designer: preenchimentos mais escuros (papéis `ACCENT_DEEP`, `WARN_DEEP`, `ON_DEEP`), porque branco sobre as cores anteriores dava 2,89 e 2,47:1. Entrou no pacote **1.0.12** | SW05 | 4,71:1 medido na paleta e **nos objetos da tela**; 3 controles negativos. Preço registrado: em deuteranopia a faixa fica a ΔE 2,3 do vermelho de alarme |
-| 22/09 | **Revisão clínica da interface**: tela inicial com a leitura do ar quando não há exame (CO2 0,03, fluxo 0,5); calibração de 1 s por sensor **só no simulador**; escala em 12 px e linha do paciente menor; RQ/EE acima de VO2/VCO2; EE em cor própria (vermelho, como no desenho); exame de 19–20/09 como dado. Duas regras do aparelho corrigidas no caminho: "sinal implausível" e o histórico da monitoração passaram a valer só com exame | SW04, SW05 | 22 casos novos; 5 controles negativos, um por build; toque real padrão, `--barra`, `--arrasto`. **Posterior ao pacote 1.0.12** |
+| 22/09 | **Revisão clínica da interface**: tela inicial com a leitura do ar quando não há exame (CO2 0,03, fluxo 0,5); calibração de 1 s por sensor **só no simulador**; escala em 12 px e linha do paciente menor; RQ/EE acima de VO2/VCO2; EE em cor própria (vermelho, como no desenho); exame de 19–20/09 como dado. Duas regras do aparelho corrigidas no caminho: "sinal implausível" e o histórico da monitoração passaram a valer só com exame | SW04, SW05 | 22 casos novos; 5 controles negativos, um por build; toque real padrão, `--barra`, `--arrasto`. Aprovada pelo Thiago; entrou no pacote **1.0.13** |
+| 22/09 | **Pacote 1.0.13**: a revisão aprovada, o simulador em modo Espontâneo e o paciente de demonstração com predito válido (masculino, 42 anos, 170 cm, 80 kg) | SW01 | cópia extraída pelo Explorer, sem Qt no PATH: bateria 913/0; toque real em todos os modos (1 checagem intermitente no `--saida`, 12/12 em duas repetições); `auditoria-quiosque.ps1` 24/24 |
 | 22/09 | **Pacote 1.0.12**: a tinta branca, e o passo a passo de instalação no painel dentro do ZIP | SW01 | cópia extraída pelo Explorer: bateria 888/0, toque real em todos os modos, `auditoria-quiosque.ps1` 24/24 |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
@@ -645,7 +646,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**910 verificações** (888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**913 verificações** (910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -695,7 +696,7 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 | Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | **38/38, código 0**, do pacote 1.0.11 extraído |
 | Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita nesta emissão |
 | Captura nos três temas | — | — | — | — | **37/37 em cada** (21/09) |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | **910/910, código 0**; 888/888 também da cópia extraída do pacote 1.0.12, **sem Qt no PATH** |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | **913/913, código 0**, também da cópia extraída do pacote 1.0.13, **sem Qt no PATH** |
 | Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | **38 telas, 0 inalcançável** |
 | Toque real do Windows | — | — | — | — | **7 modos, todos aprovados**, na cópia extraída |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) |
@@ -1354,7 +1355,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 910 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 913 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
 powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
@@ -1473,7 +1474,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **910 casos e 38 telas**, e o pacote de apresentação é
+verificação chegou a **913 casos e 38 telas**, e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

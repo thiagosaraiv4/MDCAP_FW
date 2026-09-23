@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **22/09/2026, noite** — **PACOTE 1.0.13 LIBERADO** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`), com a revisão do pai do Thiago **aprovada** (EE vermelho, plausibilidade só com exame, eixos 100–500 e 1.000–4.000), o simulador em **modo Espontâneo** e o paciente de demonstração com 42 anos e predito válido. Auditado da cópia extraída pelo Explorer, sem Qt no PATH: bateria **913 ok / 0 falhas**, toque real em todos os modos, `auditoria-quiosque.ps1` 24 de 24. **Comece por "ONDE ESTAMOS", logo abaixo.**
+> Última atualização: **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag git **`v1.0.13`** no commit do build (`1807cff`). **Próximo passo: o teste no painel físico.** A faixa âmbar ficou para o backlog da próxima versão de engenharia. **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -24,8 +24,16 @@ Traz:
 - a curva de RQ violeta, a correção de peso e altura, o modo quiosque (três
   `.bat`) e o `ADVANTECH-PASSO-A-PASSO.txt`.
 
-A 1.0.12, a 1.0.11 e a 1.0.10 continuam em `C:/dev/`. O código e o pacote estão
-em dia: nada mudou no programa depois do build da 1.0.13.
+**Aprovado e congelado pelo Thiago em 22/09** como o pacote oficial de
+distribuição para a apresentação na Advantech. Tag git **`v1.0.13`** no commit
+`1807cff`, de onde saiu o `.exe` (build release com a árvore limpa); os seis
+arquivos do pacote que vêm do repositório (LEIA-ME, passo a passo, os três
+`.bat` e o exame do pendrive) têm o mesmo conteúdo desse commit, conferido.
+O commit seguinte, `f659258`, só registra a auditoria.
+
+**O que vem agora: o teste no painel físico.** Nada muda no pacote até lá.
+
+A 1.0.12, a 1.0.11 e a 1.0.10 continuam em `C:/dev/`.
 
 **Também entregue, na madrugada de 22/09:** `C:/dev/MetabolixM1_comparacao_telas.zip`,
 SHA-1 `167b0f7b…`, 3.078.924 bytes. Tem sete imagens: cada desenho do William
@@ -73,14 +81,23 @@ Os comandos para reproduzir estão em `RELATORIO_SW_FW.md` §9.
     reproduz;
   - o **paciente de demonstração**: masculino, 42 anos, 170 cm, 80 kg.
 
-**Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
+**Backlog da próxima versão de engenharia** (decidido em 22/09: fica como está
+na 1.0.13, que está congelada):
 
-0. **A faixa âmbar escura, em deuteranopia** (22/09): a tinta branca pedida
-   pelo William só se lê sobre âmbar escuro, e âmbar escuro fica a ΔE **2,3** do
-   vermelho do botão "Apagar exame" logo abaixo (o âmbar claro ficava a 15,8).
-   O que separa os dois é texto, ícone e forma. As saídas são manter, ou voltar
-   só a faixa ao âmbar claro com tinta preta (o cartão de REE não tem esse custo).
-   É do Thiago.
+- **A faixa âmbar escura, em deuteranopia.** A tinta branca pedida pelo William
+  só se lê sobre âmbar escuro, e âmbar escuro fica a ΔE **2,3** do vermelho do
+  botão "Apagar exame", logo abaixo (o âmbar claro ficava a 15,8). O que separa
+  os dois hoje é texto, ícone e forma. O caminho já medido: voltar só a faixa ao
+  âmbar claro com tinta preta, trocando `COL_WARN_DEEP` por `COL_WARN` e a tinta
+  por preto no `examList.c` (o cartão de REE não tem esse custo). Separar pela
+  claridade pede marrom, que sai do desenho e fica abaixo de 3:1 contra o fundo
+  do diálogo.
+- **A primeira checagem do `--saida`** falhou uma vez em três rodadas na
+  auditoria da 1.0.13 (a seta depois do primeiro movimento do mouse, logo ao
+  abrir). Vale medir o tempo até o programa responder ao cursor, antes de mexer
+  no teste.
+
+**Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
 1. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
    carboidrato que a planilha do pai (Frayn + kcal/g), medido no exame antigo. É
    decisão clínica.
@@ -225,6 +242,14 @@ quem apresenta, o efeito seria a seta aparecer no segundo movimento do mouse.
 ### O que NÃO foi verificado
 
 O mesmo da 1.0.12: o painel Advantech de verdade e a placa.
+
+### Fechamento (22/09, noite)
+
+O Thiago aprovou e **congelou** a 1.0.13 como o pacote oficial para a
+apresentação na Advantech, e manteve a faixa âmbar como está (backlog). Tag
+**`v1.0.13`** no `1807cff`, enviada ao GitHub; `main` sincronizada com a
+origem e árvore limpa. O ZIP fica em `C:/dev/` como o pacote de distribuição.
+Aguardando o teste no painel físico.
 
 ---
 

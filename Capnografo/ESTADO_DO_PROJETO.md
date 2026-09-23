@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag git **`v1.0.13`** no commit do build (`1807cff`). **Próximo passo: o teste no painel físico.** A faixa âmbar ficou para o backlog da próxima versão de engenharia. **Comece por "ONDE ESTAMOS", logo abaixo.**
+> Última atualização: **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
 
@@ -32,6 +32,21 @@ arquivos do pacote que vêm do repositório (LEIA-ME, passo a passo, os três
 O commit seguinte, `f659258`, só registra a auditoria.
 
 **O que vem agora: o teste no painel físico.** Nada muda no pacote até lá.
+
+**Instalação por terceiros.** O Ricardo ou o Vítor instala no painel, porque o
+pai do Thiago não passa lá antes de o equipamento seguir para o aeroporto. A
+pasta de envio é `C:/dev/enviar-grupo-v1.0.13/`: o ZIP (cópia com o mesmo SHA-1
+do oficial), o passo a passo, a imagem de antes e agora, e `MENSAGEM-GRUPO.txt`,
+já com as condições da auditoria externa (seção abaixo). Dentro dela, o ZIP
+apareceu renomeado para `MetabolixM1_simulador.zip` logo depois do envio, por
+causa desconhecida. O nome certo foi devolvido: conferir antes de citar.
+
+**Auditoria externa independente: GO com condições** (seção "AUDITORIA EXTERNA
+DA 1.0.13"). O operador precisa, antes de reiniciar o painel:
+- deixar todos os limites de alarme desligados e **não** tocar em "Carregar
+  sugeridos";
+- rodar o `instalar` com o mesmo usuário do login automático;
+- não tocar em nada no reinício, até o simulador abrir sozinho.
 
 A 1.0.12, a 1.0.11 e a 1.0.10 continuam em `C:/dev/`.
 
@@ -96,6 +111,27 @@ na 1.0.13, que está congelada):
   auditoria da 1.0.13 (a seta depois do primeiro movimento do mouse, logo ao
   abrir). Vale medir o tempo até o programa responder ao cursor, antes de mexer
   no teste.
+- **Da auditoria externa** (detalhe na seção dela):
+  - **o alarme de FR com o exame sem FR:** os limites sugeridos têm FR 8–35
+    (`alarms.c:91-93`), e a FR é julgada em qualquer modo, inclusive no
+    Espontâneo, que nem mostra FR;
+  - **duas cópias do simulador:** o `iniciar_quiosque.bat` confere se já está
+    aberto antes dos 8 s de espera, e o exe não tem trava própria;
+  - **o texto de alarme passa por baixo do "i" e do sino** na barra de estado
+    (desde 17/09);
+  - **quatro definições de "exame ativo":** o paciente do simulador e o
+    histórico usam "≠ IDLE"; "sinal implausível", "pronto ou gravando"; os
+    alarmes fisiológicos, "pronto, gravando ou finalizado". Unificar, e registrar
+    a mudança de alarme de 22/09 como mudança de risco (IEC 62304 / ISO 14971);
+  - **o histórico da monitoração não é zerado entre exames no aparelho:**
+    `calorimeterRestartHistory()` só é chamado pelo simulador;
+  - **a curva de EE contra o vermelho de alarme em daltonismo:** ΔE ~9,1–9,4, e
+    5,0–5,6 contra as barras verdes de marcador em deuteranopia. O LEIA-ME
+    exagera ao dizer "distinto inclusive em daltonismo";
+  - **teclas do tour ativas no quiosque:** F1–F15 e PageUp/PageDown gravam
+    exames de demonstração na pasta real;
+  - **o app não reabre se cair** (o assert chama `abort()`) e não se ajusta a
+    troca de resolução depois de aberto.
 
 **Decisões pendentes (clínicas ou de produto), em ordem de quem depende delas:**
 1. **Substratos**: a conta do aparelho (RQ interpolado) dá ~3,9 pontos a menos de
@@ -170,6 +206,65 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
 | `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
 | `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 🔍 AUDITORIA EXTERNA DA 1.0.13 — GO com condições (22/09/2026, noite)
+
+> Pedido do Thiago: um agente **sem o contexto da sessão** (Opus), com um prompt
+> de auditor externo (IEC 62304 / IEC 60601-1-8 / ISO 14971), fazendo revisão
+> adversária de `fbed90d..1807cff` antes da instalação por terceiros. Só
+> leitura: sem commit, sem mexer no ZIP, com dados em pasta temporária e sem
+> injetar toque. Ele confirmou que deixou tudo como estava.
+
+### O que ele verificou por conta própria
+
+- **O pacote:** ZIP `795c239b…` e exe `0ff26847…`. Os arquivos vindos do
+  repositório são idênticos ao `1807cff`, e os `.bat` são ASCII com CRLF puro.
+- **A bateria**, na cópia extraída, com PATH só do Windows: **913 ok / 0
+  falhas**, e as 38 capturas.
+- **O firmware do `1807cff`**, pelo Makefile (e não pelo build gerenciado do
+  CubeIDE): 0 erros e `.text` de 499.988 B. São os mesmos 7 warnings do
+  `fbed90d`, **nenhum novo**. No ELF, a calibração tem 6 × 6.667 = 40.002 ms e o
+  modo inicial é Ventilador: a aceleração ficou só no simulador.
+- **Os eixos e as contas:** as 56 amostras cabem nos eixos novos. Não há
+  divisão por zero (`sensors.c:61-65`, `calorimeter.c:2273`).
+- **As cores**, recalculadas por ele: os números batem com os do projeto.
+- **Os caminhos:** espaço, acento, parênteses e `&` são seguros nos `.bat`.
+
+### Riscos
+
+| severidade | achado | onde |
+|---|---|---|
+| **bloqueador** | nenhum | — |
+| **alto** | alarme "Frequência respiratória baixa" fixo, e "Gasto energético acima da faixa" em 90 s a cada volta, **se** os limites sugeridos forem carregados ou vierem gravados de versão anterior (`alarms.bin` passa entre versões). Verificado por ele num arnês com o `alarms.c` congelado. A bateria não pega porque não instala a persistência (`lvglsimulator.cpp:7202-7208`) | `alarms.c:39-46, 91-93, 345` |
+| médio | duas cópias abertas se alguém clicar durante os 8 s de espera (verificado: 2 processos na mesma pasta de dados) | `iniciar_quiosque.bat:37-48` |
+| médio | texto de alarme por baixo do "i" e do sino (capturas 11 e 22) | `calorimeter.c:2013-2016` |
+| médio | quatro definições de "exame ativo" (ver o backlog em ONDE ESTAMOS) | `sim_stubs.cpp`, `calorimeter.c`, `alarms.c:266-276` |
+| médio | histórico não zerado entre exames no aparelho | `calorimeter.c:2695` |
+| médio | EE a ΔE ~9 do alarme em daltonismo; 5,0–5,6 das barras de marcador em deuteranopia | `mdiTheme.c` |
+| médio | arranque do quiosque provado só neste PC; o app não reabre se cair | `mainwindow.cpp`, `lv_conf.h:336-341` |
+| médio | teclas do tour gravam exames fictícios na pasta real | `mainwindow.cpp:455-476` |
+| cosmético | VT 0 / RF 0 no modo Ventilador com "Demo Espontâneo"; faixa âmbar × "Apagar" (ΔE 2,3 em deuteranopia); "183% do predito" pode gerar pergunta clínica (o loop vai de 126% a 185%); escala em 12 px ilegível a 1,5 m (aceito); a seta que falhou só no primeiro movimento do mouse | — |
+
+### Condições, e onde estão
+
+Foram para a mensagem do grupo (`C:/dev/enviar-grupo-v1.0.13/MENSAGEM-GRUPO.txt`):
+- limites de alarme desligados, e não tocar em "Carregar sugeridos";
+- o mesmo usuário do login automático no `instalar`;
+- não tocar em nada no reinício;
+- não usar teclas F nem PageUp/PageDown;
+- Smart App Control: não desligar, chamar o Thiago.
+
+O auditor também sugeriu, para o operador:
+- se o simulador fechar sozinho, reabrir pelo `iniciar_quiosque.bat` e mandar o
+  `lv_assert.txt`;
+- se aparecer um alarme antigo num painel que já tinha versão anterior, não
+  apagar `%LOCALAPPDATA%\MetabolixM1\hmbl-exames` sem o OK do Thiago.
+
+**Não verificado por ele nem aqui:** o painel físico (driver de toque, o gesto
+naquele vidro, a frente no login real, os 8 s, o Smart App Control, o login
+automático) e o build gerenciado do CubeIDE.
 
 ---
 

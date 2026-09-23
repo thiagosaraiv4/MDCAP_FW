@@ -11,7 +11,9 @@
 > entraram `ON_WARN` e `CURVE_RQ`. Em 22/09 entraram `ACCENT_DEEP`, `WARN_DEEP`
 > e `ON_DEEP`, e o `ON_WARN` saiu (ver a nota no fim do A-04); à noite, `CURVE_EE`,
 > a cor da curva de EE, que era o mesmo azul do VCO2. É vermelha, a pedido, e a
-> bateria cobra que fique a ΔE ≥ 10 do `ALARM`.
+> bateria cobra que fique a ΔE ≥ 10 do `ALARM` em visão normal. A auditoria
+> externa de 22/09 mediu ~9,1–9,4 do `ALARM` com daltonismo, e 5,0–5,6 das
+> barras verdes de marcador em deuteranopia: está no backlog.
 >
 > Artefatos em [`HM_BL/Docs/auditoria-temas/`](HM_BL/Docs/auditoria-temas/):
 > o patch, o arnês de reprodução e a foto antes/depois.

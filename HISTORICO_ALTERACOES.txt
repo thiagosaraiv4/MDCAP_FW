@@ -195,3 +195,8 @@ Marcos, para orientar a busca:
 - 22/09  (noite) pacote 1.0.13: a revisao aprovada, modo Espontaneo e
          paciente de demonstracao com 42 anos e predito valido; aprovado e
          congelado para a apresentacao na Advantech (tag v1.0.13)
+- 23/09  revisao independente do firmware (agente sem contexto): serve so
+         como demonstrador de interface; achados R-1 a R-9 no backlog do
+         ESTADO, por norma, arquitetura e contas; relatorio inteiro em
+         HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md. Nenhum codigo mudou:
+         firmware congelado no 3a36955

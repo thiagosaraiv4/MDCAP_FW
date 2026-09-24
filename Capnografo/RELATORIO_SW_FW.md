@@ -1290,6 +1290,37 @@ VCO2 em STPD e ventilação em BTPS é a convenção da calorimetria indireta. S
 MAG4 entregar em outra condição, a conversão é do backend, e precisa estar
 escrita antes de alguém comparar medidas com equipamento de referência.
 
+### 7.4 Revisão independente do firmware (23/09/2026)
+
+Uma revisão feita por um agente sem o contexto do projeto leu, compilou e mediu
+o firmware no commit `3a36955`. **Veredito: serve na bancada como demonstrador
+de interface; não serve para medir ninguém.** Isso confirma a fronteira de
+§6.1 e acrescenta cinco achados críticos:
+
+1. **Nenhum dado real do analisador chega à tela.** O build padrão é o de
+   demonstração; a UART4 só transmite; a calibração sempre aprova; "MAG pronto"
+   é um relógio de 40 s; as recusas do MAG são descartadas.
+2. **Não há watchdog**, e toda falha termina em laço infinito com a tela
+   congelada, a GPU incluída.
+3. **"Exame ativo" é decidido em 12 lugares, com critérios diferentes.** Na
+   preparação e na calibração nenhum alarme fisiológico é avaliado; depois de
+   finalizar, os fisiológicos valem sem o alarme técnico de contexto; a FR é
+   julgada em qualquer modo.
+4. **O histórico da monitoração não zera entre exames no aparelho**, e contamina
+   a flag de estado estacionário gravada no CSV.
+5. **O relógio do exame é o timer da interface**, e a energia acumula em
+   float32.
+
+A revisão também mostrou que **DMA não é necessário na UART4**: a interrupção
+por byte tem margem acima de 100×.
+
+O código do firmware ficou **congelado** por decisão do responsável técnico.
+As correções propostas (R-1 a R-9) e a ordem de ataque estão no
+`ESTADO_DO_PROJETO.md`: primeiro as de lógica pura, testáveis em simulador;
+watchdog e recepção da UART só com a placa e o analisador na bancada. O
+relatório completo, com o código proposto, está em
+`HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md`.
+
 ---
 
 ## 8. Conformidade normativa
@@ -1322,13 +1353,26 @@ Pendente de definição clínica: **os limiares**. Os valores oferecidos hoje s�
 ponto de partida derivado de faixas de plausibilidade fisiológica, e a tela
 declara isso ao operador em vez de deixá-lo supor.
 
+> ⚠️ **Ressalvas da revisão de 23/09/2026 (§7.4).** O que está listado acima
+> foi verificado na aplicação, em simulador. No firmware do kit:
+> - **não há backend de áudio**, e o alarme é só visual;
+> - a pausa de 120 s avança com passo fixo, e não com o tempo real;
+> - não há histerese nem retenção;
+> - na preparação e na calibração **nenhum** alarme fisiológico é avaliado,
+>   nem o de FiO2;
+> - o **máximo de FR nasce ligado**, em 35 irpm, porque o padrão de fábrica
+>   depende da ordem do enum. Das variáveis que o motor vigia, é o único limite
+>   que nasce ligado.
+>
+> Cada ponto está no backlog de firmware do `ESTADO_DO_PROJETO.md` (N-1 a N-7).
+
 ### 8.2 IEC 62304 — SOUP
 
 | Componente | Versão | Uso |
 |---|---|---|
 | LVGL | 9.5.0 | Biblioteca gráfica |
 | ThorVG | 0.15.3 | Renderização vetorial (embarcado no LVGL) |
-| stb_truetype | — | Motor de fontes TrueType |
+| stb_truetype | — (**modificado**, em `HM_BL/Application/Fonts/gl_true_type.c`) | Motor de fontes TrueType. A cópia modificada tem um defeito latente no alocador, achado na revisão de 23/09/2026 (§7.4, R-9) |
 | STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
 | STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `HM_BL` |
 | BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911`, Octo-SPI `MX66UW1G45G` |

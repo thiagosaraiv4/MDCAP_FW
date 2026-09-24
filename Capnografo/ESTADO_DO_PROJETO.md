@@ -41,9 +41,12 @@ relatório inteiro em `HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md`) diz que o
 firmware serve na bancada **como demonstrador de interface**, e não para medir
 ninguém. **Decidido pelo Thiago:**
 - em 23/09, só documentação; nenhum código muda;
-- quando mexer, a ordem é: R-2 e R-3, depois R-8, depois R-5;
-- R-1 (watchdog) e R-7 (recepção da UART) só com a placa no depurador e o MAG
-  na bancada;
+- quando mexer, a ordem é:
+  1. **Fase 1:** R-2, R-3 e R-4 (ciclo de vida e máquina de estados do exame);
+  2. **R-8**;
+  3. **Fase 2:** R-5 e R-9 (integridade numérica e memória);
+  4. **Fase 3:** R-1 (watchdog), R-7 (recepção da UART) e R-6 (Haldane), só
+     com a placa no depurador e o MAG na bancada;
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
 
@@ -257,20 +260,32 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 - **O R-1 (watchdog) não começa agora.** Sem a placa ligada ao depurador, um
   IWDG que estoure durante o desenho do LVGL e da NemaGFX vira boot loop, e o
   bring-up do Ricardo na bancada fica mais difícil.
-- **Ordem de ataque**, quando for mexer:
-  1. **R-2 e R-3:** um contexto de exame só, e o histórico zerado. É lógica
-     pura, testável por asserção na bateria;
-  2. **R-8:** abortar pede toque longo e não apaga a gravação (usabilidade
-     clínica e perda de dados);
-  3. **R-5:** proteções numéricas (RQ com VO2 perto de zero) e o sentinela de
-     CV;
-  4. **R-1 e R-7:** watchdog e recepção da UART, **só com a bancada ativa**, com
-     a placa e o MAG;
+- **Ordem de ataque**, quando for mexer. As fases foram fechadas em 23/09, à
+  noite, quando R-4, R-9 e R-6 ganharam lugar:
+  1. **Fase 1: ciclo de vida e máquina de estados do exame.**
+     - **R-2:** um contexto de exame só;
+     - **R-3:** o histórico zerado a cada exame;
+     - **R-4:** o relógio do exame sai da tela e vai para o laço principal.
+
+     R-2 e R-3 são lógica pura, testável por asserção na bateria. O R-4 é o
+     único da fase que mexe no laço principal (`main.c`). O simulador não
+     compila o `main.c`, então precisa do mesmo chamador; sem ele o exame não
+     anda no simulador, e a bateria não exercita o R-4.
+  2. **R-8, logo depois da Fase 1:** abortar pede toque longo e não apaga a
+     gravação (usabilidade clínica e perda de dados). Fica onde já estava
+     decidido.
+  3. **Fase 2: integridade numérica e robustez de memória.**
+     - **R-5:** proteções numéricas (RQ com VO2 perto de zero) e o sentinela
+       de CV;
+     - **R-9:** o alocador do `stb`.
+  4. **Fase 3: bancada física, com a placa e o MAG.** Só com a bancada ativa.
+     - **R-1:** watchdog;
+     - **R-7:** recepção da UART;
+     - **R-6:** conferência de Haldane, que depende também do contrato do MAG4
+       dizer em que condição vem o gás.
   5. **`demo_backends.*` e `mag_uart.c`:** protegidos até autorização expressa,
      alinhada com a equipe. O R-7 mexe em `mag_uart.c`. O achado de dados
      sintéticos sem aviso, na tabela N-3, mexe em `demo_backends.*`.
-- **Sem posição na ordem, ainda:** R-4 (relógio do exame), R-6 (conferência de
-  Haldane) e R-9 (alocador do `stb`).
 
 **Atenção para quem pegar o R-2:** ele muda o comportamento de alarme, então
 entra como mudança de risco (IEC 62304 §7.4, ISO 14971), junto com a regra de
@@ -326,10 +341,10 @@ revisor ainda não medido; o resto ele leu, compilou ou mediu.
 
 | id | achado | onde | resposta |
 |---|---|---|---|
-| N-1 | **"Exame ativo" é decidido em 12 lugares (A a L), com critérios diferentes.** Em SETUP e CALIBRATING **nenhum** alarme fisiológico é avaliado, nem o de FiO2, que é de prioridade alta. Em FINISHED os fisiológicos valem, mas o "sinal implausível" não: paciente desconectado depois de "Finalizar" dá VO2, REE e RQ baixos com "Teste finalizado" em verde, um alarme falso sem contexto. A FR é julgada em qualquer modo. O máximo de FR nasce ligado pela ordem do enum | `alarms.c:45`, `:266-276`; `calorimeter.c:2364`, `:2386-2388`; `appDefaults.c:22`; tabela completa no relatório, §1 | **R-2** (1º) |
-| N-2 | **O histórico não zera entre exames no aparelho.** As curvas do paciente anterior ficam até 10 min no exame seguinte. A janela de 5 min, já cheia, dá a flag ESTÁVEL, que vai para o CSV, às primeiras amostras do exame novo (`examFlow.c:352`). Aparece um marcador fantasma, porque `markerCount` volta a 0 e `trendMarkSeen` guarda o número antigo. `hmbl.monitor.elapsedSec`, o cronômetro da tela, nunca zera | `calorimeter.c:2364-2371`, `:2509-2536`, `:2529-2532`, `:2540`, `:2695`; `examFlow.c:194` | **R-3** (1º) |
+| N-1 | **"Exame ativo" é decidido em 12 lugares (A a L), com critérios diferentes.** Em SETUP e CALIBRATING **nenhum** alarme fisiológico é avaliado, nem o de FiO2, que é de prioridade alta. Em FINISHED os fisiológicos valem, mas o "sinal implausível" não: paciente desconectado depois de "Finalizar" dá VO2, REE e RQ baixos com "Teste finalizado" em verde, um alarme falso sem contexto. A FR é julgada em qualquer modo. O máximo de FR nasce ligado pela ordem do enum | `alarms.c:45`, `:266-276`; `calorimeter.c:2364`, `:2386-2388`; `appDefaults.c:22`; tabela completa no relatório, §1 | **R-2** (Fase 1) |
+| N-2 | **O histórico não zera entre exames no aparelho.** As curvas do paciente anterior ficam até 10 min no exame seguinte. A janela de 5 min, já cheia, dá a flag ESTÁVEL, que vai para o CSV, às primeiras amostras do exame novo (`examFlow.c:352`). Aparece um marcador fantasma, porque `markerCount` volta a 0 e `trendMarkSeen` guarda o número antigo. `hmbl.monitor.elapsedSec`, o cronômetro da tela, nunca zera | `calorimeter.c:2364-2371`, `:2509-2536`, `:2529-2532`, `:2540`, `:2695`; `examFlow.c:194` | **R-3** (Fase 1) |
 | N-3 | **O dado da tela é sintético e nada avisa.** O build padrão é o de demonstração. A calibração sempre aprova e grava "aprovada". "MAG pronto" é só um relógio de 40 s. As recusas do MAG são descartadas: com recusa, a tela diz "Coletando" do mesmo jeito. `examFlowFinish` encerra o MAG antes de confirmar a gravação. `examFlowStartSetup` descarta a gravação sem encerrar o MAG | `Makefile:230`; `demo_backends.c:70-94`; `testFlow.c:994-1003`, `:1154-1159`; `mag.c:46-48`, `:120-134`; `examFlow.c:91`, `:159`, `:249`, `:262` | sem R; pede o parser do MAG e mexe em `demo_backends.*` (**protegido**) |
-| N-4 | **Um toque só**, no botão de 36×30 px da barra, **apaga o exame em gravação**, sem confirmação. Numa internação de dias, é perda do exame por erro de uso | `calorimeter.c:1365-1371`, `:2011`; `examStore.c:223-229` | **R-8** (2º) |
+| N-4 | **Um toque só**, no botão de 36×30 px da barra, **apaga o exame em gravação**, sem confirmação. Numa internação de dias, é perda do exame por erro de uso | `calorimeter.c:1365-1371`, `:2011`; `examStore.c:223-229` | **R-8** (depois da Fase 1) |
 | N-5 | **O alarme é só visual no firmware:** não há backend de áudio (`audioSetBackend` fora do ELF). O relógio de silêncio de 2 min usa dt fixo. Não há histerese nem retenção, com risco de alarme que liga e desliga. Com o enlace caído, os alarmes são avaliados sobre valores congelados | `app.cpp:65`; `alarms.c:345-361` | sem R |
 | N-6 | **`ALARM_TECH_CALIB_EXPIRED` nunca dispara:** `calFactorsMarkDone` só roda ao carregar do armazenamento, e `lastEpoch` fica sempre 0 | `calStore.c:188`; `alarms.c:316` | sem R |
 | N-7 | **Enlace caído pode não ser detectado.** O tempo sem quadro só conta se `sensorsTick` rodar periodicamente, e o `demo_backends.c` diz que no produto ela seria chamada "pela chegada de quadro". Sensor vivo e congelado (sequencial repetido) não é detectado, embora o `sensors.h` prometa. INFERÊNCIA sobre a intenção | `sensors.c:117`; `demo_backends.c:328` | sem R |
@@ -347,24 +362,24 @@ revisor ainda não medido; o resto ele leu, compilou ou mediu.
 
 | id | achado | onde | resposta |
 |---|---|---|---|
-| A-1 | **Sem watchdog, e toda falha termina em laço infinito** com a última imagem na tela, números e faixa de alarme incluídos. O LTDC continua varrendo, então nada mostra que travou. São cinco caminhos: `Error_Handler`, `FaltaFatal`, `LV_ASSERT_HANDLER while(1)`, o `assert()` da newlib (22 chamadas no `gl_true_type.c`) e a espera sem teto pela GPU, cuja interrupção de erro é desligada. A semeadura de exames de demonstração leva até 15 s antes do laço e, com watchdog, teria de alimentá-lo | `main.c:379-386`, `:599-639`; `stm32u5xx_it.c:43-63`; `lv_conf.h:344`; `lv_draw_nema_gfx_stm32_hal.c:142-148`; `board_shim.c:149-154` | **R-1** (4º, só com a placa) |
-| A-2 | **O relógio do exame é o timer da interface.** `examFlowTick(500)` roda com intervalo fixo em `calorimeterTask`. Cada abertura da tela de monitoração dá um tique a mais (via `guiBack`). O atraso do timer do LVGL nunca é recuperado | `calorimeter.c:2538`, `:2936`; `guiNav.c:157-159`; `lv_timer.c:348` | **R-4** (sem ordem) |
-| A-3 | **UART4 sem recepção útil.** Não há parser. Byte com erro de quadro ou ruído entra no anel como bom. O único consumidor é a ponte para a USB, 64 B por volta, e sem a CN2 aberta o anel enche e fica cheio. **DMA não é necessário**, desde que o parser consuma o anel a cada volta, sem depender da USB, e nada longo trave o laço. Candidatas a trava (INFERÊNCIA): `examResultsBestWindow` O(n·janela), o toque com timeout de 1 s e, no produto, 7 leituras I2C de 100 ms por segundo | `mag_uart.c:92-98`, `:168-186`, `:205-221`; `examResults.c:283-298`; `stm32u5g9j_discovery_bus.c:865`; `powerManager.cpp:36-58` | **R-7** (4º, com o MAG; **protegido**) |
+| A-1 | **Sem watchdog, e toda falha termina em laço infinito** com a última imagem na tela, números e faixa de alarme incluídos. O LTDC continua varrendo, então nada mostra que travou. São cinco caminhos: `Error_Handler`, `FaltaFatal`, `LV_ASSERT_HANDLER while(1)`, o `assert()` da newlib (22 chamadas no `gl_true_type.c`) e a espera sem teto pela GPU, cuja interrupção de erro é desligada. A semeadura de exames de demonstração leva até 15 s antes do laço e, com watchdog, teria de alimentá-lo | `main.c:379-386`, `:599-639`; `stm32u5xx_it.c:43-63`; `lv_conf.h:344`; `lv_draw_nema_gfx_stm32_hal.c:142-148`; `board_shim.c:149-154` | **R-1** (Fase 3) |
+| A-2 | **O relógio do exame é o timer da interface.** `examFlowTick(500)` roda com intervalo fixo em `calorimeterTask`. Cada abertura da tela de monitoração dá um tique a mais (via `guiBack`). O atraso do timer do LVGL nunca é recuperado | `calorimeter.c:2538`, `:2936`; `guiNav.c:157-159`; `lv_timer.c:348` | **R-4** (Fase 1) |
+| A-3 | **UART4 sem recepção útil.** Não há parser. Byte com erro de quadro ou ruído entra no anel como bom. O único consumidor é a ponte para a USB, 64 B por volta, e sem a CN2 aberta o anel enche e fica cheio. **DMA não é necessário**, desde que o parser consuma o anel a cada volta, sem depender da USB, e nada longo trave o laço. Candidatas a trava (INFERÊNCIA): `examResultsBestWindow` O(n·janela), o toque com timeout de 1 s e, no produto, 7 leituras I2C de 100 ms por segundo | `mag_uart.c:92-98`, `:168-186`, `:205-221`; `examResults.c:283-298`; `stm32u5g9j_discovery_bus.c:865`; `powerManager.cpp:36-58` | **R-7** (Fase 3; **protegido**) |
 | A-4 | **Código antigo sobre a UART4.** `Spo2Sensor(&huart4)` e `EtCO2Sensor(&huart7)` são iniciados no arranque sobre handles zerados; hoje são inertes (a HAL devolve BUSY). Se algum for ligado: leitura fora do vetor, escrita da FR por ISR sem `volatile`, e **dois handles para a mesma UART4** | `app.cpp:38-39`, `:588-589`; `Spo2.cpp:48-51`; `EtCO2.cpp:68-70`; `board_shim.c:61`; `mag_uart.c:85` | tirar do build ou pôr limites |
 | A-5 | **Corrida na USB:** o laço e a ISR fazem leitura-modificação-escrita do `DIEPEMPMSK` sem trava. Só afeta o andaime de bancada | `stm32u5xx_ll_usb.c:851`; `stm32u5xx_hal_pcd.c:1154`, `:2307`; `usbd_cdc_if.c:60-76` | mascarar a interrupção da USB em `usbCdcEnvia` |
 | A-6 | **Possível rasgo de imagem:** `flush_cb` libera o buffer sem esperar o recarregamento do LTDC, e o painel (62,6 Hz) e o LVGL (16 ms) andam no mesmo ritmo. Só visual. INFERÊNCIA; o `lvgl_port.h` já registra | `main.c:474-478` | liberar no callback de recarregamento |
 | A-7 | **Memória.** O TLSF de 512 KiB aloca a cada `lv_label_set_text`, ~20 vezes a cada 500 ms, e se acabar cai em `while(1)`. O `malloc` da newlib também está ligado, pela `String` do `BQ24295::getStatus` (1 vez por segundo no produto; no kit não roda) e pelo `__assert_func`, com `_sbrk` sem limite. A pilha não tem guarda. A ECC da SRAM3 não é conferida no arranque, e o mapa de RAM contínuo depende dela desligada | `lv_conf.h:116`; `.ld:24-27` | conferir a ECC da SRAM3 e ligar o `MSPLIM` |
-| A-8 | **Corrupção de memória latente no rasterizador de fontes:** o alocador soma em unidades de 4 B e incrementa em bytes, e o segundo bloco cairia dentro de `MemVertex`. Não há limite em `MemVertex`, `MemEdge`, `Mempoint` e `scanline_data`. Só com mais de 64 arestas ativas num glifo. Defeito lido no código; alcance é INFERÊNCIA | `gl_true_type.c:483-485` | **R-9** (sem ordem) |
+| A-8 | **Corrupção de memória latente no rasterizador de fontes:** o alocador soma em unidades de 4 B e incrementa em bytes, e o segundo bloco cairia dentro de `MemVertex`. Não há limite em `MemVertex`, `MemEdge`, `Mempoint` e `scanline_data`. Só com mais de 64 arestas ativas num glifo. Defeito lido no código; alcance é INFERÊNCIA | `gl_true_type.c:483-485` | **R-9** (Fase 2) |
 | A-9 | O retorno de `lv_snprintf` vira deslocamento sem teto: estouro se um texto traduzido crescer. INFERÊNCIA quanto ao alcance | `calorimeter.c:701-711`; `predicted.c:43` | sem R |
 
 #### Integridade matemática
 
 | id | achado | onde | resposta |
 |---|---|---|---|
-| M-1 | **Condição do gás não definida.** O contrato com o MAG não diz se VO2 e VE vêm em STPD. Se vier ATPS tratado como STPD, o erro é de ~11 % a 22 °C e 760 mmHg, e ~23 % a 25 °C e 700 mmHg (INFERÊNCIA). O fator `CAL_F_AMB_PRESS` existe e nenhuma conta o lê. O firmware recebe FiO2, FeO2, FeCO2 e VE e não confere o VO2 contra eles. Sensibilidade de Haldane com VE de 8 L/min: 0,1 ponto percentual de FiO2 muda o VO2 ~4 % a 21 %, ~8 % a 60 % e ~16 % a 80 %, o que justifica o teto de 60 % | `sensors.h:38-46` | **R-6** (sem ordem; depende do contrato do MAG4) |
-| M-2 | **RQ infinito.** VO2 positivo e minúsculo passa pela guarda `> 0`, e o RQ vira +Inf. Daí vêm conversões de float para inteiro fora da faixa, que são comportamento indefinido em C (no ARM saturam). O sinal não é conferido: VO2, VCO2 ou VE negativos passam. Com VO2 = 0, o REE continua ≠ 0 (1,59·VCO2) | `sensors.c:62-63`, `:85-93`; `calorimeter.c:2220`, `:2523`; `examStore.c:380` | **R-5** (3º) |
-| M-3 | **CV de 0 % em verde sem dado.** Com média ≤ 0, `coefVariation` devolve 0 e o arco mostra "0 %" verde, que se lê como estável. Em SETUP, CALIBRATING e FINISHED, onde `signalOk` é forçado verdadeiro, `calorimeterIsSteady()` chega a dar verdadeiro com uma janela de zeros. O CV da tela usa desvio populacional e o dos resultados, amostral | `calorimeter.c:2273` | **R-5** (3º) |
-| M-4 | **Energia em float32 com dt fixo:** −1,3 % a +0,7 % em 4 a 10 dias, só pela precisão. Medido em simulação IEEE float32 no PC, não no alvo | `calorimeter.c:2456` | **R-4** (sem ordem) |
+| M-1 | **Condição do gás não definida.** O contrato com o MAG não diz se VO2 e VE vêm em STPD. Se vier ATPS tratado como STPD, o erro é de ~11 % a 22 °C e 760 mmHg, e ~23 % a 25 °C e 700 mmHg (INFERÊNCIA). O fator `CAL_F_AMB_PRESS` existe e nenhuma conta o lê. O firmware recebe FiO2, FeO2, FeCO2 e VE e não confere o VO2 contra eles. Sensibilidade de Haldane com VE de 8 L/min: 0,1 ponto percentual de FiO2 muda o VO2 ~4 % a 21 %, ~8 % a 60 % e ~16 % a 80 %, o que justifica o teto de 60 % | `sensors.h:38-46` | **R-6** (Fase 3; depende do contrato do MAG4) |
+| M-2 | **RQ infinito.** VO2 positivo e minúsculo passa pela guarda `> 0`, e o RQ vira +Inf. Daí vêm conversões de float para inteiro fora da faixa, que são comportamento indefinido em C (no ARM saturam). O sinal não é conferido: VO2, VCO2 ou VE negativos passam. Com VO2 = 0, o REE continua ≠ 0 (1,59·VCO2) | `sensors.c:62-63`, `:85-93`; `calorimeter.c:2220`, `:2523`; `examStore.c:380` | **R-5** (Fase 2) |
+| M-3 | **CV de 0 % em verde sem dado.** Com média ≤ 0, `coefVariation` devolve 0 e o arco mostra "0 %" verde, que se lê como estável. Em SETUP, CALIBRATING e FINISHED, onde `signalOk` é forçado verdadeiro, `calorimeterIsSteady()` chega a dar verdadeiro com uma janela de zeros. O CV da tela usa desvio populacional e o dos resultados, amostral | `calorimeter.c:2273` | **R-5** (Fase 2) |
+| M-4 | **Energia em float32 com dt fixo:** −1,3 % a +0,7 % em 4 a 10 dias, só pela precisão. Medido em simulação IEEE float32 no PC, não no alvo | `calorimeter.c:2456` | **R-4** (Fase 1) |
 
 A auditoria externa de 22/09 disse "não há divisão por zero" (`sensors.c:61-65`).
 As duas afirmações são verdadeiras ao mesmo tempo: não há divisão por **zero**,
@@ -374,15 +389,15 @@ mas há divisão por um valor **minúsculo**, que é o M-2.
 
 | R | o que propõe | resolve | toca | ordem |
 |---|---|---|---|---|
-| R-2 | `examFlowContext()` com NONE, PREP e LIVE, sendo LIVE = pronto, gravando ou finalizado. Um predicado só para alarmes, histórico, plausibilidade e tela inicial. FR só no modo Ventilador. Lista explícita das variáveis de calorimetria no `appDefaults.c`, sem depender da ordem do enum | N-1, P-4 | `examFlow.c/.h`, `alarms.c`, `calorimeter.c`, `calHome.c`, `appDefaults.c` | **1º** |
-| R-3 | `calorimeterRestartHistory()` em `examFlowStartRecording()` e em `examFlowStartSetup()`, que também passa a encerrar o MAG. Zera janela, séries, marcas, energia e `trendMarkSeen` | N-2 | `examFlow.c`, `calorimeter.c` | **1º** |
-| R-8 | Toque curto só avisa; toque longo aborta. `examStoreAbort` passa a **marcar** o exame como interrompido no cabeçalho (formato v3), em vez de apagar | N-4 | `calorimeter.c`, `examStore.c`, uma frase nova no i18n | **2º** |
-| R-5 | `derive()` só calcula com VO2 ≥ 1 mL/min e VCO2 ≥ 0; fora disso, RQ e REE valem 0. Conferir o sinal na entrada. CV com média ≤ 0 devolve −1, o arco mostra "--" e o estado estacionário recusa | M-2, M-3 | `sensors.c`, `calorimeter.c` | **3º** |
-| R-1 | IWDG de ~4 s (LSI/128, recarga 999), alimentado só quando o laço **e** o `alarmTask` bateram. `hmblFatal()` único: grava o código no domínio de backup e reinicia. O `assert` e o `LV_ASSERT_HANDLER` caem nele. Espera da GPU com teto de 200 ms. IWDG congelado no depurador (`DBGMCU_APB1FZR1_DBG_IWDG_STOP`). 4 s e não 2 s porque o `examResultsBestWindow` passaria de 2 s num exame longo | A-1 | arquivo novo `hmbl_safety.c`, `main.c`, `lv_conf.h`, `lv_draw_nema_gfx_stm32_hal.c` (SOUP) | **4º, só com a placa no depurador** |
-| R-7 | Continua uma interrupção por byte, mas byte com erro de quadro, ruído ou paridade não entra; um contador de cortes avisa o parser para descartar o quadro em curso. Consumidor `magUartLe()`, independente da USB | A-3 | `mag_uart.c` (**protegido**) | **4º, só com o MAG, e com autorização** |
-| R-4 | `appModelService()` no laço principal, com o tempo real decorrido. O exame não roda mais em timer de tela. Energia em double. O cronômetro mostra `examFlowElapsedSec()`. Abrir a tela não dá tique | A-2, M-4, parte do N-2 | `main.c`, `calorimeter.c`, `examFlow.c` | sem ordem |
-| R-6 | `sensorsHaldaneConsistent()`: segunda barreira que confere o VO2 contra FiO2, FeO2, FeCO2 e VE, com tolerância de 15 % a calibrar com dado real. Não substitui o MAG | M-1 | `sensors.c` | sem ordem; depende do contrato do MAG4 |
-| R-9 | Alocador do `stb` com a conta em bytes e com limite, e a mesma guarda nos outros vetores | A-8 | `gl_true_type.c` (SOUP modificado) | sem ordem |
+| R-2 | `examFlowContext()` com NONE, PREP e LIVE, sendo LIVE = pronto, gravando ou finalizado. Um predicado só para alarmes, histórico, plausibilidade e tela inicial. FR só no modo Ventilador. Lista explícita das variáveis de calorimetria no `appDefaults.c`, sem depender da ordem do enum | N-1, P-4 | `examFlow.c/.h`, `alarms.c`, `calorimeter.c`, `calHome.c`, `appDefaults.c` | **Fase 1** |
+| R-3 | `calorimeterRestartHistory()` em `examFlowStartRecording()` e em `examFlowStartSetup()`, que também passa a encerrar o MAG. Zera janela, séries, marcas, energia e `trendMarkSeen` | N-2 | `examFlow.c`, `calorimeter.c` | **Fase 1** |
+| R-4 | `appModelService()` no laço principal, com o tempo real decorrido. O exame não roda mais em timer de tela. Energia em double. O cronômetro mostra `examFlowElapsedSec()`. Abrir a tela não dá tique | A-2, M-4, parte do N-2 | `main.c`, `calorimeter.c`, `examFlow.c` | **Fase 1** |
+| R-8 | Toque curto só avisa; toque longo aborta. `examStoreAbort` passa a **marcar** o exame como interrompido no cabeçalho (formato v3), em vez de apagar | N-4 | `calorimeter.c`, `examStore.c`, uma frase nova no i18n | **depois da Fase 1** |
+| R-5 | `derive()` só calcula com VO2 ≥ 1 mL/min e VCO2 ≥ 0; fora disso, RQ e REE valem 0. Conferir o sinal na entrada. CV com média ≤ 0 devolve −1, o arco mostra "--" e o estado estacionário recusa | M-2, M-3 | `sensors.c`, `calorimeter.c` | **Fase 2** |
+| R-9 | Alocador do `stb` com a conta em bytes e com limite, e a mesma guarda nos outros vetores | A-8 | `gl_true_type.c` (SOUP modificado) | **Fase 2** |
+| R-1 | IWDG de ~4 s (LSI/128, recarga 999), alimentado só quando o laço **e** o `alarmTask` bateram. `hmblFatal()` único: grava o código no domínio de backup e reinicia. O `assert` e o `LV_ASSERT_HANDLER` caem nele. Espera da GPU com teto de 200 ms. IWDG congelado no depurador (`DBGMCU_APB1FZR1_DBG_IWDG_STOP`). 4 s e não 2 s porque o `examResultsBestWindow` passaria de 2 s num exame longo | A-1 | arquivo novo `hmbl_safety.c`, `main.c`, `lv_conf.h`, `lv_draw_nema_gfx_stm32_hal.c` (SOUP) | **Fase 3**, só com a placa no depurador |
+| R-7 | Continua uma interrupção por byte, mas byte com erro de quadro, ruído ou paridade não entra; um contador de cortes avisa o parser para descartar o quadro em curso. Consumidor `magUartLe()`, independente da USB | A-3 | `mag_uart.c` (**protegido**) | **Fase 3**, só com o MAG, e com autorização |
+| R-6 | `sensorsHaldaneConsistent()`: segunda barreira que confere o VO2 contra FiO2, FeO2, FeCO2 e VE, com tolerância de 15 % a calibrar com dado real. Não substitui o MAG | M-1 | `sensors.c` | **Fase 3**; depende do contrato do MAG4 |
 
 **Sem código proposto, só a direção:** liberar o quadro no callback de
 recarregamento do LTDC (A-6); tirar `Spo2`/`EtCO2` do build (A-4); mascarar a

@@ -42,10 +42,9 @@ firmware serve na bancada **como demonstrador de interface**, e não para medir
 ninguém. **Decidido pelo Thiago:**
 - em 23/09, só documentação; nenhum código muda;
 - quando mexer, a ordem é:
-  1. **Fase 1:** R-2, R-3 e R-4 (ciclo de vida e máquina de estados do exame);
-  2. **R-8**;
-  3. **Fase 2:** R-5 e R-9 (integridade numérica e memória);
-  4. **Fase 3:** R-1 (watchdog), R-7 (recepção da UART) e R-6 (Haldane), só
+  1. **Fase 1:** R-2, R-3, R-4 e R-8 (ciclo de vida e operação do exame);
+  2. **Fase 2:** R-5 e R-9 (integridade numérica e memória);
+  3. **Fase 3:** R-1 (watchdog), R-7 (recepção da UART) e R-6 (Haldane), só
      com a placa no depurador e o MAG na bancada;
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
@@ -261,29 +260,39 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
   IWDG que estoure durante o desenho do LVGL e da NemaGFX vira boot loop, e o
   bring-up do Ricardo na bancada fica mais difícil.
 - **Ordem de ataque**, quando for mexer. As fases foram fechadas em 23/09, à
-  noite, quando R-4, R-9 e R-6 ganharam lugar:
-  1. **Fase 1: ciclo de vida e máquina de estados do exame.**
+  noite: R-4, R-9 e R-6 ganharam lugar, e o R-8 entrou na Fase 1.
+  1. **Fase 1: ciclo de vida e operação do exame.**
      - **R-2:** um contexto de exame só;
      - **R-3:** o histórico zerado a cada exame;
-     - **R-4:** o relógio do exame sai da tela e vai para o laço principal.
+     - **R-4:** o relógio do exame sai da tela e vai para o laço principal;
+     - **R-8:** abortar pede toque longo e não apaga a gravação (usabilidade
+       clínica e perda de dados).
 
-     R-2 e R-3 são lógica pura, testável por asserção na bateria. O R-4 é o
-     único da fase que mexe no laço principal (`main.c`). O simulador não
-     compila o `main.c`, então precisa do mesmo chamador; sem ele o exame não
-     anda no simulador, e a bateria não exercita o R-4.
-  2. **R-8, logo depois da Fase 1:** abortar pede toque longo e não apaga a
-     gravação (usabilidade clínica e perda de dados). Fica onde já estava
-     decidido.
-  3. **Fase 2: integridade numérica e robustez de memória.**
+     R-2, R-3 e R-8 são lógica de aplicação, testável por asserção na
+     bateria. O R-4 é o único da fase que mexe no laço principal. **Decidido
+     pelo Thiago:** o relógio vira uma função compartilhada (por exemplo,
+     `examTimerTick()`), chamada pelos dois laços, porque o simulador não
+     compila o `main.c`. Assim o exame continua andando no simulador, e a
+     bateria exercita o R-4. Onde ficam os laços:
+     - no firmware, no `main.c`, ao lado do `magTick`;
+     - no simulador, em `lvglsimulator.cpp:7346`
+       (`next_ms = lv_timer_handler()`), e não no `main.cpp`;
+     - a bateria tem **esperas próprias** que chamam `lv_timer_handler()`
+       direto: `settleAnims` (`:706`) e as de `:2438`, `:2967`, `:2977` e
+       `:3055`. Se a bateria roda de dentro de uma volta do laço principal, o
+       que parece provável, essas esperas também precisam chamar
+       `examTimerTick()`, ou o exame para enquanto a bateria espera. Conferir
+       na implementação.
+  2. **Fase 2: integridade numérica e robustez de memória.**
      - **R-5:** proteções numéricas (RQ com VO2 perto de zero) e o sentinela
        de CV;
      - **R-9:** o alocador do `stb`.
-  4. **Fase 3: bancada física, com a placa e o MAG.** Só com a bancada ativa.
+  3. **Fase 3: bancada física, com a placa e o MAG.** Só com a bancada ativa.
      - **R-1:** watchdog;
      - **R-7:** recepção da UART;
      - **R-6:** conferência de Haldane, que depende também do contrato do MAG4
        dizer em que condição vem o gás.
-  5. **`demo_backends.*` e `mag_uart.c`:** protegidos até autorização expressa,
+  4. **`demo_backends.*` e `mag_uart.c`:** protegidos até autorização expressa,
      alinhada com a equipe. O R-7 mexe em `mag_uart.c`. O achado de dados
      sintéticos sem aviso, na tabela N-3, mexe em `demo_backends.*`.
 
@@ -344,7 +353,7 @@ revisor ainda não medido; o resto ele leu, compilou ou mediu.
 | N-1 | **"Exame ativo" é decidido em 12 lugares (A a L), com critérios diferentes.** Em SETUP e CALIBRATING **nenhum** alarme fisiológico é avaliado, nem o de FiO2, que é de prioridade alta. Em FINISHED os fisiológicos valem, mas o "sinal implausível" não: paciente desconectado depois de "Finalizar" dá VO2, REE e RQ baixos com "Teste finalizado" em verde, um alarme falso sem contexto. A FR é julgada em qualquer modo. O máximo de FR nasce ligado pela ordem do enum | `alarms.c:45`, `:266-276`; `calorimeter.c:2364`, `:2386-2388`; `appDefaults.c:22`; tabela completa no relatório, §1 | **R-2** (Fase 1) |
 | N-2 | **O histórico não zera entre exames no aparelho.** As curvas do paciente anterior ficam até 10 min no exame seguinte. A janela de 5 min, já cheia, dá a flag ESTÁVEL, que vai para o CSV, às primeiras amostras do exame novo (`examFlow.c:352`). Aparece um marcador fantasma, porque `markerCount` volta a 0 e `trendMarkSeen` guarda o número antigo. `hmbl.monitor.elapsedSec`, o cronômetro da tela, nunca zera | `calorimeter.c:2364-2371`, `:2509-2536`, `:2529-2532`, `:2540`, `:2695`; `examFlow.c:194` | **R-3** (Fase 1) |
 | N-3 | **O dado da tela é sintético e nada avisa.** O build padrão é o de demonstração. A calibração sempre aprova e grava "aprovada". "MAG pronto" é só um relógio de 40 s. As recusas do MAG são descartadas: com recusa, a tela diz "Coletando" do mesmo jeito. `examFlowFinish` encerra o MAG antes de confirmar a gravação. `examFlowStartSetup` descarta a gravação sem encerrar o MAG | `Makefile:230`; `demo_backends.c:70-94`; `testFlow.c:994-1003`, `:1154-1159`; `mag.c:46-48`, `:120-134`; `examFlow.c:91`, `:159`, `:249`, `:262` | sem R; pede o parser do MAG e mexe em `demo_backends.*` (**protegido**) |
-| N-4 | **Um toque só**, no botão de 36×30 px da barra, **apaga o exame em gravação**, sem confirmação. Numa internação de dias, é perda do exame por erro de uso | `calorimeter.c:1365-1371`, `:2011`; `examStore.c:223-229` | **R-8** (depois da Fase 1) |
+| N-4 | **Um toque só**, no botão de 36×30 px da barra, **apaga o exame em gravação**, sem confirmação. Numa internação de dias, é perda do exame por erro de uso | `calorimeter.c:1365-1371`, `:2011`; `examStore.c:223-229` | **R-8** (Fase 1) |
 | N-5 | **O alarme é só visual no firmware:** não há backend de áudio (`audioSetBackend` fora do ELF). O relógio de silêncio de 2 min usa dt fixo. Não há histerese nem retenção, com risco de alarme que liga e desliga. Com o enlace caído, os alarmes são avaliados sobre valores congelados | `app.cpp:65`; `alarms.c:345-361` | sem R |
 | N-6 | **`ALARM_TECH_CALIB_EXPIRED` nunca dispara:** `calFactorsMarkDone` só roda ao carregar do armazenamento, e `lastEpoch` fica sempre 0 | `calStore.c:188`; `alarms.c:316` | sem R |
 | N-7 | **Enlace caído pode não ser detectado.** O tempo sem quadro só conta se `sensorsTick` rodar periodicamente, e o `demo_backends.c` diz que no produto ela seria chamada "pela chegada de quadro". Sensor vivo e congelado (sequencial repetido) não é detectado, embora o `sensors.h` prometa. INFERÊNCIA sobre a intenção | `sensors.c:117`; `demo_backends.c:328` | sem R |
@@ -391,8 +400,8 @@ mas há divisão por um valor **minúsculo**, que é o M-2.
 |---|---|---|---|---|
 | R-2 | `examFlowContext()` com NONE, PREP e LIVE, sendo LIVE = pronto, gravando ou finalizado. Um predicado só para alarmes, histórico, plausibilidade e tela inicial. FR só no modo Ventilador. Lista explícita das variáveis de calorimetria no `appDefaults.c`, sem depender da ordem do enum | N-1, P-4 | `examFlow.c/.h`, `alarms.c`, `calorimeter.c`, `calHome.c`, `appDefaults.c` | **Fase 1** |
 | R-3 | `calorimeterRestartHistory()` em `examFlowStartRecording()` e em `examFlowStartSetup()`, que também passa a encerrar o MAG. Zera janela, séries, marcas, energia e `trendMarkSeen` | N-2 | `examFlow.c`, `calorimeter.c` | **Fase 1** |
-| R-4 | `appModelService()` no laço principal, com o tempo real decorrido. O exame não roda mais em timer de tela. Energia em double. O cronômetro mostra `examFlowElapsedSec()`. Abrir a tela não dá tique | A-2, M-4, parte do N-2 | `main.c`, `calorimeter.c`, `examFlow.c` | **Fase 1** |
-| R-8 | Toque curto só avisa; toque longo aborta. `examStoreAbort` passa a **marcar** o exame como interrompido no cabeçalho (formato v3), em vez de apagar | N-4 | `calorimeter.c`, `examStore.c`, uma frase nova no i18n | **depois da Fase 1** |
+| R-4 | `appModelService()` no laço principal, com o tempo real decorrido. O exame não roda mais em timer de tela. Energia em double. O cronômetro mostra `examFlowElapsedSec()`. Abrir a tela não dá tique | A-2, M-4, parte do N-2 | `main.c`, `calorimeter.c`, `examFlow.c` e o laço do simulador (`lvglsimulator.cpp`), pela função compartilhada | **Fase 1** |
+| R-8 | Toque curto só avisa; toque longo aborta. `examStoreAbort` passa a **marcar** o exame como interrompido no cabeçalho (formato v3), em vez de apagar | N-4 | `calorimeter.c`, `examStore.c`, uma frase nova no i18n | **Fase 1** |
 | R-5 | `derive()` só calcula com VO2 ≥ 1 mL/min e VCO2 ≥ 0; fora disso, RQ e REE valem 0. Conferir o sinal na entrada. CV com média ≤ 0 devolve −1, o arco mostra "--" e o estado estacionário recusa | M-2, M-3 | `sensors.c`, `calorimeter.c` | **Fase 2** |
 | R-9 | Alocador do `stb` com a conta em bytes e com limite, e a mesma guarda nos outros vetores | A-8 | `gl_true_type.c` (SOUP modificado) | **Fase 2** |
 | R-1 | IWDG de ~4 s (LSI/128, recarga 999), alimentado só quando o laço **e** o `alarmTask` bateram. `hmblFatal()` único: grava o código no domínio de backup e reinicia. O `assert` e o `LV_ASSERT_HANDLER` caem nele. Espera da GPU com teto de 200 ms. IWDG congelado no depurador (`DBGMCU_APB1FZR1_DBG_IWDG_STOP`). 4 s e não 2 s porque o `examResultsBestWindow` passaria de 2 s num exame longo | A-1 | arquivo novo `hmbl_safety.c`, `main.c`, `lv_conf.h`, `lv_draw_nema_gfx_stm32_hal.c` (SOUP) | **Fase 3**, só com a placa no depurador |

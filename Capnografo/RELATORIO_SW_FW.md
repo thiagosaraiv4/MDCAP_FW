@@ -1305,7 +1305,9 @@ de interface; não serve para medir ninguém.** Isso confirma a fronteira de
 3. **"Exame ativo" é decidido em 12 lugares, com critérios diferentes.** Na
    preparação e na calibração nenhum alarme fisiológico é avaliado; depois de
    finalizar, os fisiológicos valem sem o alarme técnico de contexto; a FR é
-   julgada em qualquer modo.
+   julgada em qualquer modo. A segunda revisão (24/09, abaixo) mostrou que a
+   parte da preparação e da calibração é decisão escrita no código, e não
+   defeito.
 4. **O histórico da monitoração não zera entre exames no aparelho**, e contamina
    a flag de estado estacionário gravada no CSV.
 5. **O relógio do exame é o timer da interface**, e a energia acumula em
@@ -1313,6 +1315,25 @@ de interface; não serve para medir ninguém.** Isso confirma a fronteira de
 
 A revisão também mostrou que **DMA não é necessário na UART4**: a interrupção
 por byte tem margem acima de 100×.
+
+**Segunda revisão, só do ciclo de vida do exame (24/09/2026).** Outro agente
+sem contexto confrontou os itens da Fase 1 com o código e **mediu** no
+simulador, com uma sonda que percorre o fluxo real:
+- **Confirmou** que o histórico atravessa exames (a flag de estado estacionário
+  gravada no CSV vem do exame anterior), que o relógio do exame conta voltas e
+  não tempo (de 81 % a 100 % do tempo real, conforme a velocidade do laço) e
+  que um toque apaga a gravação.
+- **Refutou** como defeito a falta de alarme fisiológico na preparação e na
+  calibração: é decisão escrita em `alarms.c`, porque nessas fases o
+  analisador lê ar ou gás de referência. A premissa sobre o analisador fica
+  para a análise de risco.
+- **Encontrou** um defeito novo de gravidade alta: o painel Info mostra o
+  resumo de outro exame, inclusive de um já apagado, com o nome do paciente
+  atual.
+
+A bateria de 913 verificações passa com todos esses defeitos presentes. O
+relatório está em `HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`, e as decisões que
+ele deixou estão no `ESTADO_DO_PROJETO.md`.
 
 O código do firmware ficou **congelado** por decisão do responsável técnico.
 As correções propostas (R-1 a R-9) e a ordem de ataque estão no
@@ -1359,7 +1380,9 @@ declara isso ao operador em vez de deixá-lo supor.
 > - a pausa de 120 s avança com passo fixo, e não com o tempo real;
 > - não há histerese nem retenção;
 > - na preparação e na calibração **nenhum** alarme fisiológico é avaliado,
->   nem o de FiO2;
+>   nem o de FiO2. É decisão escrita em `alarms.c`, porque o analisador lê ar
+>   ou gás de referência nessas fases; a premissa ainda precisa ser confirmada
+>   com o MAG e registrada na análise de risco;
 > - o **máximo de FR nasce ligado**, em 35 irpm, porque o padrão de fábrica
 >   depende da ordem do enum. Das variáveis que o motor vigia, é o único limite
 >   que nasce ligado.

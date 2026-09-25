@@ -200,3 +200,11 @@ Marcos, para orientar a busca:
          ESTADO, por norma, arquitetura e contas; relatorio inteiro em
          HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md. Nenhum codigo mudou:
          firmware congelado no 3a36955
+- 24/09  segunda revisao independente, so da Fase 1 (R-2, R-3, R-4,
+         R-8), medida no simulador com uma sonda: confirma o historico
+         entre exames, o relogio por contagem e o abortar de um toque;
+         refuta como defeito a falta de alarme no cadastro/calibracao;
+         acha tres defeitos novos (o Info com resumo de outro exame, o
+         tempo em uint32 e os atalhos do simulador). Cinco decisoes para
+         o Thiago; relatorio em HM_BL/Docs/REVISAO-FASE1-2026-09-24.md.
+         Nenhum codigo mudou

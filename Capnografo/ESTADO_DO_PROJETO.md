@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **23/09/2026** — **FIRMWARE REVISADO E CONGELADO.** Uma revisão independente do firmware (agente sem contexto) concluiu que ele serve **só como demonstrador de interface**: nenhum dado real chega do MAG, não há watchdog, "exame ativo" tem várias definições e o histórico não zera entre exames. Os achados viraram o backlog R-1 a R-9, com a ordem de ataque decidida pelo Thiago (seção "REVISÃO INDEPENDENTE DO FIRMWARE"). **Nenhum código mudou:** o firmware fica no `3a36955` até a próxima rodada. De quebra, o revisor achou um erro na mensagem do grupo: o máximo de FR **nasce ligado em 35**, e não "tudo desligado". A mensagem foi corrigida.
+> Última atualização: **24/09/2026** — **SEGUNDA REVISÃO DA FASE 1.** Um segundo agente sem contexto confrontou a primeira revisão com o código, só nos itens da Fase 1 (R-2, R-3, R-4, R-8). Ele mediu no simulador, com uma sonda. **Confirmou** o histórico que atravessa exames, o relógio por contagem e o abortar que apaga com um toque. **Refutou** que faltar alarme fisiológico no cadastro e na calibração seja defeito: é decisão escrita no código. **Achou três defeitos novos**, um de gravidade alta: o painel Info mostra o resumo de outro exame com o nome do paciente atual. Deixou **cinco decisões** para o Thiago (seção "SEGUNDA REVISÃO — FASE 1"). A bateria passa 913/0 com todos os defeitos presentes. **Nenhum código mudou.**
+>
+> Antes, em **23/09/2026** — **FIRMWARE REVISADO E CONGELADO.** Uma revisão independente do firmware (agente sem contexto) concluiu que ele serve **só como demonstrador de interface**: nenhum dado real chega do MAG, não há watchdog, "exame ativo" tem várias definições e o histórico não zera entre exames. Os achados viraram o backlog R-1 a R-9, com a ordem de ataque decidida pelo Thiago (seção "REVISÃO INDEPENDENTE DO FIRMWARE"). **Nenhum código mudou:** o firmware fica no `3a36955` até a próxima rodada. De quebra, o revisor achou um erro na mensagem do grupo: o máximo de FR **nasce ligado em 35**, e não "tudo desligado". A mensagem foi corrigida.
 >
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
@@ -48,6 +50,12 @@ ninguém. **Decidido pelo Thiago:**
      com a placa no depurador e o MAG na bancada;
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
+
+**Segunda revisão, só da Fase 1 (24/09).** Está na seção "SEGUNDA REVISÃO —
+FASE 1", logo abaixo, e na íntegra em
+`HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`. **Antes de codificar a Fase 1, faltam
+cinco decisões do Thiago**, listadas lá. Os itens R3-04, R3-05, R4-02, R4-03 e
+R8-02 não dependem delas.
 
 **Instalação por terceiros.** O Ricardo ou o Vítor instala no painel, porque o
 pai do Thiago não passa lá antes de o equipamento seguir para o aeroporto. A
@@ -229,6 +237,157 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 
 ---
 
+## 🔬 SEGUNDA REVISÃO — FASE 1: confirma, refuta e acha três novos (24/09/2026)
+
+> Pedido do Thiago em 23/09 à noite: um agente Opus **sem o contexto da
+> sessão**, com um prompt de revisão adversarial escrito por ele. O foco é só a
+> Fase 1 (R-2, R-3, R-4, R-8). A regra do prompt: tratar a primeira revisão como
+> hipótese e confrontá-la com o código do `3a36955`. Terminou em 24/09.
+>
+> **Como verificou:**
+> - leu o código e compilou firmware e simulador numa cópia em `D:\` (apagada);
+> - no firmware, conferiu no ELF com `nm` e `objdump`;
+> - no simulador, rodou uma **sonda** que percorre o fluxo real (cadastro,
+>   calibração, toques nos botões de verdade, sensor com valores constantes) e
+>   lê o arquivo gravado.
+>
+> A sonda e os registros estão em
+> `D:\arquivo-capnografo\auditoria-fase1-2026-09-24\`, e o relatório inteiro em
+> `HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`. Nenhum arquivo do repositório foi
+> alterado por ele.
+>
+> **A bateria passa 913 ok / 0 falhas no `3a36955` com todos os defeitos
+> abaixo presentes**: nenhum caso passa por `examFlowStartSetup()`, e o caso de
+> estado estacionário aceita a janela já cheia.
+
+### O que mudou em relação à primeira revisão
+
+- **Refutado como defeito:** não haver alarme fisiológico em SETUP e CALIBRATING
+  é **decisão escrita** em `alarms.c:248-254`: nessas fases o analisador lê ar
+  ou gás de referência. Mas a premissa (o que o MAG manda nessas fases) não tem
+  evidência, e o simulador a contradiz, porque entrega dado de paciente ali
+  (`sim_stubs.cpp:166-169`). Fica para a análise de risco.
+- **Corrigido:** em FINISHED com o paciente desconectado, com os limites de
+  fábrica o efeito é **silêncio**, e não alarme falso. O "VO2 abaixo" só aparece
+  com os sugeridos ligados.
+- **A unificação do R-2 (`examFlowContext()`) muda alarme e não resolve o
+  R-3.** A correção mínima do R-3 não depende da decisão do R-2. A ordem
+  continua com o Thiago.
+- **R-4, a nota das esperas da bateria:** elas **não** devem chamar o relógio
+  (ver a correção na seção da primeira revisão). O relógio recebe `nowMs` como
+  parâmetro.
+- **R-8, o toque longo proposto antes:**
+  - `LONG_PRESSED` dispara com o dedo encostado, aos 400 ms, e navegar ali
+    contraria a regra de agir ao soltar;
+  - o soltar ainda gera `CLICKED` no botão já escondido, então a ação pode
+    rodar duas vezes;
+  - se a escolha for toque longo: armar no `LONG_PRESSED`, dar retorno na tela
+    e agir no soltar.
+- **Os "12 lugares" de exame ativo:** existem, mas **só duas divergências mudam
+  comportamento**: A contra C em FINISHED (o R2-01), e B em SETUP/CALIBRATING,
+  que é problema do R-3.
+
+### Os achados
+
+"Decisão?" diz se a correção espera uma decisão do Thiago.
+
+| id | o que acontece | status | gravidade | decisão? |
+|---|---|---|---|---|
+| **R3-01** | A flag "Estável" das primeiras amostras do exame novo sai da janela de 5 min do exame **anterior** e vai para o CSV e para o % estável do dia. Sonda: paciente C, amostra 0, `estavel=1`; o controle negativo (primeiro exame depois de ligar) saiu `estavel=0` | confirmado [SIMULADOR]; ausente do ELF | **alto** | sim (3) |
+| **R3-04** (novo) | O painel Info mostra "Medido" e "% estável" de **outro exame**, inclusive de um que o abortar acabou de apagar, com o nome do paciente atual. O resumo diário só zera em `examFlow.c:180` | confirmado [SIMULADOR] | **alto** | não |
+| **R4-01** | O tempo do exame é o número de voltas × 500 ms. O `lv_timer` joga fora o atraso (`lv_timer.c:348`). Medido: de 81 % a 100 % do tempo real, conforme o período da volta. Com os ~30 fps da placa, entre 0 e ~6 % a menos [INFERÊNCIA]. A energia em kcal é subestimada na mesma proporção | confirmado [SIMULADOR] | **alto** | parcial (4) |
+| **R8-01** | Um toque, curto **ou longo**, apaga a gravação, e a tela inicial não avisa. O mesmo botão é a "casa" fora da gravação. Não há disparo duplo nem corrida. Contraste: apagar exame **salvo** pede confirmação (`examList.c:89-107`) | confirmado [SIMULADOR] [COMPILAÇÃO] | **alto** | sim (5) |
+| R2-01 | Em FINISHED, o alarme fisiológico vale e o técnico de plausibilidade não | confirmado [SIMULADOR] | médio | sim (1) |
+| R3-02 | Marcador fantasma na tendência, também depois de abortar (`trendMarkSeen`, `markerCount` só zera em `StartRecording`) | confirmado [SIMULADOR] | médio | sai com o R3-01 |
+| R3-03 | Curvas, FiO2 e faixas "não vale" do exame anterior no gráfico do seguinte | confirmado no código | médio | sai com o R3-01 |
+| R3-05 | O cronômetro da tela não é o tempo do exame: marcava `06:55` e `14:54` com 10 s de exame | confirmado [SIMULADOR] | médio | não |
+| R4-02 | Cada entrada na tela roda a tarefa inteira: 40 idas e voltas ao gráfico somaram 20 s e 2 amostras sem o tempo passar. Tem sinal oposto ao R4-01, então um esconde o outro | confirmado [SIMULADOR] [COMPILAÇÃO] | médio | não |
+| R2-02 | A FR é julgada no modo Espontâneo, que não mostra FR (condicional: só com o mínimo ligado) | provável | baixo | sim (2) |
+| R4-03 | Energia em float32: de −1,3 % a +0,7 % em 10 dias, reproduzido. É o menor erro da cadeia de tempo; double sem dt real não resolve o R4-01 | confirmado | baixo | não |
+| R4-04 (novo) | `elapsedMs` em `uint32` volta a zero com 49,7 dias, e `t_s` anda para trás | hipótese | baixo | duração máxima (4) |
+| R8-02 (novo) | **Só no simulador:** F6, F14 e PageUp/PageDown apagam o exame em gravação; F4 e F5 deixam o arquivo aberto fora de RECORDING, e o próximo exame é recusado até reiniciar. A mensagem do grupo da 1.0.13 já pede para não usar essas teclas | provável | baixo | não |
+
+### Decisões que ficam com o Thiago
+
+1. **R2-01:** em FINISHED, a plausibilidade passa a valer (o "Sinal comprometido"
+   volta depois de finalizar) ou os fisiológicos saem?
+2. **R2-02:** a FR vale no modo Espontâneo? Depende do que o MAG mede nesse
+   modo, e isso não tem evidência.
+3. **R3-01:** o tempo em READY, antes de gravar, conta para o "Estável"? Isso
+   decide onde zerar o histórico: ao começar a gravar (depois de
+   `markerCount = 0`, porque `calorimeterResetTrends` lê o contador) ou no fim
+   da calibração.
+4. **R-4:** o que gravar quando o dt passa do intervalo de amostra (formato de
+   dados), e a duração máxima de um exame (define se o acumulador vai a
+   `uint64`).
+5. **R8-01:** o gesto (confirmação como a do `examList`, segurar o botão, ou
+   separar a casa do descartar) e a retenção (apagar, ou guardar como
+   "interrompido"). Guardar exige formato v3: `readHeader` recusa versão mais
+   nova (`examStore.c:235`), então o firmware atual não leria esses exames.
+
+**Sem decisão, só código:** R3-04 (`examDailyReset` em `examFlowAbort`
+quando gravava e em `examFlowStartSetup`), R3-05 (o cronômetro passa a usar
+`examFlowElapsedSec()`), R4-02, R4-03 e R8-02 (recusar os atalhos gravando).
+R3-02 e R3-03 saem com o R3-01.
+
+### O que ele propõe para o R-4
+
+- **O mínimo:** usar dt real, de fonte monotônica. Dá para fazer até dentro do
+  `calorimeterTask` (`lv_tick_elaps`). Levar o relógio para o laço principal,
+  como decidido, é mais que o mínimo: justifica-se por testabilidade e por
+  separar o registro da tela.
+- **Onde fica a função:**
+  - no firmware, `examClockService(HAL_GetTick())` depois de
+    `demoPumpSensors`/`magTick` e antes do `lv_timer_handler` (`main.c:426`);
+  - no simulador, `examClockService(lv_tick_get())` logo antes de
+    `lvglsimulator.cpp:7346`;
+  - ela chama `examFlowTick(dt)` e uma `calorimeterModelStep(dt)` nova, com a
+    parte de modelo do `calorimeterTask` (janela, plausibilidade, energia,
+    séries). A tela só desenha.
+- **A conta:** dt por subtração sem sinal atravessa o estouro do tique. O
+  acumulador do exame é que não pode ser `uint32` (R4-04). A janela de 5 min
+  precisa do próprio acumulador, para continuar recebendo uma leitura a cada
+  500 ms de tempo real. Um buraco maior que o intervalo é decisão de formato.
+- **Testes, com relógio sintético:**
+  - 1.200 chamadas de +500 ms dão 600 s e 60 amostras;
+  - passos alternados de 480 e 520 ms dão o mesmo;
+  - 40 × `loadCalorimeterScreen()` não mudam nada;
+  - `now = 0xFFFFF000` atravessa o estouro;
+  - duas chamadas com o mesmo `now` não mudam nada;
+  - integração: o laço lento da sonda, com tolerância de 1 %.
+
+### Testes propostos, e onde estender a bateria
+
+- **R3-01:** o bloco de estado estacionário (`lvglsimulator.cpp:4986-5005`).
+  Gravar até a janela ficar estável, abortar ou finalizar, passar por
+  `StartSetup` → `SetupDone` → `CalibrationPassed`, gravar e exigir a amostra 0
+  **sem** `EXAM_FLAG_STEADY`. Tornar incondicional a checagem de `:4993`.
+- **R3-02:** "barra do marcador na tendência" (`:3910-3927`). Finalizar,
+  começar novo exame, rodar 21 tiques, e exigir o último ponto em 0.
+- **R3-04:** gravar e abortar; levar o seguinte até READY; tocar em Info; exigir
+  o ramo "ao vivo" (`STR_INFO_VARIATION`).
+- **R3-05:** o caso do cronômetro (`:4213-4267`). Hoje ele escreve o valor à
+  mão; passa a exigir `"00:10"` depois de 20 tiques de um exame novo.
+- **R8-01:** perto de `:5266-5275`. Gravar 20 tiques, tocar em
+  `calorimeterHomeButton()` e exigir o comportamento decidido. Hoje a contagem
+  cai 1 e o arquivo some.
+- **R4-02:** 40 × (toque no gráfico + `guiBack()`), sem mudar
+  `examFlowElapsedSec()` nem `examStoreSampleCount()`.
+
+### Conferido aqui, à parte do revisor
+
+Lido no código em 24/09:
+- `examDailyReset` só é chamado em `examFlow.c:180` (R3-04);
+- `loadCalorimeterScreen` termina em `calorimeterTask(NULL)`
+  (`calorimeter.c:2936`) (R4-02);
+- o LVGL emite `LV_EVENT_CLICKED` mesmo depois de toque longo
+  (`lv_indev.c:1531`); só o `SHORT_CLICKED` depende de não ter sido longo
+  (R8-01);
+- a exclusão de SETUP e CALIBRATING está escrita em `alarms.c:248-254`;
+- o repositório ficou limpo e a pasta do `D:\` foi apagada.
+
+---
+
 ## 🔬 REVISÃO INDEPENDENTE DO FIRMWARE — só demonstrador de interface (23/09/2026)
 
 > Pedido do Thiago: um agente Opus **sem o contexto da sessão**, com o prompt
@@ -279,10 +438,13 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
        (`next_ms = lv_timer_handler()`), e não no `main.cpp`;
      - a bateria tem **esperas próprias** que chamam `lv_timer_handler()`
        direto: `settleAnims` (`:706`) e as de `:2438`, `:2967`, `:2977` e
-       `:3055`. Se a bateria roda de dentro de uma volta do laço principal, o
-       que parece provável, essas esperas também precisam chamar
-       `examTimerTick()`, ou o exame para enquanto a bateria espera. Conferir
-       na implementação.
+       `:3055`. **Corrigido em 24/09 pela segunda revisão:** a bateria roda,
+       sim, dentro de uma volta do laço (`lvglsimulator.cpp:7368-7375`), mas
+       as esperas **não** devem chamar o relógio. Nesta seção eu tinha escrito
+       o contrário. A função recebe a hora como parâmetro
+       (`examClockService(nowMs)`), e os casos da bateria avançam um relógio
+       sintético (`t += 500`). Assim o número de amostras não depende da
+       máquina. Detalhe na seção "SEGUNDA REVISÃO — FASE 1".
   2. **Fase 2: integridade numérica e robustez de memória.**
      - **R-5:** proteções numéricas (RQ com VO2 perto de zero) e o sentinela
        de CV;
@@ -350,7 +512,7 @@ revisor ainda não medido; o resto ele leu, compilou ou mediu.
 
 | id | achado | onde | resposta |
 |---|---|---|---|
-| N-1 | **"Exame ativo" é decidido em 12 lugares (A a L), com critérios diferentes.** Em SETUP e CALIBRATING **nenhum** alarme fisiológico é avaliado, nem o de FiO2, que é de prioridade alta. Em FINISHED os fisiológicos valem, mas o "sinal implausível" não: paciente desconectado depois de "Finalizar" dá VO2, REE e RQ baixos com "Teste finalizado" em verde, um alarme falso sem contexto. A FR é julgada em qualquer modo. O máximo de FR nasce ligado pela ordem do enum | `alarms.c:45`, `:266-276`; `calorimeter.c:2364`, `:2386-2388`; `appDefaults.c:22`; tabela completa no relatório, §1 | **R-2** (Fase 1) |
+| N-1 | **"Exame ativo" é decidido em 12 lugares (A a L), com critérios diferentes.** Em SETUP e CALIBRATING **nenhum** alarme fisiológico é avaliado, nem o de FiO2, que é de prioridade alta. **A segunda revisão (24/09) refutou esta parte como defeito:** é decisão escrita em `alarms.c:248-254`, porque nessas fases o analisador lê ar ou gás de referência; a premissa sobre o MAG fica para a análise de risco. Em FINISHED os fisiológicos valem, mas o "sinal implausível" não: paciente desconectado depois de "Finalizar" dá VO2, REE e RQ baixos com "Teste finalizado" em verde, um alarme falso sem contexto. A FR é julgada em qualquer modo. O máximo de FR nasce ligado pela ordem do enum | `alarms.c:45`, `:266-276`; `calorimeter.c:2364`, `:2386-2388`; `appDefaults.c:22`; tabela completa no relatório, §1 | **R-2** (Fase 1) |
 | N-2 | **O histórico não zera entre exames no aparelho.** As curvas do paciente anterior ficam até 10 min no exame seguinte. A janela de 5 min, já cheia, dá a flag ESTÁVEL, que vai para o CSV, às primeiras amostras do exame novo (`examFlow.c:352`). Aparece um marcador fantasma, porque `markerCount` volta a 0 e `trendMarkSeen` guarda o número antigo. `hmbl.monitor.elapsedSec`, o cronômetro da tela, nunca zera | `calorimeter.c:2364-2371`, `:2509-2536`, `:2529-2532`, `:2540`, `:2695`; `examFlow.c:194` | **R-3** (Fase 1) |
 | N-3 | **O dado da tela é sintético e nada avisa.** O build padrão é o de demonstração. A calibração sempre aprova e grava "aprovada". "MAG pronto" é só um relógio de 40 s. As recusas do MAG são descartadas: com recusa, a tela diz "Coletando" do mesmo jeito. `examFlowFinish` encerra o MAG antes de confirmar a gravação. `examFlowStartSetup` descarta a gravação sem encerrar o MAG | `Makefile:230`; `demo_backends.c:70-94`; `testFlow.c:994-1003`, `:1154-1159`; `mag.c:46-48`, `:120-134`; `examFlow.c:91`, `:159`, `:249`, `:262` | sem R; pede o parser do MAG e mexe em `demo_backends.*` (**protegido**) |
 | N-4 | **Um toque só**, no botão de 36×30 px da barra, **apaga o exame em gravação**, sem confirmação. Numa internação de dias, é perda do exame por erro de uso | `calorimeter.c:1365-1371`, `:2011`; `examStore.c:223-229` | **R-8** (Fase 1) |

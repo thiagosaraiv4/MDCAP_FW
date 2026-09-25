@@ -98,8 +98,9 @@ valores sugeridos (`alarms.c:87-94`) **não são limiares clínicos validados**:
 derivam das faixas de plausibilidade, enquanto a planilha de requisitos clínicos
 não chega.
 
-**Conhecido:** sem histerese nem retenção; `CALIB_EXPIRED` nunca dispara no
-firmware; o relógio da pausa usa passo fixo; não há backend de áudio no
+**Conhecido:** sem histerese nem retenção; `CALIB_EXPIRED` não dispara em build
+nenhum (`calFactorsMarkDone` só é chamado ao restaurar o que foi salvo, e a
+bateria fabrica a condição); o relógio da pausa usa passo fixo; não há backend de áudio no
 firmware; a FR é julgada em qualquer modo (R2-02).
 
 ---
@@ -193,8 +194,13 @@ prazo de um futuro watchdog (R-1).
 | `MAG_EM_EXAME` | `CB` enviado |
 
 Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB`
-inicia exame, `0xCF` encerra. **A espera de 40 s é regra:** iniciar exame antes é
-recusado, porque o analisador aquecendo produz número que parece medida.
+inicia exame, `0xCF` encerra. **A espera de 40 s é regra do `mag.c`:** antes dela,
+`magIniciaExame()` recusa e nada é enviado. **Mas o exame não bloqueia pela
+recusa:** `examFlowStartRecording` faz `(void)magIniciaExame();`
+(`examFlow.c:179`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
+barreira efetiva hoje é a duração da tela de calibração: no aparelho, 6 passos de
+6.667 ms, que não terminam antes dos 40 s (`testFlow.c:930-940`); no simulador,
+3 s.
 
 O transporte é trocável (`magSetTransport`). No firmware é a UART4 a 115200 8N1:
 **a transmissão existe; a recepção guarda os bytes num anel de 1.024 B e não os

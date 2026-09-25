@@ -34,6 +34,7 @@ dependências, com estas exceções:
 | `fidelidade-desenho.py` | Quantos pixels a tela implementada está fora do desenho do William? |
 | `cor-de-curva.py` | A cor de uma curva cumpre semântica, separação em daltonismo e contraste nos três temas? |
 | `auditoria-quiosque.ps1` | Os `.bat` do modo quiosque funcionam a partir do pacote extraído, e o PC fica como estava? |
+| `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol

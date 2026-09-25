@@ -75,6 +75,7 @@ typedef struct {
     lv_obj_t * swMax;
     lv_obj_t * lbMin;
     lv_obj_t * lbMax;
+    lv_obj_t * step[2][2];   /**< [isMax][up]: os botoes de passo, para a bateria */
 } limitWidgets_t;
 
 static limitWidgets_t wg[ROW_N];
@@ -251,6 +252,12 @@ static void backEvent(lv_event_t * e)
  * Tabela das ajustaveis, para quem esta fora da tela (ver calAlarms.h)
  * ------------------------------------------------------------------------- */
 
+lv_obj_t * calAlarmsStepButton(uint32_t row, bool isMax, bool up)
+{
+    if(row >= ROW_N) return NULL;
+    return wg[row].step[isMax ? 1 : 0][up ? 1 : 0];
+}
+
 uint32_t calAlarmsEditableCount(void)
 {
     return ROW_N;
@@ -343,14 +350,14 @@ static void buildRow(uint32_t i)
     lv_obj_align(un, LV_ALIGN_LEFT_MID, 12, 18);
 
     wg[i].swMin = makeSwitch(r, 92,  TAG(i, 0, 0));
-    stepBtn(r, "-", 150, TAG(i, 0, 0));
+    wg[i].step[0][0] = stepBtn(r, "-", 150, TAG(i, 0, 0));
     wg[i].lbMin = valueLabel(r, 198);
-    stepBtn(r, "+", 274, TAG(i, 0, 1));
+    wg[i].step[0][1] = stepBtn(r, "+", 274, TAG(i, 0, 1));
 
     wg[i].swMax = makeSwitch(r, 384, TAG(i, 1, 0));
-    stepBtn(r, "-", 442, TAG(i, 1, 0));
+    wg[i].step[1][0] = stepBtn(r, "-", 442, TAG(i, 1, 0));
     wg[i].lbMax = valueLabel(r, 490);
-    stepBtn(r, "+", 566, TAG(i, 1, 1));
+    wg[i].step[1][1] = stepBtn(r, "+", 566, TAG(i, 1, 1));
 }
 
 void calAlarmsLoadSuggested(void)

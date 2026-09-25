@@ -29,7 +29,8 @@ hardware da placa; o software do PC.
 > **Para o auditor:** as "revisões independentes" das quais há registro de
 > autoria (26/08, 22/09, 23/09 e 24/09) foram feitas por **agentes de IA em
 > sessões sem memória do trabalho revisado**, e não por pessoas. As auditorias
-> de 06/09 e de 10/09 não têm autoria registrada. Elas acharam defeitos reais, e cada
+> de 06/09 e de 10/09, e as revisões citadas no código e no relatório (11/08,
+> 27/08 e 28/08), não têm autoria registrada. Elas acharam defeitos reais, e cada
 > achado usado foi conferido no código à parte. Mas **não substituem a revisão
 > por pessoa qualificada** que o sistema de qualidade da empresa exigir.
 
@@ -89,8 +90,10 @@ fases.
 
 ## 9. Integração com o gerenciamento de risco
 
-- Toda mudança que mexe em **alarme, cálculo ou formato gravado** é registrada no
-  DOC-SW-07 §3 antes de ser liberada.
+- **A partir de 25/09/2026**, toda mudança que mexe em **alarme, cálculo ou
+  formato gravado** é registrada no DOC-SW-07 §3 antes de ser liberada. Antes
+  disso não era: as mudanças de 22/09 entraram no pacote 1.0.13 sem registro
+  formal, e o registro das anteriores foi reconstituído (DOC-SW-07 §3.2).
 - **Decisão clínica não é tomada no código.** Onde o código precisou de um
   número (faixas, limiares, validade), ele está marcado como provisório e listado
   como decisão pendente (DOC-SW-03 §8).
@@ -113,5 +116,8 @@ fases.
 | Teste de unidade isolado | a bateria é de integração no simulador |
 | Verificação no alvo | quase nenhuma |
 | Classe de segurança | não atribuída (DOC-SW-02) |
+| Registro de mudança com efeito sobre risco | vigente só desde 25/09/2026; o anterior foi reconstituído |
+| Build de produção | o oficial é o do CubeIDE, mas ele só tem a configuração Debug com `DEMO=1`; a de produção não existe (DOC-SW-09 §3) |
+| Justificativa do simulador como ambiente de teste | escrita em 25/09 (DOC-SW-08 §2.1), sem aprovação |
 | Anomalias de SOUP | não avaliadas (DOC-SW-06) |
 | Requisitos de origem | a proposta e a "Sugestão de telas" não estão no repositório; a planilha clínica nunca chegou |

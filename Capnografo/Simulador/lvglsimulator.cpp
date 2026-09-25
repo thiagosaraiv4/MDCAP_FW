@@ -3024,6 +3024,222 @@ static void runFase1Tests()
     }
 }
 
+/* ---- OS CASOS QUE A AUDITORIA DA DOCUMENTACAO PEDIU (25/09/2026) ---------
+ *
+ * A auditoria independente da documentacao achou requisitos marcados como
+ * verificados cujo caso citado nao verificava o que dizia (DOC-03 a DOC-05):
+ * o estado estacionario so era testado com dado estavel, os melhores 5 min so
+ * com sinal constante, as prioridades de alarme so por "a alta emite pulsos",
+ * a trava dos limites por nenhum caso, os campos por modo por nenhum caso, e a
+ * maquina de estados por duas transicoes de voltar. Cada caso abaixo foi visto
+ * falhar com a regra desfeita. No fim da bateria pelo mesmo motivo do
+ * runFase1Tests: mexem em muito estado compartilhado.
+ * ------------------------------------------------------------------------ */
+
+/* Enche a janela de 5 min com VO2 e VCO2 alternando em torno da media, com a
+ * amplitude relativa pedida: o CV sai igual a amplitude. */
+static bool auditoriaJanela(float dVO2, float dVCO2)
+{
+    calorimeterRestartHistory();
+    for(int k = 0; k < 600; k++) {
+        const float s = (k & 1) ? 1.0f : -1.0f;
+        hmbl.sensorData.VO2  = 250.0f * (1.0f + s * dVO2);
+        hmbl.sensorData.VCO2 = 200.0f * (1.0f + s * dVCO2);
+        hmbl.sensorData.RQ   = 0.80f;
+        hmbl.sensorData.FiO2 = 21.0f;
+        hmbl.sensorData.REE  = 1700.0f;
+        calorimeterTaskForTest();
+    }
+    return calorimeterIsSteady();
+}
+
+/* Mede o pisca e o som de uma condicao sozinha, com tiques de 10 ms. */
+static void auditoriaAlarme(alarmTech_t cond, uint32_t msTotal,
+                            uint32_t * trocas, uint32_t * meioMin, uint32_t * meioMax,
+                            uint32_t * pulsos, bool * acesoNoFim)
+{
+    alarmsInit();
+    hmbl.settings.general.volume = 60;
+    audioResetStats();
+    alarmsSetCondition(cond, true);
+    bool antes = alarmsFlashOn();
+    uint32_t ultima = 0;
+    *trocas = 0; *meioMin = 0xFFFFFFFFu; *meioMax = 0;
+    for(uint32_t t = 10; t <= msTotal; t += 10) {
+        alarmsTick(10);
+        const bool agora = alarmsFlashOn();
+        if(agora != antes) {
+            if(ultima != 0) {
+                const uint32_t d = t - ultima;
+                if(d < *meioMin) *meioMin = d;
+                if(d > *meioMax) *meioMax = d;
+            }
+            ultima = t;
+            (*trocas)++;
+            antes = agora;
+        }
+    }
+    *pulsos = audioPulseCount();
+    *acesoNoFim = alarmsFlashOn();
+}
+
+static void runAuditoriaTests()
+{
+    /* --- RS-FLX-01: as transicoes do diagrama, uma a uma --- */
+    {
+        examFlowAbort();
+        navCheck("RS-FLX-01: abortar leva a IDLE", examFlowState() == EXAM_IDLE);
+        examFlowStartSetup();
+        navCheck("RS-FLX-01: novo exame leva a SETUP", examFlowState() == EXAM_SETUP);
+        examFlowAbort();
+        navCheck("RS-FLX-01: voltar do cadastro leva a IDLE", examFlowState() == EXAM_IDLE);
+        examFlowStartSetup();
+        examFlowSetupDone();
+        navCheck("RS-FLX-01: cadastro feito leva a CALIBRATING", examFlowState() == EXAM_CALIBRATING);
+        examFlowCalibrationPassed();
+        navCheck("RS-FLX-01: calibracao aprovada leva a READY", examFlowState() == EXAM_READY);
+        navCheck("RS-FLX-01: de READY a gravacao comeca", examFlowStartRecording() &&
+                 examFlowState() == EXAM_RECORDING);
+        for(int i = 0; i < 3; i++) examFlowTick(10000);
+        const uint32_t id = examFlowFinish();
+        navCheck("RS-FLX-01: finalizar salva e leva a FINISHED", id != 0 &&
+                 examFlowState() == EXAM_FINISHED);
+        examFlowEnterMonitoring();
+        navCheck("RS-FLX-01: retomar leva FINISHED a READY", examFlowState() == EXAM_READY);
+        examFlowFinish();   /* fora de RECORDING nao muda nada */
+        navCheck("RS-FLX-01: finalizar fora da gravacao nao muda o estado",
+                 examFlowState() == EXAM_READY);
+        navCheck("RS-FLX-01: de READY grava de novo", examFlowStartRecording());
+        examFlowAbort();
+        navCheck("RS-FLX-01: abortar a gravacao leva a IDLE", examFlowState() == EXAM_IDLE);
+        navCheck("RS-FLX-01: de IDLE nao se grava", !examFlowStartRecording() &&
+                 examFlowState() == EXAM_IDLE);
+    }
+
+    /* --- RS-MED-04: o limiar do estado estacionario, e as DUAS grandezas --- */
+    {
+        examFlowAbort();
+        alarmsInit();
+        examFlowEnterMonitoring();
+        navCheck("RS-MED-04: os dois CV em 5 %, com a janela cheia, e estavel",
+                 auditoriaJanela(0.05f, 0.05f) && calorimeterVarCount() == 600);
+        navCheck("RS-MED-04: VO2 com CV de 15 % nao e estavel", !auditoriaJanela(0.15f, 0.05f));
+        navCheck("RS-MED-04: VCO2 com CV de 15 % tambem nao", !auditoriaJanela(0.05f, 0.15f));
+        navCheck("RS-MED-04: 9,9 % ainda e estavel", auditoriaJanela(0.099f, 0.099f));
+        navCheck("RS-MED-04: 10,2 % ja nao e", !auditoriaJanela(0.102f, 0.102f));
+        calorimeterRestartHistory();
+        examFlowAbort();
+    }
+
+    /* --- RS-MED-08: a busca dos melhores 5 min escolhe o trecho estavel ---
+     *
+     * 60 amostras a 10 s. De 20 a 49 o sinal e constante; antes e depois ele
+     * oscila 20 %. Uma busca que pegasse o primeiro trecho (0 a 29) ou o ultimo
+     * (30 a 59) erraria: so o criterio de menor CV acha 20 a 49. */
+    {
+        examFlowAbort();
+        alarmsInit();
+        examStoreSimFailWrites(false);
+        const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+        hmbl.settings.general.sampleIntervalS = 10;
+        hmbl.sensorData.VO2 = 250.0f; hmbl.sensorData.VCO2 = 200.0f;
+        hmbl.sensorData.RQ = 0.80f; hmbl.sensorData.FiO2 = 21.0f;
+        hmbl.sensorData.VE = 8.0f; hmbl.sensorData.REE = 1700.0f;
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();          /* sinal plausivel, antes de gravar */
+        navCheck("RS-MED-08: gravacao para a busca dos melhores 5 min", examFlowStartRecording());
+        for(int i = 0; i < 60; i++) {
+            const float s = (i & 1) ? 1.0f : -1.0f;
+            const float d = (i >= 20 && i < 50) ? 0.0f : 0.20f;
+            hmbl.sensorData.VO2  = 250.0f * (1.0f + s * d);
+            hmbl.sensorData.VCO2 = 200.0f * (1.0f - s * d);
+            hmbl.sensorData.RQ   = hmbl.sensorData.VCO2 / hmbl.sensorData.VO2;
+            hmbl.sensorData.REE  = (3.941f * hmbl.sensorData.VO2 + 1.106f * hmbl.sensorData.VCO2) * 1.44f;
+            examFlowTick(10000);
+        }
+        const uint32_t id = examFlowFinish();
+        navCheck("RS-MED-08: o exame tem 60 amostras",
+                 id != 0 && examResultsLoad(id) && examResultsSampleCount() == 60);
+        navCheck("RS-MED-08: a busca acha a janela", examResultsBestWindow(5));
+        navCheck("RS-MED-08: e ela e o trecho estavel do meio, 20 a 49",
+                 examResultsWindowStart() == 20 && examResultsWindowEnd() == 49);
+        navLog << QString("      RS-MED-08: janela %1 a %2")
+                      .arg(examResultsWindowStart()).arg(examResultsWindowEnd());
+        hmbl.settings.general.sampleIntervalS = intervaloAntes;
+        examFlowAbort();
+    }
+
+    /* --- RS-ALM-01: pisca e som distintos por prioridade --- */
+    {
+        examFlowAbort();   /* sem exame, nenhum fisiologico e julgado */
+        uint32_t tr, mn, mx, pu; bool aceso;
+
+        auditoriaAlarme(ALARM_TECH_SENSOR_LINK, 3000, &tr, &mn, &mx, &pu, &aceso);
+        navCheck("RS-ALM-01: alta pisca com meio periodo de 250 ms", tr >= 10 && mn == 250 && mx == 250);
+        navCheck("RS-ALM-01: alta da rajada de 10 pulsos", pu == 10);
+
+        auditoriaAlarme(ALARM_TECH_SIGNAL_BAD, 3000, &tr, &mn, &mx, &pu, &aceso);
+        navCheck("RS-ALM-01: media pisca com meio periodo de 800 ms", tr >= 3 && mn == 800 && mx == 800);
+        navCheck("RS-ALM-01: media da rajada de 3 pulsos", pu == 3);
+
+        auditoriaAlarme(ALARM_TECH_LIMITS_LOST, 20000, &tr, &mn, &mx, &pu, &aceso);
+        navCheck("RS-ALM-01: baixa fica acesa, sem piscar", tr <= 1 && aceso);
+        navCheck("RS-ALM-01: baixa da um pulso e nao repete em 20 s", pu == 1);
+        navLog << QString("      RS-ALM-01: baixa com %1 troca(s) e %2 pulso(s)").arg(tr).arg(pu);
+
+        alarmsInit();
+        hmbl.settings.general.volume = 60;
+    }
+
+    /* --- RS-ALM-04: a trava do minimo contra o maximo, pelo botao --- */
+    {
+        loadCalAlarmsScreen();
+        const uint32_t linha = 0;                    /* a primeira linha da tela */
+        sensor_t var; int16_t lo, hi;
+        navCheck("RS-ALM-04: a linha existe", calAlarmsEditableAt(linha, &var, &lo, &hi));
+        const int16_t minAntes = hmbl.settings.Alarms[var].min;
+        const int16_t maxAntes = hmbl.settings.Alarms[var].max;
+        hmbl.settings.Alarms[var].min = lo;
+        hmbl.settings.Alarms[var].max = (int16_t)(lo + (hi - lo) / 2);
+        lv_obj_t * minMais  = calAlarmsStepButton(linha, false, true);
+        lv_obj_t * maxMenos = calAlarmsStepButton(linha, true, false);
+        navCheck("RS-ALM-04: os botoes de passo existem", minMais && maxMenos);
+        for(int k = 0; k < 400 && minMais; k++) lv_obj_send_event(minMais, LV_EVENT_CLICKED, NULL);
+        navCheck("RS-ALM-04: subir o minimo para no maximo",
+                 hmbl.settings.Alarms[var].min == hmbl.settings.Alarms[var].max);
+        hmbl.settings.Alarms[var].min = (int16_t)(lo + (hi - lo) / 2);
+        hmbl.settings.Alarms[var].max = hi;
+        for(int k = 0; k < 400 && maxMenos; k++) lv_obj_send_event(maxMenos, LV_EVENT_CLICKED, NULL);
+        navCheck("RS-ALM-04: descer o maximo para no minimo",
+                 hmbl.settings.Alarms[var].max == hmbl.settings.Alarms[var].min);
+        hmbl.settings.Alarms[var].min = minAntes;
+        hmbl.settings.Alarms[var].max = maxAntes;
+    }
+
+    /* --- RS-FLX-09: o que a fileira secundaria mostra em cada modo --- */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        const testMode_t modoAntes = hmbl.monitor.testMode;
+        calorimeterSetMode(MODE_VENTILATOR);
+        navCheck("RS-FLX-09: ventilador mostra FiO2, VT, VE e RF",
+                 QString(calorimeterSecondaryLabel(0)) == "FiO2" &&
+                 QString(calorimeterSecondaryLabel(1)) == "VT" &&
+                 QString(calorimeterSecondaryLabel(2)) == "VE" &&
+                 QString(calorimeterSecondaryLabel(3)) == "RF" &&
+                 !lv_obj_has_flag(calorimeterSecondaryCell(3), LV_OBJ_FLAG_HIDDEN));
+        calorimeterSetMode(MODE_SPONTANEOUS);
+        navCheck("RS-FLX-09: espontaneo mostra FiO2, FeO2 e FeCO2",
+                 QString(calorimeterSecondaryLabel(0)) == "FiO2" &&
+                 QString(calorimeterSecondaryLabel(1)) == "FeO2" &&
+                 QString(calorimeterSecondaryLabel(2)) == "FeCO2");
+        navCheck("RS-FLX-09: e esconde a RF",
+                 lv_obj_has_flag(calorimeterSecondaryCell(3), LV_OBJ_FLAG_HIDDEN));
+        calorimeterSetMode(modoAntes);
+        examFlowAbort();
+    }
+}
+
 static void runNavTest()
 {
     qDebug().noquote() << "== teste de navegacao ==";
@@ -7176,6 +7392,8 @@ static void runNavTest()
     runPatientPersistTests();
 
     runFase1Tests();
+
+    runAuditoriaTests();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

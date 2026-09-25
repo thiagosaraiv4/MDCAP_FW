@@ -42,6 +42,15 @@ void calAlarmsLoadSuggested(void);
 
 uint32_t calAlarmsEditableCount(void);
 
+/**
+ * Botao de passo de uma linha da tela de limites: o "-" ou o "+" do minimo ou do
+ * maximo. Para a bateria tocar o botao de verdade, e nao escrever no modelo:
+ * a trava que impede o minimo de passar do maximo mora no evento do botao, e
+ * um caso que escrevesse direto em hmbl.settings nao a exercitaria (auditoria
+ * da documentacao de 25/09/2026, DOC-05).
+ */
+lv_obj_t * calAlarmsStepButton(uint32_t row, bool isMax, bool up);
+
 /** @param i indice de 0 a calAlarmsEditableCount()-1.
  *  @return false se o indice nao existe; os ponteiros de saida podem ser NULL. */
 bool calAlarmsEditableAt(uint32_t i, sensor_t * var, int16_t * lo, int16_t * hi);

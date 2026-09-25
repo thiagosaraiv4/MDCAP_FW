@@ -2943,6 +2943,21 @@ lv_obj_t * calorimeterRecordButton(void)
 
 void calorimeterTaskForTest(void) { calorimeterStep(true); }
 
+/* A caixa da fileira secundaria, para a bateria olhar o WIDGET: rotulo e
+ * visibilidade. Um caso que so conferisse hmbl.monitor.testMode passaria com a
+ * tela mostrando VT no modo Espontaneo. */
+lv_obj_t * calorimeterSecondaryCell(uint32_t i)
+{
+    if(i > (uint32_t)(CELL_S4 - CELL_S1)) return NULL;
+    return cell[CELL_S1 + i].box;
+}
+
+const char * calorimeterSecondaryLabel(uint32_t i)
+{
+    if(i > (uint32_t)(CELL_S4 - CELL_S1)) return "";
+    return lv_label_get_text(cell[CELL_S1 + i].lb_label);
+}
+
 uint16_t calorimeterVarCount(void)  { return varCount; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 

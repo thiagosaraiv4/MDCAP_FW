@@ -16,7 +16,7 @@
 | Avisar | problema que afeta quem usa o simulador ou o kit vai na mensagem de entrega (ex.: as condições da auditoria externa da 1.0.13) |
 | Mudar | pelo controle de mudança (DOC-SW-09 §4) |
 | Registrar | seção própria no `ESTADO`; defeitos corrigidos também no `RELATORIO_SW_FW.md` §5 |
-| Tendência | as memórias do projeto agrupam famílias de erro que se repetem (ex.: "ajuste que a interface oferece e o sistema ignora", "caso de teste que passa sem testar") |
+| Tendência | as famílias de defeito do `RELATORIO_SW_FW.md` §5 ("ajuste que a interface oferece e o sistema ignora", "retorno de falha descartado", "estado que não sobrevive ao reinício") e as famílias de erro de processo da seção 5 abaixo |
 | Verificar a correção | caso de teste visto falhar sem a correção, e a bateria inteira verde |
 
 Os **defeitos já corrigidos**, com causa e verificação, estão no
@@ -67,6 +67,15 @@ Ordem decidida pelo RT.
 
 ## 3. Outros problemas abertos
 
+**Débitos técnicos para as etapas pré-clínicas** (decididos pelo RT em 25/09):
+
+| ID | Débito |
+|---|---|
+| DT-1 | configuração de produção (`DEMO=0`) no build do CubeIDE, e a prova de que ele e o Makefile geram o mesmo binário |
+| DT-2 | anomalias conhecidas e CVEs dos SOUP; avaliação do software legado |
+| DT-3 | conformidade da LGPL ligada estaticamente |
+| DT-4 | lacunas de processo da IEC 62304 (aprovação de documentos, quem executou cada teste, plano de integração, unidades, classe) |
+
 | Origem | Problema | Situação |
 |---|---|---|
 | revisão de 23/09 | Dados sintéticos sem aviso na tela no build padrão (mexe em `demo_backends.*`) | aberto |
@@ -85,3 +94,17 @@ Ordem decidida pelo RT.
 ## 4. Decisões pendentes
 
 D-1 a D-8, no DOC-SW-03 §8.
+
+## 5. Registro de tendência: famílias de erro de processo
+
+Trazido para o repositório em 25/09/2026. Até ali, esta parte vivia só nas notas
+de trabalho do assistente, fora da gerência de configuração (achado DOC-17 da
+auditoria da documentação). Cada família já se repetiu pelo menos duas vezes.
+
+| Família | Ocorrências registradas | O que o processo faz hoje contra ela |
+|---|---|---|
+| **Teste que passa sem testar** | caso que lê o modelo com a tela errada; caso que passa conforme a data do dia; dado sintético que cabe nos critérios de quem o escreveu; caso condicional que deixou de rodar sem falhar (24/09); requisitos "verificados" por casos que não verificam (auditoria de 25/09) | controle negativo, uma sabotagem por build; comparação da lista de nomes; data forçada nos testes de calendário |
+| **Ferramenta que falha calada** | ripgrep que pula arquivo com byte NUL; `find` do DOS no lugar do Unix; `ld` que deixa `.exe` zerado; `Get-ChildItem` que pula caminho longo; heredoc que come a barra invertida | conferir código de saída e tamanho; busca confirmada com `git grep`; scripts pela ferramenta de escrita |
+| **Afirmação velha que fica** | documento que continuou dizendo que a GPU nunca rodou; texto de entrega que dizia que a tela não acende; nota de memória sobre o `NEMA=0` que ficou velha (25/09) | procurar o valor antigo em todos os documentos antes de dizer "resolvido"; conferir no código antes de citar |
+| **Estado que atravessa fronteira** | pasta nova que não é estado limpo (o simulador guarda em AppData); histórico da monitoração entre exames (R3-01); bateria sem persistência que esconde estado gravado | `HM_BL_EXAMS` numa pasta vazia; casos que cruzam a fronteira de exame |
+| **Integração que o build não pega** | toque sintético que não é o toque do Windows; plataforma `offscreen` que não é a normal; defeitos de integração da §5 do relatório | toque real (`InjectTouchInput`); rodar na plataforma normal; revisão independente |

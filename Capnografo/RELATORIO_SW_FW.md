@@ -7,9 +7,9 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 24/09/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08 e 22/09) |
+| **Data** | 25/09/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08 e 22/09) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
-| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações. Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca |
+| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório |
 
 ---
 
@@ -64,12 +64,12 @@ e a cadeia de medição não está — e não pode estar até existir sensor.
 ### 2.1 Organização
 
 ```
-HM_BL/Application/App/         lógica da aplicação — 11.802 linhas
+HM_BL/Application/App/         lógica da aplicação — 5.215 linhas fora de gui/ (25/09)
     alarms.c     audio.c      sensors.c     calibration.c
     examFlow.c   examStore.c  examResults.c appDefaults.c
     settingsStore.c  calStore.c  alarmStore.c  patientArchive.c
-    gui/         18 arquivos: 11 telas + navegação, ícones,
-                 energia e o modelo de tela
+    gui/         19 arquivos .c, 11.944 linhas: as 38 telas do tour,
+                 navegação, tema, ícones e energia
 Simulador/                     simulador e instrumentos — 4.432 linhas
 tools/                         ferramentas de verificação
 HM_BL/Application/Library/lvgl/ SOUP
@@ -87,8 +87,17 @@ HM_BL/                         projeto de firmware do STM32U5G9J-DK2
 > "organizar" isso movendo de volta reintroduz o problema.
 
 O crescimento de `Simulador/` é quase todo **instrumento**: o teste de navegação e
-lógica passou de 286 para 654 verificações, e o roteiro de captura de 23 para 35
+lógica passou de 286 para 966 verificações, e o roteiro de captura de 23 para 38
 telas. Não é código de produto.
+
+**Build oficial (decisão do responsável técnico, 25/09/2026).** O binário de
+produção é o do **build gerenciado do STM32CubeIDE** (`HM_BL/.cproject`) para o
+STM32U5G9, e a versão clínica final será compilada com `DEMO=0`. O simulador Qt
+é ferramenta de verificação, e não produto. Hoje o `.cproject` tem **uma
+configuração só, "Debug", com `HM_BL_DEMO=1`**: a configuração de produção ainda
+não existe. O `Makefile` fica como conferência independente, e os tamanhos
+citados neste relatório (500.172 B de código) saíram dele. **Que os dois builds
+geram o mesmo binário não foi provado.**
 
 ### 2.2 Execução: sem sistema operacional
 
@@ -111,7 +120,10 @@ esse custo não se justifica sem necessidade demonstrada.
 **Risco associado, e a resposta.** Com laço único, o alarme sonoro depende de o
 laço não travar. **Medido no alvo em 01/09/2026**, por SWD: o quadro em regime
 custa **247 µs** e o laço gira a **163 voltas por segundo** — folga de 68× sobre
-o teto de 60 quadros por segundo. A mitigação correta no U5 continua sendo
+o teto de 60 quadros por segundo. ⚠️ A medida foi feita **com a tela parada**,
+sem ninguém tocar, no firmware de 01/09, antes das telas de setembro; o pior
+quadro visto foi de 155 ms, no arranque (§6.6-bis). **Não vale como evidência
+de desempenho da versão atual**, que não foi medida no alvo. A mitigação correta no U5 continua sendo
 **watchdog**. Se a serial do MAG4 vier a apertar o laço,
 `LV_USE_OS = LV_OS_FREERTOS` é opção de primeira classe no LVGL 9 — não seria
 reescrita.
@@ -130,7 +142,7 @@ mesmo padrão de tabela de funções:
 
 **Medição de acoplamento.** Dos arquivos de `HM_BL/Application/App`, apenas três
 referenciam a HAL: `app.cpp` (TIM3 e RTC), `gui/power.c` (GPIO) e
-`powerManager.cpp` (I²C). As 11 telas e os módulos `alarms`, `audio`,
+`powerManager.cpp` (I²C). As telas e os módulos `alarms`, `audio`,
 `sensors`, `examStore`, `examFlow` e `appDefaults` **não chamam HAL alguma** e
 recompilam para Cortex-M33 sem edição.
 
@@ -147,11 +159,11 @@ foi verificado medindo**, porque não há analisador ligado.
 | Item | Na aplicação | No alvo (kit) | Arquivos |
 |---|---|---|---|
 | SW01 Simulador LVGL + Qt | ✅ | não se aplica | `Simulador/` |
-| SW02 Cadastro de paciente | ✅ | ✅ | `gui/testFlow.c`, `gui/calPatients.c`, `patientArchive.c` |
+| SW02 Cadastro de paciente | ✅ |🟡 rodou no kit até a versão de 06/09 (pacote A, gravado em 10/09); a atual não foi gravada | `gui/testFlow.c`, `gui/calPatients.c`, `patientArchive.c` |
 | SW03 Calibração de sensores | ✅ tela | 🟡 a aprovação é encenada: sem resposta do analisador, a tela sempre aprova | `gui/testFlow.c` |
-| SW04 Monitoramento | ✅ | ✅ | `gui/calorimeter.c`, `gui/calCharts.c`, `gui/calResults.c`, `examResults.c` |
-| SW05 Configurações | ✅ | ✅ | `gui/calSettings.c`, `gui/general.c`, `gui/calCalib.c`, `predicted.c` |
-| SW06 Telas de serviço | ✅ | ✅ | `gui/examList.c`, `gui/calService.c`, `gui/calLicenses.c` |
+| SW04 Monitoramento | ✅ |🟡 rodou no kit até a versão de 06/09 (pacote A, gravado em 10/09); a atual não foi gravada | `gui/calorimeter.c`, `gui/calCharts.c`, `gui/calResults.c`, `examResults.c` |
+| SW05 Configurações | ✅ |🟡 rodou no kit até a versão de 06/09 (pacote A, gravado em 10/09); a atual não foi gravada | `gui/calSettings.c`, `gui/general.c`, `gui/calCalib.c`, `predicted.c` |
+| SW06 Telas de serviço | ✅ |🟡 rodou no kit até a versão de 06/09 (pacote A, gravado em 10/09); a atual não foi gravada | `gui/examList.c`, `gui/calService.c`, `gui/calLicenses.c` |
 
 As telas atuais rodam no firmware, mas **a versão de hoje não foi gravada na
 placa** desde as telas novas de setembro.
@@ -180,9 +192,9 @@ O tipo vai gravado no cabeçalho do exame e muda como o resultado abre.
 **Arquivo de pacientes.** O cadastro tem "Buscar paciente": a lista é derivada
 dos cabeçalhos dos exames gravados, agrupando por nome **e** data de nascimento
 — só o nome juntaria duas pacientes homônimas no mesmo prontuário. Escolher
-preenche identificação, nascimento e sexo; **peso e altura não são trazidos**,
-porque mudam entre internações e são justamente o que precisa ser conferido a
-cada exame.
+preenche identificação, nascimento e sexo. **Peso e altura vêm do exame mais
+recente, com aviso de conferência e a data dele** (desde 21/09/2026, §3.5): até
+ali não eram trazidos, porque mudam entre internações, e a busca os zerava.
 
 A opção deliberada foi derivar em vez de armazenar: um cadastro de pacientes em
 arquivo próprio exigiria migrar o formato do exame e manter dois arquivos em
@@ -206,7 +218,8 @@ chama `calibrationSetStatus()` é o driver e o temporizador sai.
 >
 > 🔴 **Pendência que precisa de resposta:** o documento diz `0xE2`/`0xEA`/`0xED`,
 > mas por mensagem veio `0xC1`/`0xCB`/`0xCF` — que caem na faixa de *estado*, não
-> na de comando. Ficou o que está escrito. Ver `ESPEC_INTERFACE_MAG4.md`.
+> na de comando. **Resolvido em 31/08/2026:** valem `0xC1`/`0xCB`/`0xCF`, os
+> que estão no código (`mag.h:57-59`; §3.2, FW08). Ver `ESPEC_INTERFACE_MAG4.md`.
 >
 > O que o protocolo **não** resolve é o assunto original daquele documento: se
 > os dados vêm calculados ou crus.
@@ -255,9 +268,10 @@ que não entram na média ganham uma **faixa cinza neutra** atrás da curva: é 
 já que as duas desenham o mesmo vale.
 
 **Janela das tendências: cinco níveis** — 10 min, 1 h, 6 h, 24 h e o exame
-inteiro, num botão que cicla e diz onde está. O nível de 10 min são 60 pontos a
-cada 10 s, o mesmo `SAMPLE_INTERVAL_MS` com que o exame é gravado, de modo que a
-curva na tela e as linhas do CSV se referem ao mesmo instante — e nesse nível
+inteiro, num botão que cicla e diz onde está. O nível de 10 min são 60 pontos no
+passo do intervalo de amostra do exame (10, 30 ou 60 s, o mesmo com que o exame
+é gravado), de modo que a curva na tela e as linhas do CSV se referem ao mesmo
+instante — e nesse nível
 cada ponto é o **instante**, não uma média.
 
 Afastando, cada ponto passa a ser a **média de um grupo**, e média e não
@@ -274,8 +288,9 @@ gravado em cada amostra.
 
 **SW05.** Intervalo de amostragem, intervalo de média, brilho e volume, e três
 destinos: data/hora/idioma, fatores de calibração e serviço. **O volume de
-alarme não desce a zero**: silenciar alarme por configuração contraria a
-IEC 60601-1-8, e silenciar temporariamente é função do botão de alarme, com
+alarme não desce a zero**, por decisão de projeto: a IEC 60601-1-8 regula os
+estados de áudio desligado, e o projeto optou por não oferecê-los na
+configuração. Silenciar temporariamente é função do botão de alarme, com
 retorno automático.
 
 **Equação de predito selecionável.** Seis equações — Harris-Benedict (revisão
@@ -384,7 +399,7 @@ identificação errado numa tela de serviço é pior que campo ausente — algu�
 transcreve para um laudo.
 
 **Abertura.** `gui/splash.c` mostra a marca com um reflexo que a atravessa em
-1,4 s, e ao mesmo tempo constrói as onze telas — uma por ciclo, com barra de
+1,4 s, e ao mesmo tempo constrói as telas — uma por ciclo, com barra de
 progresso que serve de diagnóstico: parando antes do fim, ela diz qual
 inicialização travou.
 
@@ -398,13 +413,13 @@ segue uma envoltória móvel — onde não há glifo, não há o que acender.
 
 | Item | Na aplicação | No alvo (kit) | Arquivos |
 |---|---|---|---|
-| FW01 Integração das telas | ✅ | ✅ rodou no kit em 28/08 (tela, toque, GPU) | `gui/guiNav.c` |
+| FW01 Integração das telas | ✅ | 🟡 rodou no kit desde 28/08 (tela, toque, GPU), a última vez na versão de 06/09 (pacote A, gravado em 10/09); a atual não foi gravada | `gui/guiNav.c` |
 | FW02 Energia | 🟡 herdado | 🟡 herdado; o kit não tem os chips de carga e bateria | `powerManager.cpp` |
 | FW03 Alarmes normatizados | ✅ mecanismo | 🟡 **sem som**: não há backend de áudio no firmware, e o kit não tem buzzer. Limiares clínicos pendentes | `alarms.c`, `audio.c`, `gui/calAlarms.c` |
 | FW04 Armazenamento | ✅ | 🟡 exames só em RAM (somem ao reiniciar); com `DEMO=0` nada é gravado. A memória do produto não está definida | `examStore.c` |
 | FW05 Exportação CSV | ✅ | 🟡 o **"via USB"** da proposta não existe no kit: a CN2 só é dispositivo e não hospeda pendrive (§7.2) | `examStore.c` |
 | FW06 Comunicação com sensores | 🟡 camada | 🟡 os comandos saem pela UART4; **nenhum dado real chega à tela**: o formato das respostas não foi informado | `sensors.c`, `mag.c`, `Core/Src/mag_uart.c` |
-| FW07 Aplicação principal | ✅ | ✅ compila e roda; o resto da Fase 1 espera decisões (§7.4) | `examFlow.c` |
+| FW07 Aplicação principal | ✅ | 🟡 compila para o alvo; a versão atual, com a Fase 1 de 24/09, não foi gravada. O resto da Fase 1 espera decisões (§7.4) | `examFlow.c` |
 
 **FW01.** Troca central de página com transição de 180 ms e pilha de retorno de
 seis níveis. A pilha guarda a *função de carga* e não o objeto da página, para
@@ -451,14 +466,15 @@ Exportar um exame que não está aberto na tela de resultado usa o intervalo
 
 **FW06.** A camada de entrada está fechada por trás de um backend com três
 funções (`init`, `poll`, `deinit`); o driver do MAG4 implementa essas três e
-nada acima disso muda. A camada é dona única de `mdcap.sensorData`, deriva RQ e
+nada acima disso muda. A camada é dona única de `hmbl.sensorData`, deriva RQ e
 REE num lugar só, vigia o enlace por tempo de silêncio e conta quadro perdido
 por descontinuidade de sequencial. Falta o parser RS-232, que depende do
 protocolo do fabricante. **Duas decisões precisam ser tomadas antes do primeiro
 ensaio com hardware** — estão em 7.3.
 
 **FW07.** Máquina de seis estados (`IDLE`, `SETUP`, `CALIBRATING`, `READY`,
-`RECORDING`, `FINISHED`), amostragem a cada 10 s, marcador de evento, e as
+`RECORDING`, `FINISHED`), uma amostra a cada intervalo escolhido (10, 30 ou
+60 s), marcador de evento, e as
 marcas de estado estacionário e de amostra suspeita gravadas junto de cada
 amostra.
 
@@ -620,6 +636,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 23/09 | **Revisão independente do firmware** (agente sem contexto, commit `3a36955`): serve na bancada **só como demonstrador de interface**. Cinco achados críticos: nenhum dado real do analisador chega à tela; sem watchdog; "exame ativo" decidido em 12 lugares; histórico que não zera entre exames; relógio do exame preso ao timer da tela. Viraram o backlog R-1 a R-9, em três fases (§7.4) | FW | ele compilou uma cópia e conferiu o ELF com `nm` e `objdump`; os pontos principais foram conferidos à parte no código |
 | 24/09 | **Segunda revisão independente, só da Fase 1** (R-2, R-3, R-4, R-8), medida no simulador com uma sonda que percorre o fluxo real: confirma a primeira nos pontos centrais, refuta um achado (a falta de alarme fisiológico na preparação e na calibração é decisão escrita no código) e acha três defeitos novos, um de gravidade alta | FW | a sonda e os registros das rodadas estão guardados; cinco decisões ficaram com o responsável técnico |
 | 24/09 | **Fase 1 do firmware, os cinco itens sem decisão** (segunda revisão independente): o painel Info deixa de mostrar o resumo de outro exame; o cronômetro passa a ser o tempo do exame; entrar na tela deixa de andar o exame; energia acumulada em double; no simulador, as teclas do tour não mexem em exame gravando | SW01, FW | bateria 932/0, com os 913 anteriores conferidos pelo nome; uma sabotagem por build derruba só os casos do próprio item; firmware compila com 500.172 B e nenhum warning novo |
+| 25/09 | **Documentação do ciclo de vida (IEC 62304) e a auditoria dela.** A auditoria independente achou requisitos dados como verificados sem caso que os verificasse, bibliotecas LGPL fora da lista de SOUP e afirmações velhas neste relatório; tudo corrigido no mesmo dia, e 34 casos novos cobrem o estado estacionário, os melhores 5 min, as prioridades de alarme, a trava dos limites, os campos por modo e as transições do exame | SW04, FW03, FW07 | bateria 966/0 com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -662,12 +679,13 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**932 verificações** (913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**966 verificações** (932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
-de fábrica, aritmética de calendário, persistência de configuração, calibração e
-limites de alarme, e o estado do cartão da tela inicial.
+de fábrica, aritmética de calendário, persistência da calibração, e o estado do
+cartão da tela inicial. **A persistência de ajustes e de limites de alarme não
+tem caso:** no modo de bateria esses backends não são instalados.
 
 Do modo contínuo entraram: exame interrompido que continua legível, formato antigo
 que continua abrindo, validade da calibração, períodos inválidos fora da média,
@@ -712,8 +730,8 @@ que só existe na versão corrente não permite ver o que cresceu nem quando.
 | Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | 38/38, código 0, do pacote 1.0.11 extraído | **38/38, código 0**, no build com as correções da Fase 1 |
 | Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita | não refeita |
 | Captura nos três temas | — | — | — | — | 37/37 em cada (21/09) | não refeita |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita |
-| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 38 telas, 0 inalcançável | **38 telas, 0 inalcançável** (dentro da bateria) |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita. **966/966 em 25/09** |
+| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 34 telas varridas, 0 inalcançável | **34 telas varridas, 0 inalcançável**; as telas modais ficam fora da varredura |
 | Toque real do Windows | — | — | — | — | 7 modos, todos aprovados, na cópia extraída da 1.0.13 | não refeito |
 | Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) | idem |
 | Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | Makefile do U5 compila e liga: 499.988 B de código | **500.172 B de código**, `.bss` igual, nenhum warning novo |
@@ -940,7 +958,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 932
+**6.0 A verificação automática não alcança a camada de firmware.** As 966
 verificações e as 38 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
@@ -987,7 +1005,7 @@ receberia um toque no centro de cada botão e exige que seja o próprio botão.
 Isso pega botão coberto por outro — um defeito que ocorreu, deixou uma tela
 inalcançável, e passou por compilação e por captura sem sinal.
 
-**Desde 15/08/2026 ela cobre todas as telas** — 32 hoje —, e não mais três botões de uma. Todo
+**Desde 15/08/2026 ela cobre as telas** — 34 varridas em 25/09, com as modais de fora —, e não mais três botões de uma. Todo
 clicável visível é cobrado. Não conta como falha perder o toque para um
 descendente (container com botão dentro), estar recortado por um ancestral
 (item de lista rolado para fora) nem estar sob um painel que cobre de propósito
@@ -1357,7 +1375,9 @@ relatório está em `HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`, e as decisões que
 ele deixou estão no `ESTADO_DO_PROJETO.md`. Os cinco itens que não dependiam de
 decisão foram corrigidos no mesmo dia, com 19 casos novos na bateria.
 
-O código do firmware ficou **congelado** por decisão do responsável técnico.
+O código do firmware ficou **congelado** por decisão do responsável técnico até
+24/09, quando entraram os cinco itens da Fase 1 que não dependiam de decisão
+(commit `c556901`).
 As correções propostas (R-1 a R-9) e a ordem de ataque estão no
 `ESTADO_DO_PROJETO.md`: primeiro as de lógica pura, testáveis em simulador;
 watchdog e recepção da UART só com a placa e o analisador na bancada. O
@@ -1380,7 +1400,10 @@ relatório completo, com o código proposto, está em
 O que já está implementado e verificável:
 
 - **Três prioridades**, com intermitência visual e padrão sonoro distintos, de
-  modo que o nível seja reconhecível sem leitura de texto.
+  modo que o nível seja reconhecível sem leitura de texto. Implementado
+  (`alarms.c:141-169`). A diferença entre as prioridades (meio período do
+  pisca e pulsos por rajada) é verificada no simulador desde 25/09; o som não
+  existe no firmware.
 - **Pausa de áudio limitada a 120 s com retorno automático**, para que
   silenciar não se converta em desligar.
 - **Elevação de prioridade rearma o áudio**, impedindo que uma pausa aceita
@@ -1423,14 +1446,32 @@ declara isso ao operador em vez de deixá-lo supor.
 | Componente | Versão | Uso |
 |---|---|---|
 | LVGL | 9.5.0 | Biblioteca gráfica |
-| ThorVG | 0.15.3 | Renderização vetorial (embarcado no LVGL) |
 | stb_truetype | — (**modificado**, em `HM_BL/Application/Fonts/gl_true_type.c`) | Motor de fontes TrueType. A cópia modificada tem um defeito latente no alocador, achado na revisão de 23/09/2026 (§7.4, R-9) |
 | newlib-nano | a da GNU Arm 14.3 do STM32CubeIDE 2.2.0 | Biblioteca C do firmware (`-specs=nano.specs`, `nosys`). Entra no binário: `malloc` pela classe `String` do carregador de bateria, `assert` do rasterizador de fontes, `printf`/`snprintf`. O `_sbrk` do `nosys` não tem limite |
-| STM32 HAL | CubeIDE 2.2.0 | Camada de abstração do fabricante |
-| STM32U5 HAL + CMSIS | CubeU5 1.9.0 | Camada do fabricante para o alvo novo, no projeto `HM_BL` |
-| BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911`, Octo-SPI `MX66UW1G45G` |
-| **NemaGFX** | v9.5.0 (do LVGL), Think Silicon | **Binário fechado** (`libnemagfx-float-abi-hard.a`, 299 KB) que dirige a GPU NeoChrom do U5G9. Linkado no firmware desde 26/08/2026; aviso na tela de Licenças |
+| STM32U5 HAL + CMSIS | HAL 1.6.3 e CMSIS-Core 6.1, do pacote CubeU5 1.9.0 | Camada do fabricante para o U5, no projeto `HM_BL` |
+| STM32 USB Device Library | a do pacote CubeU5 | Porta serial virtual (CDC) da bancada |
+| BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911` e LEDs. O driver da Octo-SPI existe no BSP e não entra no binário |
+| **NemaGFX** | a do LVGL 9.5.0: API 1.4.11, implementação de 2024-06 (`nema_version.h`), Think Silicon | **Binário fechado** (`libnemagfx-float-abi-hard.a`, 299 KB) que dirige a GPU NeoChrom do U5G9. Linkado no firmware desde 26/08/2026; aviso na tela de Licenças |
 | Fonte Ubuntu | Regular 0.83 (Canonical), **modificada** | Fonte da interface, embutida no firmware como TTF. É subconjunto com 50 glifos do Latin Extended-A trocados por ícones. UFL 1.0 exibida na tela de Licenças desde 21/08/2026 |
+| **String** (Wiring/Arduino, Paul Stoffregen) | sem versão declarada | Classe `String` usada pelo driver do carregador. **LGPL 2.1** (`String.hpp:1-20`) |
+| **BQ24295** (daumemo.com, VIDI-X) | sem versão declarada | Driver do carregador de bateria. **LGPL**, com a v3 recomendada (`BQ24295.cpp:34-40`) |
+| **BQ27441** (SparkFun) | sem versão declarada | Driver do medidor de bateria. **Licença não declarada no arquivo** |
+| Ícones Lucide | rasterizados em A8 | Ícones das telas. ISC |
+
+O ThorVG (0.15.3) vem com o LVGL mas está **desligado** (`LV_USE_THORVG_INTERNAL 0`,
+`LV_USE_SVG 0`) e não entra no binário.
+
+> ⚠️ **Risco de conformidade legal de SOUP: LGPL ligada estaticamente
+> (registrado em 25/09/2026).** `String` (LGPL 2.1) e `BQ24295` (LGPL) estão
+> ligadas estaticamente no firmware, e nenhuma aparece na tela de Licenças.
+> Nenhuma das três bibliotecas acima compila no simulador, então a bateria não
+> as exercita. **Plano de ação, decidido pelo responsável técnico:** analisar
+> o isolamento, ou trocar por alternativas de licença permissiva, em ciclos
+> futuros. Nota técnica: num microcontrolador sem sistema operacional não há
+> ligação dinâmica. O caminho que a LGPL 2.1 prevê para ligação estática (§6)
+> é entregar os objetos para quem quiser religar o binário. Os três drivers
+> servem ao carregador e ao medidor de bateria da placa do produto, que o kit
+> não tem. Detalhe no `Documentacao-SW-FW/06-SOUP.md`.
 
 Qt e MinGW são ferramentas de simulação e **não integram o produto**.
 
@@ -1453,7 +1494,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 932 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 966 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
 powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
@@ -1476,12 +1517,15 @@ esperando hardware e o formato do analisador. O equipamento pode ser percorrido
 integralmente em simulador, do cadastro do paciente à exportação do exame em
 CSV.
 
-**No alvo, a conta é outra: sete prontos e seis parciais** (§3.1 e §3.2). Além
-de FW02 e FW06, ficam parciais no kit o SW03 (a calibração é encenada sem o
-analisador), o FW03 (sem som no firmware e sem buzzer no kit), o FW04 (exames
-só em RAM) e o FW05 (o kit não hospeda pendrive, e a proposta pede a
-exportação "via USB"). "Pronto no alvo" quer dizer que roda no kit; nenhum item
-foi verificado medindo.
+**No alvo, nenhum item está verificado na versão atual**, porque ela não foi
+gravada na placa (§3.1 e §3.2). Dos doze que se aplicam ao alvo (o SW01 é o
+próprio simulador), **seis rodaram no kit numa versão anterior**, a última a
+de 06/09, gravada em 10/09: SW02, SW04, SW05, SW06, FW01 e FW07. **Os outros seis dependem de
+hardware ou do analisador:** SW03 (a calibração é encenada sem o analisador),
+FW02 (energia), FW03 (sem som no firmware e sem buzzer no kit), FW04 (exames só
+em RAM), FW05 (o kit não hospeda pendrive, e a proposta pede a exportação "via
+USB") e FW06 (nenhum dado real do analisador). Nenhum item foi verificado
+medindo.
 
 **Sobre o item de hardware HW06** (substituir o STM32H7 pelo STM32U5), que não é
 objeto deste relatório mas condiciona todo o firmware: o lado de software da
@@ -1547,10 +1591,10 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência de configuração e desenho das telas — **932
+de calendário, persistência da calibração e desenho das telas — **966
 verificações automáticas e 38 capturas**, todas passando. Eram 286 e 23 na 1ª
-emissão, 534 e 35 na 2ª e 654 e 35 na de 31/08; o que foi feito entre elas
-está nas seções 3.3 a 3.5.
+emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
+emissões, nas seções 3.3 a 3.5.
 
 Cada verificação nova foi **vista falhar** com a respectiva correção desfeita.
 Sem isso não há como distinguir um teste que protege de um teste que apenas
@@ -1580,7 +1624,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **932 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **966 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e
@@ -1604,6 +1648,6 @@ nenhum número da tela deve ser tratado como medida.
 
 ---
 
-*Documento gerado a partir do repositório `MDCAP_FW`; 1ª emissão em 10/08/2026, esta em 24/09/2026, com o código no commit `c556901`.*
+*Documento gerado a partir do repositório `MDCAP_FW`; 1ª emissão em 09/08/2026, esta em 25/09/2026, com o código no commit `c556901`.*
 
 *Pacote do simulador para revisão: `MetabolixM1_simulador_v1.0.13.zip` (SHA-1 `795c239b8b06d060a31c17d78cdf98773d2c27dd`, tag `v1.0.13`), autocontido, verificado a partir de extração limpa com o Qt fora do `PATH`. Ele é anterior às correções de 24/09.*

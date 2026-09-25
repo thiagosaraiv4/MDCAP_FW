@@ -35,30 +35,30 @@ verificado na placa com o analisador.
 
 ## 1. Perigos com contribuição do software
 
-| ID | Falha do software | Cadeia até o dano possível | Controle hoje | Controle planejado | Sit. | Sev. | Prob. |
-|---|---|---|---|---|---|---|---|
-| P-01 | O build padrão (`DEMO=1`) mostra valores **inventados** pelo gerador, sem aviso na tela | um número sintético é lido como medida → prescrição nutricional baseada nele | o relatório e o ESTADO dizem que o firmware é demonstrador | build do produto com `DEMO=0`; aviso "dados de demonstração" na tela enquanto `DEMO=1` (mexe em `demo_backends.*`, protegido) | 🔴 | | |
-| P-02 | Travamento em laço infinito com a **última imagem congelada**, números e faixa de alarme incluídos | o operador vê valores e alarme que parecem vivos, mas não mudam → atraso em perceber deterioração | nenhum: não há watchdog; o LTDC continua varrendo | R-1: IWDG, um caminho único de falha que reinicia e registra, teto na espera da GPU. **Só com a placa no depurador** | 🔴 | | |
-| P-03 | **Não há som** de alarme no firmware (sem backend de áudio) | alarme que ninguém ouve | alarme visual na barra de status, em qualquer tela | backend de áudio na placa do produto; medir nível e frequência | 🔴 | | |
-| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | recalibração com o paciente ligado passa sem vigilância | **decisão escrita** (`alarms.c:248-254`): nessas fases o analisador lê ar ou gás de referência | confirmar com o fornecedor o que o MAG entrega nessas fases | ⚪ | | |
-| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de plausibilidade não (R2-01) | paciente desconectado depois de finalizar dá "VO2 abaixo" (com os limites ligados) em vez de "sinal comprometido" → resposta à causa errada | com os limites de fábrica, o efeito é silêncio | decisão D-1 | ⚪ | | |
-| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame **anterior** (R3-01) | o CSV marca como estacionário um trecho que não é → REE de trecho instável orienta a prescrição | a tela de resultado não usa a flag | decisão D-3, depois `calorimeterRestartHistory` na fronteira escolhida | ⚪ | | |
-| P-07 | O painel Info mostrava o resumo de **outro exame** com o nome do paciente atual (R3-04) | transcrição do número errado para o prontuário | resumo e marcadores zerados ao começar cadastro novo e ao abortar gravando | — | 🟢 simulador, 24/09 | | |
-| P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real (R4-01) | `t_s` e energia acumulada subestimados de 0 a 19 % conforme o laço; o dia civil do resumo se desloca | nenhum | relógio em tempo real no laço principal, por função compartilhada (R-4), decisão D-4 | ⚪ | | |
-| P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | exame mais longo que o real, com amostra duplicada | a entrada na tela só redesenha | — | 🟢 simulador, 24/09 | | |
-| P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | kcal do exame errado em até −1,3 % em 10 dias | soma em double | — | 🟢 simulador, 24/09 | | |
-| P-11 | Um toque, curto ou longo, no botão de 36×30 px **apaga** o exame em gravação, sem confirmação (R8-01) | perda de um exame de dias por erro de uso | nenhum | decisão D-5 (gesto e retenção) | ⚪ | | |
-| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem dado sai "0 %" em verde (R-5) | leitura que parece normal onde não há dado | NaN e infinito barrados na entrada (`sensors.c`) | R-5, Fase 2 | 🟡 | | |
-| P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | comportamento indefinido, inclusive travamento (P-02) | só com mais de 64 arestas ativas num glifo | R-9, Fase 2 | 🔴 | | |
-| P-14 | A calibração da tela **sempre aprova**; "MAG pronto" é só o fim de 40 s; recusas do MAG são descartadas | exame começa com o analisador não pronto ou recusando, e a tela diz "Coletando" | espera de 40 s obrigatória (`mag.c`) | parser da recepção (R-7), tratar recusas (RS-MAG-06). **Só com o MAG** | 🔴 | | |
-| P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com o MAG | VO2 com erro de ~11 a 23 % se ATPS for tratado como STPD (inferência da revisão) | nenhum | decisão D-7; conferência de Haldane (R-6) | ⚪ | | |
-| P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca chegou) | alarme que não toca, ou que toca sem parar | de fábrica nascem desligados, exceto o máximo de FR (35 irpm) | decisão D-6 | ⚪ | | |
-| P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | alarme de FR baixa contínuo se o mínimo estiver ligado e o sensor não medir FR | de fábrica o mínimo de FR vem desligado | decisão D-2 | ⚪ | | |
-| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam em RAM | depois de um reinício, o aparelho volta aos padrões de fábrica sem avisar | registro **recusado** acende `LIMITS_LOST`; registro **ausente**, não | backend não volátil (RS-ARM-05/07) | 🔴 | | |
-| P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | exame datado errado segue para o prontuário | ajuste pela tela existe e grava o RTC | acertar e manter a data na placa | 🟡 | | |
-| P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai em laço | estouro silencioso ou travamento (P-02) | margem medida: ~598 KiB livres; pool com folga | `MSPLIM`, MPU, limite no `_sbrk` | 🔴 | | |
-| P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | se alguém os ligar: leitura fora do vetor, dois donos da UART | hoje inertes (a HAL recusa) | tirá-los do build | 🟡 | | |
-| P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | só no simulador de apresentação | teclas recusadas gravando | — | 🟢 simulador, 24/09 | | |
+| ID | Falha do software | Item de software | Cadeia até o dano possível | Controle hoje | Controle planejado | Requisito | Sit. | Sev. | Prob. |
+|---|---|---|---|---|---|---|---|---|---|
+| P-01 | O build padrão (`DEMO=1`) mostra valores **inventados** pelo gerador, sem aviso na tela | `demo_backends.c`, `sensors.c` | um número sintético é lido como medida → prescrição nutricional baseada nele | o relatório e o ESTADO dizem que o firmware é demonstrador | build do produto com `DEMO=0`; aviso "dados de demonstração" na tela enquanto `DEMO=1` (mexe em `demo_backends.*`, protegido) | RS-PLT-07 | 🔴 |  |  |
+| P-02 | Travamento em laço infinito com a **última imagem congelada**, números e faixa de alarme incluídos | `main.c`, `stm32u5xx_it.c`, `lv_conf.h`, adaptador NemaGFX | o operador vê valores e alarme que parecem vivos, mas não mudam → atraso em perceber deterioração | nenhum: não há watchdog; o LTDC continua varrendo | R-1: IWDG, um caminho único de falha que reinicia e registra, teto na espera da GPU. **Só com a placa no depurador** | RS-PLT-03 | 🔴 |  |  |
+| P-03 | **Não há som** de alarme no firmware (sem backend de áudio) | `audio.c`, `board_shim.c` | alarme que ninguém ouve | alarme visual na barra de status, em qualquer tela | backend de áudio na placa do produto; medir nível e frequência | RS-ALM-01 | 🔴 |  |  |
+| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | `alarms.c` | recalibração com o paciente ligado passa sem vigilância | **decisão escrita** (`alarms.c:248-254`): nessas fases o analisador lê ar ou gás de referência | confirmar com o fornecedor o que o MAG entrega nessas fases | RS-ALM-08 | ⚪ |  |  |
+| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de plausibilidade não (R2-01) | `alarms.c`, `gui/calorimeter.c` | paciente desconectado depois de finalizar dá "VO2 abaixo" (com os limites ligados) em vez de "sinal comprometido" → resposta à causa errada | com os limites de fábrica, o efeito é silêncio | decisão D-1 | RS-ALM-08 | ⚪ |  |  |
+| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame **anterior** (R3-01) | `gui/calorimeter.c`, `examFlow.c` | o CSV marca como estacionário um trecho que não é → REE de trecho instável orienta a prescrição | a tela de resultado não usa a flag | decisão D-3, depois `calorimeterRestartHistory` na fronteira escolhida | RS-MED-04, RS-FLX-11 | ⚪ |  |  |
+| P-07 | O painel Info mostrava o resumo de **outro exame** com o nome do paciente atual (R3-04) | `examFlow.c`, `examDaily.c`, `gui/calorimeter.c` | transcrição do número errado para o prontuário | resumo e marcadores zerados ao começar cadastro novo e ao abortar gravando | — | RS-FLX-11 | 🟢 simulador, 24/09 |  |  |
+| P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real (R4-01) | `gui/calorimeter.c`, `examFlow.c` | `t_s` e energia acumulada subestimados de 0 a 19 % conforme o laço; o dia civil do resumo se desloca | nenhum | relógio em tempo real no laço principal, por função compartilhada (R-4), decisão D-4 | RS-FLX-12 | ⚪ |  |  |
+| P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | `gui/calorimeter.c` | exame mais longo que o real, com amostra duplicada | a entrada na tela só redesenha | — | RS-FLX-12 | 🟢 simulador, 24/09 |  |  |
+| P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | `gui/calorimeter.c` | kcal do exame errado em até −1,3 % em 10 dias | soma em double | — | RS-MED-06 | 🟢 simulador, 24/09 |  |  |
+| P-11 | Um toque, curto ou longo, no botão de 36×30 px **apaga** o exame em gravação, sem confirmação (R8-01) | `gui/calorimeter.c`, `examFlow.c`, `examStore.c` | perda de um exame de dias por erro de uso | nenhum | decisão D-5 (gesto e retenção) | RS-FLX-06 | ⚪ |  |  |
+| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem dado sai "0 %" em verde (R-5) | `sensors.c`, `gui/calorimeter.c` | leitura que parece normal onde não há dado | NaN e infinito barrados na entrada (`sensors.c`) | R-5, Fase 2 | RS-PLT-05, RS-MED-02 | 🟡 |  |  |
+| P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | `gl_true_type.c` | comportamento indefinido, inclusive travamento (P-02) | só com mais de 64 arestas ativas num glifo | R-9, Fase 2 | RS-PLT-08 | 🔴 |  |  |
+| P-14 | A calibração da tela **sempre aprova**; "MAG pronto" é só o fim de 40 s; recusas do MAG são descartadas | `gui/testFlow.c`, `mag.c`, `examFlow.c` | exame começa com o analisador não pronto ou recusando, e a tela diz "Coletando" | espera de 40 s obrigatória (`mag.c`) | parser da recepção (R-7), tratar recusas (RS-MAG-06). **Só com o MAG** | RS-FLX-02, RS-MAG-05, RS-MAG-06 | 🔴 |  |  |
+| P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com o MAG | `sensors.c` | VO2 com erro de ~11 a 23 % se ATPS for tratado como STPD (inferência da revisão) | nenhum | decisão D-7; conferência de Haldane (R-6) | RS-MED-10 | ⚪ |  |  |
+| P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca chegou) | `alarms.c`, `appDefaults.c` | alarme que não toca, ou que toca sem parar | de fábrica nascem desligados, exceto o máximo de FR (35 irpm) | decisão D-6 | RS-ALM-05 | ⚪ |  |  |
+| P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | `alarms.c` | alarme de FR baixa contínuo se o mínimo estiver ligado e o sensor não medir FR | de fábrica o mínimo de FR vem desligado | decisão D-2 | RS-FLX-09 | ⚪ |  |  |
+| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam em RAM | backends de persistência (`demo_backends.c`) | depois de um reinício, o aparelho volta aos padrões de fábrica sem avisar | registro **recusado** acende `LIMITS_LOST`; registro **ausente**, não | backend não volátil (RS-ARM-05/07) | RS-ARM-05, RS-ARM-07 | 🔴 |  |  |
+| P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | `app.cpp`, `civilTime.c` | exame datado errado segue para o prontuário | ajuste pela tela existe e grava o RTC | acertar e manter a data na placa | RS-IHM-09 | 🟡 |  |  |
+| P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai em laço | linker, `nosys`, pool do LVGL | estouro silencioso ou travamento (P-02) | margem medida: ~598 KiB livres; pool com folga | `MSPLIM`, MPU, limite no `_sbrk` | RS-PLT-08 | 🔴 |  |  |
+| P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | `Devices/Spo2`, `Devices/EtCO2`, `Drivers/Uart` | se alguém os ligar: leitura fora do vetor, dois donos da UART | hoje inertes (a HAL recusa) | tirá-los do build | — (DOC-SW-06 §3) | 🟡 |  |  |
+| P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | `Simulador/lvglsimulator.cpp`, só simulador | só no simulador de apresentação | teclas recusadas gravando | — | — | 🟢 simulador, 24/09 |  |  |
 
 ---
 
@@ -67,38 +67,67 @@ verificado na placa com o analisador.
 Estes são controles que existem no código, com a verificação que os cobre. A
 camada é o simulador, salvo dito o contrário.
 
-| Controle | Perigo que reduz | Onde | Verificação |
-|---|---|---|---|
-| Leitura não finita recusada na entrada, com guarda contra `-ffast-math` | NaN que cala alarme (a comparação com NaN é sempre falsa) | `sensors.c`, `calibration.c` | "REV-35"; controle negativo registrado em 06/09 |
-| Falha de gravação vira alarme técnico e fica até a gravação seguinte | exame que parece gravando e não grava | `examFlow.c` | "falha de armazenamento: os tres retornos que ninguem lia" |
-| Encerramento só concluído se o cabeçalho foi reescrito | arquivo com contagem zero, ilegível | `examStore.c` | "falha de armazenamento: os tres retornos que ninguem lia" |
-| Pausa de som limitada a 120 s; prioridade maior rearma | silenciar vira desligar | `alarms.c` | "alarmes (FW03)" |
-| Volume de alarme sem zero | desligar o alarme pela configuração | `gui/calSettings.c` | "os tres destinos da tela de ajustes" |
-| Limites mínimo e máximo travados para não se cruzarem | alarme que nunca para, e o operador o desliga | `gui/calAlarms.c` | "limites de alarme (FW03)" |
-| Plausibilidade só com exame ao vivo | alarme técnico falso na tela inicial, que ensina a ignorar alarme | `gui/calorimeter.c` | "sem exame, o sensor le o AR" |
-| Espera de 40 s de autocalibração obrigatória | exame com o analisador aquecendo | `mag.c` | runMagTests |
-| Transporte que falha não congela a máquina do MAG | aparelho preso sem exame possível | `mag.c` | runMagTests |
-| Formato do arquivo versionado com travas de layout | exames gravados ilegíveis depois de uma mudança | `examStore.h` | "exame gravado no formato ANTIGO continua legivel" |
-| Resumo do exame anterior esquecido ao começar outro | número de outro paciente no Info | `examFlow.c` | runDailyTests (R3-04), controle negativo em 24/09 |
-| Entrada na tela não anda o exame | tempo e amostras a mais | `gui/calorimeter.c` | runFase1Tests (R4-02), controle negativo em 24/09 |
-| Energia em double | deriva do total | `gui/calorimeter.c` | runFase1Tests (R4-03), controle negativo em 24/09 |
-| Alvo de toque ≥ 44 px, todo tocável alcançável | toque que não chega ao botão | todas as telas | "todo clicavel de todas as telas recebe o proprio toque" |
+| Controle | Perigo que reduz | Onde | Requisito | Verificação |
+|---|---|---|---|---|
+| Leitura não finita recusada na entrada, com guarda contra `-ffast-math` | NaN que cala alarme (a comparação com NaN é sempre falsa) | `sensors.c`, `calibration.c` | RS-MED-02 | "REV-35"; controle negativo registrado em 06/09 |
+| Falha de gravação vira alarme técnico e fica até a gravação seguinte | exame que parece gravando e não grava | `examFlow.c` | RS-ALM-10 | "falha de armazenamento: os tres retornos que ninguem lia" |
+| Encerramento só concluído se o cabeçalho foi reescrito | arquivo com contagem zero, ilegível | `examStore.c` | RS-ALM-10 | "falha de armazenamento: os tres retornos que ninguem lia" |
+| Pausa de som limitada a 120 s; prioridade maior rearma | silenciar vira desligar | `alarms.c` | RS-ALM-03 | "alarmes (FW03)" |
+| Volume de alarme sem zero | desligar o alarme pela configuração | `gui/calSettings.c`, `audio.c` | RS-ALM-06 | "alarmes (FW03)" ("volume zero ainda emite pulso") |
+| Limites mínimo e máximo travados para não se cruzarem | alarme que nunca para, e o operador o desliga | `gui/calAlarms.c:193-201` | RS-ALM-04 | runAuditoriaTests ("RS-ALM-04: …", pelo botão de passo, com controle negativo) |
+| Plausibilidade só com exame ao vivo | alarme técnico falso na tela inicial, que ensina a ignorar alarme | `gui/calorimeter.c` | RS-MED-03 | "sem exame, o sensor le o AR" |
+| A tela de calibração do aparelho dura mais que os 40 s do MAG (6 × 6.667 ms). O `mag.c` recusa iniciar antes, **mas o exame não bloqueia pela recusa** (`examFlow.c:179`); a barreira é só a duração da tela | exame com o analisador aquecendo (P-14) | `gui/testFlow.c:930-940`, `mag.c` | RS-MAG-03, RS-FLX-02 | runMagTests ("a tela de calibracao DO APARELHO nao termina antes do MAG") |
+| Transporte que falha não congela a máquina do MAG | aparelho preso sem exame possível | `mag.c` | RS-MAG-04 | runMagTests |
+| Formato do arquivo versionado com travas de layout | exames gravados ilegíveis depois de uma mudança | `examStore.h` | RS-ARM-01 | "exame gravado no formato ANTIGO continua legivel" |
+| Resumo do exame anterior esquecido ao começar outro | número de outro paciente no Info | `examFlow.c` | RS-FLX-11 | runDailyTests (R3-04), controle negativo em 24/09 |
+| Entrada na tela não anda o exame | tempo e amostras a mais | `gui/calorimeter.c` | RS-FLX-12 | runFase1Tests (R4-02), controle negativo em 24/09 |
+| Energia em double | deriva do total | `gui/calorimeter.c` | RS-MED-06 | runFase1Tests (R4-03), controle negativo em 24/09 |
+| Alvo de toque ≥ 44 px, todo tocável alcançável | toque que não chega ao botão | todas as telas | RS-IHM-06 | "todo clicavel de todas as telas recebe o proprio toque" (34 telas; as modais ficam fora) |
 
 ---
 
 ## 3. Mudanças com efeito sobre risco (§7.4)
 
-Toda mudança que altera alarme, cálculo ou o que é gravado tem de ser avaliada
-aqui antes de liberada. Registradas até agora:
+**O registro abaixo vale a partir de 25/09/2026.** Até lá, as mudanças que
+mexiam em alarme, cálculo ou dado gravado eram registradas no
+`ESTADO_DO_PROJETO.md` e no `RELATORIO_SW_FW.md` §5, com causa e verificação,
+mas **sem avaliação de risco formal antes de liberar**. A auditoria da
+documentação de 25/09 apontou isso (DOC-09). A seção 3.2 reconstitui, a partir
+desses registros, as mudanças anteriores que têm efeito sobre risco. **Todas
+pedem avaliação formal.**
 
-| Data | Mudança | Efeito sobre risco | Avaliada? |
+### 3.1 Registro vigente
+
+| Data | Mudança | Efeito sobre risco | Avaliação formal |
 |---|---|---|---|
-| 22/09 | "Sinal implausível" passa a valer só com exame ao vivo (READY, RECORDING) | tira um alarme técnico falso da tela inicial; cria a divergência em FINISHED (P-05) | ⚠️ **não formalmente**. Pendente (P-4 da revisão de 23/09) |
-| 22/09 | Sem exame, nada entra no histórico da monitoração | tira os zeros do ar do gráfico e da janela | idem |
-| 24/09 | R3-04, R3-05, R4-02, R4-03 e R8-02 | reduzem P-07, P-08 (parte), P-09, P-10 e P-22; **não mudam alarme nem formato de arquivo** | tecnicamente sim (bateria e controles negativos); formalmente pendente |
-| próximas | R-2 (contexto único de exame) | **muda alarme**: tem de entrar aqui antes de ser liberada | — |
+| 24/09 | R3-04, R3-05, R4-02, R4-03 e R8-02 (commit `c556901`) | reduzem P-07, P-08 (parte), P-09, P-10 e P-22; **não mudam alarme nem formato de arquivo** | pendente; verificadas tecnicamente (bateria e controles negativos) |
+| próximas | R-2 (contexto único de exame) | **muda alarme** | tem de entrar aqui antes de ser liberada |
 
----
+### 3.2 Reconstituído dos registros (antes de 25/09)
+
+Os números são os do `RELATORIO_SW_FW.md` §5. Os de 1 a 34 são anteriores à 1ª
+emissão (09/08/2026); os de 35 em diante são de 10/08 em diante, com a data de
+cada um no `ESTADO_DO_PROJETO.md`.
+
+| Quando | Mudança | Efeito sobre risco |
+|---|---|---|
+| até 09/08 | #7: limiares do capnógrafo tirados das variáveis de calorimetria | alarme que dispararia com qualquer paciente |
+| até 09/08 | #8: mínimo e máximo travados para não se cruzarem | alarme permanente que leva a desligar |
+| até 09/08 | #12: estado estacionário passa a exigir a janela cheia | CSV declarava estável no segundo zero |
+| até 09/08 | #13: data e antropometria validadas no cadastro | dado inválido gravado no exame |
+| até 09/08 | #16 a #19: toda falha de gravação e de encerramento é reportada; encerramento só conclui se o cabeçalho foi reescrito | exame perdido ou ilegível sem aviso |
+| até 09/08 | #22: faixa de alarme passa pela tabela de tradução | mensagem de alarme em outro idioma |
+| até 09/08 | #30, #34: resultado pela média do intervalo escolhido, e exportado | valor instantâneo orientando a prescrição |
+| a partir de 10/08 | #35: data do exame pelo relógio de verdade | exame datado de 2106 |
+| a partir de 10/08 | #36, #44: intervalo de amostra e intervalo de média chegam a quem os usa | exame gravado e média calculados com o valor errado |
+| a partir de 10/08 | #40: limites de alarme persistem; registro recusado acende alarme técnico | limite perdido sem aviso |
+| a partir de 10/08 | #41: alarme fisiológico só com paciente medido | alarme falso em repouso e na calibração |
+| a partir de 10/08 | #43: cartão da tela inicial não afirma aptidão com alarme técnico ativo | "Equipamento pronto" sob alarme |
+| a partir de 10/08 | #55, #64, #65: notas no CSV certas; exame interrompido legível; notas gravadas na hora | dado de exame errado ou perdido |
+| a partir de 10/08 | #66: alarme de calibração vencida levantado | ⚠️ a revisão de 23/09 viu que ele **não dispara** no firmware (RS-ALM-12) |
+| a partir de 10/08 | #68: amostra com sinal comprometido fora da média | média que vira prescrição puxada por trecho inválido |
+| 06/09 | leitura não finita barrada na entrada (`sensors.c`) | NaN que calava todos os alarmes fisiológicos |
+| 22/09 | "sinal implausível" só com exame ao vivo (READY, RECORDING); sem exame, nada entra no histórico | tira alarme técnico falso da tela inicial; cria a divergência em FINISHED (P-05). **Entrou no pacote 1.0.13, liberado no mesmo dia** |
 
 ## 4. Pendências para a equipe de risco
 
@@ -106,7 +135,7 @@ aqui antes de liberada. Registradas até agora:
 2. Confirmar ou mudar as prioridades das condições técnicas (DOC-SW-05 §3). A
    de falha de armazenamento foi posta em média com a nota "a atribuição
    definitiva pertence à análise de risco".
-3. Registrar formalmente as mudanças de 22/09 e de 24/09 (seção 3).
+3. Avaliar formalmente as mudanças da seção 3 (as reconstituídas e as de 24/09).
 4. Decidir D-1 a D-8 (DOC-SW-03 §8).
 5. Definir a classe de segurança do software (DOC-SW-02), que depende desta
    análise.

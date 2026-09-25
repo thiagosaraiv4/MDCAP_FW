@@ -65,6 +65,7 @@ esquemas elétricos pertencem ao arquivo de projeto de hardware.
 | Sistema operacional | **nenhum** (`LV_OS_NONE`) | `lv_conf.h:154` |
 | Biblioteca gráfica | LVGL 9.5.0, pool TLSF estático de 512 KiB, redesenho a cada 16 ms | `lv_conf.h:116`, `:137` |
 | Biblioteca C | newlib-nano com `nosys` | `Makefile:343-356` |
+| **Build oficial** | build gerenciado do STM32CubeIDE (`.cproject`). Hoje tem **uma configuração, "Debug", com `DEMO=1`**; a de produção (`DEMO=0`) não existe ainda. O `Makefile` é conferência independente, sem prova de que gera o mesmo binário | `HM_BL/.cproject`, decisão do RT de 25/09 |
 
 ---
 
@@ -97,11 +98,13 @@ flowchart TB
     end
     subgraph SOUP["Terceiros — SOUP, DOC-SW-06"]
         direction TB
-        LV[LVGL 9.5<br/>+ ThorVG]
+        LV[LVGL 9.5]
         NEMA[NemaGFX]
         HAL[HAL U5, CMSIS,<br/>BSP DK2]
         USBL[USB Device<br/>Library]
         NL[newlib-nano]
+        ARD[String, BQ24295,<br/>BQ27441 · LGPL]
+        LEG[legado MDI<br/>Uart, Rtc, EtCO2, Spo2]
     end
     HW[(Hardware)]
 
@@ -166,12 +169,16 @@ flowchart LR
     end
     subgraph P2[Software]
         direction TB
-        H[GPU2D] --> I[lv_init<br/>fontes] --> J[usbCdcInit] --> K[magUartInit] --> L[main_app<br/>splash e telas] --> M[demoSeedExams<br/>só DEMO] --> N((laço))
+        H[GPU2D] --> I[lv_init<br/>fontes] --> I2[demoInstallBackends<br/>só DEMO: escolhe<br/>sensores e armazenamento] --> J[usbCdcInit] --> K[magUartInit] --> L[main_app<br/>splash e telas] --> M[semeadura de exames<br/>só DEMO, até 15 s<br/>antes do laço] --> N((laço))
     end
     P1 --> P2
 ```
 
 Cada etapa grava `g_bootStep` (`BOOT_CLOCK` … `BOOT_RODANDO`), legível por SWD.
+Com `DEMO=1`, `demoInstallBackends` (`main.c:314-319`) é quem escolhe o sensor
+sintético e o armazenamento em RAM, e a semeadura de exames de demonstração roda
+por até 15 s antes do laço principal (`main.c:379-386`), chamando o `examFlow`
+direto.
 É assim que se sabe, sem depurador ligado, onde um arranque parou.
 
 ### 5.2 O laço principal
@@ -216,7 +223,10 @@ pendente (DOC-SW-10).
 | USB OTG HS | 7 | pilha USB da ST |
 | SysTick | a mais baixa | `HAL_GetTick`, 1 kHz, base de tempo do LVGL |
 
-Nenhuma interrupção chama o LVGL nem `printf` (conferido na revisão de 23/09).
+A única chamada ao LVGL de dentro de uma interrupção é a do próprio adaptador
+da GPU: a ISR da GPU2D chama `lv_thread_sync_signal_isr()`
+(`lv_draw_nema_gfx_stm32_hal.c:78-87`), que com `LV_OS_NONE` não faz nada.
+Nenhuma interrupção chama `printf`.
 
 ---
 
@@ -237,7 +247,22 @@ stateDiagram-v2
     FINISHED --> RECORDING: examFlowStartRecording
     FINISHED --> SETUP: examFlowStartSetup
     READY --> SETUP: examFlowStartSetup
+    IDLE --> READY: semeadura DEMO, EnterMonitoring
+    READY --> IDLE: semeadura DEMO, Abort
+    FINISHED --> IDLE: semeadura DEMO, Abort
 ```
+
+⚠️ **As funções do `examFlow` aceitam mais origens do que o diagrama mostra.**
+Quem impede as outras transições é a **navegação**, e não o `examFlow`:
+- `examFlowEnterMonitoring` leva **qualquer** estado ≠ RECORDING a READY
+  (`examFlow.c:136-142`);
+- `examFlowAbort` leva qualquer estado a IDLE (`:257-285`);
+- `examFlowStartSetup` descarta a gravação vindo de qualquer estado
+  (`:106-120`).
+
+As guardas estão nas telas, por exemplo no cartão "Retomar", que só aparece em
+READY, RECORDING ou FINISHED (`calHome.c:170-178`). As três últimas setas do
+diagrama só existem no build de demonstração, pela semeadura.
 
 | Estado | Significado | O que vale nele |
 |---|---|---|
@@ -269,7 +294,18 @@ flowchart TB
     STO --> RES[examResults<br/>média e melhores 5 min]
     STO --> CSV[CSV pt-BR]
     ALM --> BAR[sinalizador na<br/>barra de status]
+    CAL -->|calorimeterSignalOk| SEN
+    ALM -->|alarmsTechActive:<br/>motivo de invalidez| EXF
+    CAL -->|examFlowTick 500 ms<br/>o relógio do exame| EXF
 ```
+
+Três ligações do diagrama são as que menos se esperam:
+- o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:152-153`
+  lê `calorimeterSignalOk()` para levantar `SIGNAL_BAD`;
+- o alarme **alimenta o arquivo**: `examFlow.c:324-340` lê `alarmsTechActive()`
+  para gravar o motivo de invalidez de cada amostra;
+- o **relógio do exame** vem da tarefa da tela (`calorimeterStep`, que chama
+  `examFlowTick`).
 
 O firmware **não** calcula Haldane, STPD nem BTPS: VO2 e VCO2 chegam prontos do
 analisador, e o firmware só aplica Weir abreviado,
@@ -294,7 +330,7 @@ A mesma árvore `Application/` compila nos dois. O que muda:
 
 | Aspecto | Firmware | Simulador (`QT_SIM`) |
 |---|---|---|
-| Laço | `main.c` | `LvglSimulator::tick`, `lvglsimulator.cpp:7346` |
+| Laço | `main.c` | `LvglSimulator::tick` (`lvglsimulator.cpp`) |
 | Fonte do tique | `HAL_GetTick` | `QElapsedTimer` |
 | Sensor | gerador sintético | exame real em loop; ar sem exame |
 | Armazenamento | RAM | arquivo |

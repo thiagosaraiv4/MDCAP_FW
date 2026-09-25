@@ -13,7 +13,7 @@
 | Servidor | GitHub, `thiagosaraiv4/MDCAP_FW`, **privado** |
 | Branch de trabalho | `main` |
 | Clone de trabalho | `C:\dev\Capnografo` |
-| Histórico | desde 03/08/2026 (`bcd9de4`, "Baseline: LVGL 8.4.1 funcional"); 375 commits em 25/09/2026 |
+| Histórico | desde 03/08/2026 (`bcd9de4`, "Baseline: LVGL 8.4.1 funcional") |
 | Autoria | commits do RT; os feitos com assistência trazem a linha `Co-Authored-By` |
 
 **Itens de configuração** (o que entra no controle):
@@ -56,7 +56,20 @@ Fora do controle, de propósito: pastas de build (`HM_BL/build/`, no
 
 ## 3. Como reproduzir o build
 
-**Firmware:**
+**Build oficial (decisão do responsável técnico, 25/09/2026).** O binário de
+produção é o do **build gerenciado do STM32CubeIDE** (`HM_BL/.cproject`) para o
+STM32U5G9. A versão clínica final será compilada com `DEMO=0`. O binário Qt é
+ferramenta de verificação, e não produto.
+
+| Build | O que é | Situação em 25/09 |
+|---|---|---|
+| **CubeIDE** (`.cproject`) | **oficial** | uma configuração só, **"Debug", com `HM_BL_DEMO=1` e `HM_BL_BOARD_DK2`**. **A configuração de produção (`DEMO=0`) não existe ainda** |
+| `Makefile` | conferência independente | é dele que saem os tamanhos citados na documentação (500.172 B de código no `c556901`) |
+
+⚠️ **Que os dois geram o mesmo binário não foi provado.** Até ser, um resultado
+medido no binário do Makefile vale para o Makefile.
+
+**Pelo Makefile:**
 ```bash
 cd Capnografo/HM_BL
 make            # com o make e o arm-none-eabi-gcc dos plugins do STM32CubeIDE 2.2.0
@@ -65,12 +78,13 @@ make            # com o make e o arm-none-eabi-gcc dos plugins do STM32CubeIDE 2
 | Variável | Padrão | Efeito |
 |---|---|---|
 | `DEMO` | 1 | backends de demonstração: sensores sintéticos e armazenamento em RAM |
-| `LV_NEMA` | 1 | GPU NeoChrom |
+| `LV_NEMA` | 1 | GPU NeoChrom. `LV_NEMA=0` desliga os dois lados (gera `-DHM_BL_NO_NEMA=1`, que o `lv_conf.h` respeita, e tira a biblioteca do link) |
 | `DIAG` | 0 | diagnóstico do LCD |
 | `OPT` | `-Os -g3` | otimização |
 
-⚠️ `make NEMA=0` é **ignorado sem aviso**: a variável é `LV_NEMA`, e desligar a
-GPU de verdade também pede `LV_USE_NEMA_GFX 0` no `lv_conf.h`.
+`make NEMA=0` **para com erro** ("a variável é LV_NEMA, não NEMA",
+`Makefile:291-293`), desde o `9a577fc` (02/09/2026). Em 31/08 o make aceitava
+esse nome calado e gerava um binário com GPU; foi daí que veio a guarda.
 
 O `make` e o compilador **não estão no PATH** do Bash desta máquina: ficam em
 `C:\ST\STM32CubeIDE_2.2.0\STM32CubeIDE\plugins\` (`*make*` e
@@ -87,7 +101,8 @@ zeros: ligar com outro nome e copiar.
 
 1. Toda mudança nasce de um pedido do RT, de um achado de revisão ou de um
    defeito observado, e fica registrada no `ESTADO_DO_PROJETO.md`.
-2. Mudança que afeta alarme, cálculo ou formato gravado passa pelo DOC-SW-07 §3.
+2. Mudança que afeta alarme, cálculo ou formato gravado passa pelo DOC-SW-07 §3
+   (regra vigente desde 25/09/2026).
 3. Commit na `main` só com a bateria verde e, para correção, com o controle
    negativo feito.
 4. **Arquivos protegidos:** `mag_uart.*` e `demo_backends.*` só mudam com

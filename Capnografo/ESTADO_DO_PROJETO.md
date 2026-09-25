@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **25/09/2026, tarde** — **A DOCUMENTAÇÃO FOI AUDITADA E AINDA NÃO PASSOU.** Um agente sem contexto, no papel de auditor externo, concluiu que o conjunto `Documentacao-SW-FW/` **não pode ir para um auditor como está**: 18 achados, um bloqueador (três bibliotecas de terceiros no binário fora da lista de SOUP, duas delas LGPL). Nada foi aplicado. Relatório inteiro em `Documentacao-SW-FW/AUDITORIA-2026-09-25.md`; o plano está na seção "AUDITORIA DA DOCUMENTAÇÃO".
+> Última atualização: **25/09/2026, noite** — **OS ACHADOS DA AUDITORIA DA DOCUMENTAÇÃO FORAM APLICADOS** (frentes 1 e 2, autorizadas pelo Thiago). Frente 1: SOUP completa, com as três bibliotecas que faltavam e o legado da MDI; ThorVG fora; build oficial = CubeIDE (decisão do Thiago), com a lacuna de não existir a configuração `DEMO=0`; LGPL registrada como risco de conformidade legal; diagramas, relatório e matriz corrigidos; cadeia perigo → requisito → teste; registro de mudanças reconstituído; gerador das tabelas em `tools/gera-rastreabilidade.py`. Frente 2: **34 casos novos** (`runAuditoriaTests`), bateria **966 ok / 0 falhas** com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito. Firmware 500.180 B. Ficam as lacunas de processo da norma e as decisões da empresa.
+>
+> Antes, em **25/09/2026, tarde** — **A DOCUMENTAÇÃO FOI AUDITADA E AINDA NÃO PASSOU.** Um agente sem contexto, no papel de auditor externo, concluiu que o conjunto `Documentacao-SW-FW/` **não pode ir para um auditor como está**: 18 achados, um bloqueador (três bibliotecas de terceiros no binário fora da lista de SOUP, duas delas LGPL). Nada foi aplicado. Relatório inteiro em `Documentacao-SW-FW/AUDITORIA-2026-09-25.md`; o plano está na seção "AUDITORIA DA DOCUMENTAÇÃO".
 >
 > Antes, em **25/09/2026** — **DOCUMENTAÇÃO DE AUDITORIA DE SW/FW** (IEC 62304) em `Documentacao-SW-FW/`: 14 documentos, do plano ao registro de liberação, com os esquemas de arquitetura, a matriz requisito → teste e a lista de decisões que são da empresa (classe de segurança, severidades, limiares, D-1 a D-8). Conferidos no código; nada aprovado formalmente ainda. E a **nova emissão do `RELATORIO_SW_FW.md`**, de 24/09. O código não mudou.
 >
@@ -58,8 +60,24 @@ ninguém. **Decidido pelo Thiago:**
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
 
-**Auditoria da documentação (25/09, tarde): ainda não passou.** 18 achados,
-nenhum aplicado. Ver a seção "AUDITORIA DA DOCUMENTAÇÃO", logo abaixo.
+**Auditoria da documentação (25/09): achados aplicados no mesmo dia** (frentes 1
+e 2). Ver a seção "AUDITORIA DA DOCUMENTAÇÃO", logo abaixo, em "Aplicado".
+
+**Débitos técnicos para as etapas pré-clínicas** (decidido pelo Thiago em 25/09;
+também no `Documentacao-SW-FW/10-PROBLEMAS-E-BACKLOG.md` §3):
+
+| # | Débito | Onde está descrito |
+|---|---|---|
+| DT-1 | **Configuração de produção no CubeIDE** (`DEMO=0`). Hoje o `.cproject` só tem "Debug" com `DEMO=1`, e com `DEMO=0` o firmware não tem sensor nem armazenamento. Provar também que o build do CubeIDE e o Makefile geram o mesmo binário | DOC-SW-09 §3, DOC-SW-11 §2 |
+| DT-2 | **Anomalias conhecidas e CVEs dos SOUP**, avaliadas contra o uso no produto (§7.1.3), mais a avaliação do software legado da MDI (§4.4) | DOC-SW-06 §1.3 e §3 |
+| DT-3 | **Conformidade da LGPL** (`String`, `BQ24295`) ligada estaticamente: isolar ou trocar por alternativa permissiva; citar as três bibliotecas na tela de Licenças; obter a licença da `BQ27441` | DOC-SW-06 §1.1 |
+| DT-4 | **Lacunas de processo da IEC 62304:** aprovação e controle de versão dos documentos, registro de quem executou cada teste, plano de integração, unidades de software identificadas, classe de segurança atribuída | auditoria de 25/09 §3; DOC-SW-01 §11 |
+
+**Próximo passo: o resto da Fase 1 (R-2, R-3, R-4, R-8).** A base de testes tem
+966 casos. **Antes de codificar, faltam as cinco decisões D-1 a D-5** (DOC-SW-03
+§8 e a seção "SEGUNDA REVISÃO — FASE 1"): alarmes em FINISHED, FR no Espontâneo,
+onde zerar a janela de 5 min, o tempo do exame (buraco e duração máxima) e o
+gesto e a retenção do abortar.
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que
@@ -321,7 +339,65 @@ limites do produto, e a maioria dos fatos conferidos bate com o código. Mas:
 índice de uma nota de memória velha, sem que eu abrisse o Makefile. A nota foi
 corrigida.
 
-### Plano proposto (aguarda o Thiago)
+### Aplicado em 25/09 (frentes 1 e 2, autorizadas pelo Thiago)
+
+**Decisões do Thiago (frente 3) registradas:**
+- **Build oficial:** o do STM32CubeIDE (`.cproject`) para o STM32U5G9; a versão
+  clínica final com `DEMO=0`; o binário Qt é ferramenta de verificação. Achado
+  no caminho: o `.cproject` tem **uma configuração só, "Debug", com
+  `HM_BL_DEMO=1`** — a de produção não existe ainda, e com `DEMO=0` o firmware
+  não tem sensor nem armazenamento.
+- **LGPL:** registrada como risco de conformidade legal de SOUP, com plano de
+  isolamento ou troca por alternativa permissiva em ciclos futuros. Nota técnica
+  registrada junto: sem sistema operacional não há ligação dinâmica; o caminho da
+  LGPL 2.1 §6 para ligação estática é entregar os objetos para religar. A tela de
+  Licenças também não cita essas bibliotecas.
+
+**Frente 1 (documentos):**
+- DOC-SW-06 reescrito: as três bibliotecas que faltavam (com os símbolos contados
+  no ELF), o software legado da MDI (`Uart`, `Rtc`, `EtCO2`, `Spo2`, `fifo`),
+  ThorVG e Octo-SPI fora do binário, versões da NemaGFX e do CMSIS.
+- DOC-SW-03: 68 requisitos (entraram RS-PLT-07, aviso de demonstração, e
+  RS-PLT-08, memória protegida); situações rebaixadas onde o caso não verificava;
+  origem única; "além do escopo" marcado; fuso tirado do RS-IHM-09; seção 9 com
+  os requisitos que são controle de risco.
+- DOC-SW-07: colunas de item de software e de requisito; controle dos 40 s
+  descrito como é; registro de mudanças vigente desde 25/09 e as anteriores
+  reconstituídas do relatório §5.
+- DOC-SW-04: build oficial; diagramas com as ligações que faltavam (tela →
+  alarme, alarme → arquivo, relógio pela tela), as transições da demonstração e
+  a nota de que quem guarda as transições é a navegação; arranque com os backends
+  de demonstração.
+- DOC-SW-08: justificativa do simulador como ambiente de teste; cadeia perigo →
+  requisito → verificação. As tabelas geradas saem de
+  `tools/gera-rastreabilidade.py`, com `--confere`.
+- DOC-SW-09: build oficial e o parágrafo do `NEMA=0` corrigidos. DOC-SW-10:
+  registro de tendência trazido para o repositório. DOC-SW-01, 05, 11 e o índice
+  alinhados.
+- RELATORIO (emissão de 25/09): coluna do alvo sem "pronto" para o que não foi
+  gravado; persistência; 247 µs com as condições; SOUP igual ao DOC-SW-06, com o
+  risco da LGPL; afirmações velhas (0xE2, peso e altura, `SAMPLE_INTERVAL_MS`,
+  `mdcap.`, contagens, "congelado").
+- `ESTADO`: os itens de processo P-1 a P-4 viraram PR-1 a PR-4, porque colidiam
+  com os perigos P-01 a P-22.
+
+**Frente 2 (casos):** 34 casos novos em `runAuditoriaTests()`, no fim da bateria:
+transições do exame uma a uma (RS-FLX-01), limiar do estado estacionário dos dois
+lados e as duas grandezas (RS-MED-04), trecho estável entre dois instáveis
+(RS-MED-08), pisca e rajada por prioridade (RS-ALM-01), trava dos limites pelo
+botão (RS-ALM-04) e campos por modo (RS-FLX-09). Dois acessores de teste novos:
+`calAlarmsStepButton` e `calorimeterSecondaryCell/Label`. Bateria **966 ok / 0
+falhas**, com os 932 anteriores conferidos pelo nome. **Oito sabotagens**, uma
+por build, cada uma derrubando os casos do próprio requisito (a do cadastro
+derrubou também cinco casos antigos que dependem da mesma transição). Firmware
+500.180 B (+8), `.bss` +96 B (os ponteiros dos botões de passo).
+
+**Ficam:** as lacunas de processo da norma (aprovação de documentos, quem executou
+cada teste, plano de integração, unidades de software), a avaliação do software
+legado e das anomalias dos SOUP, a análise da LGPL, criar a configuração de
+produção no CubeIDE e provar a equivalência com o Makefile.
+
+### Plano proposto (aprovado; frente 3 decidida em 25/09)
 
 1. **Só documento:**
    - SOUP completa e sem o ThorVG;
@@ -687,12 +763,15 @@ revisor ainda não medido; o resto ele leu, compilou ou mediu.
 
 #### Normativo: processo (IEC 62304)
 
+IDs PR-1 a PR-4 desde 25/09/2026. Eram P-1 a P-4 e colidiam com os perigos
+P-01 a P-22 do `Documentacao-SW-FW/07-RISCO-DE-SOFTWARE.md`.
+
 | id | achado | resposta |
 |---|---|---|
-| P-1 | **SOUP.** A NemaGFX já está na tabela do `RELATORIO_SW_FW.md` §8.2 como binário fechado. O `stb_truetype` está lá, mas **não como modificado**: o `gl_true_type.c` é derivado dele e tem o defeito do R-9 | marcar como modificado (feito no relatório em 23/09) |
-| P-2 | Compila só com `-Wall`, sem `-Wextra`, `-Wconversion` nem análise estática | sem R |
-| P-3 | **O que `QT_SIM` muda e a bateria não vê:** o assert **aborta** no simulador e **trava** no aparelho; a calibração leva 500 ms no simulador e 6.667 ms por passo no aparelho; o modo inicial é Espontâneo no simulador e Ventilador no aparelho (`calorimeter.c:2054-2058`) | listar no plano de verificação |
-| P-4 | A regra de plausibilidade de 22/09 ("sinal implausível" só com exame ativo) ainda não foi registrada como mudança de risco. Vinha da auditoria externa | registrar junto com o R-2 |
+| PR-1 | **SOUP.** A NemaGFX já está na tabela do `RELATORIO_SW_FW.md` §8.2 como binário fechado. O `stb_truetype` está lá, mas **não como modificado**: o `gl_true_type.c` é derivado dele e tem o defeito do R-9 | marcar como modificado (feito no relatório em 23/09) |
+| PR-2 | Compila só com `-Wall`, sem `-Wextra`, `-Wconversion` nem análise estática | sem R |
+| PR-3 | **O que `QT_SIM` muda e a bateria não vê:** o assert **aborta** no simulador e **trava** no aparelho; a calibração leva 500 ms no simulador e 6.667 ms por passo no aparelho; o modo inicial é Espontâneo no simulador e Ventilador no aparelho (`calorimeter.c:2054-2058`) | listar no plano de verificação |
+| PR-4 | A regra de plausibilidade de 22/09 ("sinal implausível" só com exame ativo) ainda não foi registrada como mudança de risco. Vinha da auditoria externa | registrar junto com o R-2 |
 
 #### Arquitetura e robustez
 
@@ -725,7 +804,7 @@ mas há divisão por um valor **minúsculo**, que é o M-2.
 
 | R | o que propõe | resolve | toca | ordem |
 |---|---|---|---|---|
-| R-2 | `examFlowContext()` com NONE, PREP e LIVE, sendo LIVE = pronto, gravando ou finalizado. Um predicado só para alarmes, histórico, plausibilidade e tela inicial. FR só no modo Ventilador. Lista explícita das variáveis de calorimetria no `appDefaults.c`, sem depender da ordem do enum | N-1, P-4 | `examFlow.c/.h`, `alarms.c`, `calorimeter.c`, `calHome.c`, `appDefaults.c` | **Fase 1** |
+| R-2 | `examFlowContext()` com NONE, PREP e LIVE, sendo LIVE = pronto, gravando ou finalizado. Um predicado só para alarmes, histórico, plausibilidade e tela inicial. FR só no modo Ventilador. Lista explícita das variáveis de calorimetria no `appDefaults.c`, sem depender da ordem do enum | N-1, PR-4 | `examFlow.c/.h`, `alarms.c`, `calorimeter.c`, `calHome.c`, `appDefaults.c` | **Fase 1** |
 | R-3 | `calorimeterRestartHistory()` em `examFlowStartRecording()` e em `examFlowStartSetup()`, que também passa a encerrar o MAG. Zera janela, séries, marcas, energia e `trendMarkSeen` | N-2 | `examFlow.c`, `calorimeter.c` | **Fase 1** |
 | R-4 | `appModelService()` no laço principal, com o tempo real decorrido. O exame não roda mais em timer de tela. Energia em double. O cronômetro mostra `examFlowElapsedSec()`. Abrir a tela não dá tique | A-2, M-4, parte do N-2 | `main.c`, `calorimeter.c`, `examFlow.c` e o laço do simulador (`lvglsimulator.cpp`), pela função compartilhada | **Fase 1** |
 | R-8 | Toque curto só avisa; toque longo aborta. `examStoreAbort` passa a **marcar** o exame como interrompido no cabeçalho (formato v3), em vez de apagar | N-4 | `calorimeter.c`, `examStore.c`, uma frase nova no i18n | **Fase 1** |

@@ -10,7 +10,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | **Data** | 25/09/2026 |
 | **Responsável técnico** | Thiago Braga Saraiva |
 | **Situação do conjunto** | **rascunho técnico**, reconstruído a partir do código e dos registros do projeto. Nenhum documento foi aprovado formalmente |
-| **Auditoria** | 25/09/2026, independente: **não apto a ir para um auditor como está**. 18 achados, 1 bloqueador; nenhum aplicado ainda. Ver [AUDITORIA-2026-09-25.md](AUDITORIA-2026-09-25.md) |
+| **Auditoria** | 25/09/2026, independente: 18 achados, 1 bloqueador. **Aplicados no mesmo dia** os de documento (frente 1) e os casos que faltavam (frente 2, 34 casos, bateria 966/0); ficam as lacunas de processo e as decisões listadas abaixo. Ver [AUDITORIA-2026-09-25.md](AUDITORIA-2026-09-25.md) |
 
 ## Leia isto primeiro
 
@@ -32,12 +32,12 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 |---|---|---|---|
 | [01](01-PLANO-DE-DESENVOLVIMENTO.md) | Plano de desenvolvimento | §5.1, §4.1, §4.2 | descreve a prática; lista o que falta à norma |
 | [02](02-CLASSIFICACAO-DE-SEGURANCA.md) | Classificação de segurança | §4.3 | ⚠️ proposta: tratar como C; **não atribuída** |
-| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 66 requisitos, com origem (inclusive o texto literal da proposta), código e verificação |
+| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 68 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
 | [04](04-ARQUITETURA.md) | Arquitetura, com os esquemas | §5.3 | conferida no código |
 | [05](05-PROJETO-DETALHADO.md) | Projeto detalhado | §5.4 | por item de software; não por unidade |
-| [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida; ⚠️ anomalias conhecidas não avaliadas |
-| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 22 perigos com a cadeia causal; ⚠️ sem severidade |
-| [08](08-VERIFICACAO-E-RASTREABILIDADE.md) | Verificação e rastreabilidade | §5.5 a §5.7 | resultados de 24/09 e a matriz requisito → teste |
+| [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida no ELF, com o software legado da MDI; ⚠️ LGPL ligada estaticamente; anomalias conhecidas não avaliadas |
+| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 22 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
+| [08](08-VERIFICACAO-E-RASTREABILIDADE.md) | Verificação e rastreabilidade | §5.5 a §5.7 | resultados de 24/09, a matriz requisito → teste e a cadeia perigo → requisito → teste |
 | [09](09-GERENCIA-DE-CONFIGURACAO.md) | Gerência de configuração | §8 | git, tags, pacotes, build reproduzível |
 | [10](10-PROBLEMAS-E-BACKLOG.md) | Problemas e backlog | §9 | backlog em três fases, com a situação de cada item |
 | [11](11-LIBERACAO-E-ANOMALIAS.md) | Liberação e anomalias | §5.8 | simulador 1.0.13 liberado; **firmware não liberado** |
@@ -49,6 +49,8 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | # | Decisão | Documento |
 |---|---|---|
 | 1 | Classe de segurança do software | DOC-SW-02 |
+| 1a | **Decidido em 25/09:** o build oficial é o do STM32CubeIDE; a versão clínica final com `DEMO=0`. Falta criar essa configuração | DOC-SW-09 §3 |
+| 1b | **Decidido em 25/09:** a LGPL ligada estaticamente fica registrada como risco de conformidade legal, com plano de isolamento ou troca em ciclos futuros | DOC-SW-06 §1.1 |
 | 2 | Severidade e probabilidade de cada perigo | DOC-SW-07 |
 | 3 | Limiares clínicos de alarme (a planilha de requisitos clínicos) | DOC-SW-03, D-6 |
 | 4 | Oito decisões de produto (D-1 a D-8): alarmes em FINISHED, FR no Espontâneo, onde zerar a janela de 5 min, tempo do exame e duração máxima, gesto e retenção do abortar, limiares, condição do gás e formato do MAG, validade da calibração | DOC-SW-03 §8 |
@@ -82,7 +84,8 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 
 - Toda mudança de código que altera requisito, arquitetura, SOUP, risco ou
   verificação atualiza o documento correspondente **no mesmo commit**.
-- A matriz do DOC-SW-08 §5 é gerada do DOC-SW-03: mudou um requisito, gerar de
-  novo.
+- As tabelas geradas (DOC-SW-03 §9 e DOC-SW-08 §5 a §7) saem de
+  `python tools/gera-rastreabilidade.py`. Mudou um requisito ou um perigo, rodar
+  de novo; `--confere` diz se estão em dia, e serve para conferir antes do commit.
 - Número que muda com o tempo (casos da bateria, tamanho do firmware, commit)
   leva a data em que foi medido.

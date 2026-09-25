@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/09/2026, noite** — **FASE 1: OS CINCO ITENS SEM DECISÃO CORRIGIDOS.** São o R3-04 (Info com resumo de outro exame), o R3-05 (cronômetro), o R4-02 (entrar na tela andava o exame), o R4-03 (energia em double) e o R8-02 (teclas do tour no simulador). A bateria dá **932 ok / 0 falhas**, com os 913 de antes conferidos pelo nome e 19 casos novos. Cada caso novo passou pelo controle negativo, uma sabotagem por build. O firmware compila com 500.172 B. Continuam faltando as cinco decisões do Thiago para o resto da Fase 1.
+> Última atualização: **25/09/2026** — **DOCUMENTAÇÃO DE AUDITORIA DE SW/FW** (IEC 62304) em `Documentacao-SW-FW/`: 14 documentos, do plano ao registro de liberação, com os esquemas de arquitetura, a matriz requisito → teste e a lista de decisões que são da empresa (classe de segurança, severidades, limiares, D-1 a D-8). Conferidos no código; nada aprovado formalmente ainda. E a **nova emissão do `RELATORIO_SW_FW.md`**, de 24/09. O código não mudou.
+>
+> Antes, em **24/09/2026, noite** — **FASE 1: OS CINCO ITENS SEM DECISÃO CORRIGIDOS.** São o R3-04 (Info com resumo de outro exame), o R3-05 (cronômetro), o R4-02 (entrar na tela andava o exame), o R4-03 (energia em double) e o R8-02 (teclas do tour no simulador). A bateria dá **932 ok / 0 falhas**, com os 913 de antes conferidos pelo nome e 19 casos novos. Cada caso novo passou pelo controle negativo, uma sabotagem por build. O firmware compila com 500.172 B. Continuam faltando as cinco decisões do Thiago para o resto da Fase 1.
 >
 > Antes, em **24/09/2026** — **SEGUNDA REVISÃO DA FASE 1.** Um segundo agente sem contexto confrontou a primeira revisão com o código, só nos itens da Fase 1 (R-2, R-3, R-4, R-8). Ele mediu no simulador, com uma sonda. **Confirmou** o histórico que atravessa exames, o relógio por contagem e o abortar que apaga com um toque. **Refutou** que faltar alarme fisiológico no cadastro e na calibração seja defeito: é decisão escrita no código. **Achou três defeitos novos**, um de gravidade alta: o painel Info mostra o resumo de outro exame com o nome do paciente atual. Deixou **cinco decisões** para o Thiago (seção "SEGUNDA REVISÃO — FASE 1"). A bateria passa 913/0 com todos os defeitos presentes. **Nenhum código mudou.**
 >
@@ -53,6 +55,12 @@ ninguém. **Decidido pelo Thiago:**
      com a placa no depurador e o MAG na bancada;
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
+
+**Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
+`Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que
+o firmware é demonstrador de interface, e lista o que é decisão da empresa. **Todo
+commit que muda requisito, arquitetura, SOUP, risco ou verificação atualiza o
+documento correspondente**, e a matriz do DOC-SW-08 é gerada do DOC-SW-03.
 
 **Segunda revisão, só da Fase 1 (24/09).** Está na seção "SEGUNDA REVISÃO —
 FASE 1", logo abaixo, e na íntegra em

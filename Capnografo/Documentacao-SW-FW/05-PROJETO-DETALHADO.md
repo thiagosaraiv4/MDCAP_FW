@@ -1,0 +1,258 @@
+# 05 — Projeto detalhado dos itens de software
+
+| | |
+|---|---|
+| **Documento** | DOC-SW-05, Projeto detalhado |
+| **Cláusula** | IEC 62304 §5.4 (detalhamento em unidades), §5.4.2 a §5.4.4 (interfaces e verificação do projeto) |
+| **Base** | código no commit `c556901` |
+| **Situação** | rascunho técnico |
+
+Para cada item: o que ele garante, a interface que os outros usam, as constantes
+que decidem comportamento e o que se sabe de errado nele. As constantes estão
+aqui porque várias são decisões clínicas provisórias, e quem audita precisa
+achá-las sem ler o código.
+
+---
+
+## 1. Fluxo do exame — `examFlow.c/.h`
+
+**Garante:** uma fonte de verdade só para o estado do exame; as telas não
+guardam estado próprio (`examFlow.h:5-13`).
+
+| Função | Transição | Chamada por |
+|---|---|---|
+| `examFlowStartSetup` | → SETUP; se gravava, descarta; esquece resumo e marcadores do exame anterior | cartão "Novo exame" (`calHome.c`) |
+| `examFlowSetupDone` | SETUP → CALIBRATING | tela de cadastro |
+| `examFlowCalibrationPassed` | CALIBRATING → READY, zera o tempo | tela de calibração |
+| `examFlowEnterMonitoring` | qualquer estado ≠ RECORDING → READY | "Retomar", semeadura de demonstração |
+| `examFlowStartRecording` | READY ou FINISHED → RECORDING; abre o arquivo, zera o resumo diário e os marcadores | botão "Iniciar gravação" |
+| `examFlowFinish` | RECORDING → FINISHED; fecha e salva; manda `CF` ao MAG | botão "Finalizar" |
+| `examFlowAbort` | → IDLE; se gravava, **apaga** o arquivo e esquece o resumo; manda `CF` ao MAG | botão da barra (gravando), voltar do cadastro |
+| `examFlowTick(dt)` | avança o tempo e grava uma amostra por intervalo | `calorimeterTask`, 500 ms fixos |
+| `examFlowMarker` / `examFlowMarkerNote` | marca a próxima amostra e prende uma nota | botão "Marcar evento" |
+
+**Constantes:** intervalo de amostra de 10, 30 ou 60 s (ajuste do operador),
+congelado no início do exame; piso de segurança de 10 s
+(`SAMPLE_INTERVAL_FALLBACK_MS`).
+
+**Motivo de invalidez gravado em cada amostra** (`examFlowWhyInvalid`): sinal
+implausível, enlace ou sensor em falha, FiO2 acima de 60 %
+(`FIO2_RELIABLE_MAX_PCT`), calibração vencida, sem ventilação
+(`VE_DISCONNECT_LPM`).
+
+**Conhecido:** relógio por contagem de tiques (R4-01); `elapsedMs` em `uint32`
+volta a zero com 49,7 dias (R4-04); a recusa do MAG a um comando é descartada.
+
+---
+
+## 2. Sensores — `sensors.c/.h`
+
+**Garante:** é o **único** escritor de `hmbl.sensorData`. Nada acima dele lê o
+backend.
+
+- `sensorBackend_t` com `init`, `poll` e `deinit`. O driver do MAG4 implementará
+  essas três, e nada acima muda.
+- **Leitura não finita é recusada na entrada** (`leituraFinita`, `sensors.c:85-93`),
+  com guarda de compilação contra `-ffast-math`.
+- **Deriva** RQ = VCO2/VO2 e REE por Weir abreviado, num lugar só
+  (`derive`, `sensors.c:60-72`).
+- **Enlace:** sem quadro por 3 s (`SENSOR_TIMEOUT_MS`) levanta
+  `ALARM_TECH_SENSOR_LINK`; falha acusada pelo sensor levanta
+  `ALARM_TECH_SENSOR_FAIL`.
+
+**Conhecido:** VO2 positivo e minúsculo passa pela guarda `> 0` e o RQ vira
+infinito; o sinal dos valores não é conferido (R-5). O tempo sem quadro só conta
+se `sensorsTick` rodar periodicamente, e sensor congelado (sequencial repetido)
+não é detectado.
+
+---
+
+## 3. Alarmes — `alarms.c/.h`, `audio.c/.h`
+
+**Garante:** três prioridades, com sinal visual e padrão sonoro distintos;
+técnico separado de fisiológico; pausa de áudio limitada a 120 s
+(`ALARM_SILENCE_MS`); elevação de prioridade rearma o som; sinalizador na barra
+de status, que a navegação nunca esconde.
+
+| Condição técnica | Prioridade |
+|---|---|
+| `SENSOR_LINK`, sem comunicação com os sensores | alta |
+| `SENSOR_FAIL`, sensor acusou falha | alta |
+| `SIGNAL_BAD`, valores implausíveis | média |
+| `STORAGE_FAIL`, gravação recusada | média |
+| `CALIB_EXPIRED`, calibração vencida | baixa |
+| `LIMITS_LOST`, limites gravados recusados | baixa |
+
+| Regra fisiológica | Prioridade |
+|---|---|
+| FiO2 baixa ou alta | alta |
+| VO2, VCO2, REE, RQ e FR, baixos ou altos | média |
+
+**Quando vale:** as regras fisiológicas só são julgadas com "paciente medido",
+isto é, READY, RECORDING ou FINISHED (`alarms.c:266-276`). SETUP e CALIBRATING
+ficam de fora de propósito (`alarms.c:248-254`).
+
+**Limites:** de fábrica, os de calorimetria nascem desligados. O **máximo de FR
+nasce ligado em 35 irpm**, por causa da ordem do enum (`appDefaults.c:22`). Os
+valores sugeridos (`alarms.c:87-94`) **não são limiares clínicos validados**:
+derivam das faixas de plausibilidade, enquanto a planilha de requisitos clínicos
+não chega.
+
+**Conhecido:** sem histerese nem retenção; `CALIB_EXPIRED` nunca dispara no
+firmware; o relógio da pausa usa passo fixo; não há backend de áudio no
+firmware; a FR é julgada em qualquer modo (R2-02).
+
+---
+
+## 4. Monitoração — `gui/calorimeter.c`
+
+A tela de monitoração guarda também parte do modelo, e é por isso que ela
+aparece aqui.
+
+| Constante | Valor | O que decide |
+|---|---|---|
+| `CAL_TASK_MS` | 500 ms | período da tarefa e passo do tique do exame |
+| `VAR_WINDOW` | 600 leituras (5 min) | janela de variabilidade |
+| `VAR_STEADY_PCT` | 10 % | limiar de estado estacionário (CV de VO2 **e** de VCO2) |
+| `PLAUS_VO2` | 30 a 1.200 mL/min | plausibilidade |
+| `PLAUS_RQ` | 0,60 a 1,30 | plausibilidade |
+| `PLAUS_FIO2` | 15 a 100 % | plausibilidade |
+
+- `calorimeterStep(avanca)`: com `avanca = true` (o temporizador), o exame anda,
+  a janela recebe uma leitura e tendências e energia acumulam; com `false` (a
+  entrada na tela), só redesenha.
+- **Plausibilidade só com exame ao vivo** (READY ou RECORDING): sem exame, o
+  sensor lê o ar, e isso é o esperado.
+- **Estado estacionário** exige a janela cheia e os dois CV dentro do limiar
+  (`calorimeterIsSteady`). A flag vai gravada em cada amostra.
+- **Energia acumulada** em double, zerada a cada gravação nova.
+- **Tendências:** 60 pontos no passo do intervalo de amostra; cinco níveis de
+  janela (10 min a exame inteiro); a de energia decima em vez de rolar.
+
+**Conhecido:** a janela de 5 min, as curvas e as marcas **não zeram entre
+exames** (R3-01, R3-02, R3-03, decisão pendente); com média ≤ 0 o CV sai 0 % em
+verde (R-5).
+
+---
+
+## 5. Armazenamento — `examStore.c/.h`
+
+**Formato binário versionado:** número mágico `0x4D444341`, versão 2
+(`EXAM_FORMAT_VERSION`), cabeçalho de 104 B e amostra de 44 B, travados em tempo
+de compilação (`EXAM_STATIC_ASSERT`). Mudar um campo sem subir a versão tornaria
+ilegíveis os exames gravados, sem erro visível; a trava impede.
+
+- **Toda falha de escrita é reportada** e vira `ALARM_TECH_STORAGE_FAIL`, que
+  fica até a gravação seguinte começar.
+- **Encerrar reescreve o cabeçalho** com a contagem de amostras. Se falhar, o
+  encerramento não é dado por concluído, e a tela permite repetir.
+- **Exame interrompido** (queda de energia) continua legível.
+- **Formato antigo** continua abrindo.
+- **CSV em pt-BR:** separador `;`, vírgula decimal, CRLF, metadados e o
+  intervalo de média escolhido antes da tabela.
+- **Exame em gravação não pode ser apagado** pela lista.
+
+**Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
+com um toque só (R8-01, decisão pendente). `readHeader` recusa versão mais nova,
+então um formato v3 não seria lido pelo firmware de hoje.
+
+---
+
+## 6. Resultados e resumo diário — `examResults.c`, `examDaily.c`
+
+- **Resultado do exame:** média de um intervalo escolhido e busca automática dos
+  melhores 5 min (menor soma dos CV de VO2 e VCO2; amostras suspeitas pesam
+  contra). Exame mais curto que a janela pedida é dito curto, e não recebe um
+  trecho menor com o mesmo nome.
+- **Resumo diário:** o exame em curso agrupado por dia de calendário local, até
+  31 dias (`EXAM_DAILY_MAX`); média do REE só das amostras válidas.
+
+**Conhecido:** a busca dos melhores 5 min é O(n·janela), relevante para o
+prazo de um futuro watchdog (R-1).
+
+---
+
+## 7. Calibração — `calibration.c/.h`, `calStore.c`, `gui/testFlow.c`
+
+- Doze fatores com valor, faixa aceitável e situação; referências do cilindro de
+  gás. Tabela, faixas e referências seguem o manual do COSMED Q-NRG (ed. 4.2).
+- **Validade de 24 h** (`CAL_VALIDITY_H`), número provisório: o definitivo é a
+  deriva declarada dos analisadores do MAG4.
+- A tela de calibração **sempre aprova**: a progressão por sensor é cenografia
+  temporizada enquanto não houver MAG4. Nenhuma conta lê os fatores.
+
+---
+
+## 8. Protocolo do MAG — `mag.c/.h`, `Core/Src/mag_uart.c`
+
+| Estado | Entrada |
+|---|---|
+| `MAG_OCIOSO` | nada em andamento |
+| `MAG_CALIBRANDO` | `C1` enviado; espera 40 s (`MAG_AUTOCAL_MS`) |
+| `MAG_PRONTO` | a espera terminou |
+| `MAG_EM_EXAME` | `CB` enviado |
+
+Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB`
+inicia exame, `0xCF` encerra. **A espera de 40 s é regra:** iniciar exame antes é
+recusado, porque o analisador aquecendo produz número que parece medida.
+
+O transporte é trocável (`magSetTransport`). No firmware é a UART4 a 115200 8N1:
+**a transmissão existe; a recepção guarda os bytes num anel de 1.024 B e não os
+interpreta.** "MAG pronto" é só o fim dos 40 s, sem resposta do aparelho. O
+formato dos quadros de dados não foi informado (`ESPEC_INTERFACE_MAG4.md`).
+
+---
+
+## 9. Persistência — `settingsStore`, `calStore`, `alarmStore`, `patientArchive`
+
+Ajustes de conforto, calibração e limites de alarme vão cada um num registro
+próprio, versionado e com CRC-32 (`crc32.c`). Registro recusado não quebra o
+arranque: volta ao padrão de fábrica, e no caso dos limites acende
+`ALARM_TECH_LIMITS_LOST`. **No firmware de demonstração os três backends são em
+RAM**, então nada disso atravessa um reinício no kit (o tema, por exemplo, se
+perde).
+
+O arquivo de pacientes é **derivado** dos cabeçalhos dos exames, agrupando por
+nome e data de nascimento. Paciente sem exame não existe.
+
+---
+
+## 10. Predito — `predicted.c/.h`
+
+Seis equações selecionáveis: Harris-Benedict (Roza & Shizgal), ESPEN, Mifflin-St
+Jeor, Owen, Schofield e FAO/WHO/UNU. Cada uma exige um conjunto de dados do
+paciente, e a tela diz o que falta. **Os coeficientes não foram conferidos
+contra os artigos originais por profissional da área.**
+
+---
+
+## 11. Telas e navegação — `gui/`
+
+- **Navegação central** (`guiNav.c`): troca de página com transição de 180 ms e
+  pilha de retorno de seis níveis, que guarda a **função de carga** e não o
+  objeto (reabrir relê o disco).
+- **Tema** (`mdiTheme.c`): 20 papéis de cor em três temas (Ardósia, Claro, Alto
+  contraste); contraste medido como o painel RGB565 mostra.
+- **Alvo de toque mínimo de 44 px**, cobrado pela bateria em todas as telas.
+- **Textos** em pt, en e es, numa tabela única (`i18n.c`).
+
+---
+
+## 12. Porte — `HM_BL/Core/Src`
+
+| Arquivo | Papel |
+|---|---|
+| `main.c` | arranque, `g_bootStep`, laço, `Error_Handler` |
+| `lvgl_port.c` | ligação do LVGL ao LTDC (flush, dois framebuffers) |
+| `board_shim.c` | o que o kit não tem: TIM3/TIM15 sem saída, pinos livres, RTC, GPU2D |
+| `mag_uart.c` | UART4, ISR por byte, anel de 1.024 B, contadores `recebidos`, `perdidos`, `erros` |
+| `usbd_*` | porta serial virtual (CDC) na CN2 |
+| `demo_backends.c` | sensores sintéticos e armazenamento em RAM, só com `DEMO=1` |
+| `stm32u5xx_it.c` | vetores; `FaltaFatal` para as falhas do núcleo |
+
+`mag_uart.*` e `demo_backends.*` são **protegidos**: só mudam com autorização
+expressa do responsável técnico (DOC-SW-09).
+
+**Conhecido:** todo caminho de falha (`Error_Handler`, `FaltaFatal`,
+`LV_ASSERT_HANDLER`, `assert` da newlib, espera da GPU sem teto) termina em laço
+infinito com a tela congelada, e não há watchdog (R-1).

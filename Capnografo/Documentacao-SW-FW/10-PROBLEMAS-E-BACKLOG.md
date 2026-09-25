@@ -1,0 +1,87 @@
+# 10 — Resolução de problemas e backlog
+
+| | |
+|---|---|
+| **Documento** | DOC-SW-10, Resolução de problemas de software |
+| **Cláusula** | IEC 62304 §9 (relatório, investigação, aviso, uso do processo de mudança, registro, tendência, verificação da correção) |
+| **Base** | estado em 25/09/2026, código no commit `c556901` |
+| **Situação** | o processo existe e é seguido; o registro é o `ESTADO_DO_PROJETO.md` |
+
+## 1. Processo
+
+| Etapa (§9) | Como é feito |
+|---|---|
+| Relatar | o achado entra no `ESTADO_DO_PROJETO.md` com data, sintoma e como foi visto |
+| Investigar | reproduzir antes de corrigir; achar a causa, e não só o defeito visível. O projeto registra os casos em que o defeito achado não era a causa |
+| Avisar | problema que afeta quem usa o simulador ou o kit vai na mensagem de entrega (ex.: as condições da auditoria externa da 1.0.13) |
+| Mudar | pelo controle de mudança (DOC-SW-09 §4) |
+| Registrar | seção própria no `ESTADO`; defeitos corrigidos também no `RELATORIO_SW_FW.md` §5 |
+| Tendência | as memórias do projeto agrupam famílias de erro que se repetem (ex.: "ajuste que a interface oferece e o sistema ignora", "caso de teste que passa sem testar") |
+| Verificar a correção | caso de teste visto falhar sem a correção, e a bateria inteira verde |
+
+Os **defeitos já corrigidos**, com causa e verificação, estão no
+`RELATORIO_SW_FW.md` §5. Aqui ficam os **abertos**.
+
+## 2. Backlog do firmware, por fase
+
+Fonte: revisões independentes de 23/09 e 24/09 (`HM_BL/Docs/REVISAO-*.md`).
+Ordem decidida pelo RT.
+
+### Fase 1 — ciclo de vida e operação do exame
+
+| ID | Problema | Situação |
+|---|---|---|
+| R-2 | "Exame ativo" decidido em 12 lugares | aberto; depende de D-1 e D-2 |
+| R-3 | Histórico da monitoração não zera entre exames | aberto; depende de D-3 |
+| R-4 | Relógio do exame preso ao timer da tela | parcial: R4-02 e R4-03 corrigidos em 24/09; R4-01 e R4-04 dependem de D-4 |
+| R-8 | Abortar apaga a gravação com um toque | aberto; depende de D-5 |
+| R2-01 | Em FINISHED, fisiológico sem o técnico de contexto | aberto; D-1 |
+| R2-02 | FR julgada no modo Espontâneo | aberto; D-2 |
+| R3-01 | Flag "estável" com a janela do exame anterior | aberto; D-3 |
+| R3-02 | Marcador fantasma na tendência | aberto; sai com o R3-01 |
+| R3-03 | Curvas do exame anterior no seguinte | aberto; sai com o R3-01 |
+| R3-04 | Info com o resumo de outro exame | **corrigido em 24/09** (`c556901`) |
+| R3-05 | Cronômetro não era o tempo do exame | **corrigido em 24/09** |
+| R4-01 | Tempo por contagem de tiques | aberto; D-4 |
+| R4-02 | Entrar na tela andava o exame | **corrigido em 24/09** |
+| R4-03 | Energia em float32 | **corrigido em 24/09** |
+| R4-04 | `elapsedMs` volta a zero em 49,7 dias | aberto; D-4 |
+| R8-01 | Um toque apaga a gravação | aberto; D-5 |
+| R8-02 | Teclas do tour do simulador apagavam a gravação | **corrigido em 24/09** |
+| — | A energia só zera se a tarefa vir um estado fora da gravação | aberto; achado em 24/09, vai com o R-3 |
+
+### Fase 2 — integridade numérica e memória
+
+| ID | Problema | Situação |
+|---|---|---|
+| R-5 | RQ infinito com VO2 minúsculo; sinal não conferido; CV "0 %" verde sem dado | aberto |
+| R-9 | Corrupção latente no alocador do rasterizador de fontes | aberto |
+
+### Fase 3 — só com a placa no depurador e o MAG na bancada
+
+| ID | Problema | Situação |
+|---|---|---|
+| R-1 | Sem watchdog; toda falha congela a tela | aberto |
+| R-7 | Recepção da UART sem parser; byte com erro entra como bom (mexe em `mag_uart.c`, protegido) | aberto |
+| R-6 | Sem conferência de Haldane | aberto; depende de D-7 |
+
+## 3. Outros problemas abertos
+
+| Origem | Problema | Situação |
+|---|---|---|
+| revisão de 23/09 | Dados sintéticos sem aviso na tela no build padrão (mexe em `demo_backends.*`) | aberto |
+| revisão de 23/09 | `CALIB_EXPIRED` nunca dispara no firmware | aberto |
+| revisão de 23/09 | Sem backend de áudio no firmware | aberto; depende da placa |
+| revisão de 23/09 | Corrida no `DIEPEMPMSK` da USB (só a bancada) | aberto |
+| revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | aberto |
+| revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | aberto |
+| revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |
+| revisão de 23/09 | Compila só com `-Wall` | aberto |
+| `AUDITORIA_TEMAS.md` | A-02 (tema se perde no reinício no MCU), A-05 a A-13 | aberto |
+| auditoria externa de 22/09 | Duas cópias do simulador no quiosque; texto de alarme por baixo do "i" e do sino; curva de EE perto do vermelho de alarme em daltonismo; teclas do tour no quiosque (corrigido em 24/09); o app não reabre se cair | aberto, exceto o indicado |
+| interface | Faixa âmbar escura perto do vermelho de "Apagar" em deuteranopia (ΔE 2,3) | aberto; decisão de manter na 1.0.13 |
+| `scripts` | `check-arm*.sh` apontam para caminhos antigos | aberto |
+
+## 4. Decisões pendentes
+
+D-1 a D-8, no DOC-SW-03 §8.

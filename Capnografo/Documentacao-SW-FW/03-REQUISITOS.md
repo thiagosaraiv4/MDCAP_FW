@@ -1,0 +1,182 @@
+# 03 — Especificação de requisitos de software
+
+| | |
+|---|---|
+| **Documento** | DOC-SW-03, Requisitos de software (SRS) |
+| **Cláusula** | IEC 62304 §5.2 (requisitos), §5.2.3 (requisitos de controle de risco), §5.2.6 (verificação dos requisitos) |
+| **Base** | código no commit `c556901` e os documentos de origem listados abaixo |
+| **Situação** | rascunho. **Reconstruído a partir do que foi implementado**, porque a especificação clínica de origem não chegou. Precisa de revisão e aprovação pela equipe clínica e pela qualidade |
+
+## Como ler
+
+Cada requisito tem:
+- **origem**: item da proposta (SW01–SW06, FW01–FW08), código do documento
+  "Sugestão de telas — Calorímetro hospitalar UTI" (ERU-…), norma, ou decisão do
+  responsável técnico (RT);
+- **onde**: o arquivo que o implementa;
+- **verifica**: a seção da bateria do simulador
+  (`Simulador/lvglsimulator.cpp`) que o cobre, pelo título do comentário da
+  seção. A matriz completa está no DOC-SW-08;
+- **situação**: ✅ implementado e verificado no simulador; 🟡 parcial; ⛔
+  pendente.
+
+**Documentos de origem:**
+1. Proposta *Orçamento Calorímetro Hospitalar (IHM)*: itens SW01–SW06 e
+   FW01–FW07, com o texto literal na tabela abaixo. O FW08 (interface serial
+   com o MAG) entrou depois, em 29/08/2026. **O arquivo da proposta não está no
+   repositório**: o texto foi transcrito da página 2, enviada como imagem pelo
+   RT em 25/09/2026.
+2. "Sugestão de telas — Calorímetro hospitalar UTI": origem dos códigos
+   ERU-R02, R03, R04, M01, M02, K01, K02, K03, P01, P06 e P07, citados no código.
+   **Não está no repositório.**
+3. Planilha `ERU_Minimas_Calorimetro_UTI.xlsx`, com os limiares clínicos:
+   **nunca chegou.** Todo requisito numérico de alarme está pendente dela.
+4. IEC 60601-1-8, para o sistema de alarmes.
+
+**Itens da proposta, texto literal:**
+
+| Item | Texto da proposta | Requisitos deste documento |
+|---|---|---|
+| SW01 | Desenvolver simulador para criação de telas com LVGL e Qt | RS-PLT-04 |
+| SW02 | Desenvolver telas de cadastro de paciente | RS-IHM-01, RS-ARM-06, RS-FLX-08 |
+| SW03 | Desenvolver telas de calibração de sensores | RS-IHM-02, RS-FLX-02, RS-ALM-12 |
+| SW04 | Desenvolver telas de monitoramento | RS-IHM-03, RS-IHM-04, RS-MED-04, RS-MED-06, RS-MED-08, RS-MED-09 |
+| SW05 | Desenvolver telas de configurações | RS-IHM-07, RS-IHM-09, RS-IHM-12, RS-MED-07, RS-FLX-03 |
+| SW06 | Desenvolver telas de serviço | RS-IHM-10, RS-IHM-11, RS-ARM-04 |
+| FW01 | Integrar telas desenvolvidas no simulador | RS-IHM-05, RS-PLT-04 |
+| FW02 | Desenvolver sistema de monitoramento e gerenciamento de energia | RS-PLT-06 |
+| FW03 | Desenvolver sistema de alarmes em conformidade com a norma aplicável | RS-ALM-01 a RS-ALM-12 |
+| FW04 | Desenvolver sistema de armazenamento de dados de exames | RS-ARM-01, RS-ARM-02, RS-ARM-05, RS-ARM-07, RS-FLX-07 |
+| FW05 | Desenvolver sistema para exportação de exames em formato .CSV via USB | RS-ARM-03, RS-ARM-08 |
+| FW06 | Integrar comunicação com o hardware de aquisição de dados (sensores) | RS-MED-01, RS-MED-02, RS-ALM-09, RS-MAG-05 |
+| FW07 | Desenvolver a aplicação principal (integração de todos os sistemas e implementação da regra de negócio) | RS-FLX-01 a RS-FLX-12 |
+| FW08 | (fora da proposta, 29/08/2026) interface serial com o analisador de gases | RS-MAG-01 a RS-MAG-04, RS-MAG-06 |
+
+Nove requisitos não saem de item da proposta; são **derivados**, e a coluna
+"origem" de cada um diz de onde: RS-IHM-06 (alvo de toque), RS-IHM-08 (temas),
+RS-MED-03 (plausibilidade), RS-MED-05 (motivo de invalidez), RS-MED-10
+(Haldane), RS-PLT-01, RS-PLT-02, RS-PLT-03 e RS-PLT-05 (plataforma e
+robustez).
+
+> ⚠️ Nenhum requisito numérico clínico deste documento foi validado por
+> profissional da área. Os números que aparecem (faixas de plausibilidade, 10 %
+> de CV, 24 h de validade, limites sugeridos) são **provisórios** e estão
+> marcados como tal.
+
+---
+
+## 1. Fluxo do exame
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-FLX-01 | O exame segue seis estados: IDLE, SETUP, CALIBRATING, READY, RECORDING e FINISHED, com as transições do DOC-SW-04 §6 | FW07 | `examFlow.c` | "voltar do cadastro para a inicial", "voltar da calibracao para o cadastro" | ✅ |
+| RS-FLX-02 | Iniciar a monitoração só com todos os sensores aprovados na calibração | ERU-K03 | `gui/testFlow.c` | "validade da calibracao" | 🟡 a aprovação é cenográfica (sempre aprova) até haver MAG4 |
+| RS-FLX-03 | Gravar uma amostra a cada intervalo escolhido pelo operador (10, 30 ou 60 s), congelado no início do exame | FW07, SW05 | `examFlow.c` | "cadencia das series de tendencia", "o passo do mais/menos acompanha o exame" | ✅ |
+| RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV | ERU-R02 | `examFlow.c`, `gui/calorimeter.c` | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR" | ✅ |
+| RS-FLX-05 | Iniciar e finalizar a gravação; ao finalizar, salvar e mostrar o resultado antes da lista | ERU-R04, FW07 | `examFlow.c`, `gui/calResults.c` | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
+| RS-FLX-06 | Abortar a gravação descarta o exame | RT | `examFlow.c`, `examStore.c` | runFase1Tests (R8-02) | 🟡 **decisão pendente** (R8-01): gesto e retenção |
+| RS-FLX-07 | Um exame interrompido por falta de energia continua legível | FW04 | `examStore.c` | "o exame sobrevive a interrupcao" | ✅ |
+| RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | SW02 | `gui/testFlow.c`, `examStore.c` | "tipo de exame: pontual ou continuo" | ✅ |
+| RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | ERU-M01, M02, P07 | `gui/calorimeter.c` | "os dados do simulador: o exame real em loop" | ✅ |
+| RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | RT (24/09) | `gui/calorimeter.c` | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | RT (24/09) | `examFlow.c` | runDailyTests (R3-04) | 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) |
+| RS-FLX-12 | O tempo do exame é tempo real, e não depende de qual tela está aberta | RT | `examFlow.c`, `gui/calorimeter.c` | runFase1Tests (R4-02) | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
+
+## 2. Medida e cálculo
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ = VCO2/VO2, calculados num lugar só | FW06 | `sensors.c` | "camada de sensores (FW06)" | ✅ |
+| RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | RT | `sensors.c` | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
+| RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta "sinal implausível". Faixas provisórias: VO2 30–1.200 mL/min, RQ 0,60–1,30, FiO2 15–100 % | RT | `gui/calorimeter.c` | "sem exame, o sensor le o AR" | ✅ números provisórios |
+| RS-MED-04 | Estado estacionário: janela de 5 min cheia e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario" | ✅ |
+| RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos" | ✅ |
+| RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | SW05, RT | `predicted.c` | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
+| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min; exame mais curto que a janela é dito curto | SW04 | `examResults.c` | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
+| RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas, marcadores, fração estável | SW04 | `examDaily.c` | runDailyTests | ✅ |
+| RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | RT, revisão de 23/09 | — | — | ⛔ R-6, Fase 3 |
+
+## 3. Alarmes (IEC 60601-1-8)
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-ALM-01 | Três prioridades (alta, média, baixa), com sinal visual e padrão sonoro distintos | FW03, IEC 60601-1-8 | `alarms.c`, `audio.c` | "alarmes (FW03)" | 🟡 **não há som no firmware**: sem backend de áudio |
+| RS-ALM-02 | Condições técnicas separadas das fisiológicas, com a prioridade da tabela do DOC-SW-05 §3 | FW03 | `alarms.c` | "alarmsHighestTech() ignora o fisiologico" | ✅ prioridades a confirmar na análise de risco |
+| RS-ALM-03 | Pausa do som por no máximo 120 s, com retorno automático; alarme de prioridade maior rearma o som | IEC 60601-1-8 | `alarms.c` | "alarmes (FW03)" | ✅ |
+| RS-ALM-04 | Limites mínimo e máximo por variável, independentes, que não se cruzam, ajustáveis em tela | FW03 | `alarms.c`, `gui/calAlarms.c` | "limites de alarme (FW03)", "a guarda de estado, nos dois sentidos" | ✅ |
+| RS-ALM-05 | Os **valores** dos limites de fábrica | planilha de ERU | `appDefaults.c`, `alarms.c` | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
+| RS-ALM-06 | O volume do alarme não desce a zero por configuração | IEC 60601-1-8 | `gui/calSettings.c` | "os tres destinos da tela de ajustes" | ✅ |
+| RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | IEC 60601-1-8 | barra de status | "a faixa de alarme traduz?", "os dois botoes que a monitoracao poe na BARRA DE STATUS" | ✅ |
+| RS-ALM-08 | Alarmes fisiológicos só com paciente medido (READY, RECORDING, FINISHED) | RT | `alarms.c` | "o cartao da tela inicial contra alarme tecnico" | 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) |
+| RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | FW06 | `sensors.c` | "camada de sensores (FW06)" | ✅ |
+| RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | FW04 | `examFlow.c` | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
+| RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | RT | `alarmStore.c`, `gui/splash.c` | **sem caso na bateria**: no modo de bateria a persistência não é instalada | 🟡 implementado, sem verificação automática |
+| RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | SW03 | `alarms.c` | "validade da calibracao" | 🟡 no firmware não dispara (`lastEpoch` sempre 0) |
+
+## 4. Armazenamento e exportação
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | FW04 | `examStore.h` | "exame gravado no formato ANTIGO continua legivel" | ✅ |
+| RS-ARM-02 | Formato antigo continua legível | FW04 | `examStore.c` | idem | ✅ |
+| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média escolhido e resultado dele | FW05 | `examStore.c` | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
+| RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em gravação não se apaga | SW06 | `gui/examList.c` | "apagar exame", "paginacao" | ✅ |
+| RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro recusado volta ao padrão | SW05 | `settingsStore`, `calStore`, `alarmStore` | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria** | 🟡 no firmware de demonstração os backends são em RAM |
+| RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura vêm do exame mais recente, com aviso de conferência | SW02 | `patientArchive.c`, `gui/calPatients.c` | "arquivo de pacientes", runPatientPersistTests | ✅ |
+| RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | FW04 | — | — | ⛔ não há backend no firmware com `DEMO=0` |
+| RS-ARM-08 | Exportar os exames em CSV **via USB** | FW05 | — | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
+
+## 5. Interface com o operador
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria ausente é apontada com o que se perde, sem bloquear | ERU-R03, SW02 | `gui/testFlow.c` | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
+| RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | ERU-K01, K02 | `gui/testFlow.c` | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
+| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de substratos | ERU-P01, SW04 | `gui/calorimeter.c` | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
+| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo, lendo o arquivo | SW04 | `gui/calorimeter.c`, `gui/calCharts.c` | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado" | ✅ |
+| RS-IHM-05 | Navegação central com pilha de retorno | FW01 | `gui/guiNav.c` | "voltar do cadastro para a inicial" | ✅ |
+| RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | RT | todas as telas | "todo clicavel de todas as telas recebe o proprio toque" | ✅ |
+| RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | SW05 | `i18n.c` | "idiomas", "a troca de idioma alcanca TODAS as telas" | ✅ |
+| RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | RT | `gui/mdiTheme.c` | runThemeTests | ✅ |
+| RS-IHM-09 | Ajuste de data, hora, fuso e formato de hora, gravado no relógio | SW05 | `app.cpp`, `civilTime.c` | "ajustar o relogio muda o relogio", runCivilTimeTests | ✅ |
+| RS-IHM-10 | Avisos de licença do software de terceiros | licenças MIT e BSD | `gui/calLicenses.c` | "avisos de licenca" | ✅ |
+| RS-IHM-11 | Tela de serviço: diagnóstico do enlace, identificação, teste do alto-falante, restauração de fábrica com confirmação | SW06 | `gui/calService.c` | "tela de servico (SW06)" | ✅ |
+| RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | SW05 | `gui/calCalib.c`, `calibration.c` | "fatores de calibracao dos analisadores" | ✅ |
+
+## 6. Comunicação com o analisador (MAG4)
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | FW08 | `Core/Src/mag_uart.c` | — (só no alvo) | 🟡 compila; nunca ligada a um analisador |
+| RS-MAG-02 | Comandos `0xC1` (autocalibração), `0xCB` (inicia exame), `0xCF` (encerra), terminados em CR, emitidos ao calibrar, iniciar, finalizar e abortar | FW08 | `mag.c`, `examFlow.c` | runMagTests | ✅ no simulador |
+| RS-MAG-03 | Iniciar exame é recusado antes de 40 s de autocalibração | FW08 | `mag.c` | runMagTests ("a espera de 40 s e uma REGRA") | ✅ |
+| RS-MAG-04 | Transporte que falha não congela a máquina de estados | FW08 | `mag.c` | runMagTests ("TRANSPORTE QUE FALHA NAO PODE CONGELAR A MAQUINA") | ✅ |
+| RS-MAG-05 | Interpretar os quadros de dados do analisador | FW06 | — | — | ⛔ formato não informado; R-7, Fase 3 |
+| RS-MAG-06 | Tratar a recusa do analisador a um comando | RT, revisão de 23/09 | — | — | ⛔ as recusas são descartadas hoje |
+
+## 7. Plataforma e robustez
+
+| ID | Requisito | Origem | Onde | Verifica | Sit. |
+|---|---|---|---|---|---|
+| RS-PLT-01 | Execução sem RTOS, em laço único cooperativo | RT | `main.c`, `lv_conf.h` | — | ✅ |
+| RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | RT | `main.c` | — (alvo) | ✅ provado em 01/09 |
+| RS-PLT-03 | Detectar travamento e reagir (watchdog) | IEC 62304 §5.3, revisão de 23/09 | — | — | ⛔ R-1, Fase 3 |
+| RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | SW01 | `Simulador/QtLvgl.pro` | a própria bateria | ✅ |
+| RS-PLT-05 | Proteções numéricas: VO2 perto de zero não produz RQ infinito; sinal dos valores conferido; CV sem dado não sai "0 %" verde | RT, revisão de 23/09 | — | — | ⛔ R-5, Fase 2 |
+| RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | FW02 | `powerManager.cpp`, `gui/power.c` | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
+
+---
+
+## 8. Decisões pendentes que viram requisito
+
+| # | Decisão | Afeta | Com quem |
+|---|---|---|---|
+| D-1 | Em FINISHED, vale o alarme de sinal implausível, ou saem os fisiológicos? (R2-01) | RS-ALM-08 | RT e análise de risco |
+| D-2 | A FR vale no modo Espontâneo? (R2-02) | RS-FLX-09, RS-ALM | RT, MAG |
+| D-3 | O tempo em READY conta para o "estável"? Onde zerar a janela? (R3-01) | RS-FLX-11, RS-MED-04 | equipe clínica |
+| D-4 | O que gravar quando o sistema fica mais que um intervalo sem registrar; duração máxima de um exame (R-4) | RS-FLX-12, formato | RT |
+| D-5 | Gesto de abortar e retenção do exame abortado (R8-01) | RS-FLX-06, formato | RT e usabilidade |
+| D-6 | Limiares clínicos de alarme | RS-ALM-05 | equipe clínica (planilha de ERU) |
+| D-7 | Condição do gás (STPD ou ATPS) e formato dos quadros do MAG4 | RS-MED-10, RS-MAG-05 | fornecedor do MAG |
+| D-8 | Validade da calibração | RS-ALM-12 | fornecedor do MAG |

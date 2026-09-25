@@ -212,3 +212,7 @@ Marcos, para orientar a busca:
          outro exame, cronometro = tempo do exame, entrar na tela nao anda
          o exame, energia em double, teclas do tour recusadas gravando
          (so simulador). Bateria 932/0, uma sabotagem por build
+- 24/09  nova emissao do RELATORIO_SW_FW.md
+- 25/09  documentacao de auditoria de SW/FW no formato IEC 62304, em
+         Documentacao-SW-FW/ (14 documentos, com os esquemas em Mermaid e
+         a matriz requisito -> teste)

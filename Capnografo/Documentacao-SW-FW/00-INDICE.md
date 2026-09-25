@@ -10,6 +10,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | **Data** | 25/09/2026 |
 | **Responsável técnico** | Thiago Braga Saraiva |
 | **Situação do conjunto** | **rascunho técnico**, reconstruído a partir do código e dos registros do projeto. Nenhum documento foi aprovado formalmente |
+| **Auditoria** | 25/09/2026, independente: **não apto a ir para um auditor como está**. 18 achados, 1 bloqueador; nenhum aplicado ainda. Ver [AUDITORIA-2026-09-25.md](AUDITORIA-2026-09-25.md) |
 
 ## Leia isto primeiro
 
@@ -69,6 +70,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 
 | Documento | O que tem |
 |---|---|
+| `Documentacao-SW-FW/AUDITORIA-2026-09-25.md` | auditoria independente **deste conjunto**, na íntegra: 18 achados, lacunas frente à IEC 62304 e o que foi conferido |
 | `Capnografo/RELATORIO_SW_FW.md` | o relatório de entrega da proposta, com os defeitos corrigidos (§5) e o histórico de verificação (§4.2) |
 | `Capnografo/ESTADO_DO_PROJETO.md` | estado atual, cada decisão e cada achado, com data e como foi verificado |
 | `Capnografo/HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md` | primeira revisão independente do firmware, na íntegra |

@@ -216,3 +216,6 @@ Marcos, para orientar a busca:
 - 25/09  documentacao de auditoria de SW/FW no formato IEC 62304, em
          Documentacao-SW-FW/ (14 documentos, com os esquemas em Mermaid e
          a matriz requisito -> teste)
+- 25/09  auditoria independente da documentacao: ainda nao apta, 18
+         achados (1 bloqueador: bibliotecas LGPL fora da lista de SOUP);
+         relatorio em Documentacao-SW-FW/AUDITORIA-2026-09-25.md

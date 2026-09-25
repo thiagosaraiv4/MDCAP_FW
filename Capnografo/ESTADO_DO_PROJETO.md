@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **25/09/2026** — **DOCUMENTAÇÃO DE AUDITORIA DE SW/FW** (IEC 62304) em `Documentacao-SW-FW/`: 14 documentos, do plano ao registro de liberação, com os esquemas de arquitetura, a matriz requisito → teste e a lista de decisões que são da empresa (classe de segurança, severidades, limiares, D-1 a D-8). Conferidos no código; nada aprovado formalmente ainda. E a **nova emissão do `RELATORIO_SW_FW.md`**, de 24/09. O código não mudou.
+> Última atualização: **25/09/2026, tarde** — **A DOCUMENTAÇÃO FOI AUDITADA E AINDA NÃO PASSOU.** Um agente sem contexto, no papel de auditor externo, concluiu que o conjunto `Documentacao-SW-FW/` **não pode ir para um auditor como está**: 18 achados, um bloqueador (três bibliotecas de terceiros no binário fora da lista de SOUP, duas delas LGPL). Nada foi aplicado. Relatório inteiro em `Documentacao-SW-FW/AUDITORIA-2026-09-25.md`; o plano está na seção "AUDITORIA DA DOCUMENTAÇÃO".
+>
+> Antes, em **25/09/2026** — **DOCUMENTAÇÃO DE AUDITORIA DE SW/FW** (IEC 62304) em `Documentacao-SW-FW/`: 14 documentos, do plano ao registro de liberação, com os esquemas de arquitetura, a matriz requisito → teste e a lista de decisões que são da empresa (classe de segurança, severidades, limiares, D-1 a D-8). Conferidos no código; nada aprovado formalmente ainda. E a **nova emissão do `RELATORIO_SW_FW.md`**, de 24/09. O código não mudou.
 >
 > Antes, em **24/09/2026, noite** — **FASE 1: OS CINCO ITENS SEM DECISÃO CORRIGIDOS.** São o R3-04 (Info com resumo de outro exame), o R3-05 (cronômetro), o R4-02 (entrar na tela andava o exame), o R4-03 (energia em double) e o R8-02 (teclas do tour no simulador). A bateria dá **932 ok / 0 falhas**, com os 913 de antes conferidos pelo nome e 19 casos novos. Cada caso novo passou pelo controle negativo, uma sabotagem por build. O firmware compila com 500.172 B. Continuam faltando as cinco decisões do Thiago para o resto da Fase 1.
 >
@@ -55,6 +57,9 @@ ninguém. **Decidido pelo Thiago:**
      com a placa no depurador e o MAG na bancada;
 - `demo_backends.*` e `mag_uart.c` continuam protegidos até autorização
   expressa, alinhada com a equipe.
+
+**Auditoria da documentação (25/09, tarde): ainda não passou.** 18 achados,
+nenhum aplicado. Ver a seção "AUDITORIA DA DOCUMENTAÇÃO", logo abaixo.
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que
@@ -251,6 +256,91 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | `auditoria-quiosque.ps1` | audita os `.bat` a partir do pacote extraído |
 | `tinta-sobre-preenchimento.py` | verificação de contraste, com `--prova` |
 | `verifica-nul.sh`, `i18n-*.py`, `font-cmap.py` | outras verificações |
+
+---
+
+## 🔎 AUDITORIA DA DOCUMENTAÇÃO — ainda não apta (25/09/2026)
+
+> Pedido do Thiago: um agente Opus **sem o contexto do projeto**, no papel de
+> auditor externo de software de dispositivo médico, auditando os 14 documentos
+> de `Documentacao-SW-FW/` e a emissão de 24/09 do `RELATORIO_SW_FW.md` (HEAD
+> `56ea46c`, código no `c556901`). Ele conferiu cerca de 130 afirmações,
+> recompilou o firmware e rodou bateria e captura numa cópia no `D:` (apagada).
+> O relatório inteiro está em `Documentacao-SW-FW/AUDITORIA-2026-09-25.md`.
+
+### Veredito
+
+**Não pode ir para um auditor como está.** A documentação é franca sobre os
+limites do produto, e a maioria dos fatos conferidos bate com o código. Mas:
+
+1. **BLOQUEADOR (DOC-01):** três bibliotecas de terceiros estão no binário e
+   fora da lista de SOUP: `String` (Arduino, **LGPL 2.1**), `BQ24295`
+   (**LGPL**) e `BQ27441` (SparkFun, sem licença no arquivo). Nenhuma compila no
+   simulador.
+2. **ALTO (DOC-03 a DOC-05):** há requisitos marcados como verificados cujo caso
+   citado não verifica o que diz:
+   - estado estacionário: nenhum caso com CV acima de 10 %;
+   - melhores 5 min: só com sinal constante;
+   - sinais distintos por prioridade de alarme;
+   - trava dos limites que não se cruzam;
+   - fuso horário: não existe tela de fuso;
+   - VT/VE/RF por modo;
+   - visibilidade do alarme em todas as telas;
+   - transições da máquina de estados.
+3. **ALTO (DOC-06, DOC-07):** o relatório chama de "pronto no alvo" o que nunca
+   foi gravado na versão atual. E diz que a bateria cobre a persistência de
+   ajustes e limites, que ela não cobre.
+4. **ALTO (DOC-08, DOC-09):** falta a cadeia perigo → controle → requisito →
+   teste (§5.2.3, §7.3.3). O registro de mudanças com efeito sobre risco é
+   descrito como prática, mas não foi seguido em 22/09.
+
+**Médios e baixos:**
+- DOC-02: o ThorVG está listado como no binário e não está;
+- DOC-10: dois builds (Makefile e CubeIDE) sem prova de equivalência, e o
+  parágrafo do `NEMA=0` errado;
+- DOC-11: faltam arestas nos diagramas;
+- DOC-12: a medida de 247 µs foi feita com a tela parada e antes das telas de
+  setembro;
+- DOC-13: afirmações velhas no relatório;
+- DOC-14: origem contraditória de requisitos;
+- DOC-15: casos da matriz citados errado;
+- DOC-16: a "espera de 40 s" aparece como controle, mas o exame não bloqueia;
+- DOC-17: registro de tendência fora do repositório;
+- DOC-18: pontos pequenos.
+
+### Conferido aqui, à parte (25/09)
+
+- DOC-01: os três estão no ELF, com 12, 4 e 14 símbolos; as licenças foram
+  lidas nos cabeçalhos.
+- DOC-02: `LV_USE_THORVG_INTERNAL 0` e `LV_USE_SVG 0`; nenhum símbolo `tvg`.
+- DOC-05: `appSetUtcOffsetMin` só é chamada pelos testes.
+- DOC-10: `Makefile:291-293` aborta com `NEMA=0` desde o `9a577fc` (02/09).
+- DOC-16: `examFlow.c:179` faz `(void)magIniciaExame();`.
+
+**Erro meu que a auditoria pegou:** o parágrafo do `NEMA=0` saiu da linha do
+índice de uma nota de memória velha, sem que eu abrisse o Makefile. A nota foi
+corrigida.
+
+### Plano proposto (aguarda o Thiago)
+
+1. **Só documento:**
+   - SOUP completa e sem o ThorVG;
+   - o parágrafo do `NEMA=0`;
+   - os diagramas;
+   - o que o relatório diz do alvo e da persistência;
+   - a cadeia perigo → requisito;
+   - reconstituir o registro do §7.4;
+   - varrer o relatório contra o código;
+   - origem única por requisito;
+   - corrigir as citações da matriz.
+2. **Rebaixar para parcial** os requisitos cujo caso não verifica. Depois,
+   escrever os casos que faltam, com controle negativo.
+3. **Decisões da empresa:**
+   - as duas bibliotecas LGPL ligadas estaticamente: avaliação jurídica, ou
+     tirá-las do build;
+   - qual build é o oficial;
+   - as lacunas de processo: aprovação de documentos, quem executou cada teste,
+     plano de integração, unidades de software.
 
 ---
 

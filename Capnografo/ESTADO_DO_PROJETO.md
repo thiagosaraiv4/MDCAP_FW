@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/09/2026** — **SEGUNDA REVISÃO DA FASE 1.** Um segundo agente sem contexto confrontou a primeira revisão com o código, só nos itens da Fase 1 (R-2, R-3, R-4, R-8). Ele mediu no simulador, com uma sonda. **Confirmou** o histórico que atravessa exames, o relógio por contagem e o abortar que apaga com um toque. **Refutou** que faltar alarme fisiológico no cadastro e na calibração seja defeito: é decisão escrita no código. **Achou três defeitos novos**, um de gravidade alta: o painel Info mostra o resumo de outro exame com o nome do paciente atual. Deixou **cinco decisões** para o Thiago (seção "SEGUNDA REVISÃO — FASE 1"). A bateria passa 913/0 com todos os defeitos presentes. **Nenhum código mudou.**
+> Última atualização: **24/09/2026, noite** — **FASE 1: OS CINCO ITENS SEM DECISÃO CORRIGIDOS.** São o R3-04 (Info com resumo de outro exame), o R3-05 (cronômetro), o R4-02 (entrar na tela andava o exame), o R4-03 (energia em double) e o R8-02 (teclas do tour no simulador). A bateria dá **932 ok / 0 falhas**, com os 913 de antes conferidos pelo nome e 19 casos novos. Cada caso novo passou pelo controle negativo, uma sabotagem por build. O firmware compila com 500.172 B. Continuam faltando as cinco decisões do Thiago para o resto da Fase 1.
+>
+> Antes, em **24/09/2026** — **SEGUNDA REVISÃO DA FASE 1.** Um segundo agente sem contexto confrontou a primeira revisão com o código, só nos itens da Fase 1 (R-2, R-3, R-4, R-8). Ele mediu no simulador, com uma sonda. **Confirmou** o histórico que atravessa exames, o relógio por contagem e o abortar que apaga com um toque. **Refutou** que faltar alarme fisiológico no cadastro e na calibração seja defeito: é decisão escrita no código. **Achou três defeitos novos**, um de gravidade alta: o painel Info mostra o resumo de outro exame com o nome do paciente atual. Deixou **cinco decisões** para o Thiago (seção "SEGUNDA REVISÃO — FASE 1"). A bateria passa 913/0 com todos os defeitos presentes. **Nenhum código mudou.**
 >
 > Antes, em **23/09/2026** — **FIRMWARE REVISADO E CONGELADO.** Uma revisão independente do firmware (agente sem contexto) concluiu que ele serve **só como demonstrador de interface**: nenhum dado real chega do MAG, não há watchdog, "exame ativo" tem várias definições e o histórico não zera entre exames. Os achados viraram o backlog R-1 a R-9, com a ordem de ataque decidida pelo Thiago (seção "REVISÃO INDEPENDENTE DO FIRMWARE"). **Nenhum código mudou:** o firmware fica no `3a36955` até a próxima rodada. De quebra, o revisor achou um erro na mensagem do grupo: o máximo de FR **nasce ligado em 35**, e não "tudo desligado". A mensagem foi corrigida.
 >
@@ -37,7 +39,8 @@ O commit seguinte, `f659258`, só registra a auditoria.
 
 **O que vem agora: o teste no painel físico.** Nada muda no pacote até lá.
 
-**Firmware: revisado em 23/09 e congelado no `3a36955`.** A revisão
+**Firmware: revisado em 23/09 e congelado no `3a36955` até 24/09**, quando
+entraram os itens da Fase 1 que não dependem de decisão (ver abaixo). A revisão
 independente (seção "REVISÃO INDEPENDENTE DO FIRMWARE", logo abaixo, e o
 relatório inteiro em `HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md`) diz que o
 firmware serve na bancada **como demonstrador de interface**, e não para medir
@@ -53,9 +56,15 @@ ninguém. **Decidido pelo Thiago:**
 
 **Segunda revisão, só da Fase 1 (24/09).** Está na seção "SEGUNDA REVISÃO —
 FASE 1", logo abaixo, e na íntegra em
-`HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`. **Antes de codificar a Fase 1, faltam
-cinco decisões do Thiago**, listadas lá. Os itens R3-04, R3-05, R4-02, R4-03 e
-R8-02 não dependem delas.
+`HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`. **Antes de codificar o resto da
+Fase 1, faltam cinco decisões do Thiago**, listadas lá.
+
+**24/09: os cinco itens sem decisão estão corrigidos** (R3-04, R3-05, R4-02,
+R4-03 e R8-02). É a primeira mudança de código desde o `3a36955`. Bateria
+**932 ok / 0 falhas**, com os 913 de antes conferidos pelo nome; cinco
+sabotagens, cada uma derrubando só os casos do próprio item; firmware com
+500.172 B. Detalhe na seção "SEGUNDA REVISÃO — FASE 1", em "Corrigidos em
+24/09".
 
 **Instalação por terceiros.** O Ricardo ou o Vítor instala no painel, porque o
 pai do Thiago não passa lá antes de o equipamento seguir para o aeroporto. A
@@ -294,18 +303,18 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 | id | o que acontece | status | gravidade | decisão? |
 |---|---|---|---|---|
 | **R3-01** | A flag "Estável" das primeiras amostras do exame novo sai da janela de 5 min do exame **anterior** e vai para o CSV e para o % estável do dia. Sonda: paciente C, amostra 0, `estavel=1`; o controle negativo (primeiro exame depois de ligar) saiu `estavel=0` | confirmado [SIMULADOR]; ausente do ELF | **alto** | sim (3) |
-| **R3-04** (novo) | O painel Info mostra "Medido" e "% estável" de **outro exame**, inclusive de um que o abortar acabou de apagar, com o nome do paciente atual. O resumo diário só zera em `examFlow.c:180` | confirmado [SIMULADOR] | **alto** | não |
+| **R3-04** (novo) | O painel Info mostra "Medido" e "% estável" de **outro exame**, inclusive de um que o abortar acabou de apagar, com o nome do paciente atual. O resumo diário só zera em `examFlow.c:180` | confirmado [SIMULADOR] | **alto** | não; **corrigido em 24/09** |
 | **R4-01** | O tempo do exame é o número de voltas × 500 ms. O `lv_timer` joga fora o atraso (`lv_timer.c:348`). Medido: de 81 % a 100 % do tempo real, conforme o período da volta. Com os ~30 fps da placa, entre 0 e ~6 % a menos [INFERÊNCIA]. A energia em kcal é subestimada na mesma proporção | confirmado [SIMULADOR] | **alto** | parcial (4) |
 | **R8-01** | Um toque, curto **ou longo**, apaga a gravação, e a tela inicial não avisa. O mesmo botão é a "casa" fora da gravação. Não há disparo duplo nem corrida. Contraste: apagar exame **salvo** pede confirmação (`examList.c:89-107`) | confirmado [SIMULADOR] [COMPILAÇÃO] | **alto** | sim (5) |
 | R2-01 | Em FINISHED, o alarme fisiológico vale e o técnico de plausibilidade não | confirmado [SIMULADOR] | médio | sim (1) |
 | R3-02 | Marcador fantasma na tendência, também depois de abortar (`trendMarkSeen`, `markerCount` só zera em `StartRecording`) | confirmado [SIMULADOR] | médio | sai com o R3-01 |
 | R3-03 | Curvas, FiO2 e faixas "não vale" do exame anterior no gráfico do seguinte | confirmado no código | médio | sai com o R3-01 |
-| R3-05 | O cronômetro da tela não é o tempo do exame: marcava `06:55` e `14:54` com 10 s de exame | confirmado [SIMULADOR] | médio | não |
-| R4-02 | Cada entrada na tela roda a tarefa inteira: 40 idas e voltas ao gráfico somaram 20 s e 2 amostras sem o tempo passar. Tem sinal oposto ao R4-01, então um esconde o outro | confirmado [SIMULADOR] [COMPILAÇÃO] | médio | não |
+| R3-05 | O cronômetro da tela não é o tempo do exame: marcava `06:55` e `14:54` com 10 s de exame | confirmado [SIMULADOR] | médio | não; **corrigido em 24/09** |
+| R4-02 | Cada entrada na tela roda a tarefa inteira: 40 idas e voltas ao gráfico somaram 20 s e 2 amostras sem o tempo passar. Tem sinal oposto ao R4-01, então um esconde o outro | confirmado [SIMULADOR] [COMPILAÇÃO] | médio | não; **corrigido em 24/09** |
 | R2-02 | A FR é julgada no modo Espontâneo, que não mostra FR (condicional: só com o mínimo ligado) | provável | baixo | sim (2) |
-| R4-03 | Energia em float32: de −1,3 % a +0,7 % em 10 dias, reproduzido. É o menor erro da cadeia de tempo; double sem dt real não resolve o R4-01 | confirmado | baixo | não |
+| R4-03 | Energia em float32: de −1,3 % a +0,7 % em 10 dias, reproduzido. É o menor erro da cadeia de tempo; double sem dt real não resolve o R4-01 | confirmado | baixo | não; **corrigido em 24/09** |
 | R4-04 (novo) | `elapsedMs` em `uint32` volta a zero com 49,7 dias, e `t_s` anda para trás | hipótese | baixo | duração máxima (4) |
-| R8-02 (novo) | **Só no simulador:** F6, F14 e PageUp/PageDown apagam o exame em gravação; F4 e F5 deixam o arquivo aberto fora de RECORDING, e o próximo exame é recusado até reiniciar. A mensagem do grupo da 1.0.13 já pede para não usar essas teclas | provável | baixo | não |
+| R8-02 (novo) | **Só no simulador:** F6, F14 e PageUp/PageDown apagam o exame em gravação; F4 e F5 deixam o arquivo aberto fora de RECORDING, e o próximo exame é recusado até reiniciar. A mensagem do grupo da 1.0.13 já pede para não usar essas teclas | provável | baixo | não; **corrigido em 24/09** |
 
 ### Decisões que ficam com o Thiago
 
@@ -329,6 +338,64 @@ A-05, A-06 e os baixos A-07 a A-13. A ordem para retomar está em
 quando gravava e em `examFlowStartSetup`), R3-05 (o cronômetro passa a usar
 `examFlowElapsedSec()`), R4-02, R4-03 e R8-02 (recusar os atalhos gravando).
 R3-02 e R3-03 saem com o R3-01.
+
+### Corrigidos em 24/09: os cinco itens sem decisão
+
+Pedido do Thiago: "comece pelos itens que não dependem de decisão". O que
+mudou no código:
+
+| item | o que mudou | onde |
+|---|---|---|
+| R3-04 | `forgetPreviousExam()` zera o resumo diário e a contagem de marcadores em `examFlowStartSetup()` e em `examFlowAbort()` **quando gravava**. Fora da gravação o exame, se houve, está salvo, e o próximo só começa pelo `StartSetup` | `examFlow.c` |
+| R3-05 | O cabeçalho mostra `examFlowElapsedSec()`. O contador `hmbl.monitor.elapsedSec` saiu do `app.h`. O formato (mm:ss, h:mm:ss, "Nd h:mm") virou `calorimeterFormatElapsed()` | `calorimeter.c/.h`, `app.h` |
+| R4-02 | A tarefa virou `calorimeterStep(avanca)`. O timer chama com `true`; a entrada na tela, com `false`, que só redesenha: não anda o exame, a janela de 5 min, a tendência, a energia nem o prazo da mensagem do marcador | `calorimeter.c` |
+| R4-03 | `energyKcal` em double. A leitura pública continua float | `calorimeter.c` |
+| R8-02 | As teclas do tour passaram para `LvglSimulator::tourKey()`, que recusa (e consome a tecla) com exame gravando. A janela só chama essa função | `lvglsimulator.cpp/.h`, `mainwindow.cpp/.h` (só simulador) |
+
+**Verificação:**
+- **Bateria: 932 ok / 0 falhas.** São os 913 de antes, **conferidos pelo
+  nome** contra o registro da revisão, mais 19 casos novos (5 do R3-04, 3 do
+  R3-05, 4 do R4-02, 2 do R4-03 e 5 do R8-02). O caso antigo do cronômetro
+  passou a cobrar as fronteiras pela função de formato.
+- **Controle negativo, uma sabotagem por build:** cada uma derrubou só os casos
+  do próprio item.
+
+  | sabotagem | falhas |
+  |---|---|
+  | `forgetPreviousExam()` vazia | 4 do R3-04 |
+  | cabeçalho com contador próprio da tela | 3 do R3-05 |
+  | entrada na tela com `calorimeterStep(true)` | 3 do R4-02 |
+  | soma da energia em float32 | 1 do R4-03 (em double o erro medido foi de 2e-6 %) |
+  | sem a guarda do tour | 2 do R8-02 |
+
+  Os três fontes voltaram com o SHA-1 idêntico e a bateria rodou de novo
+  verde.
+- **Firmware** (make do CubeIDE, `DEMO=1`): compila, com **500.172 B** de
+  código (+184 B) e o `.bss` igual. Nenhum warning novo. As rotinas de double
+  já estavam no binário. [COMPILAÇÃO]; nada foi gravado na placa.
+
+**O que apareceu no caminho:**
+- **A energia só zerava se a tarefa visse um estado fora da gravação entre duas
+  gravações**, e quem via era, muitas vezes, a entrada na tela. Com o R4-02, o
+  caso "gravação nova zera a energia acumulada" falhou: finalizar, voltar e
+  gravar de novo sem tique no meio levava o total do exame anterior. A
+  detecção da gravação nova passou a rodar também na entrada da tela; só a
+  soma espera o tique. A fragilidade de fundo continua, igual a antes: duas
+  gravações sem nenhuma chamada da tarefa no meio. No aparelho isso pede dois
+  toques em menos de 500 ms. Zerar em `examFlowStartRecording()` resolveria de
+  vez, e fica junto do R-3.
+- **Um caso antigo deixou de rodar calado.** Os 50 mil tiques do teste do R4-03
+  enchiam a janela de 5 min, que não zera (R3-01), antes do caso de estado
+  estacionário. O "um passo antes da janela cheia" é condicional e sumiu: o
+  total deu 931 em vez de 932, sem nenhuma falha. Visto comparando a lista de
+  nomes com a de antes. Os casos novos foram para o fim da bateria
+  (`runFase1Tests()`).
+- **O marcador fantasma (R3-02) mudou de lugar, não de número.** Com a
+  contagem de marcadores zerada no `StartSetup`, a barra fantasma aparece no
+  primeiro passo da tendência depois do cadastro, e não no começo da gravação.
+  Continua uma barra só, e sai com o R3-01.
+- **Depois de "Retomar" um exame finalizado**, o cabeçalho mostra a duração
+  final congelada até gravar de novo. Cosmético, como a revisão previu.
 
 ### O que ele propõe para o R-4
 

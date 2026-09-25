@@ -52,10 +52,24 @@ public:
      * as telas novas de calorimetria, e esperar a navegacao ficar pronta para
      * poder olhar o desenho inverteria a ordem das coisas.
      */
-    void showTourScreen(int idx);
+    static void showTourScreen(int idx);
     static int tourCount();
     /** Nome da tela no tour, para registro no console. */
     static const char * tourName(int idx);
+
+    /**
+     * @brief Teclas do tour: PageUp/PageDown percorrem, F1..F15 abrem direto.
+     * @return true se a tecla era do tour (consumida), false se nao era.
+     *
+     * COM EXAME GRAVANDO a tecla e consumida e nada acontece (24/09/2026, R8-02
+     * da segunda revisao). Varios loaders do tour comecam por examFlowAbort()
+     * ou mexem no estado do exame: F6, F14 e PageUp/PageDown apagavam a
+     * gravacao em curso, F4 e F5 a deixavam com o arquivo aberto fora de
+     * RECORDING (o exame seguinte era recusado ate reiniciar), e F2/F3 injetavam
+     * dez minutos de amostras em milissegundos. Fica na classe, e nao na
+     * janela, para a bateria exercitar o mesmo caminho que a tecla.
+     */
+    static bool tourKey(int qtKey);
 
     /**
      * Solta o dedo e DESCARTA um aperto ainda nao lido pelo LVGL.

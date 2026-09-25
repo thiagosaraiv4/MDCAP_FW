@@ -84,12 +84,32 @@ uint32_t examFlowSampleIntervalMs(void)
     return s ? s : SAMPLE_INTERVAL_FALLBACK_MS;
 }
 
+/* O que o exame anterior deixou e a tela ainda leria: o resumo dia a dia e a
+ * contagem de marcadores.
+ *
+ * 24/09/2026, R3-04 da segunda revisao. O resumo diario so era zerado ao
+ * COMECAR uma gravacao. Ate la, o painel Info do exame seguinte, que le o
+ * resumo quando ha dia gravado, mostrava o "Medido" e o "% estavel" do exame
+ * anterior com o nome do paciente novo. Medido no simulador: o paciente C, em
+ * READY, via 2.464 kcal/d e "estavel 38%" do exame B, que o abortar tinha
+ * acabado de apagar. Sem dia gravado o painel cai no modo "ao vivo", que usa a
+ * contagem de marcadores do exame corrente, e por isso ela zera junto.
+ *
+ * NAO mexe no historico da monitoracao (janela de 5 min, curvas): quando zera-lo
+ * e decisao em aberto (R3-01). */
+static void forgetPreviousExam(void)
+{
+    examDailyReset(0u, intervalMs);
+    markerCount = 0;
+}
+
 void examFlowStartSetup(void)
 {
     /* Exame anterior em curso e descartado aqui e nao silenciosamente mais
      * tarde: comecar um cadastro novo e uma decisao explicita do operador. */
     if(state == EXAM_RECORDING) examStoreAbort();
 
+    forgetPreviousExam();
     examFlowInit();
     state = EXAM_SETUP;
     /* Cadastro NOVO: peso e altura digitados numa busca abandonada, ou trazidos
@@ -248,7 +268,14 @@ void examFlowAbort(void)
      * Achado por revisao independente. */
     (void)magEncerraExame();
 
-    if(state == EXAM_RECORDING) examStoreAbort();
+    /* Gravando, o arquivo e apagado aqui, e o resumo dele na tela seria o de um
+     * exame que nao existe mais. Fora da gravacao o exame, se houve, esta
+     * salvo, e o proximo so comeca por examFlowStartSetup, que esquece do
+     * mesmo jeito. */
+    if(state == EXAM_RECORDING) {
+        examStoreAbort();
+        forgetPreviousExam();
+    }
 
     state = EXAM_IDLE;
     elapsedMs = 0;

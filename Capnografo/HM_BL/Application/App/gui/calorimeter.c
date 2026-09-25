@@ -325,7 +325,15 @@ static uint8_t  trendBad[TREND_POINTS];
  * terco, e foi assim que o defeito chegou — por foto do uso. */
 static uint8_t  energyMark[TREND_POINTS];
 static uint16_t energyMarkSeen;
-static float    energyKcal;
+/* DOUBLE, e nao float (24/09/2026, R4-03 da segunda revisao).
+ *
+ * Cada tique soma REE x 0,5 s, uns 0,007 kcal, a um total que em dias chega a
+ * milhares. Em float32 a parcela fica perto do passo da mantissa do total, e o
+ * arredondamento de cada soma acumula: medido em simulacao, -1,3 % a +0,7 % em
+ * 4 a 10 dias, sem nada errado no REE. Em double o mesmo erro fica abaixo de
+ * 1e-9. O custo no M33, que so tem FPU simples, e uma soma e uma multiplicacao
+ * em software a cada 500 ms. */
+static double   energyKcal;
 static uint32_t energyCount;
 static uint32_t energyStepMs = ENERGY_STEP_MS0;
 static uint32_t energySinceMs;
@@ -353,6 +361,7 @@ static lv_obj_t * dot_record;     /* ponto vermelho de "gravar", fora da gravaca
 static lv_obj_t * ic_record;      /* disquete de "finalizar", durante */
 
 static void calorimeterTask(lv_timer_t * timer);
+static void calorimeterStep(bool avanca);
 static void calorimeterResetTrends(void);
 static void refreshTrendLegend(void);
 static bool valuesPlausible(void);
@@ -2354,7 +2363,27 @@ static void refreshTrendLegend(void)
 static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
+    calorimeterStep(true);
+}
 
+/**
+ * Um passo da monitoracao.
+ *
+ * @param avanca true no timer: o exame anda CAL_TASK_MS, a janela de
+ *               variabilidade recebe uma leitura, a tendencia e a energia
+ *               acumulam. false ao ENTRAR na tela: so redesenha com os valores
+ *               de agora.
+ *
+ * SEPARADO EM 24/09/2026 (R4-02 da segunda revisao). Antes a entrada na tela
+ * chamava a tarefa inteira, e cada volta dos graficos ampliados, cada "Retomar"
+ * e cada fim de calibracao somava 500 ms ao exame sem tempo nenhum ter passado:
+ * medido no simulador, 40 idas e voltas ao grafico levaram o exame de 350 s a
+ * 370 s e gravaram 2 amostras a mais. O sinal e o oposto do atraso que o timer
+ * perde (R4-01), e um escondia o outro. A chamada na entrada existe para o
+ * primeiro quadro nao mostrar numeros velhos, e isso so pede a parte de tela.
+ */
+static void calorimeterStep(bool avanca)
+{
     /* SEM EXAME, NADA ENTRA NO HISTORICO (22/09/2026). Esta tarefa nao para
      * depois da primeira visita a monitoracao, e o historico (tendencia e
      * janela de variabilidade) nao e zerado entre exames. Sem exame o sensor le
@@ -2363,7 +2392,7 @@ static void calorimeterTask(lv_timer_t * timer)
      * zeros. Apareceu quando o simulador passou a mandar o ar sem exame. */
     const bool semExame = (examFlowState() == EXAM_IDLE);
 
-    if(!semExame) {
+    if(!semExame && avanca) {
         varHistVO2[varIdx]  = hmbl.sensorData.VO2;
         varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
         varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
@@ -2446,14 +2475,21 @@ static void calorimeterTask(lv_timer_t * timer)
         examState_t st = examFlowState();
 
         /* Gravacao nova zera o acumulado. O numero e "energia DESTE exame":
-         * carregar o total do exame anterior seria pior que nao ter o numero. */
+         * carregar o total do exame anterior seria pior que nao ter o numero.
+         *
+         * Esta deteccao roda tambem na entrada da tela (avanca false), e so a
+         * soma espera o tique: ela depende de ver um estado FORA da gravacao
+         * entre duas gravacoes, e quem via era, muitas vezes, justamente a
+         * entrada na tela. Finalizar, voltar a monitoracao e gravar de novo sem
+         * tique no meio levava o total do exame anterior para o seguinte. A
+         * bateria pega ("gravacao nova zera a energia acumulada"). */
         if(st == EXAM_RECORDING && prevState != EXAM_RECORDING)
             calorimeterResetEnergy();
         prevState = st;
 
-        if(st == EXAM_RECORDING) {
+        if(avanca && st == EXAM_RECORDING) {
             /* REE vem em kcal/dia; 86400 s no dia. */
-            energyKcal += hmbl.sensorData.REE * (CAL_TASK_MS / 1000.0f) / 86400.0f;
+            energyKcal += (double)hmbl.sensorData.REE * (CAL_TASK_MS / 1000.0) / 86400.0;
 
             energySinceMs += CAL_TASK_MS;
             if(energySinceMs >= energyStepMs) {
@@ -2514,8 +2550,8 @@ static void calorimeterTask(lv_timer_t * timer)
         refreshTrendLegend();
     }
 
-    if(!semExame) trendSinceMs += CAL_TASK_MS;   /* ver o comeco da tarefa */
-    if(trendSinceMs >= trendStepMs) {
+    if(!semExame && avanca) trendSinceMs += CAL_TASK_MS;   /* ver o comeco da tarefa */
+    if(avanca && trendSinceMs >= trendStepMs) {
         trendSinceMs -= trendStepMs;
 
         lv_chart_set_next_value(chartGas, srVO2,  (int32_t)hmbl.sensorData.VO2);
@@ -2535,47 +2571,31 @@ static void calorimeterTask(lv_timer_t * timer)
         trendBad[TREND_POINTS - 1] = examFlowWhyInvalid() ? 1u : 0u;
     }
 
-    examFlowTick(CAL_TASK_MS);
+    if(avanca) examFlowTick(CAL_TASK_MS);
 
-    hmbl.monitor.elapsedSec++;
     /* A confirmacao do marcador tem prioridade sobre o relogio enquanto durar:
      * o tempo decorrido volta sozinho e nao se perde nada, mas a confirmacao
-     * so aparece uma vez. */
-    if(markerMsgMs > CAL_TASK_MS) {
-        markerMsgMs -= CAL_TASK_MS;
+     * so aparece uma vez. So o timer desconta o prazo dela; entrar na tela nao
+     * e tempo passando. */
+    if(avanca) {
+        if(markerMsgMs > CAL_TASK_MS) markerMsgMs -= CAL_TASK_MS;
+        else                          markerMsgMs = 0;
     }
-    else {
-        markerMsgMs = 0;
+    if(markerMsgMs == 0) {
         lv_obj_remove_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_text_color(lb_elapsed, COL_TEXT_SEC, 0);
-        /* O relogio do exame CRESCE DE FORMATO com a duracao.
+        /* O RELOGIO E O DO EXAME (24/09/2026, R3-05 da segunda revisao).
          *
-         * Era sempre mm:ss, e `elapsedSec` conta meios-segundos: num exame de
-         * quatro dias o rotulo viraria "5760:00" — quatro digitos onde cabiam
-         * dois, sem nocao de hora nem de dia, e o operador teria de dividir por
-         * 60 de cabeca para saber ha quanto tempo o paciente esta sendo medido.
-         *
-         * Tres faixas, porque nenhuma serve as tres: abaixo de uma hora o que
-         * importa sao os segundos (o exame ainda esta assentando); passando
-         * dela, as horas; passando de um dia, o dia.
-         *
-         * O "d" nao passa pelo i18n: dia, day e dia comecam com d nos tres
-         * idiomas, e um rotulo de tres caracteres que muda de largura por causa
-         * do idioma desalinha o cabecalho inteiro. */
-        uint32_t seg = hmbl.monitor.elapsedSec / 2u;
-        if(seg < 3600u)
-            lv_label_set_text_fmt(lb_elapsed, "%02u:%02u",
-                                  (unsigned)(seg / 60u), (unsigned)(seg % 60u));
-        else if(seg < 86400u)
-            lv_label_set_text_fmt(lb_elapsed, "%u:%02u:%02u",
-                                  (unsigned)(seg / 3600u),
-                                  (unsigned)((seg / 60u) % 60u),
-                                  (unsigned)(seg % 60u));
-        else
-            lv_label_set_text_fmt(lb_elapsed, "%ud %u:%02u",
-                                  (unsigned)(seg / 86400u),
-                                  (unsigned)((seg / 3600u) % 24u),
-                                  (unsigned)((seg / 60u) % 60u));
+         * Era um contador proprio da tela, hmbl.monitor.elapsedSec, que somava
+         * um a cada tique em QUALQUER estado e nunca era zerado: com 10 s de
+         * exame o cabecalho mostrava 06:55 num exame e 14:54 no seguinte, e
+         * continuava correndo depois de abortar. O painel Info, na mesma tela,
+         * ja usava examFlowElapsedSec(). Agora os dois dizem o mesmo: 00:00
+         * pronto para gravar, o tempo do exame gravando, a duracao final
+         * depois de finalizar. */
+        char rel[24];
+        calorimeterFormatElapsed(examFlowElapsedSec(), rel, sizeof(rel));
+        lv_label_set_text(lb_elapsed, rel);
     }
 
     /* Sem guarda de nome: o modo vale mesmo sem paciente cadastrado. A guarda
@@ -2681,9 +2701,40 @@ uint32_t calorimeterTrendPoints(void)
     return TREND_POINTS;
 }
 
+/* O relogio do exame CRESCE DE FORMATO com a duracao.
+ *
+ * Era sempre mm:ss, e num exame de quatro dias o rotulo viraria "5760:00" —
+ * quatro digitos onde cabiam dois, sem nocao de hora nem de dia, e o operador
+ * teria de dividir por 60 de cabeca para saber ha quanto tempo o paciente esta
+ * sendo medido.
+ *
+ * Tres faixas, porque nenhuma serve as tres: abaixo de uma hora o que importa
+ * sao os segundos (o exame ainda esta assentando); passando dela, as horas;
+ * passando de um dia, o dia.
+ *
+ * O "d" nao passa pelo i18n: dia, day e dia comecam com d nos tres idiomas, e
+ * um rotulo de tres caracteres que muda de largura por causa do idioma
+ * desalinha o cabecalho inteiro. */
+void calorimeterFormatElapsed(uint32_t seg, char * buf, size_t n)
+{
+    if(seg < 3600u)
+        lv_snprintf(buf, n, "%02u:%02u",
+                    (unsigned)(seg / 60u), (unsigned)(seg % 60u));
+    else if(seg < 86400u)
+        lv_snprintf(buf, n, "%u:%02u:%02u",
+                    (unsigned)(seg / 3600u),
+                    (unsigned)((seg / 60u) % 60u),
+                    (unsigned)(seg % 60u));
+    else
+        lv_snprintf(buf, n, "%ud %u:%02u",
+                    (unsigned)(seg / 86400u),
+                    (unsigned)((seg / 3600u) % 24u),
+                    (unsigned)((seg / 60u) % 60u));
+}
+
 void calorimeterResetEnergy(void)
 {
-    energyKcal    = 0.0f;
+    energyKcal    = 0.0;
     energyCount   = 0;
     energyStepMs  = ENERGY_STEP_MS0;
     memset(energyMark, 0, sizeof(energyMark));
@@ -2705,7 +2756,7 @@ void calorimeterRestartHistory(void)
     calorimeterResetEnergy();
 }
 
-float    calorimeterEnergyKcal(void)  { return energyKcal; }
+float    calorimeterEnergyKcal(void)  { return (float)energyKcal; }
 uint32_t calorimeterEnergyCount(void) { return energyCount; }
 
 uint32_t calorimeterTrendStart(calTrendId_t id)
@@ -2890,7 +2941,7 @@ lv_obj_t * calorimeterRecordButton(void)
     return bt_record;
 }
 
-void calorimeterTaskForTest(void) { calorimeterTask(NULL); }
+void calorimeterTaskForTest(void) { calorimeterStep(true); }
 
 uint16_t calorimeterVarCount(void)  { return varCount; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
@@ -2933,5 +2984,7 @@ void loadCalorimeterScreen(void)
      * inicializacao: a tela abria em EXAM_READY dizendo "Modo Espontaneo" e o
      * operador nao tinha como saber em que estado estava. */
     calorimeterTranslateWidgets();
-    calorimeterTask(NULL);
+    /* So a parte de tela: entrar na monitoracao nao e tempo de exame passando
+     * (R4-02, ver calorimeterStep). */
+    calorimeterStep(false);
 }

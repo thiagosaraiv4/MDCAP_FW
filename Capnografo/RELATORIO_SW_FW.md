@@ -610,6 +610,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 22/09 | **Pacote 1.0.13**: a revisão aprovada, o simulador em modo Espontâneo e o paciente de demonstração com predito válido (masculino, 42 anos, 170 cm, 80 kg) | SW01 | cópia extraída pelo Explorer, sem Qt no PATH: bateria 913/0; toque real em todos os modos (1 checagem intermitente no `--saida`, 12/12 em duas repetições); `auditoria-quiosque.ps1` 24/24. **Aprovado e congelado** para a apresentação na Advantech; tag git `v1.0.13` |
 | 22/09 | **Auditoria externa independente da 1.0.13** (agente sem o contexto da sessão, revisão adversária `fbed90d..1807cff`): **GO com condições**, nenhum bloqueador. Alto risco: alarme de FR baixa se os limites sugeridos forem carregados (o exame de demonstração não tem FR). Oito achados médios foram para o backlog | SW01, SW05 | ele refez, por conta própria, a bateria (913/0 sem Qt no PATH), o build do firmware (0 erros, nenhum warning novo, calibração de 40.002 ms no ELF) e o cálculo de cores |
 | 22/09 | **Pacote 1.0.12**: a tinta branca, e o passo a passo de instalação no painel dentro do ZIP | SW01 | cópia extraída pelo Explorer: bateria 888/0, toque real em todos os modos, `auditoria-quiosque.ps1` 24/24 |
+| 24/09 | **Fase 1 do firmware, os cinco itens sem decisão** (segunda revisão independente): o painel Info deixa de mostrar o resumo de outro exame; o cronômetro passa a ser o tempo do exame; entrar na tela deixa de andar o exame; energia acumulada em double; no simulador, as teclas do tour não mexem em exame gravando | SW01, FW | bateria 932/0, com os 913 anteriores conferidos pelo nome; uma sabotagem por build derruba só os casos do próprio item; firmware compila com 500.172 B e nenhum warning novo |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -647,7 +648,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**913 verificações** (910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**932 verificações** (913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -1331,9 +1332,10 @@ simulador, com uma sonda que percorre o fluxo real:
   resumo de outro exame, inclusive de um já apagado, com o nome do paciente
   atual.
 
-A bateria de 913 verificações passa com todos esses defeitos presentes. O
+A bateria de 913 verificações passava com todos esses defeitos presentes. O
 relatório está em `HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`, e as decisões que
-ele deixou estão no `ESTADO_DO_PROJETO.md`.
+ele deixou estão no `ESTADO_DO_PROJETO.md`. Os cinco itens que não dependiam de
+decisão foram corrigidos no mesmo dia, com 19 casos novos na bateria.
 
 O código do firmware ficou **congelado** por decisão do responsável técnico.
 As correções propostas (R-1 a R-9) e a ordem de ataque estão no
@@ -1423,7 +1425,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 913 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 932 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
 powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
@@ -1542,7 +1544,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **913 casos e 38 telas**, e o pacote de apresentação é
+verificação chegou a **932 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **O que falta para declarar o software verificado não é trabalho de software: é

@@ -452,28 +452,9 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
         return;
     }
 
-    if(event->key() == Qt::Key_PageDown || event->key() == Qt::Key_PageUp)
-    {
-        int n = LvglSimulator::tourCount();
-        m_tourIdx = (event->key() == Qt::Key_PageDown)
-                        ? (m_tourIdx + 1) % n
-                        : (m_tourIdx + n - 1) % n;
-        lvgl->showTourScreen(m_tourIdx);
-        qDebug() << "tela" << (m_tourIdx + 1) << LvglSimulator::tourName(m_tourIdx);
-        return;
-    }
-
-    if(event->key() >= Qt::Key_F1 && event->key() <= Qt::Key_F15)
-    {
-        int idx = event->key() - Qt::Key_F1;
-        if(idx < LvglSimulator::tourCount())
-        {
-            m_tourIdx = idx;
-            lvgl->showTourScreen(idx);
-            qDebug() << "tela" << (idx + 1) << LvglSimulator::tourName(idx);
-            return;
-        }
-    }
+    /* PageUp/PageDown e F1..F15. A regra de quando abrir (nunca gravando) mora
+     * em LvglSimulator::tourKey, onde a bateria a alcanca. */
+    if(lvgl->tourKey(event->key())) return;
 
     switch (event->key())
     {

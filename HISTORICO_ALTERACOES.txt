@@ -208,3 +208,7 @@ Marcos, para orientar a busca:
          tempo em uint32 e os atalhos do simulador). Cinco decisoes para
          o Thiago; relatorio em HM_BL/Docs/REVISAO-FASE1-2026-09-24.md.
          Nenhum codigo mudou
+- 24/09  (noite) Fase 1, os cinco itens sem decisao: Info sem resumo de
+         outro exame, cronometro = tempo do exame, entrar na tela nao anda
+         o exame, energia em double, teclas do tour recusadas gravando
+         (so simulador). Bateria 932/0, uma sabotagem por build

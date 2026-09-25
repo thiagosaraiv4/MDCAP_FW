@@ -1349,6 +1349,46 @@ static void runDailyTests()
     navCheck("diario: gravando, cada amostra gravada entra no resumo", total == 3);
     examFlowAbort();
 
+    /* O RESUMO DO EXAME ANTERIOR NAO VAZA PARA O SEGUINTE (24/09/2026, R3-04).
+     *
+     * O resumo so era zerado ao comecar a gravar. Ate la o painel Info do exame
+     * seguinte mostrava o "Medido" e o "% estavel" do anterior com o nome do
+     * paciente novo, inclusive de um exame que o abortar tinha acabado de
+     * apagar. Os dois caminhos que abrem um exame novo: abortar gravando, e
+     * comecar um cadastro. */
+    {
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        hmbl.sensorData.REE = 2464.0f;
+        examFlowMarker();
+        for(int i = 0; i < 3; i++) examFlowTick(10000);
+        navCheck("R3-04: gravando, o resumo e o marcador do exame existem",
+                 examDailyCount() > 0 && examFlowMarkerCount() == 1);
+        examFlowAbort();
+        navCheck("R3-04: abortar gravando esquece o resumo do exame apagado",
+                 examDailyCount() == 0);
+        navCheck("R3-04: e a contagem de marcadores dele", examFlowMarkerCount() == 0);
+
+        /* O PAINEL, no exame seguinte, antes de gravar: tem de ser o de agora. */
+        examFlowEnterMonitoring();
+        hmbl.sensorData.REE = 1500.0f;
+        lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("R3-04: o Info do exame seguinte e o de agora, e nao o do apagado",
+                 strstr(lv_label_get_text(calorimeterDailyQuality()), TXT(STR_INFO_VARIATION)) != NULL &&
+                 strstr(lv_label_get_text(calorimeterDailyEnergy()), "2.464") == NULL);
+        loadCalorimeterScreen();              /* fecha o painel */
+
+        /* CADASTRO NOVO com o resumo de um exame finalizado ainda na memoria. */
+        examDailyReset(T0, 10000u);
+        memset(&s, 0, sizeof(s));
+        s.REE = 2464.0f;
+        examDailyAdd(&s);
+        examFlowStartSetup();
+        navCheck("R3-04: comecar um cadastro novo esquece o resumo do exame anterior",
+                 examDailyCount() == 0 && examFlowMarkerCount() == 0);
+        examFlowAbort();
+    }
+
     appSetUtcOffsetMin(fusoAntes);
     navCheck("diario: fuso restaurado ao final", appUtcOffsetMin() == fusoAntes);
 }
@@ -2862,6 +2902,128 @@ static void runTouchTests()
     }
 }
 
+/* ---- FASE 1, OS ITENS SEM DECISAO (24/09/2026) ---------------------------
+ *
+ * R3-05, R4-02, R4-03 e R8-02 da segunda revisao. Rodam no FIM da bateria de
+ * proposito: o historico da monitoracao nao zera entre exames (R3-01, em
+ * aberto), e os 50 mil tiques do R4-03 no meio dela enchiam a janela de 5 min
+ * antes do caso de estado estacionario, cujo "um passo antes da janela cheia"
+ * e condicional e deixou de rodar calado: 931 casos em vez de 932. Visto
+ * comparando a lista de nomes com a da bateria anterior, e nao pelo total.
+ * ------------------------------------------------------------------------ */
+static void runFase1Tests()
+{
+    /* --- O CABECALHO MOSTRA O TEMPO DO EXAME (24/09/2026, R3-05) ---
+     *
+     * O rotulo contava tiques da tela em qualquer estado e nunca zerava: a
+     * segunda revisao viu 06:55 num exame de 10 s e 14:54 no seguinte. O caso
+     * antigo escrevia o contador a mao e so cobrava o formato, por isso nunca
+     * viu. Aqui o exame anda pelo tique de verdade e o rotulo tem de dizer o
+     * mesmo que examFlowElapsedSec(). */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        lv_obj_t * rel = calorimeterHeaderMsg();
+        /* DRENA a confirmacao de marcador antes de medir: e o mesmo rotulo, e
+         * ela tem prioridade por 2,5 s (cinco tiques). */
+        for(int k = 0; k < 6; k++) calorimeterTaskForTest();
+        navCheck("R3-05: pronto para gravar, o cabecalho diz 00:00",
+                 QString(lv_label_get_text(rel)) == "00:00");
+        examFlowStartRecording();
+        for(int k = 0; k < 20; k++) calorimeterTaskForTest();
+        navCheck("R3-05: 20 tiques de exame sao 00:10 no cabecalho",
+                 QString(lv_label_get_text(rel)) == "00:10" && examFlowElapsedSec() == 10u);
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        navCheck("R3-05: depois de abortar, o exame seguinte comeca em 00:00",
+                 QString(lv_label_get_text(rel)) == "00:00");
+    }
+
+    /* --- ENTRAR NA TELA NAO E TEMPO DE EXAME (24/09/2026, R4-02) ---
+     *
+     * A entrada na monitoracao rodava a tarefa inteira: cada volta dos graficos
+     * ampliados, cada "Retomar" e cada fim de calibracao somava 500 ms ao exame
+     * e podia gravar uma amostra. Medido na segunda revisao: 40 idas e voltas,
+     * 20 s e 2 amostras a mais sem tempo nenhum passar. */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        navCheck("R4-02: gravacao para o teste de entrada na tela", examFlowStartRecording());
+        for(int k = 0; k < 4; k++) calorimeterTaskForTest();
+        const uint32_t id = examStoreRecordingId();
+        const uint32_t t0 = examFlowElapsedSec();
+        const uint32_t n0 = examStoreSampleCount(id);
+        const uint16_t v0 = calorimeterVarCount();
+        const float    e0 = calorimeterEnergyKcal();
+        for(int k = 0; k < 40; k++) loadCalorimeterScreen();
+        navCheck("R4-02: 40 entradas na tela nao andam o exame",
+                 examFlowElapsedSec() == t0 && examStoreSampleCount(id) == n0);
+        navCheck("R4-02: nem a janela de variabilidade nem a energia",
+                 calorimeterVarCount() == v0 && calorimeterEnergyKcal() == e0);
+        /* Regressao do caminho normal: o tique do timer continua andando. */
+        for(int k = 0; k < 2; k++) calorimeterTaskForTest();
+        navCheck("R4-02: e dois tiques do timer continuam andando 1 s",
+                 examFlowElapsedSec() == t0 + 1u);
+        examFlowAbort();
+    }
+
+    /* --- ENERGIA ACUMULADA SEM DERIVA (24/09/2026, R4-03) ---
+     *
+     * Em float32, somar REE x 0,5 s a um total de centenas de kcal perdia a
+     * parcela no arredondamento: medido em simulacao, +0,036 % em 50 mil tiques
+     * (cerca de 7 h) e ate -1,3 % em 10 dias. O limite de 0,005 % reprova o
+     * float com folga de sete vezes; em double o erro fica perto de 1e-10. O
+     * 0,5 s e o periodo da tarefa (CAL_TASK_MS, privado do calorimeter.c). */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();          /* a gravacao nova precisa ser vista entrar */
+        navCheck("R4-03: gravacao para o teste de energia", examFlowStartRecording());
+        hmbl.sensorData.REE = 1200.0f;
+        const int N = 50000;
+        for(int k = 0; k < N; k++) calorimeterTaskForTest();
+        const double esperado = 1200.0 * 0.5 * N / 86400.0;
+        const double erro = fabs((double)calorimeterEnergyKcal() - esperado) / esperado;
+        navCheck("R4-03: 50 mil tiques acumulam a energia com erro abaixo de 0,005 %",
+                 erro < 5e-5);
+        navLog << QString("      R4-03: %1 kcal, esperado %2, erro %3 %")
+                      .arg(calorimeterEnergyKcal(), 0, 'f', 4)
+                      .arg(esperado, 0, 'f', 4)
+                      .arg(erro * 100.0, 0, 'g', 3);
+        examFlowAbort();
+    }
+
+    /* --- AS TECLAS DO TOUR NAO MEXEM EM EXAME GRAVANDO (24/09/2026, R8-02) ---
+     *
+     * So no simulador. Varios loaders do tour comecam por examFlowAbort(): F6,
+     * F14 e PageUp/PageDown apagavam a gravacao, F4 e F5 a deixavam com o
+     * arquivo aberto fora de RECORDING, F2 e F3 injetavam dez minutos de
+     * amostras. Pelo mesmo tourKey() que a janela chama. */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        navCheck("R8-02: gravacao para o teste das teclas", examFlowStartRecording());
+        const uint32_t id = examStoreRecordingId();
+        const uint32_t n  = examStoreCount();
+        const int teclas[] = { Qt::Key_F6, Qt::Key_F14, Qt::Key_PageUp, Qt::Key_PageDown,
+                               Qt::Key_F4, Qt::Key_F5, Qt::Key_F1, Qt::Key_F2, Qt::Key_F3 };
+        bool consumidas = true;
+        for(int k : teclas) consumidas = LvglSimulator::tourKey(k) && consumidas;
+        navCheck("R8-02: gravando, as teclas do tour sao consumidas", consumidas);
+        navCheck("R8-02: e o exame continua gravando, no mesmo arquivo",
+                 examFlowState() == EXAM_RECORDING && examStoreIsRecording() &&
+                 examStoreRecordingId() == id);
+        navCheck("R8-02: nenhum exame apagado e nenhum tempo injetado",
+                 examStoreCount() == n && examFlowElapsedSec() == 0u);
+        navCheck("R8-02: tecla que nao e do tour passa adiante",
+                 !LvglSimulator::tourKey(Qt::Key_A));
+        examFlowAbort();
+        examFlowEnterMonitoring();
+    }
+}
+
 static void runNavTest()
 {
     qDebug().noquote() << "== teste de navegacao ==";
@@ -4216,55 +4378,27 @@ static void runNavTest()
      * que se cobra aqui: um segundo antes e um segundo depois de cada troca de
      * formato, porque erro de faixa mora exatamente ali e um caso no meio de
      * cada faixa passaria verde com os limites trocados.
+     *
+     * Pela funcao de formato, e nao pelo rotulo, desde 24/09/2026: o rotulo
+     * passou a mostrar o tempo do EXAME, e levar um exame a quatro dias e meio
+     * so para ler o cabecalho custaria 800 mil tiques. O rotulo e cobrado logo
+     * abaixo, no caso do R3-05, pelo caminho de verdade.
      */
     {
-        examFlowEnterMonitoring();
-        lv_obj_t * rel = calorimeterHeaderMsg();
-
-        /* DRENA a confirmacao de marcador antes de medir.
-         *
-         * Este rotulo e o mesmo em que a confirmacao do marcador aparece, e ela
-         * tem prioridade enquanto dura (2,5 s = cinco ticks). Um caso anterior
-         * deixou uma pendente, e as tres primeiras leituras aqui liam a
-         * mensagem em vez do relogio — falha de preparo do teste, nao do
-         * produto, mas que so se distingue olhando as tres primeiras falharem e
-         * as tres ultimas passarem. */
-        for(int k = 0; k < 6; k++) calorimeterTaskForTest();
-
-        /* elapsedSec conta MEIOS-segundos: dobrar e o que converte. */
-        hmbl.monitor.elapsedSec = 59u * 2u;
-        calorimeterTaskForTest();
-        navCheck("abaixo de um minuto sai mm:ss",
-                 QString(lv_label_get_text(rel)) == "00:59");
-
-        hmbl.monitor.elapsedSec = 3599u * 2u;
-        calorimeterTaskForTest();
-        navCheck("um segundo antes da hora ainda e mm:ss",
-                 QString(lv_label_get_text(rel)) == "59:59");
-
-        hmbl.monitor.elapsedSec = 3600u * 2u;
-        calorimeterTaskForTest();
-        navCheck("na hora cheia passa a h:mm:ss",
-                 QString(lv_label_get_text(rel)) == "1:00:00");
-
-        hmbl.monitor.elapsedSec = 86399u * 2u;
-        calorimeterTaskForTest();
-        navCheck("um segundo antes do dia ainda e h:mm:ss",
-                 QString(lv_label_get_text(rel)) == "23:59:59");
-
-        hmbl.monitor.elapsedSec = 86400u * 2u;
-        calorimeterTaskForTest();
-        navCheck("no dia cheio passa a contar dias",
-                 QString(lv_label_get_text(rel)) == "1d 0:00");
-
+        char rel[24];
+        calorimeterFormatElapsed(59u, rel, sizeof(rel));
+        navCheck("abaixo de um minuto sai mm:ss", strcmp(rel, "00:59") == 0);
+        calorimeterFormatElapsed(3599u, rel, sizeof(rel));
+        navCheck("um segundo antes da hora ainda e mm:ss", strcmp(rel, "59:59") == 0);
+        calorimeterFormatElapsed(3600u, rel, sizeof(rel));
+        navCheck("na hora cheia passa a h:mm:ss", strcmp(rel, "1:00:00") == 0);
+        calorimeterFormatElapsed(86399u, rel, sizeof(rel));
+        navCheck("um segundo antes do dia ainda e h:mm:ss", strcmp(rel, "23:59:59") == 0);
+        calorimeterFormatElapsed(86400u, rel, sizeof(rel));
+        navCheck("no dia cheio passa a contar dias", strcmp(rel, "1d 0:00") == 0);
         /* Quatro dias e meio: o caso que motivou a mudanca. */
-        hmbl.monitor.elapsedSec = (4u * 86400u + 14u * 3600u + 35u * 60u) * 2u;
-        calorimeterTaskForTest();
-        navCheck("quatro dias e meio saem legiveis",
-                 QString(lv_label_get_text(rel)) == "4d 14:35");
-
-        hmbl.monitor.elapsedSec = 0u;
-        calorimeterTaskForTest();
+        calorimeterFormatElapsed(4u * 86400u + 14u * 3600u + 35u * 60u, rel, sizeof(rel));
+        navCheck("quatro dias e meio saem legiveis", strcmp(rel, "4d 14:35") == 0);
     }
 
     /* --- afastar SEM exame em disco (21/08/2026, segunda leva de fotos) ---
@@ -7041,6 +7175,8 @@ static void runNavTest()
 
     runPatientPersistTests();
 
+    runFase1Tests();
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 
@@ -7493,6 +7629,33 @@ void LvglSimulator::showTourScreen(int idx)
 
     s_tour[idx].load();
     lv_obj_invalidate(lv_screen_active());
+}
+
+/* Posicao atual para o ciclo PageUp/PageDown. Estatica, como tourKey. */
+static int s_tourIdx = 0;
+
+bool LvglSimulator::tourKey(int key)
+{
+    int idx;
+    if(key == Qt::Key_PageDown)
+        idx = (s_tourIdx + 1) % S_TOUR_N;
+    else if(key == Qt::Key_PageUp)
+        idx = (s_tourIdx + S_TOUR_N - 1) % S_TOUR_N;
+    else if(key >= Qt::Key_F1 && key <= Qt::Key_F15 && key - Qt::Key_F1 < S_TOUR_N)
+        idx = key - Qt::Key_F1;
+    else
+        return false;
+
+    /* Ver o cabecalho: com gravacao em curso, nenhuma tela do tour abre. */
+    if(examFlowState() == EXAM_RECORDING) {
+        qDebug() << "tour recusado: exame gravando";
+        return true;
+    }
+
+    s_tourIdx = idx;
+    showTourScreen(idx);
+    qDebug() << "tela" << (idx + 1) << tourName(idx);
+    return true;
 }
 
 /* A cada 2 s. Barato: GetLogicalDrives e uma listagem de uma ou duas pastas. */

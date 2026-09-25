@@ -315,7 +315,9 @@ typedef struct
         examType_t examType;   /**< Pontual ou continuo. Escolhido no cadastro. */
         bool showAverage;      /**< Alternancia Atual/Medio da barra inferior (ERU-R02). */
         bool recording;        /**< Gravacao em curso (ERU-R04). */
-        uint32_t elapsedSec;   /**< Tempo decorrido do teste, para a barra superior. */
+        /* Havia aqui um `uint32_t elapsedSec`, o relogio da barra superior.
+         * Saiu em 24/09/2026: contava tiques da tela em qualquer estado e
+         * nunca era zerado. O cabecalho usa examFlowElapsedSec(). */
 
         /* Havia aqui um `bool silent`. Saiu em 04/09/2026 junto com silent():
          * era mudo de audio SEM PRAZO, lido por driveTone() e invisivel para

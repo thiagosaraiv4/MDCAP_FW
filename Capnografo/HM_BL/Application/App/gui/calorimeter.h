@@ -33,6 +33,14 @@ lv_obj_t * calorimeterRecordButton(void);
 /** Rotulo do cabecalho onde as mensagens passageiras aparecem. */
 lv_obj_t * calorimeterHeaderMsg(void);
 
+/**
+ * Escreve a duracao do exame como o cabecalho da monitoracao mostra: mm:ss
+ * abaixo de uma hora, h:mm:ss abaixo de um dia, "Nd h:mm" dali em diante.
+ * Separada para a bateria cobrar as fronteiras sem precisar de um exame de
+ * dias.
+ */
+void calorimeterFormatElapsed(uint32_t seg, char * buf, size_t n);
+
 /** Botao "Info" do rodape e o painel que ele abre. Expostos para o teste
  *  disparar o evento real e conferir que o painel aparece — o botao ja passou
  *  por aqui uma vez desenhado e sem callback nenhum. */

@@ -47,7 +47,6 @@ private:
     Ui::MainWindow *ui;
     LvglSimulator *lvgl;
     int act_key;
-    int m_tourIdx = 0;   /**< Posicao atual para o ciclo PageUp/PageDown. */
 
     QTimer        m_saidaPoll;           /**< so gira com o gesto armado */
     QElapsedTimer m_saidaDesde;

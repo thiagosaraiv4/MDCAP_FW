@@ -265,14 +265,10 @@ static float readVar(sensor_t v)
  */
 static bool measuringPatient(void)
 {
-    switch(examFlowState()) {
-    case EXAM_READY:
-    case EXAM_RECORDING:
-    case EXAM_FINISHED:
-        return true;
-    default:
-        return false;
-    }
+    /* Pelo contexto unico do examFlow (R-2). FINISHED saiu em 25/09/2026, pela
+     * decisao D-1: exame finalizado, mascara retirada, e o ar ambiente dispararia
+     * VO2, VCO2 e REE baixos sem motivo clinico. */
+    return examFlowContext() == EXAM_CTX_LIVE;
 }
 
 alarmPriority_t alarmsHighestTech(void)
@@ -346,6 +342,10 @@ static void evaluate(void)
 
     for(uint32_t i = 0; i < physN; i++) {
         const physRule_t * r = &physRule[i];
+        /* FR so com ventilador (decisao D-2 de 25/09/2026). O modo Espontaneo
+         * nao mede nem mostra FR: julgar um limite sobre ela dava alarme de FR
+         * baixa continuo, de um numero que nao esta na tela. */
+        if(r->var == FR && hmbl.monitor.testMode != MODE_VENTILATOR) continue;
         float v = readVar(r->var);
 
         if(hmbl.settings.Alarms[r->var].minEnable &&

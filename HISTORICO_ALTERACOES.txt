@@ -222,3 +222,6 @@ Marcos, para orientar a busca:
 - 25/09  (noite) achados da auditoria aplicados: SOUP completa (LGPL como
          risco legal), build oficial = CubeIDE, cadeia perigo -> requisito ->
          teste, 34 casos novos (bateria 966/0, oito sabotagens)
+- 25/09  (noite) Fase 1, R-2 e R-3 com as decisoes D-1 a D-3: contexto
+         unico de exame, sem alarme fisiologico em FINISHED, FR fora do
+         Espontaneo, historia zerada ao gravar. Bateria 988/0

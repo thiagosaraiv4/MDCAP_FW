@@ -59,6 +59,18 @@ examState_t examFlowState(void)
     return state;
 }
 
+examContext_t examFlowContext(void)
+{
+    switch(state) {
+    case EXAM_SETUP:
+    case EXAM_CALIBRATING: return EXAM_CTX_PREP;
+    case EXAM_READY:
+    case EXAM_RECORDING:   return EXAM_CTX_LIVE;
+    case EXAM_FINISHED:    return EXAM_CTX_DONE;
+    default:               return EXAM_CTX_NONE;
+    }
+}
+
 uint32_t examFlowLastExamId(void)
 {
     return lastExamId;
@@ -215,6 +227,16 @@ bool examFlowStartRecording(void)
     markerPending = false;
     lastMarkerT_s = 0;
     pendingNote[0] = 0;
+
+    /* A HISTORIA DA MONITORACAO COMECA AQUI (R-3, decisao D-3 de 25/09/2026).
+     *
+     * Janela de 5 min, curvas e marcas atravessavam de um exame para o outro: a
+     * flag "estavel" das primeiras amostras do exame novo saia da janela do
+     * anterior e ia para o CSV, e uma barra de marcador fantasma aparecia no
+     * grafico. O tempo em "Pronto" tambem nao conta: e acomodacao do paciente e
+     * vedacao da mascara, e nao pode entrar no estado estacionario do laudo.
+     * DEPOIS de zerar os marcadores: calorimeterResetTrends le a contagem. */
+    calorimeterRestartHistory();
     return true;
 }
 

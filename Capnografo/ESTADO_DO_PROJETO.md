@@ -73,11 +73,47 @@ também no `Documentacao-SW-FW/10-PROBLEMAS-E-BACKLOG.md` §3):
 | DT-3 | **Conformidade da LGPL** (`String`, `BQ24295`) ligada estaticamente: isolar ou trocar por alternativa permissiva; citar as três bibliotecas na tela de Licenças; obter a licença da `BQ27441` | DOC-SW-06 §1.1 |
 | DT-4 | **Lacunas de processo da IEC 62304:** aprovação e controle de versão dos documentos, registro de quem executou cada teste, plano de integração, unidades de software identificadas, classe de segurança atribuída | auditoria de 25/09 §3; DOC-SW-01 §11 |
 
-**Próximo passo: o resto da Fase 1 (R-2, R-3, R-4, R-8).** A base de testes tem
-966 casos. **Antes de codificar, faltam as cinco decisões D-1 a D-5** (DOC-SW-03
-§8 e a seção "SEGUNDA REVISÃO — FASE 1"): alarmes em FINISHED, FR no Espontâneo,
-onde zerar a janela de 5 min, o tempo do exame (buraco e duração máxima) e o
-gesto e a retenção do abortar.
+**Próximo passo: o resto da Fase 1 (R-2, R-3, R-4, R-8), em implementação.**
+**Decisões D-1 a D-5 homologadas pelo Thiago em 25/09/2026 — não reabrir:**
+- **D-1:** alarmes fisiológicos **inibidos em FINISHED** (opção b). Exame
+  finalizado, máscara retirada: limites de VO2/VCO2 ali só dariam falso alarme.
+- **D-2:** **FR não é julgada no modo Espontâneo**, que não mede FR.
+- **D-3:** a janela de 5 min do estado estacionário **zera ao começar a gravar**;
+  o tempo em "Pronto" não conta (acomodação e vedação). Zera junto as curvas
+  (R3-03), a janela de CV (R3-01) e o marcador fantasma (R3-02).
+- **D-4:** amostra em atraso = **uma amostra só**, com o tempo real decorrido,
+  sem amostra repetida nem zerada; **teto clínico de 24 h** por sessão (o
+  `uint32_t` sobra); base de tempo por **`examTimerTick(deltaMs)`** chamada do
+  laço principal (`HAL_GetTick` no firmware, base monotônica no simulador), com a
+  bateria injetando o delta.
+- **D-5:** abortar pede **diálogo de confirmação** de dois toques ("Deseja
+  realmente cancelar este exame? [Manter Exame] [Descartar Exame]"), no padrão da
+  lista de exames; o destino continua **apagar** (sem mudar o formato do arquivo).
+  Guardar como "interrompido" fica como débito para quando houver banco de dados.
+
+Ordem: R-2 e R-3 primeiro, depois R-4 e R-8. Rotina: casos na bateria, uma
+sabotagem por build para cada caso novo, firmware compilado (código, `.bss`,
+warnings).
+
+**25/09, noite: R-2 e R-3 implementados.**
+- **R-2:** `examFlowContext()` (`EXAM_CTX_NONE`, `PREP`, `LIVE`, `DONE`) é a única
+  definição de "exame ativo". Usada por `alarms.c` (fisiológicos só em LIVE, D-1),
+  `calorimeter.c` (plausibilidade e histórico), `calHome.c` e o simulador, que só
+  entrega paciente com o exame ao vivo. **D-2:** FR pulada no Espontâneo.
+- **R-3 (D-3):** `examFlowStartRecording()` chama `calorimeterRestartHistory()`
+  depois de zerar os marcadores; `calorimeterResetTrends` ganhou guarda para
+  grafico ainda não criado.
+- **Casos:** `runFase1R2R3Tests()`, 22 casos. Dois casos antigos dependiam da
+  história que vazava ("usb seletor: e a janela…" e "no detalhe o ponto e o
+  instante") e tiveram a **preparação** corrigida, com comentário.
+- **Bateria 988 ok / 0 falhas**, os anteriores conferidos pelo nome.
+- **Cinco sabotagens:** quatro pegas de primeira. **A do marcador fantasma passou
+  verde**: o caso não criava a precondição (o passo da tendência lê a contagem
+  antes de a amostra incrementar). Corrigido com 41 tiques e a precondição
+  cobrada; refeita, a sabotagem é pega.
+- **Firmware** (Makefile): 500.356 B de código, `.bss` 2.475.024 B, nenhum
+  warning novo.
+- **Falta:** R-4 (`examTimerTick`, D-4) e R-8 (diálogo de confirmação, D-5).
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que

@@ -25,7 +25,8 @@ guardam estado próprio (`examFlow.h:5-13`).
 | `examFlowSetupDone` | SETUP → CALIBRATING | tela de cadastro |
 | `examFlowCalibrationPassed` | CALIBRATING → READY, zera o tempo | tela de calibração |
 | `examFlowEnterMonitoring` | qualquer estado ≠ RECORDING → READY | "Retomar", semeadura de demonstração |
-| `examFlowStartRecording` | READY ou FINISHED → RECORDING; abre o arquivo, zera o resumo diário e os marcadores | botão "Iniciar gravação" |
+| `examFlowStartRecording` | READY ou FINISHED → RECORDING; abre o arquivo, zera o resumo diário e os marcadores, e zera a história da monitoração (R-3, D-3) | botão "Iniciar gravação" |
+| `examFlowContext` | não muda estado: diz se há exame, preparação, exame ao vivo ou encerrado (R-2). É a única definição de "exame ativo" | alarmes, monitoração, tela inicial, simulador |
 | `examFlowFinish` | RECORDING → FINISHED; fecha e salva; manda `CF` ao MAG | botão "Finalizar" |
 | `examFlowAbort` | → IDLE; se gravava, **apaga** o arquivo e esquece o resumo; manda `CF` ao MAG | botão da barra (gravando), voltar do cadastro |
 | `examFlowTick(dt)` | avança o tempo e grava uma amostra por intervalo | `calorimeterTask`, 500 ms fixos |
@@ -88,9 +89,10 @@ de status, que a navegação nunca esconde.
 | FiO2 baixa ou alta | alta |
 | VO2, VCO2, REE, RQ e FR, baixos ou altos | média |
 
-**Quando vale:** as regras fisiológicas só são julgadas com "paciente medido",
-isto é, READY, RECORDING ou FINISHED (`alarms.c:266-276`). SETUP e CALIBRATING
-ficam de fora de propósito (`alarms.c:248-254`).
+**Quando vale:** as regras fisiológicas só são julgadas com o exame ao vivo,
+READY ou RECORDING, pelo `examFlowContext()`. SETUP e CALIBRATING ficam de fora
+de propósito (`alarms.c:248-254`), e FINISHED desde 25/09 (D-1). **A FR só é
+julgada no modo Ventilador** (D-2).
 
 **Limites:** de fábrica, os de calorimetria nascem desligados. O **máximo de FR
 nasce ligado em 35 irpm**, por causa da ordem do enum (`appDefaults.c:22`). Os

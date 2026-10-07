@@ -116,12 +116,12 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04) | 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
 | RS-FLX-12 | O tempo do exame é tempo real, e não depende de qual tela está aberta | runFase1Tests (R4-02) | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ =… | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
 | RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta… | "sem exame, o sensor le o AR" | ✅ números provisórios |
-| RS-MED-04 | Estado estacionário: janela de 5 min cheia e CV de VO2 e de VCO2 ≤ 10 %; a flag vai em… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
+| RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem… | "periodos invalidos" | ✅ o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
@@ -135,11 +135,13 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-05 | Os valores dos limites de fábrica | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | "a faixa de alarme traduz?", "os dois botoes que a monitoracao poe na BARRA DE STATUS". **A visibilidade da faixa é conferida numa tela só** | 🟡 implementado; não verificado em todas as telas |
-| RS-ALM-08 | Alarmes fisiológicos só com paciente medido (READY, RECORDING, FINISHED) | "a guarda de estado, nos dois sentidos" | 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) |
+| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do… | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo) | ✅ desde 25/09 |
 | RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | "camada de sensores (FW06)" | ✅ |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | **sem caso na bateria**: no modo de bateria a persistência não é instalada | 🟡 implementado, sem verificação automática |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
+| RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
+| RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
@@ -177,7 +179,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-14 dos 68 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 11 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+14 dos 70 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 9 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -206,10 +208,10 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-01 | O build padrão (`DEMO=1`) mostra valores inventados pelo gerador… | RS-PLT-07 | RS-PLT-07: ⛔ pede autorização para mexer em `demo_backends.*` | 🔴 |
 | P-02 | Travamento em laço infinito com a última imagem congelada, números… | RS-PLT-03 | RS-PLT-03: ⛔ R-1, Fase 3 | 🔴 |
 | P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware** | 🔴 |
-| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) | ⚪ |
-| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08 | RS-ALM-08: 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) | ⚪ |
-| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) | ⚪ |
-| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) | 🟢 simulador, 24/09 |
+| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09 | ⚪ |
+| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
+| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) | 🟢 simulador, 25/09 |
+| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) | 🟢 simulador, 24/09 |
 | P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) | ⚪ |
 | P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
@@ -219,7 +221,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: ⛔ formato não informado; R-7, Fase 3; RS-MAG-06: ⛔ as recusas são descartadas hoje | 🔴 |
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
-| P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-FLX-09 | RS-FLX-09: ✅ | ⚪ |
+| P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
 | P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: 🟡 no firmware de demonstração os backends são em RAM; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
 | P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09 | RS-IHM-09: ✅ | 🟡 |
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 | 🔴 |

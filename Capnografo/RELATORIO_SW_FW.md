@@ -637,6 +637,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 24/09 | **Segunda revisão independente, só da Fase 1** (R-2, R-3, R-4, R-8), medida no simulador com uma sonda que percorre o fluxo real: confirma a primeira nos pontos centrais, refuta um achado (a falta de alarme fisiológico na preparação e na calibração é decisão escrita no código) e acha três defeitos novos, um de gravidade alta | FW | a sonda e os registros das rodadas estão guardados; cinco decisões ficaram com o responsável técnico |
 | 24/09 | **Fase 1 do firmware, os cinco itens sem decisão** (segunda revisão independente): o painel Info deixa de mostrar o resumo de outro exame; o cronômetro passa a ser o tempo do exame; entrar na tela deixa de andar o exame; energia acumulada em double; no simulador, as teclas do tour não mexem em exame gravando | SW01, FW | bateria 932/0, com os 913 anteriores conferidos pelo nome; uma sabotagem por build derruba só os casos do próprio item; firmware compila com 500.172 B e nenhum warning novo |
 | 25/09 | **Documentação do ciclo de vida (IEC 62304) e a auditoria dela.** A auditoria independente achou requisitos dados como verificados sem caso que os verificasse, bibliotecas LGPL fora da lista de SOUP e afirmações velhas neste relatório; tudo corrigido no mesmo dia, e 34 casos novos cobrem o estado estacionário, os melhores 5 min, as prioridades de alarme, a trava dos limites, os campos por modo e as transições do exame | SW04, FW03, FW07 | bateria 966/0 com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito |
+| 25/09 | **Fase 1: R-2 e R-3**, com as decisões D-1 a D-3 do responsável técnico. Um contexto único de exame; sem alarme fisiológico depois de finalizar; FR não julgada no modo Espontâneo; a história da monitoração (janela de 5 min, curvas, marcas) zera ao começar a gravar. Dois casos antigos dependiam da história que vazava e tiveram a preparação corrigida | FW03, FW07 | bateria 988/0 com os anteriores conferidos pelo nome; cinco sabotagens, uma por build; firmware 500.356 B de código |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -679,7 +680,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**966 verificações** (932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**988 verificações** (966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -958,7 +959,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 966
+**6.0 A verificação automática não alcança a camada de firmware.** As 988
 verificações e as 38 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
@@ -1494,7 +1495,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 966 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 988 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
 powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
@@ -1591,7 +1592,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência da calibração e desenho das telas — **966
+de calendário, persistência da calibração e desenho das telas — **988
 verificações automáticas e 38 capturas**, todas passando. Eram 286 e 23 na 1ª
 emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
 emissões, nas seções 3.3 a 3.5.
@@ -1624,7 +1625,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **966 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **988 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e

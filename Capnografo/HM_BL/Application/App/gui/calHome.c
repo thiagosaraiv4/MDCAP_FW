@@ -172,8 +172,8 @@ static void resumeEvent(lv_event_t * e)
     LV_UNUSED(e);
     /* So faz sentido com exame vivo; o estado visual ja diz quando nao ha, mas
      * a guarda evita abrir a monitoracao a partir de IDLE. */
-    examState_t st = examFlowState();
-    if(st == EXAM_RECORDING || st == EXAM_READY || st == EXAM_FINISHED)
+    const examContext_t ctx = examFlowContext();
+    if(ctx == EXAM_CTX_LIVE || ctx == EXAM_CTX_DONE)
         examFlowEnterMonitoring();
 }
 
@@ -489,7 +489,7 @@ static void refreshCal(void)
 static void refreshState(void)
 {
     examState_t st = examFlowState();
-    bool live = (st == EXAM_RECORDING || st == EXAM_READY || st == EXAM_FINISHED);
+    bool live = (examFlowContext() == EXAM_CTX_LIVE || examFlowContext() == EXAM_CTX_DONE);
 
     if(st == EXAM_RECORDING) {
         lv_label_set_text(ic_state, ICON_HEARTBEAT);

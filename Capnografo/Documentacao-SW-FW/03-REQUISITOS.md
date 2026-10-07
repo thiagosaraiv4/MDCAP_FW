@@ -78,7 +78,7 @@ acrescentadas além do contratado.
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | SW02 | `gui/testFlow.c`, `examStore.c` | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | ERU-M01, M02, P07 | `gui/calorimeter.c` | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | FW07; derivado pelo RT (24/09) | `gui/calorimeter.c` | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | FW07; derivado pelo RT (24/09) | `examFlow.c` | runDailyTests (R3-04) | 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | FW07; derivado pelo RT (24/09) | `examFlow.c` | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
 | RS-FLX-12 | O tempo do exame é tempo real, e não depende de qual tela está aberta | FW07; derivado pelo RT | `examFlow.c`, `gui/calorimeter.c` | runFase1Tests (R4-02) | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
 
 ## 2. Medida e cálculo
@@ -88,7 +88,7 @@ acrescentadas além do contratado.
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ = VCO2/VO2, calculados num lugar só | FW06 | `sensors.c` | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
 | RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | FW06; derivado pelo RT | `sensors.c` | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta "sinal implausível". Faixas provisórias: VO2 30–1.200 mL/min, RQ 0,60–1,30, FiO2 15–100 % | RT | `gui/calorimeter.c` | "sem exame, o sensor le o AR" | ✅ números provisórios |
-| RS-MED-04 | Estado estacionário: janela de 5 min cheia e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
+| RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos" | ✅ o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c` | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
@@ -107,11 +107,13 @@ acrescentadas além do contratado.
 | RS-ALM-05 | Os **valores** dos limites de fábrica | planilha de ERU | `appDefaults.c`, `alarms.c` | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | RT, a partir da IEC 60601-1-8 (a norma regula os estados de áudio desligado; o projeto optou por não oferecê-los) | `gui/calSettings.c` | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | IEC 60601-1-8 | barra de status | "a faixa de alarme traduz?", "os dois botoes que a monitoracao poe na BARRA DE STATUS". **A visibilidade da faixa é conferida numa tela só** | 🟡 implementado; não verificado em todas as telas |
-| RS-ALM-08 | Alarmes fisiológicos só com paciente medido (READY, RECORDING, FINISHED) | FW03; derivado pelo RT | `alarms.c` | "a guarda de estado, nos dois sentidos" | 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) |
+| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do `examFlow`; em FINISHED ficam inibidos (D-1) | FW03; derivado pelo RT | `alarms.c` | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo) | ✅ desde 25/09 |
 | RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | FW06 | `sensors.c` | "camada de sensores (FW06)" | ✅ |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | FW04 | `examFlow.c` | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | FW03; derivado pelo RT | `alarmStore.c`, `gui/splash.c` | **sem caso na bateria**: no modo de bateria a persistência não é instalada | 🟡 implementado, sem verificação automática |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | SW03 | `alarms.c` | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
+| RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede FR, não (D-2) | FW03; decisão D-2 do RT (25/09) | `alarms.c` | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
+| RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo, encerrado) decide o que depende de "exame ativo": alarmes, plausibilidade, histórico, tela inicial e o paciente do simulador | FW07; derivado (R-2) | `examFlow.c/.h` | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 
 ## 4. Armazenamento e exportação
 
@@ -173,11 +175,11 @@ acrescentadas além do contratado.
 
 | # | Decisão | Afeta | Com quem |
 |---|---|---|---|
-| D-1 | Em FINISHED, vale o alarme de sinal implausível, ou saem os fisiológicos? (R2-01) | RS-ALM-08 | RT e análise de risco |
-| D-2 | A FR vale no modo Espontâneo? (R2-02) | RS-FLX-09, RS-ALM | RT, MAG |
-| D-3 | O tempo em READY conta para o "estável"? Onde zerar a janela? (R3-01) | RS-FLX-11, RS-MED-04 | equipe clínica |
-| D-4 | O que gravar quando o sistema fica mais que um intervalo sem registrar; duração máxima de um exame (R-4) | RS-FLX-12, formato | RT |
-| D-5 | Gesto de abortar e retenção do exame abortado (R8-01) | RS-FLX-06, formato | RT e usabilidade |
+| D-1 | Em FINISHED, vale o alarme de sinal implausível, ou saem os fisiológicos? (R2-01) **Decidido em 25/09: inibir os fisiológicos em FINISHED.** | RS-ALM-08 | RT e análise de risco |
+| D-2 | A FR vale no modo Espontâneo? (R2-02) **Decidido em 25/09: não julgar a FR no Espontâneo.** | RS-FLX-09, RS-ALM | RT, MAG |
+| D-3 | O tempo em READY conta para o "estável"? Onde zerar a janela? (R3-01) **Decidido em 25/09: zerar ao começar a gravar; o tempo em Pronto não conta.** | RS-FLX-11, RS-MED-04 | equipe clínica |
+| D-4 | O que gravar quando o sistema fica mais que um intervalo sem registrar; duração máxima de um exame (R-4) **Decidido em 25/09: uma amostra só com o tempo real; teto de 24 h; `examTimerTick(deltaMs)`.** | RS-FLX-12, formato | RT |
+| D-5 | Gesto de abortar e retenção do exame abortado (R8-01) **Decidido em 25/09: confirmação de dois toques; o destino continua apagar.** | RS-FLX-06, formato | RT e usabilidade |
 | D-6 | Limiares clínicos de alarme | RS-ALM-05 | equipe clínica (planilha de ERU) |
 | D-7 | Condição do gás (STPD ou ATPS) e formato dos quadros do MAG4 | RS-MED-10, RS-MAG-05 | fornecedor do MAG |
 | D-8 | Validade da calibração | RS-ALM-12 | fornecedor do MAG |
@@ -195,14 +197,15 @@ verificação, está no DOC-SW-08 §7.
 |---|---|---|
 | RS-ALM-01 | P-03 | 🟡 o padrão está verificado no simulador; **não há som no firmware** |
 | RS-ALM-05 | P-16 | ⛔ planilha nunca chegou; os sugeridos são provisórios |
-| RS-ALM-08 | P-04, P-05 | 🟡 em FINISHED falta o técnico de contexto (R2-01, **decisão pendente**) |
+| RS-ALM-08 | P-04, P-05 | ✅ desde 25/09 |
+| RS-ALM-13 | P-17 | ✅ |
 | RS-ARM-05 | P-18 | 🟡 no firmware de demonstração os backends são em RAM |
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | 🟡 **decisão pendente** (R8-01): gesto e retenção |
-| RS-FLX-09 | P-17 | ✅ |
-| RS-FLX-11 | P-06, P-07 | 🟡 a janela de 5 min e as curvas ainda atravessam (R3-01, **decisão pendente**) |
+| RS-FLX-11 | P-06, P-07 | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
 | RS-FLX-12 | P-08, P-09 | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
+| RS-FLX-13 | P-05 | ✅ |
 | RS-IHM-09 | P-19 | ✅ |
 | RS-MAG-05 | P-14 | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | P-14 | ⛔ as recusas são descartadas hoje |

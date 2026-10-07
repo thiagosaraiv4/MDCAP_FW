@@ -271,10 +271,12 @@ diagrama só existem no build de demonstração, pela semeadura.
 | CALIBRATING | calibração | idem; o MAG recebe `C1` |
 | READY | pronto, sem gravar | alarmes fisiológicos e "sinal implausível" valem |
 | RECORDING | gravando uma amostra a cada intervalo (10, 30 ou 60 s) | idem; energia acumula |
-| FINISHED | exame salvo | alarmes fisiológicos valem; "sinal implausível" **não** (achado R2-01, decisão pendente) |
+| FINISHED | exame salvo | **sem alarme fisiológico** (decisão D-1) e sem plausibilidade |
 
-O que conta como "exame ativo" é decidido em 12 lugares, com critérios
-diferentes. A tabela completa está na revisão de 24/09
+Desde 25/09/2026 (R-2), o que conta como "exame ativo" sai de uma função só,
+`examFlowContext()`: sem exame (IDLE), preparação (SETUP, CALIBRATING), ao vivo
+(READY, RECORDING) e encerrado (FINISHED). Até ali, era decidido em 12 lugares,
+com critérios diferentes. A tabela completa está na revisão de 24/09
 (`HM_BL/Docs/REVISAO-FASE1-2026-09-24.md`, §R-2), e a unificação é o R-2.
 
 ---

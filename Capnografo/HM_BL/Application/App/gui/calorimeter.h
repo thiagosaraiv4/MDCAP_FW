@@ -167,15 +167,14 @@ uint32_t calorimeterTrendStart(calTrendId_t id);
 void  calorimeterResetEnergy(void);
 
 /**
- * Esquece a historia inteira da monitoracao: curvas, janela de variabilidade e
- * energia acumulada.
+ * Esquece a historia inteira da monitoracao: curvas, janela de variabilidade,
+ * marcas e energia acumulada.
  *
- * Existe para o SIMULADOR, que pode trocar o exame que reproduz no meio da
- * sessao. Sem isto os primeiros dez minutos mostrariam dois pacientes emendados
- * na mesma curva, e o "estavel" julgaria uma janela metade de cada um.
+ * Chamada por examFlowStartRecording() desde 25/09/2026 (R-3, decisao D-3): o
+ * exame novo comeca sem nada do anterior nem do tempo em "Pronto". O simulador
+ * tambem a chama ao trocar o exame que reproduz.
  *
- * NAO chamar no firmware: no aparelho o paciente nao muda por baixo da tela, e
- * apagar a historia de um exame em curso seria perder medida.
+ * NAO chamar no meio de uma gravacao: apagaria a historia do exame em curso.
  */
 void  calorimeterRestartHistory(void);
 float calorimeterEnergyKcal(void);

@@ -2340,10 +2340,14 @@ static void updateSubstrates(float rq)
  *  acumula desde o inicio do exame e tem passo proprio, que ja se adapta. */
 static void calorimeterResetTrends(void)
 {
+    /* Pode ser chamada ao comecar a gravar antes de a tela existir (a semeadura
+     * de demonstracao grava no arranque): sem grafico, so os vetores. */
+    if(chartGas && chartMetab) {
     lv_chart_set_all_value(chartGas,    srVO2,  LV_CHART_POINT_NONE);
     lv_chart_set_all_value(chartGas,    srVCO2, LV_CHART_POINT_NONE);
     lv_chart_set_all_value(chartMetab, srRQ,   LV_CHART_POINT_NONE);
     lv_chart_set_all_value(chartMetab, srREE,  LV_CHART_POINT_NONE);
+    }
     for(uint32_t i = 0; i < TREND_POINTS; i++) trendFiO2[i] = LV_CHART_POINT_NONE;
     memset(trendMark, 0, sizeof(trendMark));
     memset(trendBad, 0, sizeof(trendBad));
@@ -2390,7 +2394,7 @@ static void calorimeterStep(bool avanca)
      * o ar: os pontos de VO2 zero entravam no grafico do exame seguinte como
      * uma queda ate o chao, e na janela de 5 min do estado estacionario como
      * zeros. Apareceu quando o simulador passou a mandar o ar sem exame. */
-    const bool semExame = (examFlowState() == EXAM_IDLE);
+    const bool semExame = (examFlowContext() == EXAM_CTX_NONE);
 
     if(!semExame && avanca) {
         varHistVO2[varIdx]  = hmbl.sensorData.VO2;
@@ -2412,8 +2416,7 @@ static void calorimeterStep(bool avanca)
      * bateria confere que o ar, ali, continua acendendo o alarme. A leitura
      * NAO-FINITA segue barrada em sensors.c em qualquer estado. */
     {
-        const examState_t st = examFlowState();
-        const bool aoVivo = (st == EXAM_READY || st == EXAM_RECORDING);
+        const bool aoVivo = (examFlowContext() == EXAM_CTX_LIVE);   /* R-2 */
         signalOk = !aoVivo || valuesPlausible();
     }
     if(signalOk != prevOk) calorimeterTranslateWidgets();

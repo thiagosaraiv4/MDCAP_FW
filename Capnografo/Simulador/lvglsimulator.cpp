@@ -3240,6 +3240,164 @@ static void runAuditoriaTests()
     }
 }
 
+/* ---- FASE 1: R-2 E R-3, COM AS DECISOES D-1 A D-3 (25/09/2026) -----------
+ *
+ * R-2: um contexto de exame so (examFlowContext). D-1: sem alarme fisiologico
+ * em FINISHED. D-2: FR nao julgada no modo Espontaneo. R-3/D-3: a historia da
+ * monitoracao (janela de 5 min, curvas, marcas) zera ao comecar a gravar, e o
+ * tempo em "Pronto" nao conta. Cada caso visto falhar com a regra desfeita.
+ * ------------------------------------------------------------------------ */
+static void fase1Encher(int tiques)
+{
+    for(int k = 0; k < tiques; k++) {
+        const float s = (k & 1) ? 1.0f : -1.0f;
+        hmbl.sensorData.VO2  = 250.0f * (1.0f + s * 0.02f);
+        hmbl.sensorData.VCO2 = 200.0f * (1.0f + s * 0.02f);
+        hmbl.sensorData.RQ   = 0.80f;
+        hmbl.sensorData.FiO2 = 21.0f;
+        hmbl.sensorData.VE   = 8.0f;
+        hmbl.sensorData.REE  = 1700.0f;
+        calorimeterTaskForTest();
+    }
+}
+
+static void runFase1R2R3Tests()
+{
+    /* --- R-2: o contexto de cada estado --- */
+    {
+        examFlowAbort();
+        navCheck("R-2: IDLE e sem exame", examFlowContext() == EXAM_CTX_NONE);
+        examFlowStartSetup();
+        navCheck("R-2: SETUP e preparacao", examFlowContext() == EXAM_CTX_PREP);
+        examFlowSetupDone();
+        navCheck("R-2: CALIBRATING e preparacao", examFlowContext() == EXAM_CTX_PREP);
+        examFlowCalibrationPassed();
+        navCheck("R-2: READY e ao vivo", examFlowContext() == EXAM_CTX_LIVE);
+        examFlowStartRecording();
+        navCheck("R-2: RECORDING e ao vivo", examFlowContext() == EXAM_CTX_LIVE);
+        examFlowTick(10000);
+        examFlowFinish();
+        navCheck("R-2: FINISHED e encerrado", examFlowContext() == EXAM_CTX_DONE);
+        examFlowAbort();
+    }
+
+    /* --- D-1: sem alarme fisiologico depois de finalizar --- */
+    {
+        const bool   enAntes  = hmbl.settings.Alarms[VO2].minEnable;
+        const int16_t minAntes = hmbl.settings.Alarms[VO2].min;
+        hmbl.settings.Alarms[VO2].minEnable = true;
+        hmbl.settings.Alarms[VO2].min = 100;
+        hmbl.sensorData.VO2 = 0.0f;               /* mascara fora: o ar */
+
+        examFlowAbort();
+        alarmsInit();
+        examFlowEnterMonitoring();                /* READY */
+        alarmsTick(100);
+        navCheck("D-1: ao vivo, VO2 abaixo do minimo alarma",
+                 alarmsHighest() == ALARM_PRIO_MEDIUM);
+
+        navCheck("D-1: gravacao para finalizar", examFlowStartRecording());
+        examFlowTick(10000);
+        navCheck("D-1: exame finalizado", examFlowFinish() != 0);
+        alarmsInit();
+        alarmsTick(100);
+        navCheck("D-1: finalizado, o mesmo VO2 nao alarma",
+                 alarmsHighest() == ALARM_PRIO_NONE);
+
+        hmbl.settings.Alarms[VO2].minEnable = enAntes;
+        hmbl.settings.Alarms[VO2].min = minAntes;
+        examFlowAbort();
+        alarmsInit();
+    }
+
+    /* --- D-2: FR nao e julgada no modo Espontaneo --- */
+    {
+        const bool   enAntes  = hmbl.settings.Alarms[FR].minEnable;
+        const int16_t minAntes = hmbl.settings.Alarms[FR].min;
+        const testMode_t modoAntes = hmbl.monitor.testMode;
+        hmbl.settings.Alarms[FR].minEnable = true;
+        hmbl.settings.Alarms[FR].min = 8;
+        hmbl.sensorData.FR = 0;
+        hmbl.sensorData.VO2 = 250.0f; hmbl.sensorData.VCO2 = 200.0f;
+        hmbl.sensorData.REE = 1700.0f; hmbl.sensorData.RQ = 0.80f; hmbl.sensorData.FiO2 = 21.0f;
+
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        calorimeterSetMode(MODE_SPONTANEOUS);
+        alarmsInit();
+        alarmsTick(100);
+        navCheck("D-2: no Espontaneo, FR zero com minimo ligado nao alarma",
+                 alarmsHighest() == ALARM_PRIO_NONE);
+        calorimeterSetMode(MODE_VENTILATOR);
+        alarmsInit();
+        alarmsTick(100);
+        navCheck("D-2: com ventilador, a mesma FR alarma",
+                 alarmsHighest() == ALARM_PRIO_MEDIUM);
+
+        calorimeterSetMode(modoAntes);
+        hmbl.settings.Alarms[FR].minEnable = enAntes;
+        hmbl.settings.Alarms[FR].min = minAntes;
+        examFlowAbort();
+        alarmsInit();
+    }
+
+    /* --- R-3 / D-3: a historia comeca ao gravar --- */
+    {
+        const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+        hmbl.settings.general.sampleIntervalS = 10;
+        examFlowAbort();
+        alarmsInit();
+        examFlowEnterMonitoring();                /* READY: acomodacao */
+        fase1Encher(620);                         /* 5 min e pouco de dado estavel */
+        navCheck("R-3: em Pronto a janela enche e fica estavel",
+                 calorimeterVarCount() == 600 && calorimeterIsSteady());
+        /* A serie e um anel (ver calorimeterTrendStart): basta haver ponto. */
+        bool curvaComPonto = false;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++)
+            if(calorimeterTrendData(CAL_TREND_VO2)[i] != LV_CHART_POINT_NONE) curvaComPonto = true;
+        navCheck("R-3: e a curva tem pontos", curvaComPonto);
+
+        navCheck("R-3: gravacao comeca", examFlowStartRecording());
+        navCheck("R-3: ao gravar, a janela de 5 min zera", calorimeterVarCount() == 0);
+        bool curvaVazia = true;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++)
+            if(calorimeterTrendData(CAL_TREND_VO2)[i] != LV_CHART_POINT_NONE) curvaVazia = false;
+        navCheck("R-3: e a curva do Pronto some", curvaVazia);
+
+        const uint32_t id = examStoreRecordingId();
+        fase1Encher(1);                           /* grava a primeira amostra */
+        examSample_t s;
+        navCheck("R-3: a primeira amostra NAO sai estavel",
+                 examStoreReadSample(id, 0, &s) && !(s.flags & EXAM_FLAG_STEADY));
+        fase1Encher(600);                         /* 5 min de gravacao */
+        navCheck("R-3: com 5 min de gravacao estavel, volta a ser estavel",
+                 calorimeterIsSteady());
+
+        /* O marcador fantasma: exame com marcador, finalizado, e outro gravado.
+         *
+         * 41 tiques, e nao 21: a amostra que leva o marcador e o passo da
+         * tendencia caem no mesmo tique, e o passo le a contagem ANTES de a
+         * amostra a incrementar. So o passo seguinte ve o marcador. Com 21, o
+         * fantasma nao tinha como nascer, e a sabotagem que o cria passou verde
+         * (25/09/2026). A precondicao agora e cobrada. */
+        examFlowMarker();
+        fase1Encher(41);
+        bool barraNoPrimeiro = false;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++)
+            if(calorimeterTrendMarks()[i]) barraNoPrimeiro = true;
+        navCheck("R-3: o marcador do primeiro exame aparece na tendencia", barraNoPrimeiro);
+        examFlowFinish();
+        examFlowEnterMonitoring();
+        navCheck("R-3: segunda gravacao comeca", examFlowStartRecording());
+        fase1Encher(21);                          /* passa um passo da tendencia */
+        navCheck("R-3: o exame novo nao herda barra de marcador",
+                 calorimeterTrendMarks()[calorimeterTrendPoints() - 1u] == 0);
+
+        hmbl.settings.general.sampleIntervalS = intervaloAntes;
+        examFlowAbort();
+    }
+}
+
 static void runNavTest()
 {
     qDebug().noquote() << "== teste de navegacao ==";
@@ -3836,6 +3994,10 @@ static void runNavTest()
          * bateria inteira em vez de reprovar um caso. */
         lBom = exameUsbSeletorAberto() ? exameUsbSeletorLinha(2) : nullptr;
         if(!lBom) { simLoopUsarEmbutido(); exameUsbSeletorAbrir(tmpSel.path()); lBom = exameUsbSeletorLinha(2); }
+        /* Em monitoracao, e nao sem exame: desde 25/09/2026 (R-3) a historia
+         * zera ao comecar a gravar, e sem exame a janela nao acumula. Antes este
+         * caso contava com a historia que vazava dos exames anteriores. */
+        examFlowEnterMonitoring();
         for(int i = 0; i < 10; i++) { sensorsTick(500); calorimeterTaskForTest(); }
         const bool tinhaHistoria = calorimeterVarCount() > 0;
         if(lBom) lv_obj_send_event(lBom, LV_EVENT_CLICKED, NULL);
@@ -5116,8 +5278,13 @@ static void runNavTest()
         float veSalvo = hmbl.sensorData.VE;
 
         /* 200 amostras a 10 s = 33 min: mais que a janela de 10 min e menos
-         * que a de 1 h, para os dois niveis terem o que mostrar. */
-        for(int i = 0; i < 200; i++) examFlowTick(10000);
+         * que a de 1 h, para os dois niveis terem o que mostrar.
+         *
+         * Pela tarefa da tela, e nao por examFlowTick direto (25/09/2026): o
+         * detalhe de um exame em gravacao espelha o buffer ao vivo, e esse buffer
+         * so enche pelo tique da monitoracao. Com examFlowTick direto ele so tinha
+         * pontos porque a historia dos exames anteriores vazava (R-3). */
+        for(int i = 0; i < 4000; i++) calorimeterTaskForTest();
 
         calChartsSetSource(id);
         loadCalChartsScreen(CAL_CHART_GASES);
@@ -7394,6 +7561,8 @@ static void runNavTest()
     runFase1Tests();
 
     runAuditoriaTests();
+
+    runFase1R2R3Tests();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));

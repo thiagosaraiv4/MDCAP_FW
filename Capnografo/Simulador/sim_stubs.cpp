@@ -166,7 +166,10 @@ void simLoopPacienteSempre(bool on) { simPacienteSempre = on; }
 static bool simPacienteLigado(void)
 {
     if(simPacienteSempre) return true;
-    return examFlowState() != EXAM_IDLE;
+    /* Pelo contexto unico (R-2): no cadastro e na calibracao o analisador le ar
+     * ou gas de referencia, e depois de finalizar a mascara sai. So com o exame
+     * ao vivo o simulador entrega o paciente. */
+    return examFlowContext() == EXAM_CTX_LIVE;
 }
 
 static const float SIM_CO2_AR_PCT      = 0.03f;   /* revisao de 22/09/2026 */

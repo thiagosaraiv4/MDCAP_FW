@@ -31,15 +31,15 @@ Ordem decidida pelo RT.
 
 | ID | Problema | Situação |
 |---|---|---|
-| R-2 | "Exame ativo" decidido em 12 lugares | aberto; depende de D-1 e D-2 |
-| R-3 | Histórico da monitoração não zera entre exames | aberto; depende de D-3 |
+| R-2 | "Exame ativo" decidido em 12 lugares | **corrigido em 25/09**: `examFlowContext()`, com D-1 e D-2 |
+| R-3 | Histórico da monitoração não zera entre exames | **corrigido em 25/09**: a história zera ao começar a gravar (D-3) |
 | R-4 | Relógio do exame preso ao timer da tela | parcial: R4-02 e R4-03 corrigidos em 24/09; R4-01 e R4-04 dependem de D-4 |
 | R-8 | Abortar apaga a gravação com um toque | aberto; depende de D-5 |
-| R2-01 | Em FINISHED, fisiológico sem o técnico de contexto | aberto; D-1 |
-| R2-02 | FR julgada no modo Espontâneo | aberto; D-2 |
-| R3-01 | Flag "estável" com a janela do exame anterior | aberto; D-3 |
-| R3-02 | Marcador fantasma na tendência | aberto; sai com o R3-01 |
-| R3-03 | Curvas do exame anterior no seguinte | aberto; sai com o R3-01 |
+| R2-01 | Em FINISHED, fisiológico sem o técnico de contexto | **corrigido em 25/09** (D-1) |
+| R2-02 | FR julgada no modo Espontâneo | **corrigido em 25/09** (D-2) |
+| R3-01 | Flag "estável" com a janela do exame anterior | **corrigido em 25/09** (D-3) |
+| R3-02 | Marcador fantasma na tendência | **corrigido em 25/09** |
+| R3-03 | Curvas do exame anterior no seguinte | **corrigido em 25/09** |
 | R3-04 | Info com o resumo de outro exame | **corrigido em 24/09** (`c556901`) |
 | R3-05 | Cronômetro não era o tempo do exame | **corrigido em 24/09** |
 | R4-01 | Tempo por contagem de tiques | aberto; D-4 |

@@ -35,6 +35,32 @@ typedef enum
 void        examFlowInit(void);
 examState_t examFlowState(void);
 
+/**
+ * @brief O que o exame representa agora: a UNICA definicao de "exame ativo".
+ *
+ * R-2, 25/09/2026. Antes, 12 lugares decidiam isso cada um por conta propria,
+ * e dois divergiam de verdade: em FINISHED o alarme fisiologico valia e o de
+ * plausibilidade nao. Agora todo lugar que precisa saber se o dado atual vem de
+ * paciente pergunta aqui.
+ *
+ *  EXAM_CTX_NONE  IDLE: sem exame; o sensor le o ar.
+ *  EXAM_CTX_PREP  SETUP e CALIBRATING: cadastro e calibracao; o analisador le ar
+ *                 ou gas de referencia.
+ *  EXAM_CTX_LIVE  READY e RECORDING: o dado atual vem do paciente. So aqui valem
+ *                 os alarmes fisiologicos e a plausibilidade.
+ *  EXAM_CTX_DONE  FINISHED: exame salvo, mascara retirada. Sem alarme
+ *                 fisiologico (decisao D-1 de 25/09/2026: o ar ambiente ali so
+ *                 daria falso alarme).
+ */
+typedef enum {
+    EXAM_CTX_NONE = 0,
+    EXAM_CTX_PREP,
+    EXAM_CTX_LIVE,
+    EXAM_CTX_DONE
+} examContext_t;
+
+examContext_t examFlowContext(void);
+
 /** Comeca um exame novo: leva ao cadastro. */
 void examFlowStartSetup(void);
 

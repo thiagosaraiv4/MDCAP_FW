@@ -38,8 +38,60 @@ frente sem tecla: o truque antigo mandava um Alt para quem estivesse na frente.
 
 Uso:
     python tools/toque-real-windows.py <QtLvgl.exe ou MetabolixM1.exe> [--widgets] [--saida] [--usb]
-                                       [--arrasto] [--barra] [--escala N] [--sem-qt-no-path]
-                                       [--fotos PASTA]
+                                       [--arrasto] [--barra] [--nota] [--abortar]
+                                       [--escala N] [--sem-qt-no-path] [--fotos PASTA]
+
+    --abortar          a PERGUNTA DE ABORTAR (R-8, 07/10/2026), pelo dedo.
+                       Gravando, o botao vermelho da barra de status so PERGUNTA
+                       ("Deseja realmente cancelar este exame?"). A bateria prova
+                       isso com lv_obj_send_event, que nao passa pelo Windows nem
+                       pelo lv_indev. Aqui o percurso e:
+                        1. um toque no botao vermelho abre a pergunta e NAO
+                           descarta: o exame segue gravando, no mesmo arquivo;
+                        2. com ela aberta, um toque onde fica "Finalizar teste"
+                           nao finaliza (o veu engole);
+                        3. "Manter Exame" fecha a pergunta e o exame segue;
+                        4. botao vermelho de novo e "Descartar Exame": tela
+                           inicial, sem exame salvo.
+                       Roda DUAS vezes, cada uma num simulador novo, com dados
+                       novos: com o MOUSE (controle) e com o DEDO. Um simulador
+                       por percurso porque um percurso que falha deixa o exame
+                       num estado que o seguinte nao teria como desfazer --
+                       gravando, as teclas do tour sao recusadas.
+
+                       De onde sai cada resposta, sem gancho novo no simulador:
+                        - "esta gravando?": uma tecla do tour (F1). Gravando, o
+                          app a recusa e escreve "tour recusado: exame gravando"
+                          no log, sem mexer em nada; fora da gravacao, abre a
+                          tela inicial e escreve o nome dela;
+                        - "ha exame salvo?": os arquivos exame-*.bin da pasta de
+                          dados, que e uma pasta temporaria criada aqui;
+                        - "a pergunta esta aberta?": o botao vermelho largo onde
+                          fica o Descartar E a faixa ambar acima dele;
+                        - "que tela e esta?": o botao "Finalizar teste" cheio de
+                          acento (monitoracao gravando) ou o cartao "Novo exame"
+                          (tela inicial).
+
+                       Tres armadilhas, e por isso o modo e como e:
+                        - o PONTO DE PARTIDA nao e a tela 39 do tour. Ela abre a
+                          pergunta mandando um clique no mesmo botao: com a
+                          regra desfeita o exame ja chegaria descartado, e a
+                          contra-prova sairia INVALIDA em vez de FALHAR. O exame
+                          comeca pelo F2 e por um clique em "Iniciar gravacao";
+                        - "A TELA MUDOU" NAO E "A PERGUNTA ABRIU". No
+                          comportamento antigo o botao levava a tela inicial, e
+                          a tela muda do mesmo jeito. O que se cobra e a
+                          assinatura da pergunta, e depois a da tela;
+                        - A PREPARACAO E SEMPRE COM O MOUSE, tambem no percurso
+                          do dedo. Um toque que nao chega tem de FALHAR no passo
+                          1, e nao deixar o exame sem comecar (INVALIDO).
+
+                       No fim confere pelo log que cada entrada chegou UMA vez e
+                       pelo dispositivo certo: toque que vira tambem clique de
+                       mouse fecharia a pergunta e tocaria no que esta atras.
+                       Controle negativo: tools/controle-negativo-toque.py.
+    --abortar-so D     um percurso so do --abortar, com D = mouse ou dedo (e o
+                       que o --abortar chama duas vezes; serve para depurar).
 
     --nota             a Nota do evento (desenho 05, 21/09/2026): o painel abre
                        SEM teclado, e tocar no campo tem de subir o teclado e
@@ -152,6 +204,60 @@ escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
     os.makedirs(fotos, exist_ok=True)
+abortar_so = args[args.index('--abortar-so') + 1] if '--abortar-so' in args else None
+if abortar_so not in (None, 'mouse', 'dedo'):
+    sys.exit('--abortar-so pede "mouse" ou "dedo"')
+so_abortar = abortar_so is not None
+
+if '--abortar' in args and not so_abortar:
+    # UM SIMULADOR POR PERCURSO (ver --abortar no cabecalho). Este processo so
+    # chama os dois e compara; quem abre o simulador e toca e cada filho.
+    def _percurso(com):
+        print('== percurso com o %s ==' % com.upper(), flush=True)
+        filho = subprocess.Popen([sys.executable, '-u', os.path.abspath(__file__), exe]
+                                 + [a for a in args[1:] if a != '--abortar'] + ['--abortar-so', com],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 text=True, errors='replace')
+        vistas = []
+        for linha in filho.stdout:
+            print(linha, end='', flush=True)
+            m = re.match(r'  \[\w+\] (.+?)\s{2,}(ok|FALHOU)\b', linha)
+            if m:
+                vistas.append((m.group(1), m.group(2) == 'ok'))
+        return filho.wait(), vistas
+
+    cod_m, ch_m = _percurso('mouse')
+    if cod_m in (3, 4):                  # sem controle nao ha o que comparar
+        print('O CONTROLE NAO RODOU (codigo %d): o percurso do dedo nao foi feito.' % cod_m)
+        sys.exit(cod_m)
+    cod_d, ch_d = _percurso('dedo')
+    if cod_d in (3, 4):
+        print('O PERCURSO DO DEDO NAO RODOU (codigo %d).' % cod_d)
+        sys.exit(cod_d)
+    print('== mouse x dedo ==')
+    if ch_m == ch_d:
+        print('  o mesmo resultado nas %d checagens' % len(ch_d))
+    else:
+        for i in range(max(len(ch_m), len(ch_d))):
+            a = ch_m[i] if i < len(ch_m) else ('(nao executada)', None)
+            b = ch_d[i] if i < len(ch_d) else ('(nao executada)', None)
+            if a != b:
+                print('  DIFERE: mouse %s [%s] / dedo %s [%s]' % (a[0], a[1], b[0], b[1]))
+    if cod_m == 0 and cod_d == 0:
+        if ch_d and ch_m == ch_d:
+            print('A PERGUNTA DE ABORTAR RESPONDE AO DEDO, IGUAL AO MOUSE')
+            sys.exit(0)
+        # Dois zeros com listas diferentes (ou vazias) e defeito DESTA ferramenta:
+        # um percurso que nao imprimiu as checagens nao pode passar por verde.
+        print('INVALIDO: os dois percursos sairam com 0, mas as checagens nao batem.')
+        sys.exit(3)
+    if cod_m != 0 and cod_d != 0:
+        print('FALHOU COM O MOUSE E COM O DEDO: e a regra (ou o alvo), e nao o caminho do toque.')
+    elif cod_d != 0:
+        print('FALHOU SO COM O DEDO: o toque do Windows nao faz o que o mouse faz.')
+    else:
+        print('FALHOU SO COM O MOUSE: o controle nao fecha, e o resultado do dedo nao vale sozinho.')
+    sys.exit(1)
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
 try:
@@ -865,6 +971,198 @@ try:
         print('BARRA, RESUMO DIARIO E VISTA LARGA RESPONDEM AO DEDO' if not ruins
               else '%d CHECAGEM(NS) FALHARAM' % ruins)
         sys.exit(1 if ruins else 0)
+
+    if so_abortar:
+        # A PERGUNTA DE ABORTAR (R-8, decisao D-5). Um percurso por processo:
+        # este e o do `abortar_so`; quem chama os dois e o despacho la em cima.
+        com = abortar_so
+
+        # Coordenadas de TELA, MEDIDAS nas capturas de 07/10/2026 (caixa da cor
+        # de cada botao, em 39-abortar-confirmacao.png e 34-alarme-gravando.png),
+        # e nao lidas do codigo: lv_obj_align e relativo a area de conteudo do pai.
+        PARAR = (45, 20)          # botao vermelho da barra: 28..63 x 5..34
+        GRAVAR = (709, 448)       # "Iniciar gravacao" e "Finalizar teste", o MESMO botao: 622..795 x 426..469
+        MANTER = (259, 306)       # "Manter Exame": 126..391 x 282..329
+        DESCARTAR = (543, 306)    # "Descartar Exame": 410..675 x 282..329
+        # Onde se le cada assinatura (o miolo, longe da borda arredondada).
+        CX_DESCARTAR = (414, 286, 672, 326)   # vermelho de alarme, so com a pergunta aberta
+        CX_FAIXA = (130, 214, 672, 254)       # faixa ambar de "nao pode ser desfeita"
+        CX_FINALIZAR = (626, 430, 792, 466)   # cheio de acento so GRAVANDO ("Finalizar teste")
+        CX_NOVO = (36, 66, 320, 96)           # topo do cartao "Novo exame": so na tela inicial
+        TUDO = (0, 0, 800, 480)
+
+        def cor(caixa, pred):
+            x0, y0, x1, y1 = caixa
+            b = ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                     int(ox + x1 * s), int(oy + y1 * s))).convert('RGB').tobytes()
+            return 100.0 * sum(1 for i in range(0, len(b), 3) if pred(b[i], b[i + 1], b[i + 2])) / (len(b) // 3)
+
+        # Medido nas mesmas capturas: com a pergunta aberta 94% / 93%; nas telas
+        # 01, 02, 14, 17, 22 e 34, 0% / 0%. "Finalizar teste" 90%; fora dele, ate 2%.
+        vermelho = lambda r, g, b: r > 150 and r > 2 * g and r > 2 * b
+        ambar = lambda r, g, b: r > 110 and r > g > b and r - b > 70
+        acento = lambda r, g, b: g > 120 and g > 2 * r and b > r
+
+        def pergunta():
+            v, a = cor(CX_DESCARTAR, vermelho), cor(CX_FAIXA, ambar)
+            qual = 'aberta' if v >= 60 and a >= 60 else 'fechada' if v <= 5 and a <= 5 else 'indefinida'
+            return qual, 'vermelho %.0f%%, ambar %.0f%%' % (v, a)
+
+        def foto(x0, y0, x1, y1):
+            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
+
+        def mudou(a, b):
+            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
+            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
+
+        def guarda_foto(nome):
+            if fotos:
+                ImageGrab.grab(bbox=area).save(os.path.join(fotos, 'abortar-%s-%s.png' % (com, nome)))
+
+        def log_agora():
+            log.flush()
+            return io.open(logp, encoding='utf-8', errors='replace').read()
+
+        def exames():
+            return sorted(f for f in os.listdir(env['HM_BL_EXAMS']) if re.match(r'exame-\d+\.bin$', f))
+
+        # A SONDA: uma tecla do tour. Gravando, LvglSimulator::tourKey a recusa
+        # e escreve a recusa no log, sem tocar no exame (caso R8-02 da bateria);
+        # fora da gravacao, abre a tela e escreve o nome dela.
+        RECUSA = 'tour recusado: exame gravando'
+
+        def sonda(vk):
+            t0 = log_agora()
+            n_rec, n_tela = t0.count(RECUSA), len(re.findall(r'tela \d+ [\w-]+', t0))
+            tecla(vk)
+            fim = time.time() + 25
+            while time.time() < fim:
+                t = log_agora()
+                if t.count(RECUSA) > n_rec:
+                    return 'gravando'
+                telas = re.findall(r'tela \d+ ([\w-]+)', t)
+                if len(telas) > n_tela:
+                    return telas[-1]
+                time.sleep(0.1)
+            return 'sem resposta'
+
+        entradas = [0]
+
+        def aperta(ponto, ms=80):
+            entradas[0] += 1
+            x, y = int(ox + ponto[0] * s), int(oy + ponto[1] * s)
+            if com == 'dedo':
+                toque(x, y, ms)
+            else:
+                clique_mouse(x, y, ms)
+
+        # PREPARACAO, sempre com o MOUSE: F2 abre a monitoracao em "Pronto", e
+        # um clique em "Iniciar gravacao" comeca o exame pelo caminho do produto.
+        # (O clique de calibracao, la em cima, ja foi um.)
+        tela = sonda(0x71)                                # F2
+        time.sleep(1.4)
+        pronto = cor(CX_FINALIZAR, acento)
+        antes = exames()
+        clique_mouse(int(ox + GRAVAR[0] * s), int(oy + GRAVAR[1] * s), 80)
+        time.sleep(1.2)
+        gravando = cor(CX_FINALIZAR, acento)
+        com_exame = exames()
+        novos = [f for f in com_exame if f not in antes]
+        estado = sonda(0x70)                              # F1
+        if not (tela.startswith('02-') and pronto <= 5 and gravando >= 60
+                and len(novos) == 1 and estado == 'gravando'):
+            print('INVALIDO: nao consegui por o exame gravando na monitoracao; nada foi medido.')
+            print('  F2 -> %s | botao antes %.0f%% e depois %.0f%% de acento | arquivos novos %s | F1 -> %s'
+                  % (tela, pronto, gravando, novos, estado))
+            guarda_foto('invalido')
+            sys.exit(3)
+        print('  [%s] exame gravando em %s, pelo botao "Iniciar gravacao"' % (com, novos[0]), flush=True)
+
+        checagens = []
+
+        def confere(texto, ok, detalhe=''):
+            checagens.append((texto, bool(ok)))
+            print('  [%s] %-70s  %s%s' % (com, texto, 'ok' if ok else 'FALHOU',
+                                         '  (%s)' % detalhe if detalhe else ''), flush=True)
+            return bool(ok)
+
+        def segue_gravando():
+            e, a = sonda(0x70), exames()
+            return e == 'gravando' and a == com_exame, 'F1 -> %s, arquivos %s' % (e, a)
+
+        TOTAL = 12
+
+        def percurso():
+            # 1. O PRIMEIRO TOQUE SO PERGUNTA.
+            aperta(PARAR); time.sleep(1.0)
+            q, d = pergunta()
+            guarda_foto('1-pergunta')
+            if not confere('um toque no botao vermelho abre a pergunta', q == 'aberta', d): return
+            ok, d = segue_gravando()
+            if not confere('e NAO descarta: o exame segue gravando, no mesmo arquivo', ok, d): return
+
+            # 2. O VEU ENGOLE. O ponto e o do botao que comecou a gravacao, na
+            # preparacao: o alvo esta certo, e sem o veu este toque FINALIZA.
+            aperta(GRAVAR); time.sleep(1.2)
+            ok, d = segue_gravando()
+            if not confere('com a pergunta aberta, tocar em "Finalizar teste" nao finaliza', ok, d): return
+            q, d = pergunta()
+            if not confere('e a pergunta continua aberta', q == 'aberta', d): return
+
+            # 3. MANTER.
+            aperta(MANTER); time.sleep(1.0)
+            q, d = pergunta()
+            if not confere('"Manter Exame" fecha a pergunta', q == 'fechada', d): return
+            ok, d = segue_gravando()
+            f = cor(CX_FINALIZAR, acento)
+            if not confere('e o exame segue gravando, com a monitoracao de volta', ok and f >= 60,
+                           d + ', "Finalizar teste" %.0f%%' % f): return
+            monitoracao = foto(*TUDO)
+
+            # 4. DESCARTAR, em dois toques.
+            aperta(PARAR); time.sleep(1.0)
+            q, d = pergunta()
+            if not confere('o botao vermelho pergunta de novo', q == 'aberta', d): return
+            aperta(DESCARTAR); time.sleep(1.6)
+            q, d = pergunta()
+            n = cor(CX_NOVO, acento)
+            depois = foto(*TUDO)
+            guarda_foto('4-descartado')
+            if not confere('"Descartar Exame" fecha a pergunta e leva a tela inicial',
+                           q == 'fechada' and n >= 60, d + ', "Novo exame" %.0f%%' % n): return
+            a = exames()
+            if not confere('sem exame salvo: a gravacao foi apagada e nada ficou no lugar', a == antes,
+                           'arquivos %s, antes do exame %s' % (a, antes)): return
+            e = sonda(0x70)
+            if not confere('e nao ha mais exame gravando', e == '01-inicial', 'F1 -> %s' % e): return
+            # O F1 acabou de abrir a tela inicial pelo tour: tem de ser a mesma
+            # que o "Descartar" deixou. O relogio da barra muda; o resto nao.
+            # E A REGUA SE PROVA NA MESMA RODADA: contra a foto da monitoracao
+            # ela tem de acusar diferenca, senao "0,0%" seria so cegueira.
+            time.sleep(1.4)
+            m, regua = mudou(depois, foto(*TUDO)), mudou(depois, monitoracao)
+            if not confere('a tela que ficou e a mesma que o F1 abre', m <= 3.0 and regua >= 10.0,
+                           'difere %.1f%%; da monitoracao, %.1f%%' % (m, regua)): return
+
+            # 5. CADA ENTRADA CHEGOU UMA VEZ, PELO DISPOSITIVO CERTO. Cliques de
+            # mouse aceitos alem das entradas: 1 da calibracao + 1 da preparacao.
+            t = log_agora()
+            dedos, cliques = t.count('dedo janela'), t.count('toque janela')
+            quer = (entradas[0], 2) if com == 'dedo' else (0, 2 + entradas[0])
+            confere('cada entrada chegou uma vez so, pelo dispositivo certo', (dedos, cliques) == quer,
+                    '%d entradas: %d toques e %d cliques de mouse no app, esperados %d e %d; '
+                    'mouse fabricado pelo toque e ignorado: %d'
+                    % (entradas[0], dedos, cliques, quer[0], quer[1], t.count('mouse vindo do toque, ignorado')))
+
+        percurso()
+        ruins = [n for n, ok in checagens if not ok]
+        if len(checagens) < TOTAL:
+            print('  [%s] percurso interrompido na falha: %d de %d checagens nao foram feitas'
+                  % (com, TOTAL - len(checagens), TOTAL), flush=True)
+        print('  [%s] %s' % (com, 'PERCURSO OK' if not ruins and len(checagens) == TOTAL
+                             else 'FALHOU: %s' % ruins))
+        sys.exit(0 if not ruins and len(checagens) == TOTAL else 1)
 
     if so_widgets:
         def foto(x0, y0, x1, y1):

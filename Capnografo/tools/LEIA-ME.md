@@ -30,6 +30,8 @@ dependências, com estas exceções:
 | `toque-real-windows.py --arrasto` | O dedo arrasta o gráfico ampliado no tempo? |
 | `toque-real-windows.py --barra` | Os botões da barra de status respondem na monitoração e **só** nela? |
 | `toque-real-windows.py --nota` | A nota do evento abre sem teclado, e o campo sobe o teclado? |
+| `toque-real-windows.py --abortar` | Gravando, o botão vermelho **só pergunta** pelo dedo, o véu engole o toque em "Finalizar teste", "Manter Exame" mantém e "Descartar Exame" descarta sem salvar — igual ao mouse? |
+| `controle-negativo-toque.py controles/<x>.py [T1 …]` | O modo do toque real **falha** com a regra desfeita, e falha **só com o dedo** quando o desfeito é o caminho do toque? Uma sabotagem por build; restaura e confere o SHA-1 |
 | `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
 | `fidelidade-desenho.py` | Quantos pixels a tela implementada está fora do desenho do William? |
 | `cor-de-curva.py` | A cor de uma curva cumpre semântica, separação em daltonismo e contraste nos três temas? |
@@ -111,6 +113,27 @@ só toca se a janela da frente for a do simulador.
 > calculada à mão errou 22 px. Códigos: 0 ok, 1 falhou, 3 inválido,
 > 4 **abortado** — este último separado de propósito, para uma contra-prova que
 > aborta não ser lida como uma que falhou.
+>
+> Em 07/10 ganhou `--abortar`, para a pergunta de abortar do R-8, que a bateria
+> só exercita com `lv_obj_send_event`. Roda o percurso duas vezes, cada uma num
+> simulador novo: com o mouse (controle) e com o dedo. Não usa gancho novo no
+> simulador: "está gravando?" sai de uma tecla do tour, que o app recusa por
+> escrito quando há gravação; "há exame salvo?" sai dos arquivos da pasta de
+> dados; "a pergunta está aberta?" sai do botão vermelho e da faixa âmbar na
+> tela. Três escolhas que o cabeçalho explica: o exame começa pelo botão
+> "Iniciar gravação" e **não** pela tela 39 do tour, que abre a pergunta pelo
+> mesmo botão que se quer testar; "a tela mudou" não vale como "a pergunta
+> abriu", porque no comportamento antigo a tela também muda; e a preparação é
+> sempre com o mouse, para um toque que não chega **falhar** em vez de sair
+> inválido.
+
+**`controle-negativo-toque.py`** — o `controle-negativo.py` roda a bateria, e a
+bateria não passa pelo Windows. Este roda um modo do toque real para cada
+sabotagem (`controles/abortar-toque.py`), e distingue dois tipos: a **regra**
+desfeita tem de falhar com o mouse e com o dedo, pela checagem esperada; o
+**caminho do toque** desfeito tem de falhar só com o dedo. Código 3 (inválido)
+e 4 (abortado) não contam como "pega": um modo que não mediu nada não provou
+que veria. Abre o simulador em tela cheia uma vez por sabotagem.
 
 **`tinta-sobre-preenchimento.py`** — a auditoria A-04 achou `COL_BG_APP`
 servindo de **tinta sobre cor sólida** em botões: "Apagar exame" dava 3,72 no

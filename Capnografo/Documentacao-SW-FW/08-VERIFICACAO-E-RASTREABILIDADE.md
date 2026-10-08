@@ -13,12 +13,13 @@
 |---|---|---|---|
 | **Bateria de navegação e lógica** | `HM_BL_NAVTEST=<arquivo> QtLvgl.exe`, com `HM_BL_EXAMS` numa pasta vazia; sai com 0 se tudo passa | máquina de estados, alarmes, sensores, armazenamento, calendário, persistência de calibração, temas, toque geométrico, textos | simulador |
 | **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 39 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
-| **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle | simulador no Windows |
+| **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto`, `--abortar` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle | simulador no Windows |
 | **Fidelidade ao desenho** | `tools/fidelidade-desenho.py` | geometria dos blocos contra os desenhos aprovados | captura |
 | **Cor** | `tools/cor-de-curva.py`, `tools/tinta-sobre-preenchimento.py` | contraste WCAG e separação em daltonismo, com a cor como o painel RGB565 mostra | paleta |
 | **Quiosque** | `tools/auditoria-quiosque.ps1 -Pacote <pasta>` | os `.bat` do pacote de apresentação | pacote extraído |
 | **Compilação para o alvo** | `make` em `HM_BL/`, com o GCC do CubeIDE. É conferência independente: **o build oficial é o do CubeIDE** (DOC-SW-09 §3), sem prova de equivalência | que o firmware compila e liga, tamanho, warnings novos | ELF |
 | **Controle negativo** | `python tools/controle-negativo.py tools/controles/<x>.py` | aplica uma sabotagem por build, roda a bateria, diz se algum caso do assunto pegou, restaura e confere o SHA-1 | simulador |
+| **Controle negativo do toque real** | `python tools/controle-negativo-toque.py tools/controles/<x>.py` | o mesmo, rodando um modo do toque real no lugar da bateria: a regra desfeita tem de falhar com o mouse e com o dedo; o caminho do toque desfeito, só com o dedo. Inválido e abortado não contam como pega | simulador no Windows |
 | **Leitura por SWD** | scripts em `HM_BL/Docs/` (`decodifica-estado.py`, `framebuffer-para-png.py`, `analisa-heap.py`) | estado de arranque, framebuffer e heap lidos da placa em execução | alvo |
 | **Revisão independente** | agente sem o contexto do projeto, com prompt adversário | defeitos que os instrumentos não alcançam | código |
 
@@ -66,8 +67,53 @@ conferidos pelo nome (dois mudam de nome porque levam a contagem de telas,
 que passou de 38 a 39), 20 novos em `runFase1R8Tests()`. Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas.
 Captura: 39/39, código 0, e olhada; a tela 39 é a pergunta de abortar.
 Firmware pelo Makefile: 502.532 B de código, `.bss` 2.475.072 B, nenhum warning novo; o
-build oficial, do CubeIDE, não foi refeito. **A pergunta de abortar não foi
-exercitada com o toque real do Windows nem no alvo.**
+build oficial, do CubeIDE, não foi refeito. **No alvo a pergunta de abortar
+não foi exercitada.** Com o toque real do Windows, foi: parágrafo seguinte.
+
+**07/10, a pergunta de abortar com toque real do Windows**
+(`tools/toque-real-windows.py <exe> --abortar`, modo novo; build de depuração
+da mesma árvore, monitor 1920×1080): **código 0**, 12 checagens no percurso
+do mouse (controle) e 12 no do dedo, as mesmas nos dois. Quatro rodadas com
+0: três na escala 2,25 e uma com `--escala 0.8`. Cada percurso roda num
+simulador novo, com dados novos, e começa pelo botão "Iniciar gravação".
+
+| Passo | O que se cobra | Mouse | Dedo |
+|---|---|---|---|
+| 1 | um toque no botão vermelho da barra **abre a pergunta** e não descarta: o exame segue gravando, no mesmo arquivo | ok | ok |
+| 2 | com a pergunta aberta, o toque onde fica "Finalizar teste" não finaliza, e a pergunta continua aberta | ok | ok |
+| 3 | "Manter Exame" fecha a pergunta, e o exame segue gravando, com a monitoração de volta | ok | ok |
+| 4 | botão vermelho e "Descartar Exame": tela inicial, **nenhum arquivo de exame**, nenhuma gravação em curso | ok | ok |
+| 5 | cada entrada chegou uma vez só, pelo dispositivo certo: 5 toques como 5 toques, e os 5 cliques de mouse que o Windows fabrica deles ignorados | ok | ok |
+
+O estado é lido sem gancho novo no simulador: "está gravando" por uma tecla
+do tour, que o simulador recusa por escrito quando há gravação (a regra do
+R8-02); "exame salvo" pelos arquivos `exame-*.bin` da pasta de dados;
+"pergunta aberta" pelo botão vermelho e pela faixa âmbar na tela. As fotos
+foram olhadas.
+
+*Controle negativo* (`tools/controle-negativo-toque.py
+tools/controles/abortar-toque.py`): **sete sabotagens, uma por build, todas
+pegas**, cada uma pela checagem esperada. Cinco desfazem a regra e falham com
+o mouse e com o dedo: o primeiro toque descarta; o véu não engole o toque;
+"Manter" descarta; "Descartar" só fecha a pergunta; "Descartar" salva em vez
+de apagar (a tela fica certa, e só a contagem de arquivos vê). Duas desfazem
+o caminho do toque no simulador e falham **só com o dedo**: o aperto do dedo
+não chega ao LVGL; e o clique de mouse fabricado do toque é aceito (o
+percurso inteiro passa, e só a contagem de entradas acusa: 5 toques, 7
+cliques). Os dois fontes sabotados voltaram com SHA-1 idêntico, e no build
+limpo o modo voltou a sair com 0. Uma rodada abortou (código 4) porque outra
+janela tomou a frente; a guarda não mandou nada para ela, e a sabotagem foi
+repetida sozinha.
+
+*Limites.* É o simulador no Windows com toque **injetado**
+(`InjectTouchInput`), e não um painel de toque físico nem o alvo. Toque de
+80 ms, sem toque longo; tema padrão.
+
+*Achado de passagem, não corrigido.* O modo `--nota` saiu **inválido**
+(código 3) em 07/10: ele anda pelo tour com PageDown, a tela 14 deixa um
+exame gravando, e desde o R8-02 (24/09) as teclas do tour são recusadas
+gravando. O `--arrasto` usa o mesmo laço, até a tela 30 (não rodado nesta
+data). Os últimos resultados válidos dos dois são os de 22/09.
 
 **06/10, R-4 e roteiro de captura:** bateria **1014 ok / 0 falhas**: os 988 de
 25/09 conferidos pelo nome (`tools/sim-rodar.ps1 -referencia`), 21 novos em
@@ -157,7 +203,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-03 | Gravar uma amostra a cada intervalo escolhido pelo operador (10, 30 ou 60 s)… | "cadencia das series de tendencia", "o passo do mais/menos acompanha o exame" | ✅ |
 | RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR" | ✅ |
 | RS-FLX-05 | Iniciar e finalizar a gravação; ao finalizar, salvar e mostrar o resultado antes da lista | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
-| RS-FLX-06 | Abortar a gravação descarta o exame depois de uma confirmação: o primeiro toque abre a… | runFase1Tests (R8-02); runFase1R8Tests ("R-8: …", com controle negativo) | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
+| RS-FLX-06 | Abortar a gravação descarta o exame depois de uma confirmação: o primeiro toque abre a… | runFase1Tests (R8-02); runFase1R8Tests ("R-8: …", com controle negativo); toque real `--abortar` (07/10, com controle negativo) | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-07 | Um exame interrompido por falta de energia continua legível | "o exame sobrevive a interrupcao" | ✅ |
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |

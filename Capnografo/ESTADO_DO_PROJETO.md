@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **07/10/2026** — **FASE 1 FECHADA NO SIMULADOR: R-8 IMPLEMENTADO, COM A GUARDA DO P-24.** Abortar pede confirmação de dois toques (D-5): o primeiro toque abre a pergunta "Deseja realmente cancelar este exame?", e o exame segue gravando por trás. Cadastro e calibração não se alcançam mais gravando. Bateria **1034 ok / 0 falhas**; Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas. Captura 39/39; firmware 502.532 B. **No alvo e com toque real falta exercitar.** Em 07/10 o Thiago delegou a escolha sobre os pontos abertos em 06/10: o P-24 entrou; **P-23 e P-25 seguem abertos**, com proposta (em "ONDE ESTAMOS"). Próximo: Fase 2 (R-5 e R-9).
+> Última atualização: **07/10/2026** — **FASE 1 FECHADA NO SIMULADOR: R-8 IMPLEMENTADO, COM A GUARDA DO P-24.** Abortar pede confirmação de dois toques (D-5): o primeiro toque abre a pergunta "Deseja realmente cancelar este exame?", e o exame segue gravando por trás. Cadastro e calibração não se alcançam mais gravando. Bateria **1034 ok / 0 falhas**; Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas. Captura 39/39; firmware 502.532 B. **Com toque real do Windows a pergunta foi exercitada na noite de 07/10** (`tools/toque-real-windows.py --abortar`, modo novo: código 0, 12 checagens com o mouse e 12 com o dedo; sete sabotagens, uma por build, todas pegas; commit e push em 08/10, com o OK do Thiago). **No alvo falta exercitar.** De passagem: o `--nota` não chega mais à sua tela (rodado: inválido, código 3) e o `--arrasto` usa o mesmo caminho (achado, não corrigido; em "ONDE ESTAMOS"). Em 07/10 o Thiago delegou a escolha sobre os pontos abertos em 06/10: o P-24 entrou; **P-23 e P-25 seguem abertos**, com proposta (em "ONDE ESTAMOS"). Próximo: Fase 2 (R-5 e R-9).
 >
 > Antes, em **06/10/2026** — **FASE 1: R-4 IMPLEMENTADO, E O ROTEIRO DE CAPTURA CORRIGIDO** (commit `bba6019`). O relógio do exame saiu do timer da tela: `examTimerTick(deltaMs)`, chamado do laço principal, com o tempo real (D-4); depois de um atraso, uma amostra só; teto de 24 h, com o exame finalizado e salvo. Bateria **1014 ok / 0 falhas**, os 988 anteriores conferidos pelo nome; cinco sabotagens do R-4 e cinco do roteiro, todas pegas. Firmware 500.540 B. **No alvo falta medir.** Olhar as capturas refeitas mostrou que o roteiro fotografava o ar no lugar do paciente desde o R-2, e duas telas com "Falha ao gravar" pelo menos desde 22/09: corrigido, e a bateria passou a percorrer o roteiro. **Três pontos ficam para o Thiago decidir** (em "ONDE ESTAMOS", no bloco de 06/10). Da Fase 1 falta o R-8.
 >
@@ -210,8 +210,63 @@ sobre os três pontos de 06/10 ficou delegada.
   código 0, sem falha de gravação no `estado.csv`.
 - **Firmware** (Makefile): 502.532 B de código, `.bss` 2.475.072 B, só os dois
   warnings antigos.
-- **Não verificado:** a pergunta com o **toque real do Windows**
-  (`tools/toque-real-windows.py` não tem modo para ela) e **no alvo**.
+- **Toque real do Windows: verificado em 07/10, à noite** (bloco abaixo).
+  **Não verificado: no alvo.**
+
+**07/10, noite: a pergunta de abortar com toque real do Windows.** Modo novo,
+`tools/toque-real-windows.py <exe> --abortar`. Commit e push em 08/10/2026,
+com o OK do Thiago (é o commit seguinte ao `6387d7e`). Nenhum fonte de
+`HM_BL/` nem de `Simulador/` mudou.
+- **O que roda:** o percurso duas vezes, cada uma num simulador novo e com
+  dados novos: com o mouse (controle) e com o dedo (`InjectTouchInput`). O
+  exame começa pelo F2 e por um clique em "Iniciar gravação", e **não** pela
+  tela 39 do tour, que abre a pergunta pelo mesmo botão que se quer testar.
+- **Resultado: código 0**, 12 checagens com o mouse e 12 com o dedo, as mesmas
+  nos dois. Build de depuração da árvore do `6387d7e`, monitor 1920×1080.
+  Quatro rodadas com 0: três na escala 2,25 e uma com `--escala 0.8`.
+  1. um toque no botão vermelho abre a pergunta, e o exame segue gravando no
+     mesmo arquivo;
+  2. com ela aberta, o toque em "Finalizar teste" não finaliza, e a pergunta
+     continua aberta;
+  3. "Manter Exame" fecha a pergunta, e o exame segue gravando na monitoração;
+  4. botão vermelho e "Descartar Exame": tela inicial, nenhum arquivo de
+     exame, nenhuma gravação em curso;
+  5. cinco toques chegaram ao app como cinco toques, e os cinco cliques de
+     mouse que o Windows fabrica a partir deles foram ignorados.
+- **De onde sai cada resposta, sem gancho novo no simulador:** "está gravando"
+  de uma tecla do tour, que o app recusa por escrito (a regra do R8-02);
+  "exame salvo" dos arquivos `exame-*.bin` da pasta de dados; "pergunta
+  aberta" do botão vermelho e da faixa âmbar na tela. As fotos foram olhadas.
+- **Controle negativo:** `tools/controle-negativo-toque.py
+  tools/controles/abortar-toque.py` (novo), **sete sabotagens, uma por build,
+  todas pegas**, cada uma pela checagem esperada:
+  - cinco desfazem a **regra** e falham com o mouse e com o dedo: o primeiro
+    toque descarta; o véu não engole; "Manter" descarta; "Descartar" só fecha;
+    "Descartar" **salva** em vez de apagar (aqui a tela fica certa, e só a
+    contagem de arquivos vê);
+  - duas desfazem o **caminho do toque** em `Simulador/mainwindow.cpp` e
+    falham **só com o dedo**: o aperto do dedo não chega ao LVGL; e o clique
+    de mouse fabricado do toque é aceito. Nesta segunda o percurso inteiro
+    passa neste PC, e só a contagem de entradas acusa (5 toques, 7 cliques).
+  - `calorimeter.c` e `mainwindow.cpp` voltaram idênticos (SHA-1 `91550cd5…` e
+    `e812d4c2…`, e `git diff` vazio em `HM_BL/` e `Simulador/`); no build
+    limpo o modo voltou a sair com 0.
+- **Uma rodada abortou (código 4):** o Firefox tomou a frente no meio da
+  terceira sabotagem, com o Thiago usando o PC. A guarda não mandou nada para
+  ele. A sabotagem foi repetida sozinha e pega.
+- **O que este resultado não cobre:** é o simulador no Windows com toque
+  **injetado**, e não um painel de toque físico nem o alvo; toque de 80 ms, sem
+  toque longo; tema padrão.
+- **Achado de passagem, NÃO corrigido:** `--nota` sai **inválido (código 3)**.
+  Ele anda pelo tour com PageDown, a tela 14 deixa um exame gravando, e desde
+  o R8-02 (24/09) as teclas do tour são recusadas gravando: para na 14, sem
+  chegar à 27. O `--arrasto` usa o mesmo laço até a tela 30 (não rodado
+  hoje). Os dois foram aprovados em 22/09 e não foram refeitos desde então.
+  O primeiro roteiro que deixa um exame gravando tranca as teclas: pelo
+  PageDown é a tela 14; pulando com F15, a 19; pelo PageUp, a 39. As telas 20
+  a 38 não têm caminho só de teclas: o conserto pede outro jeito de chegar.
+  Em 08/10 o Thiago abriu uma sessão separada para esse conserto; o
+  resultado dela ainda não está aqui.
 
 **Continuam abertos, com proposta minha e sem decisão:**
 - **P-23, teto de 24 h × exame contínuo.** Proposta: aviso próprio na tela ao

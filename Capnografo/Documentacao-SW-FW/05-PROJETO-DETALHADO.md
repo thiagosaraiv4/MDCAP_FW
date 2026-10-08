@@ -29,7 +29,8 @@ guardam estado próprio (`examFlow.h:5-13`).
 | `examFlowContext` | não muda estado: diz se há exame, preparação, exame ao vivo ou encerrado (R-2). É a única definição de "exame ativo" | alarmes, monitoração, tela inicial, simulador |
 | `examFlowFinish` | RECORDING → FINISHED; fecha e salva; manda `CF` ao MAG | botão "Finalizar" |
 | `examFlowAbort` | → IDLE; se gravava, **apaga** o arquivo e esquece o resumo; manda `CF` ao MAG | botão da barra (gravando), voltar do cadastro |
-| `examFlowTick(dt)` | avança o tempo e grava uma amostra por intervalo | `calorimeterTask`, 500 ms fixos |
+| `examTimerTick(deltaMs)` | o relógio do exame: avança o modelo da monitoração e depois o exame, com o tempo real (R-4) | laço principal (`main.c`; `LvglSimulator::tick` no simulador) |
+| `examFlowTick(dt)` | avança o tempo e grava uma amostra por intervalo; depois de atraso, uma só; no teto de 24 h, finaliza e salva | `examTimerTick` |
 | `examFlowMarker` / `examFlowMarkerNote` | marca a próxima amostra e prende uma nota | botão "Marcar evento" |
 
 **Constantes:** intervalo de amostra de 10, 30 ou 60 s (ajuste do operador),
@@ -41,8 +42,12 @@ implausível, enlace ou sensor em falha, FiO2 acima de 60 %
 (`FIO2_RELIABLE_MAX_PCT`), calibração vencida, sem ventilação
 (`VE_DISCONNECT_LPM`).
 
-**Conhecido:** relógio por contagem de tiques (R4-01); `elapsedMs` em `uint32`
-volta a zero com 49,7 dias (R4-04); a recusa do MAG a um comando é descartada.
+**Teto de sessão:** 24 h (`EXAM_MAX_DURATION_MS`); `examFlowAutoFinished()` diz se
+o exame foi encerrado por ele.
+
+**Conhecido:** o tempo real só foi verificado no simulador, com o delta
+injetado; o encerramento pelo teto não avisa o operador (P-23); a recusa do MAG
+a um comando é descartada.
 
 ---
 
@@ -114,16 +119,17 @@ aparece aqui.
 
 | Constante | Valor | O que decide |
 |---|---|---|
-| `CAL_TASK_MS` | 500 ms | período da tarefa e passo do tique do exame |
+| `CAL_TASK_MS` | 500 ms | período do redesenho e cadência das leituras da janela de 5 min |
 | `VAR_WINDOW` | 600 leituras (5 min) | janela de variabilidade |
 | `VAR_STEADY_PCT` | 10 % | limiar de estado estacionário (CV de VO2 **e** de VCO2) |
 | `PLAUS_VO2` | 30 a 1.200 mL/min | plausibilidade |
 | `PLAUS_RQ` | 0,60 a 1,30 | plausibilidade |
 | `PLAUS_FIO2` | 15 a 100 % | plausibilidade |
 
-- `calorimeterStep(avanca)`: com `avanca = true` (o temporizador), o exame anda,
-  a janela recebe uma leitura e tendências e energia acumulam; com `false` (a
-  entrada na tela), só redesenha.
+- `calorimeterStep(dtMs, tela)`: com `dtMs` (o tempo real, vindo de
+  `examTimerTick`) a janela, as tendências e a energia avançam; com `tela`, os
+  widgets são atualizados. O temporizador da tela e a entrada na tela chamam com
+  `dtMs` zero: só redesenham.
 - **Plausibilidade só com exame ao vivo** (READY ou RECORDING): sem exame, o
   sensor lê o ar, e isso é o esperado.
 - **Estado estacionário** exige a janela cheia e os dois CV dentro do limiar
@@ -199,7 +205,7 @@ Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB
 inicia exame, `0xCF` encerra. **A espera de 40 s é regra do `mag.c`:** antes dela,
 `magIniciaExame()` recusa e nada é enviado. **Mas o exame não bloqueia pela
 recusa:** `examFlowStartRecording` faz `(void)magIniciaExame();`
-(`examFlow.c:179`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
+(`examFlow.c:188-192`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
 barreira efetiva hoje é a duração da tela de calibração: no aparelho, 6 passos de
 6.667 ms, que não terminam antes dos 40 s (`testFlow.c:930-940`); no simulador,
 3 s.

@@ -91,7 +91,7 @@ Anomalias que o projeto achou **por conta própria** nos SOUP:
 | stb_truetype modificado | alocador soma em unidades de 4 B e incrementa em bytes: corrupção de memória latente com mais de 64 arestas ativas | R-9, Fase 2 |
 | Adaptador NemaGFX | `nema_wait_irq_cl` gira sem teto; com o erro da GPU desligado, trava | R-1, Fase 3 |
 | LVGL | `LV_ASSERT_HANDLER` padrão é `while(1)`: congela a tela | R-1, Fase 3 |
-| LVGL | `lv_timer` não recupera atraso: temporizador de 500 ms não é relógio | R4-01 |
+| LVGL | `lv_timer` não recupera atraso: temporizador de 500 ms não é relógio | R4-01. **Contornado em 06/10**: o relógio do exame saiu do temporizador (`examTimerTick`, no laço) |
 | LVGL | `CLICKED` chega também depois de toque longo | relevante para o R-8 |
 | newlib (nosys) | `_sbrk` sem limite | R-1/R-5, a decidir |
 

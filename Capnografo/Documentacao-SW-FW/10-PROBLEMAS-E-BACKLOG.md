@@ -33,7 +33,7 @@ Ordem decidida pelo RT.
 |---|---|---|
 | R-2 | "Exame ativo" decidido em 12 lugares | **corrigido em 25/09**: `examFlowContext()`, com D-1 e D-2 |
 | R-3 | Histórico da monitoração não zera entre exames | **corrigido em 25/09**: a história zera ao começar a gravar (D-3) |
-| R-4 | Relógio do exame preso ao timer da tela | parcial: R4-02 e R4-03 corrigidos em 24/09; R4-01 e R4-04 dependem de D-4 |
+| R-4 | Relógio do exame preso ao timer da tela | **corrigido em 06/10** no simulador (D-4): `examTimerTick(deltaMs)`; no alvo falta medir |
 | R-8 | Abortar apaga a gravação com um toque | aberto; depende de D-5 |
 | R2-01 | Em FINISHED, fisiológico sem o técnico de contexto | **corrigido em 25/09** (D-1) |
 | R2-02 | FR julgada no modo Espontâneo | **corrigido em 25/09** (D-2) |
@@ -42,13 +42,13 @@ Ordem decidida pelo RT.
 | R3-03 | Curvas do exame anterior no seguinte | **corrigido em 25/09** |
 | R3-04 | Info com o resumo de outro exame | **corrigido em 24/09** (`c556901`) |
 | R3-05 | Cronômetro não era o tempo do exame | **corrigido em 24/09** |
-| R4-01 | Tempo por contagem de tiques | aberto; D-4 |
+| R4-01 | Tempo por contagem de tiques | **corrigido em 06/10** no simulador; no alvo falta medir |
 | R4-02 | Entrar na tela andava o exame | **corrigido em 24/09** |
 | R4-03 | Energia em float32 | **corrigido em 24/09** |
-| R4-04 | `elapsedMs` volta a zero em 49,7 dias | aberto; D-4 |
+| R4-04 | `elapsedMs` volta a zero em 49,7 dias | **resolvido em 06/10** pelo teto de 24 h (D-4) |
 | R8-01 | Um toque apaga a gravação | aberto; D-5 |
 | R8-02 | Teclas do tour do simulador apagavam a gravação | **corrigido em 24/09** |
-| — | A energia só zera se a tarefa vir um estado fora da gravação | aberto; achado em 24/09, vai com o R-3 |
+| — | A energia só zera se a tarefa vir um estado fora da gravação | **resolvido**: a energia zera em `examFlowStartRecording()` (R-3), e a detecção por mudança de estado saiu em 06/10 |
 
 ### Fase 2 — integridade numérica e memória
 
@@ -90,6 +90,10 @@ Ordem decidida pelo RT.
 | auditoria externa de 22/09 | Duas cópias do simulador no quiosque; texto de alarme por baixo do "i" e do sino; curva de EE perto do vermelho de alarme em daltonismo; teclas do tour no quiosque (corrigido em 24/09); o app não reabre se cair | aberto, exceto o indicado |
 | interface | Faixa âmbar escura perto do vermelho de "Apagar" em deuteranopia (ΔE 2,3) | aberto; decisão de manter na 1.0.13 |
 | `scripts` | `check-arm*.sh` apontam para caminhos antigos | aberto |
+| capturas de 06/10 | O roteiro de captura gravava o **ar** no lugar do paciente desde o R-2 (25/09): curvas no piso do eixo nas telas com exame, e a tela 34 com os gráficos vazios. Defeito do instrumento, e não do produto | **corrigido em 06/10**, com as telas 09, 10, 19 e 22, que saíam vazias ou com "Falha ao gravar"; a bateria passou a percorrer o roteiro (`runRoteiroTests`) |
+| R-4, 06/10 | O teto de 24 h encerra o exame sem aviso próprio, e convive mal com o exame contínuo de vários dias (P-23) | aberto; decisão do RT |
+| capturas de 06/10 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado **mesmo gravando**, sem fechar a gravação: ela fica aberta no armazenamento e toda gravação seguinte é recusada até reiniciar. A navegação não chega lá gravando; o roteiro de captura chegava, e as telas 19 e 22 saíam com "Falha ao gravar" pelo menos desde 22/09 (P-24) | aberto; proposta: guarda nas duas funções, junto do R-8 |
+| capturas de 06/10 | Em "Pronto", antes de gravar, a tela mostra as curvas do exame anterior, inclusive de outro paciente: o histórico só zera ao começar a gravar (P-25) | aberto; decisão do RT (a D-3 cobre a gravação) |
 
 ## 4. Decisões pendentes
 

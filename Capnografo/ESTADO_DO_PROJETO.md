@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **25/09/2026, noite** — **OS ACHADOS DA AUDITORIA DA DOCUMENTAÇÃO FORAM APLICADOS** (frentes 1 e 2, autorizadas pelo Thiago). Frente 1: SOUP completa, com as três bibliotecas que faltavam e o legado da MDI; ThorVG fora; build oficial = CubeIDE (decisão do Thiago), com a lacuna de não existir a configuração `DEMO=0`; LGPL registrada como risco de conformidade legal; diagramas, relatório e matriz corrigidos; cadeia perigo → requisito → teste; registro de mudanças reconstituído; gerador das tabelas em `tools/gera-rastreabilidade.py`. Frente 2: **34 casos novos** (`runAuditoriaTests`), bateria **966 ok / 0 falhas** com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito. Firmware 500.180 B. Ficam as lacunas de processo da norma e as decisões da empresa.
+> Última atualização: **06/10/2026** — **FASE 1: R-4 IMPLEMENTADO, E O ROTEIRO DE CAPTURA CORRIGIDO.** O relógio do exame saiu do timer da tela: `examTimerTick(deltaMs)`, chamado do laço principal, com o tempo real (D-4); depois de um atraso, uma amostra só; teto de 24 h, com o exame finalizado e salvo. Bateria **1014 ok / 0 falhas**, os 988 anteriores conferidos pelo nome; cinco sabotagens do R-4 e cinco do roteiro, todas pegas. Firmware 500.540 B. **No alvo falta medir.** Olhar as capturas refeitas mostrou que o roteiro fotografava o ar no lugar do paciente desde o R-2, e duas telas com "Falha ao gravar" pelo menos desde 22/09: corrigido, e a bateria passou a percorrer o roteiro. **Três pontos ficam para o Thiago decidir** (em "ONDE ESTAMOS", no bloco de 06/10). Da Fase 1 falta o R-8.
+>
+> Antes, em **25/09/2026, noite** — **R-2 E R-3 IMPLEMENTADOS** (commit `c97d105`, bateria 988/0). No mesmo dia, **OS ACHADOS DA AUDITORIA DA DOCUMENTAÇÃO FORAM APLICADOS** (frentes 1 e 2, autorizadas pelo Thiago). Frente 1: SOUP completa, com as três bibliotecas que faltavam e o legado da MDI; ThorVG fora; build oficial = CubeIDE (decisão do Thiago), com a lacuna de não existir a configuração `DEMO=0`; LGPL registrada como risco de conformidade legal; diagramas, relatório e matriz corrigidos; cadeia perigo → requisito → teste; registro de mudanças reconstituído; gerador das tabelas em `tools/gera-rastreabilidade.py`. Frente 2: **34 casos novos** (`runAuditoriaTests`), bateria **966 ok / 0 falhas** com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito. Firmware 500.180 B. Ficam as lacunas de processo da norma e as decisões da empresa.
 >
 > Antes, em **25/09/2026, tarde** — **A DOCUMENTAÇÃO FOI AUDITADA E AINDA NÃO PASSOU.** Um agente sem contexto, no papel de auditor externo, concluiu que o conjunto `Documentacao-SW-FW/` **não pode ir para um auditor como está**: 18 achados, um bloqueador (três bibliotecas de terceiros no binário fora da lista de SOUP, duas delas LGPL). Nada foi aplicado. Relatório inteiro em `Documentacao-SW-FW/AUDITORIA-2026-09-25.md`; o plano está na seção "AUDITORIA DA DOCUMENTAÇÃO".
 >
@@ -73,7 +75,7 @@ também no `Documentacao-SW-FW/10-PROBLEMAS-E-BACKLOG.md` §3):
 | DT-3 | **Conformidade da LGPL** (`String`, `BQ24295`) ligada estaticamente: isolar ou trocar por alternativa permissiva; citar as três bibliotecas na tela de Licenças; obter a licença da `BQ27441` | DOC-SW-06 §1.1 |
 | DT-4 | **Lacunas de processo da IEC 62304:** aprovação e controle de versão dos documentos, registro de quem executou cada teste, plano de integração, unidades de software identificadas, classe de segurança atribuída | auditoria de 25/09 §3; DOC-SW-01 §11 |
 
-**Próximo passo: o resto da Fase 1 (R-2, R-3, R-4, R-8), em implementação.**
+**Próximo passo: o R-8, último item da Fase 1** (R-2, R-3 e R-4 feitos).
 **Decisões D-1 a D-5 homologadas pelo Thiago em 25/09/2026 — não reabrir:**
 - **D-1:** alarmes fisiológicos **inibidos em FINISHED** (opção b). Exame
   finalizado, máscara retirada: limites de VO2/VCO2 ali só dariam falso alarme.
@@ -113,7 +115,77 @@ warnings).
   cobrada; refeita, a sabotagem é pega.
 - **Firmware** (Makefile): 500.356 B de código, `.bss` 2.475.024 B, nenhum
   warning novo.
-- **Falta:** R-4 (`examTimerTick`, D-4) e R-8 (diálogo de confirmação, D-5).
+- Commit `c97d105`. Faltavam o R-4 e o R-8; o R-4 está no bloco abaixo.
+
+**06/10: R-4 implementado (D-4).**
+- **O relógio:** `examTimerTick(deltaMs)` em `examFlow.c`, chamado do laço
+  principal (`Core/Src/main.c`, com `HAL_GetTick`; `LvglSimulator::tick`, com o
+  tique do LVGL). Ele avança o modelo da monitoração
+  (`calorimeterModelTick`: janela de 5 min, tendências, energia) e depois o
+  exame. O timer da tela (`calorimeterTask`) **só redesenha**.
+- **Atraso:** uma amostra só, com o tempo real (`sinceSampleMs %= intervalMs`).
+- **Teto de 24 h:** `EXAM_MAX_DURATION_MS`; ao chegar nele `examFlowTick`
+  finaliza e salva, e `examFlowAutoFinished()` diz que foi por isso.
+- **Casos:** `runFase1R4Tests()`, 21 casos: 600 s em passos de 500, 480/520 e
+  37 ms dão o mesmo exame (61 amostras, 12,0000 kcal); amostra única depois
+  de 35 s parado; teto de 24 h. Cinco sabotagens (`tools/controles/r4.py`),
+  todas pegas.
+- **O que a bateria não alcança:** a ligação do relógio no laço do simulador,
+  porque ela roda de dentro dele. Conferida por execução: na captura da tela
+  34 o cronômetro passa dos 10:00 injetados (10:02).
+- **Firmware** (Makefile): 500.540 B de código, `.bss` 2.475.032 B, nenhum
+  warning novo; `examTimerTick` está no ELF e o `main` o chama. **No alvo
+  falta medir**: lá o delta vem de `HAL_GetTick`.
+
+**06/10: o roteiro de captura estava fotografando errado, e ninguém olhou.**
+Defeito do instrumento, e não do produto. A captura dava "38 png, código 0" e
+a bateria seguia verde, com:
+- **o ar no lugar do paciente** nas telas com exame, desde o R-2 (25/09): o
+  simulador só entrega o paciente com o exame ao vivo, e os roteiros que gravam
+  em laço fechado gravavam a leitura que a tela anterior deixou;
+- **gráficos vazios** nas telas 09, 10 e 34, desde o R-3: a gravação zera o
+  histórico, e essas telas contavam com o que sobrava;
+- **"Falha ao gravar" na faixa** das telas 19 e 22, pelo menos desde 22/09 (está
+  nas capturas do pacote 1.0.12, em `C:/dev/comparacoes/telas-1.0.12`): a tela
+  14 fica gravando, a 15 trocava o estado sem fechar a gravação, e o
+  armazenamento recusava todas as seguintes.
+
+Corrigido no roteiro (`leituraDoPaciente`, `monitoracaoParaOGrafico`, e a tela
+15 aborta antes). `runRoteiroTests()`, 5 casos, percorre o roteiro na ordem e
+recusa tela com o ar, com falha de gravação ou com o gráfico sem curva. Cinco
+sabotagens (`tools/controles/roteiro.py`): **uma passou verde na primeira
+rodada**, porque a leitura do paciente punha uma leitura na janela e o caso da
+tela 34 cobrava só "> 0"; passou a cobrar a janela cheia, e a sabotagem é
+pega. A captura grava agora `estado.csv`, com o estado do exame, os alarmes e
+a primeira amostra de cada foto. **Captura feita antes de 06/10 não vale para
+as telas com exame.**
+
+**Bateria: 1014 ok / 0 falhas**, em duas rodadas seguidas; os 988 de 25/09
+conferidos pelo nome, 26 novos. Registro de referência em
+`D:/arquivo-capnografo/referencias/navtest-1014-r4-roteiro.log`.
+
+**Ferramentas que passaram a morar no repositório** (a pasta temporária da
+sessão foi apagada pelo Windows no intervalo de 25/09 a 06/10):
+`tools/sim-construir.sh`, `tools/sim-rodar.ps1` (`-bateria [-referencia]`,
+`-tiros`), `tools/controle-negativo.py` e `tools/controles/`.
+
+**Três pontos para o Thiago decidir, abertos em 06/10:**
+1. **Teto de 24 h × exame contínuo (P-23).** A D-4 manda um teto de 24 h por
+   sessão; o tipo de exame "contínuo" e o resumo diário foram desenhados para
+   vários dias. Hoje o exame é finalizado e salvo sozinho às 24 h, **sem aviso
+   próprio** ao operador. A decidir: o aviso, e se o contínuo recomeça sozinho.
+2. **Cadastro e calibração alcançados gravando (P-24).** `examFlowEnterSetup`
+   e `examFlowEnterCalibration` trocam o estado mesmo gravando, sem fechar a
+   gravação: ela fica aberta e toda gravação seguinte é recusada até
+   reiniciar. A navegação não chega lá gravando; o roteiro de captura chegava.
+   Proposta: uma guarda nas duas funções, junto do R-8 (mesmo arquivo).
+3. **Curvas do exame anterior em "Pronto" (P-25).** O histórico zera ao
+   começar a gravar (D-3). Antes disso, na tela de monitoração do exame
+   seguinte, as curvas ainda são as do anterior, inclusive de outro paciente
+   (dá para ver na captura 35). Não vai para o arquivo; fica na tela.
+   Proposta: zerar também em `examFlowStartSetup`.
+
+**Falta da Fase 1:** o R-8 (diálogo de confirmação ao abortar, D-5).
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que

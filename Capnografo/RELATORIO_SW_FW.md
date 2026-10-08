@@ -7,9 +7,9 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 25/09/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08 e 22/09) |
+| **Data** | 06/10/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08, 22/09 e 25/09) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
-| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório |
+| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório. Em 25/09 e 06/10: o **R-2, o R-3 e o R-4** da Fase 1 (contexto único de exame, histórico zerado ao gravar, relógio do exame em tempo real), e a correção do roteiro de captura |
 
 ---
 
@@ -638,6 +638,8 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 24/09 | **Fase 1 do firmware, os cinco itens sem decisão** (segunda revisão independente): o painel Info deixa de mostrar o resumo de outro exame; o cronômetro passa a ser o tempo do exame; entrar na tela deixa de andar o exame; energia acumulada em double; no simulador, as teclas do tour não mexem em exame gravando | SW01, FW | bateria 932/0, com os 913 anteriores conferidos pelo nome; uma sabotagem por build derruba só os casos do próprio item; firmware compila com 500.172 B e nenhum warning novo |
 | 25/09 | **Documentação do ciclo de vida (IEC 62304) e a auditoria dela.** A auditoria independente achou requisitos dados como verificados sem caso que os verificasse, bibliotecas LGPL fora da lista de SOUP e afirmações velhas neste relatório; tudo corrigido no mesmo dia, e 34 casos novos cobrem o estado estacionário, os melhores 5 min, as prioridades de alarme, a trava dos limites, os campos por modo e as transições do exame | SW04, FW03, FW07 | bateria 966/0 com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito |
 | 25/09 | **Fase 1: R-2 e R-3**, com as decisões D-1 a D-3 do responsável técnico. Um contexto único de exame; sem alarme fisiológico depois de finalizar; FR não julgada no modo Espontâneo; a história da monitoração (janela de 5 min, curvas, marcas) zera ao começar a gravar. Dois casos antigos dependiam da história que vazava e tiveram a preparação corrigida | FW03, FW07 | bateria 988/0 com os anteriores conferidos pelo nome; cinco sabotagens, uma por build; firmware 500.356 B de código |
+| 06/10 | **Fase 1: R-4**, com a decisão D-4. O relógio do exame saiu do timer da tela e passou ao laço principal (`examTimerTick`), com o tempo real; depois de um atraso grava-se uma amostra só; teto de 24 h por sessão, com o exame finalizado e salvo ao chegar nele | FW07 | bateria 1014/0 com os anteriores conferidos pelo nome; cinco sabotagens, uma por build; firmware 500.540 B de código. **No alvo falta medir** |
+| 06/10 | **Roteiro de captura corrigido.** Desde o R-2 as telas com exame eram fotografadas com o ar no lugar do paciente (curvas em zero); desde o R-3, três saíam com o gráfico vazio; e duas traziam "Falha ao gravar" na faixa pelo menos desde 22/09. A captura seguia dando 38/38. A bateria passou a percorrer o roteiro e recusar essas telas, e a captura grava o estado de cada foto (`estado.csv`) | SW (verificação) | 5 casos novos, cinco sabotagens; as 38 capturas refeitas e olhadas |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -656,8 +658,9 @@ estão no `ESTADO_DO_PROJETO.md`.
 - **O firmware com as telas novas na placa**: ele compila e liga (§4.2); não foi
   gravado depois destas mudanças, nem depois das correções da Fase 1 de 24/09.
 - **As correções da Fase 1 no alvo**: foram verificadas no simulador e na
-  compilação para o U5. O relógio do exame, em particular, só se mede na placa
-  (§7.4).
+  compilação para o U5. O relógio do exame, em particular, passou em 06/10 a
+  receber o tempo real do laço (R-4); no alvo esse tempo vem de `HAL_GetTick`, e
+  só se mede na placa (§7.4).
 
 ---
 
@@ -680,7 +683,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**988 verificações** (966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**1014 verificações** (988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -726,16 +729,16 @@ Cada um com controle negativo próprio, descrito no cabeçalho.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | 21-26/08/2026 | 01-22/09/2026 | **24/09/2026** |
-|---|---|---|---|---|---|---|
-| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | 38/38, código 0, do pacote 1.0.11 extraído | **38/38, código 0**, no build com as correções da Fase 1 |
-| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita | não refeita |
-| Captura nos três temas | — | — | — | — | 37/37 em cada (21/09) | não refeita |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita. **966/966 em 25/09** |
-| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 34 telas varridas, 0 inalcançável | **34 telas varridas, 0 inalcançável**; as telas modais ficam fora da varredura |
-| Toque real do Windows | — | — | — | — | 7 modos, todos aprovados, na cópia extraída da 1.0.13 | não refeito |
-| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) | idem |
-| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | Makefile do U5 compila e liga: 499.988 B de código | **500.172 B de código**, `.bss` igual, nenhum warning novo |
+| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | 21-26/08/2026 | 01-22/09/2026 | **24/09/2026** | **06/10/2026** |
+|---|---|---|---|---|---|---|---|
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | 38/38, código 0, do pacote 1.0.11 extraído | **38/38, código 0**, no build com as correções da Fase 1 | **38/38, código 0**, com o roteiro corrigido e as fotos olhadas (§4.3) |
+| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita | não refeita | não refeita |
+| Captura nos três temas | — | — | — | — | 37/37 em cada (21/09) | não refeita | não refeita |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita. **966/966 em 25/09** | **1014/1014, código 0**; os 988 de 25/09 conferidos pelo nome, e os 26 novos vistos falhar com a regra desfeita |
+| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 34 telas varridas, 0 inalcançável | **34 telas varridas, 0 inalcançável**; as telas modais ficam fora da varredura | idem, na bateria de 06/10 |
+| Toque real do Windows | — | — | — | — | 7 modos, todos aprovados, na cópia extraída da 1.0.13 | não refeito | não refeito |
+| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) | idem | idem |
+| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | Makefile do U5 compila e liga: 499.988 B de código | **500.172 B de código**, `.bss` igual, nenhum warning novo | **500.540 B de código**, `.bss` 2.475.032 B, nenhum warning novo (Makefile; o build do CubeIDE não foi refeito) |
 
 > A linha da compilação para o alvo é a única que muda de natureza entre
 > emissões: as outras medem o simulador, e esta mede se existe binário para o
@@ -770,6 +773,7 @@ formas em que isso ocorreu, todas reais:
 | Media o passo onde um limite o truncava | Medir longe do encosto, e cobrar o encosto em caso próprio |
 | **Afirmava só o que já era verdade com o defeito presente** | **Afirmar a propriedade que o defeito viola — a fração da janela, não "a curva aparece"** |
 | Um caso **deixou de rodar**, sem falhar, porque um caso novo mudou o estado compartilhado antes dele (24/09: a janela de 5 min chegou cheia a um caso condicional) | Comparar a **lista de nomes** com a da rodada anterior, e não só o total; casos que mexem em muito estado vão para o fim da bateria |
+| A captura dava **38/38 e código 0** com curvas em zero, gráficos vazios e "Falha ao gravar" na faixa: cada tela do roteiro herdava o estado da anterior, e ninguém olhou as fotos (a mais antiga, pelo menos desde 22/09) | Cada tela monta o estado que quer mostrar; a bateria percorre o roteiro e recusa tela com o ar, com falha de gravação ou sem curva; a captura grava o estado de cada foto. **Total e código de saída dizem que o arquivo saiu, e não o que ele mostra** |
 
 "Dependia de exames que não criava" tem uma consequência que vale registrar:
 enquanto o caso dependia do ambiente, **o número total de verificações mudava
@@ -959,7 +963,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 988
+**6.0 A verificação automática não alcança a camada de firmware.** As 1014
 verificações e as 38 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
@@ -1378,7 +1382,9 @@ decisão foram corrigidos no mesmo dia, com 19 casos novos na bateria.
 
 O código do firmware ficou **congelado** por decisão do responsável técnico até
 24/09, quando entraram os cinco itens da Fase 1 que não dependiam de decisão
-(commit `c556901`).
+(commit `c556901`). Com as decisões D-1 a D-5 do responsável técnico, entraram
+o R-2 e o R-3 em 25/09 (commit `c97d105`) e o R-4 em 06/10: o relógio do exame
+passou ao laço principal, com o tempo real. Da Fase 1 falta o R-8.
 As correções propostas (R-1 a R-9) e a ordem de ataque estão no
 `ESTADO_DO_PROJETO.md`: primeiro as de lógica pura, testáveis em simulador;
 watchdog e recepção da UART só com a placa e o analisador na bancada. O
@@ -1495,7 +1501,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 988 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1014 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--nota|--usb|--arrasto]
 powershell tools/auditoria-quiosque.ps1 -Pacote <pasta extraída>
@@ -1592,7 +1598,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência da calibração e desenho das telas — **988
+de calendário, persistência da calibração e desenho das telas — **1014
 verificações automáticas e 38 capturas**, todas passando. Eram 286 e 23 na 1ª
 emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
 emissões, nas seções 3.3 a 3.5.
@@ -1625,7 +1631,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **988 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **1014 casos e 38 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e
@@ -1637,14 +1643,16 @@ medida.** Nenhum dado real do analisador chega à tela, a calibração da tela
 sempre aprova, não há watchdog, e toda falha termina com a tela congelada. Os
 achados estão em §7.4, com arquivo e linha, e viraram um backlog em três
 fases. Os cinco itens da Fase 1 que não dependiam de decisão foram corrigidos
-em 24/09, cada um com caso de teste visto falhar sem a correção.
+em 24/09, cada um com caso de teste visto falhar sem a correção. O R-2 e o R-3
+entraram em 25/09 e o R-4 em 06/10, pelo mesmo método; da Fase 1 falta o R-8.
 
 **O que falta para declarar o software verificado é hardware, e também
 software.** Desempenho no alvo, alarme audível, integridade de armazenamento
 em pendrive e integração com o MAG4 só podem ser medidos sobre a placa. Mas o
-backlog R-1 a R-9 é trabalho de software: a recepção e a interpretação dos
-dados do MAG, o watchdog, um contexto de exame único, o histórico zerado entre
-exames, o relógio do exame em tempo real e as proteções numéricas. Até lá,
+backlog R-1 a R-9 é trabalho de software. Já entraram, verificados no
+simulador, o contexto de exame único, o histórico zerado ao gravar e o relógio
+do exame em tempo real; faltam a recepção e a interpretação dos dados do MAG, o
+watchdog, a confirmação ao abortar e as proteções numéricas. Até lá,
 nenhum número da tela deve ser tratado como medida.
 
 ---

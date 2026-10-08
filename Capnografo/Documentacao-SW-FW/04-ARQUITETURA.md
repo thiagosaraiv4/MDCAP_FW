@@ -59,7 +59,7 @@ esquemas elétricos pertencem ao arquivo de projeto de hardware.
 | Microcontrolador | STM32U5G9ZJ, Cortex-M33 com FPU simples, 160 MHz | `SystemClock_Config`, `main.c` |
 | Flash | 4 MB, a partir de `0x08000000` | `STM32U5G9ZJTXQ_FLASH.ld` |
 | RAM | 3.008 KB contíguos a partir de `0x20000000` (SRAM1+2+3+5+6) | idem |
-| Vídeo | LTDC, RGB565, 800×480, dois framebuffers na SRAM interna (`FB1`, `FB2`) | `main.c:75-76` |
+| Vídeo | LTDC, RGB565, 800×480, dois framebuffers na SRAM interna (`FB1`, `FB2`) | `main.c:76-77` |
 | Aceleração gráfica | GPU2D NeoChrom, pela biblioteca NemaGFX | `board_shim.c`, `lv_draw_nema_gfx_*` |
 | Cache | ICACHE ligada; a SRAM fica fora da DCACHE; DCACHE2 desligada | `main.c` |
 | Sistema operacional | **nenhum** (`LV_OS_NONE`) | `lv_conf.h:154` |
@@ -175,9 +175,9 @@ flowchart LR
 ```
 
 Cada etapa grava `g_bootStep` (`BOOT_CLOCK` … `BOOT_RODANDO`), legível por SWD.
-Com `DEMO=1`, `demoInstallBackends` (`main.c:314-319`) é quem escolhe o sensor
+Com `DEMO=1`, `demoInstallBackends` (`main.c:315-320`) é quem escolhe o sensor
 sintético e o armazenamento em RAM, e a semeadura de exames de demonstração roda
-por até 15 s antes do laço principal (`main.c:379-386`), chamando o `examFlow`
+por até 15 s antes do laço principal (`main.c:380-387`), chamando o `examFlow`
 direto.
 É assim que se sabe, sem depurador ligado, onde um arranque parou.
 
@@ -190,7 +190,8 @@ LVGL, cada um rodando até o fim.
 flowchart TB
     L0{{while 1}} --> L1[demoPumpSensors<br/>só DEMO=1, 2× por segundo]
     L1 --> L2[magTick agora − antes<br/>tempo real]
-    L2 --> L3[magUartDrena<br/>anel da UART → USB]
+    L2 --> L2b[examTimerTick agora − antes<br/>relógio do exame]
+    L2b --> L3[magUartDrena<br/>anel da UART → USB]
     L3 --> L4[lv_timer_handler<br/>roda os temporizadores vencidos e desenha]
     L4 --> L5[HAL_Delay até 5 ms]
     L5 --> L0
@@ -199,7 +200,7 @@ flowchart TB
 | Temporizador do LVGL | Período | Função |
 |---|---|---|
 | `alarmTask` | 100 ms (`ALARM_TICK_MS`) | avalia alarmes, pisca o sinalizador, sequência sonora |
-| `calorimeterTask` | 500 ms (`CAL_TASK_MS`) | monitoração: plausibilidade, janela de 5 min, tendências, energia, **e o tique do exame** |
+| `calorimeterTask` | 500 ms (`CAL_TASK_MS`) | **só redesenha** a tela de monitoração. O modelo e o exame andam por `examTimerTick`, no laço |
 | `appTask` | 1 s | barra de status, relógio, bateria |
 | `stateTask` (tela inicial) | 500 ms | cartão de estado do aparelho |
 | `mirrorTick` (gráficos ampliados) | 500 ms | espelho das séries |
@@ -208,11 +209,14 @@ flowchart TB
 | `SplashTask` | 20 ms | abertura; monta uma tela por ciclo |
 | `calRunTick` | `CAL_TICK_MS` | progressão da calibração na tela |
 
-⚠️ **O relógio do exame depende da tela.** O exame só anda quando o
-`calorimeterTask` roda, com passo fixo de 500 ms, e o LVGL não recupera o atraso
-de um temporizador. Medido no simulador: o exame registra de 81 % a 100 % do
-tempo real, conforme o período do laço. É o achado R4-01, com decisão de produto
-pendente (DOC-SW-10).
+**O relógio do exame é do laço principal desde 06/10/2026 (R-4, decisão D-4).**
+`examTimerTick(deltaMs)` recebe o tempo real decorrido (`HAL_GetTick` no
+firmware, a base monotônica no simulador) e avança o modelo da monitoração e o
+exame, com qualquer tela aberta. Até ali o exame só andava quando o
+`calorimeterTask` disparava, 500 ms por vez, e o LVGL não recupera o atraso de
+um temporizador: medido no simulador, o exame registrava de 81 % a 100 % do
+tempo real. Uma sessão tem **teto de 24 h**, e ao chegar nele o exame é
+finalizado e salvo.
 
 ### 5.3 Interrupções
 
@@ -255,8 +259,12 @@ stateDiagram-v2
 ⚠️ **As funções do `examFlow` aceitam mais origens do que o diagrama mostra.**
 Quem impede as outras transições é a **navegação**, e não o `examFlow`:
 - `examFlowEnterMonitoring` leva **qualquer** estado ≠ RECORDING a READY
-  (`examFlow.c:136-142`);
-- `examFlowAbort` leva qualquer estado a IDLE (`:257-285`);
+  (`examFlow.c:149-155`);
+- `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado **mesmo
+  gravando**, sem fechar a gravação: ela fica aberta no armazenamento e toda
+  gravação seguinte é recusada até reiniciar (visto no roteiro de captura em
+  06/10/2026; P-24);
+- `examFlowAbort` leva qualquer estado a IDLE (`:281-309`);
 - `examFlowStartSetup` descarta a gravação vindo de qualquer estado
   (`:106-120`).
 
@@ -298,16 +306,17 @@ flowchart TB
     ALM --> BAR[sinalizador na<br/>barra de status]
     CAL -->|calorimeterSignalOk| SEN
     ALM -->|alarmsTechActive:<br/>motivo de invalidez| EXF
-    CAL -->|examFlowTick 500 ms<br/>o relógio do exame| EXF
+    TICK[examTimerTick<br/>tempo real do laço] --> CAL
+    TICK --> EXF
 ```
 
 Três ligações do diagrama são as que menos se esperam:
 - o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:152-153`
   lê `calorimeterSignalOk()` para levantar `SIGNAL_BAD`;
-- o alarme **alimenta o arquivo**: `examFlow.c:324-340` lê `alarmsTechActive()`
+- o alarme **alimenta o arquivo**: `examFlow.c:351-364` lê `alarmsTechActive()`
   para gravar o motivo de invalidez de cada amostra;
-- o **relógio do exame** vem da tarefa da tela (`calorimeterStep`, que chama
-  `examFlowTick`).
+- o **relógio do exame** vem do laço principal, por `examTimerTick`, e não da
+  tela (desde 06/10/2026).
 
 O firmware **não** calcula Haldane, STPD nem BTPS: VO2 e VCO2 chegam prontos do
 analisador, e o firmware só aplica Weir abreviado,
@@ -334,6 +343,7 @@ A mesma árvore `Application/` compila nos dois. O que muda:
 |---|---|---|
 | Laço | `main.c` | `LvglSimulator::tick` (`lvglsimulator.cpp`) |
 | Fonte do tique | `HAL_GetTick` | `QElapsedTimer` |
+| Relógio do exame | `examTimerTick(agora − antes)`, com `HAL_GetTick` | o mesmo `examTimerTick`, com o tique do LVGL; a bateria injeta o delta |
 | Sensor | gerador sintético | exame real em loop; ar sem exame |
 | Armazenamento | RAM | arquivo |
 | Falha de `assert` | laço infinito, tela congelada | grava `lv_assert.txt` e aborta |

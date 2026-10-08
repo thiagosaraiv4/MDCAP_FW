@@ -35,6 +35,10 @@ dependências, com estas exceções:
 | `cor-de-curva.py` | A cor de uma curva cumpre semântica, separação em daltonismo e contraste nos três temas? |
 | `auditoria-quiosque.ps1` | Os `.bat` do modo quiosque funcionam a partir do pacote extraído, e o PC fica como estava? |
 | `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
+| `sim-construir.sh` | O simulador de depuração compila **e liga**? (ligação em duas etapas: o `ld` pode sair com erro calado e deixar um `.exe` zerado) |
+| `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? |
+| `sim-rodar.ps1 -tiros [-tema <t>]` | As 38 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto |
+| `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1 |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
@@ -173,3 +177,20 @@ NUL e exige que o detector o ache antes de reportar árvore limpa.
 > 05/09/2026. Os dois viviam em `MDCAP_FW/` e foram apagados junto com a pasta
 > em `252c6f6` — o mesmo commit que trouxe estes utilitários para cá. A guarda
 > de NUL do `check-arm.sh` foi resgatada antes, e é o `verifica-nul.sh`.
+
+**`sim-construir.sh`, `sim-rodar.ps1`, `controle-negativo.py`** — viviam na pasta
+temporária da sessão e foram apagados pelo Windows entre 25/09 e 06/10/2026,
+junto com os registros de referência da bateria. São o que toda rodada usa:
+compilar, rodar a bateria comparando os **nomes** dos casos (em 24/09 um caso
+deixou de rodar sem falhar, e o total sozinho não mostrou) e desfazer cada
+regra para ver o caso falhar. Em 06/10 a sabotagem da tela 34 do roteiro
+**passou verde** depois de uma mudança num auxiliar de teste: o caso cobrava
+"> 0" e o auxiliar passou a pôr uma leitura na janela. Mexeu no auxiliar,
+repete os controles dos casos que dependem dele.
+
+**`estado.csv` da captura** — "38 png, código 0" diz que os arquivos saíram, e
+não o que mostram. Por onze dias as telas com exame foram fotografadas com o
+ar no lugar do paciente, e duas traziam "Falha ao gravar" na faixa pelo menos desde 22/09.
+O arquivo põe ao lado de cada foto o que o aparelho tinha na hora; e
+`runRoteiroTests()`, na bateria, percorre o mesmo roteiro e recusa essas telas.
+**As fotos continuam tendo de ser olhadas.**

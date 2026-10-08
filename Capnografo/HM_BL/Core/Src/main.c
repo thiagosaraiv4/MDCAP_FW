@@ -23,6 +23,7 @@
 #endif
 #include <app.h>
 #include <mag.h>
+#include <examFlow.h>
 #if HM_BL_DEMO
 /* wd_splashPage: e por ele que main() sabe que o splash acabou de montar
  * as telas -- ver o comentario da semeadura, abaixo. */
@@ -412,6 +413,12 @@ int main(void)
         {
             uint32_t agora = HAL_GetTick();
             magTick(agora - magAnterior);
+            /* O RELOGIO DO EXAME TAMBEM ANDA AQUI (R-4, decisao D-4 de
+             * 25/09/2026). Ate 06/10/2026 ele so andava quando o timer da tela
+             * de monitoracao disparava, 500 ms por vez, e o atraso do timer se
+             * perdia. Mesmo delta do MAG: e o unico relogio de tempo real que
+             * roda com qualquer tela aberta. */
+            examTimerTick(agora - magAnterior);
             magAnterior = agora;
         }
 

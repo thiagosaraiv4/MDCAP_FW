@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria no commit `c556901`; resultados de 24/09/2026 |
+| **Base** | código e bateria da árvore do R-4, de 06/10/2026; resultados de 24/09 a 06/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -12,12 +12,13 @@
 | Instrumento | Como roda | O que verifica | Camada |
 |---|---|---|---|
 | **Bateria de navegação e lógica** | `HM_BL_NAVTEST=<arquivo> QtLvgl.exe`, com `HM_BL_EXAMS` numa pasta vazia; sai com 0 se tudo passa | máquina de estados, alarmes, sensores, armazenamento, calendário, persistência de calibração, temas, toque geométrico, textos | simulador |
-| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 38 telas em PNG 800×480, mais `heap.csv` com o uso de memória | simulador |
+| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 38 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
 | **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle | simulador no Windows |
 | **Fidelidade ao desenho** | `tools/fidelidade-desenho.py` | geometria dos blocos contra os desenhos aprovados | captura |
 | **Cor** | `tools/cor-de-curva.py`, `tools/tinta-sobre-preenchimento.py` | contraste WCAG e separação em daltonismo, com a cor como o painel RGB565 mostra | paleta |
 | **Quiosque** | `tools/auditoria-quiosque.ps1 -Pacote <pasta>` | os `.bat` do pacote de apresentação | pacote extraído |
 | **Compilação para o alvo** | `make` em `HM_BL/`, com o GCC do CubeIDE. É conferência independente: **o build oficial é o do CubeIDE** (DOC-SW-09 §3), sem prova de equivalência | que o firmware compila e liga, tamanho, warnings novos | ELF |
+| **Controle negativo** | `python tools/controle-negativo.py tools/controles/<x>.py` | aplica uma sabotagem por build, roda a bateria, diz se algum caso do assunto pegou, restaura e confere o SHA-1 | simulador |
 | **Leitura por SWD** | scripts em `HM_BL/Docs/` (`decodifica-estado.py`, `framebuffer-para-png.py`, `analisa-heap.py`) | estado de arranque, framebuffer e heap lidos da placa em execução | alvo |
 | **Revisão independente** | agente sem o contexto do projeto, com prompt adversário | defeitos que os instrumentos não alcançam | código |
 
@@ -58,7 +59,44 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24 e 25/09/2026
+## 3. Resultados de 24/09 a 06/10/2026
+
+**06/10, R-4 e roteiro de captura:** bateria **1014 ok / 0 falhas**: os 988 de
+25/09 conferidos pelo nome (`tools/sim-rodar.ps1 -referencia`), 21 novos em
+`runFase1R4Tests()` e 5 em `runRoteiroTests()`. Captura: 38/38, código 0, e
+olhada. Firmware pelo Makefile: 500.540 B de código, `.bss` 2.475.032 B, nenhum warning
+novo; o build oficial, do CubeIDE, não foi refeito.
+
+*R-4.* O mesmo tempo em passos de 500, 480/520 e 37 ms dá o mesmo exame (61
+amostras, 12,0000 kcal); amostra única depois de 35 s parado; teto de 24 h.
+Cinco sabotagens por `tools/controle-negativo.py tools/controles/r4.py`, todas
+pegas. A ligação do relógio no laço do simulador não é alcançada pela bateria,
+que roda de dentro dele: foi conferida pela captura da tela 34, cujo
+cronômetro passa dos 10:00 injetados.
+
+*Roteiro de captura.* Olhar as capturas refeitas mostrou defeitos do
+**instrumento**, e não do produto. A captura dava 38/38 e código 0, e a
+bateria seguia verde, com:
+
+- **o ar no lugar do paciente** nas telas com exame, desde o R-2 (25/09): o
+  simulador só entrega o paciente com o exame ao vivo, e os roteiros que
+  gravam em laço fechado gravavam a leitura deixada pela tela anterior (a
+  26, com as curvas no piso do eixo);
+- **gráficos vazios** nas telas 09, 10 e 34, desde o R-3 (25/09): a
+  gravação zera o histórico, e essas telas contavam com o que sobrava;
+- **"Falha ao gravar" na faixa** das telas 19 e 22, pelo menos desde 22/09
+  (está nas capturas do pacote 1.0.12): a tela 14 fica gravando, a 15 trocava
+  o estado sem fechar a gravação, e o armazenamento recusava as seguintes.
+
+Corrigido no roteiro. `runRoteiroTests()` percorre o roteiro na ordem e
+recusa tela que grave o ar, que termine com falha de gravação ou que abra o
+gráfico sem curva; cinco sabotagens (`tools/controles/roteiro.py`), todas
+pegas. A captura passou a gravar `estado.csv`, com o estado do exame, os
+alarmes e a primeira amostra de cada foto. **Captura feita antes de 06/10
+não vale para as telas com exame.** O terceiro defeito expôs um ponto do
+produto, registrado como P-24 (DOC-SW-10 §3).
+
+**25/09, R-2 e R-3:** bateria 988 ok / 0 falhas; cinco sabotagens.
 
 **25/09, depois da auditoria da documentação:** bateria **966 ok / 0 falhas**.
 São os 932 de antes, conferidos pelo nome, e 34 casos novos em
@@ -90,7 +128,7 @@ O histórico de resultados por emissão está no `RELATORIO_SW_FW.md` §4.2.
 | Desempenho no alvo com as telas atuais | o firmware com as telas novas não foi gravado |
 | Persistência no alvo | backends em RAM no firmware de demonstração |
 | Persistência de ajustes e limites | a bateria não instala essa persistência (DOC-SW-03 RS-ALM-11, RS-ARM-05) |
-| Relógio do exame em tempo real | só se mede na placa (R4-01) |
+| Relógio do exame em tempo real, **no alvo** | no simulador o delta é injetado (06/10); na placa ele vem de `HAL_GetTick`, e só lá se mede |
 
 Provado em silício até hoje: tela e toque (28/08), GPU NeoChrom (29/08), porta
 serial virtual USB (29/08), leitura do estado por SWD com o framebuffer baixado
@@ -116,8 +154,8 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
-| RS-FLX-12 | O tempo do exame é tempo real, e não depende de qual tela está aberta | runFase1Tests (R4-02) | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-12 | O tempo do exame é tempo real: entra por `examTimerTick(deltaMs)`, chamado do laço… | runFase1Tests (R4-02); runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ =… | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
 | RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta… | "sem exame, o sensor le o AR" | ✅ números provisórios |
@@ -142,6 +180,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
+| RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
@@ -179,7 +218,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-14 dos 70 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 9 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+14 dos 71 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 8 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -210,10 +249,10 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware** | 🔴 |
 | P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09 | ⚪ |
 | P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
-| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) | 🟢 simulador, 25/09 |
-| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) | 🟢 simulador, 24/09 |
-| P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) | ⚪ |
-| P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) | 🟢 simulador, 24/09 |
+| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | 🟢 simulador, 25/09 |
+| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | 🟢 simulador, 24/09 |
+| P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟡 simulador, 06/10; no alvo falta medir |
+| P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
 | P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: 🟡 **decisão pendente** (R8-01): gesto e retenção | ⚪ |
 | P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ⛔ R-5, Fase 2; RS-MED-02: ✅ | 🟡 |
@@ -227,3 +266,6 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 | 🔴 |
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟡 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
+| P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) | ⚪ |
+| P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | — | — | 🟡 |
+| P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | ⚪ |

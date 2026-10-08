@@ -49,7 +49,7 @@ Cada requisito tem:
 | FW04 | Desenvolver sistema de armazenamento de dados de exames | RS-ARM-01, RS-ARM-02, RS-ARM-05, RS-ARM-07, RS-FLX-07 |
 | FW05 | Desenvolver sistema para exportação de exames em formato .CSV via USB | RS-ARM-03, RS-ARM-08 |
 | FW06 | Integrar comunicação com o hardware de aquisição de dados (sensores) | RS-MED-01, RS-MED-02, RS-ALM-09, RS-MAG-05 |
-| FW07 | Desenvolver a aplicação principal (integração de todos os sistemas e implementação da regra de negócio) | RS-FLX-01 a RS-FLX-12 |
+| FW07 | Desenvolver a aplicação principal (integração de todos os sistemas e implementação da regra de negócio) | RS-FLX-01 a RS-FLX-14 |
 | FW08 | (fora da proposta, 29/08/2026) interface serial com o analisador de gases | RS-MAG-01 a RS-MAG-04, RS-MAG-06 |
 
 11 requisitos não saem de item da proposta; são **derivados** (do RT, da norma
@@ -78,8 +78,8 @@ acrescentadas além do contratado.
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | SW02 | `gui/testFlow.c`, `examStore.c` | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | ERU-M01, M02, P07 | `gui/calorimeter.c` | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | FW07; derivado pelo RT (24/09) | `gui/calorimeter.c` | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | FW07; derivado pelo RT (24/09) | `examFlow.c` | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
-| RS-FLX-12 | O tempo do exame é tempo real, e não depende de qual tela está aberta | FW07; derivado pelo RT | `examFlow.c`, `gui/calorimeter.c` | runFase1Tests (R4-02) | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | FW07; derivado pelo RT (24/09) | `examFlow.c` | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-12 | O tempo do exame é tempo real: entra por `examTimerTick(deltaMs)`, chamado do laço principal, e não depende de qual tela está aberta. Depois de um atraso grava-se **uma amostra só**, com o tempo real decorrido (D-4) | FW07; derivado pelo RT | `examFlow.c`, `gui/calorimeter.c`, `Core/Src/main.c` | runFase1Tests (R4-02); runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 
 ## 2. Medida e cálculo
 
@@ -114,6 +114,7 @@ acrescentadas além do contratado.
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | SW03 | `alarms.c` | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede FR, não (D-2) | FW03; decisão D-2 do RT (25/09) | `alarms.c` | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo, encerrado) decide o que depende de "exame ativo": alarmes, plausibilidade, histórico, tela inicial e o paciente do simulador | FW07; derivado (R-2) | `examFlow.c/.h` | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
+| RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo sozinho (D-4) | FW07; decisão D-4 do RT (25/09) | `examFlow.c` | runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |
 
 ## 4. Armazenamento e exportação
 
@@ -203,9 +204,10 @@ verificação, está no DOC-SW-08 §7.
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | 🟡 **decisão pendente** (R8-01): gesto e retenção |
-| RS-FLX-11 | P-06, P-07 | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3) |
-| RS-FLX-12 | P-08, P-09 | 🟡 entrar na tela não anda mais o exame; o passo fixo continua (R4-01, **decisão pendente**) |
+| RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-12 | P-08, P-09 | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 | RS-FLX-13 | P-05 | ✅ |
+| RS-FLX-14 | P-23 | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |
 | RS-IHM-09 | P-19 | ✅ |
 | RS-MAG-05 | P-14 | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | P-14 | ⛔ as recusas são descartadas hoje |

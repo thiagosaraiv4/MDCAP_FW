@@ -361,7 +361,7 @@ static lv_obj_t * dot_record;     /* ponto vermelho de "gravar", fora da gravaca
 static lv_obj_t * ic_record;      /* disquete de "finalizar", durante */
 
 static void calorimeterTask(lv_timer_t * timer);
-static void calorimeterStep(bool avanca);
+static void calorimeterStep(uint32_t dtMs, bool tela);
 static void calorimeterResetTrends(void);
 static void refreshTrendLegend(void);
 static bool valuesPlausible(void);
@@ -2367,27 +2367,43 @@ static void refreshTrendLegend(void)
 static void calorimeterTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
-    calorimeterStep(true);
+    /* O timer da tela so REDESENHA (R-4, 06/10/2026). O exame anda por
+     * examTimerTick(), chamado do laco principal com o tempo real. */
+    calorimeterStep(0u, true);
 }
 
 /**
  * Um passo da monitoracao.
  *
- * @param avanca true no timer: o exame anda CAL_TASK_MS, a janela de
- *               variabilidade recebe uma leitura, a tendencia e a energia
- *               acumulam. false ao ENTRAR na tela: so redesenha com os valores
- *               de agora.
+ * @param dtMs milissegundos de tempo REAL desde o passo anterior do modelo. Zero
+ *             quer dizer "nao passou tempo": so redesenha.
+ * @param tela true para atualizar os widgets. O laco principal chama com false;
+ *             o timer da tela e a entrada na tela, com dtMs zero e true.
  *
- * SEPARADO EM 24/09/2026 (R4-02 da segunda revisao). Antes a entrada na tela
- * chamava a tarefa inteira, e cada volta dos graficos ampliados, cada "Retomar"
- * e cada fim de calibracao somava 500 ms ao exame sem tempo nenhum ter passado:
- * medido no simulador, 40 idas e voltas ao grafico levaram o exame de 350 s a
- * 370 s e gravaram 2 amostras a mais. O sinal e o oposto do atraso que o timer
- * perde (R4-01), e um escondia o outro. A chamada na entrada existe para o
- * primeiro quadro nao mostrar numeros velhos, e isso so pede a parte de tela.
+ * HISTORIA.
+ *  - 24/09/2026 (R4-02): a entrada na tela deixou de andar o exame. Antes cada
+ *    volta dos graficos ampliados somava 500 ms: 40 idas e voltas, 20 s e 2
+ *    amostras a mais sem tempo nenhum ter passado.
+ *  - 06/10/2026 (R-4, decisao D-4): o passo fixo de 500 ms saiu. O exame andava
+ *    500 ms a cada disparo do timer da tela, e o timer do LVGL nao recupera
+ *    atraso: medido no simulador, o exame registrava de 81 % a 100 % do tempo
+ *    real, conforme o periodo do laco. Agora o tempo vem de quem chama.
+ *
+ * A JANELA DE 5 MIN continua recebendo uma leitura a cada CAL_TASK_MS de tempo
+ * real, por um acumulador proprio: sao 600 leituras, e chamada a cada volta do
+ * laco ela encheria em segundos. Uma leitura por chamada, no maximo: depois de
+ * um atraso nao se repete a mesma leitura varias vezes (D-4).
  */
-static void calorimeterStep(bool avanca)
+static void calorimeterStep(uint32_t dtMs, bool tela)
 {
+    /* Antes de a tela existir nao ha o que avancar nem o que desenhar: o laco
+     * principal chama isto desde o arranque, e o splash monta as telas depois. */
+    if(wd_calorimeterPage == NULL) return;
+
+    const bool avanca = (dtMs > 0u);
+    static uint32_t varAccMs;
+    bool leituraNova = false;
+
     /* SEM EXAME, NADA ENTRA NO HISTORICO (22/09/2026). Esta tarefa nao para
      * depois da primeira visita a monitoracao, e o historico (tendencia e
      * janela de variabilidade) nao e zerado entre exames. Sem exame o sensor le
@@ -2397,10 +2413,15 @@ static void calorimeterStep(bool avanca)
     const bool semExame = (examFlowContext() == EXAM_CTX_NONE);
 
     if(!semExame && avanca) {
-        varHistVO2[varIdx]  = hmbl.sensorData.VO2;
-        varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
-        varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
-        if(varCount < VAR_WINDOW) varCount++;
+        varAccMs += dtMs;
+        if(varAccMs >= CAL_TASK_MS) {
+            varAccMs %= CAL_TASK_MS;
+            varHistVO2[varIdx]  = hmbl.sensorData.VO2;
+            varHistVCO2[varIdx] = hmbl.sensorData.VCO2;
+            varIdx = (uint16_t)((varIdx + 1) % VAR_WINDOW);
+            if(varCount < VAR_WINDOW) varCount++;
+            leituraNova = true;
+        }
     }
 
     /* Valores implausiveis derrubam a confianca ANTES de qualquer calculo:
@@ -2421,8 +2442,13 @@ static void calorimeterStep(bool avanca)
     }
     if(signalOk != prevOk) calorimeterTranslateWidgets();
 
-    lastCvVO2  = coefVariation(varHistVO2,  varCount);
-    lastCvVCO2 = coefVariation(varHistVCO2, varCount);
+    /* 600 leituras por grandeza: so quando a janela mudou, ou para a tela. */
+    if(leituraNova || tela) {
+        lastCvVO2  = coefVariation(varHistVO2,  varCount);
+        lastCvVCO2 = coefVariation(varHistVCO2, varCount);
+    }
+
+    if(tela) {
     updateVarArc(&arcVO2,  lastCvVO2);
     updateVarArc(&arcVCO2, lastCvVCO2);
     updateSubstrates(hmbl.sensorData.RQ);
@@ -2471,32 +2497,23 @@ static void calorimeterStep(bool avanca)
         else
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
+    }   /* if(tela) */
 
     /* ----- energia acumulada ----- */
     {
-        static examState_t prevState = EXAM_IDLE;
         examState_t st = examFlowState();
 
-        /* Gravacao nova zera o acumulado. O numero e "energia DESTE exame":
-         * carregar o total do exame anterior seria pior que nao ter o numero.
-         *
-         * Esta deteccao roda tambem na entrada da tela (avanca false), e so a
-         * soma espera o tique: ela depende de ver um estado FORA da gravacao
-         * entre duas gravacoes, e quem via era, muitas vezes, justamente a
-         * entrada na tela. Finalizar, voltar a monitoracao e gravar de novo sem
-         * tique no meio levava o total do exame anterior para o seguinte. A
-         * bateria pega ("gravacao nova zera a energia acumulada"). */
-        if(st == EXAM_RECORDING && prevState != EXAM_RECORDING)
-            calorimeterResetEnergy();
-        prevState = st;
-
+        /* Gravacao nova zera o acumulado em examFlowStartRecording(), por
+         * calorimeterRestartHistory() (R-3). Ate 06/10/2026 isto era detectado
+         * aqui, vendo o estado mudar entre dois passos, e falhava quando duas
+         * gravacoes vinham sem passo nenhum no meio. */
         if(avanca && st == EXAM_RECORDING) {
             /* REE vem em kcal/dia; 86400 s no dia. */
-            energyKcal += (double)hmbl.sensorData.REE * (CAL_TASK_MS / 1000.0) / 86400.0;
+            energyKcal += (double)hmbl.sensorData.REE * ((double)dtMs / 1000.0) / 86400.0;
 
-            energySinceMs += CAL_TASK_MS;
+            energySinceMs += dtMs;
             if(energySinceMs >= energyStepMs) {
-                energySinceMs -= energyStepMs;
+                energySinceMs %= energyStepMs;   /* um ponto so, mesmo com atraso */
 
                 if(energyCount >= TREND_POINTS) {
                     /* Decima: fica com um ponto sim outro nao e dobra o passo.
@@ -2553,9 +2570,9 @@ static void calorimeterStep(bool avanca)
         refreshTrendLegend();
     }
 
-    if(!semExame && avanca) trendSinceMs += CAL_TASK_MS;   /* ver o comeco da tarefa */
+    if(!semExame && avanca) trendSinceMs += dtMs;   /* ver o comeco da tarefa */
     if(avanca && trendSinceMs >= trendStepMs) {
-        trendSinceMs -= trendStepMs;
+        trendSinceMs %= trendStepMs;   /* um ponto so, mesmo com atraso */
 
         lv_chart_set_next_value(chartGas, srVO2,  (int32_t)hmbl.sensorData.VO2);
         lv_chart_set_next_value(chartGas, srVCO2, (int32_t)hmbl.sensorData.VCO2);
@@ -2574,15 +2591,25 @@ static void calorimeterStep(bool avanca)
         trendBad[TREND_POINTS - 1] = examFlowWhyInvalid() ? 1u : 0u;
     }
 
-    if(avanca) examFlowTick(CAL_TASK_MS);
+    /* O tempo do exame e a amostra andam em examFlowTick(), que examTimerTick()
+     * chama logo depois deste passo. */
 
     /* A confirmacao do marcador tem prioridade sobre o relogio enquanto durar:
      * o tempo decorrido volta sozinho e nao se perde nada, mas a confirmacao
      * so aparece uma vez. So o timer desconta o prazo dela; entrar na tela nao
      * e tempo passando. */
     if(avanca) {
-        if(markerMsgMs > CAL_TASK_MS) markerMsgMs -= CAL_TASK_MS;
-        else                          markerMsgMs = 0;
+        if(markerMsgMs > dtMs) markerMsgMs -= dtMs;
+        else                   markerMsgMs = 0;
+    }
+    if(!tela) return;
+
+    /* O exame pode mudar de estado sem toque nenhum (o teto de 24 h o finaliza):
+     * os rotulos que dependem do estado acompanham. */
+    {
+        static examState_t estadoNaTela = EXAM_IDLE;
+        const examState_t agora = examFlowState();
+        if(agora != estadoNaTela) { estadoNaTela = agora; calorimeterTranslateWidgets(); }
     }
     if(markerMsgMs == 0) {
         lv_obj_remove_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
@@ -2944,7 +2971,16 @@ lv_obj_t * calorimeterRecordButton(void)
     return bt_record;
 }
 
-void calorimeterTaskForTest(void) { calorimeterStep(true); }
+/* Um passo de CAL_TASK_MS pelo caminho de verdade, com o delta injetado: o
+ * modelo e o exame por examTimerTick(), depois a tela. E assim que a bateria faz
+ * o tempo andar de forma deterministica (decisao D-4). */
+void calorimeterTaskForTest(void)
+{
+    examTimerTick(CAL_TASK_MS);
+    calorimeterStep(0u, true);
+}
+
+void calorimeterModelTick(uint32_t dtMs) { calorimeterStep(dtMs, false); }
 
 /* A caixa da fileira secundaria, para a bateria olhar o WIDGET: rotulo e
  * visibilidade. Um caso que so conferisse hmbl.monitor.testMode passaria com a
@@ -3004,5 +3040,5 @@ void loadCalorimeterScreen(void)
     calorimeterTranslateWidgets();
     /* So a parte de tela: entrar na monitoracao nao e tempo de exame passando
      * (R4-02, ver calorimeterStep). */
-    calorimeterStep(false);
+    calorimeterStep(0u, true);
 }

@@ -42,6 +42,7 @@ static uint16_t    markerCount;
 static uint32_t    lastMarkerT_s;
 static char        pendingNote[EXAM_NOTE_LEN];
 static uint32_t    lastExamId;
+static bool        autoFinished;   /* encerrado pelo teto de 24 h */
 
 void examFlowInit(void)
 {
@@ -215,6 +216,7 @@ bool examFlowStartRecording(void)
     alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
 
     state = EXAM_RECORDING;
+    autoFinished = false;
     elapsedMs = 0;
     sinceSampleMs = intervalMs;  /* grava a primeira amostra de imediato */
 
@@ -370,15 +372,41 @@ uint16_t examFlowWhyInvalid(void)
     return why;
 }
 
+void examTimerTick(uint32_t deltaMs)
+{
+    if(deltaMs == 0u) return;
+    calorimeterModelTick(deltaMs);
+    examFlowTick(deltaMs);
+}
+
+bool examFlowAutoFinished(void)
+{
+    return autoFinished && state == EXAM_FINISHED;
+}
+
 void examFlowTick(uint32_t dtMs)
 {
     if(state != EXAM_RECORDING) return;
+
+    /* TETO DE 24 H (decisao D-4). O exame que chega nele e finalizado e SALVO,
+     * como se o operador tivesse tocado em Finalizar. Se o salvamento falhar o
+     * estado continua RECORDING, o alarme de armazenamento sobe por
+     * examFlowFinish(), e a proxima chamada tenta de novo. */
+    if(dtMs >= EXAM_MAX_DURATION_MS - elapsedMs) {
+        elapsedMs = EXAM_MAX_DURATION_MS;
+        if(examFlowFinish() != 0u) autoFinished = true;
+        return;
+    }
 
     elapsedMs     += dtMs;
     sinceSampleMs += dtMs;
 
     if(sinceSampleMs < intervalMs) return;
-    sinceSampleMs -= intervalMs;
+    /* Resto, e nao subtracao (D-4): depois de um atraso de varios intervalos
+     * grava-se UMA amostra agora, com o tempo real, e a cadencia segue dali.
+     * Com a subtracao sobravam intervalos inteiros no acumulador, e as chamadas
+     * seguintes gravavam amostras em rajada para "recuperar". */
+    sinceSampleMs %= intervalMs;
 
     examSample_t s;
     s.t_s      = elapsedMs / 1000u;

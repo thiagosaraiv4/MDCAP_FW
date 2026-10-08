@@ -128,13 +128,38 @@ void examFlowAbort(void);
 /** Fecha e salva o exame. Devolve o id gravado, ou 0 em falha. */
 uint32_t examFlowFinish(void);
 
+/** Teto de uma sessao de exame (decisao D-4 de 25/09/2026): 24 h continuas.
+ *  Ao chegar nele o exame e finalizado e salvo sozinho. Mantem o tempo do exame,
+ *  em ms num uint32_t, a 49 dias de distancia do estouro. */
+#define EXAM_MAX_DURATION_MS (24u * 3600u * 1000u)
+
 /**
- * @brief Avanca o tempo do exame. Chamar do timer da tela de monitoramento.
+ * @brief O relogio do exame. Chamar do LACO PRINCIPAL, com o tempo real.
+ * @param deltaMs milissegundos decorridos desde a chamada anterior
+ *
+ * R-4, decisao D-4. No firmware o delta vem de HAL_GetTick(); no simulador, da
+ * base monotonica dele; na bateria, o caso injeta o delta que quer. Avanca o
+ * modelo da monitoracao (calorimeterModelTick) e depois o exame (examFlowTick).
+ * Nao depende de tela nenhuma estar aberta.
+ */
+void examTimerTick(uint32_t deltaMs);
+
+/** true se o exame em FINISHED foi encerrado pelo teto de 24 h, e nao pelo
+ *  operador. Vale ate o proximo exame comecar. */
+bool examFlowAutoFinished(void);
+
+/**
+ * @brief Avanca o tempo do exame em dtMs e grava a amostra quando o intervalo
+ *        vence. Chamado por examTimerTick(); a bateria tambem o chama direto.
  * @param dtMs milissegundos desde a chamada anterior
  *
- * A amostragem do exame (uma a cada 10 s) e independente da taxa de
- * atualizacao da tela (2 Hz): o acumulador vive aqui para que mudar o ritmo da
+ * A amostragem do exame (uma a cada 10, 30 ou 60 s) e independente da taxa de
+ * atualizacao da tela: o acumulador vive aqui para que mudar o ritmo da
  * interface nao altere o conteudo do registro clinico.
+ *
+ * ATRASO (D-4): se passou mais de um intervalo desde a ultima amostra, grava-se
+ * UMA amostra, com o tempo real decorrido. Nada de amostras repetidas para
+ * "recuperar" as que faltaram.
  */
 void examFlowTick(uint32_t dtMs);
 

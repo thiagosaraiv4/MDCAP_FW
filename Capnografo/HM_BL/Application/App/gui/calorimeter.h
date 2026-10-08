@@ -51,6 +51,10 @@ void calorimeterFormatElapsed(uint32_t seg, char * buf, size_t n);
  *  janela de variabilidade sem esperar cinco minutos de relogio. */
 void calorimeterTaskForTest(void);
 
+/** O modelo da monitoracao avanca dtMs de tempo real: janela de 5 min,
+ *  plausibilidade, energia e tendencias. Sem tela. Chamado por examTimerTick(). */
+void calorimeterModelTick(uint32_t dtMs);
+
 /** Fileira secundaria (FiO2, VT/FeO2, VE/FeCO2, RF), i de 0 a 3: a caixa e o
  *  rotulo, para a bateria conferir o que a tela mostra em cada modo. */
 lv_obj_t *   calorimeterSecondaryCell(uint32_t i);

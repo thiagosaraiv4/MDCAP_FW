@@ -1,0 +1,26 @@
+# Controles negativos do roteiro de captura (runRoteiroTests, 06/10/2026).
+# Uso: python tools/controle-negativo.py tools/controles/roteiro.py
+SIM = 'Simulador/lvglsimulator.cpp'
+
+SABOTAGENS = [
+    {'id': 'S1', 'o_que': 'o roteiro grava sem pedir a leitura do paciente (o defeito de 25/09 a 06/10)',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': '    simSensorsSetMute(false);\n    sensorsTick(500);\n    calorimeterTaskForTest();\n}\n',
+     'para': '}\n'},
+    {'id': 'S2', 'o_que': 'a tela 34 avanca so o exame, e nao o modelo (graficos vazios)',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': '    avancaExameReal(10);\n    loadCalorimeterScreen();',
+     'para': '    leituraDoPaciente();\n    for(int i = 0; i < 60; i++) examFlowTick(10000);\n    loadCalorimeterScreen();'},
+    {'id': 'S3', 'o_que': 'a tela 15 troca o estado com a gravacao da 14 aberta (telas 19 e 22 com "Falha ao gravar")',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': '    examFlowAbort();\n    examFlowEnterSetup();\n    patientSetFieldsForTest("teste"',
+     'para': '    examFlowEnterSetup();\n    patientSetFieldsForTest("teste"'},
+    {'id': 'S4', 'o_que': 'a tela 09 abre o grafico com o que houver na tendencia',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': 'static void loadChartsGasesDemo(void) { monitoracaoParaOGrafico(); loadCalChartsGases(); }',
+     'para': 'static void loadChartsGasesDemo(void) { loadCalChartsGases(); }'},
+    {'id': 'S5', 'o_que': 'a leitura do paciente chega, mas o modelo nao a julga (amostras carimbadas "implausivel")',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': '    simSensorsSetMute(false);\n    sensorsTick(500);\n    calorimeterTaskForTest();\n}\n',
+     'para': '    simSensorsSetMute(false);\n    sensorsTick(500);\n}\n'},
+]

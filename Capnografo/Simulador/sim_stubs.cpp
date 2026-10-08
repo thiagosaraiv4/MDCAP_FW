@@ -151,15 +151,21 @@ static bool simMuted = false;
 
 void simSensorsSetMute(bool on) { simMuted = on; }
 
-/* Paciente ligado = ha um exame, do cadastro ao finalizado. Sem exame (a tela
- * inicial antes do primeiro, ou depois de abortar) o sensor le o ar.
+/* Paciente ligado = exame AO VIVO (pronto ou gravando). Fora dele o sensor le o
+ * ar: sem exame, no cadastro, na calibracao e depois de finalizar.
  *
- * Primeiro foi "so pronto e gravando"; a captura do grafico ampliado, tirada
- * depois de finalizar, mostrou as duas curvas despencando no ultimo ponto, e o
- * historico da monitoracao nao e zerado entre exames -- o ar de cadastro e
- * calibracao entraria no grafico do exame seguinte. A bateria pode pedir o
- * paciente sempre, para conferir o arquivo sem montar um exame (ver
- * simLoopPacienteSempre) -- e confere a regra de verdade a parte. */
+ * A regra ja foi esta, e foi alargada para "do cadastro ao finalizado" porque
+ * a captura do grafico ampliado, tirada depois de finalizar, mostrava as duas
+ * curvas despencando no ultimo ponto, e o historico da monitoracao nao era
+ * zerado entre exames. Voltou a ser esta em 25/09/2026, com o R-2 e o R-3: o
+ * contexto do exame passou a ser um so, e a gravacao zera o historico.
+ *
+ * QUEM GRAVA EM LACO FECHADO TEM DE PEDIR A LEITURA: o roteiro de captura entra
+ * em gravacao e avanca o exame sem rodar o sensor, e por onze dias gravou o ar
+ * que a tela anterior deixou (ver leituraDoPaciente em lvglsimulator.cpp).
+ *
+ * A bateria pode pedir o paciente sempre, para conferir o arquivo sem montar um
+ * exame (ver simLoopPacienteSempre) -- e confere a regra de verdade a parte. */
 static bool simPacienteSempre = false;
 void simLoopPacienteSempre(bool on) { simPacienteSempre = on; }
 

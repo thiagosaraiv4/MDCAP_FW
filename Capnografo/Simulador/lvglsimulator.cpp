@@ -104,6 +104,55 @@ static void avancaExameReal(uint32_t minutos)
     }
 }
 
+/**
+ * Uma leitura do PACIENTE no modelo, para o roteiro que grava em laco fechado.
+ *
+ * Desde o R-2 (25/09/2026) o simulador so entrega o paciente com o exame ao
+ * vivo; fora dele o sensor le o ar. Os roteiros abaixo entram em gravacao e
+ * avancam o exame sem rodar o sensor, entao gravam a leitura que a tela
+ * ANTERIOR do roteiro deixou no modelo. Vindo da tela inicial, essa leitura
+ * passou a ser ar: VO2 e VCO2 em zero, e a captura 26 saiu com as duas curvas
+ * chapadas no piso do eixo (visto em 06/10/2026, onze dias depois do R-2).
+ * Nenhum caso da bateria olhava o que o roteiro grava; agora olha
+ * (runRoteiroTests).
+ *
+ * A volta da tarefa vem junto, e nao e enfeite: entrar na monitoracao redesenha
+ * a tela, e o redesenho julga a leitura que houver. Com o ar, o julgamento e
+ * "implausivel" -- e quem grava em laco fechado, sem o modelo rodar, carimba
+ * esse julgamento velho em todas as amostras: a tela 22 chegou a mostrar
+ * "0 amostras, 720 suspeitas" com o paciente ja no sensor.
+ *
+ * Chamar DEPOIS de entrar na monitoracao (antes, a leitura ainda e a do ar) e
+ * ANTES de comecar a gravar (a volta da tarefa anda 500 ms de relogio).
+ */
+static void leituraDoPaciente(void)
+{
+    simSensorsSetMute(false);
+    sensorsTick(500);
+    calorimeterTaskForTest();
+}
+
+/**
+ * Os graficos ampliados da monitoracao AO VIVO, com dez minutos de exame real.
+ *
+ * As telas 09, 10 e 18 chamavam a funcao do produto direto e mostravam o que
+ * houvesse na tendencia. Enquanto o historico atravessava exames havia sempre
+ * alguma curva; desde que a gravacao o zera (R-3), a tela anterior do roteiro
+ * deixa a tendencia vazia e as tres capturas sairam com a grade e um ponto no
+ * piso. Cada uma monta agora o estado que quer mostrar.
+ */
+static void monitoracaoParaOGrafico(void)
+{
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    avancaExameReal(10);
+    calChartsSetSource(0);
+}
+
+static void loadChartsGasesDemo(void) { monitoracaoParaOGrafico(); loadCalChartsGases(); }
+static void loadChartsMetabDemo(void) { monitoracaoParaOGrafico(); loadCalChartsMetab(); }
+static void loadChartsFiO2Demo(void)  { monitoracaoParaOGrafico(); loadCalChartsFiO2(); }
+
 static void loadCalVentilator(void)
 {
     calorimeterSetMode(MODE_VENTILATOR);
@@ -156,6 +205,14 @@ static void loadSplashDemo(void)
 
 static void loadPatientIncompleteDemo(void)
 {
+    /* A tela 14 fica GRAVANDO, e examFlowEnterSetup() troca o estado sem fechar
+     * a gravacao: ela ficava aberta no armazenamento, e dali em diante toda
+     * gravacao do roteiro era recusada. As telas 19 e 22 sairam com "Falha ao
+     * gravar" na faixa pelo menos desde 22/09/2026 (esta nas capturas do pacote
+     * 1.0.12), a 19 com a energia vazia e a 22 mostrando o exame da tela 06.
+     * No aparelho o cadastro nao e alcancavel gravando; quem impede e a
+     * navegacao, e nao o examFlow (DOC-SW-10). */
+    examFlowAbort();
     examFlowEnterSetup();
     patientSetFieldsForTest("teste", "11111", 0, 0, UNKNOW);
     lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
@@ -170,6 +227,7 @@ static void loadInfoDemo(void)
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
     calorimeterTranslateWidgets();
     for(int i = 0; i < 12; i++) examFlowTick(10000);
@@ -210,6 +268,7 @@ static void loadCalResultsDemo(void)
 {
     examFlowAbort();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     if(examFlowStartRecording()) {
         for(int i = 0; i < 40; i++) examFlowTick(10000);
         examFlowFinish();
@@ -244,6 +303,7 @@ static void loadExamListDemo(void)
     lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s",
                 "Leito 3 - continuo");
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     if(examFlowStartRecording()) {
         /* 720 amostras a 10 s = 2 h, que ja sai da escala de minutos e mostra
          * o formato novo de duracao na propria captura. */
@@ -257,6 +317,7 @@ static void loadExamListDemo(void)
 static void loadCalChartsEnergyDemo(void)
 {
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
     calorimeterResetEnergy();
     for(int i = 0; i < 240; i++) calorimeterTaskForTest();
@@ -330,6 +391,7 @@ static void loadSpanNoFileDemo(void)
     alarmsTick(100);
     examFlowAbort();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     for(int p = 0; p < 60; p++) calorimeterTaskForTest();
 
     calChartsSetSource(0);
@@ -360,7 +422,12 @@ static void loadRecordingAlarmDemo(void)
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
     examFlowStartRecording();
-    for(int i = 0; i < 60; i++) examFlowTick(10000);
+    /* Dez minutos pelo caminho de verdade, sensor e relogio do exame juntos.
+     * Ate 06/10/2026 isto era examFlowTick() direto, que avanca o exame e nao
+     * a tendencia: desde que a gravacao zera as curvas (R-3), a captura saia
+     * com o cronometro em 10:00 e os dois graficos vazios -- um estado que o
+     * aparelho nao tem. */
+    avancaExameReal(10);
     loadCalorimeterScreen();
 }
 
@@ -376,16 +443,17 @@ static void loadMarkerBarDemo(void)
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
 
     /* Duas barras, separadas, para a captura mostrar que sao marcas pontuais
      * e nao uma grade.
      *
-     * O laco anda pela TAREFA DA TELA e nao por examFlowTick: quem empilha
-     * ponto na tendencia e calorimeterTask, e ela ja chama examFlowTick por
-     * dentro. Avancar o exame por fora fazia o exame correr 20 vezes mais
-     * rapido que o grafico — os dois marcadores caiam no mesmo par de pontos,
-     * encostados na borda direita, e a foto parecia um defeito de desenho. */
+     * O laco anda por calorimeterTaskForTest() e nao por examFlowTick: ela
+     * chama examTimerTick(), que avanca a tendencia e o exame juntos (R-4).
+     * Avancar so o exame fazia o exame correr 20 vezes mais rapido que o
+     * grafico — os dois marcadores caiam no mesmo par de pontos, encostados
+     * na borda direita, e a foto parecia um defeito de desenho. */
     for(int ponto = 0; ponto < 60; ponto++) {
         if(ponto == 20 || ponto == 42) examFlowMarker();
         for(int k = 0; k < 20; k++) calorimeterTaskForTest();
@@ -439,6 +507,7 @@ static void loadAnthroFromExamDemo(void)
     hmbl.patient.weightKg = 72;
     hmbl.patient.heightCm = 161;
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
     for(int i = 0; i < 2; i++) examFlowTick(10000);
     examFlowFinish();
@@ -506,6 +575,7 @@ static void loadPanPastDemo(void)
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
 
     for(int i = 0; i < 140; i++) {
@@ -534,6 +604,7 @@ static void loadInvalidBandDemo(void)
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
 
     float veSalvo = hmbl.sensorData.VE;
@@ -562,6 +633,7 @@ static void loadSpanAllDemo(void)
     examFlowAbort();
     examStoreInstallSimBackend();
     examFlowEnterMonitoring();
+    leituraDoPaciente();
     examFlowStartRecording();
 
     float veSalvo = hmbl.sensorData.VE;
@@ -596,8 +668,8 @@ static const struct {
     /* Estava fora do tour e por isso escapou da revisao visual: continuou com
      * o estilo do capnografo depois que todas as outras mudaram. */
     {"08-gerais",                  loadGeneralDemo, false},
-    {"09-grafico-gases",           loadCalChartsGases, false},
-    {"10-grafico-metabolico",      loadCalChartsMetab, false},
+    {"09-grafico-gases",           loadChartsGasesDemo, false},
+    {"10-grafico-metabolico",      loadChartsMetabDemo, false},
     /* Nao e uma tela nova, e um ESTADO que nenhuma captura mostrava. A faixa
      * de alarme so aparece com condicao ativa, e o que ninguem fotografa
      * ninguem revisa — foi assim que a tela de ajustes gerais ficou para tras
@@ -609,7 +681,7 @@ static const struct {
     {"15-cadastro-incompleto",     loadPatientIncompleteDemo, false},
     {"16-abertura",                loadSplashDemo, false},
     {"17-apagar-confirmacao",      loadDeleteConfirmDemo, false},
-    {"18-grafico-fio2",            loadCalChartsFiO2, false},
+    {"18-grafico-fio2",            loadChartsFiO2Demo, false},
     {"19-grafico-energia",         loadCalChartsEnergyDemo, false},
     {"20-calibracao-fatores",      loadCalCalibScreen, false},
     {"21-licencas",                loadCalLicensesScreen, false},
@@ -3396,6 +3468,243 @@ static void runFase1R2R3Tests()
         hmbl.settings.general.sampleIntervalS = intervaloAntes;
         examFlowAbort();
     }
+}
+
+/* ---- FASE 1: R-4, O RELOGIO DO EXAME (decisao D-4, 06/10/2026) -----------
+ *
+ * O exame andava 500 ms a cada disparo do timer da tela, e o atraso do timer se
+ * perdia: medido, de 81 % a 100 % do tempo real. Agora o tempo entra por
+ * examTimerTick(deltaMs), e aqui o delta e INJETADO: o mesmo total de tempo, em
+ * passos de tamanhos diferentes, tem de dar o mesmo exame. Cada caso visto
+ * falhar com a regra desfeita.
+ * ------------------------------------------------------------------------ */
+static void r4Sinal(void)
+{
+    hmbl.sensorData.VO2 = 250.0f; hmbl.sensorData.VCO2 = 200.0f;
+    hmbl.sensorData.RQ = 0.80f;   hmbl.sensorData.FiO2 = 21.0f;
+    hmbl.sensorData.VE = 8.0f;    hmbl.sensorData.REE = 1728.0f;
+}
+
+/* Grava 600 s de exame com o passo pedido; devolve tempo, amostras e energia. */
+static void r4Grava(uint32_t passoA, uint32_t passoB,
+                    uint32_t * seg, uint32_t * amostras, double * kcal, uint16_t * janela)
+{
+    examFlowAbort();
+    alarmsInit();
+    r4Sinal();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    const uint32_t id = examStoreRecordingId();
+    uint32_t total = 0;
+    bool a = true;
+    while(total < 600000u) {
+        uint32_t d = a ? passoA : passoB;
+        a = !a;
+        if(total + d > 600000u) d = 600000u - total;
+        examTimerTick(d);
+        total += d;
+    }
+    *seg      = examFlowElapsedSec();
+    *amostras = examStoreSampleCount(id);
+    *kcal     = (double)calorimeterEnergyKcal();
+    *janela   = calorimeterVarCount();
+    examFlowAbort();
+}
+
+static void runFase1R4Tests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+
+    /* --- o mesmo tempo, em passos diferentes, da o mesmo exame --- */
+    {
+        uint32_t s1, n1, s2, n2, s3, n3; double e1, e2, e3; uint16_t j1, j2, j3;
+        r4Grava(500, 500, &s1, &n1, &e1, &j1);     /* o passo de sempre */
+        r4Grava(480, 520, &s2, &n2, &e2, &j2);     /* irregular */
+        r4Grava(37, 37, &s3, &n3, &e3, &j3);       /* laco rapido, passo quebrado */
+        const double esperado = 1728.0 * 600.0 / 86400.0;   /* 12 kcal */
+
+        navCheck("R-4: 600 s em passos de 500 ms sao 600 s de exame", s1 == 600u);
+        navCheck("R-4: em passos de 480 e 520 ms tambem", s2 == 600u);
+        navCheck("R-4: e em passos de 37 ms tambem", s3 == 600u);
+        navCheck("R-4: o numero de amostras nao depende do passo", n1 == n2 && n2 == n3 && n1 >= 60u);
+        navCheck("R-4: a energia e REE x tempo real nos tres",
+                 fabs(e1 - esperado) < 0.01 && fabs(e2 - esperado) < 0.01 && fabs(e3 - esperado) < 0.01);
+        navCheck("R-4: a janela de 5 min recebe uma leitura a cada 500 ms de tempo real",
+                 j1 == 600 && j2 >= 598 && j3 >= 598);
+        navLog << QString("      R-4: %1/%2/%3 amostras; %4/%5/%6 kcal; janela %7/%8/%9")
+                      .arg(n1).arg(n2).arg(n3).arg(e1, 0, 'f', 4).arg(e2, 0, 'f', 4).arg(e3, 0, 'f', 4)
+                      .arg(j1).arg(j2).arg(j3);
+    }
+
+    /* --- a janela nao enche em segundos num laco rapido --- */
+    {
+        examFlowAbort();
+        r4Sinal();
+        examFlowEnterMonitoring();
+        calorimeterRestartHistory();
+        uint32_t total = 0;
+        while(total < 10000u) { examTimerTick(37u); total += 37u; }
+        navCheck("R-4: 10 s em passos de 37 ms poem 20 leituras na janela, e nao 270",
+                 calorimeterVarCount() >= 19 && calorimeterVarCount() <= 21);
+        examFlowAbort();
+    }
+
+    /* --- atraso: UMA amostra, com o tempo real, sem rajada para recuperar --- */
+    {
+        examFlowAbort();
+        alarmsInit();
+        r4Sinal();
+        examFlowEnterMonitoring();
+        navCheck("R-4: gravacao para o teste de atraso", examFlowStartRecording());
+        const uint32_t id = examStoreRecordingId();
+        examTimerTick(500);                               /* a primeira amostra */
+        navCheck("R-4: a primeira amostra sai no primeiro passo", examStoreSampleCount(id) == 1u);
+        examTimerTick(35000);                             /* 35 s sem rodar */
+        examSample_t s;
+        navCheck("R-4: depois de 35 s parado, grava UMA amostra",
+                 examStoreSampleCount(id) == 2u);
+        navCheck("R-4: com o tempo real decorrido",
+                 examStoreReadSample(id, 1, &s) && s.t_s == 35u && examFlowElapsedSec() == 35u);
+        for(int k = 0; k < 8; k++) examTimerTick(500);    /* 4 s: ainda nao venceu */
+        navCheck("R-4: e as chamadas seguintes nao gravam rajada para recuperar",
+                 examStoreSampleCount(id) == 2u);
+        for(int k = 0; k < 4; k++) examTimerTick(500);    /* completa o intervalo */
+        navCheck("R-4: a cadencia segue: a proxima sai quando o intervalo vence",
+                 examStoreSampleCount(id) == 3u);
+        examFlowAbort();
+    }
+
+    /* --- o teto de 24 h finaliza e salva --- */
+    {
+        examFlowAbort();
+        alarmsInit();
+        r4Sinal();
+        examFlowEnterMonitoring();
+        const uint32_t antes = examStoreCount();
+        navCheck("R-4: gravacao para o teste do teto", examFlowStartRecording());
+        const uint32_t id = examStoreRecordingId();
+        examTimerTick(500);
+        examTimerTick(EXAM_MAX_DURATION_MS - 10500u);     /* 10 s antes do teto */
+        navCheck("R-4: 10 s antes das 24 h ainda grava",
+                 examFlowState() == EXAM_RECORDING && !examFlowAutoFinished());
+        examTimerTick(10000);                             /* chega ao teto */
+        navCheck("R-4: nas 24 h o exame e finalizado sozinho",
+                 examFlowState() == EXAM_FINISHED && examFlowAutoFinished());
+        navCheck("R-4: e fica salvo, com as amostras",
+                 examStoreCount() == antes + 1u && examStoreSampleCount(id) >= 2u &&
+                 examFlowLastExamId() == id);
+        navCheck("R-4: o tempo para nas 24 h", examFlowElapsedSec() == 86400u);
+        examTimerTick(60000);
+        navCheck("R-4: e nao anda depois de finalizado", examFlowElapsedSec() == 86400u);
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        navCheck("R-4: o cabecalho mostra a duracao final",
+                 QString(lv_label_get_text(calorimeterHeaderMsg())) == "1d 0:00");
+        examFlowStartRecording();
+        navCheck("R-4: o exame seguinte nao herda a marca do teto", !examFlowAutoFinished());
+        examFlowAbort();
+    }
+
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+}
+
+/* ---- O ROTEIRO DE CAPTURA NAO GRAVA O AR (06/10/2026) ---------------------
+ *
+ * As 38 capturas sao conferidas por olho, e por onze dias ninguem olhou. Desde
+ * o R-2 o simulador so entrega o paciente com o exame ao vivo, e os roteiros
+ * que gravam em laco fechado passaram a gravar a leitura deixada pela tela
+ * anterior: o ar. As curvas sairam chapadas no piso (tela 26) e a bateria
+ * seguiu verde, porque nenhum caso olhava o que o roteiro grava.
+ *
+ * Percorre o roteiro NA ORDEM, com uma volta do sensor entre uma tela e outra:
+ * e o que o laco do simulador faz enquanto a captura espera, e e essa volta que
+ * poe o ar no modelo quando a tela anterior nao tem exame ao vivo. Forcar o ar
+ * antes de cada tela acusaria as que herdam, de proposito, a monitoracao da
+ * anterior.
+ *
+ * Conta como "o ar no lugar do paciente":
+ *   - a tela termina com o exame ao vivo, o enlace de pe e VO2 zero no modelo;
+ *   - a tela salvou, ou esta gravando, um exame cuja primeira amostra tem VO2
+ *     zero.
+ * Com o enlace caido (o alarme da tela 11) nao se cobra: ali os numeros sao os
+ * ultimos validos, de proposito.
+ * ------------------------------------------------------------------------ */
+/* O que o roteiro tinha em 06/10/2026. Tela nova com exame so aumenta. */
+static const int ROTEIRO_MIN_AO_VIVO  = 19;
+static const int ROTEIRO_MIN_GRAVADAS = 14;
+
+static void runRoteiroTests()
+{
+    int comAr = 0, aoVivo = 0, gravadas = 0, janela34 = -1;
+    int comFalha = 0, pontos09 = -1;
+    QStringList quais, quaisFalha;
+
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    examFlowAbort();
+    for(int i = 0; i < S_TOUR_N; i++) {
+        sensorsTick(500);                     /* a volta do laco entre duas telas */
+        const uint32_t ultimoAntes = examFlowLastExamId();
+
+        guiShowPage(NULL);
+        simSensorsSetMute(false);
+        s_tour[i].load();
+
+        bool ar = false;
+        if(examFlowContext() == EXAM_CTX_LIVE && sensorsLinkUp()) {
+            aoVivo++;
+            if(!(hmbl.sensorData.VO2 > 0.0f)) ar = true;
+        }
+        uint32_t id = 0;
+        if(examFlowState() == EXAM_RECORDING) id = examStoreRecordingId();
+        else if(examFlowLastExamId() != ultimoAntes) id = examFlowLastExamId();
+        examSample_t s;
+        if(id != 0u && examStoreSampleCount(id) > 0u && examStoreReadSample(id, 0, &s)) {
+            gravadas++;
+            if(!(s.VO2 > 0.0f)) ar = true;
+            /* Paciente no sensor, e a amostra carimbada com o julgamento da
+             * leitura de ANTES: e o mesmo defeito, um passo adiante. */
+            if(s.invalidWhy & EXAM_WHY_IMPLAUSIBLE) ar = true;
+        }
+        if(ar) { comAr++; quais << s_tour[i].name; }
+        if(alarmsTechActive(ALARM_TECH_STORAGE_FAIL)) { comFalha++; quaisFalha << s_tour[i].name; }
+        if(strncmp(s_tour[i].name, "09-", 3) == 0) {
+            const int32_t * v = calorimeterTrendData(CAL_TREND_VO2);
+            pontos09 = 0;
+            for(uint32_t k = 0; v && k < calorimeterTrendPoints(); k++)
+                if(v[k] != LV_CHART_POINT_NONE && v[k] > 0) pontos09++;
+        }
+        if(strncmp(s_tour[i].name, "34-", 3) == 0) janela34 = (int)calorimeterVarCount();
+    }
+    simSensorsSetMute(false);
+    examFlowAbort();
+
+    navLog << QString("      roteiro: %1 telas com exame ao vivo, %2 com exame gravado, "
+                      "janela da tela 34 com %3 leituras, tela 09 com %4 pontos%5%6")
+                  .arg(aoVivo).arg(gravadas).arg(janela34).arg(pontos09)
+                  .arg(comAr ? QString("; COM AR: ") + quais.join(", ") : QString())
+                  .arg(comFalha ? QString("; FALHA AO GRAVAR: ") + quaisFalha.join(", ") : QString());
+    /* O piso existe para o caso nao passar verde sem olhar nada: se o roteiro
+     * mudar e as telas com exame sumirem, isto acusa antes do caso de baixo. */
+    navCheck("roteiro de captura: ha telas com exame ao vivo e com exame gravado para olhar",
+             aoVivo >= ROTEIRO_MIN_AO_VIVO && gravadas >= ROTEIRO_MIN_GRAVADAS);
+    navCheck(qPrintable(QString("roteiro de captura: nenhuma tela grava o ar no lugar do "
+                                "paciente (%1)").arg(comAr)),
+             comAr == 0);
+    /* A tela 34 grava dez minutos e mostra a MONITORACAO. Avancar so o exame
+     * deixava o cronometro em 10:00 sobre dois graficos vazios, porque a
+     * gravacao zera o historico (R-3) e quem o enche e o modelo. */
+    /* Janela CHEIA, e nao "alguma leitura": a leitura do paciente poe uma na
+     * janela, e com "> 0" o caso passava verde com o defeito de volta. */
+    navCheck("roteiro de captura: na tela 34 o modelo andou junto com o exame",
+             janela34 >= (int)calorimeterVarWindow());
+    /* Uma tela que deixa a gravacao aberta e troca o estado faz o armazenamento
+     * recusar todas as seguintes: duas capturas sairam assim por semanas. */
+    navCheck(qPrintable(QString("roteiro de captura: nenhuma tela termina com falha de "
+                                "gravacao (%1)").arg(comFalha)),
+             comFalha == 0);
+    navCheck("roteiro de captura: o grafico ampliado da tela 09 tem curva", pontos09 >= 30);
 }
 
 static void runNavTest()
@@ -7564,6 +7873,10 @@ static void runNavTest()
 
     runFase1R2R3Tests();
 
+    runFase1R4Tests();
+
+    runRoteiroTests();
+
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
 
@@ -7866,6 +8179,17 @@ void LvglSimulator::tick()
     s_cpy_us = s_scale_us = s_pix_us = 0u;
     uint32_t t_render_start = perf_start();
 
+    /* O relogio do exame, pelo mesmo examTimerTick() que o main.c do firmware
+     * chama (R-4, decisao D-4). O delta sai do tique do LVGL, que aqui e o
+     * QElapsedTimer do simulador. A bateria roda DENTRO deste tick(), entao
+     * enquanto ela roda isto nao e chamado: cada caso injeta o delta que quer. */
+    {
+        static uint32_t relogioAntes = lv_tick_get();
+        const uint32_t relogioAgora = lv_tick_get();
+        examTimerTick(relogioAgora - relogioAntes);
+        relogioAntes = relogioAgora;
+    }
+
     uint32_t next_ms = lv_timer_handler();
 
     /* A medida FECHA AQUI, e nao no fim da funcao.
@@ -8101,6 +8425,34 @@ void LvglSimulator::captureStep()
             QTextStream(&f) << s_tour[m_shot].name << ';' << mem.used_pct << ';'
                             << mem.frag_pct << ';' << (qulonglong)mem.free_size
                             << ';' << (qulonglong)mem.max_used << Qt::endl;
+        }
+
+        /* O ESTADO em que cada foto foi tirada (06/10/2026).
+         *
+         * "38 png, codigo 0" diz que os arquivos sairam, e nao o que mostram:
+         * por onze dias as telas com exame foram fotografadas com o ar no lugar
+         * do paciente. Este arquivo poe ao lado de cada foto o que o aparelho
+         * tinha na hora -- estado do exame, VO2 do modelo, alarmes tecnicos (um
+         * bit por alarmTech_t), e o exame gravado com o motivo de invalidez da
+         * primeira amostra (bits EXAM_WHY_*). */
+        QFile e(m_shotDir + "/estado.csv");
+        const bool novo = !e.exists();
+        if(e.open(QIODevice::Append | QIODevice::Text)) {
+            QTextStream ts(&e);
+            if(novo) ts << "tela;estado;contexto;vo2_modelo;alarmes_tecnicos;exame;amostras;"
+                           "vo2_amostra0;why_amostra0" << Qt::endl;
+            const uint32_t id = (examFlowState() == EXAM_RECORDING) ? examStoreRecordingId()
+                                                                    : examFlowLastExamId();
+            const uint32_t n = id ? examStoreSampleCount(id) : 0u;
+            examSample_t p;
+            memset(&p, 0, sizeof(p));
+            if(n > 0u) examStoreReadSample(id, 0, &p);
+            unsigned tec = 0u;
+            for(int a = 0; a < (int)ALARM_TECH_COUNT; a++)
+                if(alarmsTechActive((alarmTech_t)a)) tec |= 1u << a;
+            ts << s_tour[m_shot].name << ';' << (int)examFlowState() << ';'
+               << (int)examFlowContext() << ';' << hmbl.sensorData.VO2 << ';' << tec << ';'
+               << id << ';' << n << ';' << p.VO2 << ';' << p.invalidWhy << Qt::endl;
         }
     }
 

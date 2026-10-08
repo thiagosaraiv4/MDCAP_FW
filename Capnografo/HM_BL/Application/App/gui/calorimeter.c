@@ -1092,6 +1092,17 @@ static lv_obj_t * wd_noteScrim;
 static lv_obj_t * bt_noteSave;
 static lv_obj_t * bt_noteSkip;
 
+/* Confirmacao de abortar a gravacao (R-8); o painel esta mais abaixo. */
+static lv_obj_t * wd_abort;
+static lv_obj_t * wd_abortScrim;
+static lv_obj_t * lb_abortAsk;
+static lv_obj_t * lb_abortWarn;
+static lv_obj_t * lb_abortWarnSub;
+static lv_obj_t * bt_abortKeep;
+static lv_obj_t * lb_abortKeep;
+static lv_obj_t * bt_abortDiscard;
+static lv_obj_t * lb_abortDiscard;
+
 /** Posiciona o painel e o que ha dentro dele para um dos dois estados. */
 static void noteLayout(bool teclado)
 {
@@ -1371,10 +1382,157 @@ static void chartTapEvent(lv_event_t * e)
     loadCalChartsScreen((calChartTile_t)(uintptr_t)lv_event_get_user_data(e));
 }
 
+/* ---------------------------------------------------------------------------
+ * Confirmacao de abortar (R-8, decisao D-5 de 25/09/2026)
+ *
+ * Ate 07/10/2026 um toque no botao vermelho da barra apagava a gravacao em
+ * curso: quarenta minutos de exame iam embora num esbarrao, e o LVGL ainda
+ * entrega CLICKED depois de um toque longo. Agora o primeiro toque so PERGUNTA,
+ * num painel modal no padrao do "Apagar este exame?" da lista, e o exame segue
+ * gravando por tras enquanto a pergunta esta aberta. O destino de "Descartar"
+ * continua o mesmo, apagar: guardar como "interrompido" pede mudar o formato do
+ * arquivo, e ficou como debito.
+ * ------------------------------------------------------------------------- */
+static void abortDlgClose(void)
+{
+    lv_obj_add_flag(wd_abort, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void abortDlgOpen(void)
+{
+    lv_obj_remove_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(wd_abort, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_abortScrim);
+    lv_obj_move_foreground(wd_abort);
+}
+
+static void abortKeepEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    abortDlgClose();
+}
+
+static void abortDiscardEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    abortDlgClose();
+    /* SO GRAVANDO. O exame pode ter terminado com a pergunta aberta (o teto de
+     * 24 h o finaliza e salva): ali nao ha mais o que descartar, e sair para a
+     * tela inicial como se houvesse esconderia do operador que o exame ficou
+     * salvo. */
+    if(examFlowState() != EXAM_RECORDING) return;
+    examFlowAbort();
+    guiEnterRoot(loadCalHomeScreen);
+    loadCalHomeScreen();
+}
+
+static void buildAbortPanel(void)
+{
+    /* Veu por cima da pagina, clicavel: engole o toque que chegaria em
+     * "Finalizar teste" e "Marcar evento". A barra de status fica de fora, de
+     * proposito: a faixa de alarme mora nela, e a IEC 60601-1-8 quer o
+     * sinalizador visivel com qualquer coisa aberta. */
+    wd_abortScrim = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_abortScrim, 800, CAL_H);
+    lv_obj_set_pos(wd_abortScrim, 0, 0);
+    lv_obj_remove_flag(wd_abortScrim, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_flag(wd_abortScrim, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_style_bg_color(wd_abortScrim, COL_BG_APP, 0);
+    lv_obj_set_style_bg_opa(wd_abortScrim, LV_OPA_70, 0);
+    lv_obj_set_style_border_width(wd_abortScrim, 0, 0);
+    lv_obj_set_style_radius(wd_abortScrim, 0, 0);
+    lv_obj_add_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
+
+    /* Mesma largura, mesmas margens e mesmos botoes do painel de apagar
+     * (examList.c): o operador reconhece a pergunta antes de ler. */
+    wd_abort = lv_obj_create(wd_calorimeterPage);
+    lv_obj_set_size(wd_abort, 600, 220);
+    lv_obj_align(wd_abort, LV_ALIGN_TOP_MID, 0, NOTE_Y_CALMO);
+    lv_obj_remove_flag(wd_abort, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_abort, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_abort, COL_BORDER, 0);
+    lv_obj_set_style_border_width(wd_abort, 1, 0);
+    lv_obj_set_style_radius(wd_abort, 12, 0);
+    lv_obj_set_style_pad_all(wd_abort, 0, 0);
+    lv_obj_add_flag(wd_abort, LV_OBJ_FLAG_HIDDEN);
+
+    lv_obj_t * ic = lv_label_create(wd_abort);
+    lv_label_set_text(ic, ICON_ATTENTION);
+    lv_obj_set_style_text_font(ic, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(ic, COL_TEXT, 0);
+    lv_obj_set_pos(ic, 36, 30);
+
+    lb_abortAsk = lv_label_create(wd_abort);
+    lv_obj_set_style_text_font(lb_abortAsk, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_abortAsk, COL_TEXT, 0);
+    lv_obj_set_pos(lb_abortAsk, 72, 30);
+
+    /* A faixa de irreversibilidade: ambar escuro solido com tinta branca, a
+     * mesma do painel de apagar (ver examList.c e mdiTheme.c). */
+    lv_obj_t * band = lv_obj_create(wd_abort);
+    lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(band, 550, 48);
+    lv_obj_set_pos(band, 25, 76);
+    lv_obj_set_style_bg_color(band, COL_WARN_DEEP, 0);
+    lv_obj_set_style_border_width(band, 0, 0);
+    lv_obj_set_style_radius(band, 6, 0);
+    lv_obj_set_style_pad_all(band, 0, 0);
+
+    lv_obj_t * icW = lv_label_create(band);
+    lv_label_set_text(icW, ICON_ATTENTION);
+    lv_obj_set_style_text_font(icW, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(icW, COL_ON_DEEP, 0);
+    lv_obj_align(icW, LV_ALIGN_LEFT_MID, 12, 0);
+
+    lb_abortWarn = lv_label_create(band);
+    lv_obj_set_style_text_font(lb_abortWarn, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_abortWarn, COL_ON_DEEP, 0);
+    lv_obj_set_pos(lb_abortWarn, 46, 4);
+
+    lb_abortWarnSub = lv_label_create(band);
+    lv_obj_set_width(lb_abortWarnSub, 494);
+    lv_label_set_long_mode(lb_abortWarnSub, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_abortWarnSub, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(lb_abortWarnSub, COL_ON_DEEP, 0);
+    lv_obj_set_pos(lb_abortWarnSub, 46, 25);
+
+    /* Manter a esquerda, neutro; descartar a direita, vermelho. Quem so quer
+     * fechar a pergunta acerta sem ler; quem vai descartar precisa mirar. */
+    bt_abortKeep = lv_button_create(wd_abort);
+    lv_obj_set_size(bt_abortKeep, 266, 48);
+    lv_obj_set_pos(bt_abortKeep, 25, 148);
+    lv_obj_set_style_radius(bt_abortKeep, 8, 0);
+    lv_obj_set_style_bg_color(bt_abortKeep, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(bt_abortKeep, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_abortKeep, 1, 0);
+    lb_abortKeep = lv_label_create(bt_abortKeep);
+    lv_obj_set_style_text_font(lb_abortKeep, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_abortKeep, COL_TEXT, 0);
+    lv_obj_center(lb_abortKeep);
+    lv_obj_add_event_cb(bt_abortKeep, abortKeepEvent, LV_EVENT_CLICKED, NULL);
+
+    bt_abortDiscard = lv_button_create(wd_abort);
+    lv_obj_set_size(bt_abortDiscard, 266, 48);
+    lv_obj_set_pos(bt_abortDiscard, 309, 148);
+    lv_obj_set_style_radius(bt_abortDiscard, 6, 0);
+    lv_obj_set_style_bg_color(bt_abortDiscard, COL_ALARM, 0);
+    lb_abortDiscard = lv_label_create(bt_abortDiscard);
+    lv_obj_set_style_text_font(lb_abortDiscard, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_abortDiscard, COL_ON_ALARM, 0);
+    lv_obj_center(lb_abortDiscard);
+    lv_obj_add_event_cb(bt_abortDiscard, abortDiscardEvent, LV_EVENT_CLICKED, NULL);
+}
+
 static void abortEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    if(examFlowState() == EXAM_RECORDING) examFlowAbort();
+    /* Gravando, o botao PERGUNTA (R-8). O toque repetido com a pergunta aberta
+     * so a mantem aberta: o botao mora na barra de status, fora do veu. */
+    if(examFlowState() == EXAM_RECORDING) {
+        abortDlgOpen();
+        return;
+    }
     guiEnterRoot(loadCalHomeScreen);
     loadCalHomeScreen();
 }
@@ -1822,6 +1980,7 @@ void calorimeterInit(void)
 
     buildInfoPanel();
     buildNotePanel();
+    buildAbortPanel();
 
     lv_obj_add_flag(chartGas, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(chartGas, chartTapEvent, LV_EVENT_CLICKED,
@@ -2182,6 +2341,14 @@ void calorimeterTranslateWidgets(void)
     lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
 
     lv_label_set_text(lb_marker, TXT(STR_MARKER));
+
+    if(lb_abortAsk) {
+        lv_label_set_text(lb_abortAsk,     TXT(STR_ABORT_ASK));
+        lv_label_set_text(lb_abortWarn,    TXT(STR_DELETE_WARN));
+        lv_label_set_text(lb_abortWarnSub, TXT(STR_ABORT_WARN_SUB));
+        lv_label_set_text(lb_abortKeep,    TXT(STR_ABORT_KEEP));
+        lv_label_set_text(lb_abortDiscard, TXT(STR_ABORT_DISCARD));
+    }
 
     /* Os dois arcos de substrato levam rotulo traduzido; os de variabilidade
      * sao siglas de grandeza e nao mudam de idioma. */
@@ -2610,6 +2777,11 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
         static examState_t estadoNaTela = EXAM_IDLE;
         const examState_t agora = examFlowState();
         if(agora != estadoNaTela) { estadoNaTela = agora; calorimeterTranslateWidgets(); }
+        /* A pergunta de abortar so existe GRAVANDO: se o exame acabou com ela
+         * aberta, ela sai. Senao ficaria na tela um "Descartar Exame" sobre um
+         * exame que ja esta salvo. */
+        if(agora != EXAM_RECORDING && wd_abort &&
+           !lv_obj_has_flag(wd_abort, LV_OBJ_FLAG_HIDDEN)) abortDlgClose();
     }
     if(markerMsgMs == 0) {
         lv_obj_remove_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
@@ -3019,6 +3191,11 @@ lv_obj_t * calorimeterInfoPanel(void)  { return wd_info; }
 /* Para o teste olhar o WIDGET e nao so o modelo: um caso que confere apenas
  * examFlowMarkerCount() passa verde com o painel da nota nunca abrindo. */
 lv_obj_t * calorimeterNotePanel(void)     { return wd_note; }
+lv_obj_t * calorimeterAbortPanel(void)    { return wd_abort; }
+lv_obj_t * calorimeterAbortScrim(void)    { return wd_abortScrim; }
+lv_obj_t * calorimeterAbortAsk(void)      { return lb_abortAsk; }
+lv_obj_t * calorimeterAbortKeep(void)     { return bt_abortKeep; }
+lv_obj_t * calorimeterAbortDiscard(void)  { return bt_abortDiscard; }
 lv_obj_t * calorimeterNoteTextarea(void)  { return ta_note; }
 lv_obj_t * calorimeterNoteKeyboard(void)  { return kb_note; }
 
@@ -3031,6 +3208,9 @@ void loadCalorimeterScreen(void)
      * e voltar deixaria metade da monitoracao coberta por um pedido de texto
      * que ninguem mais lembra ter comecado. */
     if(wd_note) noteClose();
+    /* E a pergunta de abortar: voltar a tela com ela aberta seria reencontrar
+     * um "Descartar Exame" que ninguem mais lembra ter pedido. */
+    if(wd_abort) abortDlgClose();
     guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);

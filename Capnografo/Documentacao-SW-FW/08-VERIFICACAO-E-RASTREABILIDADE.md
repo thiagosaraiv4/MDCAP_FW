@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria da árvore do R-4, de 06/10/2026; resultados de 24/09 a 06/10/2026 |
+| **Base** | código e bateria da árvore do R-8, de 07/10/2026; resultados de 24/09 a 07/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -12,7 +12,7 @@
 | Instrumento | Como roda | O que verifica | Camada |
 |---|---|---|---|
 | **Bateria de navegação e lógica** | `HM_BL_NAVTEST=<arquivo> QtLvgl.exe`, com `HM_BL_EXAMS` numa pasta vazia; sai com 0 se tudo passa | máquina de estados, alarmes, sensores, armazenamento, calendário, persistência de calibração, temas, toque geométrico, textos | simulador |
-| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 38 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
+| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 39 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
 | **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle | simulador no Windows |
 | **Fidelidade ao desenho** | `tools/fidelidade-desenho.py` | geometria dos blocos contra os desenhos aprovados | captura |
 | **Cor** | `tools/cor-de-curva.py`, `tools/tinta-sobre-preenchimento.py` | contraste WCAG e separação em daltonismo, com a cor como o painel RGB565 mostra | paleta |
@@ -59,7 +59,15 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 06/10/2026
+## 3. Resultados de 24/09 a 07/10/2026
+
+**07/10, R-8 e P-24:** bateria **1034 ok / 0 falhas**: os 1014 de 06/10
+conferidos pelo nome (dois mudam de nome porque levam a contagem de telas,
+que passou de 38 a 39), 20 novos em `runFase1R8Tests()`. Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas.
+Captura: 39/39, código 0, e olhada; a tela 39 é a pergunta de abortar.
+Firmware pelo Makefile: 502.532 B de código, `.bss` 2.475.072 B, nenhum warning novo; o
+build oficial, do CubeIDE, não foi refeito. **A pergunta de abortar não foi
+exercitada com o toque real do Windows nem no alvo.**
 
 **06/10, R-4 e roteiro de captura:** bateria **1014 ok / 0 falhas**: os 988 de
 25/09 conferidos pelo nome (`tools/sim-rodar.ps1 -referencia`), 21 novos em
@@ -149,7 +157,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-03 | Gravar uma amostra a cada intervalo escolhido pelo operador (10, 30 ou 60 s)… | "cadencia das series de tendencia", "o passo do mais/menos acompanha o exame" | ✅ |
 | RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR" | ✅ |
 | RS-FLX-05 | Iniciar e finalizar a gravação; ao finalizar, salvar e mostrar o resultado antes da lista | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
-| RS-FLX-06 | Abortar a gravação descarta o exame | runFase1Tests (R8-02) | 🟡 **decisão pendente** (R8-01): gesto e retenção |
+| RS-FLX-06 | Abortar a gravação descarta o exame depois de uma confirmação: o primeiro toque abre a… | runFase1Tests (R8-02); runFase1R8Tests ("R-8: …", com controle negativo) | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-07 | Um exame interrompido por falta de energia continua legível | "o exame sobrevive a interrupcao" | ✅ |
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
@@ -181,6 +189,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |
+| RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
@@ -218,7 +227,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-14 dos 71 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 8 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+14 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 7 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -254,7 +263,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟡 simulador, 06/10; no alvo falta medir |
 | P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
-| P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: 🟡 **decisão pendente** (R8-01): gesto e retenção | ⚪ |
+| P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) | 🟢 simulador, 07/10 |
 | P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ⛔ R-5, Fase 2; RS-MED-02: ✅ | 🟡 |
 | P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | RS-PLT-08 | RS-PLT-08: ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 | 🔴 |
 | P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: ⛔ formato não informado; R-7, Fase 3; RS-MAG-06: ⛔ as recusas são descartadas hoje | 🔴 |
@@ -267,5 +276,5 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟡 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
 | P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) | ⚪ |
-| P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | — | — | 🟡 |
+| P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |
 | P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | ⚪ |

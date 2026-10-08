@@ -130,6 +130,10 @@ aparece aqui.
   `examTimerTick`) a janela, as tendências e a energia avançam; com `tela`, os
   widgets são atualizados. O temporizador da tela e a entrada na tela chamam com
   `dtMs` zero: só redesenham.
+- **Confirmação de abortar** (R-8): gravando, `abortEvent` só abre o painel
+  `wd_abort`, sobre um véu clicável que cobre a página; o exame segue andando.
+  `abortDiscardEvent` só descarta se o estado ainda é `RECORDING`. O painel
+  fecha sozinho se o exame acaba com ele aberto, e ao reentrar na tela.
 - **Plausibilidade só com exame ao vivo** (READY ou RECORDING): sem exame, o
   sensor lê o ar, e isso é o esperado.
 - **Estado estacionário** exige a janela cheia e os dois CV dentro do limiar
@@ -162,7 +166,8 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
 - **Exame em gravação não pode ser apagado** pela lista.
 
 **Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
-com um toque só (R8-01, decisão pendente). `readHeader` recusa versão mais nova,
+depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como
+"interrompido" fica como débito (D-5). `readHeader` recusa versão mais nova,
 então um formato v3 não seria lido pelo firmware de hoje.
 
 ---
@@ -205,7 +210,7 @@ Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB
 inicia exame, `0xCF` encerra. **A espera de 40 s é regra do `mag.c`:** antes dela,
 `magIniciaExame()` recusa e nada é enviado. **Mas o exame não bloqueia pela
 recusa:** `examFlowStartRecording` faz `(void)magIniciaExame();`
-(`examFlow.c:188-192`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
+(`examFlow.c:196-200`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
 barreira efetiva hoje é a duração da tela de calibração: no aparelho, 6 passos de
 6.667 ms, que não terminam antes dos 40 s (`testFlow.c:930-940`); no simulador,
 3 s.

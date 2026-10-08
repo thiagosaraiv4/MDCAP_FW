@@ -650,6 +650,25 @@ static void loadSpanAllDemo(void)
     loadCalChartsScreen(CAL_CHART_GASES);
 }
 
+/* A pergunta de abortar (R-8), sobre um exame gravando ha dez minutos.
+ *
+ * E um ESTADO, e nao uma tela: so existe depois de um toque no botao vermelho
+ * da barra, com o exame gravando. Entra no roteiro pela mesma regra da
+ * confirmacao de apagar (tela 17): o que nenhuma captura mostra, ninguem revisa
+ * -- e este e o painel que fica entre um esbarrao e quarenta minutos de exame. */
+static void loadAbortConfirmDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    avancaExameReal(10);
+    loadCalorimeterScreen();
+    lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -702,6 +721,7 @@ static const struct {
     {"36-nota-com-teclado",        loadMarkerNoteKbDemo, true},
     {"37-monitoracao-larga",       loadWideDemo, false},
     {"38-cadastro-trazido-do-exame", loadAnthroFromExamDemo, false},
+    {"39-abortar-confirmacao",     loadAbortConfirmDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -3609,6 +3629,216 @@ static void runFase1R4Tests()
     hmbl.settings.general.sampleIntervalS = intervaloAntes;
 }
 
+/* ---- FASE 1: R-8, ABORTAR PEDE CONFIRMACAO (decisao D-5), E O P-24 ---------
+ *
+ * Um toque no botao vermelho da barra apagava a gravacao em curso. Agora o
+ * primeiro toque so pergunta, num painel modal no padrao do "Apagar este
+ * exame?", e o exame segue gravando enquanto a pergunta esta aberta. O P-24 e
+ * o defeito que o roteiro de captura expos em 06/10/2026: entrar no cadastro
+ * ou na calibracao GRAVANDO deixava a gravacao aberta no armazenamento.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/r8.py).
+ * ------------------------------------------------------------------------ */
+static bool r8Aberto(void)
+{
+    return !lv_obj_has_flag(calorimeterAbortPanel(), LV_OBJ_FLAG_HIDDEN) &&
+           !lv_obj_has_flag(calorimeterAbortScrim(), LV_OBJ_FLAG_HIDDEN);
+}
+
+static lv_point_t r8Centro(lv_obj_t * o)
+{
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    lv_point_t c = { (a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2 };
+    return c;
+}
+
+static QString r8Rotulo(lv_obj_t * botao)
+{
+    return QString(lv_label_get_text(lv_obj_get_child(botao, 0)));
+}
+
+/* Um exame gravando ha 20 s, na tela de monitoracao, com a pergunta fechada. */
+static uint32_t r8Gravando(void)
+{
+    examFlowAbort();
+    alarmsInit();
+    r4Sinal();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    for(int k = 0; k < 41; k++) examTimerTick(500);
+    calorimeterTaskForTest();
+    return examStoreRecordingId();
+}
+
+static void runFase1R8Tests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto     idiomaAntes    = hmbl.settings.general.idiom;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+
+    /* --- o primeiro toque so pergunta; a resposta e que decide --- */
+    {
+        examFlowAbort();
+        const uint32_t salvosAntes = examStoreCount();
+        const uint32_t id = r8Gravando();
+        const uint32_t n  = examStoreSampleCount(id);
+
+        navCheck("R-8: a pergunta nasce fechada, com o exame gravando",
+                 !r8Aberto() && id != 0u && n >= 2u);
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: gravando, o toque em abortar abre a confirmacao", r8Aberto());
+        navCheck("R-8: e o exame continua gravando, com as mesmas amostras",
+                 examFlowState() == EXAM_RECORDING && examStoreRecordingId() == id &&
+                 examStoreSampleCount(id) == n && visiblePageIs("calorimetro"));
+        navCheck("R-8: a pergunta e os dois botoes tem os textos da decisao D-5",
+                 QString(lv_label_get_text(calorimeterAbortAsk())) ==
+                     "Deseja realmente cancelar este exame?" &&
+                 r8Rotulo(calorimeterAbortKeep()) == "Manter Exame" &&
+                 r8Rotulo(calorimeterAbortDiscard()) == "Descartar Exame");
+
+        /* O VEU. Painel que parece modal e nao e deixaria "Finalizar teste"
+         * receber o toque por tras da pergunta. Com lv_indev_search_obj, a
+         * funcao que o LVGL usa para decidir quem recebe o aperto. */
+        lv_obj_update_layout(lv_screen_active());
+        lv_point_t pFim = r8Centro(calorimeterRecordButton());
+        lv_point_t pMar = r8Centro(calorimeterMarkerButton());
+        navCheck("R-8: com a pergunta aberta, 'Finalizar' e 'Marcar evento' ficam atras do veu",
+                 lv_indev_search_obj(lv_screen_active(), &pFim) == calorimeterAbortScrim() &&
+                 lv_indev_search_obj(lv_screen_active(), &pMar) == calorimeterAbortScrim());
+        lv_point_t pSim = r8Centro(calorimeterAbortDiscard());
+        lv_point_t pNao = r8Centro(calorimeterAbortKeep());
+        navCheck("R-8: e cada botao da pergunta recebe o proprio toque",
+                 lv_indev_search_obj(lv_screen_active(), &pSim) == calorimeterAbortDiscard() &&
+                 lv_indev_search_obj(lv_screen_active(), &pNao) == calorimeterAbortKeep());
+        navCheck("R-8: os dois botoes tem o mesmo tamanho, acima do alvo minimo de toque",
+                 lv_obj_get_width(calorimeterAbortKeep()) == lv_obj_get_width(calorimeterAbortDiscard()) &&
+                 lv_obj_get_height(calorimeterAbortKeep()) == lv_obj_get_height(calorimeterAbortDiscard()) &&
+                 lv_obj_get_height(calorimeterAbortKeep()) >= TOUCH_MIN);
+
+        /* O exame nao espera a resposta. */
+        for(int k = 0; k < 20; k++) examTimerTick(500);
+        navCheck("R-8: com a pergunta aberta o exame segue gravando amostras",
+                 examStoreSampleCount(id) == n + 1u && r8Aberto());
+
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: tocar de novo em abortar mantem a pergunta, e nao descarta",
+                 r8Aberto() && examFlowState() == EXAM_RECORDING &&
+                 examStoreRecordingId() == id);
+
+        lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: 'Manter Exame' fecha a pergunta e nao mexe no exame",
+                 !r8Aberto() && examFlowState() == EXAM_RECORDING &&
+                 examStoreRecordingId() == id && examStoreSampleCount(id) == n + 1u &&
+                 visiblePageIs("calorimetro"));
+
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        const bool reabriu = r8Aberto();
+        lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: 'Descartar Exame' apaga a gravacao e volta a tela inicial",
+                 reabriu && examFlowState() == EXAM_IDLE && examStoreRecordingId() == 0u &&
+                 examStoreCount() == salvosAntes && visiblePageIs("inicial") && !r8Aberto());
+    }
+
+    /* --- fora da gravacao nao ha o que perder: o botao so sai --- */
+    {
+        examFlowAbort();
+        r4Sinal();
+        examFlowEnterMonitoring();
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: fora da gravacao o botao so sai da tela, sem pergunta",
+                 !r8Aberto() && visiblePageIs("inicial"));
+    }
+
+    /* --- o exame acaba com a pergunta aberta (o teto de 24 h faz isso) --- */
+    {
+        examFlowAbort();
+        const uint32_t antes = examStoreCount();
+        const uint32_t id = r8Gravando();
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        const bool aberta = r8Aberto();
+        const uint32_t salvo = examFlowFinish();
+        /* SEM redesenho entre uma coisa e outra: e a janela em que o toque em
+         * "Descartar" chega com o exame ja salvo. */
+        lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+        navCheck("R-8: 'Descartar' com o exame ja salvo nao apaga nem sai da tela",
+                 aberta && salvo == id && examStoreCount() == antes + 1u &&
+                 examFlowState() == EXAM_FINISHED && examFlowLastExamId() == id &&
+                 visiblePageIs("calorimetro"));
+
+        r8Gravando();
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        const bool aberta2 = r8Aberto();
+        examFlowFinish();
+        calorimeterTaskForTest();          /* o redesenho ve o exame encerrado */
+        navCheck("R-8: se o exame acaba com a pergunta aberta, ela fecha sozinha",
+                 aberta2 && !r8Aberto() && examFlowState() == EXAM_FINISHED);
+    }
+
+    /* --- sair da tela e voltar --- */
+    {
+        const uint32_t id = r8Gravando();
+        lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+        const bool aberta = r8Aberto();
+        loadCalChartsGases();
+        examFlowEnterMonitoring();
+        navCheck("R-8: sair da tela e voltar fecha a pergunta, com o exame gravando",
+                 aberta && !r8Aberto() && examFlowState() == EXAM_RECORDING &&
+                 examStoreRecordingId() == id);
+        examFlowAbort();
+    }
+
+    /* --- a pergunta acompanha o idioma --- */
+    {
+        r8Gravando();
+        hmbl.settings.general.idiom = ENGLISH;
+        calorimeterTranslateWidgets();
+        const bool en = QString(lv_label_get_text(calorimeterAbortAsk())) ==
+                            "Do you really want to cancel this exam?" &&
+                        r8Rotulo(calorimeterAbortKeep()) == "Keep Exam" &&
+                        r8Rotulo(calorimeterAbortDiscard()) == "Discard Exam";
+        hmbl.settings.general.idiom = SPANISH;
+        calorimeterTranslateWidgets();
+        const bool es = QString(lv_label_get_text(calorimeterAbortAsk())) ==
+                            QString::fromUtf8("¿Desea realmente cancelar este examen?") &&
+                        r8Rotulo(calorimeterAbortKeep()) == "Mantener Examen" &&
+                        r8Rotulo(calorimeterAbortDiscard()) == "Descartar Examen";
+        hmbl.settings.general.idiom = PORTUGUESE;
+        calorimeterTranslateWidgets();
+        navCheck("R-8: a pergunta acompanha o idioma (en, es)", en && es);
+        examFlowAbort();
+    }
+
+    /* --- P-24: cadastro e calibracao nao se alcancam gravando --- */
+    {
+        const uint32_t id = r8Gravando();
+        examFlowEnterSetup();
+        navCheck("P-24: gravando, examFlowEnterSetup nao troca o estado nem a tela",
+                 examFlowState() == EXAM_RECORDING && examStoreRecordingId() == id &&
+                 visiblePageIs("calorimetro"));
+        examFlowEnterCalibration();
+        navCheck("P-24: nem examFlowEnterCalibration",
+                 examFlowState() == EXAM_RECORDING && examStoreRecordingId() == id &&
+                 visiblePageIs("calorimetro"));
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        navCheck("P-24: e a gravacao seguinte nao e recusada",
+                 examFlowStartRecording() && !alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        examFlowAbort();
+
+        examFlowEnterSetup();
+        const bool cad = (examFlowState() == EXAM_SETUP) && visiblePageIs("paciente");
+        examFlowEnterCalibration();
+        const bool cal = (examFlowState() == EXAM_CALIBRATING) && visiblePageIs("calibracao");
+        navCheck("P-24: fora da gravacao as duas entram como antes", cad && cal);
+        examFlowAbort();
+    }
+
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    calorimeterTranslateWidgets();
+}
+
 /* ---- O ROTEIRO DE CAPTURA NAO GRAVA O AR (06/10/2026) ---------------------
  *
  * As 38 capturas sao conferidas por olho, e por onze dias ninguem olhou. Desde
@@ -3630,9 +3860,10 @@ static void runFase1R4Tests()
  * Com o enlace caido (o alarme da tela 11) nao se cobra: ali os numeros sao os
  * ultimos validos, de proposito.
  * ------------------------------------------------------------------------ */
-/* O que o roteiro tinha em 06/10/2026. Tela nova com exame so aumenta. */
-static const int ROTEIRO_MIN_AO_VIVO  = 19;
-static const int ROTEIRO_MIN_GRAVADAS = 14;
+/* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
+ * aumenta. */
+static const int ROTEIRO_MIN_AO_VIVO  = 20;
+static const int ROTEIRO_MIN_GRAVADAS = 15;
 
 static void runRoteiroTests()
 {
@@ -7874,6 +8105,8 @@ static void runNavTest()
     runFase1R2R3Tests();
 
     runFase1R4Tests();
+
+    runFase1R8Tests();
 
     runRoteiroTests();
 

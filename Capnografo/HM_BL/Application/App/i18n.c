@@ -199,6 +199,17 @@ static const strLang_t str[STR_COUNT] = {
                         "El marcador ya está registrado. La nota es opcional y sale en el CSV."},
     [STR_NOTE_SAVE]  = {"Anotar", "Add note", "Anotar"},
     [STR_NOTE_SKIP]  = {"Sem nota", "No note", "Sin nota"},
+    /* Confirmacao de abortar (R-8, decisao D-5 de 25/09/2026). A pergunta e os
+     * dois botoes tem os textos da decisao. "Manter" a esquerda e neutro,
+     * "Descartar" a direita e vermelho, como no dialogo de apagar da lista. */
+    [STR_ABORT_ASK]      = {"Deseja realmente cancelar este exame?",
+                            "Do you really want to cancel this exam?",
+                            "¿Desea realmente cancelar este examen?"},
+    [STR_ABORT_WARN_SUB] = {"A gravação em curso será apagada e não ficará salva.",
+                            "The recording in progress will be erased and will not be saved.",
+                            "La grabación en curso se borrará y no quedará guardada."},
+    [STR_ABORT_KEEP]     = {"Manter Exame", "Keep Exam", "Mantener Examen"},
+    [STR_ABORT_DISCARD]  = {"Descartar Exame", "Discard Exam", "Descartar Examen"},
     [STR_NOTE_SAVED] = {"Nota registrada", "Note recorded", "Nota registrada"},
     [STR_NOTE_FULL]  = {"Limite de notas do exame atingido",
                         "Exam note limit reached",

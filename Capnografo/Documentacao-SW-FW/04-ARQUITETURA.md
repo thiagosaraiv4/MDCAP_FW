@@ -150,7 +150,7 @@ chamado por ninguém: o firmware não grava exame nenhum. [COMPILAÇÃO, revisã
 | Persistência | ajustes, limites de alarme, pacientes | `settingsStore`, `alarmStore`, `patientArchive` |
 | Tempo civil | calendário, fuso, formato de hora | `civilTime.c/.h` |
 | Textos | tabela central em pt, en e es | `i18n.c/.h` |
-| Telas | 38 telas, navegação com pilha de retorno, tema de cores | `gui/*.c` |
+| Telas | 39 telas e estados no roteiro de captura, navegação com pilha de retorno, tema de cores | `gui/*.c` |
 | Porte | arranque, laço, vídeo, GPU, UART, USB | `Core/Src/*.c` |
 
 O detalhe de cada item está no DOC-SW-05.
@@ -259,12 +259,12 @@ stateDiagram-v2
 ⚠️ **As funções do `examFlow` aceitam mais origens do que o diagrama mostra.**
 Quem impede as outras transições é a **navegação**, e não o `examFlow`:
 - `examFlowEnterMonitoring` leva **qualquer** estado ≠ RECORDING a READY
-  (`examFlow.c:149-155`);
-- `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado **mesmo
-  gravando**, sem fechar a gravação: ela fica aberta no armazenamento e toda
-  gravação seguinte é recusada até reiniciar (visto no roteiro de captura em
-  06/10/2026; P-24);
-- `examFlowAbort` leva qualquer estado a IDLE (`:281-309`);
+  (`examFlow.c:157-163`);
+- `examFlowEnterSetup` e `examFlowEnterCalibration` **não entram gravando**
+  desde 07/10/2026 (P-24). Antes trocavam o estado sem fechar a gravação: ela
+  ficava aberta no armazenamento, e toda gravação seguinte era recusada até
+  reiniciar;
+- `examFlowAbort` leva qualquer estado a IDLE (`:289-317`);
 - `examFlowStartSetup` descarta a gravação vindo de qualquer estado
   (`:106-120`).
 
@@ -313,7 +313,7 @@ flowchart TB
 Três ligações do diagrama são as que menos se esperam:
 - o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:152-153`
   lê `calorimeterSignalOk()` para levantar `SIGNAL_BAD`;
-- o alarme **alimenta o arquivo**: `examFlow.c:351-364` lê `alarmsTechActive()`
+- o alarme **alimenta o arquivo**: `examFlow.c:359-372` lê `alarmsTechActive()`
   para gravar o motivo de invalidez de cada amostra;
 - o **relógio do exame** vem do laço principal, por `examTimerTick`, e não da
   tela (desde 06/10/2026).

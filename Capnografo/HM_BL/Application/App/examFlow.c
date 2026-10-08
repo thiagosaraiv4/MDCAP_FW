@@ -136,12 +136,20 @@ void examFlowEnterSetup(void)
 {
     /* Nao descarta exame em curso, ao contrario de examFlowStartSetup: isto e
      * so "abrir a tela de cadastro", nao "comecar exame novo". */
+    /* GRAVANDO, NAO ENTRA (P-24, 07/10/2026). Trocar o estado aqui deixava a
+     * gravacao ABERTA no armazenamento sem ninguem para fecha-la: abortar,
+     * finalizar e comecar cadastro novo so a fecham a partir de RECORDING. Dali
+     * em diante examStoreBegin recusava toda gravacao, com "Falha ao gravar",
+     * ate reiniciar. A navegacao nao chega aqui gravando; o roteiro de captura
+     * chegava, e duas capturas sairam com a faixa de falha por semanas. */
+    if(state == EXAM_RECORDING) return;
     state = EXAM_SETUP;
     loadPatientSetupScreen();
 }
 
 void examFlowEnterCalibration(void)
 {
+    if(state == EXAM_RECORDING) return;   /* P-24: ver examFlowEnterSetup */
     state = EXAM_CALIBRATING;
     loadCalibrationScreen();
 }

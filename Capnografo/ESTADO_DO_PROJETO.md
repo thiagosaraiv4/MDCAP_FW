@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **06/10/2026** — **FASE 1: R-4 IMPLEMENTADO, E O ROTEIRO DE CAPTURA CORRIGIDO.** O relógio do exame saiu do timer da tela: `examTimerTick(deltaMs)`, chamado do laço principal, com o tempo real (D-4); depois de um atraso, uma amostra só; teto de 24 h, com o exame finalizado e salvo. Bateria **1014 ok / 0 falhas**, os 988 anteriores conferidos pelo nome; cinco sabotagens do R-4 e cinco do roteiro, todas pegas. Firmware 500.540 B. **No alvo falta medir.** Olhar as capturas refeitas mostrou que o roteiro fotografava o ar no lugar do paciente desde o R-2, e duas telas com "Falha ao gravar" pelo menos desde 22/09: corrigido, e a bateria passou a percorrer o roteiro. **Três pontos ficam para o Thiago decidir** (em "ONDE ESTAMOS", no bloco de 06/10). Da Fase 1 falta o R-8.
+> Última atualização: **07/10/2026** — **FASE 1 FECHADA NO SIMULADOR: R-8 IMPLEMENTADO, COM A GUARDA DO P-24.** Abortar pede confirmação de dois toques (D-5): o primeiro toque abre a pergunta "Deseja realmente cancelar este exame?", e o exame segue gravando por trás. Cadastro e calibração não se alcançam mais gravando. Bateria **1034 ok / 0 falhas**; Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas. Captura 39/39; firmware 502.532 B. **No alvo e com toque real falta exercitar.** Em 07/10 o Thiago delegou a escolha sobre os pontos abertos em 06/10: o P-24 entrou; **P-23 e P-25 seguem abertos**, com proposta (em "ONDE ESTAMOS"). Próximo: Fase 2 (R-5 e R-9).
+>
+> Antes, em **06/10/2026** — **FASE 1: R-4 IMPLEMENTADO, E O ROTEIRO DE CAPTURA CORRIGIDO** (commit `bba6019`). O relógio do exame saiu do timer da tela: `examTimerTick(deltaMs)`, chamado do laço principal, com o tempo real (D-4); depois de um atraso, uma amostra só; teto de 24 h, com o exame finalizado e salvo. Bateria **1014 ok / 0 falhas**, os 988 anteriores conferidos pelo nome; cinco sabotagens do R-4 e cinco do roteiro, todas pegas. Firmware 500.540 B. **No alvo falta medir.** Olhar as capturas refeitas mostrou que o roteiro fotografava o ar no lugar do paciente desde o R-2, e duas telas com "Falha ao gravar" pelo menos desde 22/09: corrigido, e a bateria passou a percorrer o roteiro. **Três pontos ficam para o Thiago decidir** (em "ONDE ESTAMOS", no bloco de 06/10). Da Fase 1 falta o R-8.
 >
 > Antes, em **25/09/2026, noite** — **R-2 E R-3 IMPLEMENTADOS** (commit `c97d105`, bateria 988/0). No mesmo dia, **OS ACHADOS DA AUDITORIA DA DOCUMENTAÇÃO FORAM APLICADOS** (frentes 1 e 2, autorizadas pelo Thiago). Frente 1: SOUP completa, com as três bibliotecas que faltavam e o legado da MDI; ThorVG fora; build oficial = CubeIDE (decisão do Thiago), com a lacuna de não existir a configuração `DEMO=0`; LGPL registrada como risco de conformidade legal; diagramas, relatório e matriz corrigidos; cadeia perigo → requisito → teste; registro de mudanças reconstituído; gerador das tabelas em `tools/gera-rastreabilidade.py`. Frente 2: **34 casos novos** (`runAuditoriaTests`), bateria **966 ok / 0 falhas** com os 932 anteriores conferidos pelo nome; oito sabotagens, uma por build, cada uma derrubando só os casos do próprio requisito. Firmware 500.180 B. Ficam as lacunas de processo da norma e as decisões da empresa.
 >
@@ -75,7 +77,7 @@ também no `Documentacao-SW-FW/10-PROBLEMAS-E-BACKLOG.md` §3):
 | DT-3 | **Conformidade da LGPL** (`String`, `BQ24295`) ligada estaticamente: isolar ou trocar por alternativa permissiva; citar as três bibliotecas na tela de Licenças; obter a licença da `BQ27441` | DOC-SW-06 §1.1 |
 | DT-4 | **Lacunas de processo da IEC 62304:** aprovação e controle de versão dos documentos, registro de quem executou cada teste, plano de integração, unidades de software identificadas, classe de segurança atribuída | auditoria de 25/09 §3; DOC-SW-01 §11 |
 
-**Próximo passo: o R-8, último item da Fase 1** (R-2, R-3 e R-4 feitos).
+**A Fase 1 está fechada no simulador** (R-2, R-3, R-4 e R-8). **Próximo passo: a Fase 2.**
 **Decisões D-1 a D-5 homologadas pelo Thiago em 25/09/2026 — não reabrir:**
 - **D-1:** alarmes fisiológicos **inibidos em FINISHED** (opção b). Exame
   finalizado, máscara retirada: limites de VO2/VCO2 ali só dariam falso alarme.
@@ -185,7 +187,43 @@ sessão foi apagada pelo Windows no intervalo de 25/09 a 06/10):
    (dá para ver na captura 35). Não vai para o arquivo; fica na tela.
    Proposta: zerar também em `examFlowStartSetup`.
 
-**Falta da Fase 1:** o R-8 (diálogo de confirmação ao abortar, D-5).
+Commit `bba6019`. Faltava o R-8, que está no bloco abaixo.
+
+**07/10: R-8 implementado (D-5), com a guarda do P-24. A Fase 1 está fechada no
+simulador.** O Thiago respondeu em 07/10 "faz o commit e o push e o que você
+achar melhor para o projeto": o R-4 foi commitado (`bba6019`), e a escolha
+sobre os três pontos de 06/10 ficou delegada.
+- **R-8:** gravando, o botão vermelho da barra **só pergunta**. O painel
+  (`wd_abort`, em `gui/calorimeter.c`) é modal, no padrão do "Apagar este
+  exame?" da lista: "Deseja realmente cancelar este exame?", a faixa âmbar de
+  irreversibilidade, e "Manter Exame" (esquerda, neutro) e "Descartar Exame"
+  (direita, vermelho). O exame **segue gravando** com a pergunta aberta. Ela
+  fecha sozinha se o exame acaba, e ao reentrar na tela. "Descartar" só
+  descarta se o estado ainda é RECORDING. O destino continua **apagar**.
+- **P-24 (ponto 2 de 06/10): feito.** `examFlowEnterSetup` e
+  `examFlowEnterCalibration` não entram gravando.
+- **Casos:** `runFase1R8Tests()`, 20 casos (16 do R-8, 4 do P-24). Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas.
+- **Bateria 1034 ok / 0 falhas.** Os 1014 de 06/10 conferidos pelo nome; dois
+  mudam de nome porque levam a contagem de telas (38 → 39). Referência em
+  `D:/arquivo-capnografo/referencias/navtest-1034-r8.log`.
+- **Roteiro de captura:** tela nova, `39-abortar-confirmacao`. As 39 saíram,
+  código 0, sem falha de gravação no `estado.csv`.
+- **Firmware** (Makefile): 502.532 B de código, `.bss` 2.475.072 B, só os dois
+  warnings antigos.
+- **Não verificado:** a pergunta com o **toque real do Windows**
+  (`tools/toque-real-windows.py` não tem modo para ela) e **no alvo**.
+
+**Continuam abertos, com proposta minha e sem decisão:**
+- **P-23, teto de 24 h × exame contínuo.** Proposta: aviso próprio na tela ao
+  encerrar pelo teto. Se o contínuo recomeça sozinho é decisão clínica.
+- **P-25, curvas do exame anterior em "Pronto".** Não é uma linha: zerar em
+  `examFlowStartSetup` tira as curvas de outro paciente, mas o cadastro e a
+  calibração voltam a encher a tendência com o ar, e zerar ao entrar na
+  monitoração apagaria as curvas de quem volta para olhar um exame
+  finalizado. Precisa de uma regra de produto antes do código.
+
+**Próximo: Fase 2** (R-5, guardas numéricas; R-9, alocador do rasterizador de
+fontes).
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que

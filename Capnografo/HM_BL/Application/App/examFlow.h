@@ -65,10 +65,11 @@ examContext_t examFlowContext(void);
 void examFlowStartSetup(void);
 
 /** Entra no cadastro sem descartar exame anterior. Usado tambem pelos atalhos
- *  do simulador, para que entrar numa tela ponha a maquina no estado dela. */
+ *  do simulador, para que entrar numa tela ponha a maquina no estado dela.
+ *  Gravando, nao faz nada (P-24): trocar o estado deixaria a gravacao aberta. */
 void examFlowEnterSetup(void);
 
-/** Entra na calibracao. */
+/** Entra na calibracao. Gravando, nao faz nada (P-24). */
 void examFlowEnterCalibration(void);
 
 /** Entra na monitoracao. Se ja estiver gravando, nao interrompe. */

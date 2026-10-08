@@ -87,6 +87,14 @@ lv_obj_t * calorimeterMetabChart(void);
 lv_obj_t * calorimeterPanelColumn(void);
 lv_obj_t * calorimeterInfoPanel(void);
 lv_obj_t * calorimeterNotePanel(void);
+
+/* Confirmacao de abortar a gravacao (R-8), para a bateria: o painel, o veu,
+ * a pergunta e os dois botoes ("Manter Exame", "Descartar Exame"). */
+lv_obj_t * calorimeterAbortPanel(void);
+lv_obj_t * calorimeterAbortScrim(void);
+lv_obj_t * calorimeterAbortAsk(void);
+lv_obj_t * calorimeterAbortKeep(void);
+lv_obj_t * calorimeterAbortDiscard(void);
 lv_obj_t * calorimeterNoteTextarea(void);
 lv_obj_t * calorimeterNoteKeyboard(void);
 

@@ -234,3 +234,8 @@ Marcos, para orientar a busca:
          menos desde 22/09. A bateria passa a percorrer o roteiro, e a
          captura grava estado.csv. Ferramentas de build, bateria e
          controle negativo passam a morar em tools/
+- 07/10  Fase 1, R-8 com a decisao D-5: abortar pede confirmacao de dois
+         toques ("Manter Exame" / "Descartar Exame"), com o exame gravando
+         por tras; cadastro e calibracao nao se alcancam mais gravando
+         (P-24). Bateria 1034/0, captura 39/39, firmware 502.532 B. A
+         Fase 1 esta fechada no simulador

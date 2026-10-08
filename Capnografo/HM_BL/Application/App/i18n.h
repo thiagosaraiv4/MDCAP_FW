@@ -74,6 +74,8 @@ typedef enum {
     /* nota do marcador de evento */
     STR_NOTE_TITLE, STR_NOTE_HINT, STR_NOTE_SAVE, STR_NOTE_SKIP,
     STR_NOTE_SAVED, STR_NOTE_FULL, STR_NOTE_FAILED,
+    /* confirmacao de abortar a gravacao (R-8) */
+    STR_ABORT_ASK, STR_ABORT_WARN_SUB, STR_ABORT_KEEP, STR_ABORT_DISCARD,
     STR_TRENDS,
     STR_SPAN_ALL,
     /* tipo de exame: pontual ou continuo */

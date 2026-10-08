@@ -72,6 +72,18 @@ public:
     static bool tourKey(int qtKey);
 
     /**
+     * @brief Abre a tela `idx` do tour, se nao houver exame gravando.
+     * @return true se abriu; false se recusou (e escreveu a recusa no log).
+     *
+     * A UNICA porta do tour para quem usa o simulador: as teclas (tourKey) e a
+     * tela de arranque do HM_BL_TOUR passam por aqui, e e aqui que mora a
+     * guarda do R8-02. A captura e a bateria chamam os roteiros direto, sem
+     * exame de ninguem em jogo; quem abrir tela do tour por outro caminho fica
+     * sem a guarda.
+     */
+    static bool tourOpen(int idx);
+
+    /**
      * Solta o dedo e DESCARTA um aperto ainda nao lido pelo LVGL.
      *
      * Para quando o toque se perde (a janela perde o foco, o Windows cancela o
@@ -121,6 +133,8 @@ private:
     bool m_navTest = false;
     QElapsedTimer m_shotTimer;
     int m_shot = -1;
+    /** Tela do tour a abrir quando o splash acabar (HM_BL_TOUR); -1 = nenhuma. */
+    int m_tourInicial = -1;
 
     QImage *m_screenBuffer = nullptr;
     QTimer m_timer;

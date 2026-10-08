@@ -453,7 +453,7 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
     }
 
     /* PageUp/PageDown e F1..F15. A regra de quando abrir (nunca gravando) mora
-     * em LvglSimulator::tourKey, onde a bateria a alcanca. */
+     * em LvglSimulator::tourOpen, por onde tourKey passa e a bateria a alcanca. */
     if(lvgl->tourKey(event->key())) return;
 
     switch (event->key())

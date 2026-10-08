@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria da árvore do R-8, de 07/10/2026; resultados de 24/09 a 07/10/2026 |
+| **Base** | código e bateria da árvore do R-8, de 07/10/2026, mais o gancho de teste do simulador (`HM_BL_TOUR`) de 08/10; resultados de 24/09 a 08/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -13,7 +13,7 @@
 |---|---|---|---|
 | **Bateria de navegação e lógica** | `HM_BL_NAVTEST=<arquivo> QtLvgl.exe`, com `HM_BL_EXAMS` numa pasta vazia; sai com 0 se tudo passa | máquina de estados, alarmes, sensores, armazenamento, calendário, persistência de calibração, temas, toque geométrico, textos | simulador |
 | **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 39 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
-| **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto`, `--abortar` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle | simulador no Windows |
+| **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto`, `--abortar`. O `--arrasto` parte da tela 30 do roteiro de captura, que o simulador abre no arranque com `HM_BL_TOUR=30` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle. `--nota`, `--arrasto` e `--abortar` rodam o mesmo percurso com o mouse e com o dedo, cada um num simulador novo | simulador no Windows |
 | **Fidelidade ao desenho** | `tools/fidelidade-desenho.py` | geometria dos blocos contra os desenhos aprovados | captura |
 | **Cor** | `tools/cor-de-curva.py`, `tools/tinta-sobre-preenchimento.py` | contraste WCAG e separação em daltonismo, com a cor como o painel RGB565 mostra | paleta |
 | **Quiosque** | `tools/auditoria-quiosque.ps1 -Pacote <pasta>` | os `.bat` do pacote de apresentação | pacote extraído |
@@ -60,7 +60,92 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 07/10/2026
+## 3. Resultados de 24/09 a 08/10/2026
+
+**08/10, `--nota` e `--arrasto` com toque real do Windows, consertados**
+(`tools/toque-real-windows.py <exe> --nota` e `--arrasto`; build de depuração
+da árvore do `b8e9105` com as mudanças desta data, monitor 1920×1080):
+**código 0 nos dois**. Cinco rodadas com 0 de cada modo: quatro na escala
+2,25 (antes dos controles, no build limpo de cada controle e duas depois de
+todos) e uma com `--escala 0.8`. Nenhuma rodada no build de depuração abortou
+nem saiu inválida.
+
+| Modo | O que se cobra | Mouse | Dedo |
+|---|---|---|---|
+| `--nota` | o painel da nota abre **sem teclado** | ok | ok |
+| | tocar no campo sobe o teclado, e o painel sobe junto | ok | ok |
+| | "Anotar" fecha o painel e o teclado, e a monitoração volta | ok | ok |
+| | cada entrada chegou uma vez só, pelo dispositivo certo | ok | ok |
+| `--arrasto` | arrastar o gráfico para a direita mostra o passado (o botão AO VIVO aparece) | ok | ok |
+| | arrastar na faixa da escala, fora do gráfico, também anda no tempo | ok | ok |
+| | cada entrada chegou uma vez só, pelo dispositivo certo | ok | ok |
+
+*O que mudou nos dois modos.* Até 22/09 eles andavam pelo roteiro de captura
+com PageDown. Deixaram de chegar (achado de 07/10, abaixo) e ganharam cada um
+o caminho que lhe serve:
+
+- **`--nota`, pelo fluxo real:** F2, e dois cliques de mouse, em "Iniciar
+  gravação" e em "Marcar evento". O campo chega vazio, e "Anotar" com o campo
+  vazio só fecha: o modo cobre abrir, subir e fechar pelo dedo, e a gravação
+  da nota continua sendo caso da bateria ("nota do marcador").
+- **`--arrasto`, por um gancho de teste do simulador:** `HM_BL_TOUR=30` abre a
+  tela 30 do roteiro quando o splash acaba. Arrastar para o passado exige mais
+  de uma janela de exame gravado (60 amostras), e desde o R-4 o relógio do
+  exame é o tempo real: pelo fluxo real seriam mais de dez minutos por
+  percurso. Um clique de mouse em AO VIVO devolve o gráfico ao agora antes de
+  cada arrasto, e o modo só mede depois de ver o botão sumir.
+- **Dois percursos**, mouse (controle) e dedo, cada um num simulador novo, como
+  o `--abortar`; a preparação é sempre com o mouse. O estado é lido pela
+  assinatura do que se espera ver: o "Anotar" verde, que muda de lugar com o
+  teclado; a cor das teclas na faixa de baixo; o botão AO VIVO, que só existe
+  fora do agora. As fotos foram olhadas.
+
+*O gancho e a guarda do R8-02.* A regra "nenhuma tela do roteiro abre com
+exame gravando" saiu de `LvglSimulator::tourKey` e foi para `tourOpen`, por
+onde passam as teclas e o gancho. O gancho vale uma vez, no arranque, quando
+não há exame, e fica fora da captura e da bateria; número inválido encerra o
+simulador com código 2. `HM_BL/Application` não mudou. **Bateria: 1034 ok / 0
+falhas**, na plataforma normal, com os 1034 nomes de 07/10 conferidos (0
+sumiram, 0 novos). Com a guarda tirada de `tourOpen`
+(`tools/controles/tour.py`) caem dois casos, e só eles: "R8-02: e o exame
+continua gravando, no mesmo arquivo" e "R8-02: nenhum exame apagado e nenhum
+tempo injetado".
+
+*Controle negativo* (`tools/controle-negativo-toque.py`, uma sabotagem por
+build, **nove novas, todas pegas**, cada uma pela checagem esperada):
+
+| Arquivo | Sabotagem | Falha com | Checagem que cai |
+|---|---|---|---|
+| `controles/nota-toque.py` | o painel abre com teclado, como era até 21/09 | mouse e dedo | abre sem teclado |
+| | tocar no campo não sobe o teclado | mouse e dedo | o campo sobe o teclado |
+| | "Anotar" não fecha | mouse e dedo | "Anotar" fecha |
+| | o aperto do dedo não chega ao LVGL | só dedo | o campo sobe o teclado |
+| | o clique de mouse fabricado do toque é aceito | só dedo | contagem de entradas (2 toques, 5 cliques) |
+| `controles/arrasto-toque.py` | arrastar o gráfico não anda no tempo | mouse e dedo | o gráfico mostra o passado |
+| | a faixa da escala fica muda, como era até 17/09 | mouse e dedo | a faixa da escala anda no tempo |
+| | o movimento do dedo não chega ao LVGL | só dedo | o gráfico mostra o passado |
+| | o clique de mouse fabricado do toque é aceito | só dedo | contagem de entradas (2 toques, 5 cliques) |
+
+A primeira do `--nota` mexe no que o botão "Marcar evento" abre, que é por
+onde o modo chega ao painel: saiu **falhou** na primeira checagem, e não
+inválido. Nas duas do clique fabricado o percurso inteiro passa neste PC, e
+só a contagem de entradas acusa. Os fontes sabotados voltaram idênticos
+(`git diff` vazio em `HM_BL/`; SHA-1 conferido pela ferramenta a cada
+sabotagem), e no build limpo os dois modos voltaram a sair com 0.
+
+*O `--abortar` depois da mudança.* O corpo do modo não foi tocado; o despacho
+dos dois percursos virou função, comum aos três modos. Refeito: **código 0**,
+12 checagens com o mouse e 12 com o dedo, e duas das sete sabotagens de 07/10
+repetidas e pegas, uma de cada tipo (o primeiro toque descarta: mouse e
+dedo; o aperto do dedo não chega: só dedo).
+
+*Limites.* Os de 07/10: toque **injetado**, e não um painel físico nem o
+alvo; tema padrão. Os modos de dois percursos pedem binário de 24/09 em
+diante ("está gravando" sai da recusa das teclas do roteiro), e o `--arrasto`
+de 08/10 em diante. Rodados contra o pacote 1.0.13, de 22/09 (SHA-1 do ZIP
+`795c239b…`), os dois saem **inválidos** (código 3), cada um dizendo por
+quê: é o resultado esperado, e não um resultado sobre o pacote. Os outros
+modos (padrão, `--widgets`, `--saida`, `--barra`, `--usb`) não foram refeitos.
 
 **07/10, R-8 e P-24:** bateria **1034 ok / 0 falhas**: os 1014 de 06/10
 conferidos pelo nome (dois mudam de nome porque levam a contagem de telas,
@@ -109,11 +194,12 @@ repetida sozinha.
 (`InjectTouchInput`), e não um painel de toque físico nem o alvo. Toque de
 80 ms, sem toque longo; tema padrão.
 
-*Achado de passagem, não corrigido.* O modo `--nota` saiu **inválido**
-(código 3) em 07/10: ele anda pelo tour com PageDown, a tela 14 deixa um
+*Achado de passagem, corrigido em 08/10.* O modo `--nota` saiu **inválido**
+(código 3) em 07/10: ele andava pelo tour com PageDown, a tela 14 deixa um
 exame gravando, e desde o R8-02 (24/09) as teclas do tour são recusadas
-gravando. O `--arrasto` usa o mesmo laço, até a tela 30 (não rodado nesta
-data). Os últimos resultados válidos dos dois são os de 22/09.
+gravando. O `--arrasto` usava o mesmo laço, até a tela 30 (não rodado nesta
+data). Os últimos resultados válidos dos dois eram os de 22/09. O conserto e
+o resultado estão no primeiro parágrafo desta seção.
 
 **06/10, R-4 e roteiro de captura:** bateria **1014 ok / 0 falhas**: os 988 de
 25/09 conferidos pelo nome (`tools/sim-rodar.ps1 -referencia`), 21 novos em
@@ -201,7 +287,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-01 | O exame segue seis estados: IDLE, SETUP, CALIBRATING, READY, RECORDING e FINISHED, com… | runAuditoriaTests ("RS-FLX-01: …", as transições uma a uma, com controle negativo) | ✅ |
 | RS-FLX-02 | Iniciar a monitoração só com todos os sensores aprovados na calibração | **sem caso**: nenhum caso confere que o botão só libera com todos aprovados | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-03 | Gravar uma amostra a cada intervalo escolhido pelo operador (10, 30 ou 60 s)… | "cadencia das series de tendencia", "o passo do mais/menos acompanha o exame" | ✅ |
-| RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR" | ✅ |
+| RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR"; o painel da nota pelo dedo: toque real `--nota` (08/10, com controle negativo) | ✅ |
 | RS-FLX-05 | Iniciar e finalizar a gravação; ao finalizar, salvar e mostrar o resultado antes da lista | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
 | RS-FLX-06 | Abortar a gravação descarta o exame depois de uma confirmação: o primeiro toque abre a… | runFase1Tests (R8-02); runFase1R8Tests ("R-8: …", com controle negativo); toque real `--abortar` (07/10, com controle negativo) | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-07 | Um exame interrompido por falta de energia continua legível | "o exame sobrevive a interrupcao" | ✅ |
@@ -247,7 +333,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
-| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado" | ✅ |
+| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel de todas as telas recebe o proprio toque". **Varre 34 telas; as modais ficam fora** | 🟡 verificado em 34 telas, sem as modais |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas" | ✅ |

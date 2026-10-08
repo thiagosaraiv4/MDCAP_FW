@@ -8360,6 +8360,38 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     m_shotDir = QString::fromLocal8Bit(qgetenv("HM_BL_SHOTS"));
     if(!m_shotDir.isEmpty()) QDir().mkpath(m_shotDir);
 
+    /* Uma tela do tour aberta NO ARRANQUE: HM_BL_TOUR=<1..N>, o numero do
+     * prefixo do nome ("30" abre a 30-grafico-no-passado).
+     *
+     * Existe para o toque real (tools/toque-real-windows.py --arrasto). Da tela
+     * 16 em diante o tour so se alcanca por PageDown ou PageUp, uma tecla por
+     * tela, e desde o R8-02 as teclas sao recusadas com exame gravando: a tela
+     * 14 do roteiro deixa um gravando, e o percurso para nela (visto em
+     * 07/10/2026); vindo de tras, para na 39.
+     * E a tela 30 e o unico jeito de ter, em segundos, um exame gravando com
+     * mais de uma janela de historia: pelo fluxo real sao mais de dez minutos
+     * de relogio, porque o tempo do exame e o tempo real (R-4, decisao D-4).
+     *
+     * NAO E OUTRA PORTA PARA O TOUR. Vale uma vez, quando o splash acaba e
+     * ainda nao ha exame; abre por tourOpen(), a mesma funcao das teclas, com a
+     * mesma guarda. Fora da captura e da bateria, que tem roteiro proprio.
+     *
+     * Numero errado NAO cai calado na tela inicial, pela razao do HM_BL_THEME:
+     * o teste tocaria a tela errada achando que era a pedida. */
+    {
+        const QByteArray quer = qgetenv("HM_BL_TOUR").trimmed();
+        if(!quer.isEmpty() && m_shotDir.isEmpty() && !m_navTest) {
+            bool ok = false;
+            const int n = quer.toInt(&ok);
+            if(!ok || n < 1 || n > S_TOUR_N) {
+                qDebug().noquote() << "HM_BL_TOUR desconhecido:" << quer
+                                   << "-- vale de 1 a" << S_TOUR_N;
+                ::exit(2);
+            }
+            m_tourInicial = n - 1;
+        }
+    }
+
     /* Pendrive com exames (exames_usb.h). Fora da captura e da bateria, que
      * precisam ser deterministicas: um pendrive esquecido na porta mudaria o
      * que as duas veem, e a bateria passaria ou falharia conforme a mesa. */
@@ -8455,6 +8487,14 @@ void LvglSimulator::tick()
             runNavTest();
             ::exit(navFails ? 1 : 0);
         }
+    }
+
+    /* HM_BL_TOUR (ver o construtor). So quando o splash acaba, e nao por tempo:
+     * ele termina chamando loadCalHomeScreen(), que cobriria a tela pedida. */
+    if(m_tourInicial >= 0 && wd_splashPage == NULL) {
+        const int idx = m_tourInicial;
+        m_tourInicial = -1;
+        tourOpen(idx);
     }
 
     updateTitleStats();
@@ -8578,6 +8618,22 @@ void LvglSimulator::showTourScreen(int idx)
 /* Posicao atual para o ciclo PageUp/PageDown. Estatica, como tourKey. */
 static int s_tourIdx = 0;
 
+bool LvglSimulator::tourOpen(int idx)
+{
+    if(idx < 0 || idx >= S_TOUR_N) return false;
+
+    /* Ver o cabecalho: com gravacao em curso, nenhuma tela do tour abre. */
+    if(examFlowState() == EXAM_RECORDING) {
+        qDebug() << "tour recusado: exame gravando";
+        return false;
+    }
+
+    s_tourIdx = idx;
+    showTourScreen(idx);
+    qDebug() << "tela" << (idx + 1) << tourName(idx);
+    return true;
+}
+
 bool LvglSimulator::tourKey(int key)
 {
     int idx;
@@ -8590,15 +8646,9 @@ bool LvglSimulator::tourKey(int key)
     else
         return false;
 
-    /* Ver o cabecalho: com gravacao em curso, nenhuma tela do tour abre. */
-    if(examFlowState() == EXAM_RECORDING) {
-        qDebug() << "tour recusado: exame gravando";
-        return true;
-    }
-
-    s_tourIdx = idx;
-    showTourScreen(idx);
-    qDebug() << "tela" << (idx + 1) << tourName(idx);
+    /* Consumida tambem quando recusada: e tecla do tour, e nao sobra para o
+     * teclado do LVGL. */
+    tourOpen(idx);
     return true;
 }
 

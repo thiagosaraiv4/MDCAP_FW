@@ -27,9 +27,9 @@ dependências, com estas exceções:
 | `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
 | `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
 | `toque-real-windows.py --usb` | O seletor de exames do pendrive abre sozinho, e um toque escolhe? |
-| `toque-real-windows.py --arrasto` | O dedo arrasta o gráfico ampliado no tempo? |
+| `toque-real-windows.py --arrasto` | O dedo arrasta o gráfico ampliado no tempo, no gráfico e na faixa da escala — igual ao mouse? |
 | `toque-real-windows.py --barra` | Os botões da barra de status respondem na monitoração e **só** nela? |
-| `toque-real-windows.py --nota` | A nota do evento abre sem teclado, e o campo sobe o teclado? |
+| `toque-real-windows.py --nota` | A nota do evento abre sem teclado, o campo sobe o teclado e "Anotar" fecha tudo pelo dedo — igual ao mouse? |
 | `toque-real-windows.py --abortar` | Gravando, o botão vermelho **só pergunta** pelo dedo, o véu engole o toque em "Finalizar teste", "Manter Exame" mantém e "Descartar Exame" descarta sem salvar — igual ao mouse? |
 | `controle-negativo-toque.py controles/<x>.py [T1 …]` | O modo do toque real **falha** com a regra desfeita, e falha **só com o dedo** quando o desfeito é o caminho do toque? Uma sabotagem por build; restaura e confere o SHA-1 |
 | `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
@@ -126,14 +126,56 @@ só toca se a janela da frente for a do simulador.
 > abriu", porque no comportamento antigo a tela também muda; e a preparação é
 > sempre com o mouse, para um toque que não chega **falhar** em vez de sair
 > inválido.
+>
+> Em 08/10 o `--nota` e o `--arrasto` **voltaram a chegar ao que testam**. Os
+> dois andavam pelo tour com PageDown. A tela 14 do tour deixa um exame
+> gravando, e desde o R8-02 (24/09) as teclas do tour são recusadas gravando:
+> em 07/10 o `--nota` saiu inválido, parado na 14. O `--arrasto` tinha um
+> segundo defeito atrás desse: depois da tela 30 ele apertava F9, que desde
+> 06/10 aborta o exame e monitora sem gravar. Cada um ganhou o caminho que lhe
+> serve:
+>
+> - o `--nota` chega pelo **fluxo real**: F2 e dois cliques de mouse, em
+>   "Iniciar gravação" e em "Marcar evento". É o caminho do operador, e a regra
+>   que trancou o tour não tranca o botão. O campo chega vazio, então "Anotar"
+>   só fecha; gravar a nota é caso da bateria;
+> - o `--arrasto` chega por um **gancho novo do simulador**, `HM_BL_TOUR=30`,
+>   que abre a tela 30 do tour quando o splash acaba. Arrastar para o passado
+>   exige mais de uma janela de exame gravado, e desde o R-4 o relógio do exame
+>   é o tempo real: pelo fluxo real seriam mais de dez minutos por percurso. O
+>   gancho passa pela mesma guarda das teclas (`LvglSimulator::tourOpen`) e só
+>   vale no arranque, quando não há exame.
+>
+> Os dois passaram a rodar em **dois percursos**, mouse e dedo, cada um num
+> simulador novo, como o `--abortar`, e a ler o estado pela assinatura do que
+> se espera ver (o "Anotar" verde, que muda de lugar com o teclado; o botão AO
+> VIVO, que só existe fora do agora). Os três modos de dois percursos pedem
+> binário de 24/09 em diante ("está gravando?" sai da recusa das teclas do
+> tour), e o `--arrasto` de 08/10 em diante: num pacote mais antigo saem
+> **inválidos**, e não falham.
+>
+> Resultado de 08/10, build de depuração, 1920×1080: `--nota` **código 0**, 4
+> checagens com o mouse e 4 com o dedo; `--arrasto` **código 0**, 3 e 3. Cinco
+> rodadas com 0 de cada um, quatro na escala 2,25 e uma com `--escala 0.8`. No
+> pacote 1.0.13, de 22/09, os dois saem com código 3, dizendo por quê.
 
 **`controle-negativo-toque.py`** — o `controle-negativo.py` roda a bateria, e a
 bateria não passa pelo Windows. Este roda um modo do toque real para cada
-sabotagem (`controles/abortar-toque.py`), e distingue dois tipos: a **regra**
+sabotagem (`controles/abortar-toque.py`, `controles/nota-toque.py`,
+`controles/arrasto-toque.py`), e distingue dois tipos: a **regra**
 desfeita tem de falhar com o mouse e com o dedo, pela checagem esperada; o
 **caminho do toque** desfeito tem de falhar só com o dedo. Código 3 (inválido)
 e 4 (abortado) não contam como "pega": um modo que não mediu nada não provou
-que veria. Abre o simulador em tela cheia uma vez por sabotagem.
+que veria. Abre o simulador em tela cheia uma vez por sabotagem. Em 08/10: as
+cinco do `--nota` e as quatro do `--arrasto` foram pegas, uma por build, cada
+uma pela checagem esperada. Âncora de sabotagem numa linha só: o
+`calCharts.c` está em CRLF, e uma âncora que atravessa a quebra de linha não
+casa (a ferramenta acusa "NÃO APLICADA").
+
+**`controles/tour.py`** — é do `controle-negativo.py`, o da bateria. Em 08/10
+a guarda do R8-02 saiu de `tourKey` e foi para `tourOpen`, por onde passam as
+teclas e o `HM_BL_TOUR`. Com a guarda tirada do lugar novo caem dois casos, e
+só eles, ambos "R8-02: …".
 
 **`tinta-sobre-preenchimento.py`** — a auditoria A-04 achou `COL_BG_APP`
 servindo de **tinta sobre cor sólida** em botões: "Apagar exame" dava 3,72 no

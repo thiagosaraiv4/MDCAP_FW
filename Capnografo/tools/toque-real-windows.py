@@ -41,6 +41,18 @@ Uso:
                                        [--arrasto] [--barra] [--nota] [--abortar]
                                        [--escala N] [--sem-qt-no-path] [--fotos PASTA]
 
+    MODOS DE DOIS PERCURSOS: --abortar, --nota e --arrasto rodam o mesmo percurso
+    DUAS vezes, cada uma num simulador novo e com dados novos: com o MOUSE, que e
+    o controle, e com o DEDO. As linhas saem com [mouse] ou [dedo] na frente, e
+    no fim os dois sao comparados checagem a checagem. Falhou com os dois: e a
+    regra (ou o alvo). Falhou so com o dedo: e o caminho do toque. E o formato
+    que o tools/controle-negativo-toque.py le.
+
+    Os tres pedem binario de 24/09/2026 em diante: "esta gravando?" sai da
+    recusa das teclas do tour (R8-02), que antes nao existia. O --arrasto pede o
+    de 08/10/2026 em diante, por causa do HM_BL_TOUR. Num pacote mais antigo
+    (o 1.0.13 e de 22/09) saem INVALIDOS, e nao FALHAM.
+
     --abortar          a PERGUNTA DE ABORTAR (R-8, 07/10/2026), pelo dedo.
                        Gravando, o botao vermelho da barra de status so PERGUNTA
                        ("Deseja realmente cancelar este exame?"). A bateria prova
@@ -93,11 +105,46 @@ Uso:
     --abortar-so D     um percurso so do --abortar, com D = mouse ou dedo (e o
                        que o --abortar chama duas vezes; serve para depurar).
 
-    --nota             a Nota do evento (desenho 05, 21/09/2026): o painel abre
-                       SEM teclado, e tocar no campo tem de subir o teclado e
-                       levar o painel para cima; depois "Anotar" fecha tudo.
-                       Chega na tela 27 do tour uma tecla por vez, como o
-                       --arrasto, lendo a tela da frente no log do app.
+    --nota             a NOTA DO EVENTO (desenho 05, 21/09/2026), pelo dedo: o
+                       painel abre SEM teclado; tocar no campo sobe o teclado e
+                       leva o painel para cima; "Anotar" fecha tudo, e a
+                       monitoracao volta. Dois percursos, mouse e dedo.
+
+                       CHEGA PELO FLUXO REAL, e nao pelo tour (08/10/2026): F2
+                       abre a monitoracao, e dois cliques de MOUSE -- "Iniciar
+                       gravacao" e "Marcar evento" -- deixam o exame gravando
+                       com o painel aberto. Ate 22/09 o modo andava pelo tour
+                       ate a tela 27, um PageDown por tela. A tela 14 do tour
+                       deixa um exame gravando, e desde o R8-02 (24/09/2026) as
+                       teclas do tour sao recusadas gravando: o modo parava na
+                       14 e saia INVALIDO (visto em 07/10). Sao tres entradas
+                       pelo caminho do produto, contra 26 teclas por um roteiro
+                       que muda quando a CAPTURA precisa; e a regra que trancou
+                       o tour nao tranca o botao.
+
+                       A preparacao e com o MOUSE tambem no percurso do dedo, e
+                       nao passa pelo que se mede: "Marcar evento" abre o
+                       painel, e o que se cobra do dedo e o campo e o "Anotar".
+
+                       Por este caminho o campo chega VAZIO (a tela 27 do tour
+                       punha um texto), e "Anotar" com o campo vazio so fecha.
+                       O que se cobra aqui e o toque: abrir, subir, fechar.
+                       GRAVAR a nota e caso da bateria ("nota do marcador").
+
+                       De onde sai cada resposta, pela tela:
+                        - "o painel esta aberto?": o "Finalizar teste" deixa de
+                          estar cheio de acento, coberto pelo veu ou pelo
+                          teclado;
+                        - "em que arranjo?": o "Anotar" e o unico verde da
+                          tela e muda de lugar -- embaixo sem teclado, em cima
+                          com teclado;
+                        - "o teclado esta la?": a cor das teclas na faixa de
+                          baixo;
+                        - "a monitoracao voltou?": o "Finalizar teste" cheio de
+                          acento de novo.
+                       "A tela mudou" nao serve: fechar o painel tambem muda a
+                       faixa de baixo, e passaria por "o teclado subiu".
+    --nota-so D        um percurso so do --nota, com D = mouse ou dedo.
 
     --barra            os dois botoes que a monitoracao poe na BARRA DE STATUS
                        (17/09/2026): o de sair, no canto superior esquerdo, e o
@@ -151,27 +198,48 @@ Uso:
                        (usb_win.cpp) fica de fora.
     --arrasto          o ARRASTO NO TEMPO do grafico ampliado, pelo dedo. A
                        bateria prova a CONTA (calChartsPanForTest); este prova o
-                       caminho do dedo, que passa pelo lv_indev.
+                       caminho do dedo, que passa pelo lv_indev. Dois
+                       percursos, mouse e dedo (o relato de 17/09/2026 era com
+                       mouse). Cada um arrasta no grafico e depois na faixa da
+                       escala, fora do retangulo do grafico.
 
-                       Tres armadilhas, todas ja caidas em 17/09/2026, e por
-                       isso o modo confere cada uma:
-                        - a tela: anda pelo tour UMA tecla por vez, esperando o
-                          log do app dizer que chegou. Mandando 29 PageDown a
-                          0,35 s o app fica para tras, e o teste arrastou na
-                          tela de CALIBRACAO achando que era o grafico;
-                        - o estado: toca em AO VIVO antes, para comecar no
-                          agora. A tela 30 do tour deixa a janela no comeco do
-                          exame, e dali arrastar para o passado nao move nada --
-                          corretamente;
+                       CHEGA PELO HM_BL_TOUR=30 (08/10/2026): o simulador abre
+                       sozinho a tela 30 do tour, quando o splash acaba. Aqui o
+                       fluxo real nao serve: arrastar para o passado so existe
+                       com MAIS de uma janela de exame gravado, e desde o R-4 o
+                       relogio do exame e o tempo real -- seriam mais de dez
+                       minutos por percurso. A tela 30 grava 140 amostras em
+                       laco fechado. Ate 22/09 o modo chegava nela por PageDown
+                       e abria o grafico com F9. Desde o R8-02 (24/09/2026) as
+                       teclas do tour sao recusadas gravando, e o percurso
+                       parava na tela 14; e desde 06/10 o F9 monta outro
+                       estado, sem exame gravando. O gancho passa pela MESMA
+                       guarda das teclas (LvglSimulator::tourOpen) e so vale no
+                       arranque, quando nao ha exame. Binario anterior a
+                       08/10/2026 nao tem o gancho: o modo sai INVALIDO, e diz
+                       por que.
+
+                       Armadilhas ja caidas, e por isso o modo confere cada uma:
+                        - a tela: sai do LOG do app ("tela 30 ..."), e nao de
+                          conta de teclas. Em 17/09/2026, mandando 29 PageDown a
+                          0,35 s, o teste arrastou na tela de CALIBRACAO achando
+                          que era o grafico;
+                        - o estado: a tela 30 deixa a janela no PASSADO, e dali
+                          arrastar para o passado nao move nada -- corretamente.
+                          Um clique em AO VIVO volta ao agora, e o modo so mede
+                          depois de ver o botao sumir. E clique de MOUSE, tambem
+                          no percurso do dedo: ate 22/09 era toque, e um dedo
+                          que nao chegasse deixava o modo medindo do passado;
+                        - a preparacao e a regra: a tela 30 chega ao passado
+                          por calChartsPanForTest, que faz a mesma CONTA do
+                          arrasto. Por isso o modo NAO exige o botao AO VIVO
+                          aceso na chegada: com a conta desfeita ele chega no
+                          agora, e o arrasto tem de FALHAR, e nao sair invalido;
                         - a deriva: gravando, a curva anda sozinha, entao
-                          "a curva mudou" NAO serve de criterio -- os dois
-                          numeros ficam da mesma ordem e o resultado vira sorte.
-                          Quem decide e o botao AO VIVO, que so aparece fora do
-                          agora; a deriva fica no relatorio como informacao.
-
-                       Cobre os tres caminhos: dedo, MOUSE (o relato de
-                       17/09/2026 era com mouse) e um arrasto comecando na faixa
-                       da escala, fora do retangulo do grafico.
+                          "a curva mudou" NAO serve de criterio. Quem decide e o
+                          botao AO VIVO, que so aparece fora do agora, lido pela
+                          cor de acento na caixa dele.
+    --arrasto-so D     um percurso so do --arrasto, com D = mouse ou dedo.
     --escala N         roda o simulador nessa escala (HM_BL_SCALE) e mira por
                        ela. Serve para o caso do painel com escala do Windows
                        diferente de 100%, em que a interface ENCOLHE: com
@@ -197,25 +265,40 @@ com_qt = '--sem-qt-no-path' not in args
 so_widgets = '--widgets' in args
 so_saida = '--saida' in args
 so_usb = '--usb' in args
-so_arrasto = '--arrasto' in args
 so_barra = '--barra' in args
-so_nota = '--nota' in args
 escala = float(args[args.index('--escala') + 1]) if '--escala' in args else None
 fotos = args[args.index('--fotos') + 1] if '--fotos' in args else None
 if fotos:
     os.makedirs(fotos, exist_ok=True)
-abortar_so = args[args.index('--abortar-so') + 1] if '--abortar-so' in args else None
-if abortar_so not in (None, 'mouse', 'dedo'):
-    sys.exit('--abortar-so pede "mouse" ou "dedo"')
-so_abortar = abortar_so is not None
 
-if '--abortar' in args and not so_abortar:
+# OS MODOS DE DOIS PERCURSOS, e a frase de quando os dois saem limpos e iguais.
+# --<modo> chama o percurso duas vezes; --<modo>-so D e um percurso so.
+DOIS_PERCURSOS = [('abortar', 'A PERGUNTA DE ABORTAR RESPONDE AO DEDO, IGUAL AO MOUSE'),
+                  ('nota', 'A NOTA DO EVENTO RESPONDE AO DEDO, IGUAL AO MOUSE'),
+                  ('arrasto', 'O ARRASTO NO TEMPO RESPONDE AO DEDO, IGUAL AO MOUSE')]
+
+
+def _so(modo):
+    chave = '--%s-so' % modo
+    if chave not in args:
+        return None
+    com = (args[args.index(chave) + 1:] + [None])[0]
+    if com not in ('mouse', 'dedo'):
+        sys.exit('%s pede "mouse" ou "dedo"' % chave)
+    return com
+
+
+abortar_so, nota_so, arrasto_so = _so('abortar'), _so('nota'), _so('arrasto')
+so_abortar, so_nota, so_arrasto = abortar_so is not None, nota_so is not None, arrasto_so is not None
+
+
+def dois_percursos(modo, frase):
     # UM SIMULADOR POR PERCURSO (ver --abortar no cabecalho). Este processo so
     # chama os dois e compara; quem abre o simulador e toca e cada filho.
     def _percurso(com):
         print('== percurso com o %s ==' % com.upper(), flush=True)
         filho = subprocess.Popen([sys.executable, '-u', os.path.abspath(__file__), exe]
-                                 + [a for a in args[1:] if a != '--abortar'] + ['--abortar-so', com],
+                                 + [a for a in args[1:] if a != '--' + modo] + ['--%s-so' % modo, com],
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                  text=True, errors='replace')
         vistas = []
@@ -245,7 +328,7 @@ if '--abortar' in args and not so_abortar:
                 print('  DIFERE: mouse %s [%s] / dedo %s [%s]' % (a[0], a[1], b[0], b[1]))
     if cod_m == 0 and cod_d == 0:
         if ch_d and ch_m == ch_d:
-            print('A PERGUNTA DE ABORTAR RESPONDE AO DEDO, IGUAL AO MOUSE')
+            print(frase)
             sys.exit(0)
         # Dois zeros com listas diferentes (ou vazias) e defeito DESTA ferramenta:
         # um percurso que nao imprimiu as checagens nao pode passar por verde.
@@ -258,6 +341,11 @@ if '--abortar' in args and not so_abortar:
     else:
         print('FALHOU SO COM O MOUSE: o controle nao fecha, e o resultado do dedo nao vale sozinho.')
     sys.exit(1)
+
+
+for _modo, _frase in DOIS_PERCURSOS:
+    if '--' + _modo in args and '--%s-so' % _modo not in args:
+        dois_percursos(_modo, _frase)                     # sai por sys.exit
 
 user32 = ctypes.WinDLL('user32', use_last_error=True)
 try:
@@ -353,10 +441,12 @@ W, H = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
 s = escala if escala else max(1.0, min(1080.0 / 480.0, W / 800.0, H / 480.0))
 
 env = dict(os.environ)
-for v in ('HM_BL_NAVTEST', 'HM_BL_SHOTS', 'HM_BL_LANG', 'HM_BL_THEME', 'HM_BL_SCALE'):
+for v in ('HM_BL_NAVTEST', 'HM_BL_SHOTS', 'HM_BL_LANG', 'HM_BL_THEME', 'HM_BL_SCALE', 'HM_BL_TOUR'):
     env.pop(v, None)
 if escala:
     env['HM_BL_SCALE'] = repr(escala)
+if so_arrasto:
+    env['HM_BL_TOUR'] = '30'            # 30-grafico-no-passado; ver --arrasto no cabecalho
 env['HM_BL_EXAMS'] = tempfile.mkdtemp(prefix='toque-')     # nao toca o AppData de ninguem
 env['QT_FORCE_STDERR_LOGGING'] = '1'   # GUI sem console manda o qDebug ao depurador
 if com_qt:
@@ -439,159 +529,311 @@ try:
     print('tela %dx%d, escala %.2f, superficie em (%d,%d), alvo (%d,%d) = LVGL (570,352)'
           % (W, H, s, ox, oy, bx, by))
 
-    if so_arrasto:
-        # ARRASTAR O GRAFICO AMPLIADO PARA VER O PASSADO, com o dedo.
+    if so_nota or so_arrasto:
+        # --nota E --arrasto: UM PERCURSO POR PROCESSO, o do `com`. Quem chama os
+        # dois e compara e dois_percursos(), la em cima.
         #
-        # A bateria prova a CONTA do deslocamento chamando calChartsPanForTest();
-        # o que ela nao prova e o caminho do dedo, que passa pelo lv_indev e pode
-        # ser tomado por rolagem antes de virar arrasto. Relatado por uso em
-        # 17/09/2026: "o exame continuo nao consigo puxar para ver o que ja saiu
-        # da tela", no grafico ampliado e com gravacao em curso.
+        # As funcoes daqui sao as do --abortar, mais abaixo. Ele fica com as
+        # copias dele de proposito: e o modo validado em 07/10/2026 com sete
+        # sabotagens, e mexer no corpo dele pediria repetir as sete.
+        com = nota_so or arrasto_so
+        modo = 'nota' if so_nota else 'arrasto'
+
+        def cor(caixa, pred):
+            x0, y0, x1, y1 = caixa
+            b = ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
+                                     int(ox + x1 * s), int(oy + y1 * s))).convert('RGB').tobytes()
+            return 100.0 * sum(1 for i in range(0, len(b), 3) if pred(b[i], b[i + 1], b[i + 2])) / (len(b) // 3)
+
+        # MEDIDO nas capturas de 07/10/2026, tema padrao. O acento (24,170,156) e
+        # o verde do "Anotar" (41,158,90) sao vizinhos, e quem os separa e o
+        # azul: os dois predicados se excluem.
+        acento = lambda r, g, b: g > 120 and g > 2 * r and 2 * b >= g + r
+        verde = lambda r, g, b: g > 120 and g > 2 * r and 2 * b < g + r
+
         def foto(x0, y0, x1, y1):
             return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
-                                        int(ox + x1 * s), int(oy + y1 * s)))
+                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
 
-        def mudou(a, b, pct):
-            d = ImageChops.difference(a.convert('L'), b.convert('L')).point(lambda v: 255 if v > 24 else 0)
-            frac = d.histogram()[255] / float(d.size[0] * d.size[1])
-            return frac, frac > pct
+        def mudou(a, b):
+            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
+            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
 
-        def arrasta(x0, y0, x1, y1, passos=30, ms=12):
-            _contato(int(ox + x0 * s), int(oy + y0 * s), F_DOWN | F_INRANGE | F_INCONTACT)
-            for i in range(1, passos + 1):
-                time.sleep(ms / 1000.0)
-                _contato(int(ox + (x0 + (x1 - x0) * i / passos) * s),
-                         int(oy + (y0 + (y1 - y0) * i / passos) * s), F_UPDATE | F_INRANGE | F_INCONTACT)
-            time.sleep(0.02)
-            _contato(int(ox + x1 * s), int(oy + y1 * s), F_UP)
+        def guarda_foto(nome):
+            if fotos:
+                ImageGrab.grab(bbox=area).save(os.path.join(fotos, '%s-%s-%s.png' % (modo, com, nome)))
 
-        # A tela 30 do tour GRAVA 130 amostras (mais que uma janela de 10 min);
-        # dali, F9 abre o grafico ampliado de gases no AGORA.
-        #
-        # QUAL TELA ESTA NA FRENTE SAI DO LOG DO APP, e nao da conta de quantas
-        # teclas foram mandadas: na primeira tentativa o teste arrastou na tela de
-        # CALIBRACAO achando que estava no grafico, e "nao mexeu nada" nao queria
-        # dizer nada. Os loaders do tour gravam exame e rodam animacao; ir rapido
-        # demais deixa a tela para tras.
         def log_agora():
             log.flush()
             return io.open(logp, encoding='utf-8', errors='replace').read()
 
-        def tela_atual():
-            t = re.findall(r'tela (\d+) ([\w-]+)', log_agora())
-            return t[-1] if t else None
+        def exames():
+            return sorted(f for f in os.listdir(env['HM_BL_EXAMS']) if re.match(r'exame-\d+\.bin$', f))
 
-        def espera_tela(n, limite=25.0):
-            fim = time.time() + limite
+        # A SONDA: uma tecla do tour. Gravando, LvglSimulator::tourOpen a recusa
+        # e escreve a recusa no log, sem tocar no exame (caso R8-02 da bateria);
+        # fora da gravacao, abre a tela e escreve o nome dela.
+        RECUSA = 'tour recusado: exame gravando'
+
+        def sonda(vk):
+            t0 = log_agora()
+            n_rec, n_tela = t0.count(RECUSA), len(re.findall(r'tela \d+ [\w-]+', t0))
+            tecla(vk)
+            fim = time.time() + 25
             while time.time() < fim:
-                t = tela_atual()
-                if t and int(t[0]) == n:
-                    return True
+                t = log_agora()
+                if t.count(RECUSA) > n_rec:
+                    return 'gravando'
+                telas = re.findall(r'tela \d+ ([\w-]+)', t)
+                if len(telas) > n_tela:
+                    return telas[-1]
                 time.sleep(0.1)
-            return False
+            return 'sem resposta'
 
-        # UMA TECLA POR VEZ, esperando a tela chegar. Os loaders do tour gravam
-        # exame e animam; mandando 29 PageDown a 0,35 s o app ficou para tras e
-        # o teste arrastou noutra tela achando que estava no grafico.
-        chegou = True
-        for alvo in range(2, 31):                         # telas 2 ate 30
-            tecla(0x22)                                   # PageDown
-            if not espera_tela(alvo):
-                chegou = False
-                break
-        if chegou:
-            tecla(0x78)                                   # F9 = grafico de gases
-            chegou = espera_tela(9)
-        t = tela_atual()
-        print('  tela na frente: ' + (' '.join(t) if t else '(nada no log)'))
-        na_certa = chegou and bool(t) and t[1].startswith('09-grafico')
-        if not na_certa:
-            print('INVALIDO: nao cheguei ao grafico ampliado de gases; nada foi arrastado.')
-            if fotos:
-                ImageGrab.grab(bbox=area).save(os.path.join(fotos, 'arrasto-tela-errada.png'))
+        # Cada entrada MEDIDA conta em `entradas`, e vai pelo dispositivo do
+        # percurso. Cada clique da PREPARACAO conta em `preparo` (que ja nasce
+        # com o da calibracao), e e SEMPRE de mouse, tambem no percurso do dedo:
+        # um toque que nao chega tem de FALHAR na primeira coisa que se mede, e
+        # nao deixar o ponto de partida sem montar (INVALIDO).
+        entradas, preparo = [0], [1]
+
+        def aperta(ponto, ms=80):
+            entradas[0] += 1
+            x, y = int(ox + ponto[0] * s), int(oy + ponto[1] * s)
+            if com == 'dedo':
+                toque(x, y, ms)
+            else:
+                clique_mouse(x, y, ms)
+
+        def prepara(ponto):
+            preparo[0] += 1
+            clique_mouse(int(ox + ponto[0] * s), int(oy + ponto[1] * s), 80)
+
+        checagens = []
+
+        def confere(texto, ok, detalhe=''):
+            checagens.append((texto, bool(ok)))
+            print('  [%s] %-70s  %s%s' % (com, texto, 'ok' if ok else 'FALHOU',
+                                         '  (%s)' % detalhe if detalhe else ''), flush=True)
+            return bool(ok)
+
+        def invalido(motivo, detalhe=''):
+            print('INVALIDO: ' + motivo)
+            if detalhe:
+                print('  ' + detalhe)
+            guarda_foto('invalido')
             sys.exit(3)
 
+        def conta_entradas():
+            # CADA ENTRADA CHEGOU UMA VEZ, PELO DISPOSITIVO CERTO. O Windows
+            # fabrica um clique de mouse de cada toque; aceito, ele vira uma
+            # segunda entrada, que cai no que estiver embaixo depois da primeira.
+            t = log_agora()
+            dedos, cliques = t.count('dedo janela'), t.count('toque janela')
+            quer = (entradas[0], preparo[0]) if com == 'dedo' else (0, preparo[0] + entradas[0])
+            confere('cada entrada chegou uma vez so, pelo dispositivo certo', (dedos, cliques) == quer,
+                    '%d entradas: %d toques e %d cliques de mouse no app, esperados %d e %d; '
+                    'mouse fabricado pelo toque e ignorado: %d'
+                    % (entradas[0], dedos, cliques, quer[0], quer[1], t.count('mouse vindo do toque, ignorado')))
+
+        def fecha(total):
+            ruins = [n for n, ok in checagens if not ok]
+            if len(checagens) < total:
+                print('  [%s] percurso interrompido na falha: %d de %d checagens nao foram feitas'
+                      % (com, total - len(checagens), total), flush=True)
+            print('  [%s] %s' % (com, 'PERCURSO OK' if not ruins and len(checagens) == total
+                                 else 'FALHOU: %s' % ruins))
+            sys.exit(0 if not ruins and len(checagens) == total else 1)
+
+        if so_nota:
+            # A NOTA DO EVENTO (desenho 05, 21/09/2026).
+            #
+            # Coordenadas de TELA, MEDIDAS nas capturas de 07/10/2026 (a caixa da
+            # cor de cada botao em 27-nota-do-marcador.png, 36-nota-com-teclado.png
+            # e 34-alarme-gravando.png), e nao lidas do codigo: lv_obj_align e
+            # relativo a area de conteudo do pai.
+            GRAVAR = (709, 448)       # "Iniciar gravacao" e "Finalizar teste", o MESMO botao: 622..795 x 426..469
+            MARCAR = (530, 448)       # "Marcar evento": 444..617 x 426..469
+            CAMPO = (400, 244)        # o campo, com o painel SEM teclado: 126..675 x 222..266
+            ANOTAR = (542, 202)       # "Anotar", com o painel EM CIMA: 410..675 x 179..226
+            # Onde se le cada assinatura (o miolo, longe da borda arredondada).
+            CX_ANOTAR_BAIXO = (414, 288, 672, 328)   # "Anotar" sem teclado: 410..675 x 284..331
+            CX_ANOTAR_CIMA = (414, 183, 672, 223)    # "Anotar" com teclado
+            CX_FINALIZAR = (626, 430, 792, 466)      # cheio de acento so GRAVANDO e descoberto
+            CX_TECLADO = (0, 252, 800, 476)          # o teclado ocupa y 248..480
+            # Medido nas mesmas capturas: "Anotar" 97% no lugar do arranjo e 0% no
+            # outro; teclas 36% com o teclado e 6% sem ele (painel aberto, veu por
+            # cima); "Finalizar teste" 90% gravando e 0% com o painel aberto.
+            cor_de_tecla = lambda r, g, b: abs(r - 24) <= 6 and abs(g - 32) <= 6 and abs(b - 41) <= 6
+
+            def painel():
+                embaixo, em_cima = cor(CX_ANOTAR_BAIXO, verde), cor(CX_ANOTAR_CIMA, verde)
+                teclas = cor(CX_TECLADO, cor_de_tecla)
+                qual = ('sem teclado' if embaixo >= 60 and em_cima <= 5 and teclas < 20 else
+                        'com teclado' if em_cima >= 60 and embaixo <= 5 and teclas >= 20 else
+                        'fechado' if embaixo <= 5 and em_cima <= 5 else 'indefinido')
+                return qual, '"Anotar" embaixo %.0f%%, em cima %.0f%%, teclas %.0f%%' % (embaixo, em_cima, teclas)
+
+            # PREPARACAO, com o MOUSE: F2 abre a monitoracao em "Pronto"; um clique
+            # em "Iniciar gravacao" comeca o exame, e um em "Marcar evento" abre o
+            # painel. E o caminho do operador.
+            tela = sonda(0x71)                                # F2
+            time.sleep(1.4)
+            pronto = cor(CX_FINALIZAR, acento)
+            antes = exames()
+            prepara(GRAVAR)
+            time.sleep(1.2)
+            gravando = cor(CX_FINALIZAR, acento)
+            novos = [f for f in exames() if f not in antes]
+            estado = sonda(0x70)                              # F1
+            if not (tela.startswith('02-') and pronto <= 5 and gravando >= 60
+                    and len(novos) == 1 and estado == 'gravando'):
+                # Visto no pacote 1.0.13 em 08/10/2026: o exame grava, e o F1 abre
+                # a tela inicial assim mesmo. E binario anterior ao R8-02, sem a
+                # recusa que serve de sonda.
+                antigo = gravando >= 60 and len(novos) == 1 and estado not in ('gravando', 'sem resposta')
+                invalido('nao consegui por o exame gravando na monitoracao; nada foi medido.',
+                         'F2 -> %s | botao antes %.0f%% e depois %.0f%% de acento | arquivos novos %s | F1 -> %s%s'
+                         % (tela, pronto, gravando, novos, estado,
+                            ' | o F1 abriu tela com o exame gravando: binario anterior a 24/09/2026 (R8-02)?'
+                            if antigo else ''))
+            prepara(MARCAR)
+            time.sleep(1.2)
+            coberto = cor(CX_FINALIZAR, acento)
+            aberto, d_aberto = painel()
+            # "ABRIU" NAO E "ABRIU SEM TECLADO". O que se exige para medir e so que
+            # algo cobriu a monitoracao; o arranjo e a primeira checagem. Com o
+            # painel abrindo ja com teclado (como era ate 21/09) o modo tem de
+            # FALHAR ali, e nao sair invalido.
+            if coberto > 5:
+                invalido('o clique em "Marcar evento" nao abriu o painel da nota; nada foi medido.',
+                         '"Finalizar teste" segue com %.0f%% de acento | %s' % (coberto, d_aberto))
+            print('  [%s] exame gravando em %s, e o painel da nota aberto pelo botao "Marcar evento"'
+                  % (com, novos[0]), flush=True)
+
+            def percurso():
+                # 1. ABRE SEM TECLADO (o estado que a preparacao deixou).
+                guarda_foto('1-aberto')
+                if not confere('o painel da nota abre SEM teclado', aberto == 'sem teclado', d_aberto): return
+
+                # 2. O CAMPO SOBE O TECLADO, E O PAINEL SOBE JUNTO.
+                faixa = foto(*CX_TECLADO)
+                aperta(CAMPO); time.sleep(1.2)
+                q, d = painel()
+                guarda_foto('2-teclado')
+                if not confere('tocar no campo sobe o teclado, e o painel sobe junto', q == 'com teclado',
+                               d + ', a faixa de baixo mudou %.1f%%' % mudou(faixa, foto(*CX_TECLADO))): return
+
+                # 3. ANOTAR FECHA TUDO. O ponto e o do "Anotar" com o painel em
+                # cima: se o painel nao subiu, o percurso ja parou no passo 2.
+                aperta(ANOTAR); time.sleep(1.4)
+                q, d = painel()
+                f = cor(CX_FINALIZAR, acento)
+                guarda_foto('3-fechado')
+                if not confere('"Anotar" fecha o painel e o teclado, e a monitoracao volta',
+                               q == 'fechado' and f >= 60, d + ', "Finalizar teste" %.0f%%' % f): return
+
+                conta_entradas()
+
+            percurso()
+            fecha(4)                                          # sai por sys.exit: daqui em diante e o --arrasto
+
+        # O ARRASTO NO TEMPO DO GRAFICO AMPLIADO.
+        #
+        # Relatado por uso em 17/09/2026: "o exame continuo nao consigo puxar para
+        # ver o que ja saiu da tela", no grafico ampliado e com gravacao em curso.
+        # A bateria prova a CONTA do deslocamento chamando calChartsPanForTest(); o
+        # que ela nao prova e o caminho do dedo, que passa pelo lv_indev e pode ser
+        # tomado por rolagem antes de virar arrasto.
+        #
         # COORDENADAS DE TELA, e nao da pagina: a pagina dos graficos comeca em
-        # y=40 (a StatusBar fica acima). Na primeira tentativa eu fotografei a
-        # barra de estado achando que era o botao AO VIVO, e o "0%" nao queria
-        # dizer nada. Botao: 132x32 no canto direito da pagina, y=4 -> tela 44.
-        # Grafico: tileview em y=40 da pagina -> tela 80, altura PLOT_H=370.
-        LIVE = (524, 40, 666, 80)
-        PLOT = (60, 90, 740, 440)
+        # y=40 (a StatusBar fica acima). Na primeira tentativa, em 17/09, a foto
+        # era da barra de estado achando que era o botao AO VIVO, e o "0%" nao
+        # queria dizer nada. Medido em 30-grafico-no-passado.png (07/10/2026).
+        VIVO = (594, 60)                  # botao AO VIVO: 528..659 x 44..75
+        CX_VIVO = (532, 48, 656, 72)      # 93% de acento com o botao; 0% sem ele (telas 09, 10, 18, 26 e 31)
 
-        # COMECAR NO AGORA. A tela 30 do tour deixa a janela no passado, e o F9
-        # nao a devolve: cheguei com viewBack=88, no comeco do exame, e arrastar
-        # para o passado dali nao move NADA -- corretamente. A primeira versao
-        # deste teste acusou defeito que nao existia. O botao AO VIVO volta ao
-        # agora; ele fica no canto direito da pagina (tela x 528..660, y 44..76).
-        toque(int(ox + 594 * s), int(oy + 60 * s), 80)
-        time.sleep(1.2)
+        def vivo():
+            return cor(CX_VIVO, acento)
 
-        # DERIVA: gravando, a curva anda sozinha. Sem medir isso, "mudou 4% da
-        # area" nao distingue o meu dedo do proprio exame correndo.
-        base1 = foto(*PLOT)
-        time.sleep(2.5)
-        f_deriva, _ = mudou(base1, foto(*PLOT), 1.0)
+        def arrasta(x0, y0, x1, y1):
+            # Para a DIREITA = passado, como se a fita corresse sob o dedo.
+            entradas[0] += 1
+            passos = 30 if com == 'dedo' else 25
 
-        antes_live = foto(*LIVE)
-        antes_plot = foto(*PLOT)
-        arrasta(400, 260, 700, 260)                       # para a DIREITA = passado
-        time.sleep(1.0)
-        f_plot, _ = mudou(antes_plot, foto(*PLOT), 1.0)
-        f_live, ok_live = mudou(antes_live, foto(*LIVE), 0.02)
+            def P(i):
+                return (int(ox + (x0 + (x1 - x0) * i / passos) * s),
+                        int(oy + (y0 + (y1 - y0) * i / passos) * s))
 
-        # O MESMO ARRASTO, COM O MOUSE. Relatado em 17/09/2026 sobre o pacote
-        # 1.0.9: "pelo menos com o mouse o arraste para a direita nao vai, so
-        # para cima e para baixo para trocar de grafico". O caminho do mouse no
-        # simulador e outro (mouseMoveEvent), entao o toque passar nao prova
-        # nada sobre ele.
-        def arrasta_mouse(x0, y0, x1, y1, passos=25, ms=12):
-            exige_frente()
-            user32.SetCursorPos(int(ox + x0 * s), int(oy + y0 * s))
-            time.sleep(0.08)
-            user32.mouse_event(0x2, 0, 0, 0, 0)            # botao esquerdo desce
-            for i in range(1, passos + 1):
-                time.sleep(ms / 1000.0)
+            if com == 'dedo':
+                _contato(*P(0), F_DOWN | F_INRANGE | F_INCONTACT)
+                for i in range(1, passos + 1):
+                    time.sleep(0.012)
+                    _contato(*P(i), F_UPDATE | F_INRANGE | F_INCONTACT)
+                time.sleep(0.02)
+                _contato(*P(passos), F_UP)
+            else:
+                # O caminho do mouse no simulador e outro (mouseMoveEvent), e o
+                # relato de 17/09/2026 sobre o pacote 1.0.9 era dele: "pelo menos
+                # com o mouse o arraste para a direita nao vai".
                 exige_frente()
-                user32.SetCursorPos(int(ox + (x0 + (x1 - x0) * i / passos) * s),
-                                    int(oy + (y0 + (y1 - y0) * i / passos) * s))
-            time.sleep(0.05)
-            user32.mouse_event(0x4, 0, 0, 0, 0)            # e sobe
+                user32.SetCursorPos(*P(0))
+                time.sleep(0.08)
+                user32.mouse_event(0x2, 0, 0, 0, 0)            # botao esquerdo desce
+                for i in range(1, passos + 1):
+                    time.sleep(0.012)
+                    exige_frente()
+                    user32.SetCursorPos(*P(i))
+                time.sleep(0.05)
+                user32.mouse_event(0x4, 0, 0, 0, 0)            # e sobe
 
-        toque(int(ox + 594 * s), int(oy + 60 * s), 80)     # AO VIVO: volta ao agora
+        # A CHEGADA. Qual tela esta na frente sai do LOG do app; "esta gravando"
+        # sai da sonda; "esta no agora" sai do botao AO VIVO sumido depois de um
+        # clique de MOUSE nele.
+        telas = re.findall(r'tela (\d+) ([\w-]+)', log_agora())
+        if not (telas and telas[-1][1].startswith('30-grafico')):
+            invalido('o simulador nao abriu a tela 30 do tour pelo HM_BL_TOUR; nada foi arrastado.',
+                     'tela na frente pelo log: %s. Binario anterior a 08/10/2026 nao tem o gancho.'
+                     % (' '.join(telas[-1]) if telas else '(nenhuma)'))
+        estado = sonda(0x70)                                  # F1: gravando, o app recusa e nada muda
+        chegada = vivo()
+        prepara(VIVO)
         time.sleep(1.2)
-        antes_mouse = foto(*LIVE)
-        arrasta_mouse(400, 260, 700, 260)
-        time.sleep(1.0)
-        f_mouse, ok_mouse = mudou(antes_mouse, foto(*LIVE), 0.02)
+        agora = vivo()
+        if estado != 'gravando' or agora > 5:
+            invalido('nao consegui o grafico ampliado no AGORA com o exame gravando; nada foi arrastado.',
+                     'F1 -> %s | AO VIVO %.0f%% ao chegar e %.0f%% depois do clique de mouse' % (estado, chegada, agora))
+        print('  [%s] tela 30 do tour pelo HM_BL_TOUR, exame gravando, grafico no agora '
+              '(AO VIVO %.0f%% ao chegar, %.0f%% depois do clique de mouse)' % (com, chegada, agora), flush=True)
 
-        # NA FAIXA DA ESCALA, fora do retangulo do grafico: ate 17/09/2026 o
-        # arrasto ali nao fazia nada, porque o dedo caia no tile.
-        toque(int(ox + 594 * s), int(oy + 60 * s), 80)     # AO VIVO: volta ao agora
-        time.sleep(1.2)
-        antes_escala = foto(*LIVE)
-        arrasta(25, 260, 325, 260)                         # comeca sobre os numeros
-        time.sleep(1.0)
-        f_escala, ok_escala = mudou(antes_escala, foto(*LIVE), 0.02)
+        def percurso():
+            # 1. NO GRAFICO.
+            arrasta(400, 260, 700, 260); time.sleep(1.0)
+            v = vivo()
+            guarda_foto('1-grafico')
+            if not confere('arrastar o grafico para a direita mostra o passado', v >= 60,
+                           'AO VIVO %.0f%%' % v): return
 
-        checagens = [('o botao AO VIVO aparece, ou seja a janela saiu do agora (%.1f%%)'
-                      % (f_live * 100), ok_live),
-                     ('e o MOUSE arrasta igual ao dedo (%.1f%%)' % (f_mouse * 100), ok_mouse),
-                     ('e arrastar na faixa da escala tambem anda no tempo (%.1f%%)'
-                      % (f_escala * 100), ok_escala),
-                     # INFORMATIVO, e nao criterio: com o exame gravando a curva
-                     # anda sozinha, e os dois numeros ficam da mesma ordem. Quem
-                     # decide e o botao AO VIVO, que so aparece fora do agora.
-                     ('(informativo) curva %.1f%% contra deriva %.1f%%'
-                      % (f_plot * 100, f_deriva * 100), True),
-                     ]
-        ruins = [n for n, ok in checagens if not ok]
-        for n, ok in checagens:
-            print('  %-58s %s' % (n, 'ok' if ok else 'FALHOU'), flush=True)
-        if fotos:
-            foto(0, 0, 800, 480).save(os.path.join(fotos, 'arrasto-depois.png'))
-        print('ARRASTO NO TEMPO OK PELO DEDO' if not ruins else 'FALHOU: %s' % ruins)
-        sys.exit(1 if ruins else 0)
+            # De volta ao agora, com o MOUSE: e preparacao do passo seguinte. Se
+            # nao voltar, o passo 2 partiria do passado e o botao ja estaria la.
+            prepara(VIVO); time.sleep(1.2)
+            v = vivo()
+            if v > 5:
+                invalido('o clique de mouse em AO VIVO nao devolveu ao agora; a faixa da escala nao foi medida.',
+                         'AO VIVO %.0f%%' % v)
+
+            # 2. NA FAIXA DA ESCALA, fora do retangulo do grafico: ate 17/09/2026
+            # o arrasto ali nao fazia nada, porque o dedo caia no tile.
+            arrasta(25, 260, 325, 260); time.sleep(1.0)      # comeca sobre os numeros
+            v = vivo()
+            guarda_foto('2-escala')
+            if not confere('arrastar na faixa da escala tambem anda no tempo', v >= 60,
+                           'AO VIVO %.0f%%' % v): return
+
+            conta_entradas()
+
+        percurso()
+        fecha(3)
 
     if so_usb:
         # O seletor abre SOZINHO ao achar o pendrive (3 s de arranque + a volta
@@ -814,78 +1056,6 @@ try:
             ruins += not ok
             print('  %-50s %s' % (nome, 'ok' if ok else 'FALHOU'))
         print('CURSOR E SAIDA OK' if not ruins else '%d CHECAGEM(ENS) FALHARAM' % ruins)
-        sys.exit(1 if ruins else 0)
-
-    if so_nota:
-        def foto(x0, y0, x1, y1):
-            return ImageGrab.grab(bbox=(int(ox + x0 * s), int(oy + y0 * s),
-                                        int(ox + x1 * s), int(oy + y1 * s))).convert('L')
-
-        def mudou(a, b):
-            d = ImageChops.difference(a, b).point(lambda v: 255 if v > 32 else 0)
-            return 100.0 * d.histogram()[255] / (a.size[0] * a.size[1])
-
-        def toca(x, y, ms=80):
-            toque(int(ox + x * s), int(oy + y * s), ms)
-
-        def log_agora():
-            log.flush()
-            return io.open(logp, encoding='utf-8', errors='replace').read()
-
-        def tela_atual():
-            t_ = re.findall(r'tela (\d+) ([\w-]+)', log_agora())
-            return t_[-1] if t_ else None
-
-        def espera_tela(n, limite=25.0):
-            fim = time.time() + limite
-            while time.time() < fim:
-                t_ = tela_atual()
-                if t_ and int(t_[0]) == n:
-                    return True
-                time.sleep(0.1)
-            return False
-
-        chegou = True
-        for alvo in range(2, 28):                          # telas 2 ate 27
-            tecla(0x22)                                    # PageDown
-            if not espera_tela(alvo):
-                chegou = False
-                break
-        t_ = tela_atual()
-        print('  tela na frente: ' + (' '.join(t_) if t_ else '(nada no log)'))
-        if not (chegou and t_ and t_[1].startswith('27-nota')):
-            print('INVALIDO: nao cheguei na nota do evento; nada foi tocado.')
-            sys.exit(3)
-        time.sleep(1.2)
-
-        # Coordenadas de TELA. Sem teclado o painel comeca em y=133; o campo
-        # fica em 222..266. Com teclado o painel sobe para y=44 e o Anotar
-        # fica em 410..675 x 178..226.
-        CAMPO = (400, 244)
-        ANOTAR = (542, 202)
-        TECLADO = (0, 248, 800, 480)
-        TUDO = (0, 0, 800, 480)
-
-        checagens = []
-        a = foto(*TECLADO)
-        toca(*CAMPO); time.sleep(1.2)
-        b = foto(*TECLADO)
-        checagens.append(('tocar no campo sobe o teclado', mudou(a, b), 10.0, True))
-        c = foto(*TUDO)
-        toca(*ANOTAR); time.sleep(1.2)
-        checagens.append(('e Anotar fecha painel e teclado', mudou(c, foto(*TUDO)), 10.0, True))
-        texto = log_agora()
-
-        ruins = 0
-        for nome, medido, limiar, minimo in checagens:
-            ok = (medido >= limiar) if minimo else (medido <= limiar)
-            ruins += not ok
-            print('  %-38s %5.1f%%  (%s %.1f%%)  %s'
-                  % (nome, medido, 'minimo' if minimo else 'maximo', limiar,
-                     'ok' if ok else 'FALHOU'))
-        if fotos:
-            foto(*TUDO).save(os.path.join(fotos, 'nota-fim.png'))
-        print('A NOTA RESPONDE AO DEDO' if not ruins else '%d CHECAGEM(NS) FALHARAM' % ruins)
         sys.exit(1 if ruins else 0)
 
     if so_barra:

@@ -87,8 +87,21 @@ def main():
         antes = sha(p)
         original = open(p, 'rb').read()
         t = original.decode('utf-8')
+        # A conferencia la em cima le em modo texto, que troca CRLF por LF; aqui o
+        # arquivo vem em bytes. Com ancora de duas linhas num arquivo CRLF a
+        # troca nao achava nada, o arquivo ia para o build SEM sabotagem e o
+        # veredito saia "PASSOU VERDE" (08/10/2026, gl_true_type.c). A troca e
+        # feita em LF e o CRLF volta depois; e se nada mudou, para aqui.
+        crlf = '\r\n' in t
+        if crlf:
+            t = t.replace('\r\n', '\n')
+        sabotado = t.replace(s['de'], s['para'])
+        if sabotado == t:
+            sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
+        if crlf:
+            sabotado = sabotado.replace('\n', '\r\n')
         try:
-            open(p, 'w', encoding='utf-8', newline='').write(t.replace(s['de'], s['para']))
+            open(p, 'w', encoding='utf-8', newline='').write(sabotado)
             feito, saida = constroi()
             if not feito:
                 print('== %s  %s\n   NAO COMPILOU: %s' % (s['id'], s['o_que'], saida))

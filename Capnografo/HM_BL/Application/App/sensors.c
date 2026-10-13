@@ -52,6 +52,10 @@ void sensorsInit(void)
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
 }
 
+/* Limite numerico da derivacao (R-5). Nao e limite clinico: e a fronteira do
+ * que a conta aguenta. */
+#define DERIVE_VO2_MIN  1.0f     /* mL/min: abaixo disso VCO2/VO2 nao significa nada */
+
 /** Deriva o que a aplicacao usa mas o sensor nao entrega.
  *
  *  RQ e REE nao vem do MAG4: sao calculados a partir de VO2 e VCO2. Ficam aqui
@@ -59,16 +63,33 @@ void sensorsInit(void)
  *  e o CSV precisam concordar sobre qual REE foi medido em cada instante. */
 static void derive(void)
 {
-    if(hmbl.sensorData.VO2 > 0.0f)
-        hmbl.sensorData.RQ = hmbl.sensorData.VCO2 / hmbl.sensorData.VO2;
-    else
-        hmbl.sensorData.RQ = 0.0f;
+    const float vo2  = hmbl.sensorData.VO2;
+    const float vco2 = hmbl.sensorData.VCO2;
 
-    /* Weir abreviada, sem o termo de nitrogenio urinario: o erro fica abaixo
-     * de 2% e a coleta de urina de 24 h nao acontece a beira do leito. O 1,44
-     * converte mL/min em L/dia. */
-    hmbl.sensorData.REE = (3.941f * hmbl.sensorData.VO2 +
-                            1.106f * hmbl.sensorData.VCO2) * 1.44f;
+    /* SO COM CONSUMO MEDIDO (R-5, 08/10/2026).
+     *
+     * A guarda era "VO2 > 0": um VO2 positivo e minusculo passava, o RQ ia a
+     * +Inf, e de la saiam conversoes de float para inteiro fora da faixa, que
+     * em C sao comportamento indefinido. E com VO2 = 0 o REE continuava
+     * diferente de zero (1,59 x VCO2): gasto energetico sem consumo de
+     * oxigenio, somado na energia acumulada do exame.
+     *
+     * Abaixo de DERIVE_VO2_MIN, ou com VCO2 negativo, nao ha quociente nem
+     * gasto a mostrar: os dois valem zero, que a plausibilidade recusa durante
+     * o exame (RQ < 0,60). A entrada ja chega limitada em modulo (ver
+     * leituraFinita, abaixo), entao o que sai daqui e sempre finito: RQ <= 1e6
+     * e REE <= 7,3e6. */
+    if(vo2 >= DERIVE_VO2_MIN && vco2 >= 0.0f) {
+        hmbl.sensorData.RQ = vco2 / vo2;
+        /* Weir abreviada, sem o termo de nitrogenio urinario: o erro fica
+         * abaixo de 2% e a coleta de urina de 24 h nao acontece a beira do
+         * leito. O 1,44 converte mL/min em L/dia. */
+        hmbl.sensorData.REE = (3.941f * vo2 + 1.106f * vco2) * 1.44f;
+    }
+    else {
+        hmbl.sensorData.RQ  = 0.0f;
+        hmbl.sensorData.REE = 0.0f;
+    }
 }
 
 /**
@@ -87,6 +108,18 @@ static bool leituraFinita(const sensorReading_t * r)
     /* SO OS SEIS FLOATS. VT e FR sao uint16_t (ver sensorReading_t): passa-los
      * por aqui converteria para float, daria sempre finito, e faria o leitor
      * acreditar numa checagem que nao existe. Inteiro nao tem NaN. */
+    /* FINITA E DE MODULO POSSIVEL: calFactorsIsMeasurable() recusa tambem o que
+     * passa de CAL_MEASURABLE_ABS_MAX (1e6). "Finito" so nao bastaria: 3e38 e
+     * finito, e (int32_t)3e38 e tao indefinido quanto (int32_t)NaN. A bateria
+     * so ganhou caso para isto no sensor em 08/10/2026 (R-5).
+     *
+     * O SINAL NAO E COBRADO AQUI, de proposito (R-5). Um analisador lendo o ar
+     * pode entregar VO2 ou fluxo um pouco abaixo de zero, por ruido; recusar o
+     * quadro inteiro congelaria a tela nos ultimos valores e acenderia alarme
+     * tecnico na tela inicial. Durante o exame quem julga o sinal e a
+     * plausibilidade (calorimeter.c: VO2 >= 30, RQ >= 0,60), e fora dele o
+     * derive() ja nao faz conta com valor negativo. Fechar isto pede o contrato
+     * do MAG4 (R-6). */
     return calFactorsIsMeasurable(r->VO2)   && calFactorsIsMeasurable(r->VCO2)  &&
            calFactorsIsMeasurable(r->FiO2)  && calFactorsIsMeasurable(r->FeO2)  &&
            calFactorsIsMeasurable(r->FeCO2) && calFactorsIsMeasurable(r->VE);

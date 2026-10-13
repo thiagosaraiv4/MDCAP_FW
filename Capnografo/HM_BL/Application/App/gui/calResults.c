@@ -219,17 +219,23 @@ static void refreshValues(void)
 
     /* Qualidade do trecho: os dois CVs e quantas amostras vieram marcadas como
      * suspeitas. E o que decide se este intervalo pode virar laudo. */
-    char cv1[16], cv2[16];
-    fmt1(cv1, sizeof(cv1), m->cvVO2,  1);
-    fmt1(cv2, sizeof(cv2), m->cvVCO2, 1);
+    /* "--" quando o trecho nao sustenta um CV (R-5): sem amostra valida, com
+     * uma so, ou com media zero. Ate 08/10/2026 saia "0,0%", e sem suspeitas
+     * ainda vinha "estavel" em verde. */
+    const bool semCv = (m->cvVO2 < 0.0f || m->cvVCO2 < 0.0f);
+    char num[12], cv1[16], cv2[16];
+    if(m->cvVO2 < 0.0f)  lv_snprintf(cv1, sizeof(cv1), "--");
+    else { fmt1(num, sizeof(num), m->cvVO2, 1);  lv_snprintf(cv1, sizeof(cv1), "%s%%", num); }
+    if(m->cvVCO2 < 0.0f) lv_snprintf(cv2, sizeof(cv2), "--");
+    else { fmt1(num, sizeof(num), m->cvVCO2, 1); lv_snprintf(cv2, sizeof(cv2), "%s%%", num); }
     if(m->suspect > 0) {
-        lv_snprintf(buf, sizeof(buf), "CV %s%% / %s%%   %u %s",
+        lv_snprintf(buf, sizeof(buf), "CV %s / %s   %u %s",
                     cv1, cv2, (unsigned)m->suspect, TXT(STR_SUSPECT_SAMPLES));
         lv_obj_set_style_text_color(lb_quality, COL_ALARM, 0);
     }
     else {
-        bool estavel = (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);
-        lv_snprintf(buf, sizeof(buf), "CV %s%% / %s%%   %s", cv1, cv2,
+        bool estavel = !semCv && (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);
+        lv_snprintf(buf, sizeof(buf), "CV %s / %s   %s", cv1, cv2,
                     TXT(estavel ? STR_STEADY_YES : STR_STEADY_NO));
         lv_obj_set_style_text_color(lb_quality, estavel ? COL_OK : COL_WARN, 0);
     }

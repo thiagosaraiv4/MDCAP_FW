@@ -52,6 +52,13 @@
 #include <settingsStore.h>
 #include <examFlow.h>
 #include <examDaily.h>
+/* O rasterizador de fontes, para os casos do R-9. O cabecalho e de C e define
+ * _COMPARE, que a biblioteca do compilador tambem define: guarda-se a macro de
+ * fora e devolve-se depois, para o resto deste arquivo nao mudar de sentido. */
+#pragma push_macro("_COMPARE")
+#undef _COMPARE
+#include <gl_true_type.h>
+#pragma pop_macro("_COMPARE")
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
@@ -3837,6 +3844,395 @@ static void runFase1R8Tests()
     hmbl.settings.general.sampleIntervalS = intervaloAntes;
     hmbl.settings.general.idiom = idiomaAntes;
     calorimeterTranslateWidgets();
+}
+
+/* ---- FASE 2: R-5, PROTECOES NUMERICAS E O CV "SEM DADO" (08/10/2026) ------
+ *
+ * Tres defeitos da revisao de 23/09 (M-2 e M-3), todos de conta e nenhum de
+ * tela: VO2 minusculo dava RQ infinito; com VO2 zero o gasto energetico seguia
+ * diferente de zero; e o CV devolvia 0 quando nao havia dado, que a tela
+ * mostrava como "0 %" em verde e o resultado, como "estavel". A bateria de
+ * 1034 casos passava com os tres presentes. As leituras entram por um backend
+ * proprio, para passar por sensors.c inteiro (entrada, derive e alarme).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/r5.py).
+ * ------------------------------------------------------------------------ */
+static sensorReading_t r5Leitura;
+static uint32_t        r5Seq;
+
+static void r5Init(void) {}
+static bool r5Poll(sensorReading_t * o)
+{
+    *o = r5Leitura;
+    o->seq = ++r5Seq;
+    o->fault = false;
+    return true;
+}
+static const sensorBackend_t r5Backend = { r5Init, r5Poll, nullptr };
+
+/* Uma leitura com gases e fluxo normais e o par VO2/VCO2 pedido, ja aplicada. */
+static void r5Entrega(float vo2, float vco2)
+{
+    r5Leitura = sensorReading_t{};
+    r5Leitura.VO2 = vo2;     r5Leitura.VCO2 = vco2;
+    r5Leitura.FiO2 = 21.0f;  r5Leitura.FeO2 = 17.0f;  r5Leitura.FeCO2 = 3.5f;
+    r5Leitura.VE = 8.0f;     r5Leitura.VT = 500;      r5Leitura.FR = 16;
+    sensorsTick(500);
+}
+
+static bool r5Zeros(void)
+{
+    return hmbl.sensorData.RQ == 0.0f && hmbl.sensorData.REE == 0.0f;
+}
+
+static void runFase2R5Tests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto     idiomaAntes    = hmbl.settings.general.idiom;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+
+    examFlowAbort();
+    alarmsInit();
+    sensorsSetBackend(&r5Backend);
+    sensorsInit();
+
+    /* --- derive(): so com consumo medido --- */
+    {
+        r5Entrega(250.0f, 200.0f);
+        const float ree = (3.941f * 250.0f + 1.106f * 200.0f) * 1.44f;
+        navCheck("R-5: com consumo medido, RQ e REE sao os de sempre",
+                 fabsf(hmbl.sensorData.RQ - 0.80f) < 1e-4f &&
+                 fabsf(hmbl.sensorData.REE - ree) < 0.01f);
+
+        r5Entrega(1e-38f, 200.0f);
+        navCheck("R-5: VO2 minusculo nao da RQ infinito: RQ e REE valem zero",
+                 hmbl.sensorData.VO2 == 1e-38f && r5Zeros());
+
+        r5Entrega(0.0f, 200.0f);
+        navCheck("R-5: sem consumo de oxigenio nao ha gasto energetico",
+                 hmbl.sensorData.VCO2 == 200.0f && r5Zeros());
+
+        r5Entrega(0.99f, 0.80f);
+        const bool abaixo = r5Zeros();
+        r5Entrega(1.0f, 0.80f);
+        navCheck("R-5: a fronteira da conta e 1 mL/min de VO2",
+                 abaixo && fabsf(hmbl.sensorData.RQ - 0.80f) < 1e-4f &&
+                 hmbl.sensorData.REE > 0.0f);
+
+        r5Entrega(250.0f, -5.0f);
+        navCheck("R-5: VCO2 negativo nao entra na conta",
+                 hmbl.sensorData.VCO2 == -5.0f && r5Zeros());
+    }
+
+    /* --- a entrada: finita e de modulo possivel --- */
+    {
+        r5Entrega(250.0f, 200.0f);                    /* a ultima leitura boa */
+        bool recusou = true;
+        const float absurdos[4][2] = { {3e38f, 200.0f}, {250.0f, -3e38f},
+                                       {2e6f, 200.0f},  {250.0f, 1.5e6f} };
+        for(int k = 0; k < 4; k++) {
+            r5Entrega(absurdos[k][0], absurdos[k][1]);
+            /* nao aplicada: ficam os ultimos validos, e o alarme tecnico sobe */
+            if(hmbl.sensorData.VO2 != 250.0f || hmbl.sensorData.VCO2 != 200.0f ||
+               !alarmsTechActive(ALARM_TECH_SIGNAL_BAD)) recusou = false;
+        }
+        navCheck("R-5: grandeza finita e absurda e recusada como a nao-finita", recusou);
+
+        r5Leitura = sensorReading_t{};
+        r5Leitura.VO2 = 250.0f; r5Leitura.VCO2 = 200.0f; r5Leitura.FiO2 = 21.0f;
+        r5Leitura.FeO2 = 17.0f; r5Leitura.FeCO2 = 3.5f;  r5Leitura.VE = 2e6f;
+        sensorsTick(500);
+        const bool fluxo = alarmsTechActive(ALARM_TECH_SIGNAL_BAD);
+        r5Leitura.VE = 8.0f;    r5Leitura.FiO2 = -2e6f;
+        sensorsTick(500);
+        navCheck("R-5: e vale para os gases e o fluxo, nao so para VO2 e VCO2",
+                 fluxo && alarmsTechActive(ALARM_TECH_SIGNAL_BAD) &&
+                 hmbl.sensorData.VE == 8.0f && hmbl.sensorData.FiO2 == 21.0f);
+
+        r5Entrega(9e5f, 9e5f);
+        navCheck("R-5: valor grande mas possivel passa, e o que sai e finito",
+                 hmbl.sensorData.VO2 == 9e5f && fabsf(hmbl.sensorData.RQ - 1.0f) < 1e-4f &&
+                 hmbl.sensorData.REE > 0.0f && hmbl.sensorData.REE < 1e7f);
+
+        /* O sinal NAO e cobrado na entrada, de proposito (ver sensors.c). */
+        examFlowAbort();
+        calorimeterTaskForTest();                     /* fora do exame nao se julga */
+        r5Entrega(-3.0f, 0.0f);
+        navCheck("R-5: VO2 um pouco negativo, fora do exame, nao e recusado nem acende alarme",
+                 hmbl.sensorData.VO2 == -3.0f && r5Zeros() &&
+                 !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        sensorsTick(500);
+        navCheck("R-5: durante o exame o mesmo valor e sinal comprometido",
+                 !calorimeterSignalOk() && alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        examFlowAbort();
+    }
+
+    /* --- o CV da monitoracao: sem dado nao e zero --- */
+    {
+        examFlowAbort();
+        alarmsInit();
+        r5Entrega(250.0f, 200.0f);
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        examFlowStartRecording();                     /* a janela zera aqui (R-3) */
+        calorimeterTaskForTest();                     /* uma leitura so */
+        navCheck("R-5: com a janela vazia o CV e 'sem dado', e nao zero",
+                 calorimeterVarCount() == 1 && calorimeterCvVO2() < 0.0f &&
+                 calorimeterCvVCO2() < 0.0f);
+        navCheck("R-5: e os dois arcos mostram '--', e nao '0%'",
+                 QString(lv_label_get_text(calorimeterVarLabel(0))) == "--" &&
+                 QString(lv_label_get_text(calorimeterVarLabel(1))) == "--");
+        lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+        const QString info = QString::fromUtf8(lv_label_get_text(calorimeterDailyQuality()));
+        navCheck("R-5: o painel de Info tambem escreve '--'",
+                 info.contains("VO2 --") && info.contains("VCO2 --") && !info.contains("0%"));
+        examFlowEnterMonitoring();                    /* fecha o painel de Info */
+
+        calorimeterTaskForTest();                     /* segunda leitura, igual */
+        navCheck("R-5: com duas leituras iguais o CV e zero de verdade, e aparece",
+                 calorimeterCvVO2() == 0.0f && calorimeterCvVCO2() == 0.0f &&
+                 QString(lv_label_get_text(calorimeterVarLabel(0))) == "0%");
+        examFlowAbort();
+
+        /* Janela CHEIA de zeros, fora do exame ao vivo, onde o sinal nao e
+         * julgado: era aqui que o estado estacionario dava verdadeiro. */
+        r5Entrega(0.0f, 0.0f);
+        examFlowEnterMonitoring();
+        examFlowStartRecording();                     /* so para zerar a janela */
+        examFlowAbort();
+        examFlowEnterSetup();
+        for(int k = 0; k < (int)calorimeterVarWindow(); k++) examTimerTick(500);
+        calorimeterTaskForTest();
+        navCheck("R-5: janela cheia de zeros nao tem CV",
+                 calorimeterVarCount() == calorimeterVarWindow() &&
+                 calorimeterCvVO2() < 0.0f && calorimeterCvVCO2() < 0.0f);
+        navCheck("R-5: e nao e estado estacionario", !calorimeterIsSteady());
+        examFlowAbort();
+    }
+
+    /* --- o resultado do exame: o mesmo predicado, mais tres vezes --- */
+    {
+        const QString csv = QDir::tempPath() + "/hmbl_r5.csv";
+
+        /* exame so com amostras suspeitas: gravado com o ar, durante o exame */
+        examFlowAbort();
+        alarmsInit();
+        r5Entrega(0.0f, 0.0f);
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        examFlowStartRecording();
+        for(int k = 0; k < 41; k++) { sensorsTick(500); examTimerTick(500); }
+        const uint32_t idAr = examFlowFinish();
+        loadCalResultsScreenFor(idAr);
+        const examAverage_t * m = examResultsAverage();
+        navCheck("R-5: trecho so com amostras suspeitas nao tem CV",
+                 idAr != 0u && m && m->samples == 0u && m->suspect >= 2u &&
+                 m->cvVO2 < 0.0f && m->cvVCO2 < 0.0f);
+        const QString q1 = QString::fromUtf8(lv_label_get_text(calResultsQualityLabel()));
+        navCheck("R-5: a tela de resultado escreve 'CV -- / --', sem '0,0%'",
+                 q1.contains("CV -- / --") && !q1.contains("0,0"));
+        QFile::remove(csv);
+        const bool exportou = examResultsExportCsv(idAr, csv.toLocal8Bit().constData());
+        QFile f(csv);
+        const bool abriu = f.open(QIODevice::ReadOnly);
+        const QString tt = QString::fromLocal8Bit(f.readAll());
+        f.close();
+        navCheck("R-5: e o CSV deixa o campo do CV vazio, em vez de '0,0'",
+                 exportou && abriu && tt.contains("CV VO2 (%);\r\n") && tt.contains("CV VCO2 (%);\r\n"));
+        QFile::remove(csv);
+
+        /* exame bom, sinal constante */
+        examFlowAbort();
+        alarmsInit();
+        r5Entrega(250.0f, 200.0f);
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        examFlowStartRecording();
+        for(int k = 0; k < 41; k++) { sensorsTick(500); examTimerTick(500); }
+        const uint32_t idBom = examFlowFinish();
+        loadCalResultsScreenFor(idBom);
+        examResultsSetWindow(0, examResultsSampleCount() - 1u);
+        const examAverage_t * b = examResultsAverage();
+        navCheck("R-5: o zero de verdade continua zero: sinal constante, CV 0",
+                 idBom != 0u && b && b->samples >= 3u && b->suspect == 0u &&
+                 b->cvVO2 == 0.0f && b->cvVCO2 == 0.0f);
+
+        /* O exame de UMA amostra: gravar e finalizar antes do segundo intervalo.
+         * Sem suspeitas, era o caso do "CV 0,0% estavel" em verde. Pelos botoes
+         * a tela nao deixa a janela encolher a uma amostra (WINDOW_MIN_SAMPLES);
+         * um exame curto chega la sem pedir licenca. */
+        examFlowAbort();
+        alarmsInit();
+        r5Entrega(250.0f, 200.0f);
+        examFlowEnterMonitoring();
+        calorimeterTaskForTest();
+        examFlowStartRecording();
+        sensorsTick(500);
+        examTimerTick(500);
+        const uint32_t idUm = examFlowFinish();
+        loadCalResultsScreenFor(idUm);
+        const examAverage_t * u = examResultsAverage();
+        const QString q2 = QString::fromUtf8(lv_label_get_text(calResultsQualityLabel()));
+        navCheck("R-5: exame de uma amostra nao tem CV",
+                 idUm != 0u && examResultsSampleCount() == 1u && u &&
+                 u->samples == 1u && u->suspect == 0u &&
+                 u->cvVO2 < 0.0f && u->cvVCO2 < 0.0f);
+        navCheck("R-5: e a tela nao a chama de 'estavel'",
+                 q2.contains("CV -- / --") && !q2.contains(QString::fromUtf8("estável")));
+    }
+
+    examFlowAbort();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    loadCalHomeScreen();
+}
+
+/* ---- FASE 2: R-9, OS VETORES DO RASTERIZADOR DE FONTES (08/10/2026) -------
+ *
+ * O gl_true_type.c e o stb_truetype com o malloc trocado por vetores fixos de
+ * 512 entradas, e nenhum deles tinha limite conferido. O alocador das arestas
+ * ativas ainda somava em bytes e indexava em elementos: o segundo bloco caia
+ * fora do vetor. Nada disso aparece com a fonte do aparelho, e por isso nenhum
+ * teste via.
+ *
+ * Aqui o rasterizador e chamado direto (stbtt_Rasterize e publico), com formas
+ * feitas para passar de cada limite por pouco: retangulos finos lado a lado,
+ * que dao duas arestas ativas cada um na mesma linha de varredura. "Recusou"
+ * se mede pelo contador e pelo bitmap, que tem de ficar em branco.
+ *
+ * SEM CASO: a guarda de MemVertex (dois sitios). Ela so se alcanca com um
+ * arquivo de fonte que tenha um glifo de mais de 511 vertices, e a bateria nao
+ * tem um. Cada caso visto falhar com a regra desfeita (tools/controles/r9.py).
+ * ------------------------------------------------------------------------ */
+static stbtt_vertex r9Vert[4 * 140];
+static uint8_t      r9Pix[260 * 48];
+
+/* `nRet` retangulos de 1 px de largura, `porLinha` por fileira de 20 px. */
+static int r9Forma(int nRet, int porLinha)
+{
+    int nv = 0;
+    for(int k = 0; k < nRet; k++) {
+        const short x0 = (short)(1 + (k % porLinha) * 3);
+        const short y0 = (short)(1 + (k / porLinha) * 22);
+        const short xs[4] = { x0, (short)(x0 + 1), (short)(x0 + 1), x0 };
+        const short ys[4] = { y0, y0, (short)(y0 + 20), (short)(y0 + 20) };
+        for(int i = 0; i < 4; i++) {
+            stbtt_vertex v = {};
+            v.x = xs[i];
+            v.y = ys[i];
+            v.type = (unsigned char)(i == 0 ? vmove : vline);
+            r9Vert[nv++] = v;
+        }
+    }
+    return nv;
+}
+
+/* Rasteriza num bitmap de `w` por 46 e devolve quantos pixels sairam pintados. */
+static int r9Desenha(int nv, int w)
+{
+    memset(r9Pix, 0, sizeof(r9Pix));
+    stbtt__bitmap bm;
+    bm.w = w;
+    bm.h = 46;
+    bm.stride = w;
+    bm.pixels = r9Pix;
+    /* o y do glifo cresce para cima; o do bitmap, para baixo */
+    stbtt_Rasterize(&bm, 0.35f, r9Vert, nv, 1.0f, 0, -46);
+    int pintados = 0;
+    for(int i = 0; i < w * 46; i++) if(r9Pix[i] != 0) pintados++;
+    return pintados;
+}
+
+static void runFase2R9Tests()
+{
+    /* Tudo o que a bateria desenhou ate aqui, em tres idiomas e tres temas. */
+    navLog << QString("      R-9: heap das arestas ativas com pico de %1 de %2 bytes; %3 recusa(s)")
+                  .arg(glTrueTypeHeapPeak()).arg(glTrueTypeHeapSize()).arg(glTrueTypeRefusals());
+    navCheck("R-9: nenhum glifo do aparelho foi recusado em toda a bateria",
+             glTrueTypeRefusals() == 0u && glTrueTypeHeapPeak() > 0u &&
+             glTrueTypeHeapPeak() <= glTrueTypeHeapSize());
+
+    /* --- controle: uma forma que cabe e desenhada --- */
+    {
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(r9Forma(20, 20), 200);
+        navCheck("R-9: uma forma que cabe e desenhada, sem recusa",
+                 px > 0 && glTrueTypeRefusals() == antes);
+    }
+
+    /* --- 33 retangulos: 66 arestas ativas, duas a mais do que um bloco --- */
+    {
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(r9Forma(33, 33), 200);
+        navCheck("R-9: com mais arestas ativas do que cabem, o alocador recusa as que sobram",
+                 glTrueTypeRefusals() == antes + 2u && px > 0 &&
+                 glTrueTypeLastRefusal() == GL_TT_RECUSA_HEAP);
+        navCheck("R-9: e o heap das arestas nao passa do tamanho do vetor",
+                 glTrueTypeHeapPeak() <= glTrueTypeHeapSize());
+    }
+
+    /* --- 129 retangulos: 516 pontos, mais do que Mempoint --- */
+    {
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(r9Forma(129, 65), 200);
+        navCheck("R-9: forma com mais pontos do que cabem nao e desenhada",
+                 px == 0 && glTrueTypeRefusals() == antes + 1u &&
+                 glTrueTypeLastRefusal() == GL_TT_RECUSA_PONTOS);
+    }
+
+    /* --- 128 retangulos: 512 pontos cabem, a sentinela das arestas nao --- */
+    {
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(r9Forma(128, 64), 200);
+        navCheck("R-9: nem a que enche MemEdge sem deixar lugar para a sentinela",
+                 px == 0 && glTrueTypeRefusals() == antes + 1u &&
+                 glTrueTypeLastRefusal() == GL_TT_RECUSA_ARESTAS);
+    }
+
+    /* --- 513 contornos de um ponto: um a mais do que Memwinding_lengths --- */
+    {
+        for(int k = 0; k < 513; k++) {
+            stbtt_vertex v = {};
+            v.x = (short)(1 + (k % 190));
+            v.y = (short)(1 + (k / 190));
+            v.type = (unsigned char)vmove;
+            r9Vert[k] = v;
+        }
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(513, 200);
+        navCheck("R-9: nem a que tem mais contornos do que cabem",
+                 px == 0 && glTrueTypeRefusals() == antes + 1u &&
+                 glTrueTypeLastRefusal() == GL_TT_RECUSA_CONTORNOS);
+    }
+
+    /* --- bitmap de 256 px: 2*w + 1 = 513 floats de linha de varredura --- */
+    {
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = r9Desenha(r9Forma(20, 20), 256);
+        const bool varredura = (glTrueTypeLastRefusal() == GL_TT_RECUSA_VARREDURA);
+        const int ok255 = r9Desenha(r9Forma(20, 20), 255);
+        navCheck("R-9: bitmap largo demais para as linhas de varredura nao e desenhado",
+                 px == 0 && varredura && glTrueTypeRefusals() == antes + 1u && ok255 > 0);
+    }
+
+    /* --- e o texto do aparelho continua saindo depois de tudo isto --- */
+    {
+        loadCalHomeScreen();
+        lv_obj_invalidate(lv_screen_active());
+        lv_refr_now(NULL);
+        const uint32_t antes = glTrueTypeRefusals();
+        loadCalLicensesScreen();
+        lv_obj_invalidate(lv_screen_active());
+        lv_refr_now(NULL);
+        navCheck("R-9: depois das recusas o texto do aparelho e desenhado como antes",
+                 glTrueTypeRefusals() == antes);
+        loadCalHomeScreen();
+    }
 }
 
 /* ---- O ROTEIRO DE CAPTURA NAO GRAVA O AR (06/10/2026) ---------------------
@@ -8107,6 +8503,10 @@ static void runNavTest()
     runFase1R4Tests();
 
     runFase1R8Tests();
+
+    runFase2R5Tests();
+
+    runFase2R9Tests();
 
     runRoteiroTests();
 

@@ -515,8 +515,12 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         fmtBR(v[1], sizeof(v[1]), sum->RQ,   2);
         fmtBR(v[2], sizeof(v[2]), sum->VO2,  0);
         fmtBR(v[3], sizeof(v[3]), sum->VCO2, 0);
-        fmtBR(v[4], sizeof(v[4]), sum->cvVO2,  1);
-        fmtBR(v[5], sizeof(v[5]), sum->cvVCO2, 1);
+        /* Sem dado, o campo sai VAZIO (R-5): "0,0" no laudo diria estado
+         * estacionario perfeito sobre um trecho sem amostra valida. */
+        if(sum->cvVO2 < 0.0f)  v[4][0] = '\0';
+        else                   fmtBR(v[4], sizeof(v[4]), sum->cvVO2,  1);
+        if(sum->cvVCO2 < 0.0f) v[5][0] = '\0';
+        else                   fmtBR(v[5], sizeof(v[5]), sum->cvVCO2, 1);
 
         snprintf(line, sizeof(line), "REE medio (kcal/dia);%s\r\n", v[0]);     emit(line);
         snprintf(line, sizeof(line), "RQ medio;%s\r\n",             v[1]);     emit(line);

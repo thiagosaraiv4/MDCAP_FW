@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/10/2026** — **TOQUE REAL: `--nota` E `--arrasto` VOLTARAM A CHEGAR AO QUE TESTAM.** Só verificação: `HM_BL/Application` não mudou, e a Fase 1 segue fechada no simulador. Os dois modos andavam pelo tour com PageDown e ficaram trancados na tela 14 desde o R8-02 (24/09). O `--nota` passou a chegar pelo **fluxo real** (F2 e dois cliques de mouse); o `--arrasto`, por um **gancho de teste do simulador**, `HM_BL_TOUR=30`, que passa pela mesma guarda das teclas (`tourOpen`) e só vale no arranque. **Código 0 nos dois**, com o mouse e com o dedo (4 e 3 checagens), cinco rodadas de cada; nove sabotagens novas, uma por build, todas pegas; bateria **1034 ok / 0 falhas** com os nomes de 07/10 conferidos, e a guarda do R8-02 vista falhar em dois casos com ela desfeita no lugar novo. Commit e push em 08/10, com o OK do Thiago. Não cobre: painel físico, o alvo, nem os outros modos do toque real, que seguem sem refazer desde 22/09. **P-23 e P-25 seguem abertos.** Próximo: Fase 2 (R-5 e R-9).
+> Última atualização: **08/10/2026, madrugada** — **FASE 2 IMPLEMENTADA NO SIMULADOR: R-5 E R-9.** Commit e push em 12/10/2026, com o "seguimos" do Thiago; a árvore é a verificada em 08/10, sem mudança depois. **R-5:** sem consumo medido (VO2 abaixo de 1 mL/min, ou VCO2 negativo) o RQ e o REE valem zero, em vez de RQ infinito e de gasto sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". **R-9:** todos os vetores estáticos do rasterizador de fontes ganharam limite; o que não cabe não é desenhado. Bateria **1065 ok / 0 falhas**, os 1034 anteriores conferidos pelo nome; vinte sabotagens, uma por build, todas pegas (uma do R-5 passou verde na primeira rodada e mostrou um teto que eu tinha duplicado). Captura 39/39, olhada; firmware 503.092 B. **No alvo falta ler.** Ficam abertos: a recusa do sinal negativo na entrada (pede o contrato do MAG4), P-23 e P-25. Das fases do backlog resta a **Fase 3**, que pede a placa e o MAG na bancada.
+>
+> Antes, em **08/10/2026** — **TOQUE REAL: `--nota` E `--arrasto` VOLTARAM A CHEGAR AO QUE TESTAM** (commit `8160da3`). Só verificação: `HM_BL/Application` não mudou, e a Fase 1 segue fechada no simulador. Os dois modos andavam pelo tour com PageDown e ficaram trancados na tela 14 desde o R8-02 (24/09). O `--nota` passou a chegar pelo **fluxo real** (F2 e dois cliques de mouse); o `--arrasto`, por um **gancho de teste do simulador**, `HM_BL_TOUR=30`, que passa pela mesma guarda das teclas (`tourOpen`) e só vale no arranque. **Código 0 nos dois**, com o mouse e com o dedo (4 e 3 checagens), cinco rodadas de cada; nove sabotagens novas, uma por build, todas pegas; bateria **1034 ok / 0 falhas** com os nomes de 07/10 conferidos, e a guarda do R8-02 vista falhar em dois casos com ela desfeita no lugar novo. Commit e push em 08/10, com o OK do Thiago. Não cobre: painel físico, o alvo, nem os outros modos do toque real, que seguem sem refazer desde 22/09. **P-23 e P-25 seguem abertos.** Próximo: Fase 2 (R-5 e R-9).
 >
 > Antes, em **07/10/2026** — **FASE 1 FECHADA NO SIMULADOR: R-8 IMPLEMENTADO, COM A GUARDA DO P-24.** Abortar pede confirmação de dois toques (D-5): o primeiro toque abre a pergunta "Deseja realmente cancelar este exame?", e o exame segue gravando por trás. Cadastro e calibração não se alcançam mais gravando. Bateria **1034 ok / 0 falhas**; Dez sabotagens (`tools/controles/r8.py`), uma por build, todas pegas. Captura 39/39; firmware 502.532 B. **Com toque real do Windows a pergunta foi exercitada na noite de 07/10** (`tools/toque-real-windows.py --abortar`, modo novo: código 0, 12 checagens com o mouse e 12 com o dedo; sete sabotagens, uma por build, todas pegas; commit e push em 08/10, com o OK do Thiago). **No alvo falta exercitar.** De passagem: o `--nota` não chegava mais à sua tela (rodado: inválido, código 3) e o `--arrasto` usava o mesmo caminho (achado de 07/10, corrigido em 08/10). Em 07/10 o Thiago delegou a escolha sobre os pontos abertos em 06/10: o P-24 entrou; **P-23 e P-25 seguem abertos**, com proposta (em "ONDE ESTAMOS"). Próximo: Fase 2 (R-5 e R-9).
 >
@@ -357,8 +359,68 @@ e no build de depuração nenhuma abortou nem saiu inválida.
   monitoração apagaria as curvas de quem volta para olhar um exame
   finalizado. Precisa de uma regra de produto antes do código.
 
-**Próximo: Fase 2** (R-5, guardas numéricas; R-9, alocador do rasterizador de
-fontes).
+**08/10: Fase 2 implementada (R-5 e R-9), a pedido do Thiago ("veja as outras
+sessões e pode seguir"). Commit e push em 12/10, depois do "seguimos" dele.**
+
+*R-5, proteções numéricas (M-2 e M-3 da revisão de 23/09).*
+- `sensors.c`, `derive()`: só calcula com VO2 ≥ 1 mL/min (`DERIVE_VO2_MIN`) e
+  VCO2 ≥ 0; fora disso RQ e REE valem zero. Antes a guarda era "VO2 > 0": VO2
+  minúsculo dava RQ infinito, e com VO2 zero o REE seguia em 1,59 × VCO2.
+- **A entrada já recusava módulo absurdo**: `calFactorsIsMeasurable()` tem o teto
+  `CAL_MEASURABLE_ABS_MAX` (10⁶). Eu acrescentei um segundo teto igual em
+  `sensors.c`, e a sabotagem dele **passou verde**: foi assim que a duplicata
+  apareceu. Saiu. Ficaram os dois casos, que a regra não tinha no sensor.
+- **O sinal negativo NÃO é recusado na entrada**, de propósito: um analisador
+  lendo o ar pode entregá-lo, e recusar o quadro em qualquer estado acenderia
+  alarme técnico na tela inicial. Durante o exame a plausibilidade o acusa.
+  Fechar isto pede o contrato do MAG4 (R-6).
+- `gui/calorimeter.c`: `coefVariation()` devolve `CV_NO_DATA` (−1) com menos de
+  duas leituras ou média abaixo de 1 mL/min; o arco mostra `--` em cor neutra; o
+  painel de Info escreve `--`; `calorimeterIsSteady()` recusa o sentinela.
+- **O mesmo predicado estava em mais três lugares**: `examResults.c` (três
+  saídas com CV 0), a tela de resultado (`gui/calResults.c`, que escrevia
+  "CV 0,0% estável" em verde para um exame de uma amostra) e o CSV
+  (`examStore.c`, que agora deixa o campo vazio). A busca dos melhores 5 min
+  não mudou: ali o "sem dado" continua valendo zero.
+- Casos: `runFase2R5Tests()`, 22. Sabotagens: `tools/controles/r5.py`, 15.
+
+*R-9, rasterizador de fontes (A-8 da revisão).*
+- `HM_BL/Application/Fonts/gl_true_type.c`: o alocador das arestas ativas faz a
+  conta em bytes e recusa quando o vetor acaba; a mesma guarda em `MemVertex`
+  (dois sítios), `scanline_data`, `MemEdge`, `Mempoint` e
+  `Memwinding_lengths`. O que não cabe **não é desenhado**. Saiu o
+  `assert(z != NULL)`: quem chama já testa o NULL, e assert no firmware é tela
+  congelada.
+- Diagnóstico novo, para a bateria e para ler por SWD: `glTrueTypeRefusals()`,
+  `glTrueTypeLastRefusal()`, `glTrueTypeHeapPeak()`, `glTrueTypeHeapSize()`.
+- **Medido:** em toda a bateria (três idiomas, três temas) o heap das arestas
+  chegou a 2.056 de 4.096 bytes no PC, e nenhum glifo foi recusado. No ELF do
+  alvo `Memhheap_chunk` tem 2.048 bytes; o bloco, pelas contas da estrutura,
+  1.796: cabe um.
+- **Sem caso:** a guarda de `MemVertex` (pede fonte com glifo de mais de 511
+  vértices) e a conta em bytes do alocador (o vetor só comporta um bloco).
+- Casos: `runFase2R9Tests()`, 9. Sabotagens: `tools/controles/r9.py`, 5.
+- **A quinta sabotagem saiu "passou verde" por defeito da ferramenta**, e não do
+  caso: âncora de duas linhas num arquivo CRLF (`gl_true_type.c`) não era
+  aplicada, e o build ia sem sabotagem. `tools/controle-negativo.py` passou a
+  trocar em LF, devolver o CRLF e parar se a troca não mudar nada. Refeita, é
+  pega.
+
+*Os números.* Bateria **1065 ok / 0 falhas**, os 1034 de 07/10 conferidos
+pelo nome, 31 novos; referência em
+`D:/arquivo-capnografo/referencias/navtest-1065-fase2.log`. Captura 39/39,
+código 0, olhada. Firmware (Makefile): 503.092 B de código, `.bss` 2.475.064 B;
+os avisos são os de antes.
+
+**Abertos depois da Fase 2:**
+- a recusa do sinal negativo na entrada (contrato do MAG4);
+- o CV da monitoração é populacional e o do resultado, amostral (decisão);
+- P-23 (teto de 24 h × exame contínuo) e P-25 (curvas do exame anterior em
+  "Pronto"), com proposta acima.
+
+**Próximo: Fase 3** (R-1 watchdog, R-7 recepção da UART, R-6 Haldane), **só com
+a placa no depurador e o MAG na bancada**. Sem bancada, o que resta é decisão
+do Thiago sobre os pontos abertos.
 
 **Documentação de auditoria (25/09).** O conjunto IEC 62304 está em
 `Documentacao-SW-FW/`, a partir do `00-INDICE.md`. Ele diz, logo no começo, que

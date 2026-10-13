@@ -311,7 +311,7 @@ flowchart TB
 ```
 
 Três ligações do diagrama são as que menos se esperam:
-- o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:152-153`
+- o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:185-186`
   lê `calorimeterSignalOk()` para levantar `SIGNAL_BAD`;
 - o alarme **alimenta o arquivo**: `examFlow.c:359-372` lê `alarmsTechActive()`
   para gravar o motivo de invalidez de cada amostra;
@@ -320,7 +320,7 @@ Três ligações do diagrama são as que menos se esperam:
 
 O firmware **não** calcula Haldane, STPD nem BTPS: VO2 e VCO2 chegam prontos do
 analisador, e o firmware só aplica Weir abreviado,
-`REE = (3,941·VO2 + 1,106·VCO2)·1,44`, e `RQ = VCO2/VO2` (`sensors.c:60-72`). Em
+`REE = (3,941·VO2 + 1,106·VCO2)·1,44`, e `RQ = VCO2/VO2`, só com VO2 ≥ 1 mL/min e VCO2 ≥ 0 (`derive`, `sensors.c:64-93`). Em
 que condição o gás chega (STPD ou ATPS) não está escrito no contrato com o MAG.
 
 ---

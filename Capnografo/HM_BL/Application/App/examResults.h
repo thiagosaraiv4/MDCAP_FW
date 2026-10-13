@@ -35,13 +35,17 @@ extern "C" {
 
 #include "examStore.h"
 
+/** CV que o trecho nao sustenta: sem amostra valida, com uma so, ou com media
+ *  zero. Negativo porque nenhum CV de verdade e; zero diria "estavel" (R-5). */
+#define EXAM_CV_NO_DATA (-1.0f)
+
 /** Media de um intervalo. Zeros quando o intervalo esta vazio. */
 typedef struct {
     float    VO2;      /**< mL/min */
     float    VCO2;     /**< mL/min */
     float    RQ;
     float    REE;      /**< kcal/dia */
-    float    cvVO2;    /**< coeficiente de variacao, % */
+    float    cvVO2;    /**< coeficiente de variacao, %; EXAM_CV_NO_DATA sem dado */
     float    cvVCO2;   /**< %       */
     /** Quantas amostras VALIDAS entraram na media.
      *

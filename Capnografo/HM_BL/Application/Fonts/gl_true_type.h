@@ -149,6 +149,16 @@ int stbtt_GetGlyphKernAdvance(const gl_font_t *info, int g1, int g2);
 int stbtt_GetCodepointKernAdvance(const gl_font_t *info, int ch1, int ch2);
 
 // rasterize a shape with quadratic beziers into a bitmap
+/* R-9: diagnostico dos vetores estaticos do rasterizador (ver gl_true_type.c).
+ * Recusas = glifos ou arestas que nao couberam e nao foram desenhados. */
+enum { GL_TT_RECUSA_NENHUMA = 0, GL_TT_RECUSA_VERTICES, GL_TT_RECUSA_HEAP,
+       GL_TT_RECUSA_VARREDURA, GL_TT_RECUSA_ARESTAS, GL_TT_RECUSA_CONTORNOS,
+       GL_TT_RECUSA_PONTOS };
+uint32_t glTrueTypeRefusals(void);
+uint32_t glTrueTypeLastRefusal(void);   /* GL_TT_RECUSA_*: quem recusou por ultimo */
+uint32_t glTrueTypeHeapPeak(void);   /* bytes */
+uint32_t glTrueTypeHeapSize(void);   /* bytes */
+
 void stbtt_Rasterize(stbtt__bitmap *result,        // 1-channel bitmap to draw into
                      float flatness_in_pixels,     // allowable error of curve in pixels
                      stbtt_vertex *vertices,       // array of vertices defining shape

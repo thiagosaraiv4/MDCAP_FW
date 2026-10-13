@@ -61,6 +61,11 @@ lv_obj_t *   calorimeterSecondaryCell(uint32_t i);
 const char * calorimeterSecondaryLabel(uint32_t i);
 
 uint16_t calorimeterVarCount(void);
+/** CV da janela de 5 min, em %; negativo quando nao ha dado (R-5). */
+float    calorimeterCvVO2(void);
+float    calorimeterCvVCO2(void);
+/** Rotulo do arco de variabilidade: 0 = VO2, 1 = VCO2. */
+lv_obj_t * calorimeterVarLabel(uint32_t i);
 uint16_t calorimeterVarWindow(void);
 
 lv_obj_t * calorimeterMarkerButton(void);

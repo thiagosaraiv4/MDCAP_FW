@@ -19,6 +19,34 @@ uint32_t MemHead = 0;
 uint32_t Memhheap_chunkHead;
 #define hheapCount 64
 
+/* LIMITES DOS VETORES ESTATICOS (R-9, 08/10/2026).
+ *
+ * Este arquivo e o stb_truetype com o malloc trocado por vetores fixos, e a
+ * troca nao trouxe conferencia nenhuma: quem pedia mais do que cabe escrevia no
+ * vetor vizinho. O pior era o alocador das arestas ativas, que somava o cabecote
+ * em BYTES e o usava como indice de elementos de 4 B: o segundo bloco caia fora
+ * de Memhheap_chunk. So com mais de 64 arestas ativas na mesma linha de um
+ * glifo, o que a fonte do aparelho nao tem -- e o que nenhum teste exercitava.
+ *
+ * Agora o glifo que nao cabe NAO E DESENHADO, e a recusa e contada. Um glifo
+ * em branco se ve; memoria corrompida, nao. */
+#define GL_TT_POOL_N 512   /* entradas de cada vetor acima */
+
+static uint32_t glTtRecusas;        /* glifos ou arestas recusados por falta de espaco */
+static uint32_t glTtUltimaRecusa;   /* GL_TT_RECUSA_*: qual vetor recusou por ultimo */
+static uint32_t glTtHeapPico;       /* maior uso do heap das arestas ativas, em bytes */
+
+static void glTtRecusa(uint32_t motivo)
+{
+    if (glTtRecusas < 0xFFFFFFFFu) glTtRecusas++;
+    glTtUltimaRecusa = motivo;
+}
+
+uint32_t glTrueTypeRefusals(void)    { return glTtRecusas; }
+uint32_t glTrueTypeLastRefusal(void) { return glTtUltimaRecusa; }
+uint32_t glTrueTypeHeapPeak(void) { return glTtHeapPico; }
+uint32_t glTrueTypeHeapSize(void) { return (uint32_t)sizeof(Memhheap_chunk); }
+
 
 static uint16_t ttUSHORT(uint8_t *p) { return p[0]*256 + p[1]; }
 static int16_t ttSHORT(uint8_t *p)   { return p[0]*256 + p[1]; }
@@ -220,6 +248,11 @@ static int stbtt__GetGlyphShapeTT(gl_font_t *info, int glyph_index, stbtt_vertex
 
         m = n + 2*numberOfContours;  // a loose bound on how many vertices we might need
 
+        /* R-9: o glifo que nao cabe em MemVertex nao e desenhado. */
+        if (m < 0 || MemHead + (uint32_t)m + 1u > GL_TT_POOL_N) {
+            glTtRecusa(GL_TT_RECUSA_VERTICES);
+            return 0;
+        }
         vertices = (stbtt_vertex *)MemVertex + MemHead;
         MemHead += m + 1;
 
@@ -394,6 +427,11 @@ static int stbtt__GetGlyphShapeTT(gl_font_t *info, int glyph_index, stbtt_vertex
                     v->cy = (stbtt_vertex_type)(n * (mtx[1]*x + mtx[3]*y + mtx[5]));
                 }
                 // Append vertices.
+                /* R-9: idem para o glifo composto. */
+                if (MemHead + (uint32_t)(num_vertices + comp_num_verts) + 1u > GL_TT_POOL_N) {
+                    glTtRecusa(GL_TT_RECUSA_VERTICES);
+                    return 0;
+                }
                 tmp = (stbtt_vertex *)MemVertex + MemHead;
                 MemHead += (num_vertices + comp_num_verts) + 1;
 
@@ -480,9 +518,19 @@ static void *stbtt__hheap_alloc(stbtt__hheap *hh, size_t size)
     {
         if (hh->num_remaining_in_head_chunk == 0)
         {
-            stbtt__hheap_chunk *c = (stbtt__hheap_chunk *) Memhheap_chunk + Memhheap_chunkHead;
+            /* R-9: a conta toda em BYTES, e com limite. O cabecote e somado em
+             * bytes; indexar com ele um vetor de elementos de 4 B punha o segundo
+             * bloco quatro vezes mais longe do que devia, fora do vetor. */
+            const size_t need = sizeof(stbtt__hheap_chunk) + size * (size_t)hheapCount;
+            if ((size_t)Memhheap_chunkHead + need > sizeof(Memhheap_chunk)) {
+                glTtRecusa(GL_TT_RECUSA_HEAP);
+                return NULL;
+            }
+            stbtt__hheap_chunk *c =
+                (stbtt__hheap_chunk *)((uint8_t *)Memhheap_chunk + Memhheap_chunkHead);
 
-            Memhheap_chunkHead += (sizeof(stbtt__hheap_chunk) + size * hheapCount);
+            Memhheap_chunkHead += (uint32_t)need;
+            if (Memhheap_chunkHead > glTtHeapPico) glTtHeapPico = Memhheap_chunkHead;
 
             if (c == NULL)
                 return NULL;
@@ -500,7 +548,9 @@ static stbtt__active_edge *stbtt__new_active(stbtt__hheap *hh, stbtt__edge *e, i
 {
     stbtt__active_edge *z = (stbtt__active_edge *) stbtt__hheap_alloc(hh, sizeof(*z));
     float dxdy = (e->x1 - e->x0) / (e->y1 - e->y0);
-    assert(z != NULL);
+    /* R-9: sem o assert(z != NULL) que havia aqui. Faltar espaco deixou de ser
+     * impossivel e passou a ser recusa: quem chama ja testa o NULL e pula a
+     * aresta, e um assert no firmware e tela congelada. */
     //assert(e->y0 <= start_point);
     if (!z) return z;
     z->fdx = dxdy;
@@ -726,6 +776,12 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
 
     _NOTUSED(vsubsample);
 
+    /* R-9: as duas linhas de varredura ocupam 2*w + 1 floats de scanline_data. */
+    if (result->w < 0 || (result->w * 2 + 1) > GL_TT_POOL_N) {
+        glTtRecusa(GL_TT_RECUSA_VARREDURA);
+        return;
+    }
+
     scanline = scanline_data;
 
     scanline2 = scanline + result->w;
@@ -912,6 +968,12 @@ static void stbtt__rasterize(stbtt__bitmap *result, stbtt__point *pts, int *wcou
     for (i=0; i < windings; ++i)
         n += wcount[i];
 
+    /* R-9: n arestas e mais a sentinela e[n] tem de caber em MemEdge. */
+    if (n < 0 || n + 1 > GL_TT_POOL_N) {
+        glTtRecusa(GL_TT_RECUSA_ARESTAS);
+        return;
+    }
+
     e = (stbtt__edge *) MemEdge;
 
     if (e == 0) return;
@@ -1040,6 +1102,13 @@ static stbtt__point *stbtt_FlattenCurves(stbtt_vertex *vertices, int num_verts, 
     *num_contours = n;
     if (n == 0) return 0;
 
+    /* R-9: um comprimento por contorno em Memwinding_lengths. */
+    if (n > GL_TT_POOL_N) {
+        glTtRecusa(GL_TT_RECUSA_CONTORNOS);
+        *num_contours = 0;
+        return 0;
+    }
+
     if (*contour_lengths == 0) {
         *num_contours = 0;
         return 0;
@@ -1049,6 +1118,13 @@ static stbtt__point *stbtt_FlattenCurves(stbtt_vertex *vertices, int num_verts, 
     for (pass=0; pass < 2; ++pass) {
         float x=0,y=0;
         if (pass == 1) {
+            /* R-9: a primeira passada contou os pontos; se nao cabem em
+             * Mempoint, o glifo nao e desenhado. */
+            if (num_points > GL_TT_POOL_N) {
+                glTtRecusa(GL_TT_RECUSA_PONTOS);
+                *num_contours = 0;
+                return 0;
+            }
             points = (stbtt__point *) Mempoint;
         }
         num_points = 0;
@@ -1121,7 +1197,8 @@ void stbtt_MakeGlyphBitmapSubpixel(gl_font_t *info, stbtt__bitmap * gbm, int out
     if (gbm->w && gbm->h)
         stbtt_Rasterize(gbm, 0.35f, vertices, num_verts, scale, ix0,iy0);
 
-    memset(MemVertex, 0, (MemHead + 1 )* sizeof(stbtt_vertex));
+    /* R-9: nunca alem do vetor (MemHead + 1 passava um elemento do fim). */
+    memset(MemVertex, 0, ((MemHead < GL_TT_POOL_N) ? (MemHead + 1) : GL_TT_POOL_N) * sizeof(stbtt_vertex));
     MemHead = 0;
 }
 

@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria da árvore do R-8, de 07/10/2026, mais o gancho de teste do simulador (`HM_BL_TOUR`) de 08/10; resultados de 24/09 a 08/10/2026 |
+| **Base** | código e bateria da árvore da Fase 2 (R-5 e R-9), de 08/10/2026; resultados de 24/09 a 08/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -61,6 +61,33 @@ Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 08/10/2026
+
+**08/10, Fase 2 (R-5 e R-9):** bateria **1065 ok / 0 falhas**: os 1034 de 07/10
+conferidos pelo nome, 22 novos em `runFase2R5Tests()` e 9 em
+`runFase2R9Tests()`. Captura: 39/39, código 0, e olhada. Firmware pelo
+Makefile: 503.092 B de código, `.bss` 2.475.064 B, nenhum warning novo; o build oficial,
+do CubeIDE, não foi refeito.
+
+*R-5.* As leituras entram por um backend próprio do teste, para passar por
+`sensors.c` inteiro. Quinze sabotagens (`tools/controles/r5.py`). **Uma passou
+verde na primeira rodada**: eu tinha posto em `sensors.c` um teto de módulo
+que o predicado compartilhado (`calFactorsIsMeasurable`, ±10⁶) já tinha, e
+tirar o meu não mudava nada. A duplicata saiu, os dois casos ficaram (a regra
+não tinha caso no sensor) e a sabotagem passou a ser no predicado: refeita,
+é pega. As quinze são pegas.
+
+*R-9.* O rasterizador é chamado direto (`stbtt_Rasterize`), com formas feitas
+para passar de cada limite por pouco. Cinco sabotagens
+(`tools/controles/r9.py`), todas pegas; a quinta saiu "passou verde" na
+primeira rodada por defeito da ferramenta (âncora de duas linhas num
+arquivo CRLF não era aplicada), e foi refeita com a ferramenta corrigida.
+**Sem caso:** a guarda de `MemVertex`
+(pede um arquivo de fonte com glifo de mais de 511 vértices) e a conta em
+bytes do alocador (o vetor só comporta um bloco, e com o limite o segundo
+nunca é pedido). Medido de passagem: em toda a bateria, três idiomas e três
+temas, o heap das arestas ativas chegou a 2.056 de 4.096 bytes e nenhum
+glifo do aparelho foi recusado. **No alvo falta ler** o contador de recusas
+e o pico, por SWD: lá o vetor tem 2.048 bytes e o bloco, 1.796.
 
 **08/10, `--nota` e `--arrasto` com toque real do Windows, consertados**
 (`tools/toque-real-windows.py <exe> --nota` e `--arrasto`; build de depuração
@@ -297,9 +324,9 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
 | RS-FLX-12 | O tempo do exame é tempo real: entra por `examTimerTick(deltaMs)`, chamado do laço… | runFase1Tests (R4-02); runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ =… | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
-| RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
+| RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo, e a… | "REV-35: leitura NAO-FINITA vinda do sensor"; runFase2R5Tests ("R-5: grandeza finita e absurda…") | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta… | "sem exame, o sensor le o AR" | ✅ números provisórios |
-| RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
+| RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem… | "periodos invalidos" | ✅ o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
@@ -352,14 +379,14 @@ que achou quatro citadas errado (DOC-15).
 | RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | leitura por SWD na placa, em 01/09/2026 (`g_bootStep` = 8) | ✅ no alvo, na versão de 01/09 |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | — | ⛔ R-1, Fase 3 |
 | RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | a própria bateria | ✅ |
-| RS-PLT-05 | Proteções numéricas: VO2 perto de zero não produz RQ infinito; sinal dos valores… | — | ⛔ R-5, Fase 2 |
+| RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero… | runFase2R5Tests ("R-5: …", com controle negativo) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | — | ⛔ pede autorização para mexer em `demo_backends.*` |
-| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | — | ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 |
+| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | —; runFase2R9Tests ("R-9: …", com controle negativo) | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
 
 ## 6. Requisitos sem verificação automática
 
-14 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 7 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+13 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 7 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -373,10 +400,9 @@ que achou quatro citadas errado (DOC-15).
 | RS-MAG-05 | Interpretar os quadros de dados do analisador | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | Tratar a recusa do analisador a um comando | ⛔ as recusas são descartadas hoje |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | ⛔ R-1, Fase 3 |
-| RS-PLT-05 | Proteções numéricas: VO2 perto de zero não produz RQ infinito; sinal dos valores… | ⛔ R-5, Fase 2 |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | ⛔ pede autorização para mexer em `demo_backends.*` |
-| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 |
+| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
 
 ## 7. Cadeia de risco: perigo → requisito → verificação
 
@@ -396,15 +422,15 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
 | P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) | 🟢 simulador, 07/10 |
-| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ⛔ R-5, Fase 2; RS-MED-02: ✅ | 🟡 |
-| P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | RS-PLT-08 | RS-PLT-08: ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 | 🔴 |
+| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade; RS-MED-02: ✅ | 🟢 simulador, 08/10 |
+| P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🟢 simulador, 08/10; no alvo falta ler |
 | P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: ⛔ formato não informado; R-7, Fase 3; RS-MAG-06: ⛔ as recusas são descartadas hoje | 🔴 |
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
 | P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
 | P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: 🟡 no firmware de demonstração os backends são em RAM; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
 | P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09 | RS-IHM-09: ✅ | 🟡 |
-| P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 | 🔴 |
+| P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🔴 |
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟡 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
 | P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) | ⚪ |

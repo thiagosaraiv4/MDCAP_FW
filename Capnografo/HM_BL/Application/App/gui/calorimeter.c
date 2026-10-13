@@ -163,6 +163,13 @@ _Static_assert(TREND_POINTS <= CAL_TREND_POINTS_MAX,
 /** Limite classico de estado estacionario em calorimetria indireta: com
  *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel. */
 #define VAR_STEADY_PCT 10.0f
+/* CV "sem dado" (R-5, 08/10/2026). Zero e um CV legitimo, e o melhor que ha:
+ * devolve-lo quando a janela esta vazia, ou quando a media e de quem nao tem
+ * paciente, punha "0 %" em verde na tela, que se le como estado estacionario.
+ * O sentinela e negativo porque nenhum CV de verdade e. */
+#define CV_NO_DATA    (-1.0f)
+#define VAR_MEAN_MIN   1.0f    /* mL/min: abaixo disso nao ha consumo a variar */
+#define CV_SHOW_MAX  999.0f    /* teto do que vai para a tela e para o inteiro */
 
 /* Faixas de plausibilidade fisiologica. Fora delas o sinal nao e "ruim", e
  * impossivel: RQ so pode estar entre oxidacao de gordura pura e de carboidrato
@@ -338,7 +345,7 @@ static uint32_t energyCount;
 static uint32_t energyStepMs = ENERGY_STEP_MS0;
 static uint32_t energySinceMs;
 static uint16_t varCount;
-static float lastCvVO2, lastCvVCO2;
+static float lastCvVO2 = CV_NO_DATA, lastCvVCO2 = CV_NO_DATA;
 static bool  signalOk = true;
 
 /* ----- a vista larga (desenho 01-monitoracao-larga) -----
@@ -747,9 +754,14 @@ static void dailyShow(uint32_t k)
 
     /* ----- qualidade da medida ----- */
     if(aoVivo) {
-        lv_label_set_text_fmt(lb_dQual, "%s VO2 %d%% \xC2\xB7 VCO2 %d%%",
-                              TXT(STR_INFO_VARIATION),
-                              (int)(lastCvVO2 + 0.5f), (int)(lastCvVCO2 + 0.5f));
+        /* "--" sem dado, e nao "0%" (R-5): ver CV_NO_DATA. */
+        char cvA[8], cvB[8];
+        if(lastCvVO2 < 0.0f)  lv_snprintf(cvA, sizeof(cvA), "--");
+        else                  lv_snprintf(cvA, sizeof(cvA), "%d%%", (int)(lastCvVO2 + 0.5f));
+        if(lastCvVCO2 < 0.0f) lv_snprintf(cvB, sizeof(cvB), "--");
+        else                  lv_snprintf(cvB, sizeof(cvB), "%d%%", (int)(lastCvVCO2 + 0.5f));
+        lv_label_set_text_fmt(lb_dQual, "%s VO2 %s \xC2\xB7 VCO2 %s",
+                              TXT(STR_INFO_VARIATION), cvA, cvB);
 
         const bool estavel = calorimeterIsSteady();
         lv_label_set_text_fmt(lb_dStatus, "%s \xC2\xB7 %s",
@@ -2441,23 +2453,37 @@ static void setValue(calCell_t id, float v, int decimals)
 /** Coeficiente de variacao (desvio padrao / media, em %) da janela. */
 static float coefVariation(const float * hist, uint16_t n)
 {
-    if(n < 2) return 0.0f;
+    /* Sem duas leituras nao ha dispersao a medir, e sem media nao ha em relacao
+     * a que medir: as duas saidas dizem "sem dado", e nao "zero" (R-5). */
+    if(n < 2) return CV_NO_DATA;
 
     float sum = 0.0f;
     for(uint16_t i = 0; i < n; i++) sum += hist[i];
     float mean = sum / n;
-    if(mean <= 0.0f) return 0.0f;
+    if(mean < VAR_MEAN_MIN) return CV_NO_DATA;
 
     float acc = 0.0f;
     for(uint16_t i = 0; i < n; i++) {
         float d = hist[i] - mean;
         acc += d * d;
     }
-    return (sqrtf(acc / n) / mean) * 100.0f;
+    const float cv = (sqrtf(acc / n) / mean) * 100.0f;
+    /* O teto protege a conversao para inteiro do arco e do painel de Info. */
+    return (cv > CV_SHOW_MAX) ? CV_SHOW_MAX : cv;
 }
 
 static void updateVarArc(varArc_t * v, float cv)
 {
+    if(cv < 0.0f) {
+        /* SEM DADO: arco vazio, cor neutra e "--". Nem verde nem ambar: as duas
+         * cores afirmam algo sobre o paciente, e aqui nao ha o que afirmar. */
+        lv_arc_set_value(v->arc, 0);
+        lv_obj_set_style_arc_color(v->arc, COL_TEXT_SEC, LV_PART_INDICATOR);
+        lv_obj_set_style_text_color(v->lb_value, COL_TEXT_SEC, 0);
+        lv_label_set_text(v->lb_value, "--");
+        return;
+    }
+
     lv_arc_set_value(v->arc, (int32_t)(cv + 0.5f));
 
     /* Verde-azulado ate 10%: o exame esta em estado estacionario e o REE vale.
@@ -2894,7 +2920,11 @@ bool calorimeterIsSteady(void)
      *
      * Exige as duas grandezas dentro do limiar, porque RQ sai de VCO2/VO2 e uma
      * so estavel nao garante que o quociente esteja. */
+    /* E CV de verdade: o sentinela de "sem dado" e negativo, e sem esta guarda
+     * ele passaria por "abaixo do limiar". Era assim que uma janela cheia de
+     * zeros dava estado estacionario fora do exame ao vivo (R-5). */
     return varCount >= VAR_WINDOW &&
+           lastCvVO2 >= 0.0f && lastCvVCO2 >= 0.0f &&
            lastCvVO2 <= VAR_STEADY_PCT && lastCvVCO2 <= VAR_STEADY_PCT;
 }
 
@@ -2951,8 +2981,8 @@ void calorimeterRestartHistory(void)
      * primeiras posicoes, e varIdx volta ao inicio junto. */
     varIdx     = 0;
     varCount   = 0;
-    lastCvVO2  = 0.0f;
-    lastCvVCO2 = 0.0f;
+    lastCvVO2  = CV_NO_DATA;
+    lastCvVCO2 = CV_NO_DATA;
     trendSinceMs = 0;
     calorimeterResetTrends();
     calorimeterResetEnergy();
@@ -3170,6 +3200,12 @@ const char * calorimeterSecondaryLabel(uint32_t i)
 }
 
 uint16_t calorimeterVarCount(void)  { return varCount; }
+float    calorimeterCvVO2(void)     { return lastCvVO2; }
+float    calorimeterCvVCO2(void)    { return lastCvVCO2; }
+lv_obj_t * calorimeterVarLabel(uint32_t i)
+{
+    return (i == 0u) ? arcVO2.lb_value : (i == 1u) ? arcVCO2.lb_value : NULL;
+}
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }

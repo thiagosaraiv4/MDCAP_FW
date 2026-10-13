@@ -58,10 +58,11 @@ backend.
 
 - `sensorBackend_t` com `init`, `poll` e `deinit`. O driver do MAG4 implementará
   essas três, e nada acima muda.
-- **Leitura não finita é recusada na entrada** (`leituraFinita`, `sensors.c:85-93`),
+- **Leitura não finita é recusada na entrada** (`leituraFinita`, `sensors.c:106-126`; o predicado recusa também módulo acima de 10⁶),
   com guarda de compilação contra `-ffast-math`.
 - **Deriva** RQ = VCO2/VO2 e REE por Weir abreviado, num lugar só
-  (`derive`, `sensors.c:60-72`).
+  (`derive`, `sensors.c:64-93`), e só com consumo medido: abaixo de 1 mL/min de
+  VO2, ou com VCO2 negativo, os dois valem zero (R-5).
 - **Enlace:** sem quadro por 3 s (`SENSOR_TIMEOUT_MS`) levanta
   `ALARM_TECH_SENSOR_LINK`; falha acusada pelo sensor levanta
   `ALARM_TECH_SENSOR_FAIL`.

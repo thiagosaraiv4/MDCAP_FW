@@ -54,8 +54,8 @@ Ordem decidida pelo RT.
 
 | ID | Problema | Situação |
 |---|---|---|
-| R-5 | RQ infinito com VO2 minúsculo; sinal não conferido; CV "0 %" verde sem dado | aberto |
-| R-9 | Corrupção latente no alocador do rasterizador de fontes | aberto |
+| R-5 | RQ infinito com VO2 minúsculo; sinal não conferido; CV "0 %" verde sem dado | **corrigido em 08/10** no simulador; a recusa do sinal negativo na entrada ficou para o contrato do MAG4 |
+| R-9 | Corrupção latente no alocador do rasterizador de fontes | **corrigido em 08/10** no simulador; no alvo falta ler o contador de recusas |
 
 ### Fase 3 — só com a placa no depurador e o MAG na bancada
 
@@ -94,6 +94,9 @@ Ordem decidida pelo RT.
 | R-4, 06/10 | O teto de 24 h encerra o exame sem aviso próprio, e convive mal com o exame contínuo de vários dias (P-23) | aberto; decisão do RT |
 | capturas de 06/10 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado **mesmo gravando**, sem fechar a gravação: ela fica aberta no armazenamento e toda gravação seguinte é recusada até reiniciar. A navegação não chega lá gravando; o roteiro de captura chegava, e as telas 19 e 22 saíam com "Falha ao gravar" pelo menos desde 22/09 (P-24) | **corrigido em 07/10**: as duas funções não entram gravando (RS-FLX-15) |
 | capturas de 06/10 | Em "Pronto", antes de gravar, a tela mostra as curvas do exame anterior, inclusive de outro paciente: o histórico só zera ao começar a gravar (P-25) | aberto; decisão do RT (a D-3 cobre a gravação) |
+| R-5, 08/10 | VO2, VCO2 ou fluxo **negativos** não são recusados na entrada. Fora do exame são aplicados (RQ e REE valem zero); durante o exame a plausibilidade os acusa. Recusar na entrada, em qualquer estado, acenderia alarme técnico na tela inicial se o analisador entregar ruído em torno de zero ao ler o ar | aberto; depende do contrato do MAG4 (R-6) |
+| R-5, 08/10 | O CV da monitoração usa desvio populacional e o do resultado, amostral: os dois números não são o mesmo para o mesmo trecho (revisão de 23/09, M-3) | aberto; decisão do RT |
+| R-9, 08/10 | A guarda de `MemVertex` do rasterizador de fontes não tem caso na bateria: só se alcança com um arquivo de fonte de glifo com mais de 511 vértices | aberto |
 | toque real de 07/10 | Os modos `--nota` e `--arrasto` do toque real **deixaram de chegar ao que testam**. Andavam pelo roteiro de captura com PageDown; a tela 14 do roteiro deixa um exame gravando, e desde o R8-02 (24/09) as teclas do roteiro são recusadas gravando. Em 07/10 o `--nota` saiu inválido (código 3), parado na tela 14. O `--arrasto` tinha um segundo defeito atrás desse: depois da tela 30 apertava F9, que desde 06/10 aborta o exame e monitora sem gravar. Nas emissões de 24/09 e de 06/10 os dois constaram como "não refeito", e ninguém viu que não rodavam mais. Defeito do instrumento, e não do produto | **corrigido em 08/10**: o `--nota` chega pelo fluxo real (F2 e dois cliques de mouse); o `--arrasto`, por um gancho de teste do simulador (`HM_BL_TOUR=30`), que passa pela mesma guarda das teclas e só vale no arranque. Os dois saem com código 0, e nove sabotagens, uma por build, foram pegas (DOC-SW-08 §3) |
 
 ## 4. Decisões pendentes

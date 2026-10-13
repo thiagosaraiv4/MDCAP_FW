@@ -86,9 +86,9 @@ acrescentadas além do contratado.
 | ID | Requisito | Origem | Onde | Verifica | Sit. |
 |---|---|---|---|---|---|
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ = VCO2/VO2, calculados num lugar só | FW06 | `sensors.c` | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
-| RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo | FW06; derivado pelo RT | `sensors.c` | "REV-35: leitura NAO-FINITA vinda do sensor" | ✅ |
+| RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo, e a finita de módulo absurdo (acima de 10⁶) também | FW06; derivado pelo RT | `sensors.c` | "REV-35: leitura NAO-FINITA vinda do sensor"; runFase2R5Tests ("R-5: grandeza finita e absurda…") | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta "sinal implausível". Faixas provisórias: VO2 30–1.200 mL/min, RQ 0,60–1,30, FiO2 15–100 % | RT | `gui/calorimeter.c` | "sem exame, o sensor le o AR" | ✅ números provisórios |
-| RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo) | ✅ número provisório |
+| RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3). Janela sem dado (vazia, ou com média abaixo de 1 mL/min) não é estado estacionário (R-5) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos" | ✅ o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c` | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
@@ -166,10 +166,10 @@ acrescentadas além do contratado.
 | RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | RT | `main.c` | leitura por SWD na placa, em 01/09/2026 (`g_bootStep` = 8) | ✅ no alvo, na versão de 01/09 |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | IEC 62304 §5.3, revisão de 23/09 | — | — | ⛔ R-1, Fase 3 |
 | RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | SW01 | `Simulador/QtLvgl.pro` | a própria bateria | ✅ |
-| RS-PLT-05 | Proteções numéricas: VO2 perto de zero não produz RQ infinito; sinal dos valores conferido; CV sem dado não sai "0 %" verde | RT, revisão de 23/09 | — | — | ⛔ R-5, Fase 2 |
+| RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero (nem RQ infinito, nem gasto sem consumo); leitura finita de módulo absurdo é recusada como a não finita; CV sem dado é "sem dado" (`--`), e não zero, na monitoração, no painel de Info, no resultado e no CSV | RT, revisão de 23/09 | `sensors.c`, `gui/calorimeter.c`, `examResults.c`, `gui/calResults.c`, `examStore.c` | runFase2R5Tests ("R-5: …", com controle negativo) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | FW02 | `powerManager.cpp`, `gui/power.c` | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | derivado (revisão de 23/09; controle de P-01) | `demo_backends.*` (protegido) | — | ⛔ pede autorização para mexer em `demo_backends.*` |
-| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do tamanho (inclusive no rasterizador de fontes) | derivado (revisão de 23/09; controle de P-13 e P-20) | — | — | ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 |
+| RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do tamanho (inclusive no rasterizador de fontes) | derivado (revisão de 23/09; controle de P-13 e P-20) | — | —; runFase2R9Tests ("R-9: …", com controle negativo) | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
 
 ---
 
@@ -218,6 +218,6 @@ verificação, está no DOC-SW-08 §7.
 | RS-MED-06 | P-10 | ✅ |
 | RS-MED-10 | P-15 | ⛔ R-6, Fase 3 |
 | RS-PLT-03 | P-02 | ⛔ R-1, Fase 3 |
-| RS-PLT-05 | P-12 | ⛔ R-5, Fase 2 |
+| RS-PLT-05 | P-12 | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-07 | P-01 | ⛔ pede autorização para mexer em `demo_backends.*` |
-| RS-PLT-08 | P-13, P-20 | ⛔ R-9 e MPU/`MSPLIM`, Fases 2 e 3 |
+| RS-PLT-08 | P-13, P-20 | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |

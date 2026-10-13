@@ -154,7 +154,7 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
     out->suspect = susp;
     if(n == 0) {
         out->VO2 = out->VCO2 = out->RQ = out->REE = 0.0f;
-        out->cvVO2 = out->cvVCO2 = 0.0f;
+        out->cvVO2 = out->cvVCO2 = EXAM_CV_NO_DATA;
         return;
     }
 
@@ -166,11 +166,12 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
     out->REE  = (float)(sREE / n);
     out->RQ   = (mVO2 > 0.0) ? (float)(mVCO2 / mVO2) : 0.0f;
 
-    /* CV em porcento. Com uma amostra so nao ha dispersao a medir: devolve 0 em
-     * vez de dividir por zero e produzir NaN, que a tela imprimiria como "nan"
-     * e o CSV gravaria como texto. */
+    /* CV em porcento. Com uma amostra so nao ha dispersao a medir: devolve o
+     * sentinela de "sem dado" em vez de dividir por zero e produzir NaN. Ate
+     * 08/10/2026 devolvia 0, e a tela de resultado escrevia "CV 0,0 % estavel"
+     * em verde sobre um trecho sem dado nenhum (R-5). */
     if(n < 2) {
-        out->cvVO2 = out->cvVCO2 = 0.0f;
+        out->cvVO2 = out->cvVCO2 = EXAM_CV_NO_DATA;
         return;
     }
 
@@ -179,8 +180,8 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
     if(vVO2  < 0.0) vVO2  = 0.0;   /* erro de arredondamento perto de zero */
     if(vVCO2 < 0.0) vVCO2 = 0.0;
 
-    out->cvVO2  = (mVO2  > 0.0) ? (float)(100.0 * sqrt(vVO2)  / mVO2)  : 0.0f;
-    out->cvVCO2 = (mVCO2 > 0.0) ? (float)(100.0 * sqrt(vVCO2) / mVCO2) : 0.0f;
+    out->cvVO2  = (mVO2  > 0.0) ? (float)(100.0 * sqrt(vVO2)  / mVO2)  : EXAM_CV_NO_DATA;
+    out->cvVCO2 = (mVCO2 > 0.0) ? (float)(100.0 * sqrt(vVCO2) / mVCO2) : EXAM_CV_NO_DATA;
 }
 
 void examResultsSetWindow(uint32_t start, uint32_t end)
@@ -288,7 +289,11 @@ bool examResultsBestWindow(uint32_t minutes)
         /* Menor soma dos dois CVs vence. Amostra marcada como suspeita pesa
          * contra: sinal comprometido nao entra num laudo so porque estava
          * estavelmente errado. */
-        double score = (double)t.cvVO2 + (double)t.cvVCO2
+        /* "Sem dado" conta como zero AQUI, como sempre contou: a busca nao
+         * muda com o R-5. Trecho sem dado e trecho de amostras suspeitas, e o
+         * peso delas, logo abaixo, e que o tira da disputa. */
+        double score = (double)(t.cvVO2  > 0.0f ? t.cvVO2  : 0.0f)
+                     + (double)(t.cvVCO2 > 0.0f ? t.cvVCO2 : 0.0f)
                      + 10.0 * (double)t.suspect;
 
         if(bestScore < 0.0 || score < bestScore) {

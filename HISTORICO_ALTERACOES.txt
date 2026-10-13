@@ -239,3 +239,8 @@ Marcos, para orientar a busca:
          por tras; cadastro e calibracao nao se alcancam mais gravando
          (P-24). Bateria 1034/0, captura 39/39, firmware 502.532 B. A
          Fase 1 esta fechada no simulador
+- 08/10  Fase 2, R-5 e R-9: sem consumo medido o RQ e o REE valem zero
+         (nada de RQ infinito); CV sem dado vira "--" na tela, no
+         resultado e no CSV; os vetores do rasterizador de fontes ganham
+         limite. Bateria 1065/0, firmware 503.092 B. Resta a Fase 3,
+         que pede a bancada

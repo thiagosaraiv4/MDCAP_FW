@@ -211,7 +211,7 @@ Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB
 inicia exame, `0xCF` encerra. **A espera de 40 s é regra do `mag.c`:** antes dela,
 `magIniciaExame()` recusa e nada é enviado. **Mas o exame não bloqueia pela
 recusa:** `examFlowStartRecording` faz `(void)magIniciaExame();`
-(`examFlow.c:196-200`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
+(`examFlow.c:208-212`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
 barreira efetiva hoje é a duração da tela de calibração: no aparelho, 6 passos de
 6.667 ms, que não terminam antes dos 40 s (`testFlow.c:930-940`); no simulador,
 3 s.

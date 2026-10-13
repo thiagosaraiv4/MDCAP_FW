@@ -114,6 +114,18 @@ static void forgetPreviousExam(void)
 {
     examDailyReset(0u, intervalMs);
     markerCount = 0;
+    /* E A HISTORIA DA MONITORACAO (P-25, decisao de 12/10/2026).
+     *
+     * A gravacao ja a zerava ao comecar (R-3). Faltava o intervalo ANTES dela:
+     * em "Pronto", com o paciente novo no cabecalho, os dois graficos e a
+     * janela de variabilidade ainda eram os do exame anterior, de outra pessoa.
+     * Nada disso ia para o arquivo, mas estava na tela na hora em que o
+     * operador decide se o sinal ja presta para gravar.
+     *
+     * Zera aqui, e NAO ao entrar na monitoracao: quem volta a tela para olhar um
+     * exame que acabou de finalizar tem de reencontrar as curvas dele.
+     * DEPOIS de zerar os marcadores: calorimeterResetTrends le a contagem. */
+    calorimeterRestartHistory();
 }
 
 void examFlowStartSetup(void)

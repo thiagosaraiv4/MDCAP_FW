@@ -2602,8 +2602,15 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
      * janela de variabilidade) nao e zerado entre exames. Sem exame o sensor le
      * o ar: os pontos de VO2 zero entravam no grafico do exame seguinte como
      * uma queda ate o chao, e na janela de 5 min do estado estacionario como
-     * zeros. Apareceu quando o simulador passou a mandar o ar sem exame. */
-    const bool semExame = (examFlowContext() == EXAM_CTX_NONE);
+     * zeros. Apareceu quando o simulador passou a mandar o ar sem exame.
+     *
+     * A PREPARACAO TAMBEM FICA DE FORA (P-25, decisao de 12/10/2026). No
+     * cadastro e na calibracao o analisador le o ar ou o gas de referencia, e
+     * esses pontos chegavam a tela de "Pronto" do exame novo como um trecho no
+     * piso do grafico, logo antes do paciente. Entram no historico o exame ao
+     * vivo e o encerrado; este ultimo como sempre entrou. */
+    const examContext_t ctxHist = examFlowContext();
+    const bool semExame = (ctxHist == EXAM_CTX_NONE || ctxHist == EXAM_CTX_PREP);
 
     if(!semExame && avanca) {
         varAccMs += dtMs;

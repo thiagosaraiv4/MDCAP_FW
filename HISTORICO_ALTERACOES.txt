@@ -244,3 +244,7 @@ Marcos, para orientar a busca:
          resultado e no CSV; os vetores do rasterizador de fontes ganham
          limite. Bateria 1065/0, firmware 503.092 B. Resta a Fase 3,
          que pede a bancada
+- 12/10  P-25: as curvas do exame anterior nao aparecem mais em "Pronto".
+         A historia da monitoracao zera ao comecar um exame novo e ao
+         abortar a gravacao, e o cadastro e a calibracao nao a alimentam
+         (decisao D-9). Bateria 1074/0, firmware 503.092 B

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **08/10/2026, madrugada** — **FASE 2 IMPLEMENTADA NO SIMULADOR: R-5 E R-9.** Commit e push em 12/10/2026, com o "seguimos" do Thiago; a árvore é a verificada em 08/10, sem mudança depois. **R-5:** sem consumo medido (VO2 abaixo de 1 mL/min, ou VCO2 negativo) o RQ e o REE valem zero, em vez de RQ infinito e de gasto sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". **R-9:** todos os vetores estáticos do rasterizador de fontes ganharam limite; o que não cabe não é desenhado. Bateria **1065 ok / 0 falhas**, os 1034 anteriores conferidos pelo nome; vinte sabotagens, uma por build, todas pegas (uma do R-5 passou verde na primeira rodada e mostrou um teto que eu tinha duplicado). Captura 39/39, olhada; firmware 503.092 B. **No alvo falta ler.** Ficam abertos: a recusa do sinal negativo na entrada (pede o contrato do MAG4), P-23 e P-25. Das fases do backlog resta a **Fase 3**, que pede a placa e o MAG na bancada.
+> Última atualização: **12/10/2026** — **P-25 IMPLEMENTADO NO SIMULADOR (decisão D-9 do Thiago): AS CURVAS DO EXAME ANTERIOR NÃO APARECEM MAIS EM "PRONTO".** A história da monitoração zera ao começar um exame novo e ao abortar a gravação, e o cadastro e a calibração não a alimentam; quem volta para olhar um exame finalizado continua vendo as curvas dele. Bateria **1074 ok / 0 falhas**, os 1065 anteriores conferidos pelo nome; oito sabotagens, todas pegas. Captura 39/39, olhada; firmware 503.092 B. **Regra nova de trabalho:** bateria, captura e sabotagem abrem o simulador e tomam a tela do PC; só rodam com o aviso do Thiago, e o ensaio antes é na plataforma sem janela. Ficam abertos o P-23 (teto de 24 h × exame contínuo), a recusa do sinal negativo na entrada e o CV populacional × amostral. A Fase 3 pede a bancada: em 12/10 não havia ST-LINK ligado.
+>
+> Antes, em **08/10/2026, madrugada** — **FASE 2 IMPLEMENTADA NO SIMULADOR: R-5 E R-9** (commit `b52c7ea`, de 12/10). Commit e push em 12/10/2026, com o "seguimos" do Thiago; a árvore é a verificada em 08/10, sem mudança depois. **R-5:** sem consumo medido (VO2 abaixo de 1 mL/min, ou VCO2 negativo) o RQ e o REE valem zero, em vez de RQ infinito e de gasto sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". **R-9:** todos os vetores estáticos do rasterizador de fontes ganharam limite; o que não cabe não é desenhado. Bateria **1065 ok / 0 falhas**, os 1034 anteriores conferidos pelo nome; vinte sabotagens, uma por build, todas pegas (uma do R-5 passou verde na primeira rodada e mostrou um teto que eu tinha duplicado). Captura 39/39, olhada; firmware 503.092 B. **No alvo falta ler.** Ficam abertos: a recusa do sinal negativo na entrada (pede o contrato do MAG4), P-23 e P-25. Das fases do backlog resta a **Fase 3**, que pede a placa e o MAG na bancada.
 >
 > Antes, em **08/10/2026** — **TOQUE REAL: `--nota` E `--arrasto` VOLTARAM A CHEGAR AO QUE TESTAM** (commit `8160da3`). Só verificação: `HM_BL/Application` não mudou, e a Fase 1 segue fechada no simulador. Os dois modos andavam pelo tour com PageDown e ficaram trancados na tela 14 desde o R8-02 (24/09). O `--nota` passou a chegar pelo **fluxo real** (F2 e dois cliques de mouse); o `--arrasto`, por um **gancho de teste do simulador**, `HM_BL_TOUR=30`, que passa pela mesma guarda das teclas (`tourOpen`) e só vale no arranque. **Código 0 nos dois**, com o mouse e com o dedo (4 e 3 checagens), cinco rodadas de cada; nove sabotagens novas, uma por build, todas pegas; bateria **1034 ok / 0 falhas** com os nomes de 07/10 conferidos, e a guarda do R8-02 vista falhar em dois casos com ela desfeita no lugar novo. Commit e push em 08/10, com o OK do Thiago. Não cobre: painel físico, o alvo, nem os outros modos do toque real, que seguem sem refazer desde 22/09. **P-23 e P-25 seguem abertos.** Próximo: Fase 2 (R-5 e R-9).
 >
@@ -417,6 +419,42 @@ os avisos são os de antes.
 - o CV da monitoração é populacional e o do resultado, amostral (decisão);
 - P-23 (teto de 24 h × exame contínuo) e P-25 (curvas do exame anterior em
   "Pronto"), com proposta acima.
+
+**12/10: P-25 implementado, com a decisão D-9. Commit e push em 13/10**: ao
+liberar a tela ele escreveu "se precisar de escolhas minhas, faz a que você
+recomendaria", e o commit era a que eu recomendava. O Thiago voltou em 12/10
+("veja as outras sessões e seguimos"): as outras sessões estavam paradas desde
+08/10, a Fase 2 foi commitada (`b52c7ea`) e, perguntado, ele escolheu o P-25 e
+respondeu **"eu aviso"** para o uso da tela do PC.
+- **A regra (D-9):** a história da monitoração (os dois gráficos e a janela de
+  5 min) zera ao começar um exame novo; o cadastro e a calibração não a
+  alimentam; voltar à monitoração depois de finalizar **mantém** as curvas do
+  exame. A D-3 (zerar ao começar a gravar) continua valendo.
+- **Código:** `forgetPreviousExam()` (`examFlow.c`) chama
+  `calorimeterRestartHistory()`, e vale para `examFlowStartSetup` e para o
+  abortar gravando; em `gui/calorimeter.c` o histórico só recebe com o exame ao
+  vivo ou encerrado (`EXAM_CTX_PREP` saiu).
+- **Casos:** `runP25Tests()`, 8. Sabotagens: `tools/controles/p25.py`, 4; uma é
+  a alternativa recusada (zerar ao entrar na monitoração).
+- **Um caso do R-5 mudou de preparação:** enchia a janela de 5 min no
+  cadastro, que saiu do histórico; passou a enchê-la com o exame encerrado.
+  As três sabotagens do R-5 que o derrubam (S6, S7, S8) foram refeitas.
+- **Como rodou:** tudo ensaiado antes com `QT_QPA_PLATFORM=offscreen`, que
+  não abre janela; a rodada oficial, na plataforma normal, em 13/10, de 01:00
+  a 01:31, depois do "pode rodar" do Thiago. Com o monitor desligado roda
+  igual: a bateria e a captura leem a memória do simulador, e não a tela.
+- **A tela 35 do roteiro** contava com as curvas que a 34 deixava; com o
+  P-25 saiu quase vazia, e só olhando a captura se viu. Passou a medir os
+  próprios dez minutos, com caso em `runRoteiroTests()` e sabotagem
+  (`tools/controles/roteiro.py`, S6). Sabotagens ao todo: 4 do P-25, 3 do
+  R-5 refeitas e 1 do roteiro, todas pegas.
+- **Números:** bateria **1074 ok / 0 falhas**; referência em
+  `D:/arquivo-capnografo/referencias/navtest-1074-p25.log`. Captura 39/39,
+  olhada. Firmware 503.092 B, o mesmo de 08/10: a chamada nova entrou como
+  salto de cauda (conferido no ELF).
+
+**Abertos em 12/10:** P-23 (teto de 24 h × exame contínuo), a recusa do sinal
+negativo na entrada (contrato do MAG4) e o CV populacional × amostral.
 
 **Próximo: Fase 3** (R-1 watchdog, R-7 recepção da UART, R-6 Haldane), **só com
 a placa no depurador e o MAG na bancada**. Sem bancada, o que resta é decisão

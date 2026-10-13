@@ -78,7 +78,7 @@ acrescentadas além do contratado.
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | SW02 | `gui/testFlow.c`, `examStore.c` | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | ERU-M01, M02, P07 | `gui/calorimeter.c` | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | FW07; derivado pelo RT (24/09) | `gui/calorimeter.c` | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | FW07; derivado pelo RT (24/09) | `examFlow.c` | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores, curvas e janela de 5 min) aparece no exame seguinte: a história da monitoração zera ao começar um exame novo e de novo ao começar a gravar, e o cadastro e a calibração não a alimentam | FW07; derivado pelo RT (24/09) | `examFlow.c`, `gui/calorimeter.c` | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo); runP25Tests ("P-25: …", com controle negativo) | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |
 | RS-FLX-12 | O tempo do exame é tempo real: entra por `examTimerTick(deltaMs)`, chamado do laço principal, e não depende de qual tela está aberta. Depois de um atraso grava-se **uma amostra só**, com o tempo real decorrido (D-4) | FW07; derivado pelo RT | `examFlow.c`, `gui/calorimeter.c`, `Core/Src/main.c` | runFase1Tests (R4-02); runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 
 ## 2. Medida e cálculo
@@ -185,6 +185,7 @@ acrescentadas além do contratado.
 | D-6 | Limiares clínicos de alarme | RS-ALM-05 | equipe clínica (planilha de ERU) |
 | D-7 | Condição do gás (STPD ou ATPS) e formato dos quadros do MAG4 | RS-MED-10, RS-MAG-05 | fornecedor do MAG |
 | D-8 | Validade da calibração | RS-ALM-12 | fornecedor do MAG |
+| D-9 | O que a tela de "Pronto" mostra antes de gravar: as curvas do exame anterior? (P-25) **Decidido em 12/10: a história zera ao começar um exame novo; cadastro e calibração não a alimentam; voltar a um exame finalizado mantém as curvas dele. Implementado em 12/10.** | RS-FLX-11 | RT |
 
 ---
 
@@ -205,7 +206,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
-| RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |
 | RS-FLX-12 | P-08, P-09 | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 | RS-FLX-13 | P-05 | ✅ |
 | RS-FLX-14 | P-23 | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |

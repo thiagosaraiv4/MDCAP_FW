@@ -259,12 +259,12 @@ stateDiagram-v2
 ⚠️ **As funções do `examFlow` aceitam mais origens do que o diagrama mostra.**
 Quem impede as outras transições é a **navegação**, e não o `examFlow`:
 - `examFlowEnterMonitoring` leva **qualquer** estado ≠ RECORDING a READY
-  (`examFlow.c:157-163`);
+  (`examFlow.c:169-175`);
 - `examFlowEnterSetup` e `examFlowEnterCalibration` **não entram gravando**
   desde 07/10/2026 (P-24). Antes trocavam o estado sem fechar a gravação: ela
   ficava aberta no armazenamento, e toda gravação seguinte era recusada até
   reiniciar;
-- `examFlowAbort` leva qualquer estado a IDLE (`:289-317`);
+- `examFlowAbort` leva qualquer estado a IDLE (`:301-329`);
 - `examFlowStartSetup` descarta a gravação vindo de qualquer estado
   (`:106-120`).
 
@@ -313,7 +313,7 @@ flowchart TB
 Três ligações do diagrama são as que menos se esperam:
 - o alarme técnico de sinal implausível nasce na **tela**: `sensors.c:185-186`
   lê `calorimeterSignalOk()` para levantar `SIGNAL_BAD`;
-- o alarme **alimenta o arquivo**: `examFlow.c:359-372` lê `alarmsTechActive()`
+- o alarme **alimenta o arquivo**: `examFlow.c:371-384` lê `alarmsTechActive()`
   para gravar o motivo de invalidez de cada amostra;
 - o **relógio do exame** vem do laço principal, por `examTimerTick`, e não da
   tela (desde 06/10/2026).

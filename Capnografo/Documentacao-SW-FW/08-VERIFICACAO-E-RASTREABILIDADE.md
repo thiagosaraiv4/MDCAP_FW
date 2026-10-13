@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria da árvore da Fase 2 (R-5 e R-9), de 08/10/2026; resultados de 24/09 a 08/10/2026 |
+| **Base** | código e bateria da árvore do P-25, de 12/10/2026; resultados de 24/09 a 08/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -60,7 +60,27 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 08/10/2026
+## 3. Resultados de 24/09 a 12/10/2026
+
+**12/10, P-25:** bateria **1074 ok / 0 falhas**: os 1065 de 08/10 conferidos
+pelo nome, 8 novos em `runP25Tests()` e 1 em `runRoteiroTests()`. Quatro sabotagens
+(`tools/controles/p25.py`), todas pegas; uma delas é a alternativa recusada
+(zerar ao entrar na monitoração), que derruba o caso de quem volta para olhar
+um exame finalizado. Um caso do R-5 enchia a janela de 5 min no cadastro, que
+saiu do histórico: passou a enchê-la com o exame encerrado, e as três
+sabotagens do R-5 que o derrubam foram refeitas. Captura: 39/39, código 0, e
+olhada. Firmware pelo Makefile: 503.092 B de código, `.bss` 2.475.064 B, o mesmo tamanho
+de 08/10 (a chamada nova entrou como salto de cauda; conferido no ELF).
+A bateria e as sabotagens foram ensaiadas antes na plataforma sem janela
+(`QT_QPA_PLATFORM=offscreen`); os números daqui são os da plataforma normal,
+rodada em 13/10 com a tela liberada pelo RT.
+
+*Roteiro de captura.* A tela 35 media 30 s e contava com as curvas que a
+tela 34 deixava. Com o P-25, abortar a gravação limpa a história, e a
+primeira captura saiu com um risco na borda direita. Só olhando se viu: a
+bateria estava verde. A tela passou a medir os próprios dez minutos, e
+`runRoteiroTests()` ganhou um caso para ela, com sabotagem
+(`tools/controles/roteiro.py`, S6), pega.
 
 **08/10, Fase 2 (R-5 e R-9):** bateria **1065 ok / 0 falhas**: os 1034 de 07/10
 conferidos pelo nome, 22 novos em `runFase2R5Tests()` e 9 em
@@ -321,7 +341,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-08 | O exame é pontual ou contínuo, escolhido no cadastro e gravado no cabeçalho | "tipo de exame: pontual ou continuo" | ✅ |
 | RS-FLX-09 | Dois modos, Ventilador e Espontâneo; VT, VE e RF só aparecem com ventilador | runAuditoriaTests ("RS-FLX-09: …": os rótulos e a caixa da RF em cada modo, com controle negativo) | ✅ |
 | RS-FLX-10 | O cronômetro da monitoração mostra o tempo do exame em curso | runFase1Tests (R3-05), "o relogio do exame conta dias" | ✅ |
-| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores) aparece no exame seguinte | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo) | ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) |
+| RS-FLX-11 | Nada do exame anterior (resumo diário, marcadores, curvas e janela de 5 min) aparece… | runDailyTests (R3-04); runFase1R2R3Tests ("R-3: …", com controle negativo); runP25Tests ("P-25: …", com controle negativo) | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |
 | RS-FLX-12 | O tempo do exame é tempo real: entra por `examTimerTick(deltaMs)`, chamado do laço… | runFase1Tests (R4-02); runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
 | RS-MED-01 | REE pela equação de Weir abreviada, `(3,941·VO2 + 1,106·VCO2)·1,44` kcal/dia, e RQ =… | "os dados do simulador: o exame real em loop" (±1 kcal/d contra o valor calculado); "camada de sensores (FW06)" (faixa larga) | ✅ |
 | RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo, e a… | "REV-35: leitura NAO-FINITA vinda do sensor"; runFase2R5Tests ("R-5: grandeza finita e absurda…") | ✅ |
@@ -416,8 +436,8 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware** | 🔴 |
 | P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09 | ⚪ |
 | P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
-| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | 🟢 simulador, 25/09 |
-| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | 🟢 simulador, 24/09 |
+| P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 25/09 |
+| P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 24/09 |
 | P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟡 simulador, 06/10; no alvo falta medir |
 | P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
@@ -435,4 +455,4 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
 | P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) | ⚪ |
 | P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |
-| P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09: a janela de 5 min, as curvas e as marcas zeram ao começar a gravar (D-3). ⚠️ Em "Pronto", antes de gravar, as curvas do exame anterior ainda aparecem na tela (P-25, a decidir) | ⚪ |
+| P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 12/10 |

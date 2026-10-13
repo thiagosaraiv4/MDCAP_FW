@@ -23,4 +23,8 @@ SABOTAGENS = [
      'arquivo': SIM, 'espera': 'roteiro de captura:',
      'de': '    simSensorsSetMute(false);\n    sensorsTick(500);\n    calorimeterTaskForTest();\n}\n',
      'para': '    simSensorsSetMute(false);\n    sensorsTick(500);\n}\n'},
+    {'id': 'S6', 'o_que': 'a tela 35 mede 30 s e conta com as curvas da tela anterior',
+     'arquivo': SIM, 'espera': 'roteiro de captura:',
+     'de': '    avancaExameReal(10);\n\n    calChartsSetSource(0);\n    loadCalChartsScreen(CAL_CHART_GASES);\n    lv_obj_send_event(calChartsSpanButton()',
+     'para': '    leituraDoPaciente();\n    for(int p = 0; p < 60; p++) calorimeterTaskForTest();\n\n    calChartsSetSource(0);\n    loadCalChartsScreen(CAL_CHART_GASES);\n    lv_obj_send_event(calChartsSpanButton()'},
 ]

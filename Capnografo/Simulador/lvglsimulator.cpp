@@ -398,8 +398,11 @@ static void loadSpanNoFileDemo(void)
     alarmsTick(100);
     examFlowAbort();
     examFlowEnterMonitoring();
-    leituraDoPaciente();
-    for(int p = 0; p < 60; p++) calorimeterTaskForTest();
+    /* Os dez minutos de medida, feitos AQUI. Ate 13/10/2026 esta tela media 30 s
+     * e contava com as curvas que a tela 34 deixava; desde que abortar a
+     * gravacao limpa a historia (P-25), a captura saiu com um risco na borda
+     * direita onde o comentario acima promete um sexto da janela. */
+    avancaExameReal(10);
 
     calChartsSetSource(0);
     loadCalChartsScreen(CAL_CHART_GASES);
@@ -3996,13 +3999,18 @@ static void runFase2R5Tests()
                  QString(lv_label_get_text(calorimeterVarLabel(0))) == "0%");
         examFlowAbort();
 
-        /* Janela CHEIA de zeros, fora do exame ao vivo, onde o sinal nao e
-         * julgado: era aqui que o estado estacionario dava verdadeiro. */
-        r5Entrega(0.0f, 0.0f);
+        /* Janela CHEIA de zeros com o exame ENCERRADO, onde o sinal nao e
+         * julgado: era aqui que o estado estacionario dava verdadeiro. Ate
+         * 12/10/2026 este caso enchia a janela no cadastro; o P-25 tirou a
+         * preparacao do historico, e o encerrado e o que sobrou do defeito. */
+        r5Entrega(250.0f, 200.0f);
         examFlowEnterMonitoring();
-        examFlowStartRecording();                     /* so para zerar a janela */
-        examFlowAbort();
-        examFlowEnterSetup();
+        calorimeterTaskForTest();
+        examFlowStartRecording();                     /* a janela zera aqui */
+        sensorsTick(500);
+        examTimerTick(500);
+        examFlowFinish();
+        r5Entrega(0.0f, 0.0f);                        /* a mascara saiu */
         for(int k = 0; k < (int)calorimeterVarWindow(); k++) examTimerTick(500);
         calorimeterTaskForTest();
         navCheck("R-5: janela cheia de zeros nao tem CV",
@@ -4235,6 +4243,126 @@ static void runFase2R9Tests()
     }
 }
 
+/* ---- P-25: AS CURVAS DO EXAME ANTERIOR NAO APARECEM EM "PRONTO" (12/10/2026) -
+ *
+ * O historico da monitoracao (os dois graficos e a janela de 5 min) so zerava
+ * ao comecar a gravar. Entre o "Novo exame" e o "Iniciar gravacao" a tela de
+ * "Pronto" mostrava as curvas do paciente anterior com o nome do novo, seguidas
+ * de um trecho no piso: o ar do cadastro e da calibracao. Dava para ver na
+ * captura 35. Regra escolhida pelo Thiago em 12/10: zerar ao comecar um exame
+ * novo, nao acumular na preparacao, e NAO zerar ao voltar para olhar um exame
+ * finalizado. Usa o backend do R-5, para as leituras passarem por sensors.c.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/p25.py).
+ * ------------------------------------------------------------------------ */
+static int p25Pontos(int32_t * menor, int32_t * maior)
+{
+    const int32_t * v = calorimeterTrendData(CAL_TREND_VO2);
+    int n = 0;
+    *menor = INT32_MAX;
+    *maior = INT32_MIN;
+    for(uint32_t k = 0; v && k < calorimeterTrendPoints(); k++) {
+        if(v[k] == LV_CHART_POINT_NONE) continue;
+        n++;
+        if(v[k] < *menor) *menor = v[k];
+        if(v[k] > *maior) *maior = v[k];
+    }
+    return n;
+}
+
+/* `seg` segundos de sensor e de relogio, com a leitura que estiver no backend. */
+static void p25Passa(int seg)
+{
+    for(int k = 0; k < seg * 2; k++) { sensorsTick(500); examTimerTick(500); }
+}
+
+/* Entra na monitoracao com o paciente de VO2 = `vo2` e grava `seg` segundos. */
+static void p25Grava(float vo2, int seg)
+{
+    r5Entrega(vo2, vo2 * 0.8f);
+    examFlowEnterMonitoring();
+    calorimeterTaskForTest();
+    examFlowStartRecording();
+    p25Passa(seg);
+}
+
+static void runP25Tests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+
+    examFlowAbort();
+    alarmsInit();
+    sensorsSetBackend(&r5Backend);
+    sensorsInit();
+
+    int32_t lo, hi;
+
+    /* --- o exame A, de VO2 = 250, deixa curva --- */
+    p25Grava(250.0f, 60);
+    const uint32_t idA = examFlowFinish();
+    const int nA = p25Pontos(&lo, &hi);
+    navCheck("P-25: o exame A deixa curva na monitoracao (preparacao do caso)",
+             idA != 0u && nA >= 3 && lo == 250 && hi == 250);
+
+    /* --- voltar para olhar: as curvas dele continuam la --- */
+    loadCalHomeScreen();
+    examFlowEnterMonitoring();
+    const int nVolta = p25Pontos(&lo, &hi);
+    navCheck("P-25: voltar a monitoracao depois de finalizar mantem as curvas do exame",
+             nVolta == nA && lo == 250 && hi == 250);
+
+    /* --- exame novo: a mascara saiu, o sensor le o ar --- */
+    r5Entrega(0.0f, 0.0f);
+    examFlowStartSetup();
+    navCheck("P-25: comecar um exame novo limpa as curvas e a janela do anterior",
+             examFlowState() == EXAM_SETUP && p25Pontos(&lo, &hi) == 0 &&
+             calorimeterVarCount() == 0 && calorimeterCvVO2() < 0.0f);
+
+    /* --- dois minutos de cadastro e dois de calibracao, lendo o ar --- */
+    p25Passa(120);
+    const int nCadastro = p25Pontos(&lo, &hi);
+    examFlowEnterCalibration();
+    p25Passa(120);
+    navCheck("P-25: o ar do cadastro e da calibracao nao entra no historico",
+             examFlowState() == EXAM_CALIBRATING && nCadastro == 0 &&
+             p25Pontos(&lo, &hi) == 0 && calorimeterVarCount() == 0);
+
+    /* --- em Pronto, com o paciente B (VO2 = 300) --- */
+    r5Entrega(300.0f, 240.0f);
+    examFlowEnterMonitoring();
+    p25Passa(60);
+    const int nB = p25Pontos(&lo, &hi);
+    navCheck("P-25: em Pronto o grafico so tem o paciente novo",
+             examFlowState() == EXAM_READY && nB >= 3 && lo == 300 && hi == 300);
+    navCheck("P-25: e a janela de variabilidade tambem",
+             calorimeterVarCount() >= 100 && calorimeterCvVO2() == 0.0f);
+
+    /* --- abortar a gravacao leva junto as curvas do exame descartado --- */
+    examFlowStartRecording();
+    p25Passa(60);
+    const int nGravando = p25Pontos(&lo, &hi);
+    examFlowAbort();
+    navCheck("P-25: abortar a gravacao limpa as curvas do exame descartado",
+             nGravando >= 3 && p25Pontos(&lo, &hi) == 0 && calorimeterVarCount() == 0);
+
+    /* --- o exame encerrado segue como era: o historico continua recebendo --- */
+    p25Grava(250.0f, 60);
+    examFlowFinish();
+    const int nFim = p25Pontos(&lo, &hi);
+    r5Entrega(0.0f, 0.0f);
+    p25Passa(60);
+    const int nDepois = p25Pontos(&lo, &hi);
+    navCheck("P-25: com o exame encerrado o historico segue recebendo, como antes",
+             examFlowState() == EXAM_FINISHED && nFim >= 3 && nDepois > nFim && lo == 0);
+
+    examFlowAbort();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    loadCalHomeScreen();
+}
+
 /* ---- O ROTEIRO DE CAPTURA NAO GRAVA O AR (06/10/2026) ---------------------
  *
  * As 38 capturas sao conferidas por olho, e por onze dias ninguem olhou. Desde
@@ -4264,7 +4392,7 @@ static const int ROTEIRO_MIN_GRAVADAS = 15;
 static void runRoteiroTests()
 {
     int comAr = 0, aoVivo = 0, gravadas = 0, janela34 = -1;
-    int comFalha = 0, pontos09 = -1;
+    int comFalha = 0, pontos09 = -1, pontos35 = -1;
     QStringList quais, quaisFalha;
 
     simSensorsSetMute(false);
@@ -4296,11 +4424,13 @@ static void runRoteiroTests()
         }
         if(ar) { comAr++; quais << s_tour[i].name; }
         if(alarmsTechActive(ALARM_TECH_STORAGE_FAIL)) { comFalha++; quaisFalha << s_tour[i].name; }
-        if(strncmp(s_tour[i].name, "09-", 3) == 0) {
+        if(strncmp(s_tour[i].name, "09-", 3) == 0 || strncmp(s_tour[i].name, "35-", 3) == 0) {
             const int32_t * v = calorimeterTrendData(CAL_TREND_VO2);
-            pontos09 = 0;
+            int pontos = 0;
             for(uint32_t k = 0; v && k < calorimeterTrendPoints(); k++)
-                if(v[k] != LV_CHART_POINT_NONE && v[k] > 0) pontos09++;
+                if(v[k] != LV_CHART_POINT_NONE && v[k] > 0) pontos++;
+            if(s_tour[i].name[0] == '0') pontos09 = pontos;
+            else                         pontos35 = pontos;
         }
         if(strncmp(s_tour[i].name, "34-", 3) == 0) janela34 = (int)calorimeterVarCount();
     }
@@ -4332,6 +4462,10 @@ static void runRoteiroTests()
                                 "gravacao (%1)").arg(comFalha)),
              comFalha == 0);
     navCheck("roteiro de captura: o grafico ampliado da tela 09 tem curva", pontos09 >= 30);
+    /* A tela 35 mostra a monitoracao SEM gravar, afastada para uma hora: o que
+     * ela existe para mostrar sao dez minutos de medida num sexto da janela. */
+    navCheck("roteiro de captura: o grafico afastado da tela 35 tem os dez minutos de medida",
+             pontos35 >= 55);
 }
 
 static void runNavTest()
@@ -8507,6 +8641,8 @@ static void runNavTest()
     runFase2R5Tests();
 
     runFase2R9Tests();
+
+    runP25Tests();
 
     runRoteiroTests();
 

@@ -77,7 +77,10 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - acertar o relógio do kit;
 - aplicar e medir a correção do LVGL 9.6.0 para a NemaGFX sem sistema
   operacional (commit `40a64b3`: esperar a GPU no fim de cada desenho), achada
-  em 14/10 (DOC-SW-06 §1.3);
+  em 14/10 (DOC-SW-06 §1.3). O diff está pronto, sem aplicar, em
+  `HM_BL/Docs/patch-lvgl-40a64b3-nemagfx-sem-so.diff` (`git apply` na raiz do
+  repositório). Medir antes e depois: o roteiro na placa sem artefato, os
+  quadros por segundo da barra de desempenho, e nenhum travamento;
 - refazer o build oficial do CubeIDE, criar a configuração `DEMO=0` e provar que
   gera o mesmo binário do Makefile (DT-1).
 

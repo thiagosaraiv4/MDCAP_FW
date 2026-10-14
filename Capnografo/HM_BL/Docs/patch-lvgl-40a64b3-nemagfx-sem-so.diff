@@ -1,0 +1,17 @@
+diff --git a/Capnografo/HM_BL/Application/Library/lvgl/src/draw/nema_gfx/lv_draw_nema_gfx.c b/Capnografo/HM_BL/Application/Library/lvgl/src/draw/nema_gfx/lv_draw_nema_gfx.c
+--- a/Capnografo/HM_BL/Application/Library/lvgl/src/draw/nema_gfx/lv_draw_nema_gfx.c
++++ b/Capnografo/HM_BL/Application/Library/lvgl/src/draw/nema_gfx/lv_draw_nema_gfx.c
+@@ -342,6 +342,13 @@ static void nema_gfx_execute_drawing(lv_draw_nema_gfx_unit_t * u)
+         default:
+             break;
+     }
++
++#if !LV_USE_OS
++    /* LVGL 9.6.0, commit 40a64b3 (PR #10230): sem sistema operacional o
++     * despacho da a tarefa por pronta logo depois daqui; sem esperar, a GPU
++     * ainda esta pintando quando a tarefa seguinte, por software, comeca. */
++    nema_cl_wait(&(u->cl));
++#endif
+ }
+ 
+ static int32_t nema_gfx_delete(lv_draw_unit_t * draw_unit)

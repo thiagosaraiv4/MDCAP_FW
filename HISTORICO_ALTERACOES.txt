@@ -256,3 +256,6 @@ Marcos, para orientar a busca:
 - 14/10  grupo 5, segunda leva: os drivers antigos de SpO2 e EtCO2 sairam
          do build e do repositorio (P-21); a tela de Licencas cita String,
          BQ24295 (LGPL) e BQ27441 (MIT). Bateria 1103/0, firmware 505.428 B
+- 14/10  grupo 5, terceira leva: sem RQ, arcos de substrato e RQ mostram
+         "--" (P-12); caso para a guarda de MemVertex (R-9); especificacao
+         do MAG4 atualizada. Bateria 1111/0, firmware 505.668 B

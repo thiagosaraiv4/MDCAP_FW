@@ -33,4 +33,19 @@ SABOTAGENS = [
      'arquivo': TT, 'espera': 'R-9:',
      'de': '    if (n > GL_TT_POOL_N) {\n        glTtRecusa(GL_TT_RECUSA_CONTORNOS);',
      'para': '    if (0) {\n        glTtRecusa(GL_TT_RECUSA_CONTORNOS);'},
+    # 14/10/2026: a guarda de MemVertex, no glifo simples. O caso comeca com o
+    # vetor quase cheio; sem a guarda, o "O" escreve umas dezenas de vertices
+    # alem do fim. A do glifo composto continua sem caso nem sabotagem.
+    {'id': 'S6', 'o_que': 'o glifo simples nao confere se cabe em MemVertex',
+     'arquivo': TT, 'espera': 'R-9:',
+     'de': '        if (m < 0 || MemHead + (uint32_t)m + 1u > GL_TT_POOL_N) {',
+     'para': '        if (m < 0) {'},
+    {'id': 'S7', 'o_que': 'a recusa de MemVertex e contada como de outro vetor',
+     'arquivo': TT, 'espera': 'R-9:',
+     'de': '        if (m < 0 || MemHead + (uint32_t)m + 1u > GL_TT_POOL_N) {\n            glTtRecusa(GL_TT_RECUSA_VERTICES);',
+     'para': '        if (m < 0 || MemHead + (uint32_t)m + 1u > GL_TT_POOL_N) {\n            glTtRecusa(GL_TT_RECUSA_PONTOS);'},
+    {'id': 'S8', 'o_que': 'o vetor de vertices nao volta a zero depois do glifo',
+     'arquivo': TT, 'espera': 'R-9:',
+     'de': '    MemHead = 0;',
+     'para': ''},
 ]

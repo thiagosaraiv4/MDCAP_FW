@@ -69,6 +69,12 @@ float    calorimeterCvVCO2(void);
 /** Rotulo do arco de variabilidade: 0 = VO2, 1 = VCO2. */
 lv_obj_t * calorimeterVarLabel(uint32_t i);
 uint16_t calorimeterVarWindow(void);
+/** Arcos de substrato: 0 = GORD, 1 = CARB. Sem RQ mostram "--" (14/10/2026). */
+lv_obj_t * calorimeterSubstrateLabel(uint32_t i);
+lv_obj_t * calorimeterSubstrateArc(uint32_t i);
+/** O valor do RQ no cartao e na pilula da monitoracao larga. */
+lv_obj_t * calorimeterRQValue(void);
+lv_obj_t * calorimeterPillRQ(void);
 
 lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);

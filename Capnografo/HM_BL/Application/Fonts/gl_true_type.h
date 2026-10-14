@@ -158,6 +158,7 @@ uint32_t glTrueTypeRefusals(void);
 uint32_t glTrueTypeLastRefusal(void);   /* GL_TT_RECUSA_*: quem recusou por ultimo */
 uint32_t glTrueTypeHeapPeak(void);   /* bytes */
 uint32_t glTrueTypeHeapSize(void);   /* bytes */
+uint32_t glTrueTypeVertexPoolSize(void);   /* vertices em MemVertex */
 
 void stbtt_Rasterize(stbtt__bitmap *result,        // 1-channel bitmap to draw into
                      float flatness_in_pixels,     // allowable error of curve in pixels

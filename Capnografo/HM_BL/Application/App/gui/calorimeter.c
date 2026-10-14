@@ -2521,6 +2521,23 @@ static void updateVarArc(varArc_t * v, float cv)
  */
 static void updateSubstrates(float rq)
 {
+    /* SEM RQ (14/10/2026). derive() devolve RQ zero quando nao ha consumo de
+     * oxigenio mensuravel (R-5), e ate aqui o zero caia no limite de baixo e a
+     * tela dizia "GORD 100 %" e "CARB 0 %" com a mascara fora: o mesmo "sem
+     * dado mostrado como valor" que o R-5 tirou do CV. Sem RQ positivo nao ha
+     * composicao a mostrar: arco vazio, cor neutra e "--". */
+    if(!(rq > 0.0f)) {
+        varArc_t * const v[2] = { &arcFat, &arcCho };
+        for(uint32_t i = 0; i < 2u; i++) {
+            lv_arc_set_value(v[i]->arc, 0);
+            lv_obj_set_style_text_color(v[i]->lb_value, COL_TEXT_SEC, 0);
+            lv_label_set_text(v[i]->lb_value, "--");
+        }
+        return;
+    }
+    lv_obj_set_style_text_color(arcFat.lb_value, COL_TEXT, 0);
+    lv_obj_set_style_text_color(arcCho.lb_value, COL_TEXT, 0);
+
     if(rq < 0.707f) rq = 0.707f;
     if(rq > 1.000f) rq = 1.000f;
 
@@ -2669,6 +2686,12 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
     {
         float rq = hmbl.sensorData.RQ;
         lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;
+        /* Sem RQ, "--" em cor neutra, e nao "0,00" em ambar: o ambar diz achado
+         * clinico, e RQ zero aqui e so a falta de VO2 (ver updateSubstrates). */
+        if(!(rq > 0.0f)) {
+            lv_label_set_text(cell[CELL_RQ].lb_value, "--");
+            c = COL_TEXT_SEC;
+        }
         lv_obj_set_style_text_color(cell[CELL_RQ].lb_value, c, 0);
     }
     /* As pilulas COPIAM o texto dos cartoes, em vez de formatar de novo: uma
@@ -3221,6 +3244,16 @@ lv_obj_t * calorimeterVarLabel(uint32_t i)
 {
     return (i == 0u) ? arcVO2.lb_value : (i == 1u) ? arcVCO2.lb_value : NULL;
 }
+lv_obj_t * calorimeterSubstrateLabel(uint32_t i)
+{
+    return (i == 0u) ? arcFat.lb_value : (i == 1u) ? arcCho.lb_value : NULL;
+}
+lv_obj_t * calorimeterSubstrateArc(uint32_t i)
+{
+    return (i == 0u) ? arcFat.arc : (i == 1u) ? arcCho.arc : NULL;
+}
+lv_obj_t * calorimeterRQValue(void) { return cell[CELL_RQ].lb_value; }
+lv_obj_t * calorimeterPillRQ(void)  { return lb_pillRQ; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }

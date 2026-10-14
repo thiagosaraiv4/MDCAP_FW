@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026** — **GRUPO 5, SEGUNDA LEVA: OS DRIVERS ANTIGOS DE SpO2 E EtCO2 SAÍRAM, E A TELA DE LICENÇAS CITA AS TRÊS BIBLIOTECAS QUE FALTAVAM.** Os drivers eram inertes (nenhuma das duas UARTs é inicializada e a HAL recusava o `start()`), mas o de SpO2 estava preso à UART4 do MAG; foram apagados do repositório com o OK do Thiago, e nenhum símbolo deles sobra no ELF (P-21 controlado). A tela de Licenças passou a citar `String` e `BQ24295` (LGPL) e `BQ27441` (MIT, pelo repositório de origem); o texto completo da LGPL não está na tela, e se isso basta é da análise jurídica. Bateria **1103 ok / 0 falhas**; cinco sabotagens, todas pegas; firmware 505.428 B. **O resto do grupo 5** (alvo de toque nas telas modais, auditoria de temas A-05 a A-13, mais avisos de compilação e os `check-arm*.sh`, o caso do `MemVertex`, os arcos com "GORD 100 %") **fica para depois da bancada.**
+> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, TERCEIRA LEVA: SEM RQ, OS ARCOS DE SUBSTRATO E O RQ MOSTRAM "--"; A GUARDA DE `MemVertex` GANHOU CASO; A ESPECIFICAÇÃO DO MAG4 FOI ATUALIZADA E HÁ UM RASCUNHO DE COBRANÇA.** Feito com o Thiago fora do PC, que delegou a tela, os commits e os pushes até o fim do uso da sessão. A monitoração mostrava "GORD 100 %", "CARB 0 %" e RQ "0,00" em âmbar quando não há VO2 (P-12); agora `--` em cor neutra, e RQ medido fora da faixa continua em âmbar. O `ESPEC_INTERFACE_MAG4.md` ganhou uma seção de 14/10 com quatro perguntas novas (condição do gás, validade da calibração, leitura de ar, recusa de comando) e perdeu duas afirmações envelhecidas; o `RASCUNHO-MENSAGEM-MAG4.md` é a mensagem curta para o Thiago revisar e enviar. Bateria **1111 ok / 0 falhas**; firmware 505.668 B.
+>
+> Antes, na mesma data, commits `bc53901` e `63905db` — **GRUPO 5, SEGUNDA LEVA: OS DRIVERS ANTIGOS DE SpO2 E EtCO2 SAÍRAM, E A TELA DE LICENÇAS CITA AS TRÊS BIBLIOTECAS QUE FALTAVAM.** Os drivers eram inertes (nenhuma das duas UARTs é inicializada e a HAL recusava o `start()`), mas o de SpO2 estava preso à UART4 do MAG; foram apagados do repositório com o OK do Thiago, e nenhum símbolo deles sobra no ELF (P-21 controlado). A tela de Licenças passou a citar `String` e `BQ24295` (LGPL) e `BQ27441` (MIT, pelo repositório de origem); o texto completo da LGPL não está na tela, e se isso basta é da análise jurídica. Bateria **1103 ok / 0 falhas**; cinco sabotagens, todas pegas; firmware 505.428 B. **O resto do grupo 5** (alvo de toque nas telas modais, auditoria de temas A-05 a A-13, mais avisos de compilação e os `check-arm*.sh`, o caso do `MemVertex`, os arcos com "GORD 100 %") **fica para depois da bancada.**
 >
 > Antes, em **13/10/2026**, commit `decf2cd` — **GRUPO 5 DA LISTA DE PENDÊNCIAS, PRIMEIRA LEVA.** O Thiago pediu a lista completa do que falta e, dela, "faz o grupo 5 começando pelo aviso do teto de 24 h". Entraram: **o aviso do encerramento pelo teto de 24 h** (P-23: texto e cor próprios na monitoração e na tela inicial; não é alarme; o recomeço do exame contínuo segue em aberto); **casos de bateria para a persistência de ajustes e de limites** (RS-ARM-05 e RS-ALM-11 não tinham verificação automática); e **a faixa de alarme conferida nas 41 telas do roteiro** (RS-ALM-07). Bateria **1099 ok / 0 falhas**; quinze sabotagens, todas pegas; captura 41/41; firmware 503.548 B. **Falta do grupo 5:** alvo de toque nas telas modais, tirar do build os drivers de SpO2 e EtCO2, citar três bibliotecas na tela de Licenças, itens A-05 a A-13 da auditoria de temas, compilar com mais avisos, os scripts de checagem ARM e um caso para a guarda de `MemVertex`.
 >
@@ -98,13 +100,15 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - ✅ citar na tela de Licenças as três bibliotecas que faltavam (14/10; a da BQ27441 é MIT, lida no repositório de origem);
 - ⬜ itens A-05 a A-13 da auditoria de temas;
 - ⬜ compilar com mais avisos além de `-Wall`; consertar `check-arm*.sh`;
-- ⬜ caso para a guarda de `MemVertex` do rasterizador;
-- ⬜ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero.
+- ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
+- ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ).
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
-Licenças, na segunda leva, de 14/10. Os outros cinco ficam para depois da
-bancada, como recomendado ao Thiago em 14/10: são polimento, ou só se medem no
-alvo.
+Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
+incompleto e sem compilar, e o segundo o completa: ver a memória
+"git add que falha não para o commit"). Os arcos de substrato e o `MemVertex`, na
+terceira leva. Ficam o alvo de toque nas telas modais, a auditoria de temas e os
+avisos de compilação.
 
 **6. Verificação que não foi refeita**
 - toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
@@ -583,6 +587,21 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**14/10: grupo 5, terceira leva.**
+- **P-12, sem RQ:** `updateSubstrates()` e a célula do RQ em `gui/calorimeter.c`;
+  "sem RQ" é `!(rq > 0)`, o que pega também NaN. Casos em
+  `runSubstratosTests()` ("P-12: …"), com o backend do R-5; sabotagens em
+  `tools/controles/substratos.py`.
+- **R-9, MemVertex:** caso em `runFase2R9Tests()`, com o vetor quase cheio posto
+  à mão (`MemHead`) e o "O" da fonte do aparelho. A guarda do glifo composto
+  segue sem caso.
+- **MAG4:** `ESPEC_INTERFACE_MAG4.md` (seção de 14/10) e
+  `RASCUNHO-MENSAGEM-MAG4.md`, na raiz do projeto. **Não foi enviado**: é o
+  Thiago quem manda.
+- **Números:** bateria **1111 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1111-grupo5c.log`; firmware
+  505.668 B, `.bss` 2.474.640 B. Sabotagens rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
 
 **14/10: grupo 5, segunda leva.**
 - **P-21, drivers antigos:** saíram `Application/Devices/Spo2`,

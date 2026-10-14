@@ -46,6 +46,7 @@ uint32_t glTrueTypeRefusals(void)    { return glTtRecusas; }
 uint32_t glTrueTypeLastRefusal(void) { return glTtUltimaRecusa; }
 uint32_t glTrueTypeHeapPeak(void) { return glTtHeapPico; }
 uint32_t glTrueTypeHeapSize(void) { return (uint32_t)sizeof(Memhheap_chunk); }
+uint32_t glTrueTypeVertexPoolSize(void) { return GL_TT_POOL_N; }
 
 
 static uint16_t ttUSHORT(uint8_t *p) { return p[0]*256 + p[1]; }

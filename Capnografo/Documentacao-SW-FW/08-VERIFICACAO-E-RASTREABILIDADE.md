@@ -62,6 +62,22 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 14/10/2026
 
+**14/10, grupo 5, terceira leva:** bateria **1111 ok / 0 falhas**: os 1103 da
+segunda leva conferidos pelo nome e os novos de `runSubstratosTests()` ("P-12: …")
+e do R-9 (a guarda de `MemVertex`). Firmware pelo Makefile: 505.668 B de código, `.bss`
+2.474.640 B, nenhum warning novo. Sabotagens em `tools/controles/substratos.py` e
+`tools/controles/r9.py`, uma por build, todas pegas, rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
+
+- *P-12, sem RQ.* `derive()` devolve RQ zero sem VO2 mensurável (R-5), e a tela
+  levava o zero ao pé da letra: "GORD 100 %", "CARB 0 %" e o RQ "0,00" em âmbar.
+  Agora os três mostram `--` em cor neutra; um caso confere que RQ medido fora da
+  faixa continua em âmbar, para a correção não apagar o achado clínico.
+- *R-9, MemVertex.* A guarda estava sem caso porque nenhuma fonte da bateria tem
+  glifo de mais de 511 vértices. O caso começa com o vetor quase cheio (`MemHead`
+  posto à mão) e pede o "O" da fonte do aparelho: o glifo não é desenhado, a
+  recusa é contada como de vértices, e o vetor volta a zero. A guarda do glifo
+  composto continua sem caso.
+
 **14/10, grupo 5, segunda leva:** bateria **1103 ok / 0 falhas**: os 1099 de
 13/10 conferidos pelo nome e 4 novos, "RS-IHM-10: …". Firmware pelo Makefile:
 505.428 B de código, `.bss` 2.474.640 B, nenhum warning novo. Cinco sabotagens em
@@ -435,7 +451,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | leitura por SWD na placa, em 01/09/2026 (`g_bootStep` = 8) | ✅ no alvo, na versão de 01/09 |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | — | ⛔ R-1, Fase 3 |
 | RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | a própria bateria | ✅ |
-| RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero… | runFase2R5Tests ("R-5: …", com controle negativo) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
+| RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero… | runFase2R5Tests ("R-5: …", com controle negativo); runSubstratosTests ("P-12: …", idem) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | — | ⛔ pede autorização para mexer em `demo_backends.*` |
 | RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | —; runFase2R9Tests ("R-9: …", com controle negativo) | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
@@ -477,7 +493,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-09 | Entrar na tela somava 500 ms ao exame e podia gravar amostra (R4-02) | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟢 simulador, 24/09 |
 | P-10 | Energia acumulada com deriva de arredondamento em float32 (R4-03) | RS-MED-06 | RS-MED-06: ✅ | 🟢 simulador, 24/09 |
 | P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) | 🟢 simulador, 07/10 |
-| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade; RS-MED-02: ✅ | 🟢 simulador, 08/10 |
+| P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade; RS-MED-02: ✅ | 🟢 simulador, 08/10 e 14/10 |
 | P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🟢 simulador, 08/10; no alvo falta ler |
 | P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: ⛔ formato não informado; R-7, Fase 3; RS-MAG-06: ⛔ as recusas são descartadas hoje | 🔴 |
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |

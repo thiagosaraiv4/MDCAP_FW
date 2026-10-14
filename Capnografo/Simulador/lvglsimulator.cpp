@@ -4144,10 +4144,16 @@ static void runFase2R5Tests()
  * que dao duas arestas ativas cada um na mesma linha de varredura. "Recusou"
  * se mede pelo contador e pelo bitmap, que tem de ficar em branco.
  *
- * SEM CASO: a guarda de MemVertex (dois sitios). Ela so se alcanca com um
- * arquivo de fonte que tenha um glifo de mais de 511 vertices, e a bateria nao
- * tem um. Cada caso visto falhar com a regra desfeita (tools/controles/r9.py).
+ * A guarda de MemVertex (dois sitios) so se alcanca de verdade com um glifo de
+ * mais de 511 vertices, e a bateria nao tem fonte assim: desde 14/10/2026 o
+ * caso do glifo simples comeca com o vetor quase cheio (ver abaixo). A do
+ * glifo COMPOSTO continua sem caso. Cada caso visto falhar com a regra
+ * desfeita (tools/controles/r9.py).
  * ------------------------------------------------------------------------ */
+/* Os dois sao globais de C, do rasterizador e do motor de fontes. */
+extern "C" uint32_t  MemHead;
+extern "C" gl_font_t default_font;
+
 static stbtt_vertex r9Vert[4 * 140];
 static uint8_t      r9Pix[260 * 48];
 
@@ -4257,6 +4263,39 @@ static void runFase2R9Tests()
         const int ok255 = r9Desenha(r9Forma(20, 20), 255);
         navCheck("R-9: bitmap largo demais para as linhas de varredura nao e desenhado",
                  px == 0 && varredura && glTrueTypeRefusals() == antes + 1u && ok255 > 0);
+    }
+
+    /* --- MemVertex quase cheio (14/10/2026) ---
+     * A guarda soma o que o vetor ja tem (MemHead) com o que o glifo pede
+     * (m + 1). Nenhuma fonte da bateria tem glifo de mais de 511 vertices, entao
+     * o "ja tem" e posto a mao, por outro caminho que nao a regra testada, e o
+     * glifo e o "O" de verdade da fonte do aparelho. */
+    {
+        const int g = stbtt_FindGlyphIndex(&default_font, 'O');
+        const float esc = stbtt_ScaleForPixelHeight(&default_font, 40.0f);
+        auto desenhaO = [&]() {
+            memset(r9Pix, 0, sizeof(r9Pix));
+            stbtt__bitmap bm;
+            bm.pixels = r9Pix;
+            stbtt_MakeGlyphBitmapSubpixel(&default_font, &bm, 40, 46, 40, esc, g);
+            int p = 0;
+            for(int i = 0; i < 40 * 46; i++) if(r9Pix[i] != 0) p++;
+            return p;
+        };
+        MemHead = 0u;
+        const uint32_t antes = glTrueTypeRefusals();
+        const int px = desenhaO();
+        navCheck("R-9: o O da fonte do aparelho e desenhado, sem recusa (controle do MemVertex)",
+                 g > 0 && px > 0 && glTrueTypeRefusals() == antes && MemHead == 0u);
+
+        MemHead = glTrueTypeVertexPoolSize() - 3u;
+        const int pxCheio = desenhaO();
+        navCheck("R-9: com MemVertex quase cheio, o glifo nao cabe e nao e desenhado",
+                 pxCheio == 0 && glTrueTypeRefusals() == antes + 1u &&
+                 glTrueTypeLastRefusal() == GL_TT_RECUSA_VERTICES);
+        navCheck("R-9: e o vetor de vertices volta a zero depois da recusa",
+                 MemHead == 0u);
+        MemHead = 0u;
     }
 
     /* --- e o texto do aparelho continua saindo depois de tudo isto --- */
@@ -4803,6 +4842,73 @@ static void runAlarmeVisivelTests()
  * Com o enlace caido (o alarme da tela 11) nao se cobra: ali os numeros sao os
  * ultimos validos, de proposito.
  * ------------------------------------------------------------------------ */
+/* ---- P-12: SEM RQ NAO HA SUBSTRATO A MOSTRAR (14/10/2026) ------------------
+ *
+ * derive() devolve RQ zero quando nao ha VO2 mensuravel (R-5). A monitoracao
+ * levava esse zero ao pe da letra: os arcos diziam "GORD 100 %" e "CARB 0 %",
+ * e o cartao do RQ, "0,00" em ambar, a cor de achado clinico. Visto nas
+ * capturas de 13/10 (tela 40, exame encerrado com a mascara fora). As leituras
+ * entram pelo backend do R-5, para passar por sensors.c inteiro.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/substratos.py).
+ * ------------------------------------------------------------------------ */
+static bool subMostra(const char * gord, const char * carb)
+{
+    return lv_streq(lv_label_get_text(calorimeterSubstrateLabel(0)), gord) &&
+           lv_streq(lv_label_get_text(calorimeterSubstrateLabel(1)), carb);
+}
+
+static void runSubstratosTests()
+{
+    examFlowAbort();
+    alarmsInit();
+    sensorsSetBackend(&r5Backend);
+    sensorsInit();
+    loadCalorimeterScreen();
+
+    /* RQ 0,80: (0,80 - 0,707) / 0,293 = 31,7 % de carboidrato. */
+    r5Entrega(250.0f, 200.0f);
+    calorimeterTaskForTest();
+    navCheck("P-12: com RQ medido, os arcos de substrato mostram a composicao",
+             subMostra("68%", "32%") &&
+             lv_arc_get_value(calorimeterSubstrateArc(0)) == 68 &&
+             lv_arc_get_value(calorimeterSubstrateArc(1)) == 32 &&
+             p23Cor(calorimeterSubstrateLabel(0), COL_TEXT));
+
+    r5Entrega(0.0f, 200.0f);
+    calorimeterTaskForTest();
+    navCheck("P-12: sem VO2, os arcos de substrato mostram '--', vazios e em cor neutra",
+             hmbl.sensorData.RQ == 0.0f && subMostra("--", "--") &&
+             lv_arc_get_value(calorimeterSubstrateArc(0)) == 0 &&
+             lv_arc_get_value(calorimeterSubstrateArc(1)) == 0 &&
+             p23Cor(calorimeterSubstrateLabel(0), COL_TEXT_SEC) &&
+             p23Cor(calorimeterSubstrateLabel(1), COL_TEXT_SEC));
+    navCheck("P-12: e o RQ mostra '--' em cor neutra, e nao '0,00' em ambar, no cartao e na pilula",
+             lv_streq(lv_label_get_text(calorimeterRQValue()), "--") &&
+             p23Cor(calorimeterRQValue(), COL_TEXT_SEC) &&
+             lv_streq(lv_label_get_text(calorimeterPillRQ()), "--") &&
+             !lv_color_eq(COL_TEXT_SEC, COL_WARN));
+
+    r5Entrega(250.0f, 200.0f);
+    calorimeterTaskForTest();
+    navCheck("P-12: com o consumo de volta, arcos e RQ voltam ao numero e a cor normal",
+             subMostra("68%", "32%") && p23Cor(calorimeterSubstrateLabel(1), COL_TEXT) &&
+             lv_streq(lv_label_get_text(calorimeterRQValue()), "0,80") &&
+             p23Cor(calorimeterRQValue(), COL_TEXT));
+
+    /* RQ 1,20 e achado (hiperventilacao, lipogenese): o ambar continua. */
+    r5Entrega(250.0f, 300.0f);
+    calorimeterTaskForTest();
+    navCheck("P-12: RQ medido fora de 0,70-1,00 continua em ambar",
+             lv_streq(lv_label_get_text(calorimeterRQValue()), "1,20") &&
+             p23Cor(calorimeterRQValue(), COL_WARN));
+
+    examFlowAbort();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -9100,6 +9206,8 @@ static void runNavTest()
     runPersistenciaTests();
 
     runAlarmeVisivelTests();
+
+    runSubstratosTests();
 
     runRoteiroTests();
 

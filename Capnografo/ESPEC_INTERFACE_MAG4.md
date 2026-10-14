@@ -7,8 +7,39 @@
 | **Documento** | Especificação de interface, para preenchimento |
 | **De** | Firmware / IHM |
 | **Para** | Responsável pelo módulo de sensores (MAG4 / Nordic) |
-| **Data** | 17/08/2026 |
+| **Data** | 17/08/2026; atualizado em 29/08, 31/08 e 14/10/2026 |
 | **Referência** | `RELATORIO_SW_FW.md` §7.2 — pendência de maior impacto do projeto |
+
+---
+
+## ⚠️ ATUALIZAÇÃO DE 14/10/2026 — seis semanas sem o formato dos dados
+
+O formato dos quadros de dados foi prometido para **01/09/2026** e não chegou.
+Enquanto ele não chega, **nenhum dado real do MAG4 aparece na tela**: o
+firmware só conversa os três comandos (§ abaixo) e guarda os bytes recebidos sem
+interpretá-los. Tudo o que a IHM mostra hoje é dado de demonstração.
+
+Continuam abertas as seções 1 a 5 e 7. Depois de 17/08 surgiram mais quatro
+perguntas, que dependem do MAG4 e não da IHM:
+
+**A. Condição do gás.** Os volumes e fluxos que o MAG4 entrega estão em STPD,
+ATPS ou BTPS? A correção de Haldane e a conversão para VO2 dependem disso.
+- [ ] STPD   - [ ] ATPS   - [ ] BTPS   - [ ] Outra: ______________
+
+**B. Validade da calibração.** Por quanto tempo uma calibração vale? O MAG4
+avisa quando ela venceu, ou a IHM conta o tempo?
+Resposta: ______________________________________________
+
+**C. Leitura de ar ambiente** (máscara fora, no cadastro e na calibração). O MAG4
+publica VO2 e VCO2 zero, **negativos**, ou não publica? (Ver também 7.1.) Hoje a
+IHM não calcula RQ nem gasto energético com VO2 abaixo de 1 mL/min, mas ainda não
+recusa valor negativo na entrada: depende desta resposta.
+Resposta: ______________________________________________
+
+**D. Recusa de comando.** Se o MAG4 não puder cumprir `0xC1`, `0xCB` ou `0xCF`
+(aquecendo, já calibrando, sem gás), ele responde alguma coisa? O quê? Hoje
+qualquer resposta é descartada, e a calibração mostrada na tela sempre aprova.
+Resposta: ______________________________________________
 
 ---
 
@@ -216,8 +247,11 @@ maior que o intervalo normal de publicação com folga confortável.
 
 A IHM tem uma tela de fatores de calibração dos analisadores, com os 12 fatores
 do equipamento de referência (COSMED Q-NRG): trimmers, ganhos, linhas de base de
-O2 e CO2, pressões e ar ambiente lido na última calibração. Desde 14/08/2026 ela
-**guarda esses fatores em memória não volátil** e sobrevive ao reinício.
+O2 e CO2, pressões e ar ambiente lido na última calibração. Desde 14/08/2026 a
+aplicação grava esses fatores com verificação de integridade. **No simulador eles
+sobrevivem ao reinício; no kit de desenvolvimento ainda ficam em RAM**, porque o
+meio não volátil depende da eletrônica do produto (correção de 14/10/2026: o
+texto anterior dizia que já sobreviviam, sem essa ressalva).
 
 O que não está decidido é quem os produz.
 
@@ -413,7 +447,8 @@ Para deixar claro que o pedido não é para começar do zero:
 - **A validação de plausibilidade existe**, independente do que o sensor diz de
   si: VO2 de 30 a 1200 mL/min, RQ de 0,60 a 1,30, FiO2 de 15 a 100 %.
 - **O armazenamento e a exportação existem** e estão verificados de ponta a
-  ponta: 654 verificações automáticas e 35 telas capturadas, nos três idiomas.
+  ponta no simulador: 1111 verificações automáticas e 41 telas capturadas, em
+  14/10/2026 (eram 654 e 35 em 17/08).
 
 O que falta é o tradutor do quadro serial. **Com as seções 1 e 2 respondidas,
 ele é trabalho de dias, não de semanas.**
@@ -421,4 +456,6 @@ ele é trabalho de dias, não de semanas.**
 ---
 
 *Documento gerado a partir do estado real do firmware em 17/08/2026. As
-unidades, faixas e tempos citados foram lidos do código, não de memória.*
+unidades, faixas e tempos citados foram lidos do código, não de memória. Em
+14/10/2026 foram conferidos de novo no código (500 ms, 3 s, as faixas de
+plausibilidade) e continuam valendo.*

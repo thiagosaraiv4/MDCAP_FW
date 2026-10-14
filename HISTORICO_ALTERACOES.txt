@@ -268,3 +268,5 @@ Marcos, para orientar a busca:
          real do Windows; "1 exames" corrigido. Bateria 1121/0, firmware 505.708 B
 - 14/10  captura reproduzivel: relogio virtual na captura do roteiro;
          tools/compara-capturas.py. Bateria 1121/0
+- 14/10  anomalias conhecidas dos SOUP (DOC-SW-06 1.3): LVGL, stb_truetype,
+         USB e newlib; uma afeta o firmware (NemaGFX sem SO, LVGL 40a64b3)

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, noite** — **A CAPTURA DO ROTEIRO É REPRODUZÍVEL, E HÁ UMA FERRAMENTA QUE ACUSA A TELA QUE MUDOU.** Na captura o relógio do LVGL anda em tiques fixos, e três rodadas da mesma árvore deram as mesmas 41 fotos. Com `tools/compara-capturas.py`, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas. Referência: `D:/arquivo-capnografo/referencias/tiros-20261014-relogio-virtual`. Bateria **1121 ok / 0 falhas**.
+> Última atualização: **14/10/2026, noite** — **ANOMALIAS CONHECIDAS DOS SOUP: UMA AFETA O FIRMWARE.** Levantadas na web para LVGL, stb_truetype, USB da ST e newlib (DOC-SW-06 §1.3). A que afeta: no LVGL 9.5.0 sem sistema operacional, a NemaGFX dá a tarefa por pronta antes de a GPU terminar; a 9.6.0 corrigiu (commit `40a64b3`). Latente e nunca visto; **não foi aplicada**, porque mexe na sincronia da GPU e só se mede no alvo: está na lista da bancada. A 9.6.0 também corrige dois laços infinitos em funções que usamos, candidatos ao travamento P-02: subir de versão ou aplicar uma a uma é decisão do projeto. stb_truetype, USB e newlib: os CVEs publicados não se aplicam, e o porquê está conferido no binário.
+>
+> Antes, na mesma noite, commit `034b639` — **A CAPTURA DO ROTEIRO É REPRODUZÍVEL, E HÁ UMA FERRAMENTA QUE ACUSA A TELA QUE MUDOU.** Na captura o relógio do LVGL anda em tiques fixos, e três rodadas da mesma árvore deram as mesmas 41 fotos. Com `tools/compara-capturas.py`, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas. Referência: `D:/arquivo-capnografo/referencias/tiros-20261014-relogio-virtual`. Bateria **1121 ok / 0 falhas**.
 >
 > Antes, na mesma tarde, commits `7a4be4a` e `4a880b2` — **A VERIFICAÇÃO QUE NÃO ERA REFEITA DESDE 22/09: CAPTURAS EM INGLÊS, ESPANHOL E NOS TEMAS CLARO E CONTRASTE, E O TOQUE REAL DO WINDOWS.** O Thiago voltou, viu a sessão reiniciar e mandou seguir até o fim do uso. As 164 capturas foram olhadas uma a uma; acharam "1 exames" na busca de paciente, nos três idiomas, corrigido com `txtExams()` e três casos. Toque real: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado. Bateria **1121 ok / 0 falhas**; firmware 505.708 B.
 >
@@ -73,6 +75,9 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - memória: pilha com guarda, limite do heap, ECC da SRAM3;
 - corrida na transmissão da USB; possível rasgo de imagem (inferência);
 - acertar o relógio do kit;
+- aplicar e medir a correção do LVGL 9.6.0 para a NemaGFX sem sistema
+  operacional (commit `40a64b3`: esperar a GPU no fim de cada desenho), achada
+  em 14/10 (DOC-SW-06 §1.3);
 - refazer o build oficial do CubeIDE, criar a configuração `DEMO=0` e provar que
   gera o mesmo binário do Makefile (DT-1).
 
@@ -97,7 +102,10 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
   aviso "dados de demonstração" e o tema que se perde ao reiniciar;
 - nome da fonte Ubuntu modificada (a licença pede renomear);
 - daltonismo: âmbar perto do vermelho de "Apagar", curva de EE perto do vermelho
-  de alarme.
+  de alarme;
+- LVGL: subir para a 9.6.x ou aplicar uma a uma as correções da 9.6.0 que tocam
+  o que o aparelho usa (DOC-SW-06 §1.3; duas são laço infinito, candidatas ao
+  travamento P-02).
 
 **5. Software que dá para fazer sem bancada** (o Thiago pediu este grupo em 13/10)
 - ✅ aviso do encerramento pelo teto de 24 h;
@@ -130,7 +138,9 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
   ele até sair pacote novo.
 
 **7. Documentação, processo e legal**
-- DT-2: anomalias conhecidas e CVEs dos SOUP; avaliação do software legado;
+- 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP (14/10: LVGL, stb_truetype, USB e
+  newlib levantados, DOC-SW-06 §1.3; faltam HAL/CMSIS/BSP, NemaGFX e Arduino);
+  avaliação do software legado;
 - DT-3: LGPL ligada estaticamente; licença de uma terceira biblioteca;
 - DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,
   plano de integração, unidades de software;

@@ -83,6 +83,7 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Sem backend de áudio no firmware | aberto; depende da placa |
 | revisão de 23/09 | Corrida no `DIEPEMPMSK` da USB (só a bancada) | aberto |
 | revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | aberto |
+| DOC-SW-06, 14/10 | LVGL 9.5.0 sem sistema operacional: a NemaGFX dá a tarefa de desenho por pronta antes de a GPU terminar (corrigido na 9.6.0, commit `40a64b3`). Outro mecanismo que o do `flush_cb` | aberto; aplicar e medir na bancada |
 | revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |
 | revisão de 23/09 | Compila só com `-Wall` | **fechado em 14/10, no Makefile**: `-Wall -Wextra -Wno-unused-parameter`, sem aviso novo. Uma passada com `-Wshadow`, `-Wformat=2`, `-Wduplicated-cond`/`-branches`, `-Wlogical-op`, `-Wnull-dereference` e `-Wdouble-promotion` não achou defeito no código próprio. O build do CubeIDE segue só com `-Wall` |

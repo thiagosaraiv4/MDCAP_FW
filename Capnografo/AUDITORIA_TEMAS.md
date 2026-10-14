@@ -2,7 +2,9 @@
 
 > **Commit auditado:** `e3f2190` (tag `tres-temas`) · **Data:** 10/09/2026
 >
-> **Estado: TRÊS APLICADOS.** A-01 em 11/09/2026, A-03 e A-04 em 15/09/2026.
+> **Estado: OITO APLICADOS.** A-01 em 11/09/2026, A-03 e A-04 em 15/09/2026;
+> A-07, A-09, A-10, A-11 e A-13 em 14/10/2026. Abertos: A-02, A-05, A-06, A-08
+> e A-12.
 > O resto continua registrado e não aplicado — para retomar, ver
 > [Como retomar](#como-retomar).
 >
@@ -50,13 +52,13 @@ nada disto rodou em placa.
 | ~~A-04~~ | ~~Médio~~ | **15** pontos (não 8), `text_color = COL_BG_APP` | tema claro | ~~acento 3,98 · OK 4,11 · alarme 3,72~~ ✅ **CORRIGIDO 15/09/2026** — três papéis novos |
 | A-05 | Médio | barra de status, tela 11 | alarme ativo | mensagem de alarme **3,74 ardósia / 4,32 claro** |
 | A-06 | Médio | pacote B (fora da tag) | UART no pacote B | UART 1.6.3 sobre cabeçalhos DMA/RCC 1.5.0 que diferem |
-| A-07 | Baixo | `mdiTheme.c:228` | edição por teclado/encoder | contorno de foco **vermelho de alarme** |
+| ~~A-07~~ | Baixo | `mdiTheme.c:228` | edição por teclado/encoder | ~~contorno de foco **vermelho de alarme**~~ ✅ **14/10/2026**: secundária é o `ACCENT_2`; caso "A-07: …" |
 | A-08 | Baixo | curvas VO₂/VCO₂ | escala de cinza | tema contraste: ΔE **4,3** entre as curvas |
-| A-09 | Baixo | `mdiTheme.c:233` | 2ª chamada de `themeInstallLvgl` | `lv_memzero` em estilo em uso |
-| A-10 | Baixo | `mdiTheme.c:167` | `.bss` corrompido (REV-34) | leitura fora de `s_temas` (flash, cor lixo, sem falha) |
-| A-11 | Baixo | `general.c:480`, `i18n.c:628` | reordenar temas | "Claro" aplica outro tema, sem teste que pegue |
+| ~~A-09~~ | Baixo | `mdiTheme.c:233` | 2ª chamada de `themeInstallLvgl` | ~~`lv_memzero` em estilo em uso~~ ✅ **14/10/2026**: o estilo é iniciado uma vez; sem caso (latente) |
+| ~~A-10~~ | Baixo | `mdiTheme.c:167` | `.bss` corrompido (REV-34) | ~~leitura fora de `s_temas`~~ ✅ **14/10/2026**: `themeCol()` confere o tema ativo; sem caso (só com `.bss` corrompido) |
+| ~~A-11~~ | Baixo | `general.c:480`, `i18n.c:628` | reordenar temas | ~~"Claro" aplica outro tema, sem teste que pegue~~ ✅ **14/10/2026**: caso "A-11: …" casa cada opção pelo nome, nos três idiomas |
 | A-12 | Baixo | `*.launch` | duas ST-LINK ligadas | pode gravar a placa errada; não verificado |
-| A-13 | Baixo | comentários | — | dois comentários descrevem o A-01 como correto |
+| ~~A-13~~ | Baixo | comentários | — | ~~dois comentários descrevem o A-01 como correto~~ ✅ **14/10/2026**: reescritos (`settingsStore.c`, `lv_conf.h`) |
 
 ---
 

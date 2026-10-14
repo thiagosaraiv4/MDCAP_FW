@@ -62,6 +62,22 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 14/10/2026
 
+**14/10, grupo 5, quinta leva:** bateria **1118 ok / 0 falhas**: os 1111 da terceira
+leva conferidos pelo nome, 5 novos "RS-IHM-06: …" e 2 da auditoria de temas
+("A-07: …", "A-11: …"). Firmware pelo Makefile: 505.684 B de código, `.bss` 2.474.640 B,
+nenhum warning novo. Sabotagens em `tools/controles/teclados.py` (5) e
+`tools/controles/temas.py` (4), uma por build, todas pegas, rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
+
+- *RS-IHM-06 nas telas modais.* Um teclado é um objeto só para a varredura de
+  toque, e as teclas não eram medidas. O caso lê a área de cada tecla que a
+  matriz de botões guarda e aplica a mesma folga que o LVGL usa no toque, em
+  todos os modos dos dois teclados: a menor tem 64×58 px.
+- *A-07.* A cor secundária do tema da LVGL é a do contorno de edição, e era o
+  vermelho de alarme. As 41 capturas, comparadas pixel a pixel com as de antes,
+  só mudam no que depende da hora e na energia da tela 29 (ver ESTADO).
+- *A-11.* Cada opção do seletor de tema é casada pelo nome com o tema que
+  escolhe, nos três idiomas, pelo evento real do seletor.
+
 **14/10, grupo 5, terceira leva:** bateria **1111 ok / 0 falhas**: os 1103 da
 segunda leva conferidos pelo nome e os novos de `runSubstratosTests()` ("P-12: …")
 e do R-9 (a guarda de `MemVertex`). Firmware pelo Makefile: 505.668 B de código, `.bss`
@@ -434,7 +450,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
 | RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
-| RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel de todas as telas recebe o proprio toque". **Varre 34 telas; as modais ficam fora** | 🟡 verificado em 34 telas, sem as modais |
+| RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas" | ✅ |
 | RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | runThemeTests | ✅ |
 | RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests | ✅ |
@@ -458,7 +474,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 4 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|

@@ -647,6 +647,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 13/10 | **Grupo 5, primeira leva.** O exame encerrado pelo teto de 24 h passa a dizer por quê, em texto e cor de aviso, na monitoração e na tela inicial (P-23); a persistência de ajustes e de limites de alarme ganhou verificação automática, que não tinha; e a faixa de alarme foi conferida nas 41 telas do roteiro | FW03, FW07, SW01 | bateria 1099/0 com os anteriores conferidos pelo nome; quinze sabotagens, uma por build; captura 41/41; firmware 503.548 B de código |
 | 14/10 | **Grupo 5, segunda leva.** Os drivers antigos de SpO2 e EtCO2, inertes mas presos à UART4 do MAG, saíram do build e do repositório (P-21); e a tela de Licenças passou a citar as três bibliotecas que faltavam, duas delas LGPL | SW06 | bateria 1103/0 com os anteriores conferidos pelo nome; cinco sabotagens; nenhum símbolo dos drivers no ELF; firmware 505.428 B de código |
 | 14/10 | **Grupo 5, terceira leva.** Sem RQ medido, os arcos de substrato e o RQ da monitoração mostram `--` em cor neutra, e não "GORD 100 %" nem "0,00" em âmbar (P-12); a guarda de `MemVertex` do rasterizador ganhou caso (R-9); a especificação do MAG4 foi atualizada, com quatro perguntas novas | FW03, SW01 | bateria 1111/0 com os anteriores conferidos pelo nome; sabotagens; firmware 505.668 B de código |
+| 14/10 | **Grupo 5, quinta leva.** Alvo de toque nas telas modais: cada tecla dos dois teclados, em todos os modos, e os controles do painel da nota (RS-IHM-06); auditoria de temas A-07, A-09, A-10, A-11 e A-13 | SW01 | bateria 1118/0 com os anteriores conferidos pelo nome; nove sabotagens; firmware 505.684 B de código |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -690,7 +691,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**1111 verificações** (1103 com a segunda leva do grupo 5, 1099 com a primeira, 1074 com o P-25, 1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**1118 verificações** (1111 com a terceira leva do grupo 5, 1103 com a segunda, 1099 com a primeira, 1074 com o P-25, 1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -978,7 +979,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 1111
+**6.0 A verificação automática não alcança a camada de firmware.** As 1118
 verificações e as 41 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
@@ -1521,7 +1522,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1111 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1118 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--usb]
 python tools/toque-real-windows.py QtLvgl.exe [--nota|--arrasto|--abortar]   # binário de 08/10 em diante; num pacote mais antigo saem inválidos
@@ -1619,7 +1620,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência da calibração e desenho das telas — **1111
+de calendário, persistência da calibração e desenho das telas — **1118
 verificações automáticas e 41 capturas**, todas passando. Eram 286 e 23 na 1ª
 emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
 emissões, nas seções 3.3 a 3.5.
@@ -1652,7 +1653,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **1111 casos e 41 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **1118 casos e 41 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e

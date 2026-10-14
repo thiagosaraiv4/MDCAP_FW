@@ -262,8 +262,12 @@ lv_color_t themeCol(themeColorId_t id)
      * preto some, e um papel novo esquecido viraria widget invisivel — o
      * defeito mais caro de achar. Em cor legivel ele aparece errado, que e o
      * que se quer. Comparacao sem sinal, entao id negativo tambem cai aqui. */
-    if((unsigned)id >= (unsigned)T_COUNT) return s_temas[s_ativo][T_TEXT];
-    return s_temas[s_ativo][id];
+    /* E o tema ativo tambem e conferido (A-10, 14/10/2026). themeSet() ja so
+     * aceita tema valido, mas com o _sbrk sem limite (REV-34) um .bss
+     * corrompido leria fora de s_temas: em flash, cor lixo e sem falha. */
+    const themeId_t t = ((unsigned)s_ativo < (unsigned)THEME_COUNT) ? s_ativo : THEME_ARDOSIA;
+    if((unsigned)id >= (unsigned)T_COUNT) return s_temas[t][T_TEXT];
+    return s_temas[t][id];
 }
 
 themeId_t themeActive(void)
@@ -320,16 +324,30 @@ void themeInstallLvgl(lv_display_t * disp)
 
     /* O modo escuro passa a vir do TEMA ATIVO, e nao mais do lv_conf.h. As
      * cores primaria e secundaria saem dos tokens, no lugar do azul e do
-     * vermelho de fabrica da LVGL. */
+     * vermelho de fabrica da LVGL.
+     *
+     * A SECUNDARIA NAO E O VERMELHO DE ALARME (A-07, 14/10/2026). A LVGL a usa
+     * no contorno de foco de widget em edicao por teclado ou encoder; com
+     * T_ALARM, editar um campo o cercava do vermelho que no aparelho so
+     * significa alarme. Era assim desde o padrao da LVGL. */
     lv_theme_t * base = lv_theme_default_init(disp,
                                               themeCol(T_ACCENT),
-                                              themeCol(T_ALARM),
+                                              themeCol(T_ACCENT_2),
                                               themeActive() != THEME_CLARO,
                                               LV_FONT_DEFAULT);
     if(base == NULL) return;
 
-    lv_style_init(&s_estiloBotao);
+    /* Iniciado UMA vez (A-09, 14/10/2026). lv_style_init() zera a estrutura:
+     * numa segunda chamada desta funcao ele vazaria as propriedades e deixaria
+     * os botoes ja criados com cache velho. Hoje ha uma chamada so, no
+     * main_app(); a guarda e para a troca de tema em tempo de execucao. */
+    static bool s_estiloPronto = false;
+    if(!s_estiloPronto) {
+        lv_style_init(&s_estiloBotao);
+        s_estiloPronto = true;
+    }
     lv_style_set_text_color(&s_estiloBotao, themeCol(T_TEXT));
+    lv_obj_report_style_change(&s_estiloBotao);
 
     /* Criado UMA vez. Chamar de novo (troca de tema em tempo de execucao, que
      * hoje nao existe) reaproveita o mesmo objeto em vez de vazar um por

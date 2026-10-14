@@ -673,9 +673,15 @@
 
     /*0: Light mode; 1: Dark mode*/
     /* O projeto sempre usou modo escuro (era 1 na v8.4.1) e voltou para 0 na
-     * migracao. Todas as telas usam mainPageStyle com fundo transparente e texto
-     * branco, entao no modo claro a interface fica branco sobre branco: e
-     * desenhada, mas invisivel. */
+     * migracao. ESTE VALOR SO VALE ATE O themeInstallLvgl() (mdiTheme.c), que
+     * reinicia o tema da LVGL com o modo do tema ativo: escuro no ardosia e no
+     * contraste, claro no claro.
+     *
+     * Ate 14/10/2026 este comentario dizia que todas as telas usam
+     * mainPageStyle com fundo transparente e texto branco, e que no modo claro
+     * a interface ficaria branco sobre branco. Com os tres temas isso deixou de
+     * ser verdade, e era a justificativa do defeito A-01 (AUDITORIA_TEMAS.md,
+     * A-13). */
     #define LV_THEME_DEFAULT_DARK 1
 
     /*1: Enable grow on press*/

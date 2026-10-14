@@ -86,7 +86,7 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |
 | revisão de 23/09 | Compila só com `-Wall` | **fechado em 14/10, no Makefile**: `-Wall -Wextra -Wno-unused-parameter`, sem aviso novo. Uma passada com `-Wshadow`, `-Wformat=2`, `-Wduplicated-cond`/`-branches`, `-Wlogical-op`, `-Wnull-dereference` e `-Wdouble-promotion` não achou defeito no código próprio. O build do CubeIDE segue só com `-Wall` |
-| `AUDITORIA_TEMAS.md` | A-02 (tema se perde no reinício no MCU), A-05 a A-13 | aberto |
+| `AUDITORIA_TEMAS.md` | A-02 (tema se perde no reinício no MCU), A-05 a A-13 | **A-07, A-09, A-10, A-11 e A-13 feitos em 14/10.** Abertos: A-02 (mexe em `demo_backends.*`, protegido), A-05 (mensagem de alarme em 3,74 no ardósia) e A-08 (curvas só por matiz), que são decisões de desenho; A-06 (pacote B, fora do repositório) e A-12 (duas ST-LINK, só na bancada) |
 | auditoria externa de 22/09 | Duas cópias do simulador no quiosque; texto de alarme por baixo do "i" e do sino; curva de EE perto do vermelho de alarme em daltonismo; teclas do tour no quiosque (corrigido em 24/09); o app não reabre se cair | aberto, exceto o indicado |
 | interface | Faixa âmbar escura perto do vermelho de "Apagar" em deuteranopia (ΔE 2,3) | aberto; decisão de manter na 1.0.13 |
 | `scripts` | `check-arm*.sh` apontam para caminhos antigos | **fechado em 14/10**: os scripts não existem mais no repositório (saíram com o `MDCAP_FW`); o build pelo Makefile, que liga, e o `tools/verifica-nul.sh` os substituem |

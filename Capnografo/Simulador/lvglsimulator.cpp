@@ -60,6 +60,9 @@
 #undef _COMPARE
 #include <gl_true_type.h>
 #pragma pop_macro("_COMPARE")
+/* A matriz de botoes guarda a area calculada de cada tecla. O caso do alvo das
+ * teclas (RS-IHM-06, 14/10/2026) le dali, em vez de refazer a conta do layout. */
+#include "widgets/buttonmatrix/lv_buttonmatrix_private.h"
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
@@ -4909,6 +4912,210 @@ static void runSubstratosTests()
     loadCalHomeScreen();
 }
 
+/* ---- RS-IHM-06 NAS TELAS MODAIS: TECLAS E PAINEL DA NOTA (14/10/2026) --------
+ *
+ * A varredura de toque pula as telas 27, 28 e 36 (ver s_tour), e um teclado e
+ * UM objeto para ela: as teclas ficam dentro da matriz, e nenhuma era medida.
+ * Na captura 36 elas tem uns 44 px de altura, no limite. Aqui cada tecla e
+ * medida pela AREA DE CLIQUE que o LVGL usa (a desenhada mais meio vao, ate
+ * LV_DPI_DEF/10: get_button_from_point, em lv_buttonmatrix.c), em todos os
+ * modos que cada teclado mostra.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/teclados.py).
+ * ------------------------------------------------------------------------ */
+static int teclasPequenas(lv_obj_t * kb, const char * onde, int * vistas)
+{
+    lv_obj_update_layout(kb);
+    const lv_buttonmatrix_t * m = (const lv_buttonmatrix_t *)kb;
+    const int32_t w = lv_obj_get_width(kb);
+    const int32_t h = lv_obj_get_height(kb);
+    const int32_t maxe = LV_DPI_DEF / 10;
+    const int32_t pl = lv_obj_get_style_pad_left(kb, LV_PART_MAIN);
+    const int32_t pr = LV_MIN(lv_obj_get_style_pad_right(kb, LV_PART_MAIN), maxe);
+    const int32_t pt = LV_MIN(lv_obj_get_style_pad_top(kb, LV_PART_MAIN), maxe);
+    const int32_t pb = LV_MIN(lv_obj_get_style_pad_bottom(kb, LV_PART_MAIN), maxe);
+    int32_t prow = lv_obj_get_style_pad_row(kb, LV_PART_MAIN);
+    int32_t pcol = lv_obj_get_style_pad_column(kb, LV_PART_MAIN);
+    prow = LV_MIN((prow / 2) + 1 + (prow & 1), maxe);
+    pcol = LV_MIN((pcol / 2) + 1 + (pcol & 1), maxe);
+
+    int bad = 0;
+    int32_t menorW = 9999, menorH = 9999;
+    *vistas = 0;
+    for(uint32_t i = 0; i < m->btn_cnt; i++) {
+        if(m->ctrl_bits[i] & LV_BUTTONMATRIX_CTRL_HIDDEN) continue;
+        const lv_area_t a = m->button_areas[i];
+        const int32_t x1 = (a.x1 <= pl) ? a.x1 - LV_MIN(pl, maxe) : a.x1 - pcol;
+        const int32_t y1 = (a.y1 <= pt) ? a.y1 - pt : a.y1 - prow;
+        const int32_t x2 = (a.x2 >= w - pr - 2) ? a.x2 + pr : a.x2 + pcol;
+        const int32_t y2 = (a.y2 >= h - pb - 2) ? a.y2 + pb : a.y2 + prow;
+        const int32_t cw = x2 - x1 + 1;
+        const int32_t ch = y2 - y1 + 1;
+        (*vistas)++;
+        menorW = LV_MIN(menorW, cw);
+        menorH = LV_MIN(menorH, ch);
+        if(cw < TOUCH_MIN || ch < TOUCH_MIN) {
+            if(bad++ < 4)
+                navLog << QString("      tecla pequena em %1: tecla %2, %3x%4 px de toque, minimo %5")
+                              .arg(onde).arg(i).arg(cw).arg(ch).arg(TOUCH_MIN);
+        }
+    }
+    navLog << QString("      %1: %2 teclas, a menor com %3x%4 px de toque")
+                  .arg(onde).arg(*vistas).arg(menorW).arg(menorH);
+    return bad;
+}
+
+/* O teclado esta inteiro na tela e sem animacao pela metade. */
+static bool tecladoNaTela(lv_obj_t * kb)
+{
+    if(!kb || lv_obj_has_flag(kb, LV_OBJ_FLAG_HIDDEN)) return false;
+    lv_area_t c;
+    lv_obj_get_coords(kb, &c);
+    return c.x1 >= 0 && c.y1 >= 0 && c.x2 <= 799 && c.y2 <= 479;
+}
+
+static void runTecladosTests()
+{
+    /* --- o teclado da nota, aberto como na captura 36 --- */
+    loadMarkerNoteKbDemo();
+    settleAnims();
+    lv_obj_t * kbNota = calorimeterNoteKeyboard();
+    const lv_keyboard_mode_t modoNota = lv_keyboard_get_mode(kbNota);
+    const bool notaNaTela = tecladoNaTela(kbNota);
+    const lv_keyboard_mode_t modosTexto[] = { LV_KEYBOARD_MODE_TEXT_LOWER,
+                                              LV_KEYBOARD_MODE_TEXT_UPPER,
+                                              LV_KEYBOARD_MODE_SPECIAL };
+    const char * const nomesTexto[] = { "nota, minusculas", "nota, maiusculas", "nota, simbolos" };
+    int ruinsNota = 0, teclasNota = 0;
+    for(int k = 0; k < 3; k++) {
+        lv_keyboard_set_mode(kbNota, modosTexto[k]);
+        int v = 0;
+        ruinsNota += teclasPequenas(kbNota, nomesTexto[k], &v);
+        teclasNota += v;
+    }
+    lv_keyboard_set_mode(kbNota, modoNota);
+    lv_obj_update_layout(lv_screen_active());
+
+    /* O painel da nota com o teclado aberto: cada controle pelo dedo e pelo
+     * tamanho, com as mesmas varreduras das outras telas. */
+    lv_obj_t * pn = calorimeterNotePanel();
+    const int painelInalc = sweepTouch(pn, pn, "36-nota-com-teclado (painel)");
+    const int painelPeq   = sweepTouchSize(pn, pn, "36-nota-com-teclado (painel)");
+
+    /* --- o teclado do cadastro, aberto como na captura 28 --- */
+    loadSetupKeyboardDemo();
+    settleAnims();
+    lv_obj_t * kbCad = patientKeyboard();
+    const lv_keyboard_mode_t modoCad = lv_keyboard_get_mode(kbCad);
+    const bool cadNaTela = tecladoNaTela(kbCad);
+    const lv_keyboard_mode_t modosCad[] = { LV_KEYBOARD_MODE_TEXT_LOWER,
+                                            LV_KEYBOARD_MODE_TEXT_UPPER,
+                                            LV_KEYBOARD_MODE_SPECIAL,
+                                            LV_KEYBOARD_MODE_NUMBER,
+                                            LV_KEYBOARD_MODE_USER_1 };
+    const char * const nomesCad[] = { "cadastro, minusculas", "cadastro, maiusculas",
+                                      "cadastro, simbolos", "cadastro, numeros",
+                                      "cadastro, data" };
+    int ruinsCad = 0, teclasCad = 0;
+    for(int k = 0; k < 5; k++) {
+        lv_keyboard_set_mode(kbCad, modosCad[k]);
+        int v = 0;
+        ruinsCad += teclasPequenas(kbCad, nomesCad[k], &v);
+        teclasCad += v;
+    }
+    lv_keyboard_set_mode(kbCad, modoCad);
+    lv_obj_update_layout(lv_screen_active());
+    const bool campoAlcancado = whoGetsTouchAt(patientWeightField()) == patientWeightField();
+
+    navCheck("RS-IHM-06: os dois teclados abrem inteiros dentro da tela",
+             notaNaTela && cadNaTela);
+    navCheck("RS-IHM-06: toda tecla do teclado da nota tem alvo de 44 px, nos tres modos de texto",
+             teclasNota > 0 && ruinsNota == 0);
+    navCheck("RS-IHM-06: toda tecla do teclado do cadastro tem alvo de 44 px, nos cinco modos",
+             teclasCad > 0 && ruinsCad == 0);
+    navCheck("RS-IHM-06: com o teclado aberto, os controles do painel da nota recebem o proprio toque e tem 44 px",
+             painelInalc == 0 && painelPeq == 0);
+    navCheck("RS-IHM-06: com o teclado do cadastro aberto, o campo em edicao recebe o proprio toque",
+             campoAlcancado);
+
+    examFlowAbort();
+    loadCalHomeScreen();
+}
+
+/* ---- AUDITORIA DE TEMAS, A-07 E A-11 (14/10/2026) ---------------------------
+ *
+ * A-07: a cor secundaria do tema da LVGL e a do contorno de foco de widget em
+ * edicao, e era o vermelho de alarme. A-11: o indice do seletor de tema vira
+ * themeId_t direto, e a ordem das opcoes traduzidas so era contrato por
+ * comentario: reordenar um lado fazia "Claro" aplicar outro tema, sem teste que
+ * pegasse. Aqui cada opcao e casada pelo NOME com o tema que deve escolher, nos
+ * tres idiomas, pelo evento real do seletor.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/temas.py).
+ * ------------------------------------------------------------------------ */
+static void runTemaAuditoriaTests()
+{
+    const themeId_t ativoAntes    = themeActive();
+    const themeId_t pendenteAntes = themePending();
+
+    /* --- A-07: nenhum tema tem o vermelho de alarme como secundaria --- */
+    {
+        const lv_color_t sec = lv_theme_get_color_secondary(lv_screen_active());
+        bool algumAlarme = false, algumAcento2 = false;
+        for(int t = 0; t < (int)THEME_COUNT; t++) {
+            themeSet((themeId_t)t);
+            if(lv_color_eq(sec, COL_ALARM))    algumAlarme  = true;
+            if(lv_color_eq(sec, COL_ACCENT_2)) algumAcento2 = true;
+        }
+        themeSet(ativoAntes);
+        themeSetPending(pendenteAntes);
+        navCheck("A-07: o contorno de foco em edicao nao e o vermelho de alarme, e sim o segundo acento",
+                 !algumAlarme && algumAcento2);
+    }
+
+    /* --- A-11: cada opcao do seletor escolhe o tema que o nome diz --- */
+    {
+        struct { systemLang_t lingua; const char * nome[THEME_COUNT]; } esperado[] = {
+            { PORTUGUESE, { "Ardosia", "Claro", "Alto contraste" } },
+            { ENGLISH,    { "Slate",   "Light", "High contrast" } },
+            { SPANISH,    { "Pizarra", "Claro", "Alto contraste" } },
+        };
+        /* O nome esperado de cada tema, pelo ID e nao pela posicao: e isso que
+         * faz o caso quebrar quando so um dos dois lados muda de ordem. */
+        const themeId_t ordem[THEME_COUNT] = { THEME_ARDOSIA, THEME_CLARO, THEME_CONTRASTE };
+        const auto linguaAntes = hmbl.settings.general.idiom;
+        loadGeneralScreen();
+        lv_obj_t * dd = generalThemeDropdown();
+        int erradas = 0, vistas = 0;
+        for(const auto & e : esperado) {
+            hmbl.settings.general.idiom = e.lingua;
+            generalTranslateWidgets();
+            if(lv_dropdown_get_option_count(dd) != (uint32_t)THEME_COUNT) { erradas++; continue; }
+            for(uint32_t i = 0; i < (uint32_t)THEME_COUNT; i++) {
+                lv_dropdown_set_selected(dd, i);
+                lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, NULL);
+                char txt[32] = {0};
+                lv_dropdown_get_selected_str(dd, txt, sizeof(txt));
+                int qual = -1;
+                for(int k = 0; k < (int)THEME_COUNT; k++)
+                    if(lv_streq(txt, e.nome[k])) qual = (int)ordem[k];
+                vistas++;
+                if(qual < 0 || themePending() != (themeId_t)qual) {
+                    erradas++;
+                    navLog << QString("      A-11: opcao %1 (\"%2\") deixou pendente o tema %3")
+                                  .arg(i).arg(txt).arg((int)themePending());
+                }
+            }
+        }
+        hmbl.settings.general.idiom = linguaAntes;
+        generalTranslateWidgets();
+        themeSet(ativoAntes);
+        themeSetPending(pendenteAntes);
+        lv_dropdown_set_selected(dd, (uint32_t)pendenteAntes);
+        navCheck("A-11: cada opcao do seletor de tema escolhe o tema do proprio nome, nos tres idiomas",
+                 vistas == 3 * (int)THEME_COUNT && erradas == 0);
+        loadCalHomeScreen();
+    }
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -9208,6 +9415,10 @@ static void runNavTest()
     runAlarmeVisivelTests();
 
     runSubstratosTests();
+
+    runTecladosTests();
+
+    runTemaAuditoriaTests();
 
     runRoteiroTests();
 

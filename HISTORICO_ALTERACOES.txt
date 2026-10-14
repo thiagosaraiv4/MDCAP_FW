@@ -261,3 +261,6 @@ Marcos, para orientar a busca:
          do MAG4 atualizada. Bateria 1111/0, firmware 505.668 B
 - 14/10  grupo 5, quarta leva: -Wextra no Makefile do firmware, sem aviso
          novo; os check-arm*.sh, que nao existem mais, sairam do backlog
+- 14/10  grupo 5, quinta leva: alvo de toque nas telas modais (teclas dos
+         dois teclados, painel da nota); auditoria de temas A-07, A-09, A-10,
+         A-11 e A-13. Bateria 1118/0, firmware 505.684 B

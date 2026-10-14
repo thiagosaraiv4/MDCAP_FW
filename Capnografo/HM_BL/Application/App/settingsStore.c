@@ -172,10 +172,16 @@ bool settingsStoreLoad(void)
     hmbl.settings.general.averageIntervalMin = r.averageIntervalMin;
 
     /* O tema NAO mora em hmbl.settings.general: a fonte da verdade e o proprio
-     * modulo de tema. Aplicar aqui e seguro e obrigatorio ser aqui -- este
-     * load roda em SplashInit(), ANTES de qualquer tela existir, e themeSet()
-     * so vale para telas construidas depois dele. Chamado mais tarde, deixaria
-     * a tela com dois temas ao mesmo tempo. */
+     * modulo de tema.
+     *
+     * QUEM APLICA O TEMA GRAVADO E O main_app(), e nao este load. Ele le o tema
+     * com settingsStorePeekTheme() antes do themeInstallLvgl() e do appInit(),
+     * quando nenhuma tela existe (correcao do A-01, 11/09/2026). Este load roda
+     * DEPOIS, no SplashInit(), com as telas ja montadas: o themeSet() daqui
+     * repete o mesmo valor, lido do mesmo bloco, e so mantem o ativo e o
+     * pendente coerentes. Ate 14/10/2026 este comentario dizia que aplicar
+     * aqui era "seguro e obrigatorio" porque rodaria antes de qualquer tela:
+     * era a justificativa escrita do defeito A-01 (AUDITORIA_TEMAS.md, A-13). */
     themeSet((themeId_t)r.themeId);
 
     lastSaved = r;

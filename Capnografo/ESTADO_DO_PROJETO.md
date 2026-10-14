@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, QUARTA LEVA: `-Wextra` NO MAKEFILE DO FIRMWARE, SEM AVISO NOVO E SEM DEFEITO ACHADO.** Antes de ligar, duas passadas numa cópia (`-Wextra`, e depois sombra, formato, condição duplicada, ponteiro nulo e promoção a `double`) não acharam defeito no código próprio; os detalhes estão na seção "grupo 5, quarta leva". Os `check-arm*.sh` não existem mais e o backlog dizia que estavam quebrados. **Do grupo 5 sobram o alvo de toque nas telas modais e a auditoria de temas A-05 a A-13.**
+> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, QUINTA LEVA: ALVO DE TOQUE NAS TELAS MODAIS E CINCO ITENS DA AUDITORIA DE TEMAS.** Cada tecla dos dois teclados, em todos os modos, passou a ser medida pela área de clique que o LVGL usa (a menor tem 64×58 px), e o painel da nota com o teclado aberto também; o contorno de edição deixou de ser o vermelho de alarme (A-07); o seletor de tema tem caso que casa cada opção pelo nome nos três idiomas (A-11); e A-09, A-10 e A-13 foram feitos sem caso (latentes ou comentário). Bateria **1118 ok / 0 falhas**; firmware 505.684 B. **Do grupo 5 sobram A-05 e A-08, que são decisões de desenho, e A-06 e A-12, de bancada.**
+>
+> Antes, na mesma madrugada, commit `91e7e38` — **GRUPO 5, QUARTA LEVA: `-Wextra` NO MAKEFILE DO FIRMWARE, SEM AVISO NOVO E SEM DEFEITO ACHADO.** Antes de ligar, duas passadas numa cópia (`-Wextra`, e depois sombra, formato, condição duplicada, ponteiro nulo e promoção a `double`) não acharam defeito no código próprio; os detalhes estão na seção "grupo 5, quarta leva". Os `check-arm*.sh` não existem mais e o backlog dizia que estavam quebrados. **Do grupo 5 sobram o alvo de toque nas telas modais e a auditoria de temas A-05 a A-13.**
 >
 > Antes, na mesma madrugada, commit `cb28e87` — **GRUPO 5, TERCEIRA LEVA: SEM RQ, OS ARCOS DE SUBSTRATO E O RQ MOSTRAM "--"; A GUARDA DE `MemVertex` GANHOU CASO; A ESPECIFICAÇÃO DO MAG4 FOI ATUALIZADA E HÁ UM RASCUNHO DE COBRANÇA.** Feito com o Thiago fora do PC, que delegou a tela, os commits e os pushes até o fim do uso da sessão. A monitoração mostrava "GORD 100 %", "CARB 0 %" e RQ "0,00" em âmbar quando não há VO2 (P-12); agora `--` em cor neutra, e RQ medido fora da faixa continua em âmbar. O `ESPEC_INTERFACE_MAG4.md` ganhou uma seção de 14/10 com quatro perguntas novas (condição do gás, validade da calibração, leitura de ar, recusa de comando) e perdeu duas afirmações envelhecidas; o `RASCUNHO-MENSAGEM-MAG4.md` é a mensagem curta para o Thiago revisar e enviar. Bateria **1111 ok / 0 falhas**; firmware 505.668 B.
 >
@@ -97,10 +99,10 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - ✅ aviso do encerramento pelo teto de 24 h;
 - ✅ casos de bateria para a persistência de ajustes e limites;
 - ✅ faixa de alarme conferida em todas as telas do roteiro;
-- ⬜ alvo de toque nas telas modais;
+- ✅ alvo de toque nas telas modais (14/10: cada tecla dos dois teclados, em todos os modos, e o painel da nota);
 - ✅ tirar do build os drivers antigos de SpO2 e EtCO2 (14/10: apagados; −1.872 B de código);
 - ✅ citar na tela de Licenças as três bibliotecas que faltavam (14/10; a da BQ27441 é MIT, lida no repositório de origem);
-- ⬜ itens A-05 a A-13 da auditoria de temas;
+- 🟡 itens A-05 a A-13 da auditoria de temas (14/10: A-07, A-09, A-10, A-11 e A-13 feitos; A-05 e A-08 são decisão de desenho do Thiago; A-06 e A-12, de bancada);
 - ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ).
@@ -109,8 +111,10 @@ Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
 incompleto e sem compilar, e o segundo o completa: ver a memória
 "git add que falha não para o commit"). Os arcos de substrato e o `MemVertex`, na
-terceira leva (`cb28e87`); os avisos de compilação, na quarta. Ficam o alvo de
-toque nas telas modais e a auditoria de temas.
+terceira leva (`cb28e87`); os avisos de compilação, na quarta (`91e7e38`); o alvo de toque nas telas
+modais e cinco itens da auditoria de temas, na quinta. Do grupo 5 sobram só
+decisões: A-05 (a mensagem de alarme em 3,74 no ardósia, que pede mudar o
+visual do alarme) e A-08 (tracejado na curva de VCO2).
 
 **6. Verificação que não foi refeita**
 - toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
@@ -590,18 +594,28 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
 
-**14/10: grupo 5, quarta leva.** `HM_BL/Makefile` com `WARN = -Wall -Wextra
--Wno-unused-parameter`. Medido numa cópia no D: antes de ligar: `-Wextra` deu 15
-avisos na árvore inteira, 8 de parâmetro sem uso (quase todos do LVGL e da HAL);
-uma segunda passada com `-Wshadow -Wformat=2 -Wformat-truncation=2
--Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wnull-dereference
--Wdouble-promotion` deu, no código próprio, 16 promoções a `double` (somas de
-propósito em `examResults.c` e `calCharts.c`), 4 truncamentos possíveis em
-`appFormatClock()` (`snprintf` limitado, o pior caso de quem chama), 2 formatos
-não literais (tabela de tradução e de formato de data) e um par de ramos iguais
-em `appDefaults.c` (duas macros que hoje valem o mesmo). Nenhum é defeito. O build
-real sai com os mesmos 7 avisos e 505.668 B. Os `check-arm*.sh` não existem desde
-o `MDCAP_FW`; backlog e relatório corrigidos.
+**14/10: grupo 5, quinta leva.**
+- **RS-IHM-06:** `runTecladosTests()` lê `button_areas` da matriz de botões
+  (`lv_buttonmatrix_private.h`) e aplica a folga de `get_button_from_point()`;
+  modos medidos: minúsculas, maiúsculas e símbolos nos dois teclados, e mais
+  números e data no do cadastro. Sabotagens em `tools/controles/teclados.py`.
+- **Auditoria de temas:** A-07 (`themeInstallLvgl()` com `T_ACCENT_2` de
+  secundária), A-09 (estilo iniciado uma vez), A-10 (`themeCol()` confere o
+  tema ativo), A-11 (caso pelo seletor, nos três idiomas) e A-13 (comentários
+  do `settingsStore.c` e do `lv_conf.h`). Sabotagens em `tools/controles/temas.py`.
+  Antes de fechar o A-07 vi que o tema padrão da LVGL também pinta de
+  secundária o fundo de botão CHECKED; nenhum botão do aparelho é marcável, e
+  as 41 capturas comparadas pixel a pixel (`D:/arquivo-capnografo/trabalho/
+  compara_capturas.py`) só mudaram no que depende da hora.
+- **Observação, sem mexer:** três capturas mudam de uma rodada para outra sem
+  mudança de código: a 29 dá 19 ou 21 kcal, a 09 muda o último ponto da curva e
+  a 40 dá CV de 10 ou 11 %, o que troca o arco de verde para âmbar. As
+  demonstrações partem de leituras do laço de sensores simulado, que anda pelo
+  relógio real. Para comparar capturas entre rodadas, essas três ficam de fora
+  até as demonstrações usarem leitura fixa.
+- **Números:** bateria **1118 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1118-grupo5e.log`; firmware
+  505.684 B, `.bss` 2.474.640 B. Sabotagens rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
 
 **14/10: grupo 5, quarta leva.** `HM_BL/Makefile` com `WARN = -Wall -Wextra
 -Wno-unused-parameter`. Medido numa cópia no D: antes de ligar: `-Wextra` deu 15

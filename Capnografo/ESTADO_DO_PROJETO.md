@@ -44,7 +44,7 @@
 
 ---
 
-## 📋 O QUE FALTA, LISTA COMPLETA (13/10/2026)
+## 📋 O QUE FALTA, LISTA COMPLETA (13/10/2026, posta em dia em 14/10)
 
 Pedida pelo Thiago em 13/10 ("o que ainda falta, lista completa de tudo que
 precisa"). Montada dos requisitos (DOC-SW-03), da análise de risco (DOC-SW-07),
@@ -65,6 +65,9 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - taxa de publicação e integridade do quadro (CRC ou soma);
 - recusas do MAG a comandos, hoje descartadas; a calibração da tela sempre aprova;
 - o que o MAG entrega no cadastro e na calibração, e se entrega negativo ao ler ar.
+
+**Pronto para o Thiago enviar (14/10):** `RASCUNHO-MENSAGEM-MAG4.md`, a cobrança
+curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 
 **2. Depende da placa na bancada** (em 12/10 não havia ST-LINK ligado)
 - gravar o firmware atual: nada foi gravado desde o pacote de 10/09, então
@@ -128,12 +131,12 @@ Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro sub
 incompleto e sem compilar, e o segundo o completa: ver a memória
 "git add que falha não para o commit"). Os arcos de substrato e o `MemVertex`, na
 terceira leva (`cb28e87`); os avisos de compilação, na quarta (`91e7e38`); o alvo de toque nas telas
-modais e cinco itens da auditoria de temas, na quinta. Do grupo 5 sobram só
+modais e cinco itens da auditoria de temas, na quinta (`8cec9c6`). Do grupo 5 sobram só
 decisões: A-05 (a mensagem de alarme em 3,74 no ardósia, que pede mudar o
 visual do alarme) e A-08 (tracejado na curva de VCO2).
 
-**6. Verificação que não foi refeita**
-- toque real do Windows, refeito em 14/10: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado;
+**6. Verificação que não era refeita desde 22/09** (refeita em 14/10)
+- 🟡 toque real do Windows, refeito em 14/10: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado;
 - ✅ capturas em inglês e espanhol e nos três temas (14/10: 164 olhadas; achado e corrigido o "1 exames");
 - ✅ fidelidade ao desenho e cor, refeitas em 14/10: os mesmos números de
   21-22/09 (a pílula da vista larga 17 px acima é da linha do paciente
@@ -146,7 +149,10 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
   HAL/CMSIS/BSP, USB e newlib levantados, DOC-SW-06 §1.3; faltam NemaGFX e
   Arduino);
   avaliação do software legado;
-- DT-3: LGPL ligada estaticamente; licença de uma terceira biblioteca;
+- DT-3: LGPL ligada estaticamente (a tela de Licenças cita as duas desde 14/10,
+  sem o texto completo da LGPL: análise jurídica da empresa); a licença da
+  terceira biblioteca, a BQ27441, foi achada em 14/10: MIT, no repositório de
+  origem;
 - DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,
   plano de integração, unidades de software;
 - avaliação formal das mudanças de 06/10 a 14/10 (as de 14/10 já registradas no

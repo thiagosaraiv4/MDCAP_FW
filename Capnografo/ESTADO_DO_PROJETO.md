@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, noite** — **ANOMALIAS CONHECIDAS DOS SOUP: UMA AFETA O FIRMWARE.** Levantadas na web para LVGL, stb_truetype, USB da ST e newlib (DOC-SW-06 §1.3). A que afeta: no LVGL 9.5.0 sem sistema operacional, a NemaGFX dá a tarefa por pronta antes de a GPU terminar; a 9.6.0 corrigiu (commit `40a64b3`). Latente e nunca visto; **não foi aplicada**, porque mexe na sincronia da GPU e só se mede no alvo: está na lista da bancada. A 9.6.0 também corrige dois laços infinitos em funções que usamos, candidatos ao travamento P-02: subir de versão ou aplicar uma a uma é decisão do projeto. stb_truetype, USB e newlib: os CVEs publicados não se aplicam, e o porquê está conferido no binário.
+> Última atualização: **14/10/2026, noite** — **ANOMALIAS CONHECIDAS DOS SOUP: UMA AFETA O FIRMWARE.** Levantadas na web para LVGL, stb_truetype, USB da ST e newlib (DOC-SW-06 §1.3). A que afeta: no LVGL 9.5.0 sem sistema operacional, a NemaGFX dá a tarefa por pronta antes de a GPU terminar; a 9.6.0 corrigiu (commit `40a64b3`). Latente e nunca visto; **não foi aplicada**, porque mexe na sincronia da GPU e só se mede no alvo: está na lista da bancada. A 9.6.0 também corrige dois laços infinitos, que, lidos pelos diffs, pedem condições que o aparelho não monta (raio enorme; mínimo e máximo de tamanho): pouco prováveis como causa do P-02. Subir de versão ou aplicar uma a uma é decisão do projeto. stb_truetype, USB e newlib: os CVEs publicados não se aplicam, e o porquê está conferido no binário.
 >
 > Antes, na mesma noite, commit `034b639` — **A CAPTURA DO ROTEIRO É REPRODUZÍVEL, E HÁ UMA FERRAMENTA QUE ACUSA A TELA QUE MUDOU.** Na captura o relógio do LVGL anda em tiques fixos, e três rodadas da mesma árvore deram as mesmas 41 fotos. Com `tools/compara-capturas.py`, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas. Referência: `D:/arquivo-capnografo/referencias/tiros-20261014-relogio-virtual`. Bateria **1121 ok / 0 falhas**.
 >
@@ -104,8 +104,9 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - daltonismo: âmbar perto do vermelho de "Apagar", curva de EE perto do vermelho
   de alarme;
 - LVGL: subir para a 9.6.x ou aplicar uma a uma as correções da 9.6.0 que tocam
-  o que o aparelho usa (DOC-SW-06 §1.3; duas são laço infinito, candidatas ao
-  travamento P-02).
+  o que o aparelho usa (DOC-SW-06 §1.3). Os dois laços infinitos corrigidos
+  nela foram lidos em 14/10 e são pouco prováveis como causa do travamento P-02:
+  pedem raio enorme ou mínimo/máximo de tamanho, que o aparelho não usa.
 
 **5. Software que dá para fazer sem bancada** (o Thiago pediu este grupo em 13/10)
 - ✅ aviso do encerramento pelo teto de 24 h;

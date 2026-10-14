@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, TERCEIRA LEVA: SEM RQ, OS ARCOS DE SUBSTRATO E O RQ MOSTRAM "--"; A GUARDA DE `MemVertex` GANHOU CASO; A ESPECIFICAÇÃO DO MAG4 FOI ATUALIZADA E HÁ UM RASCUNHO DE COBRANÇA.** Feito com o Thiago fora do PC, que delegou a tela, os commits e os pushes até o fim do uso da sessão. A monitoração mostrava "GORD 100 %", "CARB 0 %" e RQ "0,00" em âmbar quando não há VO2 (P-12); agora `--` em cor neutra, e RQ medido fora da faixa continua em âmbar. O `ESPEC_INTERFACE_MAG4.md` ganhou uma seção de 14/10 com quatro perguntas novas (condição do gás, validade da calibração, leitura de ar, recusa de comando) e perdeu duas afirmações envelhecidas; o `RASCUNHO-MENSAGEM-MAG4.md` é a mensagem curta para o Thiago revisar e enviar. Bateria **1111 ok / 0 falhas**; firmware 505.668 B.
+> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, QUARTA LEVA: `-Wextra` NO MAKEFILE DO FIRMWARE, SEM AVISO NOVO E SEM DEFEITO ACHADO.** Antes de ligar, duas passadas numa cópia (`-Wextra`, e depois sombra, formato, condição duplicada, ponteiro nulo e promoção a `double`) não acharam defeito no código próprio; os detalhes estão na seção "grupo 5, quarta leva". Os `check-arm*.sh` não existem mais e o backlog dizia que estavam quebrados. **Do grupo 5 sobram o alvo de toque nas telas modais e a auditoria de temas A-05 a A-13.**
+>
+> Antes, na mesma madrugada, commit `cb28e87` — **GRUPO 5, TERCEIRA LEVA: SEM RQ, OS ARCOS DE SUBSTRATO E O RQ MOSTRAM "--"; A GUARDA DE `MemVertex` GANHOU CASO; A ESPECIFICAÇÃO DO MAG4 FOI ATUALIZADA E HÁ UM RASCUNHO DE COBRANÇA.** Feito com o Thiago fora do PC, que delegou a tela, os commits e os pushes até o fim do uso da sessão. A monitoração mostrava "GORD 100 %", "CARB 0 %" e RQ "0,00" em âmbar quando não há VO2 (P-12); agora `--` em cor neutra, e RQ medido fora da faixa continua em âmbar. O `ESPEC_INTERFACE_MAG4.md` ganhou uma seção de 14/10 com quatro perguntas novas (condição do gás, validade da calibração, leitura de ar, recusa de comando) e perdeu duas afirmações envelhecidas; o `RASCUNHO-MENSAGEM-MAG4.md` é a mensagem curta para o Thiago revisar e enviar. Bateria **1111 ok / 0 falhas**; firmware 505.668 B.
 >
 > Antes, na mesma data, commits `bc53901` e `63905db` — **GRUPO 5, SEGUNDA LEVA: OS DRIVERS ANTIGOS DE SpO2 E EtCO2 SAÍRAM, E A TELA DE LICENÇAS CITA AS TRÊS BIBLIOTECAS QUE FALTAVAM.** Os drivers eram inertes (nenhuma das duas UARTs é inicializada e a HAL recusava o `start()`), mas o de SpO2 estava preso à UART4 do MAG; foram apagados do repositório com o OK do Thiago, e nenhum símbolo deles sobra no ELF (P-21 controlado). A tela de Licenças passou a citar `String` e `BQ24295` (LGPL) e `BQ27441` (MIT, pelo repositório de origem); o texto completo da LGPL não está na tela, e se isso basta é da análise jurídica. Bateria **1103 ok / 0 falhas**; cinco sabotagens, todas pegas; firmware 505.428 B. **O resto do grupo 5** (alvo de toque nas telas modais, auditoria de temas A-05 a A-13, mais avisos de compilação e os `check-arm*.sh`, o caso do `MemVertex`, os arcos com "GORD 100 %") **fica para depois da bancada.**
 >
@@ -99,7 +101,7 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - ✅ tirar do build os drivers antigos de SpO2 e EtCO2 (14/10: apagados; −1.872 B de código);
 - ✅ citar na tela de Licenças as três bibliotecas que faltavam (14/10; a da BQ27441 é MIT, lida no repositório de origem);
 - ⬜ itens A-05 a A-13 da auditoria de temas;
-- ⬜ compilar com mais avisos além de `-Wall`; consertar `check-arm*.sh`;
+- ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ).
 
@@ -107,8 +109,8 @@ Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
 incompleto e sem compilar, e o segundo o completa: ver a memória
 "git add que falha não para o commit"). Os arcos de substrato e o `MemVertex`, na
-terceira leva. Ficam o alvo de toque nas telas modais, a auditoria de temas e os
-avisos de compilação.
+terceira leva (`cb28e87`); os avisos de compilação, na quarta. Ficam o alvo de
+toque nas telas modais e a auditoria de temas.
 
 **6. Verificação que não foi refeita**
 - toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
@@ -587,6 +589,32 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**14/10: grupo 5, quarta leva.** `HM_BL/Makefile` com `WARN = -Wall -Wextra
+-Wno-unused-parameter`. Medido numa cópia no D: antes de ligar: `-Wextra` deu 15
+avisos na árvore inteira, 8 de parâmetro sem uso (quase todos do LVGL e da HAL);
+uma segunda passada com `-Wshadow -Wformat=2 -Wformat-truncation=2
+-Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wnull-dereference
+-Wdouble-promotion` deu, no código próprio, 16 promoções a `double` (somas de
+propósito em `examResults.c` e `calCharts.c`), 4 truncamentos possíveis em
+`appFormatClock()` (`snprintf` limitado, o pior caso de quem chama), 2 formatos
+não literais (tabela de tradução e de formato de data) e um par de ramos iguais
+em `appDefaults.c` (duas macros que hoje valem o mesmo). Nenhum é defeito. O build
+real sai com os mesmos 7 avisos e 505.668 B. Os `check-arm*.sh` não existem desde
+o `MDCAP_FW`; backlog e relatório corrigidos.
+
+**14/10: grupo 5, quarta leva.** `HM_BL/Makefile` com `WARN = -Wall -Wextra
+-Wno-unused-parameter`. Medido numa cópia no D: antes de ligar: `-Wextra` deu 15
+avisos na árvore inteira, 8 de parâmetro sem uso (quase todos do LVGL e da HAL);
+uma segunda passada com `-Wshadow -Wformat=2 -Wformat-truncation=2
+-Wduplicated-cond -Wduplicated-branches -Wlogical-op -Wnull-dereference
+-Wdouble-promotion` deu, no código próprio, 16 promoções a `double` (somas de
+propósito em `examResults.c` e `calCharts.c`), 4 truncamentos possíveis em
+`appFormatClock()` (`snprintf` limitado, o pior caso de quem chama), 2 formatos
+não literais (tabela de tradução e de formato de data) e um par de ramos iguais
+em `appDefaults.c` (duas macros que hoje valem o mesmo). Nenhum é defeito. O build
+real sai com os mesmos 7 avisos e 505.668 B. Os `check-arm*.sh` não existem desde
+o `MDCAP_FW`; backlog e relatório corrigidos.
 
 **14/10: grupo 5, terceira leva.**
 - **P-12, sem RQ:** `updateSubstrates()` e a célula do RQ em `gui/calorimeter.c`;

@@ -710,14 +710,18 @@ de dedo com luva que o projeto adotou. Existe porque disparar o evento no widget
 não prova que ele é alcançável — um botão coberto por outro continua respondendo
 ao evento enquanto o dedo nunca o atinge, e isso ocorreu.
 
-**Checagem de compilação ARM** — `./check-arm.sh`
-Compila `HM_BL/Application/` e `HM_BL/Core/Src` com o `arm-none-eabi` do STM32CubeIDE.
+**Compilação para o alvo** — `make -j8` em `HM_BL/`
+Compila e liga o firmware inteiro com o `arm-none-eabi` do STM32CubeIDE, com
+`-Wall -Wextra -Wno-unused-parameter` desde 14/10/2026, e o `arm-none-eabi-size`
+dá código, dados e `.bss`. Existe porque o simulador usa MinGW, não vê os
+cabeçalhos da HAL e já aceitou como aviso o que o compilador ARM trata como erro.
+O Makefile põe cada objeto no caminho do seu fonte, então nomes de arquivo
+repetidos não colidem.
 
-> ⚠️ **Os dois `check-arm*.sh` apontam para os caminhos ANTIGOS** (`Core/Application`, `../MDCAP_U5`) e por isso não rodam desde a migração de 01/09/2026. A linha "Checagem ARM: sem erros" da tabela de resultados é do último uso válido, e não é reproduzível hoje. Achado na revisão de 02/09; atualizar os scripts é item do passo 4.
-Existe porque o simulador usa MinGW, não vê os cabeçalhos da HAL e já aceitou
-como aviso o que o compilador ARM trata como erro. Também barra nomes de
-arquivo duplicados, que colidiriam num mesmo objeto e removeriam um fonte do
-binário em silêncio.
+> Até 01/09/2026 este papel era dos `check-arm*.sh`, que eram `-fsyntax-only`
+> por arquivo e não ligavam. Saíram do repositório com o `MDCAP_FW`; a guarda de
+> byte NUL deles virou o `tools/verifica-nul.sh`. A linha "Checagem ARM" da tabela
+> de resultados é histórica.
 
 **Toque real do Windows** — `tools/toque-real-windows.py <exe> [modo]`
 Injeta toque pela pilha do Windows (`InjectTouchInput`), com o mouse como
@@ -1089,7 +1093,8 @@ array estático em `.bss`, e no H743 o `.bss` cai numa região de 512 KB. Em
 medida do pico real de uso; **se o
 H7 volta a ligar com esse tamanho não foi verificado**, e não será, porque o H7
 deixou de ser alvo de gravação. A verificação de compilação para ARM
-(`check-arm.sh`) é por arquivo e não passa pela ligação.
+da época (`check-arm.sh`, que não existe mais) era por arquivo e não passava
+pela ligação.
 
 **6.5 Orçamento de memória do U5G9.** Com 3.008 KB de SRAM contígua, 512 KB de
 *heap* do LVGL e 1.500 KB de dois *framebuffers* RGB565 deixam cerca de 996 KB

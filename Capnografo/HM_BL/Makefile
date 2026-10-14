@@ -342,9 +342,19 @@ OPT = -Os -g3
 # de 02/09/2026.
 NANO     = -specs=nano.specs
 
-CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) -Wall -fdata-sections -ffunction-sections
+# -Wextra desde 14/10/2026. Medido numa copia antes de ligar: com -Wextra a
+# arvore inteira deu 15 avisos, 8 deles de parametro sem uso (quase todos no
+# LVGL e na HAL, que nao sao nossos) e os outros os mesmos de sempre; uma
+# segunda passada com -Wshadow, -Wformat=2, -Wduplicated-cond/-branches,
+# -Wlogical-op, -Wnull-dereference e -Wdouble-promotion nao achou defeito no
+# codigo proprio. Com -Wno-unused-parameter, o build sai com os mesmos avisos
+# de antes, e daqui para a frente pega comparacao com e sem sinal, case que
+# cai no seguinte e afins em codigo novo. O build do CubeIDE segue so com -Wall.
+WARN     = -Wall -Wextra -Wno-unused-parameter
+
+CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) $(WARN) -fdata-sections -ffunction-sections
 CFLAGS  += -std=gnu11
-CXXFLAGS = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) -Wall -fdata-sections -ffunction-sections
+CXXFLAGS = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) $(WARN) -fdata-sections -ffunction-sections
 CXXFLAGS += -std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics
 ASFLAGS  = $(MCUOPTS) $(OPT) -Wall -fdata-sections -ffunction-sections
 

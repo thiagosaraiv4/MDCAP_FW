@@ -85,11 +85,11 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | aberto |
 | revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |
-| revisão de 23/09 | Compila só com `-Wall` | aberto |
+| revisão de 23/09 | Compila só com `-Wall` | **fechado em 14/10, no Makefile**: `-Wall -Wextra -Wno-unused-parameter`, sem aviso novo. Uma passada com `-Wshadow`, `-Wformat=2`, `-Wduplicated-cond`/`-branches`, `-Wlogical-op`, `-Wnull-dereference` e `-Wdouble-promotion` não achou defeito no código próprio. O build do CubeIDE segue só com `-Wall` |
 | `AUDITORIA_TEMAS.md` | A-02 (tema se perde no reinício no MCU), A-05 a A-13 | aberto |
 | auditoria externa de 22/09 | Duas cópias do simulador no quiosque; texto de alarme por baixo do "i" e do sino; curva de EE perto do vermelho de alarme em daltonismo; teclas do tour no quiosque (corrigido em 24/09); o app não reabre se cair | aberto, exceto o indicado |
 | interface | Faixa âmbar escura perto do vermelho de "Apagar" em deuteranopia (ΔE 2,3) | aberto; decisão de manter na 1.0.13 |
-| `scripts` | `check-arm*.sh` apontam para caminhos antigos | aberto |
+| `scripts` | `check-arm*.sh` apontam para caminhos antigos | **fechado em 14/10**: os scripts não existem mais no repositório (saíram com o `MDCAP_FW`); o build pelo Makefile, que liga, e o `tools/verifica-nul.sh` os substituem |
 | capturas de 06/10 | O roteiro de captura gravava o **ar** no lugar do paciente desde o R-2 (25/09): curvas no piso do eixo nas telas com exame, e a tela 34 com os gráficos vazios. Defeito do instrumento, e não do produto | **corrigido em 06/10**, com as telas 09, 10, 19 e 22, que saíam vazias ou com "Falha ao gravar"; a bateria passou a percorrer o roteiro (`runRoteiroTests`) |
 | R-4, 06/10 | O teto de 24 h encerra o exame sem aviso próprio, e convive mal com o exame contínuo de vários dias (P-23) | aviso feito em 13/10 (texto e cor próprios, na monitoração e na tela inicial); **aberto** o recomeço do exame contínuo, decisão clínica |
 | capturas de 13/10 | Com RQ zero (sem medida, exame encerrado e máscara fora) os arcos de substrato mostram "GORD 100 %" e "CARB 0 %": é o mesmo "sem dado mostrado como valor" que o R-5 tirou do CV | **fechado em 14/10**: `--` em cor neutra nos dois arcos e no RQ (cartão e pílula); RQ medido fora de 0,70-1,00 segue em âmbar (P-12) |

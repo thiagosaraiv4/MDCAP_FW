@@ -259,3 +259,5 @@ Marcos, para orientar a busca:
 - 14/10  grupo 5, terceira leva: sem RQ, arcos de substrato e RQ mostram
          "--" (P-12); caso para a guarda de MemVertex (R-9); especificacao
          do MAG4 atualizada. Bateria 1111/0, firmware 505.668 B
+- 14/10  grupo 5, quarta leva: -Wextra no Makefile do firmware, sem aviso
+         novo; os check-arm*.sh, que nao existem mais, sairam do backlog

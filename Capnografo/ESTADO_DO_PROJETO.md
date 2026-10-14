@@ -121,7 +121,11 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
 **6. Verificação que não foi refeita**
 - toque real do Windows, refeito em 14/10: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado;
 - ✅ capturas em inglês e espanhol e nos três temas (14/10: 164 olhadas; achado e corrigido o "1 exames");
-- fidelidade ao desenho, cor e quiosque, desde 22/09.
+- ✅ fidelidade ao desenho e cor, refeitas em 14/10: os mesmos números de
+  21-22/09 (a pílula da vista larga 17 px acima é da linha do paciente
+  encolhida em 22/09, e o LEIA-ME dos desenhos foi corrigido); quiosque não
+  refeito, porque o pacote ainda é o 1.0.13 e a auditoria de 22/09 vale para
+  ele até sair pacote novo.
 
 **7. Documentação, processo e legal**
 - DT-2: anomalias conhecidas e CVEs dos SOUP; avaliação do software legado;

@@ -78,6 +78,16 @@ sem janela.
 - *Toque real do Windows:* sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado
 - *Conferências estáticas:* `tinta-sobre-preenchimento.py` limpo, com o
   controle da ferramenta; `cor-de-curva.py --confere`, todas as regras.
+- *Fidelidade ao desenho do William* (`fidelidade-desenho.py`, com o
+  `--prova` acusando os 20 px plantados): tela 02 com a coluna da direita a
+  4 px e o primeiro cartão 15 px abaixo; apagar exame a 1, 2 e 3 px; resumo
+  diário a até 2 px nas laterais e na base; nota do evento exata, botão a
+  1 px. Os mesmos números de 21-22/09. A pílula da vista larga está exata na
+  horizontal e 17 px acima: a linha do paciente encolheu 20 px em 22/09, a
+  pedido da revisão, e o LEIA-ME dos desenhos ainda dizia "1 px".
+- *Quiosque:* não refeito. A auditoria roda sobre o pacote extraído, e o
+  pacote é o 1.0.13, sem mudança desde 22/09; vale a de lá até sair pacote
+  novo.
 
 **14/10, grupo 5, quinta leva:** bateria **1118 ok / 0 falhas**: os 1111 da terceira
 leva conferidos pelo nome, 5 novos "RS-IHM-06: …" e 2 da auditoria de temas

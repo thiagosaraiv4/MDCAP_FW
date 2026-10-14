@@ -11,7 +11,7 @@ como anexo de conversa, e anexo de conversa se perde.
 
 | arquivo | tela | captura do tour | medida contra o desenho |
 |---|---|---|---|
-| `01-monitoracao-larga.jpg` | monitoração com os gráficos na largura toda | 37 | pílula de REE a **1 px** |
+| `01-monitoracao-larga.jpg` | monitoração com os gráficos na largura toda | 37 | pílula de REE **exata na horizontal**; **17 px acima** do desenho desde 22/09, quando a linha do paciente encolheu de 58 para 38 px a pedido da revisão (ver `PAT_H` em `calorimeter.c`). Era 1 px em 21/09 |
 | `02-monitoracao-painel.jpg` | monitoração com gráficos à esquerda e números à direita | 02 | coluna da direita a **4 px**; 1º cartão 15 px abaixo (faixa de estado) |
 | `03-apagar-exame.jpg` | diálogo de apagar exame | 17 | caixa a **1 px**, botão vermelho a **2 px**, faixa âmbar a **3 px** |
 | `04-resumo-diario.jpg` | o painel do botão Info, agora "Resumo diário" | 14 | laterais e base a **até 2 px**; topo 19 px abaixo (barra de status acesa) |

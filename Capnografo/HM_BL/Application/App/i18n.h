@@ -161,7 +161,7 @@ typedef enum {
     STR_SAMPLES, STR_SUSPECT_SAMPLES, STR_STEADY_YES, STR_STEADY_NO,
     STR_EXAM_TOO_SHORT, STR_GO_TO_EXAMS, STR_OPEN,
     STR_SEARCH_PATIENT, STR_FILTER_BY_NAME, STR_NO_PATIENTS,
-    STR_NO_PATIENT_MATCH, STR_EXAMS_SHORT,
+    STR_NO_PATIENT_MATCH, STR_EXAMS_SHORT, STR_EXAM_SHORT_ONE,
 
     /* ----- ajustes gerais (eram tabela propria em general.c) ----- */
     STR_GEN_TITLE, STR_GEN_LANG_OPTS, STR_GEN_LANG, STR_GEN_HOURFMT_OPTS,
@@ -175,6 +175,10 @@ typedef enum {
 
 /** Texto no idioma corrente. */
 const char * TXT(strId_t id);
+
+/** "exame" ou "exames", conforme a contagem, no idioma corrente. Ate
+ *  14/10/2026 a contagem saia sempre no plural: "1 exames". */
+const char * txtExams(uint32_t n);
 
 /** Reaplica todos os textos das telas. Chamada quando o idioma muda. */
 void i18nRetranslateAll(void);

@@ -5116,6 +5116,83 @@ static void runTemaAuditoriaTests()
     }
 }
 
+/* ---- "1 EXAMES": A CONTAGEM NO SINGULAR (14/10/2026) -----------------------
+ *
+ * A busca de paciente e o cartao "Exames" da tela inicial juntavam o numero
+ * com a palavra sempre no plural: "1 exames", "1 exams", "1 examenes". Visto
+ * na captura 23, nos tres idiomas. Paciente com nome unico por rodada, e os
+ * exames dele apagados no fim (ver runPatientPersistTests).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/plural.py).
+ * ------------------------------------------------------------------------ */
+static void runPluralTests()
+{
+    const auto linguaAntes = hmbl.settings.general.idiom;
+    const auto pacienteAntes = hmbl.patient;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    examStoreInstallSimBackend();
+
+    char nome[40];
+    lv_snprintf(nome, sizeof(nome), "Plural %u",
+                (unsigned)(QDateTime::currentMSecsSinceEpoch() % 100000000));
+
+    auto gravaUm = [&]() -> uint32_t {
+        examFlowEnterSetup();
+        patientSetFieldsForTest(nome, "03/04/1970", 70, 170, FEMALE);
+        lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+        if(examFlowState() == EXAM_SETUP)          /* primeiro toque so avisava */
+            lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+        examFlowEnterMonitoring();
+        examFlowStartRecording();
+        for(int i = 0; i < 3; i++) examFlowTick(10000);
+        return examFlowFinish();
+    };
+    /* A linha do paciente na busca, no idioma pedido. */
+    auto linha = [&](systemLang_t lingua) -> QString {
+        hmbl.settings.general.idiom = lingua;
+        loadCalPatientsScreen();
+        lv_textarea_set_text(calPatientsFilter(), nome);
+        lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+        lv_obj_t * row = calPatientsRow(0);
+        QString t;
+        if(row && !lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN) && lv_obj_get_child_count(row) > 0)
+            t = QString::fromUtf8(lv_label_get_text(lv_obj_get_child(row, 0)));
+        hmbl.settings.general.idiom = PORTUGUESE;
+        return t;
+    };
+
+    const uint32_t id1 = gravaUm();
+    const QString pt1 = linha(PORTUGUESE), en1 = linha(ENGLISH), es1 = linha(SPANISH);
+    navLog << QString("      plural: \"%1\" / \"%2\" / \"%3\"").arg(pt1, en1, es1);
+    navCheck("plural: paciente com um exame aparece no singular na busca, nos tres idiomas",
+             id1 != 0 && pt1.contains(nome) &&
+             pt1.contains(" 1 exame ") && en1.contains(" 1 exam ") && es1.contains(" 1 examen "));
+
+    const uint32_t id2 = gravaUm();
+    const QString pt2 = linha(PORTUGUESE), en2 = linha(ENGLISH), es2 = linha(SPANISH);
+    navCheck("plural: com dois exames a busca volta ao plural, nos tres idiomas",
+             id2 != 0 && pt2.contains(" 2 exames ") && en2.contains(" 2 exams ") &&
+             es2.contains(QString::fromUtf8(" 2 exámenes ")));
+
+    /* O cartao da tela inicial. A bateria nunca chega aqui com exatamente um
+     * exame no arquivo, entao o singular dele fica sem caso na tela; o que se
+     * cobra e que ele junte o numero com a mesma regra da busca. */
+    loadCalHomeScreen();
+    const uint32_t n = examStoreCount();
+    const QString cartao = QString::fromUtf8(lv_label_get_text(calHomeExamsHint()));
+    navCheck("plural: a regra e um so no singular, e o cartao Exames da tela inicial a segue",
+             lv_streq(txtExams(0), "exames") && lv_streq(txtExams(1), "exame") &&
+             lv_streq(txtExams(2), "exames") &&
+             cartao == QString("%1 %2").arg(n).arg(QString::fromUtf8(txtExams(n))));
+
+    if(id2) examStoreDelete(id2);
+    if(id1) examStoreDelete(id1);
+    examFlowAbort();
+    hmbl.patient = pacienteAntes;
+    hmbl.settings.general.idiom = linguaAntes;
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -9419,6 +9496,8 @@ static void runNavTest()
     runTecladosTests();
 
     runTemaAuditoriaTests();
+
+    runPluralTests();
 
     runRoteiroTests();
 

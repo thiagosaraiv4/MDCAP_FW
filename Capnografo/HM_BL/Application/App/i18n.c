@@ -633,6 +633,7 @@ static const strLang_t str[STR_COUNT] = {
                               "No patient with that name",
                               "Ningún paciente con ese nombre"},
     [STR_EXAMS_SHORT] = {"exames", "exams", "exámenes"},
+    [STR_EXAM_SHORT_ONE] = {"exame", "exam", "examen"},
     [STR_RESULT_TITLE] = {"Resultado do exame", "Exam result",
                           "Resultado del examen"},
     /* Sem o numero: ele vem do ajuste "Intervalo de media" e e concatenado por
@@ -749,6 +750,13 @@ const char * TXT(strId_t id)
      * branco parece defeito de desenho; texto no idioma errado pelo menos se
      * le e denuncia o que falta traduzir. */
     return (s && s[0]) ? s : str[id][PORTUGUESE];
+}
+
+const char * txtExams(uint32_t n)
+{
+    /* Singular so com um. Zero fica no plural nos tres idiomas ("0 exames",
+     * "0 exams", "0 examenes"). */
+    return TXT(n == 1u ? STR_EXAM_SHORT_ONE : STR_EXAMS_SHORT);
 }
 
 void i18nRetranslateAll(void)

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, madrugada** — **GRUPO 5, QUINTA LEVA: ALVO DE TOQUE NAS TELAS MODAIS E CINCO ITENS DA AUDITORIA DE TEMAS.** Cada tecla dos dois teclados, em todos os modos, passou a ser medida pela área de clique que o LVGL usa (a menor tem 64×58 px), e o painel da nota com o teclado aberto também; o contorno de edição deixou de ser o vermelho de alarme (A-07); o seletor de tema tem caso que casa cada opção pelo nome nos três idiomas (A-11); e A-09, A-10 e A-13 foram feitos sem caso (latentes ou comentário). Bateria **1118 ok / 0 falhas**; firmware 505.684 B. **Do grupo 5 sobram A-05 e A-08, que são decisões de desenho, e A-06 e A-12, de bancada.**
+> Última atualização: **14/10/2026, tarde** — **A VERIFICAÇÃO QUE NÃO ERA REFEITA DESDE 22/09: CAPTURAS EM INGLÊS, ESPANHOL E NOS TEMAS CLARO E CONTRASTE, E O TOQUE REAL DO WINDOWS.** O Thiago voltou, viu a sessão reiniciar e mandou seguir até o fim do uso. As 164 capturas foram olhadas uma a uma; acharam "1 exames" na busca de paciente, nos três idiomas, corrigido com `txtExams()` e três casos. Toque real: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado. Bateria **1121 ok / 0 falhas**; firmware 505.708 B.
+>
+> Antes, na mesma madrugada, commit `8cec9c6` — **GRUPO 5, QUINTA LEVA: ALVO DE TOQUE NAS TELAS MODAIS E CINCO ITENS DA AUDITORIA DE TEMAS.** Cada tecla dos dois teclados, em todos os modos, passou a ser medida pela área de clique que o LVGL usa (a menor tem 64×58 px), e o painel da nota com o teclado aberto também; o contorno de edição deixou de ser o vermelho de alarme (A-07); o seletor de tema tem caso que casa cada opção pelo nome nos três idiomas (A-11); e A-09, A-10 e A-13 foram feitos sem caso (latentes ou comentário). Bateria **1118 ok / 0 falhas**; firmware 505.684 B. **Do grupo 5 sobram A-05 e A-08, que são decisões de desenho, e A-06 e A-12, de bancada.**
 >
 > Antes, na mesma madrugada, commit `91e7e38` — **GRUPO 5, QUARTA LEVA: `-Wextra` NO MAKEFILE DO FIRMWARE, SEM AVISO NOVO E SEM DEFEITO ACHADO.** Antes de ligar, duas passadas numa cópia (`-Wextra`, e depois sombra, formato, condição duplicada, ponteiro nulo e promoção a `double`) não acharam defeito no código próprio; os detalhes estão na seção "grupo 5, quarta leva". Os `check-arm*.sh` não existem mais e o backlog dizia que estavam quebrados. **Do grupo 5 sobram o alvo de toque nas telas modais e a auditoria de temas A-05 a A-13.**
 >
@@ -117,9 +119,8 @@ decisões: A-05 (a mensagem de alarme em 3,74 no ardósia, que pede mudar o
 visual do alarme) e A-08 (tracejado na curva de VCO2).
 
 **6. Verificação que não foi refeita**
-- toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
-  `--usb`, desde 22/09;
-- capturas em inglês e espanhol e nos três temas;
+- toque real do Windows, refeito em 14/10: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado;
+- ✅ capturas em inglês e espanhol e nos três temas (14/10: 164 olhadas; achado e corrigido o "1 exames");
 - fidelidade ao desenho, cor e quiosque, desde 22/09.
 
 **7. Documentação, processo e legal**
@@ -593,6 +594,21 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**14/10, tarde: a verificação refeita.**
+- **Capturas:** `D:/arquivo-capnografo/trabalho/tiros-8cec9c6/` tem as cinco
+  pastas (pt, en, es, claro, contraste), 41 cada. `HM_BL_LANG=en|es` antes do
+  `sim-rodar.ps1 -tiros` escreve na mesma pasta do português: copiar antes.
+- **"1 exames":** `STR_EXAM_SHORT_ONE` e `txtExams(n)` em `i18n.c`, usados no
+  `calHome.c` e no `calPatients.c`. Casos `runPluralTests()` ("plural: …"),
+  com paciente de nome único e os exames apagados no fim. O cartão da tela
+  inicial não tem o singular conferido na tela: a bateria nunca chega ali
+  com exatamente um exame no arquivo.
+- **Toque real:** sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado. Registros em
+  `D:/arquivo-capnografo/referencias/toque-real-*-20261014.txt`.
+- **Números:** bateria **1121 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1121-plural.log`; firmware
+  505.708 B, `.bss` 2.474.640 B.
 
 **14/10: grupo 5, quinta leva.**
 - **RS-IHM-06:** `runTecladosTests()` lê `button_areas` da matriz de botões

@@ -56,7 +56,7 @@ static void refreshList(void)
         lv_snprintf(buf, sizeof(buf), "%s   %s   %u %s   %02d/%02d/%04d",
                     e->name,
                     e->dob[0] ? e->dob : "--",
-                    (unsigned)e->exams, TXT(STR_EXAMS_SHORT),
+                    (unsigned)e->exams, txtExams(e->exams),
                     tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
         lv_label_set_text(rowLb[i], buf);
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);

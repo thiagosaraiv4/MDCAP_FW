@@ -36,7 +36,7 @@
 |---|---|
 | Estado | **não liberado**. É um demonstrador de interface |
 | Build oficial | CubeIDE (`.cproject`), configuração Debug com `DEMO=1`; a configuração de produção (`DEMO=0`) não existe ainda |
-| Último build verificado | árvore do grupo 5, quinta leva, de 14/10/2026 (commit seguinte ao `91e7e38`), **pelo Makefile**: 505.684 B de código, `DEMO=1`. O build do CubeIDE não foi refeito |
+| Último build verificado | árvore de 14/10/2026, tarde (commit seguinte ao `8cec9c6`), **pelo Makefile**: 505.708 B de código, `DEMO=1`. O build do CubeIDE não foi refeito |
 | Constante de versão | `HM_BL_VERSION "1.0.0"`, nunca mudada |
 | Gravado na placa | não, desde as telas novas e as correções de 24/09 |
 

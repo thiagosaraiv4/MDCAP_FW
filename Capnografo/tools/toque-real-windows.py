@@ -1051,12 +1051,32 @@ try:
         texto = io.open(logp, encoding='utf-8', errors='replace').read()
         for linha in re.findall(r'(dedo janela .*|gesto de saida: .*)', texto)[-4:]:
             print('  log: ' + linha.strip())
-        ruins = 0
+        # SEM MOUSE LIGADO, A SETA NAO MEDE O SIMULADOR (14/10/2026). Com
+        # SM_MOUSEPRESENT = 0 o Windows esconde a seta no sistema inteiro: depois
+        # de mexer, GetCursorInfo da flags 0 e handle nulo ate sobre outra janela.
+        # As tres checagens de "a seta volta" falhavam e acusavam o simulador, e
+        # as de "a seta nao desenha nada" passavam sem medir nada. Nesse caso
+        # todas as da seta saem INCONCLUSIVO e, se o resto passar, o modo sai
+        # INVALIDO (3), e nao FALHOU. As do gesto valem com ou sem mouse.
+        sem_mouse = user32.GetSystemMetrics(19) == 0      # SM_MOUSEPRESENT
+        ruins = inconclusivas = 0
         for nome, ok in checagens:
+            if sem_mouse and 'seta' in nome:
+                inconclusivas += 1
+                print('  %-50s %s' % (nome, 'INCONCLUSIVO (sem mouse)'))
+                continue
             ruins += not ok
             print('  %-50s %s' % (nome, 'ok' if ok else 'FALHOU'))
-        print('CURSOR E SAIDA OK' if not ruins else '%d CHECAGEM(ENS) FALHARAM' % ruins)
-        sys.exit(1 if ruins else 0)
+        if ruins:
+            print('%d CHECAGEM(ENS) FALHARAM' % ruins)
+            sys.exit(1)
+        if inconclusivas:
+            print('INVALIDO: o Windows nao ve mouse ligado (SM_MOUSEPRESENT = 0), e sem mouse a '
+                  'seta fica escondida em todo o sistema. O gesto de saida passou; as %d '
+                  'checagens da seta pedem o mouse ligado.' % inconclusivas)
+            sys.exit(3)
+        print('CURSOR E SAIDA OK')
+        sys.exit(0)
 
     if so_barra:
         def foto(x0, y0, x1, y1):

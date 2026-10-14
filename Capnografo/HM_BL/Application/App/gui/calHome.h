@@ -24,6 +24,8 @@ void calHomeTranslateWidgets(void);
 lv_obj_t * calHomeStateLabel(void);
 lv_obj_t * calHomeStateHint(void);
 lv_obj_t * calHomeStateIcon(void);
+/** A contagem de exames do cartao "Exames" ("N exames"). */
+lv_obj_t * calHomeExamsHint(void);
 /** O valor de uma das quatro leituras (0 O2, 1 CO2, 2 fluxo, 3 bateria). */
 lv_obj_t * calHomeMetricLabel(uint32_t i);
 

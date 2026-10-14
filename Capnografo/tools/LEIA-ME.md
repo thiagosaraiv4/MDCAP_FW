@@ -24,7 +24,7 @@ dependências, com estas exceções:
 | `font-cmap.py` | A fonte cobre os glifos que a interface usa? |
 | `toque-real-windows.py` | Um toque de dedo no simulador vira clique? |
 | `toque-real-windows.py --widgets` | Dropdown, slider, teclado e gráfico reagem ao dedo? (fumaça) |
-| `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? |
+| `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? Sem mouse ligado (`SM_MOUSEPRESENT` = 0) o Windows esconde a seta no sistema inteiro: as checagens dela saem INCONCLUSIVO e o modo, INVÁLIDO (3), desde 14/10/2026 |
 | `toque-real-windows.py --escala N` | E com a interface encolhida, o dedo cai no lugar? |
 | `toque-real-windows.py --usb` | O seletor de exames do pendrive abre sozinho, e um toque escolhe? |
 | `toque-real-windows.py --arrasto` | O dedo arrasta o gráfico ampliado no tempo, no gráfico e na faixa da escala — igual ao mouse? |

@@ -565,8 +565,8 @@ static void refreshState(void)
     /* A contagem de exames vive no cartao da esquerda, e nao no painel: e
      * atributo do destino "Exames", nao do estado do aparelho. */
     char buf[48];
-    lv_snprintf(buf, sizeof(buf), "%u %s", (unsigned)examStoreCount(),
-                TXT(STR_EXAMS_SHORT));
+    const uint32_t nExames = examStoreCount();
+    lv_snprintf(buf, sizeof(buf), "%u %s", (unsigned)nExames, txtExams(nExames));
     lv_label_set_text(lb_examsHint, buf);
 
     refreshCal();
@@ -598,6 +598,7 @@ static void stateTask(lv_timer_t * t)
 lv_obj_t * calHomeStateLabel(void) { return lb_state; }
 lv_obj_t * calHomeStateHint(void)    { return lb_stateHint; }
 lv_obj_t * calHomeStateIcon(void)  { return ic_state; }
+lv_obj_t * calHomeExamsHint(void)  { return lb_examsHint; }
 lv_obj_t * calHomeMetricLabel(uint32_t i) { return (i < METRIC_N) ? lb_metricVal[i] : NULL; }
 
 void loadCalHomeScreen(void)

@@ -264,3 +264,5 @@ Marcos, para orientar a busca:
 - 14/10  grupo 5, quinta leva: alvo de toque nas telas modais (teclas dos
          dois teclados, painel da nota); auditoria de temas A-07, A-09, A-10,
          A-11 e A-13. Bateria 1118/0, firmware 505.684 B
+- 14/10  verificacao refeita: capturas en/es e temas claro/contraste, toque
+         real do Windows; "1 exames" corrigido. Bateria 1121/0, firmware 505.708 B

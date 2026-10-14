@@ -62,6 +62,23 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 14/10/2026
 
+**14/10, tarde: a verificação que não era refeita desde 22/09.** Bateria
+**1121 ok / 0 falhas**: os 1118 da quinta leva conferidos pelo nome e 3 novos
+("plural: …"). Firmware pelo Makefile: 505.708 B de código, `.bss` 2.474.640 B, nenhum
+warning novo. Quatro sabotagens em `tools/controles/plural.py`, todas pegas,
+sem janela.
+
+- *Capturas em inglês, espanhol e nos temas claro e contraste:* 41 telas em
+  cada, 164 olhadas uma a uma. Achado: "1 exames" na busca de paciente, nos
+  três idiomas, corrigido. Fora isso, só o corte já aceito do texto longo de
+  alarme sob os botões da barra (telas 11, 24 e 34).
+- *Capturas em português:* comparadas pixel a pixel com as da rodada
+  anterior (`D:/arquivo-capnografo/trabalho/compara_capturas.py`); mudou a
+  23, a do plural, e o que depende da hora e do laço simulado.
+- *Toque real do Windows:* sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado
+- *Conferências estáticas:* `tinta-sobre-preenchimento.py` limpo, com o
+  controle da ferramenta; `cor-de-curva.py --confere`, todas as regras.
+
 **14/10, grupo 5, quinta leva:** bateria **1118 ok / 0 falhas**: os 1111 da terceira
 leva conferidos pelo nome, 5 novos "RS-IHM-06: …" e 2 da auditoria de temas
 ("A-07: …", "A-11: …"). Firmware pelo Makefile: 505.684 B de código, `.bss` 2.474.640 B,
@@ -451,7 +468,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
-| RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas" | ✅ |
+| RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas"; "plural: …" (a contagem de exames no singular, 14/10) | ✅ |
 | RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | runThemeTests | ✅ |
 | RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests | ✅ |
 | RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca"; "RS-IHM-10: …" (4 casos, um deles confere na tela que a última linha aparece com a caixa rolada até o fim) | ✅ desde 14/10: as três que faltavam (`String` e `BQ24295`, LGPL; `BQ27441`, MIT) citadas com o aviso de cada uma. ⚠️ O texto completo da LGPL não está na tela; se basta é da análise jurídica (DOC-SW-06 §1.1) |

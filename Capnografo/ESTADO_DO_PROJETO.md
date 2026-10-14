@@ -138,8 +138,9 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
   ele até sair pacote novo.
 
 **7. Documentação, processo e legal**
-- 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP (14/10: LVGL, stb_truetype, USB e
-  newlib levantados, DOC-SW-06 §1.3; faltam HAL/CMSIS/BSP, NemaGFX e Arduino);
+- 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP (14/10: LVGL, stb_truetype,
+  HAL/CMSIS/BSP, USB e newlib levantados, DOC-SW-06 §1.3; faltam NemaGFX e
+  Arduino);
   avaliação do software legado;
 - DT-3: LGPL ligada estaticamente; licença de uma terceira biblioteca;
 - DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,

@@ -83,10 +83,11 @@ jurídica é da empresa.
 ### 1.3 Anomalias conhecidas (§7.1.3)
 
 **Levantamento de 14/10/2026**, na web e conferido contra o binário e o código.
-Cobre LVGL, stb_truetype, a biblioteca USB da ST e a newlib. **Falta**: erratas
-e notas de versão da HAL, do CMSIS e do BSP da ST (pacote CubeU5 1.9.0); a
-NemaGFX, que não tem lista pública de defeitos (perguntar à Think Silicon); e
-os repositórios das três bibliotecas Arduino.
+Cobre LVGL, stb_truetype, a HAL, o CMSIS e o BSP da ST, a biblioteca USB e a
+newlib. **Falta**: a NemaGFX, que não tem lista pública de defeitos (perguntar à
+Think Silicon), e os repositórios das três bibliotecas Arduino, que servem a
+chips que o kit não tem. A errata do silício do STM32U5G9 é hardware e fica
+para a bancada.
 
 | SOUP | O que se publicou | Afeta o produto? |
 |---|---|---|
@@ -94,6 +95,7 @@ os repositórios das três bibliotecas Arduino.
 | LVGL 9.5.0, outras da 9.6.0 | laço infinito e acesso fora do vetor no cache de máscara circular (`f9c0597`, renderizador por software, cantos arredondados); laço infinito no cálculo de layout (`ec3b2d5`, flex); verificações de alocação que faltavam (arco `fbbc2cc`, sombra e máscara `8783e15`, buffer de glifo do rótulo `50693fc`, estouro em `lv_calloc` `6645af0`, alinhamento no TLSF `9242b9f`); referência a variável de pilha no desenho de rótulo (`01b1bca`); rolagem do campo de uma linha (`607ce5a`); sinal numa conta da matriz de botões (`1e334db`) | **Possivelmente**, em funções que o aparelho usa. Os dois laços infinitos são candidatos ao travamento sem falha (P-02); as alocações só pesam com heap esgotado. Nenhum foi visto. **Decisão do projeto**: subir para a 9.6.x ou aplicar estas correções uma a uma, com a bateria e a bancada |
 | stb_truetype (modificado) | CVE-2022-25514, CVE-2022-25515 e CVE-2022-25516 (v1.26): leitura fora do vetor com arquivo de fonte malicioso; contestados, porque a biblioteca declara servir só a fonte confiável | **Não:** a única fonte é a `System_Font`, constante embutida no firmware; nenhuma fonte entra de fora |
 | STM32 USB Device Library | Os CVEs publicados da ST (CVE-2021-34259, CVE-2021-34268, CVE-2021-42553) são da pilha de **host** (`USBH_ParseCfgDesc`, `USBH_ParseDevDesc`) | **Não:** o firmware só usa a pilha de dispositivo; `nm` no ELF de 14/10: 0 símbolos `USBH_`, 64 `USBD_`. A versão da biblioteca não está declarada nos fontes |
+| HAL 1.6.3, CMSIS de dispositivo 1.4.3, BSP da STM32U5G9J-DK2 1.2.1 (os do pacote CubeU5 1.9.0, conferidos nos `#define` de versão) | São os mais recentes publicados (notas de versão de 03/06/2026). A HAL lista "N/A" em limitações conhecidas; as limitações do pacote são de outros componentes (USBX, NetXDuo, Wi-Fi, exemplos) | **Não**, pelo que está publicado. Uma nota da 1.9.0 manda ligar o relógio da DCACHE2 só com a GPU2D em uso: já está assim, com o motivo escrito (`board_shim.c:85-96`, `main.c:198-224`) |
 | newlib-nano | CVE-2019-14871 a CVE-2019-14878: ponteiro nulo quando uma alocação interna falha (`REENT_CHECK`), corrigidos na 3.3.0 com `--enable-newlib-reent-check-verify` | **Não:** a GNU Arm 14.3 do STM32CubeIDE 2.2.0 traz a newlib **4.5.0** (`_newlib_version.h`) com `_REENT_CHECK_VERIFY 1` (`newlib.h`) |
 
 Referências: github.com/lvgl/lvgl/security/advisories; github.com/lvgl/lvgl/releases;
@@ -164,7 +166,7 @@ lacuna de documentação e o plano (manter, documentar ou retirar).
 ## 5. Pendências da qualidade
 
 1. **Levantar as anomalias conhecidas** de cada SOUP (§1.3). Feito em 14/10/2026
-   para LVGL, stb_truetype, USB e newlib; faltam HAL/CMSIS/BSP, NemaGFX e as
+   para LVGL, stb_truetype, HAL/CMSIS/BSP, USB e newlib; faltam a NemaGFX e as
    bibliotecas Arduino.
 2. **LGPL:** análise de isolamento ou troca (§1.1). Feito em 14/10/2026: as três
    bibliotecas na tela de Licenças, e a licença da `BQ27441` lida no repositório

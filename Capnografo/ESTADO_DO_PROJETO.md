@@ -145,8 +145,9 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
 - DT-3: LGPL ligada estaticamente; licença de uma terceira biblioteca;
 - DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,
   plano de integração, unidades de software;
-- avaliação formal das mudanças de 06/10 a 13/10, e a de usabilidade da pergunta
-  de abortar;
+- avaliação formal das mudanças de 06/10 a 14/10 (as de 14/10 já registradas no
+  DOC-SW-07 §3.1, com o efeito sobre risco; a avaliação em si é do RT), e a de
+  usabilidade da pergunta de abortar;
 - a constante de versão do firmware continua em 1.0.0.
 
 **8. Simulador de apresentação**

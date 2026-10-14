@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-08, Plano e relatório de verificação, com a matriz de rastreabilidade |
 | **Cláusula** | IEC 62304 §5.5 (unidade), §5.6 (integração), §5.7 (sistema), §5.7.4 (rastreabilidade), §5.7.5 (registro dos testes) |
-| **Base** | código e bateria da árvore do P-25, de 12/10/2026; resultados de 24/09 a 08/10/2026 |
+| **Base** | código e bateria da árvore do grupo 5 (primeira leva), de 13/10/2026; resultados de 24/09 a 08/10/2026 |
 | **Situação** | os instrumentos e os resultados são reais e reproduzíveis. A matriz foi gerada do DOC-SW-03 |
 
 ## 1. Instrumentos
@@ -12,7 +12,7 @@
 | Instrumento | Como roda | O que verifica | Camada |
 |---|---|---|---|
 | **Bateria de navegação e lógica** | `HM_BL_NAVTEST=<arquivo> QtLvgl.exe`, com `HM_BL_EXAMS` numa pasta vazia; sai com 0 se tudo passa | máquina de estados, alarmes, sensores, armazenamento, calendário, persistência de calibração, temas, toque geométrico, textos | simulador |
-| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 39 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
+| **Captura de telas** | `HM_BL_SHOTS=<pasta> QtLvgl.exe` | as 41 telas em PNG 800×480, mais `heap.csv` com o uso de memória. **A conferência é por olho**: "38/38, código 0" diz que os arquivos saíram, e não o que mostram (§3, 06/10) | simulador |
 | **Toque real do Windows** | `tools/toque-real-windows.py <exe> [modo]`, modos padrão, `--widgets`, `--saida`, `--barra`, `--nota`, `--usb`, `--arrasto`, `--abortar`. O `--arrasto` parte da tela 30 do roteiro de captura, que o simulador abre no arranque com `HM_BL_TOUR=30` | o toque pela pilha do Windows (`InjectTouchInput`), com o mouse como controle. `--nota`, `--arrasto` e `--abortar` rodam o mesmo percurso com o mouse e com o dedo, cada um num simulador novo | simulador no Windows |
 | **Fidelidade ao desenho** | `tools/fidelidade-desenho.py` | geometria dos blocos contra os desenhos aprovados | captura |
 | **Cor** | `tools/cor-de-curva.py`, `tools/tinta-sobre-preenchimento.py` | contraste WCAG e separação em daltonismo, com a cor como o painel RGB565 mostra | paleta |
@@ -60,7 +60,28 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 12/10/2026
+## 3. Resultados de 24/09 a 13/10/2026
+
+**13/10, grupo 5, primeira leva:** bateria **1099 ok / 0 falhas**: os 1074 de
+12/10 conferidos pelo nome (dois mudam de nome, pela contagem de telas, de 39
+para 41), 8 novos em `runP23Tests()`, 14 em `runPersistenciaTests()` e 3 em
+`runAlarmeVisivelTests()`. Captura: 41/41, código 0, e olhada. Firmware pelo
+Makefile: 503.548 B de código, `.bss` 2.475.064 B, nenhum warning novo. Quinze
+sabotagens, uma por build, todas pegas, rodadas na plataforma sem janela em 13/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal, na madrugada de 14/10.
+
+- *P-23, o aviso do teto de 24 h.* Texto e cor conferidos na monitoração e na
+  tela inicial, nos três idiomas; um caso confere que o texto cabe numa linha
+  da faixa estreita. Duas telas novas no roteiro (40 e 41).
+- *Persistência de ajustes e de limites.* Estava sem verificação automática.
+  Dois backends em RAM que o teste lê e corrompe; "reiniciar" é
+  `resetSettings()` seguido de `SplashRestoreSaved()`, o que o arranque faz.
+  **Sem sabotagem:** o caso do bloco cortado, que o CRC recusa antes de a
+  conferência do tamanho ser necessária.
+- *RS-ALM-07.* Em cada uma das 41 telas do roteiro se levanta uma condição
+  técnica e se confere que a faixa aparece, com a mensagem, e que nada
+  desenhado por cima da barra a cobre. O texto longo passa por baixo dos
+  botões da própria barra em todas as telas: anomalia conhecida, só no
+  registro.
 
 **12/10, P-25:** bateria **1074 ok / 0 falhas**: os 1065 de 08/10 conferidos
 pelo nome, 8 novos em `runP25Tests()` e 1 em `runRoteiroTests()`. Quatro sabotagens
@@ -314,7 +335,7 @@ O histórico de resultados por emissão está no `RELATORIO_SW_FW.md` §4.2.
 | Comportamento em falha no alvo | sem watchdog; nunca provocado na placa |
 | Desempenho no alvo com as telas atuais | o firmware com as telas novas não foi gravado |
 | Persistência no alvo | backends em RAM no firmware de demonstração |
-| Persistência de ajustes e limites | a bateria não instala essa persistência (DOC-SW-03 RS-ALM-11, RS-ARM-05) |
+| Persistência de ajustes e limites, **no alvo** | verificada na aplicação em 13/10, com backend em RAM; no firmware não há meio não volátil |
 | Relógio do exame em tempo real, **no alvo** | no simulador o delta é injetado (06/10); na placa ele vem de `HAL_GetTick`, e só lá se mede |
 
 Provado em silício até hoje: tela e toque (28/08), GPU NeoChrom (29/08), porta
@@ -359,21 +380,21 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-04 | Limites mínimo e máximo por variável, independentes, que não se cruzam, ajustáveis em tela | "limites de alarme (FW03)"; runAuditoriaTests ("RS-ALM-04: …": a trava pelo botão de passo, com controle negativo) | ✅ |
 | RS-ALM-05 | Os valores dos limites de fábrica | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
-| RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | "a faixa de alarme traduz?", "os dois botoes que a monitoracao poe na BARRA DE STATUS". **A visibilidade da faixa é conferida numa tela só** | 🟡 implementado; não verificado em todas as telas |
+| RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | runAlarmeVisivelTests ("RS-ALM-07: …", com controle negativo) | ✅ desde 13/10 nas 41 telas do roteiro, no simulador. O texto longo passa por baixo dos botões da própria barra: anomalia conhecida e aceita |
 | RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do… | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo) | ✅ desde 25/09 |
 | RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | "camada de sensores (FW06)" | ✅ |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
-| RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | **sem caso na bateria**: no modo de bateria a persistência não é instalada | 🟡 implementado, sem verificação automática |
+| RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
-| RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo) | ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) |
+| RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
 | RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em… | "apagar exame", "paginacao" | ✅ |
-| RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria** | 🟡 no firmware de demonstração os backends são em RAM |
+| RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura… | "arquivo de pacientes", runPatientPersistTests | ✅ |
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
@@ -406,14 +427,13 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-13 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 7 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 5 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
 | RS-FLX-02 | Iniciar a monitoração só com todos os sensores aprovados na calibração | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | ⛔ R-6, Fase 3 |
 | RS-ALM-05 | Os valores dos limites de fábrica | ⛔ planilha nunca chegou; os sugeridos são provisórios |
-| RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | 🟡 implementado, sem verificação automática |
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
 | RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | 🟡 compila; nunca ligada a um analisador |
@@ -448,11 +468,11 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
 | P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
-| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: 🟡 no firmware de demonstração os backends são em RAM; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
+| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
 | P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09 | RS-IHM-09: ✅ | 🟡 |
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🔴 |
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟡 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
-| P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. ⚠️ O operador não recebe aviso próprio do encerramento automático, e o teto convive mal com o exame contínuo de vários dias: a decidir (P-23) | ⚪ |
+| P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir | 🟡 simulador, 13/10: o aviso está feito; o recomeço segue em aberto |
 | P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |
 | P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 12/10 |

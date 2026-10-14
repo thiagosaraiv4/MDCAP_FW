@@ -150,7 +150,7 @@ chamado por ninguém: o firmware não grava exame nenhum. [COMPILAÇÃO, revisã
 | Persistência | ajustes, limites de alarme, pacientes | `settingsStore`, `alarmStore`, `patientArchive` |
 | Tempo civil | calendário, fuso, formato de hora | `civilTime.c/.h` |
 | Textos | tabela central em pt, en e es | `i18n.c/.h` |
-| Telas | 39 telas e estados no roteiro de captura, navegação com pilha de retorno, tema de cores | `gui/*.c` |
+| Telas | 41 telas e estados no roteiro de captura, navegação com pilha de retorno, tema de cores | `gui/*.c` |
 | Porte | arranque, laço, vídeo, GPU, UART, USB | `Core/Src/*.c` |
 
 O detalhe de cada item está no DOC-SW-05.

@@ -50,6 +50,7 @@
 #include <alarms.h>
 #include <i18n.h>
 #include <settingsStore.h>
+#include <alarmStore.h>
 #include <examFlow.h>
 #include <examDaily.h>
 /* O rasterizador de fontes, para os casos do R-9. O cabecalho e de C e define
@@ -679,6 +680,32 @@ static void loadAbortConfirmDemo(void)
     lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
 }
 
+/* O exame que o teto de 24 h encerrou (P-23), na monitoracao e na tela inicial.
+ *
+ * Dois ESTADOS que so existem depois de um dia inteiro de gravacao: sem captura,
+ * o texto do aviso nunca seria visto por quem revisa, em idioma nenhum. */
+static void loadAutoFinishedDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    avancaExameReal(10);
+    examTimerTick(EXAM_MAX_DURATION_MS);      /* o resto do dia, de uma vez */
+    /* Na vista de PAINEL, e nao na larga que a tela 37 deixa ligada: e nela que
+     * a faixa do estado e estreita, e e ali que o texto do aviso pode nao caber. */
+    calorimeterSetWide(false);
+    loadCalorimeterScreen();
+}
+
+static void loadHomeAutoFinishedDemo(void)
+{
+    loadAutoFinishedDemo();
+    loadCalHomeScreen();
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -732,6 +759,8 @@ static const struct {
     {"37-monitoracao-larga",       loadWideDemo, false},
     {"38-cadastro-trazido-do-exame", loadAnthroFromExamDemo, false},
     {"39-abortar-confirmacao",     loadAbortConfirmDemo, false},
+    {"40-encerrado-24h",           loadAutoFinishedDemo, false},
+    {"41-inicial-encerrado-24h",   loadHomeAutoFinishedDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -4360,6 +4389,394 @@ static void runP25Tests()
     simSensorsSetMute(false);
     simSensorsUseLoop();
     hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    loadCalHomeScreen();
+}
+
+/* ---- P-23: O EXAME ENCERRADO PELO TETO DE 24 H DIZ POR QUE (13/10/2026) -----
+ *
+ * Desde o R-4 o exame para sozinho ao chegar a 24 h, salvo. A tela passava a
+ * dizer "Teste finalizado" em verde, igual a quando alguem toca em finalizar:
+ * quem voltasse horas depois nao tinha como saber que a gravacao parou sem
+ * ninguem mandar. O aviso e um texto proprio, em cor de aviso, na monitoracao
+ * e na tela inicial. NAO e alarme e nao tem som; e o exame continuo de varios
+ * dias segue sem recomeco automatico (decisao clinica, em aberto).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/p23.py).
+ * ------------------------------------------------------------------------ */
+static QString p23Texto(lv_obj_t * rotulo)
+{
+    return QString::fromUtf8(lv_label_get_text(rotulo));
+}
+
+static bool p23Cor(lv_obj_t * rotulo, lv_color_t cor)
+{
+    return lv_color_eq(lv_obj_get_style_text_color(rotulo, LV_PART_MAIN), cor);
+}
+
+/* Um exame gravando na tela de monitoracao, levado ate o teto de 24 h. */
+static void p23AoTeto(void)
+{
+    examFlowAbort();
+    alarmsInit();
+    r4Sinal();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    examTimerTick(500);
+    examTimerTick(EXAM_MAX_DURATION_MS);      /* chega ao teto: finaliza e salva */
+    calorimeterTaskForTest();                 /* o redesenho ve o estado novo */
+}
+
+static void runP23Tests()
+{
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+    hmbl.settings.general.idiom = PORTUGUESE;
+
+    /* --- pelo teto --- */
+    p23AoTeto();
+    navCheck("P-23: encerrado pelo teto de 24 h, a monitoracao diz por que",
+             examFlowState() == EXAM_FINISHED && examFlowAutoFinished() &&
+             p23Texto(calorimeterStateLabel()) == "Encerrado: limite de 24 h");
+    navCheck("P-23: e em cor de aviso, e nao no verde de 'Teste finalizado'",
+             p23Cor(calorimeterStateLabel(), COL_WARN) && !lv_color_eq(COL_WARN, COL_OK));
+    loadCalHomeScreen();
+    navCheck("P-23: a tela inicial tambem diz, no titulo e na linha de baixo",
+             p23Texto(calHomeStateLabel()) == QString::fromUtf8("Teste encerrado às 24 h") &&
+             p23Cor(calHomeStateLabel(), COL_WARN) &&
+             p23Texto(calHomeStateHint()) == "O exame chegou ao limite de 24 h e foi salvo.");
+
+    hmbl.settings.general.idiom = ENGLISH;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+    const bool en = p23Texto(calorimeterStateLabel()) == "Ended: 24 h limit" &&
+                    p23Texto(calHomeStateLabel()) == "Test ended at 24 h" &&
+                    p23Texto(calHomeStateHint()) == "The exam reached the 24 h limit and was saved.";
+    hmbl.settings.general.idiom = SPANISH;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+    const bool es = p23Texto(calorimeterStateLabel()) == QString::fromUtf8("Finalizado: límite de 24 h") &&
+                    p23Texto(calHomeStateLabel()) == "Finalizada a las 24 h" &&
+                    p23Texto(calHomeStateHint()) == QString::fromUtf8("El examen llegó al límite de 24 h y se guardó.");
+    hmbl.settings.general.idiom = PORTUGUESE;
+    calorimeterTranslateWidgets();
+    navCheck("P-23: o aviso acompanha o idioma (en, es)", en && es);
+
+    /* CABE NUMA LINHA, na vista de painel, onde a faixa e estreita. O rotulo
+     * quebra linha quando nao cabe: duas linhas de altura e texto que nao coube.
+     * "Sinal comprometido - verifique as conexoes" ja sai cortado ali; o aviso
+     * novo nao pode nascer com o mesmo defeito. */
+    {
+        calorimeterSetWide(false);
+        loadCalorimeterScreen();
+        lv_obj_t * rot = calorimeterStateLabel();
+        const int32_t linha = lv_font_get_line_height(lv_obj_get_style_text_font(rot, LV_PART_MAIN));
+        bool cabe = true;
+        int32_t maior = 0;
+        const systemLang_t idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+        for(int k = 0; k < 3; k++) {
+            hmbl.settings.general.idiom = idiomas[k];
+            calorimeterTranslateWidgets();
+            lv_obj_update_layout(lv_screen_active());
+            const int32_t h = lv_obj_get_height(rot);
+            if(h > maior) maior = h;
+            if(h <= 0 || h >= 2 * linha) cabe = false;
+        }
+        hmbl.settings.general.idiom = PORTUGUESE;
+        calorimeterTranslateWidgets();
+        navLog << QString("      P-23: rotulo do aviso com %1 px de altura, linha de %2 px").arg(maior).arg(linha);
+        navCheck("P-23: o aviso cabe numa linha da faixa, nos tres idiomas", cabe);
+        loadCalHomeScreen();
+    }
+
+    /* --- o exame seguinte nao herda o aviso --- */
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    calorimeterTaskForTest();
+    navCheck("P-23: ao comecar outro exame o aviso some",
+             !examFlowAutoFinished() &&
+             p23Texto(calorimeterStateLabel()) == "Coletando dados");
+
+    /* --- finalizar pelo botao continua como era --- */
+    for(int k = 0; k < 40; k++) examTimerTick(500);
+    examFlowFinish();
+    calorimeterTaskForTest();
+    navCheck("P-23: finalizar pelo botao continua dizendo 'Teste finalizado', em verde",
+             examFlowState() == EXAM_FINISHED && !examFlowAutoFinished() &&
+             p23Texto(calorimeterStateLabel()) == "Teste finalizado" &&
+             p23Cor(calorimeterStateLabel(), COL_OK));
+    loadCalHomeScreen();
+    navCheck("P-23: e a tela inicial tambem",
+             p23Texto(calHomeStateLabel()) == "Teste finalizado" &&
+             !p23Cor(calHomeStateLabel(), COL_WARN));
+
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.idiom = idiomaAntes;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+}
+
+/* ---- PERSISTENCIA DE AJUSTES E DE LIMITES DE ALARME (13/10/2026) ----------
+ *
+ * RS-ARM-05 e RS-ALM-11 estavam marcados "implementado, sem verificacao
+ * automatica": a bateria roda sem backend para os dois, e por isso gravar,
+ * reler, recusar bloco corrompido e levantar o alarme no arranque eram codigo
+ * que nenhum caso executava. A calibracao ja tinha os seus (REV-30).
+ *
+ * Dois backends em RAM, um por store, que o teste le e corrompe. "Reiniciar" e
+ * resetSettings() seguido de SplashRestoreSaved(), que e o que o arranque faz.
+ * Os casos levam o requisito no nome ("RS-ARM-05:", "RS-ALM-11:"): "persistencia:"
+ * ja e o prefixo dos casos do arquivo de pacientes.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/persistencia.py).
+ * ------------------------------------------------------------------------ */
+static uint8_t  persRam[2][256];
+static uint32_t persLen[2];            /* 0 = ajustes, 1 = limites; 0 bytes = nunca gravado */
+static bool     persFalha[2];          /* o meio recusa a gravacao */
+
+static bool persLe(int qual, void * buf, uint32_t size)
+{
+    if(persLen[qual] == 0u) return false;
+    /* Entrega o que houver, inclusive bloco mais curto: quem tem de recusar e
+     * o store, e nao o meio. */
+    memset(buf, 0, size);
+    memcpy(buf, persRam[qual], persLen[qual] < size ? persLen[qual] : size);
+    return true;
+}
+static bool persGrava(int qual, const void * buf, uint32_t size)
+{
+    if(persFalha[qual] || size > sizeof(persRam[qual])) return false;
+    memcpy(persRam[qual], buf, size);
+    persLen[qual] = size;
+    return true;
+}
+static bool persLe0(void * b, uint32_t s)          { return persLe(0, b, s); }
+static bool persGrava0(const void * b, uint32_t s) { return persGrava(0, b, s); }
+static bool persLe1(void * b, uint32_t s)          { return persLe(1, b, s); }
+static bool persGrava1(const void * b, uint32_t s) { return persGrava(1, b, s); }
+static const settingsBackend_t persAjustes = { persLe0, persGrava0 };
+static const alarmBackend_t    persLimites = { persLe1, persGrava1 };
+
+/* O arranque: padroes de fabrica, e por cima o que estiver gravado. */
+static void persReinicia(void)
+{
+    alarmsInit();
+    resetSettings();
+    SplashRestoreSaved();
+}
+
+static void runPersistenciaTests()
+{
+    const auto modeloAntes = hmbl.settings;
+    persLen[0] = persLen[1] = 0u;
+    persFalha[0] = persFalha[1] = false;
+    settingsStoreInstall(&persAjustes);
+    alarmStoreInstall(&persLimites);
+
+    /* ===== ajustes ===== */
+    persReinicia();
+    const uint16_t intervaloFab = hmbl.settings.general.sampleIntervalS;
+    const uint16_t mediaFab     = hmbl.settings.general.averageIntervalMin;
+    const auto     idiomaFab    = hmbl.settings.general.idiom;
+    navCheck("RS-ARM-05: sem nada gravado, os ajustes ficam os de fabrica",
+             !settingsStoreLoad() && intervaloFab == 10u);
+
+    hmbl.settings.general.sampleIntervalS    = 30;
+    hmbl.settings.general.averageIntervalMin = 10;
+    hmbl.settings.general.idiom              = SPANISH;
+    navCheck("RS-ARM-05: ajuste mudado e gravado",
+             settingsStoreSaveIfChanged() && persLen[0] > 0u);
+    navCheck("RS-ARM-05: e nao e gravado de novo se nada mudou",
+             !settingsStoreSaveIfChanged());
+
+    persReinicia();
+    navCheck("RS-ARM-05: os ajustes voltam depois de reiniciar",
+             hmbl.settings.general.sampleIntervalS == 30 &&
+             hmbl.settings.general.averageIntervalMin == 10 &&
+             hmbl.settings.general.idiom == SPANISH);
+
+    /* um bit trocado no meio do bloco */
+    persRam[0][persLen[0] / 2u] ^= 0x10u;
+    persReinicia();
+    navCheck("RS-ARM-05: bloco de ajustes corrompido e recusado inteiro",
+             hmbl.settings.general.sampleIntervalS == intervaloFab &&
+             hmbl.settings.general.averageIntervalMin == mediaFab &&
+             hmbl.settings.general.idiom == idiomaFab);
+    persRam[0][persLen[0] / 2u] ^= 0x10u;          /* o bloco bom de volta */
+    persReinicia();
+    const bool voltou = (hmbl.settings.general.sampleIntervalS == 30);
+
+    /* bloco cortado pela metade */
+    const uint32_t inteiro = persLen[0];
+    persLen[0] = inteiro / 2u;
+    persReinicia();
+    navCheck("RS-ARM-05: bloco de ajustes cortado tambem e recusado",
+             voltou && hmbl.settings.general.sampleIntervalS == intervaloFab);
+    persLen[0] = inteiro;
+
+    /* o meio recusa a gravacao: nao pode parecer que gravou */
+    persReinicia();
+    persFalha[0] = true;
+    hmbl.settings.general.sampleIntervalS = 60;
+    const bool recusou = !settingsStoreSaveIfChanged();
+    persFalha[0] = false;
+    navCheck("RS-ARM-05: gravacao de ajustes que falha nao conta como feita",
+             recusou && settingsStoreSaveIfChanged());
+    persReinicia();
+    navCheck("RS-ARM-05: e o valor entra na tentativa seguinte",
+             hmbl.settings.general.sampleIntervalS == 60);
+
+    /* ===== limites de alarme ===== */
+    persLen[1] = 0u;
+    persReinicia();
+    const int16_t vo2MaxFab = hmbl.settings.Alarms[VO2].max;
+    const bool    vo2OnFab  = hmbl.settings.Alarms[VO2].maxEnable;
+    navCheck("RS-ALM-11: aparelho novo nao alarma por falta de limites gravados",
+             alarmStoreLastResult() == ALARM_STORE_EMPTY &&
+             !alarmsTechActive(ALARM_TECH_LIMITS_LOST));
+
+    hmbl.settings.Alarms[VO2].max       = 480;
+    hmbl.settings.Alarms[VO2].maxEnable = true;
+    navCheck("RS-ALM-11: limite mudado e gravado",
+             alarmStoreSaveIfChanged() && persLen[1] > 0u && !alarmStoreSaveIfChanged());
+
+    persReinicia();
+    navCheck("RS-ALM-11: os limites voltam depois de reiniciar, sem alarme",
+             alarmStoreLastResult() == ALARM_STORE_OK &&
+             hmbl.settings.Alarms[VO2].max == 480 && hmbl.settings.Alarms[VO2].maxEnable &&
+             !alarmsTechActive(ALARM_TECH_LIMITS_LOST));
+
+    persRam[1][persLen[1] / 2u] ^= 0x10u;
+    persReinicia();
+    navCheck("RS-ALM-11: limites corrompidos sao recusados e voltam ao padrao",
+             alarmStoreLastResult() == ALARM_STORE_REJECTED &&
+             hmbl.settings.Alarms[VO2].max == vo2MaxFab &&
+             hmbl.settings.Alarms[VO2].maxEnable == vo2OnFab);
+    navCheck("RS-ALM-11: e o arranque levanta o alarme tecnico de limites perdidos",
+             alarmsTechActive(ALARM_TECH_LIMITS_LOST));
+    alarmsTick(100);
+    navCheck("RS-ALM-11: de prioridade baixa, com a mensagem propria",
+             alarmsHighestTech() == ALARM_PRIO_LOW &&
+             QString::fromUtf8(alarmsTopMessage()) == QString::fromUtf8(TXT(STR_AL_LIMITS_LOST)));
+
+    /* ===== o aparelho volta a ser o da bateria ===== */
+    settingsStoreInstall(NULL);
+    alarmStoreInstall(NULL);
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+}
+
+/* ---- RS-ALM-07: A FAIXA DE ALARME APARECE EM TODAS AS TELAS (13/10/2026) ----
+ *
+ * A IEC 60601-1-8 quer o sinalizador visivel com qualquer coisa aberta. Estava
+ * "implementado; nao verificado em todas as telas": os casos existentes olham a
+ * faixa na tela inicial e na monitoracao. Aqui o roteiro inteiro e percorrido, e
+ * em cada tela se levanta uma condicao tecnica DEPOIS de carregar (falha de
+ * gravacao, que nenhum roteiro mexe dali em diante) e se confere:
+ *   - o rotulo da faixa esta visivel, com a mensagem do alarme mais grave, e
+ *     dentro da tela;
+ *   - nada desenhado POR CIMA da barra de status o cobre (pagina, veu, painel,
+ *     camada de cima).
+ * Fica so no registro, sem caso, o que ja e anomalia conhecida e aceita: o
+ * texto passar por baixo de um botao da propria barra ("i", sino).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/alarme-visivel.py).
+ * ------------------------------------------------------------------------ */
+static bool almVisivel(lv_obj_t * o)
+{
+    for(lv_obj_t * q = o; q != NULL; q = lv_obj_get_parent(q))
+        if(lv_obj_has_flag(q, LV_OBJ_FLAG_HIDDEN)) return false;
+    return true;
+}
+
+static bool almCruza(const lv_area_t * a, const lv_area_t * b)
+{
+    return !(a->x2 < b->x1 || b->x2 < a->x1 || a->y2 < b->y1 || b->y2 < a->y1);
+}
+
+static void runAlarmeVisivelTests()
+{
+    int olhadas = 0;
+    QStringList semFaixa, cobertas, sobBotao;
+
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    examFlowAbort();
+    alarmsInit();
+    for(int i = 0; i < S_TOUR_N; i++) {
+        sensorsTick(500);                     /* a volta do laco entre duas telas */
+        guiShowPage(NULL);
+        simSensorsSetMute(false);
+        s_tour[i].load();
+
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        settleAnims();                        /* o temporizador da barra redesenha */
+        lv_obj_update_layout(lv_screen_active());
+        olhadas++;
+
+        lv_obj_t * la = appStatusAlarmLabel();
+        const char * msg = alarmsTopMessage();
+        lv_area_t ar;
+        lv_obj_get_coords(la, &ar);
+        const bool naTela = almVisivel(la) && msg != NULL &&
+                            QString::fromUtf8(lv_label_get_text(la)) == QString::fromUtf8(msg) &&
+                            ar.x1 >= 0 && ar.y1 >= 0 && ar.x2 <= 799 && ar.y2 <= 479 &&
+                            ar.x2 > ar.x1 && ar.y2 > ar.y1;
+        if(!naTela) {
+            semFaixa << s_tour[i].name;
+        }
+        else {
+            bool coberta = false;
+            lv_obj_t * tela = lv_screen_active();
+            const int32_t iBarra = lv_obj_get_index(StatusBar);
+            const uint32_t nf = lv_obj_get_child_count(tela);
+            for(uint32_t k = 0; k < nf; k++) {
+                lv_obj_t * f = lv_obj_get_child(tela, (int32_t)k);
+                if(f == StatusBar || (int32_t)k < iBarra) continue;   /* desenhado antes: por baixo */
+                if(lv_obj_has_flag(f, LV_OBJ_FLAG_HIDDEN)) continue;
+                lv_area_t fa;
+                lv_obj_get_coords(f, &fa);
+                if(almCruza(&fa, &ar)) coberta = true;
+            }
+            lv_obj_t * topo = lv_layer_top();
+            const uint32_t nt = lv_obj_get_child_count(topo);
+            for(uint32_t k = 0; k < nt; k++) {
+                lv_obj_t * f = lv_obj_get_child(topo, (int32_t)k);
+                if(lv_obj_has_flag(f, LV_OBJ_FLAG_HIDDEN)) continue;
+                lv_area_t fa;
+                lv_obj_get_coords(f, &fa);
+                if(almCruza(&fa, &ar)) coberta = true;
+            }
+            if(coberta) cobertas << s_tour[i].name;
+
+            /* anomalia conhecida: o texto por baixo de um botao da propria barra */
+            const uint32_t nb = lv_obj_get_child_count(StatusBar);
+            for(uint32_t k = 0; k < nb; k++) {
+                lv_obj_t * f = lv_obj_get_child(StatusBar, (int32_t)k);
+                if(f == la || lv_obj_has_flag(f, LV_OBJ_FLAG_HIDDEN)) continue;
+                if(!lv_obj_has_flag(f, LV_OBJ_FLAG_CLICKABLE)) continue;
+                lv_area_t fa;
+                lv_obj_get_coords(f, &fa);
+                if(almCruza(&fa, &ar)) { sobBotao << s_tour[i].name; break; }
+            }
+        }
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    }
+    simSensorsSetMute(false);
+    examFlowAbort();
+    alarmsInit();
+    settleAnims();
+
+    navLog << QString("      RS-ALM-07: %1 telas olhadas; sem faixa: %2; cobertas: %3; texto sob botao da barra (anomalia conhecida): %4")
+                  .arg(olhadas)
+                  .arg(semFaixa.isEmpty() ? QString("nenhuma") : semFaixa.join(", "))
+                  .arg(cobertas.isEmpty() ? QString("nenhuma") : cobertas.join(", "))
+                  .arg(sobBotao.isEmpty() ? QString("nenhuma") : sobBotao.join(", "));
+    navCheck("RS-ALM-07: o roteiro inteiro foi olhado", olhadas == S_TOUR_N && olhadas >= 41);
+    navCheck(qPrintable(QString("RS-ALM-07: com alarme ativo, a faixa aparece com a mensagem em "
+                                "todas as telas (%1 sem)").arg(semFaixa.size())),
+             semFaixa.isEmpty());
+    navCheck(qPrintable(QString("RS-ALM-07: e nada desenhado por cima da barra a cobre "
+                                "(%1 cobertas)").arg(cobertas.size())),
+             cobertas.isEmpty());
     loadCalHomeScreen();
 }
 
@@ -8643,6 +9060,12 @@ static void runNavTest()
     runFase2R9Tests();
 
     runP25Tests();
+
+    runP23Tests();
+
+    runPersistenciaTests();
+
+    runAlarmeVisivelTests();
 
     runRoteiroTests();
 

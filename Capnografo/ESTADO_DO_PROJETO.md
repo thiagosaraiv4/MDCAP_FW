@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **12/10/2026** — **P-25 IMPLEMENTADO NO SIMULADOR (decisão D-9 do Thiago): AS CURVAS DO EXAME ANTERIOR NÃO APARECEM MAIS EM "PRONTO".** A história da monitoração zera ao começar um exame novo e ao abortar a gravação, e o cadastro e a calibração não a alimentam; quem volta para olhar um exame finalizado continua vendo as curvas dele. Bateria **1074 ok / 0 falhas**, os 1065 anteriores conferidos pelo nome; oito sabotagens, todas pegas. Captura 39/39, olhada; firmware 503.092 B. **Regra nova de trabalho:** bateria, captura e sabotagem abrem o simulador e tomam a tela do PC; só rodam com o aviso do Thiago, e o ensaio antes é na plataforma sem janela. Ficam abertos o P-23 (teto de 24 h × exame contínuo), a recusa do sinal negativo na entrada e o CV populacional × amostral. A Fase 3 pede a bancada: em 12/10 não havia ST-LINK ligado.
+> Última atualização: **13/10/2026** — **GRUPO 5 DA LISTA DE PENDÊNCIAS, PRIMEIRA LEVA.** O Thiago pediu a lista completa do que falta e, dela, "faz o grupo 5 começando pelo aviso do teto de 24 h". Entraram: **o aviso do encerramento pelo teto de 24 h** (P-23: texto e cor próprios na monitoração e na tela inicial; não é alarme; o recomeço do exame contínuo segue em aberto); **casos de bateria para a persistência de ajustes e de limites** (RS-ARM-05 e RS-ALM-11 não tinham verificação automática); e **a faixa de alarme conferida nas 41 telas do roteiro** (RS-ALM-07). Bateria **1099 ok / 0 falhas**; quinze sabotagens, todas pegas; captura 41/41; firmware 503.548 B. **Falta do grupo 5:** alvo de toque nas telas modais, tirar do build os drivers de SpO2 e EtCO2, citar três bibliotecas na tela de Licenças, itens A-05 a A-13 da auditoria de temas, compilar com mais avisos, os scripts de checagem ARM e um caso para a guarda de `MemVertex`.
+>
+> Antes, em **12/10/2026** — **P-25 IMPLEMENTADO NO SIMULADOR (decisão D-9 do Thiago), commit `419b12b`: AS CURVAS DO EXAME ANTERIOR NÃO APARECEM MAIS EM "PRONTO".** A história da monitoração zera ao começar um exame novo e ao abortar a gravação, e o cadastro e a calibração não a alimentam; quem volta para olhar um exame finalizado continua vendo as curvas dele. Bateria **1074 ok / 0 falhas**, os 1065 anteriores conferidos pelo nome; oito sabotagens, todas pegas. Captura 39/39, olhada; firmware 503.092 B. **Regra nova de trabalho:** bateria, captura e sabotagem abrem o simulador e tomam a tela do PC; só rodam com o aviso do Thiago, e o ensaio antes é na plataforma sem janela. Ficam abertos o P-23 (teto de 24 h × exame contínuo), a recusa do sinal negativo na entrada e o CV populacional × amostral. A Fase 3 pede a bancada: em 12/10 não havia ST-LINK ligado.
 >
 > Antes, em **08/10/2026, madrugada** — **FASE 2 IMPLEMENTADA NO SIMULADOR: R-5 E R-9** (commit `b52c7ea`, de 12/10). Commit e push em 12/10/2026, com o "seguimos" do Thiago; a árvore é a verificada em 08/10, sem mudança depois. **R-5:** sem consumo medido (VO2 abaixo de 1 mL/min, ou VCO2 negativo) o RQ e o REE valem zero, em vez de RQ infinito e de gasto sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". **R-9:** todos os vetores estáticos do rasterizador de fontes ganharam limite; o que não cabe não é desenhado. Bateria **1065 ok / 0 falhas**, os 1034 anteriores conferidos pelo nome; vinte sabotagens, uma por build, todas pegas (uma do R-5 passou verde na primeira rodada e mostrou um teto que eu tinha duplicado). Captura 39/39, olhada; firmware 503.092 B. **No alvo falta ler.** Ficam abertos: a recusa do sinal negativo na entrada (pede o contrato do MAG4), P-23 e P-25. Das fases do backlog resta a **Fase 3**, que pede a placa e o MAG na bancada.
 >
@@ -25,6 +27,103 @@
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 📋 O QUE FALTA, LISTA COMPLETA (13/10/2026)
+
+Pedida pelo Thiago em 13/10 ("o que ainda falta, lista completa de tudo que
+precisa"). Montada dos requisitos (DOC-SW-03), da análise de risco (DOC-SW-07),
+do backlog (DOC-SW-10), do documento de liberação (DOC-SW-11) e do relatório
+(§7), no estado do commit `419b12b`. **Quase tudo depende de três coisas fora do
+código: o formato dos dados do MAG4, a placa na bancada e decisões do Thiago ou
+da equipe clínica.** Quem mexer num item atualiza esta lista.
+
+**1. Depende do fornecedor do MAG4**
+- o formato dos quadros de dados, prometido para 01/09 e não recebido: sem ele não
+  há parser da recepção (R-7) e nenhum dado real chega à tela;
+- dados calculados ou crus: se crus, faltam detecção de ciclo respiratório,
+  integração de fluxo, Haldane e Weir sobre sinal cru, que não existem no código
+  nem estão dimensionados nas horas;
+- condição do gás, STPD ou ATPS (D-7), de que depende o Haldane (R-6);
+- validade da calibração (D-8): o alarme de calibração vencida não dispara em
+  build nenhum;
+- taxa de publicação e integridade do quadro (CRC ou soma);
+- recusas do MAG a comandos, hoje descartadas; a calibração da tela sempre aprova;
+- o que o MAG entrega no cadastro e na calibração, e se entrega negativo ao ler ar.
+
+**2. Depende da placa na bancada** (em 12/10 não havia ST-LINK ligado)
+- gravar o firmware atual: nada foi gravado desde o pacote de 10/09, então
+  nenhuma correção desde 24/09 rodou no alvo;
+- medir no alvo: relógio do exame (R-4), pergunta de abortar (R-8), contador de
+  recusas do rasterizador (R-9), desempenho com as telas atuais;
+- R-1, watchdog (vetado sem a placa no depurador); R-7, recepção da UART;
+- memória: pilha com guarda, limite do heap, ECC da SRAM3;
+- corrida na transmissão da USB; possível rasgo de imagem (inferência);
+- acertar o relógio do kit;
+- refazer o build oficial do CubeIDE, criar a configuração `DEMO=0` e provar que
+  gera o mesmo binário do Makefile (DT-1).
+
+**3. Depende da eletrônica do produto**
+- som de alarme (não há backend de áudio nem buzzer no kit);
+- armazenamento não volátil (exames, ajustes, limites e calibração em RAM);
+- exportação por USB: host com alimentação, ou a placa como disco;
+- energia: módulo de carga e bateria herdado, não adaptado.
+
+**4. Depende de decisão do Thiago ou da equipe clínica**
+- limiares clínicos de alarme (D-6; a planilha nunca chegou);
+- faixas de plausibilidade e limiar de estado estacionário (provisórios);
+- coeficientes das seis equações de predito (não conferidos por profissional);
+- P-23: o exame contínuo de vários dias recomeça sozinho depois do teto de 24 h?
+  (o aviso do encerramento foi feito em 13/10);
+- CV da monitoração (populacional) × CV do resultado (amostral);
+- exame abortado guardado como "interrompido" em vez de apagado (débito da D-5);
+- quem pode calibrar: operador ou só serviço autorizado;
+- classe de segurança do software (proposta: C) e as severidades e
+  probabilidades da análise de risco, em branco;
+- autorização para mexer em `demo_backends.*` e `mag_uart.c`: dela dependem o
+  aviso "dados de demonstração" e o tema que se perde ao reiniciar;
+- nome da fonte Ubuntu modificada (a licença pede renomear);
+- daltonismo: âmbar perto do vermelho de "Apagar", curva de EE perto do vermelho
+  de alarme.
+
+**5. Software que dá para fazer sem bancada** (o Thiago pediu este grupo em 13/10)
+- ✅ aviso do encerramento pelo teto de 24 h;
+- ✅ casos de bateria para a persistência de ajustes e limites;
+- ✅ faixa de alarme conferida em todas as telas do roteiro;
+- ⬜ alvo de toque nas telas modais;
+- ⬜ tirar do build os drivers antigos de SpO2 e EtCO2;
+- ⬜ citar na tela de Licenças as três bibliotecas que faltam (duas LGPL);
+- ⬜ itens A-05 a A-13 da auditoria de temas;
+- ⬜ compilar com mais avisos além de `-Wall`; consertar `check-arm*.sh`;
+- ⬜ caso para a guarda de `MemVertex` do rasterizador;
+- ⬜ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero.
+
+Os três marcados rodaram na plataforma normal na madrugada de 14/10 (bateria
+1099/0 duas vezes, captura 41/41 olhada) e entram no commit seguinte ao `419b12b`.
+Para o resto, a recomendação dada ao Thiago em 14/10: fazer os drivers mortos e
+a tela de Licenças, e deixar os outros cinco para depois da bancada.
+
+**6. Verificação que não foi refeita**
+- toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
+  `--usb`, desde 22/09;
+- capturas em inglês e espanhol e nos três temas;
+- fidelidade ao desenho, cor e quiosque, desde 22/09.
+
+**7. Documentação, processo e legal**
+- DT-2: anomalias conhecidas e CVEs dos SOUP; avaliação do software legado;
+- DT-3: LGPL ligada estaticamente; licença de uma terceira biblioteca;
+- DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,
+  plano de integração, unidades de software;
+- avaliação formal das mudanças de 06/10 a 13/10, e a de usabilidade da pergunta
+  de abortar;
+- a constante de versão do firmware continua em 1.0.0.
+
+**8. Simulador de apresentação**
+- o resultado da instalação da 1.0.13 no painel Advantech não voltou;
+- a 1.0.13 não tem nenhuma correção desde 24/09: decidir se sai pacote novo;
+- na pasta de envio o ZIP está como `MetabolixM1_simulador.zip`, sem a versão no
+  nome; o registro diz que o nome com versão tinha sido devolvido. Ninguém mexeu.
 
 ---
 
@@ -455,6 +554,33 @@ respondeu **"eu aviso"** para o uso da tela do PC.
 
 **Abertos em 12/10:** P-23 (teto de 24 h × exame contínuo), a recusa do sinal
 negativo na entrada (contrato do MAG4) e o CV populacional × amostral.
+
+**13/10: grupo 5 da lista de pendências, primeira leva.** A lista completa do
+que falta foi dada ao Thiago em 13/10 (oito grupos: MAG4, bancada, eletrônica do
+produto, decisões, software sem bancada, verificação a refazer, documentação e
+simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
+- **P-23, o aviso:** `STR_AUTO_FINISHED` na faixa da monitoração
+  ("Encerrado: limite de 24 h", em `COL_WARN`) e `STR_AUTO_FINISHED_HOME` com a
+  linha de baixo na tela inicial, quando `examFlowAutoFinished()`. Some ao
+  começar outro exame. Casos: `runP23Tests()`, 8, um deles conferindo que o
+  texto cabe numa linha da faixa estreita nos três idiomas. Telas 40 e 41 no
+  roteiro. **Não é alarme, não tem som, e o exame contínuo não recomeça
+  sozinho**: isso continua decisão clínica.
+- **Persistência:** `SplashRestoreSaved()` saiu do `SplashInit()` para a
+  bateria poder chamá-la; não muda o que faz. Casos: `runPersistenciaTests()`,
+  14, com o requisito no nome ("RS-ARM-05:", "RS-ALM-11:"), porque
+  "persistencia:" já era o prefixo dos casos do arquivo de pacientes.
+- **RS-ALM-07:** `runAlarmeVisivelTests()`, 3 casos, percorre as 41 telas com
+  uma condição técnica levantada depois de carregar. Em todas a faixa aparece
+  e não fica coberta; o texto longo passa por baixo dos botões da barra, que é
+  a anomalia já conhecida.
+- **Sabotagens:** `tools/controles/p23.py` (5), `persistencia.py` (7),
+  `alarme-visivel.py` (3), todas pegas, rodadas na plataforma sem janela em 13/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal, na madrugada de 14/10.
+- **Números:** bateria **1099 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1099-grupo5a.log`; captura
+  41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
+- **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
+  "GORD 100 %" (DOC-SW-10).
 
 **Próximo: Fase 3** (R-1 watchdog, R-7 recepção da UART, R-6 Haldane), **só com
 a placa no depurador e o MAG na bancada**. Sem bancada, o que resta é decisão

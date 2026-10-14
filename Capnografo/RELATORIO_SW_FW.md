@@ -7,9 +7,9 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 12/10/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08, 22/09, 25/09, 06/10, 07/10 e 08/10) |
+| **Data** | 13/10/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08, 22/09, 25/09, 06/10, 07/10, 08/10 e 12/10) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
-| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório. Em 25/09 e 06/10: o **R-2, o R-3 e o R-4** da Fase 1 (contexto único de exame, histórico zerado ao gravar, relógio do exame em tempo real), e a correção do roteiro de captura. Em 07/10: o **R-8** (abortar pede confirmação), que fecha a Fase 1 no simulador. Em 08/10: os modos `--nota` e `--arrasto` do toque real, que tinham deixado de chegar ao que testam, consertados e refeitos (§4.2); e a **Fase 2** no simulador, com as proteções numéricas e o "sem dado" do CV (R-5) e os limites dos vetores do rasterizador de fontes (R-9). Em 12/10: o P-25, as curvas do exame anterior fora da tela de "Pronto" |
+| **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório. Em 25/09 e 06/10: o **R-2, o R-3 e o R-4** da Fase 1 (contexto único de exame, histórico zerado ao gravar, relógio do exame em tempo real), e a correção do roteiro de captura. Em 07/10: o **R-8** (abortar pede confirmação), que fecha a Fase 1 no simulador. Em 08/10: os modos `--nota` e `--arrasto` do toque real, que tinham deixado de chegar ao que testam, consertados e refeitos (§4.2); e a **Fase 2** no simulador, com as proteções numéricas e o "sem dado" do CV (R-5) e os limites dos vetores do rasterizador de fontes (R-9). Em 12/10: o P-25, as curvas do exame anterior fora da tela de "Pronto". Em 13/10: o aviso do encerramento pelo teto de 24 h, e a verificação automática da persistência e da faixa de alarme em todas as telas |
 
 ---
 
@@ -68,7 +68,7 @@ HM_BL/Application/App/         lógica da aplicação — 5.215 linhas fora de g
     alarms.c     audio.c      sensors.c     calibration.c
     examFlow.c   examStore.c  examResults.c appDefaults.c
     settingsStore.c  calStore.c  alarmStore.c  patientArchive.c
-    gui/         19 arquivos .c, 11.944 linhas: as 39 telas do tour,
+    gui/         19 arquivos .c, 11.944 linhas: as 41 telas do tour,
                  navegação, tema, ícones e energia
 Simulador/                     simulador e instrumentos — 4.432 linhas
 tools/                         ferramentas de verificação
@@ -644,6 +644,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 08/10 | **Toque real: `--nota` e `--arrasto` voltam a chegar ao que testam.** Os dois andavam pelo roteiro de captura com PageDown; a tela 14 do roteiro deixa um exame gravando, e desde 24/09 as teclas do roteiro são recusadas gravando (R8-02). Em 07/10 o `--nota` saiu inválido, e o `--arrasto` tinha um segundo defeito atrás desse. O `--nota` passou a chegar pelo fluxo real (F2 e dois cliques de mouse); o `--arrasto`, por um gancho de teste do simulador (`HM_BL_TOUR=30`), que passa pela mesma guarda das teclas e só vale no arranque. Os dois rodam com o mouse e com o dedo, cada um num simulador novo. O firmware não mudou | SW (verificação) | `--nota` e `--arrasto` com código 0 (4 e 3 checagens, iguais com o mouse e com o dedo), cinco rodadas de cada; nove sabotagens, uma por build, todas pegas; bateria 1034/0 com os nomes de 07/10 conferidos, e a guarda do R8-02 vista falhar em dois casos com ela desfeita no lugar novo |
 | 08/10 | **Fase 2: R-5 e R-9.** Proteções numéricas: sem consumo medido (VO2 abaixo de 1 mL/min), RQ e REE valem zero, em vez de RQ infinito e de gasto energético sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". No rasterizador de fontes, todos os vetores estáticos ganharam limite: o que não cabe não é desenhado, em vez de escrever fora | FW07, FW (SOUP) | bateria 1065/0 com os anteriores conferidos pelo nome; vinte sabotagens, uma por build; captura 39/39; firmware 503.092 B de código. **No alvo falta ler** |
 | 12/10 | **P-25: as curvas do exame anterior não aparecem em "Pronto".** A história da monitoração (os dois gráficos e a janela de 5 min) só zerava ao começar a gravar: antes disso, a tela do exame novo mostrava as curvas do paciente anterior e um trecho no piso, do ar lido no cadastro e na calibração. Passa a zerar ao começar um exame novo e ao abortar a gravação, e a preparação não a alimenta; quem volta para olhar um exame finalizado continua vendo as curvas dele | FW07, SW01 | bateria 1074/0 com os anteriores conferidos pelo nome; oito sabotagens, uma por build; captura 39/39; firmware 503.092 B de código |
+| 13/10 | **Grupo 5, primeira leva.** O exame encerrado pelo teto de 24 h passa a dizer por quê, em texto e cor de aviso, na monitoração e na tela inicial (P-23); a persistência de ajustes e de limites de alarme ganhou verificação automática, que não tinha; e a faixa de alarme foi conferida nas 41 telas do roteiro | FW03, FW07, SW01 | bateria 1099/0 com os anteriores conferidos pelo nome; quinze sabotagens, uma por build; captura 41/41; firmware 503.548 B de código |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -675,7 +676,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 Três, todos executáveis por linha de comando e com código de saída.
 
 **Captura de telas** — `HM_BL_SHOTS=<dir> ./QtLvgl.exe`
-Percorre as 39 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
+Percorre as 41 telas, grava o *framebuffer* de cada uma em PNG 800×480 e
 encerra. Continua em 800×480 mesmo com o simulador ampliado para 1080p: a
 ampliação é de exibição, e a captura é anterior a ela — são os pixels exatos que
 o LVGL desenhou. Travamento faz o processo parar antes do fim. Foi o instrumento que
@@ -687,7 +688,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**1074 verificações** (1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**1099 verificações** (1074 com o P-25, 1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -737,16 +738,16 @@ Cada um com controle negativo próprio, descrito no cabeçalho.
 Os resultados de cada emissão ficam registrados, e não sobrescritos: um número
 que só existe na versão corrente não permite ver o que cresceu nem quando.
 
-| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | 21-26/08/2026 | 01-22/09/2026 | **24/09/2026** | **06/10/2026** | **07/10/2026** | **08/10/2026** | **08/10/2026, Fase 2** | **12/10/2026** |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | 38/38, código 0, do pacote 1.0.11 extraído | **38/38, código 0**, no build com as correções da Fase 1 | **38/38, código 0**, com o roteiro corrigido e as fotos olhadas (§4.3) | **39/39, código 0**, olhadas; a tela 39 é a pergunta de abortar | não refeita (o roteiro não mudou; o gancho de 08/10 fica fora da captura) | **39/39, código 0**, olhadas | **39/39, código 0**, olhadas; a tela 35 do roteiro foi corrigida (contava com as curvas da 34) |
-| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita |
-| Captura nos três temas | — | — | — | — | 37/37 em cada (21/09) | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita |
-| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita. **966/966 em 25/09** | **1014/1014, código 0**; os 988 de 25/09 conferidos pelo nome, e os 26 novos vistos falhar com a regra desfeita | **1034/1034, código 0**; os 1014 de 06/10 conferidos pelo nome, e os 20 novos vistos falhar com a regra desfeita | **1034/1034, código 0**, com o gancho de teste no simulador; os 1034 nomes de 07/10 conferidos. A guarda das teclas do roteiro (R8-02) mudou de função: com ela desfeita no lugar novo, caem dois casos | **1065/1065, código 0**; os 1034 anteriores conferidos pelo nome, e os 31 novos vistos falhar com a regra desfeita | **1074/1074, código 0**; os 1065 anteriores conferidos pelo nome, e os 9 novos vistos falhar com a regra desfeita |
-| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 34 telas varridas, 0 inalcançável | **34 telas varridas, 0 inalcançável**; as telas modais ficam fora da varredura | idem, na bateria de 06/10 | 39 telas no roteiro, **35 varridas, 0 inalcançável** | idem, na bateria de 08/10 | idem, na bateria da Fase 2 | idem, na bateria de 12/10 |
-| Toque real do Windows | — | — | — | — | 7 modos, todos aprovados, na cópia extraída da 1.0.13 | não refeito | não refeito | modo novo `--abortar`, para a pergunta de abortar: **código 0**, 12 checagens com o mouse e 12 com o dedo, o mesmo resultado; sete sabotagens, uma por build, todas pegas. Dos 7 modos anteriores só o `--nota` foi rodado, e saiu **inválido** (as teclas do tour são recusadas gravando desde 24/09; o `--arrasto` usa o mesmo caminho) | `--nota` e `--arrasto` **consertados e refeitos: código 0 nos dois**, 4 checagens com o mouse e 4 com o dedo no primeiro, 3 e 3 no segundo, o mesmo resultado; cinco rodadas de cada, uma com `--escala 0.8`; nove sabotagens, uma por build, todas pegas. O `--nota` chega pelo fluxo real, e o `--arrasto` por um gancho de teste do simulador (§4.1). `--abortar` refeito: código 0, e duas das sete sabotagens repetidas e pegas. Os outros modos não foram refeitos | não refeito depois da Fase 2 | não refeito |
-| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) | idem | idem | idem | idem | idem | idem |
-| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | Makefile do U5 compila e liga: 499.988 B de código | **500.172 B de código**, `.bss` igual, nenhum warning novo | **500.540 B de código**, `.bss` 2.475.032 B, nenhum warning novo (Makefile; o build do CubeIDE não foi refeito) | **502.532 B de código**, `.bss` 2.475.072 B, nenhum warning novo (Makefile) | não refeita: `HM_BL/` não mudou | **503.092 B de código**, `.bss` 2.475.064 B, nenhum warning novo (Makefile) | **503.092 B de código**, `.bss` 2.475.064 B, nenhum warning novo (Makefile) |
+| Instrumento | 10/08/2026 | 14-17/08/2026 | 18-19/08/2026 | 21-26/08/2026 | 01-22/09/2026 | **24/09/2026** | **06/10/2026** | **07/10/2026** | **08/10/2026** | **08/10/2026, Fase 2** | **12/10/2026** | **13/10/2026** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Captura de telas | 23/23, código 0 | 25/25, código 0 | 35/35, código 0 | 35/35, código 0 | 38/38, código 0, do pacote 1.0.11 extraído | **38/38, código 0**, no build com as correções da Fase 1 | **38/38, código 0**, com o roteiro corrigido e as fotos olhadas (§4.3) | **39/39, código 0**, olhadas; a tela 39 é a pergunta de abortar | não refeita (o roteiro não mudou; o gancho de 08/10 fica fora da captura) | **39/39, código 0**, olhadas | **39/39, código 0**, olhadas; a tela 35 do roteiro foi corrigida (contava com as curvas da 34) | **41/41, código 0**, olhadas; duas telas novas, do aviso de 24 h |
+| Captura em pt, en e es | — | 25/25 em cada | 35/35 em cada | 35/35 em cada, código 0 | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita |
+| Captura nos três temas | — | — | — | — | 37/37 em cada (21/09) | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita | não refeita |
+| Teste de navegação e lógica | 286/286, código 0 | 362/362, código 0 | 534/534, código 0 | 603/603, código 0 | 913/913, código 0, também da cópia extraída do pacote 1.0.13, sem Qt no PATH | **932/932, código 0**; os 913 anteriores conferidos pelo nome, e cada caso novo visto falhar com a correção desfeita. **966/966 em 25/09** | **1014/1014, código 0**; os 988 de 25/09 conferidos pelo nome, e os 26 novos vistos falhar com a regra desfeita | **1034/1034, código 0**; os 1014 de 06/10 conferidos pelo nome, e os 20 novos vistos falhar com a regra desfeita | **1034/1034, código 0**, com o gancho de teste no simulador; os 1034 nomes de 07/10 conferidos. A guarda das teclas do roteiro (R8-02) mudou de função: com ela desfeita no lugar novo, caem dois casos | **1065/1065, código 0**; os 1034 anteriores conferidos pelo nome, e os 31 novos vistos falhar com a regra desfeita | **1074/1074, código 0**; os 1065 anteriores conferidos pelo nome, e os 9 novos vistos falhar com a regra desfeita | **1099/1099, código 0**; os 1074 anteriores conferidos pelo nome; os 25 novos com quinze sabotagens, todas pegas |
+| Toque alcançável | 3 botões | 25 telas | 35 telas | 35 telas, 0 inalcançável | 34 telas varridas, 0 inalcançável | **34 telas varridas, 0 inalcançável**; as telas modais ficam fora da varredura | idem, na bateria de 06/10 | 39 telas no roteiro, **35 varridas, 0 inalcançável** | idem, na bateria de 08/10 | idem, na bateria da Fase 2 | idem, na bateria de 12/10 | 41 telas no roteiro, **37 varridas, 0 inalcançável** |
+| Toque real do Windows | — | — | — | — | 7 modos, todos aprovados, na cópia extraída da 1.0.13 | não refeito | não refeito | modo novo `--abortar`, para a pergunta de abortar: **código 0**, 12 checagens com o mouse e 12 com o dedo, o mesmo resultado; sete sabotagens, uma por build, todas pegas. Dos 7 modos anteriores só o `--nota` foi rodado, e saiu **inválido** (as teclas do tour são recusadas gravando desde 24/09; o `--arrasto` usa o mesmo caminho) | `--nota` e `--arrasto` **consertados e refeitos: código 0 nos dois**, 4 checagens com o mouse e 4 com o dedo no primeiro, 3 e 3 no segundo, o mesmo resultado; cinco rodadas de cada, uma com `--escala 0.8`; nove sabotagens, uma por build, todas pegas. O `--nota` chega pelo fluxo real, e o `--arrasto` por um gancho de teste do simulador (§4.1). `--abortar` refeito: código 0, e duas das sete sabotagens repetidas e pegas. Os outros modos não foram refeitos | não refeito depois da Fase 2 | não refeito | não refeito |
+| Checagem ARM | sem erros; 2 avisos | sem erros; os mesmos 2 | sem erros; os mesmos 2 | sem erros, **e também para cortex-m33** | scripts desatualizados desde 01/09 (ver 4.1) | idem | idem | idem | idem | idem | idem | idem |
+| Compilação para o alvo | — | — | **não havia projeto** | **`HM_BL` linka**; *Build* do CubeIDE 0 erros | Makefile do U5 compila e liga: 499.988 B de código | **500.172 B de código**, `.bss` igual, nenhum warning novo | **500.540 B de código**, `.bss` 2.475.032 B, nenhum warning novo (Makefile; o build do CubeIDE não foi refeito) | **502.532 B de código**, `.bss` 2.475.072 B, nenhum warning novo (Makefile) | não refeita: `HM_BL/` não mudou | **503.092 B de código**, `.bss` 2.475.064 B, nenhum warning novo (Makefile) | **503.092 B de código**, `.bss` 2.475.064 B, nenhum warning novo (Makefile) | **503.548 B de código**, `.bss` 2.475.064 B, nenhum warning novo (Makefile) |
 
 > A linha da compilação para o alvo é a única que muda de natureza entre
 > emissões: as outras medem o simulador, e esta mede se existe binário para o
@@ -971,8 +972,8 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 1074
-verificações e as 39 capturas são executadas no simulador, que não possui
+**6.0 A verificação automática não alcança a camada de firmware.** As 1099
+verificações e as 41 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
 mas não o executa. A diferença é concreta: o `assert` aborta no simulador e
@@ -1511,7 +1512,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1074 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1099 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--usb]
 python tools/toque-real-windows.py QtLvgl.exe [--nota|--arrasto|--abortar]   # binário de 08/10 em diante; num pacote mais antigo saem inválidos
@@ -1609,8 +1610,8 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência da calibração e desenho das telas — **1074
-verificações automáticas e 39 capturas**, todas passando. Eram 286 e 23 na 1ª
+de calendário, persistência da calibração e desenho das telas — **1099
+verificações automáticas e 41 capturas**, todas passando. Eram 286 e 23 na 1ª
 emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
 emissões, nas seções 3.3 a 3.5.
 
@@ -1642,7 +1643,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **1074 casos e 39 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **1099 casos e 41 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e

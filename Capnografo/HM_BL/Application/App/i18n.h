@@ -49,6 +49,8 @@ typedef enum {
     STR_NOT_READY, STR_NOT_READY_HINT,
     STR_EXAM_RUNNING, STR_EXAM_RUNNING_HINT,
     STR_EXAM_FINISHED, STR_RESUME_HINT,
+    /* exame encerrado pelo teto de 24 h (P-23) */
+    STR_AUTO_FINISHED, STR_AUTO_FINISHED_HOME, STR_AUTO_FINISHED_HINT,
     /* Desenho 1b. Os rotulos das celulas de leitura reaproveitam
      * STR_SENSOR_O2/CO2/FLOW da calibracao — e o mesmo sensor. */
     STR_HOME_BATTERY, STR_HOME_CAL_GAS, STR_HOME_CALIBRATE,

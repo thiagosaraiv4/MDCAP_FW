@@ -76,6 +76,16 @@ static const strLang_t str[STR_COUNT] = {
     [STR_EXAM_RUNNING_HINT] = {"Toque para voltar a monitoração. A gravação continua.",
                                "Tap to return to monitoring. Recording continues.",
                                "Toque para volver al monitoreo. La grabación continua."},
+    /* O exame que o TETO DE 24 H encerrou (P-23, 13/10/2026). Texto proprio,
+     * porque "Teste finalizado" diz que alguem finalizou, e aqui ninguem tocou
+     * em nada. O da monitoracao e curto: divide a faixa com o cronometro. */
+    [STR_AUTO_FINISHED]      = {"Encerrado: limite de 24 h", "Ended: 24 h limit",
+                                "Finalizado: límite de 24 h"},
+    [STR_AUTO_FINISHED_HOME] = {"Teste encerrado às 24 h", "Test ended at 24 h",
+                                "Finalizada a las 24 h"},
+    [STR_AUTO_FINISHED_HINT] = {"O exame chegou ao limite de 24 h e foi salvo.",
+                                "The exam reached the 24 h limit and was saved.",
+                                "El examen llegó al límite de 24 h y se guardó."},
     [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
                            "Prueba finalizada"},
     [STR_RESUME_HINT] = {"Toque para voltar a monitoração.",

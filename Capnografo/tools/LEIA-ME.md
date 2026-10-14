@@ -39,7 +39,7 @@ dependências, com estas exceções:
 | `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
 | `sim-construir.sh` | O simulador de depuração compila **e liga**? (ligação em duas etapas: o `ld` pode sair com erro calado e deixar um `.exe` zerado) |
 | `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? |
-| `sim-rodar.ps1 -tiros [-tema <t>]` | As 39 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto |
+| `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto |
 | `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1 |
 
 ```bash

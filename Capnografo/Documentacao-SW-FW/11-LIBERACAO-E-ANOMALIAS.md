@@ -36,7 +36,7 @@
 |---|---|
 | Estado | **não liberado**. É um demonstrador de interface |
 | Build oficial | CubeIDE (`.cproject`), configuração Debug com `DEMO=1`; a configuração de produção (`DEMO=0`) não existe ainda |
-| Último build verificado | commit `c556901`, **pelo Makefile**: 500.172 B de código, `DEMO=1`. O build do CubeIDE não foi refeito nesta data |
+| Último build verificado | árvore do grupo 5, de 13/10/2026 (commit seguinte ao `419b12b`), **pelo Makefile**: 503.548 B de código, `DEMO=1`. O build do CubeIDE não foi refeito |
 | Constante de versão | `HM_BL_VERSION "1.0.0"`, nunca mudada |
 | Gravado na placa | não, desde as telas novas e as correções de 24/09 |
 
@@ -47,7 +47,9 @@ anomalias residuais avaliadas):
 3. sem watchdog nem alarme sonoro;
 4. armazenamento só em RAM;
 5. classe de segurança não atribuída e análise de risco sem severidades;
-6. decisões D-1 a D-8 pendentes;
+6. decisões D-6 a D-8 pendentes (limiares clínicos de alarme; condição do gás e
+   formato dos quadros do MAG4; validade da calibração). D-1 a D-5 e D-9 estão
+   decididas e implementadas no simulador;
 7. não existe a configuração de produção (`DEMO=0`) no build oficial, e com
    `DEMO=0` o firmware não tem sensor nem armazenamento;
 8. risco de conformidade legal das bibliotecas LGPL (DOC-SW-06 §1.1).

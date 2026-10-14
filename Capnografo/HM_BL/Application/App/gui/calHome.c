@@ -501,10 +501,19 @@ static void refreshState(void)
     else if(live) {
         lv_label_set_text(ic_state, ICON_HEARTBEAT);
         lv_obj_set_style_text_color(ic_state, COL_TEXT_SEC, 0);
-        lv_label_set_text(lb_state, TXT(st == EXAM_FINISHED ? STR_EXAM_FINISHED
-                                                            : STR_READY_TO_START));
-        lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
-        lv_label_set_text(lb_stateHint, TXT(STR_RESUME_HINT));
+        if(st == EXAM_FINISHED && examFlowAutoFinished()) {
+            /* O teto de 24 h encerrou o exame (P-23). Se o aparelho ficou nesta
+             * tela, e aqui que o operador le que a gravacao parou sozinha. */
+            lv_label_set_text(lb_state, TXT(STR_AUTO_FINISHED_HOME));
+            lv_obj_set_style_text_color(lb_state, COL_WARN, 0);
+            lv_label_set_text(lb_stateHint, TXT(STR_AUTO_FINISHED_HINT));
+        }
+        else {
+            lv_label_set_text(lb_state, TXT(st == EXAM_FINISHED ? STR_EXAM_FINISHED
+                                                                : STR_READY_TO_START));
+            lv_obj_set_style_text_color(lb_state, COL_TEXT, 0);
+            lv_label_set_text(lb_stateHint, TXT(STR_RESUME_HINT));
+        }
     }
     else {
         /* SO AS TECNICAS. Fisiologico diz que o PACIENTE saiu da faixa, nao que
@@ -587,6 +596,7 @@ static void stateTask(lv_timer_t * t)
 }
 
 lv_obj_t * calHomeStateLabel(void) { return lb_state; }
+lv_obj_t * calHomeStateHint(void)    { return lb_stateHint; }
 lv_obj_t * calHomeStateIcon(void)  { return ic_state; }
 lv_obj_t * calHomeMetricLabel(uint32_t i) { return (i < METRIC_N) ? lb_metricVal[i] : NULL; }
 

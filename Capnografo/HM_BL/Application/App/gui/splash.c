@@ -261,6 +261,37 @@ static void buildSplashVisual(void)
 
 }
 
+/**
+ * O que ficou gravado volta ao modelo: ajustes e limites de alarme.
+ *
+ * Era um trecho do SplashInit(). Saiu para uma funcao propria em 13/10/2026,
+ * sem mudar uma linha do que faz, porque a bateria nao tinha como chama-lo: a
+ * regra "limite gravado e recusado levanta alarme tecnico" (RS-ALM-11) estava
+ * implementada e sem verificacao nenhuma. Chamar SEMPRE depois do
+ * resetSettings().
+ */
+void SplashRestoreSaved(void)
+{
+    /* O idioma precisa ja estar posto quando as telas se montarem — cada uma
+     * nasce com o texto do idioma corrente. Sem backend instalado (o caso do
+     * MCU hoje) isto nao faz nada. */
+    settingsStoreLoad();
+
+    /* Limites de alarme. Vem depois do resetSettings() pela mesma razao, e
+     * antes das telas porque a de limites desenha os valores na criacao.
+     *
+     * Seguro chamar alarmsSetCondition() aqui: alarmsInit() roda em main_app()
+     * ANTES de SplashInit(), entao levantar a condicao agora nao e apagado
+     * pela inicializacao do modulo. Se a ordem mudar, este aviso some sem
+     * ninguem notar — o alarme simplesmente nao aparece. */
+    if(alarmStoreLoad() == ALARM_STORE_REJECTED) {
+        /* So no bloco RECUSADO, nunca no ausente. Aparelho novo com limites de
+         * fabrica e o estado normal de fabrica, e alarme que nasce ligado
+         * ensina a ignorar alarme. */
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    }
+}
+
 void SplashInit()
 {
     buildSplashVisual();
@@ -281,24 +312,8 @@ void SplashInit()
     resetSettings();
 
     /* Logo apos os padroes, e antes de qualquer tela existir: o que estiver
-     * gravado sobrescreve a fabrica, e o idioma precisa ja estar posto quando
-     * as telas se montarem — cada uma nasce com o texto do idioma corrente.
-     * Sem backend instalado (o caso do MCU hoje) isto nao faz nada. */
-    settingsStoreLoad();
-
-    /* Limites de alarme. Vem depois do resetSettings() pela mesma razao, e
-     * antes das telas porque a de limites desenha os valores na criacao.
-     *
-     * Seguro chamar alarmsSetCondition() aqui: alarmsInit() roda em main_app()
-     * ANTES de SplashInit(), entao levantar a condicao agora nao e apagado
-     * pela inicializacao do modulo. Se a ordem mudar, este aviso some sem
-     * ninguem notar — o alarme simplesmente nao aparece. */
-    if(alarmStoreLoad() == ALARM_STORE_REJECTED) {
-        /* So no bloco RECUSADO, nunca no ausente. Aparelho novo com limites de
-         * fabrica e o estado normal de fabrica, e alarme que nasce ligado
-         * ensina a ignorar alarme. */
-        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
-    }
+     * gravado sobrescreve a fabrica (ver SplashRestoreSaved, acima). */
+    SplashRestoreSaved();
 }
 
 void SplashPreviewForTest(int32_t pos)

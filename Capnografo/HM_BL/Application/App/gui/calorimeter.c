@@ -2298,7 +2298,14 @@ void calorimeterTranslateWidgets(void)
     }
     else switch(examFlowState()) {
         case EXAM_RECORDING: txt = TXT(STR_COLLECTING);     col = COL_ACCENT;   break;
-        case EXAM_FINISHED:  txt = TXT(STR_TEST_DONE);      col = COL_OK;       break;
+        case EXAM_FINISHED:
+            /* ENCERRADO PELO TETO DE 24 H (P-23, 13/10/2026). O exame para
+             * sozinho, salvo, e ate aqui a tela dizia "Teste finalizado" em
+             * verde, como se alguem tivesse tocado em finalizar. Quem volta
+             * horas depois precisa saber que a gravacao PAROU, e por que. */
+            if(examFlowAutoFinished()) { txt = TXT(STR_AUTO_FINISHED); col = COL_WARN; }
+            else                       { txt = TXT(STR_TEST_DONE);     col = COL_OK;   }
+            break;
         case EXAM_READY:     txt = TXT(STR_READY_TO_START); col = COL_TEXT_SEC; break;
         default:             txt = TXT(hmbl.monitor.testMode == MODE_VENTILATOR
                                           ? STR_MODE_VENT_HDR : STR_MODE_SPONT_HDR);
@@ -3175,6 +3182,7 @@ const int32_t * calorimeterTrendData(calTrendId_t id)
 }
 
 lv_obj_t * calorimeterHeaderMsg(void)   { return lb_elapsed; }
+lv_obj_t * calorimeterStateLabel(void)  { return lb_state; }
 lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;

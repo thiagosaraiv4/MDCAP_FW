@@ -248,3 +248,8 @@ Marcos, para orientar a busca:
          A historia da monitoracao zera ao comecar um exame novo e ao
          abortar a gravacao, e o cadastro e a calibracao nao a alimentam
          (decisao D-9). Bateria 1074/0, firmware 503.092 B
+- 13/10  grupo 5 da lista de pendencias, primeira leva: aviso do
+         encerramento pelo teto de 24 h (texto e cor proprios); casos de
+         bateria para a persistencia de ajustes e de limites; faixa de
+         alarme conferida nas 41 telas do roteiro. Bateria 1099/0,
+         firmware 503.548 B

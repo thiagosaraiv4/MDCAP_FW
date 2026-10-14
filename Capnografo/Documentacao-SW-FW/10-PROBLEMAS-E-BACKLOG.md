@@ -83,7 +83,7 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Sem backend de áudio no firmware | aberto; depende da placa |
 | revisão de 23/09 | Corrida no `DIEPEMPMSK` da USB (só a bancada) | aberto |
 | revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | aberto |
-| revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | aberto |
+| revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |
 | revisão de 23/09 | Compila só com `-Wall` | aberto |
 | `AUDITORIA_TEMAS.md` | A-02 (tema se perde no reinício no MCU), A-05 a A-13 | aberto |

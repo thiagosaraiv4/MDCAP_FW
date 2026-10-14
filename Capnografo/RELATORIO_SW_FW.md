@@ -7,7 +7,7 @@
 | **Projeto** | Calorímetro Hospitalar — IHM |
 | **Referência** | Proposta *Orçamento Calorímetro Hospitalar (IHM)* |
 | **Versão do firmware** | 1.0.0 |
-| **Data** | 13/10/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08, 22/09, 25/09, 06/10, 07/10, 08/10 e 12/10) |
+| **Data** | 14/10/2026 (1ª emissão 09/08/2026; anteriores em 26/08, 27/08, 31/08, 22/09, 25/09, 06/10, 07/10, 08/10, 12/10 e 13/10) |
 | **Repositório** | `Capnografo`, branch `main` — `HM_BL/` (firmware, com `Application/` dentro — lógica e telas), `Simulador/` (verificação) |
 | **Nesta emissão** | o pacote **1.0.13** do simulador, aprovado e congelado para a apresentação no painel Advantech (tag `v1.0.13`), com a **auditoria externa** que lhe deu GO com condições; **duas revisões independentes do firmware** (23 e 24/09), feitas por agentes sem o contexto do projeto, que o classificam como **demonstrador de interface, e não instrumento de medida**, e viraram o backlog R-1 a R-9 (§7.4); e as **cinco correções da Fase 1 que não dependiam de decisão**, com a bateria em 932 verificações (966 em 25/09). Na emissão de 22/09: as telas aprovadas do designer, o Resumo diário, peso e altura, exame real e pendrive no simulador, modo quiosque e tinta branca. Em 25/09: a **documentação do ciclo de vida** (IEC 62304) em `Documentacao-SW-FW/`, a **auditoria independente** dela e as correções que a auditoria pediu neste relatório. Em 25/09 e 06/10: o **R-2, o R-3 e o R-4** da Fase 1 (contexto único de exame, histórico zerado ao gravar, relógio do exame em tempo real), e a correção do roteiro de captura. Em 07/10: o **R-8** (abortar pede confirmação), que fecha a Fase 1 no simulador. Em 08/10: os modos `--nota` e `--arrasto` do toque real, que tinham deixado de chegar ao que testam, consertados e refeitos (§4.2); e a **Fase 2** no simulador, com as proteções numéricas e o "sem dado" do CV (R-5) e os limites dos vetores do rasterizador de fontes (R-9). Em 12/10: o P-25, as curvas do exame anterior fora da tela de "Pronto". Em 13/10: o aviso do encerramento pelo teto de 24 h, e a verificação automática da persistência e da faixa de alarme em todas as telas |
 
@@ -645,6 +645,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 08/10 | **Fase 2: R-5 e R-9.** Proteções numéricas: sem consumo medido (VO2 abaixo de 1 mL/min), RQ e REE valem zero, em vez de RQ infinito e de gasto energético sem oxigênio; o CV sem dado passa a ser "sem dado" (`--`) na monitoração, no painel de Info, no resultado e no CSV, onde saía "0 %" em verde e "estável". No rasterizador de fontes, todos os vetores estáticos ganharam limite: o que não cabe não é desenhado, em vez de escrever fora | FW07, FW (SOUP) | bateria 1065/0 com os anteriores conferidos pelo nome; vinte sabotagens, uma por build; captura 39/39; firmware 503.092 B de código. **No alvo falta ler** |
 | 12/10 | **P-25: as curvas do exame anterior não aparecem em "Pronto".** A história da monitoração (os dois gráficos e a janela de 5 min) só zerava ao começar a gravar: antes disso, a tela do exame novo mostrava as curvas do paciente anterior e um trecho no piso, do ar lido no cadastro e na calibração. Passa a zerar ao começar um exame novo e ao abortar a gravação, e a preparação não a alimenta; quem volta para olhar um exame finalizado continua vendo as curvas dele | FW07, SW01 | bateria 1074/0 com os anteriores conferidos pelo nome; oito sabotagens, uma por build; captura 39/39; firmware 503.092 B de código |
 | 13/10 | **Grupo 5, primeira leva.** O exame encerrado pelo teto de 24 h passa a dizer por quê, em texto e cor de aviso, na monitoração e na tela inicial (P-23); a persistência de ajustes e de limites de alarme ganhou verificação automática, que não tinha; e a faixa de alarme foi conferida nas 41 telas do roteiro | FW03, FW07, SW01 | bateria 1099/0 com os anteriores conferidos pelo nome; quinze sabotagens, uma por build; captura 41/41; firmware 503.548 B de código |
+| 14/10 | **Grupo 5, segunda leva.** Os drivers antigos de SpO2 e EtCO2, inertes mas presos à UART4 do MAG, saíram do build e do repositório (P-21); e a tela de Licenças passou a citar as três bibliotecas que faltavam, duas delas LGPL | SW06 | bateria 1103/0 com os anteriores conferidos pelo nome; cinco sabotagens; nenhum símbolo dos drivers no ELF; firmware 505.428 B de código |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,
@@ -688,7 +689,7 @@ de fragmentação, causa de um travamento intermitente que a suíte, executada u
 única vez, não distinguia de ausência de falha.
 
 **Teste de navegação e lógica** — `HM_BL_NAVTEST=<arquivo> ./QtLvgl.exe`
-**1099 verificações** (1074 com o P-25, 1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
+**1103 verificações** (1099 com o grupo 5, 1074 com o P-25, 1065 com a Fase 2, 1034 com o R-8, 1014 com o R-4, 988 com o R-2 e o R-3, 966 depois da auditoria de 25/09, 932 em 24/09, 913 no pacote 1.0.13, 910 antes das decisões de 22/09, 888 no pacote 1.0.12, 877 em 21/09; eram 286 em 10/08, 362 em 17/08, 534 em 19/08, 547 em 27/08, 603 em 02/09, 619 em 04/09, 643 em 05/09 e 654 em 06/09): destinos de navegação,
 pilha de retorno, máquina de estados do exame, motor de alarmes, sequência
 sonora, supervisão do enlace de sensores, caminhos de falha do armazenamento,
 cadência das séries de tendência, ajuste do relógio, cobertura de idioma, valores
@@ -972,7 +973,7 @@ encolhe conforme o mês.
 Cada limitação é seguida da razão, para que a decisão possa ser revista com
 conhecimento de causa.
 
-**6.0 A verificação automática não alcança a camada de firmware.** As 1099
+**6.0 A verificação automática não alcança a camada de firmware.** As 1103
 verificações e as 41 capturas são executadas no simulador, que não possui
 controlador de display, acelerador gráfico, memória externa, cache, unidade de
 proteção de memória nem interrupções. A compilação para o U5 liga o binário,
@@ -1473,7 +1474,7 @@ declara isso ao operador em vez de deixá-lo supor.
 | Fonte Ubuntu | Regular 0.83 (Canonical), **modificada** | Fonte da interface, embutida no firmware como TTF. É subconjunto com 50 glifos do Latin Extended-A trocados por ícones. UFL 1.0 exibida na tela de Licenças desde 21/08/2026 |
 | **String** (Wiring/Arduino, Paul Stoffregen) | sem versão declarada | Classe `String` usada pelo driver do carregador. **LGPL 2.1** (`String.hpp:1-20`) |
 | **BQ24295** (daumemo.com, VIDI-X) | sem versão declarada | Driver do carregador de bateria. **LGPL**, com a v3 recomendada (`BQ24295.cpp:34-40`) |
-| **BQ27441** (SparkFun) | sem versão declarada | Driver do medidor de bateria. **Licença não declarada no arquivo** |
+| **BQ27441** (SparkFun) | sem versão declarada | Driver do medidor de bateria. Licença não declarada no arquivo; **MIT** pelo repositório de origem, lido em 14/10/2026 |
 | Ícones Lucide | rasterizados em A8 | Ícones das telas. ISC |
 
 O ThorVG (0.15.3) vem com o LVGL mas está **desligado** (`LV_USE_THORVG_INTERNAL 0`,
@@ -1481,7 +1482,9 @@ O ThorVG (0.15.3) vem com o LVGL mas está **desligado** (`LV_USE_THORVG_INTERNA
 
 > ⚠️ **Risco de conformidade legal de SOUP: LGPL ligada estaticamente
 > (registrado em 25/09/2026).** `String` (LGPL 2.1) e `BQ24295` (LGPL) estão
-> ligadas estaticamente no firmware, e nenhuma aparece na tela de Licenças.
+> ligadas estaticamente no firmware. Até 14/10/2026 nenhuma aparecia na tela de
+> Licenças; desde então as três aparecem, com o aviso de cada uma, mas não o
+> texto completo da LGPL.
 > Nenhuma das três bibliotecas acima compila no simulador, então a bateria não
 > as exercita. **Plano de ação, decidido pelo responsável técnico:** analisar
 > o isolamento, ou trocar por alternativas de licença permissiva, em ciclos
@@ -1512,7 +1515,7 @@ SOUP (ver 2.2).
 ```bash
 # Simulador (Qt Creator: abrir Simulador/QtLvgl.pro)
 HM_BL_SHOTS=C:/dev/shots     ./QtLvgl.exe    # 38 PNGs + heap.csv, código 0
-HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1099 verificações, código 0
+HM_BL_NAVTEST=C:/dev/nav.txt ./QtLvgl.exe    # 1103 verificações, código 0
 HM_BL_THEME=claro|contraste                  # as capturas num tema
 python tools/toque-real-windows.py MetabolixM1.exe --sem-qt-no-path [--widgets|--saida|--barra|--usb]
 python tools/toque-real-windows.py QtLvgl.exe [--nota|--arrasto|--abortar]   # binário de 08/10 em diante; num pacote mais antigo saem inválidos
@@ -1610,7 +1613,7 @@ BSD-3-Clause, não melhoria opcional.
 
 A verificação disponível cobre navegação, máquina de estados, motor de alarmes,
 supervisão do enlace de sensores, caminhos de falha do armazenamento, aritmética
-de calendário, persistência da calibração e desenho das telas — **1099
+de calendário, persistência da calibração e desenho das telas — **1103
 verificações automáticas e 41 capturas**, todas passando. Eram 286 e 23 na 1ª
 emissão (09/08); a série por data está em §4.1, e o que foi feito entre as
 emissões, nas seções 3.3 a 3.5.
@@ -1643,7 +1646,7 @@ tinta branca, sobre preenchimentos escurecidos até 4,71:1. Na mesma noite, uma
 revisão clínica da tela levou a duas correções do aparelho que nenhum dado do
 simulador tinha exercitado: sem paciente o sensor lê o ar, e isso acendia um
 alarme técnico e sujava o gráfico do exame seguinte. A
-verificação chegou a **1099 casos e 41 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
+verificação chegou a **1103 casos e 41 telas** (913 no pacote 1.0.13), e o pacote de apresentação é
 auditado a partir da cópia extraída, sem o Qt do desenvolvedor no caminho.
 
 **Nesta emissão (24/09/2026).** O pacote 1.0.13 foi aprovado, congelado e

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **13/10/2026** — **GRUPO 5 DA LISTA DE PENDÊNCIAS, PRIMEIRA LEVA.** O Thiago pediu a lista completa do que falta e, dela, "faz o grupo 5 começando pelo aviso do teto de 24 h". Entraram: **o aviso do encerramento pelo teto de 24 h** (P-23: texto e cor próprios na monitoração e na tela inicial; não é alarme; o recomeço do exame contínuo segue em aberto); **casos de bateria para a persistência de ajustes e de limites** (RS-ARM-05 e RS-ALM-11 não tinham verificação automática); e **a faixa de alarme conferida nas 41 telas do roteiro** (RS-ALM-07). Bateria **1099 ok / 0 falhas**; quinze sabotagens, todas pegas; captura 41/41; firmware 503.548 B. **Falta do grupo 5:** alvo de toque nas telas modais, tirar do build os drivers de SpO2 e EtCO2, citar três bibliotecas na tela de Licenças, itens A-05 a A-13 da auditoria de temas, compilar com mais avisos, os scripts de checagem ARM e um caso para a guarda de `MemVertex`.
+> Última atualização: **14/10/2026** — **GRUPO 5, SEGUNDA LEVA: OS DRIVERS ANTIGOS DE SpO2 E EtCO2 SAÍRAM, E A TELA DE LICENÇAS CITA AS TRÊS BIBLIOTECAS QUE FALTAVAM.** Os drivers eram inertes (nenhuma das duas UARTs é inicializada e a HAL recusava o `start()`), mas o de SpO2 estava preso à UART4 do MAG; foram apagados do repositório com o OK do Thiago, e nenhum símbolo deles sobra no ELF (P-21 controlado). A tela de Licenças passou a citar `String` e `BQ24295` (LGPL) e `BQ27441` (MIT, pelo repositório de origem); o texto completo da LGPL não está na tela, e se isso basta é da análise jurídica. Bateria **1103 ok / 0 falhas**; cinco sabotagens, todas pegas; firmware 505.428 B. **O resto do grupo 5** (alvo de toque nas telas modais, auditoria de temas A-05 a A-13, mais avisos de compilação e os `check-arm*.sh`, o caso do `MemVertex`, os arcos com "GORD 100 %") **fica para depois da bancada.**
+>
+> Antes, em **13/10/2026**, commit `decf2cd` — **GRUPO 5 DA LISTA DE PENDÊNCIAS, PRIMEIRA LEVA.** O Thiago pediu a lista completa do que falta e, dela, "faz o grupo 5 começando pelo aviso do teto de 24 h". Entraram: **o aviso do encerramento pelo teto de 24 h** (P-23: texto e cor próprios na monitoração e na tela inicial; não é alarme; o recomeço do exame contínuo segue em aberto); **casos de bateria para a persistência de ajustes e de limites** (RS-ARM-05 e RS-ALM-11 não tinham verificação automática); e **a faixa de alarme conferida nas 41 telas do roteiro** (RS-ALM-07). Bateria **1099 ok / 0 falhas**; quinze sabotagens, todas pegas; captura 41/41; firmware 503.548 B. **Falta do grupo 5:** alvo de toque nas telas modais, tirar do build os drivers de SpO2 e EtCO2, citar três bibliotecas na tela de Licenças, itens A-05 a A-13 da auditoria de temas, compilar com mais avisos, os scripts de checagem ARM e um caso para a guarda de `MemVertex`.
 >
 > Antes, em **12/10/2026** — **P-25 IMPLEMENTADO NO SIMULADOR (decisão D-9 do Thiago), commit `419b12b`: AS CURVAS DO EXAME ANTERIOR NÃO APARECEM MAIS EM "PRONTO".** A história da monitoração zera ao começar um exame novo e ao abortar a gravação, e o cadastro e a calibração não a alimentam; quem volta para olhar um exame finalizado continua vendo as curvas dele. Bateria **1074 ok / 0 falhas**, os 1065 anteriores conferidos pelo nome; oito sabotagens, todas pegas. Captura 39/39, olhada; firmware 503.092 B. **Regra nova de trabalho:** bateria, captura e sabotagem abrem o simulador e tomam a tela do PC; só rodam com o aviso do Thiago, e o ensaio antes é na plataforma sem janela. Ficam abertos o P-23 (teto de 24 h × exame contínuo), a recusa do sinal negativo na entrada e o CV populacional × amostral. A Fase 3 pede a bancada: em 12/10 não havia ST-LINK ligado.
 >
@@ -92,17 +94,17 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 - ✅ casos de bateria para a persistência de ajustes e limites;
 - ✅ faixa de alarme conferida em todas as telas do roteiro;
 - ⬜ alvo de toque nas telas modais;
-- ⬜ tirar do build os drivers antigos de SpO2 e EtCO2;
-- ⬜ citar na tela de Licenças as três bibliotecas que faltam (duas LGPL);
+- ✅ tirar do build os drivers antigos de SpO2 e EtCO2 (14/10: apagados; −1.872 B de código);
+- ✅ citar na tela de Licenças as três bibliotecas que faltavam (14/10; a da BQ27441 é MIT, lida no repositório de origem);
 - ⬜ itens A-05 a A-13 da auditoria de temas;
 - ⬜ compilar com mais avisos além de `-Wall`; consertar `check-arm*.sh`;
 - ⬜ caso para a guarda de `MemVertex` do rasterizador;
 - ⬜ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero.
 
-Os três marcados rodaram na plataforma normal na madrugada de 14/10 (bateria
-1099/0 duas vezes, captura 41/41 olhada) e entram no commit seguinte ao `419b12b`.
-Para o resto, a recomendação dada ao Thiago em 14/10: fazer os drivers mortos e
-a tela de Licenças, e deixar os outros cinco para depois da bancada.
+Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
+Licenças, na segunda leva, de 14/10. Os outros cinco ficam para depois da
+bancada, como recomendado ao Thiago em 14/10: são polimento, ou só se medem no
+alvo.
 
 **6. Verificação que não foi refeita**
 - toque real do Windows: modos padrão, `--widgets`, `--saida`, `--barra` e
@@ -581,6 +583,26 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**14/10: grupo 5, segunda leva.**
+- **P-21, drivers antigos:** saíram `Application/Devices/Spo2`,
+  `Application/Devices/EtCO2`, `Application/Drivers/Uart` e
+  `Simulador/Devices`; o `app.cpp` não cria mais `Spo2Sensor` nem
+  `EtCO2Sensor`. O `Uart.cpp` definia `HAL_UART_ErrorCallback` e
+  `HAL_UARTEx_RxEventCallback`, mas nenhuma interrupção chama a
+  `HAL_UART_IRQHandler`, e o `mag_uart.c` tem handle e interrupção próprios:
+  nada muda no comportamento. O primeiro `git rm` foi barrado pela permissão
+  automática; o Thiago aprovou numa pergunta, e a segunda tentativa passou. O `QtLvgl.pro`
+  perdeu as cinco linhas e o `INCLUDEPATH` de `Devices`; depois de mexer nele,
+  rodar o qmake (o `sim-construir.sh` não roda).
+- **RS-IHM-10:** `calLicenses.c` com três blocos no fim; o `LICENSE.md` da
+  SparkFun lido em 14/10 está em
+  `D:/arquivo-capnografo/referencias/licenca-sparkfun-bq27441-obtida-2026-10-14.md`.
+  Casos "RS-IHM-10: …" (4); sabotagens em `tools/controles/licencas.py` (5),
+  rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
+- **Números:** bateria **1103 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1103-grupo5b.log`; firmware
+  505.428 B (eram 503.548), `.bss` 2.474.640 B.
 
 **Próximo: Fase 3** (R-1 watchdog, R-7 recepção da UART, R-6 Haldane), **só com
 a placa no depurador e o MAG na bancada**. Sem bancada, o que resta é decisão
@@ -1288,7 +1310,7 @@ P-01 a P-22 do `Documentacao-SW-FW/07-RISCO-DE-SOFTWARE.md`.
 | A-1 | **Sem watchdog, e toda falha termina em laço infinito** com a última imagem na tela, números e faixa de alarme incluídos. O LTDC continua varrendo, então nada mostra que travou. São cinco caminhos: `Error_Handler`, `FaltaFatal`, `LV_ASSERT_HANDLER while(1)`, o `assert()` da newlib (22 chamadas no `gl_true_type.c`) e a espera sem teto pela GPU, cuja interrupção de erro é desligada. A semeadura de exames de demonstração leva até 15 s antes do laço e, com watchdog, teria de alimentá-lo | `main.c:379-386`, `:599-639`; `stm32u5xx_it.c:43-63`; `lv_conf.h:344`; `lv_draw_nema_gfx_stm32_hal.c:142-148`; `board_shim.c:149-154` | **R-1** (Fase 3) |
 | A-2 | **O relógio do exame é o timer da interface.** `examFlowTick(500)` roda com intervalo fixo em `calorimeterTask`. Cada abertura da tela de monitoração dá um tique a mais (via `guiBack`). O atraso do timer do LVGL nunca é recuperado | `calorimeter.c:2538`, `:2936`; `guiNav.c:157-159`; `lv_timer.c:348` | **R-4** (Fase 1) |
 | A-3 | **UART4 sem recepção útil.** Não há parser. Byte com erro de quadro ou ruído entra no anel como bom. O único consumidor é a ponte para a USB, 64 B por volta, e sem a CN2 aberta o anel enche e fica cheio. **DMA não é necessário**, desde que o parser consuma o anel a cada volta, sem depender da USB, e nada longo trave o laço. Candidatas a trava (INFERÊNCIA): `examResultsBestWindow` O(n·janela), o toque com timeout de 1 s e, no produto, 7 leituras I2C de 100 ms por segundo | `mag_uart.c:92-98`, `:168-186`, `:205-221`; `examResults.c:283-298`; `stm32u5g9j_discovery_bus.c:865`; `powerManager.cpp:36-58` | **R-7** (Fase 3; **protegido**) |
-| A-4 | **Código antigo sobre a UART4.** `Spo2Sensor(&huart4)` e `EtCO2Sensor(&huart7)` são iniciados no arranque sobre handles zerados; hoje são inertes (a HAL devolve BUSY). Se algum for ligado: leitura fora do vetor, escrita da FR por ISR sem `volatile`, e **dois handles para a mesma UART4** | `app.cpp:38-39`, `:588-589`; `Spo2.cpp:48-51`; `EtCO2.cpp:68-70`; `board_shim.c:61`; `mag_uart.c:85` | tirar do build ou pôr limites |
+| A-4 | **Código antigo sobre a UART4.** `Spo2Sensor(&huart4)` e `EtCO2Sensor(&huart7)` são iniciados no arranque sobre handles zerados; hoje são inertes (a HAL devolve BUSY). Se algum for ligado: leitura fora do vetor, escrita da FR por ISR sem `volatile`, e **dois handles para a mesma UART4** | `app.cpp:38-39`, `:588-589`; `Spo2.cpp:48-51`; `EtCO2.cpp:68-70`; `board_shim.c:61`; `mag_uart.c:85` | tirar do build ou pôr limites. **Feito em 14/10/2026: apagados do repositório (P-21)** |
 | A-5 | **Corrida na USB:** o laço e a ISR fazem leitura-modificação-escrita do `DIEPEMPMSK` sem trava. Só afeta o andaime de bancada | `stm32u5xx_ll_usb.c:851`; `stm32u5xx_hal_pcd.c:1154`, `:2307`; `usbd_cdc_if.c:60-76` | mascarar a interrupção da USB em `usbCdcEnvia` |
 | A-6 | **Possível rasgo de imagem:** `flush_cb` libera o buffer sem esperar o recarregamento do LTDC, e o painel (62,6 Hz) e o LVGL (16 ms) andam no mesmo ritmo. Só visual. INFERÊNCIA; o `lvgl_port.h` já registra | `main.c:474-478` | liberar no callback de recarregamento |
 | A-7 | **Memória.** O TLSF de 512 KiB aloca a cada `lv_label_set_text`, ~20 vezes a cada 500 ms, e se acabar cai em `while(1)`. O `malloc` da newlib também está ligado, pela `String` do `BQ24295::getStatus` (1 vez por segundo no produto; no kit não roda) e pelo `__assert_func`, com `_sbrk` sem limite. A pilha não tem guarda. A ECC da SRAM3 não é conferida no arranque, e o mapa de RAM contínuo depende dela desligada | `lv_conf.h:116`; `.ld:24-27` | conferir a ECC da SRAM3 e ligar o `MSPLIM` |

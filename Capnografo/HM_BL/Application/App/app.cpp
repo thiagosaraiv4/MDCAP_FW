@@ -19,7 +19,6 @@
 #include "examFlow.h"
 #include <stdio.h>
 #include <main.h>
-#include <Devices.hpp>
 #include <Drivers.hpp>
 
 system_t hmbl;
@@ -35,8 +34,11 @@ lv_style_t TitleStyle;
 lv_style_t buttonStyle;
 lv_timer_t *appTimer;
 
-SensorSpo2 Spo2Sensor(&huart4, &hmbl.sensorData.Spo2Wave, &hmbl.sensorData.Spo2,  &hmbl.sensorData.PR);
-SensorEtCO2 EtCO2Sensor(&huart7, &hmbl.sensorData.EtCo2Wave, &hmbl.sensorData.EtCo2,  &hmbl.sensorData.FR);
+/* Os drivers de SpO2 e EtCO2 herdados do capnografo (SensorSpo2 na huart4,
+ * SensorEtCO2 na huart7) sairam do build em 14/10/2026 (P-21). Eram inertes,
+ * porque nenhuma das duas UARTs e inicializada e a HAL recusava o start(), mas
+ * o de SpO2 apontava para a mesma UART4 do MAG e leria fora do vetor se alguem
+ * o ligasse. O MAG fala por Core/Src/mag_uart.c. */
 Rtc rtc(&hrtc);
 
 static void appTask(lv_timer_t * timer);
@@ -574,19 +576,18 @@ void main_app(void)
     TIM15->CCR1 = 800;
     TIM3->CCR2 = 200;
 
-/* Estas tres chamadas ficaram desligadas durante a depuracao da migracao para o
- * LVGL 9, para descartar travamento por periferico. Ficou provado que nao eram a
- * causa (o travamento era o motor de fontes TrueType nao inicializado), entao
- * voltaram ao normal.
+/* Esta chamada ficou desligada durante a depuracao da migracao para o LVGL 9,
+ * para descartar travamento por periferico. Ficou provado que nao era a causa
+ * (o travamento era o motor de fontes TrueType nao inicializado), entao voltou
+ * ao normal. Ate 14/10/2026 vinha junto o start() dos dois drivers antigos de
+ * UART, que sairam do build (ver o topo deste arquivo).
  *
  * Se algum dia o boot voltar a travar sem HardFault, desligar isto de novo
  * separa "problema de periferico" de "problema de interface" numa gravacao so:
- * sao as unicas chamadas de UART e I2C do arranque. */
+ * e a unica chamada de I2C do arranque. */
 #define ENABLE_PERIPHERALS_ON_BOOT 1
 
 #if ENABLE_PERIPHERALS_ON_BOOT
-    Spo2Sensor.start();
-    EtCO2Sensor.start();
     initPowerManager();
 #endif
 #endif

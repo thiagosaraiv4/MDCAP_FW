@@ -13,7 +13,6 @@ CONFIG += c++17
 # ---------------------------------------------------------------------------
 INCLUDEPATH += $$PWD
 INCLUDEPATH += $$PWD/Drivers
-INCLUDEPATH += $$PWD/Devices
 INCLUDEPATH += $$PWD/../HM_BL/Application/App
 INCLUDEPATH += $$PWD/../HM_BL/Application/Commons
 INCLUDEPATH += $$PWD/../HM_BL/Application/Fonts
@@ -129,8 +128,6 @@ SOURCES += \
     Drivers/DRV_BASE/drv_base.cpp \
     Drivers/DRV_PIT/drv_pit.cpp \
     Drivers/DRV_UART/drv_uart.cpp \
-    Devices/EtCO2/SensorEtCO2.cpp \
-    Devices/Spo2/SensorSpo2.cpp \
     lvglsimulator.cpp \
     main.cpp \
     mainwindow.cpp \
@@ -160,9 +157,6 @@ HEADERS += \
     Drivers/DRV_UART/drv_uart.hpp \
     Drivers/Rtc/Rtc.hpp \
     Drivers/drivers.hpp \
-    Devices/Devices.hpp \
-    Devices/EtCO2/SensorEtCO2.hpp \
-    Devices/Spo2/SensorSpo2.hpp \
     lvglsimulator.h \
     main.h \
     mainwindow.h \

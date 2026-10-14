@@ -190,7 +190,8 @@ cadeias sem discussao.
   isso e inofensivo e esta conferido no opcode - o handle esta
   zerado, a HAL devolve HAL_BUSY na hora e nao toca em
   registrador nenhum. Mas se voce rodar `nm` no arquivo e vir
-  SensorEtCO2, BQ24295_IC ou String, nao e engano: e isto.
+  BQ24295_IC ou String, nao e engano: e isto. (O SensorEtCO2,
+  que tambem aparecia, saiu do build em 14/10/2026.)
 
 O QUE VOCE DEVE VER:
 

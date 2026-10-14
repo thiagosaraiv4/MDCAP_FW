@@ -60,7 +60,22 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 13/10/2026
+## 3. Resultados de 24/09 a 14/10/2026
+
+**14/10, grupo 5, segunda leva:** bateria **1103 ok / 0 falhas**: os 1099 de
+13/10 conferidos pelo nome e 4 novos, "RS-IHM-10: …". Firmware pelo Makefile:
+505.428 B de código, `.bss` 2.474.640 B, nenhum warning novo. Cinco sabotagens em
+`tools/controles/licencas.py`, uma por build, todas pegas, rodadas na plataforma sem janela em 14/10, cujos veredictos bateram com os da normal em 08/10 e 12/10; a bateria (duas vezes) e a captura oficiais rodaram na plataforma normal.
+
+- *P-21, os drivers antigos de SpO2 e EtCO2.* Apagados do repositório, com os
+  substitutos do simulador. Verificado no binário: nenhum símbolo deles no ELF
+  (`arm-none-eabi-nm`), e a mesma busca acha 8 símbolos `SensorSpo2` no objeto
+  antigo, o que mostra que ela os acharia. Não há caso de bateria: o simulador
+  não compila o firmware.
+- *RS-IHM-10, a tela de Licenças.* `String`, `BQ24295` e `BQ27441` citadas,
+  um caso para cada; e um caso que rola a caixa até o fim e confere que a
+  última linha cai dentro da área visível, porque estar na string não é estar
+  na tela.
 
 **13/10, grupo 5, primeira leva:** bateria **1099 ok / 0 falhas**: os 1074 de
 12/10 conferidos pelo nome (dois mudam de nome, pela contagem de telas, de 39
@@ -407,7 +422,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas" | ✅ |
 | RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | runThemeTests | ✅ |
 | RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests | ✅ |
-| RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca" | 🟡 falta citar as bibliotecas LGPL (`String`, `BQ24295`) e a `BQ27441` (DOC-SW-06) |
+| RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca"; "RS-IHM-10: …" (4 casos, um deles confere na tela que a última linha aparece com a caixa rolada até o fim) | ✅ desde 14/10: as três que faltavam (`String` e `BQ24295`, LGPL; `BQ27441`, MIT) citadas com o aviso de cada uma. ⚠️ O texto completo da LGPL não está na tela; se basta é da análise jurídica (DOC-SW-06 §1.1) |
 | RS-IHM-11 | Tela de serviço: diagnóstico do enlace, identificação, teste do alto-falante… | "tela de servico (SW06)" | ✅ |
 | RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | "fatores de calibracao dos analisadores" | ✅ |
 | RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | — (só no alvo) | 🟡 compila; nunca ligada a um analisador |
@@ -427,7 +442,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 5 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 72 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 4 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -471,7 +486,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
 | P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09 | RS-IHM-09: ✅ | 🟡 |
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🔴 |
-| P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟡 |
+| P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟢 firmware pelo Makefile, 14/10 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
 | P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir | 🟡 simulador, 13/10: o aviso está feito; o recomeço segue em aberto |
 | P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |

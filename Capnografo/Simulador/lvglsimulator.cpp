@@ -260,10 +260,12 @@ static void loadDeleteConfirmDemo(void)
  * captura fotografaria um grafico vazio. */
 /* As licencas com o texto rolado ate o fim.
  *
- * A tela 21 mostra o comeco, que e o LVGL. O bloco da fonte Ubuntu e o
- * ultimo, e a UFL pede que a licenca possa ser lida pelo usuario -- entao a
- * prova de que ela E legivel tem de ser uma captura do FIM, e nao a string
- * contendo o texto. Ver a secao de 21/08/2026 no ESTADO. */
+ * A tela 21 mostra o comeco, que e o LVGL. A licenca tem de poder ser lida
+ * pelo usuario (a UFL pede isso com todas as letras), entao a prova de que o
+ * texto E legivel ate o fim tem de ser uma captura do FIM, e nao a string
+ * contendo o texto. Ver a secao de 21/08/2026 no ESTADO. Desde 14/10/2026 o
+ * ultimo bloco e o da BQ27441 (antes, o da NemaGFX; a fonte Ubuntu nunca foi a
+ * ultima, embora este comentario dissesse que sim). */
 static void loadCalLicensesEndDemo(void)
 {
     loadCalLicensesScreen();
@@ -8473,6 +8475,38 @@ static void runNavTest()
                  txt.contains("Think Silicon"));
         navCheck("o texto da permissao da NemaGFX esta presente",
                  txt.contains("copies of the Materials"));
+        /* As tres que ficaram de fora ate 14/10/2026 (DOC-SW-06 §1.1): estao
+         * ligadas no firmware, mas nao compilam aqui, entao so a tela as cita. */
+        navCheck("RS-IHM-10: o aviso da String, LGPL 2.1, esta presente",
+                 txt.contains("Copyright 2011, Paul Stoffregen")
+                 && txt.contains("version 2.1 of the License")
+                 && txt.contains("but WITHOUT ANY WARRANTY"));
+        navCheck("RS-IHM-10: o aviso do BQ24295, LGPL, esta presente",
+                 txt.contains("VIDI-X_BQ24295")
+                 && txt.contains("This project continues to be licensed under the GNU Lesser General Public"));
+        navCheck("RS-IHM-10: o aviso do BQ27441, SparkFun e MIT, esta presente",
+                 txt.contains("Copyright (c) 2016 SparkFun Electronics, Inc.")
+                 && txt.contains("SparkFun_BQ27441_Arduino_Library"));
+    }
+    /* Estar na string nao e estar na tela: o texto cresceu um terco e os
+     * avisos novos sao os ultimos. Rolada a caixa ate o fim, a ultima letra
+     * tem de cair dentro da area visivel dela. */
+    {
+        loadCalLicensesEndDemo();
+        lv_obj_t * caixa = lv_obj_get_parent(calLicensesText());
+        lv_obj_update_layout(caixa);
+        const char * t = lv_label_get_text(calLicensesText());
+        const uint32_t n = (uint32_t)lv_strlen(t);
+        lv_point_t p = {0, 0};
+        lv_label_get_letter_pos(calLicensesText(), n >= 2 ? n - 2 : 0, &p);
+        lv_area_t lb, cx;
+        lv_obj_get_content_coords(calLicensesText(), &lb);
+        lv_obj_get_content_coords(caixa, &cx);
+        const int32_t topo = lb.y1 + p.y;
+        const int32_t pe   = topo + lv_font_get_line_height(
+                                 lv_obj_get_style_text_font(calLicensesText(), LV_PART_MAIN));
+        navCheck("RS-IHM-10: rolada ate o fim, a ultima linha das licencas aparece dentro da caixa",
+                 n > 2 && topo >= cx.y1 && pe <= cx.y2 + 1);
     }
 
     /* --- equacoes de predito ---

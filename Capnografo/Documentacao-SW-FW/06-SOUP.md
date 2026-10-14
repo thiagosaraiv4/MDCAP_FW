@@ -38,7 +38,7 @@ e ficam na seção 4.
 | S-12 | **Ícones Lucide** | rasterizados em A8 | ISC | `gui/lucide.h` e dados | ícones das telas | rasterizados para o formato do LVGL |
 | S-13 | **String** (Wiring/Arduino, Paul Stoffregen) | sem versão declarada | **LGPL 2.1** (`String.hpp:1-20`) | `Application/Library/String/` | classe de texto usada pelo driver do carregador | desconhecido. **No ELF: 12 símbolos** |
 | S-14 | **BQ24295** (daumemo.com, VIDI-X) | sem versão declarada | **LGPL**, com a v3 recomendada (`BQ24295.cpp:34-40`) | `Application/Devices/BQ24295/` | driver do carregador de bateria da placa do produto | desconhecido. **No ELF: 4 símbolos** |
-| S-15 | **BQ27441** (SparkFun) | sem versão declarada | **EVIDÊNCIA AUSENTE**: o arquivo não traz licença (`BQ27441.cpp:1-5`) | `Application/Devices/BQ27441/` | driver do medidor de bateria da placa do produto | desconhecido. **No ELF: 14 símbolos** |
+| S-15 | **BQ27441** (SparkFun) | sem versão declarada | **MIT**, pelo `LICENSE.md` do repositório de origem, lido em 14/10/2026 (cópia em `D:/arquivo-capnografo/referencias`); o arquivo não traz licença (`BQ27441.cpp:1-5`) | `Application/Devices/BQ27441/` | driver do medidor de bateria da placa do produto | desconhecido. **No ELF: 14 símbolos** |
 
 S-13, S-14 e S-15 **não compilam no simulador** (`Simulador/QtLvgl.pro`), então a
 bateria de testes não as exercita. S-14 e S-15 servem a chips que o kit não tem.
@@ -50,8 +50,12 @@ decisão do responsável técnico.
 
 - `String` (LGPL 2.1) e `BQ24295` (LGPL) estão **ligadas estaticamente** no
   firmware.
-- **A tela de Licenças não cita nenhuma das duas**, nem a `BQ27441`.
-- A licença da `BQ27441` não está no arquivo.
+- Até 14/10/2026 a tela de Licenças não citava nenhuma das duas, nem a
+  `BQ27441`. **Desde então cita as três**, com o aviso que cada arquivo traz.
+  Não traz o texto completo da LGPL: se isso basta é parte da análise jurídica.
+- A licença da `BQ27441` não está no arquivo. A do repositório de origem é MIT,
+  "Copyright (c) 2016 SparkFun Electronics, Inc.", lida em 14/10/2026; falta
+  confirmar que a cópia daqui veio desse repositório e de uma versão sob ela.
 
 **Plano de ação, decidido pelo RT:** em ciclos futuros, analisar o isolamento
 dessas bibliotecas, ou trocá-las por alternativas de licença permissiva.
@@ -118,9 +122,9 @@ fazer.
 
 | Componente | Onde | No ELF | Uso hoje | Situação |
 |---|---|---|---|---|
-| `SensorSpo2` | `Application/Devices/Spo2/` | sim | iniciado no arranque sobre handle de UART zerado (`app.cpp:38-39`, `:588-589`); inerte | leitura fora do vetor se ligado (achado A-4); tirar do build |
-| `EtCO2` | `Application/Devices/EtCO2/` | 12 símbolos | idem | idem |
-| `Uart` | `Application/Drivers/Uart/` | 9 símbolos | base dos dois acima | idem |
+| `SensorSpo2` | `Application/Devices/Spo2/` (apagado) | não, desde 14/10 | era iniciado no arranque sobre handle de UART zerado, e inerte | **apagado do repositório em 14/10/2026** (P-21); o histórico do git guarda o código |
+| `EtCO2` | `Application/Devices/EtCO2/` (apagado) | não, desde 14/10 (eram 12 símbolos) | idem | idem |
+| `Uart` | `Application/Drivers/Uart/` (apagado) | não, desde 14/10 (eram 9 símbolos) | base dos dois acima; definia `HAL_UART_ErrorCallback` e `HAL_UARTEx_RxEventCallback`, que nenhuma interrupção chamava | idem |
 | `Rtc` | `Application/Drivers/Rtc/` | 2 símbolos | leitura e escrita do relógio | em uso |
 | `fifo` | `Application/Commons/fifo/` | 2 símbolos | fila genérica | a avaliar |
 | `commons`, `perf_measure` | `Application/Commons/` | sim | tipos e medida de tempo (`g_perf`) | em uso |
@@ -148,11 +152,11 @@ lacuna de documentação e o plano (manter, documentar ou retirar).
 ## 5. Pendências da qualidade
 
 1. **Levantar as anomalias conhecidas** de cada SOUP (§1.3).
-2. **LGPL:** análise de isolamento ou troca (§1.1); incluir as três bibliotecas
-   na tela de Licenças enquanto estiverem no binário; obter a licença da
-   `BQ27441`.
+2. **LGPL:** análise de isolamento ou troca (§1.1). Feito em 14/10/2026: as três
+   bibliotecas na tela de Licenças, e a licença da `BQ27441` lida no repositório
+   de origem (MIT).
 3. **NemaGFX:** obter a licença de redistribuição do binário da Think Silicon.
 4. **Fonte Ubuntu modificada:** renomear, como pede a cláusula 2 da UFL, ou
    decidir outra fonte.
-5. **Software legado:** avaliar cada componente em uso e decidir se `SensorSpo2`,
-   `EtCO2` e `Uart` saem do build (§3).
+5. **Software legado:** avaliar cada componente em uso. `SensorSpo2`, `EtCO2` e
+   `Uart` saíram do build e do repositório em 14/10/2026 (§3, P-21).

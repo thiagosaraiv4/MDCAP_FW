@@ -253,3 +253,6 @@ Marcos, para orientar a busca:
          bateria para a persistencia de ajustes e de limites; faixa de
          alarme conferida nas 41 telas do roteiro. Bateria 1099/0,
          firmware 503.548 B
+- 14/10  grupo 5, segunda leva: os drivers antigos de SpO2 e EtCO2 sairam
+         do build e do repositorio (P-21); a tela de Licencas cita String,
+         BQ24295 (LGPL) e BQ27441 (MIT). Bateria 1103/0, firmware 505.428 B

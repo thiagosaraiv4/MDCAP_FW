@@ -649,6 +649,7 @@ estão no `ESTADO_DO_PROJETO.md`.
 | 14/10 | **Grupo 5, terceira leva.** Sem RQ medido, os arcos de substrato e o RQ da monitoração mostram `--` em cor neutra, e não "GORD 100 %" nem "0,00" em âmbar (P-12); a guarda de `MemVertex` do rasterizador ganhou caso (R-9); a especificação do MAG4 foi atualizada, com quatro perguntas novas | FW03, SW01 | bateria 1111/0 com os anteriores conferidos pelo nome; sabotagens; firmware 505.668 B de código |
 | 14/10 | **Grupo 5, quinta leva.** Alvo de toque nas telas modais: cada tecla dos dois teclados, em todos os modos, e os controles do painel da nota (RS-IHM-06); auditoria de temas A-07, A-09, A-10, A-11 e A-13 | SW01 | bateria 1118/0 com os anteriores conferidos pelo nome; nove sabotagens; firmware 505.684 B de código |
 | 14/10 | **Verificação refeita.** Capturas em inglês, espanhol e nos temas claro e contraste, e o toque real do Windows, que não eram refeitos desde 22/09; achado e corrigido "1 exames" no singular | SW01, SW05 | bateria 1121/0; quatro sabotagens; 164 capturas olhadas; firmware 505.708 B de código |
+| 14/10 | **Captura reproduzível.** Na captura do roteiro o relógio do LVGL anda em tiques fixos, e a mesma árvore dá as mesmas 41 fotos; `tools/compara-capturas.py` acusa a tela que mudou desde a rodada de referência | SW01 | três rodadas iguais; controle com o relógio virtual desligado; bateria 1121/0 |
 
 > **Nota sobre a medida de fidelidade.** "Ficou parecido com o desenho" era
 > opinião. A ferramenta compara a GEOMETRIA dos blocos (onde começa a coluna,

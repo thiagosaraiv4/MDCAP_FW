@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **14/10/2026, tarde** — **A VERIFICAÇÃO QUE NÃO ERA REFEITA DESDE 22/09: CAPTURAS EM INGLÊS, ESPANHOL E NOS TEMAS CLARO E CONTRASTE, E O TOQUE REAL DO WINDOWS.** O Thiago voltou, viu a sessão reiniciar e mandou seguir até o fim do uso. As 164 capturas foram olhadas uma a uma; acharam "1 exames" na busca de paciente, nos três idiomas, corrigido com `txtExams()` e três casos. Toque real: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado. Bateria **1121 ok / 0 falhas**; firmware 505.708 B.
+> Última atualização: **14/10/2026, noite** — **A CAPTURA DO ROTEIRO É REPRODUZÍVEL, E HÁ UMA FERRAMENTA QUE ACUSA A TELA QUE MUDOU.** Na captura o relógio do LVGL anda em tiques fixos, e três rodadas da mesma árvore deram as mesmas 41 fotos. Com `tools/compara-capturas.py`, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas. Referência: `D:/arquivo-capnografo/referencias/tiros-20261014-relogio-virtual`. Bateria **1121 ok / 0 falhas**.
+>
+> Antes, na mesma tarde, commits `7a4be4a` e `4a880b2` — **A VERIFICAÇÃO QUE NÃO ERA REFEITA DESDE 22/09: CAPTURAS EM INGLÊS, ESPANHOL E NOS TEMAS CLARO E CONTRASTE, E O TOQUE REAL DO WINDOWS.** O Thiago voltou, viu a sessão reiniciar e mandou seguir até o fim do uso. As 164 capturas foram olhadas uma a uma; acharam "1 exames" na busca de paciente, nos três idiomas, corrigido com `txtExams()` e três casos. Toque real: sete dos oito modos passaram: o padrão (mouse e toques de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque), --widgets, --usb e --barra; --nota, --abortar e --arrasto com mouse e dedo iguais em todas as checagens. No --saida as sete checagens do gesto passaram, e as cinco da seta do mouse ficaram inconclusivas: o Windows não via mouse ligado (SM_MOUSEPRESENT = 0) e assim esconde a seta no sistema inteiro; refazer com o mouse ligado. Bateria **1121 ok / 0 falhas**; firmware 505.708 B.
 >
 > Antes, na mesma madrugada, commit `8cec9c6` — **GRUPO 5, QUINTA LEVA: ALVO DE TOQUE NAS TELAS MODAIS E CINCO ITENS DA AUDITORIA DE TEMAS.** Cada tecla dos dois teclados, em todos os modos, passou a ser medida pela área de clique que o LVGL usa (a menor tem 64×58 px), e o painel da nota com o teclado aberto também; o contorno de edição deixou de ser o vermelho de alarme (A-07); o seletor de tema tem caso que casa cada opção pelo nome nos três idiomas (A-11); e A-09, A-10 e A-13 foram feitos sem caso (latentes ou comentário). Bateria **1118 ok / 0 falhas**; firmware 505.684 B. **Do grupo 5 sobram A-05 e A-08, que são decisões de desenho, e A-06 e A-12, de bancada.**
 >
@@ -598,6 +600,19 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**14/10, noite: captura reproduzível.**
+- **Como:** `s_tickVirtual` em `Simulador/lvglsimulator.cpp`. Com
+  `HM_BL_SHOTS`, o `tick_get_cb()` devolve um contador que anda 16 ms por
+  `tick()` (e 10 ms por volta do `settleAnims()`), e o `captureStep()` espera
+  94 tiques por tela. Bateria, toque real e uso normal seguem em relógio real.
+- **Para comparar:** `python tools/compara-capturas.py <referência> <nova>`;
+  as máscaras (06, 08, 12 e 17) são só de relógio de parede, cada uma com o
+  motivo. Referência desta árvore, já olhada: `D:/arquivo-capnografo/referencias/tiros-20261014-relogio-virtual`. Mudança de
+  tela de propósito = olhar as acusadas e trocar a referência.
+- **Descartado:** pausar os temporizadores do aparelho na captura (tirou as
+  faixas de alarme e pôs valor ao vivo na tela 40).
+- **Plataforma normal × sem janela:** a captura com janela saiu igual, pixel a pixel, à sem janela (0 telas mudadas fora do relógio de parede).
 
 **14/10, tarde: a verificação refeita.**
 - **Capturas:** `D:/arquivo-capnografo/trabalho/tiros-8cec9c6/` tem as cinco

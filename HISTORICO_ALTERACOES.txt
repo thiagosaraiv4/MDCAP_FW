@@ -266,3 +266,5 @@ Marcos, para orientar a busca:
          A-11 e A-13. Bateria 1118/0, firmware 505.684 B
 - 14/10  verificacao refeita: capturas en/es e temas claro/contraste, toque
          real do Windows; "1 exames" corrigido. Bateria 1121/0, firmware 505.708 B
+- 14/10  captura reproduzivel: relogio virtual na captura do roteiro;
+         tools/compara-capturas.py. Bateria 1121/0

@@ -838,11 +838,28 @@ static lv_obj_t * visiblePageObj()
  * rajada de lv_timer_handler() nao faz o tempo andar. O laco sai assim que nada
  * mais anima, entao o teto nao custa tempo quando esta tudo bem.
  */
+/* RELOGIO VIRTUAL DA CAPTURA (14/10/2026).
+ *
+ * Na captura (HM_BL_SHOTS) o tique do LVGL nao vem do QElapsedTimer: anda
+ * CAPTURA_MS_POR_TIQUE a cada LvglSimulator::tick(), e a captura espera um
+ * numero fixo de tiques por tela. Os temporizadores do aparelho continuam
+ * todos rodando -- alarme, calibracao, barra de status, monitoracao --, mas
+ * disparam sempre o mesmo numero de vezes, entao a mesma arvore da as mesmas
+ * fotos. Fica de fora so o relogio de parede (data e hora do RTC do PC). Na
+ * bateria e no uso normal nada muda. */
+static bool   s_tickVirtual   = false;
+static qint64 s_tickVirtualMs = 0;
+static const int CAPTURA_MS_POR_TIQUE    = 16;
+static const int CAPTURA_TIQUES_POR_TELA = 94;    /* 1,5 s */
+
 static void settleAnims(int limiteMs = 2000)
 {
     QElapsedTimer w;
     w.start();
     while(lv_anim_count_running() > 0 && w.elapsed() < limiteMs) {
+        /* No relogio virtual a espera de verdade nao faz o tempo andar: anda
+         * ele, o mesmo tanto, para a animacao chegar ao fim. */
+        if(s_tickVirtual) s_tickVirtualMs += 10;
         lv_timer_handler();
         QThread::msleep(10);
     }
@@ -9532,7 +9549,7 @@ lv_indev_t * indev_keypad;
 
 static uint32_t tick_get_cb(void)
 {
-    return (uint32_t)(s_tick.elapsed() + s_tickSalto);
+    return (uint32_t)((s_tickVirtual ? s_tickVirtualMs : s_tick.elapsed()) + s_tickSalto);
 }
 
 void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
@@ -9627,6 +9644,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
      * LV_USE_SYSMON). Com o motor TrueType sem inicializar, isso desreferencia
      * a fonte vazia e o programa morre no arranque. */
     s_tick.start();
+    s_tickVirtual = !qgetenv("HM_BL_SHOTS").isEmpty();   /* ver s_tickVirtual */
     perf_init();
     lv_init();
     lv_tick_set_cb(tick_get_cb);
@@ -9839,6 +9857,7 @@ void LvglSimulator::tick()
      * chama (R-4, decisao D-4). O delta sai do tique do LVGL, que aqui e o
      * QElapsedTimer do simulador. A bateria roda DENTRO deste tick(), entao
      * enquanto ela roda isto nao e chamado: cada caso injeta o delta que quer. */
+    if(s_tickVirtual) s_tickVirtualMs += CAPTURA_MS_POR_TIQUE;
     {
         static uint32_t relogioAntes = lv_tick_get();
         const uint32_t relogioAgora = lv_tick_get();
@@ -10078,9 +10097,14 @@ void LvglSimulator::abrirSeletorUsb()
 void LvglSimulator::captureStep()
 {
     /* Da um tempo para a tela assentar (animacoes, primeiro desenho) antes de
-     * salvar e passar para a proxima. */
-    if(!m_shotTimer.isValid()) m_shotTimer.start();
-    if(m_shotTimer.elapsed() < 1500) return;
+     * salvar e passar para a proxima: 1,5 s, contados em TIQUES do relogio
+     * virtual da captura (ver s_tickVirtual), e nao em relogio real. Com 1,5 s
+     * reais, os temporizadores do aparelho disparavam duas ou tres vezes
+     * conforme a maquina, e as telas 09, 29 e 40 mudavam de uma rodada para
+     * outra sem mudanca de codigo (14/10/2026). */
+    static int tiquesNaTela = 0;
+    if(++tiquesNaTela < CAPTURA_TIQUES_POR_TELA) return;
+    tiquesNaTela = 0;
 
     if(m_shot >= 0 && m_shot < S_TOUR_N) {
         m_screenBuffer->save(QString("%1/%2.png").arg(m_shotDir, s_tour[m_shot].name), "PNG");
@@ -10137,7 +10161,6 @@ void LvglSimulator::captureStep()
     }
 
     showTourScreen(m_shot);
-    m_shotTimer.restart();
 }
 
 void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)

@@ -62,6 +62,24 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 14/10/2026
 
+**14/10, noite: a captura do roteiro passa a ser reproduzível.** Entre abrir a
+tela e fotografar havia 1,5 s de relógio real, e os temporizadores do aparelho
+disparavam duas ou três vezes conforme a máquina. Agora, só na captura, o
+relógio do LVGL anda 16 ms por tique do simulador, e a captura espera 94
+tiques por tela; todos os temporizadores continuam rodando (alarme,
+calibração, barra de status, monitoração). Bateria **1121 ok / 0 falhas**, os
+mesmos nomes.
+
+- *Medida:* três rodadas seguidas da mesma árvore, sem janela, iguais duas a
+  duas fora do relógio de parede (`tools/compara-capturas.py`).
+- *Controle:* com o relógio virtual desligado, duas rodadas deram 2 telas
+  diferentes; antes, até 6. A variação sem ele é intermitente.
+- *Tentativa descartada:* pausar os temporizadores do aparelho na captura
+  tirou a faixa de alarme das telas 11, 24, 25 e 34 e pôs valores ao vivo na
+  tela 40, do exame encerrado. As capturas existem para mostrar o que o
+  aparelho mostra com o tempo passando.
+- *Plataforma normal × sem janela:* a captura com janela saiu igual, pixel a pixel, à sem janela (0 telas mudadas fora do relógio de parede).
+
 **14/10, tarde: a verificação que não era refeita desde 22/09.** Bateria
 **1121 ok / 0 falhas**: os 1118 da quinta leva conferidos pelo nome e 3 novos
 ("plural: …"). Firmware pelo Makefile: 505.708 B de código, `.bss` 2.474.640 B, nenhum

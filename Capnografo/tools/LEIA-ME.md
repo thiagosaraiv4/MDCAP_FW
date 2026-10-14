@@ -39,7 +39,8 @@ dependências, com estas exceções:
 | `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
 | `sim-construir.sh` | O simulador de depuração compila **e liga**? (ligação em duas etapas: o `ld` pode sair com erro calado e deixar um `.exe` zerado) |
 | `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? |
-| `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto |
+| `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
+| `compara-capturas.py <referência> <nova>` | Alguma tela mudou desde a rodada de referência, fora do relógio de parede? Código 1 e a lista das que mudaram; `--prova <pasta>` é o controle negativo. Com ele, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas |
 | `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1 |
 
 ```bash
@@ -49,6 +50,8 @@ python tools/font-cmap.py nova.ttf --compara
 python tools/toque-real-windows.py caminho/QtLvgl.exe   # código 0 se todo toque clicou
 python tools/toque-real-windows.py pacote/MetabolixM1.exe --saida --sem-qt-no-path
 python tools/tinta-sobre-preenchimento.py --prova   # código 1 se achou
+python tools/compara-capturas.py <referência> %TEMP%/hmbl-tiros   # código 1 se alguma tela mudou
+python tools/compara-capturas.py --prova <referência>             # controle negativo
 python tools/fidelidade-desenho.py captura.png desenho.jpg [--dialogo]
 python tools/fidelidade-desenho.py --prova          # controle negativo
 python tools/cor-de-curva.py --confere              # a CURVE_RQ de mdiTheme.c

@@ -31,6 +31,7 @@ extern "C" {
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "app.h"
 
@@ -80,6 +81,30 @@ uint8_t predictedMissingFields(void);
  *  Estava dentro do calorimeter.c e passou para ca porque agora seis equacoes
  *  precisam dela. */
 uint16_t patientAgeYears(void);
+
+/* ----- o predito de QUALQUER paciente, numa data dada (R16-06, 16/10/2026) ----
+ *
+ * As tres funcoes acima leem o paciente cadastrado AGORA e a data de hoje, e e
+ * isso que a monitoracao quer. O resultado de um exame aberto pela lista quer o
+ * paciente DO EXAME, na data do exame: ate 16/10 ele usava o de agora, e o
+ * "% do predito" de um exame antigo saia contra o predito de outra pessoa. */
+
+/** Os dados de que as equacoes precisam. Zero e "nao informado". */
+typedef struct {
+    uint16_t weightKg;
+    uint16_t heightCm;
+    uint8_t  gender;     /**< patientGender_t */
+    uint16_t ageYears;
+} predictedSubject_t;
+
+/** Idade em anos completos na data `ref`, a partir de "DD/MM/AAAA"; 0 se a
+ *  data de nascimento ou a de referencia nao permitem calcular. */
+uint16_t predictedAgeAt(const char * dob, const struct tm * ref);
+
+/** predictedREE() e predictedMissingFields() para o paciente dado, com a
+ *  equacao escolhida nos Ajustes. */
+float   predictedREEFor(const predictedSubject_t * s);
+uint8_t predictedMissingFor(const predictedSubject_t * s);
 
 #ifdef __cplusplus
 }

@@ -3,14 +3,16 @@
 <!-- R16-EM-ANDAMENTO -->
 > **EM ANDAMENTO (16/10/2026) — correções da revisão R16, pedido do Thiago: "Faz comit e push e faz 1,2 e 3 se o limite acabar recomeça de onde parou assim que voltar".** Tela do PC autorizada para as rodadas oficiais destes três itens.
 >
-> - **Item 1 (R16-01 + R16-02): ✅ commitado** (o commit desta nota). Bateria 1141/0 na plataforma normal, duas vezes; 14 sabotagens em `tools/controles/sem-medida.py`; referências novas: `navtest-1141-sem-medida.log` e `tiros-20261016-sem-medida`.
-> - **Item 2 (R16-04, R16-06, R16-08, R16-10, R16-12): preparado fora da árvore**, em `D:/arquivo-capnografo/trabalho/item2/` (`base/` = os arquivos como estavam ao preparar, `novo/` = com a mudança, mais `novo/tools/controles/laudo.py`). Aplicar como patch (`git diff --no-index base novo`), compilar, ensaiar sem janela, controles, rodada oficial, `r16_item2_docs.py` (preencher os números), commit.
-> - **Item 3 (R16-03 com a decisão do Thiago: depois do teto de 24 h os alarmes do paciente continuam ligados; registrar como D-10, RT, 16/10/2026): preparado em parte**, em `D:/arquivo-capnografo/trabalho/item3/` (`examFlow.c/.h`, `alarms.c`, `sim_stubs.cpp`, `d10.py`, e os casos em `runD10Tests.cpp.txt`). Falta o `calorimeter.c` (plausibilidade e cabeçalho por `examFlowPatientConnected()`) e a preparação do P-23 com leitura pelo sensor.
+> - **Item 1 (R16-01 + R16-02): ✅ commitado em `613c9f5`.**
+> - **Item 2 (R16-04, R16-06, R16-08, R16-10, R16-12): ✅ commitado** (o commit desta nota). Bateria 1155/0 na plataforma normal, duas vezes; 14 sabotagens em `tools/controles/laudo.py`; referências novas: `navtest-1155-laudo.log` e `tiros-20261016-laudo`.
+> - **Item 3 (R16-03 com a decisão do Thiago: depois do teto de 24 h os alarmes do paciente continuam ligados; registrar como D-10, RT, 16/10/2026): preparado fora da árvore**, em `D:/arquivo-capnografo/trabalho/item3/` (`base/` e `novo/` com `examFlow.c/.h`, `alarms.c`, `sim_stubs.cpp`, `gui/calorimeter.c`, `Simulador/lvglsimulator.cpp` com `runD10Tests` e o `p23AoTeto` com leitura pelo sensor; `novo/tools/controles/d10.py`). Aplicar conferindo `base` contra a árvore, compilar, ensaiar sem janela, `d10.py` e `p23.py`, rodada oficial, `r16_item3_docs.py` (preencher os números), commit, e por fim `andamento_r16.py --tira`.
 >
 > Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §6 e §7.
 <!-- /R16-EM-ANDAMENTO -->
 
-> Última atualização: **16/10/2026, manhã** — **R16-01 E R16-02 CORRIGIDOS NO SIMULADOR: SEM MEDIDA DE AGORA, O ÚLTIMO VALOR NÃO PASSA POR LEITURA.** Com o enlace caído ou com o quadro recusado do sensor, `hmbl.sensorData` guarda o último valor aceito, e até aqui tudo o tratava como leitura. Agora o `sensors.c` responde se há medida de agora (`sensorsReadingCurrent()`), e sem ela: a monitoração mostra `--` e "Sem comunicação" ("Sinal comprometido" com o quadro recusado); a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio; a amostra sai suspeita, com motivo de sensor, e os melhores 5 min não caem mais no trecho congelado. Bateria **1141 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 506.196 B de código, `.bss` 2.474.640 B, sem aviso novo. Detalhe na entrada "16/10, manhã" de ONDE ESTAMOS e no §7 da revisão.
+> Última atualização: **16/10/2026, meio da manhã** — **R16-04, R16-06, R16-08, R16-10 E R16-12 CORRIGIDOS NO SIMULADOR: O QUE VAI PARA O LAUDO E PARA O CSV.** O CSV de um exame contínuo sai igual exportado da lista ou aberto (uma regra de janela só); o "% do predito" do resultado é o do paciente do exame, na data dele, e a tela diz de quem e de quando é o exame; a exportação que falha no meio diz que falhou; o CSV traz o início e a versão; sem amostra válida, `--` e campo vazio, e "Nenhum trecho válido" no lugar de "Exame curto demais". Bateria **1155 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 507.052 B de código, `.bss` 2.474.656 B, sem aviso novo.
+>
+> Antes, em **16/10/2026, manhã** — **R16-01 E R16-02 CORRIGIDOS NO SIMULADOR: SEM MEDIDA DE AGORA, O ÚLTIMO VALOR NÃO PASSA POR LEITURA.** Com o enlace caído ou com o quadro recusado do sensor, `hmbl.sensorData` guarda o último valor aceito, e até aqui tudo o tratava como leitura. Agora o `sensors.c` responde se há medida de agora (`sensorsReadingCurrent()`), e sem ela: a monitoração mostra `--` e "Sem comunicação" ("Sinal comprometido" com o quadro recusado); a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio; a amostra sai suspeita, com motivo de sensor, e os melhores 5 min não caem mais no trecho congelado. Bateria **1141 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 506.196 B de código, `.bss` 2.474.640 B, sem aviso novo. Detalhe na entrada "16/10, manhã" de ONDE ESTAMOS e no §7 da revisão.
 >
 > Antes, em **16/10/2026** — **REVISÃO INDEPENDENTE POR QUATRO REVISORES: 36 ACHADOS, CINCO ALTOS, EM `HM_BL/Docs/REVISAO-2026-10-16.md`.** Pedida pelo Thiago em 15/10 (memória, segurança clínica, camada baixa, cálculos), só de leitura. Os altos: quadro recusado do sensor gravado como amostra válida (R16-01); enlace caído com a monitoração mostrando o valor velho como de agora (R16-02); o teto de 24 h calando os alarmes fisiológicos com o paciente ligado (R16-03, decisão do RT); o CSV de exame contínuo mudando conforme a navegação (R16-04); a numeração de 24 bits das listas da GPU que volta e faz a espera passar direto (R16-05, bancada). Nada corrigido ainda; a ordem sugerida está no §6 do documento.
 >
@@ -145,9 +147,9 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
-- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 e R16-02
-  (16/10); a fazer R16-04, R16-06, R16-08, R16-12 e R16-10, depois R16-13,
-  R16-15 e R16-07, e os baixos em lote.
+- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01, R16-02,
+  R16-04, R16-06, R16-08, R16-10 e R16-12 (16/10); a fazer R16-13, R16-15 e
+  R16-07, e os baixos em lote.
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -646,6 +648,25 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**16/10, meio da manhã: R16-04, R16-06, R16-08, R16-10 e R16-12 corrigidos no simulador.**
+- **Janela padrão:** `examResultsDefaultWindow()` (examResults.c), pelo tipo do
+  cabeçalho, chamada pela tela de resultado e pela exportação.
+- **Predito do exame:** `predictedSubject_t`, `predictedAgeAt()` e
+  `predictedREEFor()` em `predicted.c`; o resultado monta o paciente do
+  cabeçalho, com a idade na data do exame. Na linha do título, nome e início.
+- **Exportação:** `exportOk` em `examStore.c`, com `emit()` e
+  `leAmostraExport()`; no simulador, `examStoreSimFailExportAt()` e
+  `examStoreSimFailReadsFrom()` injetam a falha. "Inicio" e "Exportado pela
+  versao" no CSV; a versão que gravou não está no cabeçalho.
+- **Sem amostra válida:** `--` na tela, campo vazio no CSV, e
+  `examResultsFindBestWindow()` diz se o exame é curto ou se não tem trecho
+  válido (`STR_NO_VALID_WINDOW`).
+- **Casos e controles:** `runLaudoTests()` ("R16-04: …" a "R16-12: …");
+  `tools/controles/laudo.py` (14 sabotagens).
+- **Números:** bateria **1155 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1155-laudo.log`; as 41 capturas comparadas com as da manhã: mudou só a 22 (o nome e o início do exame na linha do título), olhada; a hora desse rótulo entrou nas máscaras de `tools/compara-capturas.py`, como a das telas 06, 08, 12 e 17; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-laudo`;
+  firmware 507.052 B, `.bss` 2.474.656 B.
 
 **16/10, manhã: R16-01 e R16-02 corrigidos no simulador.** Pedido do Thiago:
 "faz 1, 2 e 3" (os três primeiros passos do §6 da revisão de 15-16/10).

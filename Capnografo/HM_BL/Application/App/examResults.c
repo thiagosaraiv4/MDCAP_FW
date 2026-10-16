@@ -224,11 +224,12 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
     bool proprio = (curId == id && nSamples > 0);
     if(!proprio) {
         if(!examResultsLoad(id)) return false;
-        /* Exame que nao esta aberto na tela sai com os melhores 5 minutos, que
-         * e o mesmo padrao com que a tela o abriria. Curto demais para isso,
-         * sai com o intervalo inteiro. */
-        if(!examResultsBestWindow(examResultsWindowMinutes()))
-            examResultsSetWindow(0, nSamples - 1);
+        /* Exame que nao esta aberto na tela sai com a janela com que a tela o
+         * abriria, pela MESMA funcao (R16-04, 16/10/2026). O comentario dizia
+         * isso desde sempre, mas a regra era outra: aqui os melhores minutos,
+         * qualquer que fosse o tipo, e la o exame inteiro no continuo. O CSV
+         * de um exame de 24 h mudava conforme ele tivesse sido aberto antes. */
+        examResultsDefaultWindow();
     }
 
     const examAverage_t * m = examResultsAverage();
@@ -263,13 +264,43 @@ uint32_t examResultsWindowMinutes(void)
 
 bool examResultsBestWindow(uint32_t minutes)
 {
-    if(nSamples == 0 || intervalSec == 0) return false;
+    return examResultsFindBestWindow(minutes) == EXAM_BEST_OK;
+}
+
+void examResultsDefaultWindow(void)
+{
+    if(nSamples == 0) return;
+
+    /* CONTINUO abre com o exame inteiro; PONTUAL procura o melhor trecho.
+     *
+     * "Melhores 5 minutos" responde a pergunta de uma medida pontual: qual o
+     * trecho estavel que representa o metabolismo. Num exame de quatro dias a
+     * pergunta e outra -- o que aconteceu ao longo deles --, e a busca ainda
+     * varreria 34.560 amostras para devolver cinco minutos que nao resumem
+     * nada.
+     *
+     * O tipo vem do CABECALHO do exame e nao do ajuste corrente: quem abre um
+     * exame de ontem tem de ver o que ele era, nao o que o aparelho esta
+     * configurado para fazer agora. Sem trecho dos minutos pedidos (exame
+     * curto, ou sem amostra valida), fica o exame inteiro, que e o unico que
+     * existe. A regra morava na tela de resultado ate 16/10/2026 (R16-04). */
+    examHeader_t hh;
+    const bool continuo = examStoreReadHeader(curId, &hh) &&
+                          hh.examType == (uint16_t)EXAM_CONTINUOUS;
+
+    if(continuo || !examResultsBestWindow(examResultsWindowMinutes()))
+        examResultsSetWindow(0, nSamples - 1);
+}
+
+examBestResult_t examResultsFindBestWindow(uint32_t minutes)
+{
+    if(nSamples == 0 || intervalSec == 0) return EXAM_BEST_TOO_SHORT;
 
     uint32_t need = (minutes * 60u) / intervalSec;
     if(need == 0) need = 1;
     /* Exame mais curto que a janela pedida: nao ha "melhores 5 minutos" nele.
      * Devolver um trecho menor chamando-o de 5 minutos seria mentir no laudo. */
-    if(need > nSamples) return false;
+    if(need > nSamples) return EXAM_BEST_TOO_SHORT;
 
     uint32_t bestA = 0;
     double   bestScore = -1.0;
@@ -302,8 +333,11 @@ bool examResultsBestWindow(uint32_t minutes)
         }
     }
 
-    if(bestScore < 0.0) return false;
+    /* Nenhuma posicao com amostra valida: o exame nao e curto, e todo trecho
+     * dele esta suspeito. Ate 16/10/2026 isto saia igual ao exame curto, e a
+     * tela dizia "Exame curto demais" sobre um exame de horas (R16-12). */
+    if(bestScore < 0.0) return EXAM_BEST_NO_VALID;
 
     examResultsSetWindow(bestA, bestA + need - 1);
-    return true;
+    return EXAM_BEST_OK;
 }

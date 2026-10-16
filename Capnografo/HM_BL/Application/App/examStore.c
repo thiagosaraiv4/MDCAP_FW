@@ -431,9 +431,28 @@ static void whyText(char * buf, size_t n, uint16_t why)
     }
 }
 
+/* A exportacao em curso ainda vale? (R16-08, 16/10/2026)
+ *
+ * O retorno de emit() e o de be->read() eram descartados em todas as chamadas:
+ * uma escrita que falhasse no meio (o pendrive cheio, ou arrancado) deixava um
+ * CSV cortado no lugar, e a tela dizia "Exportado". Agora a primeira falha fica
+ * aqui, as escritas seguintes nem sao tentadas, e examStoreExportCsv() devolve
+ * false, que a lista de exames mostra como falha. */
+static bool exportOk;
+
 static bool emit(const char * s)
 {
-    return be->exportWrite(s, (uint32_t)strlen(s));
+    if(exportOk && !be->exportWrite(s, (uint32_t)strlen(s))) exportOk = false;
+    return exportOk;
+}
+
+/* Uma amostra para a exportacao, pelos dois lacos (a lista de eventos e a
+ * tabela). A leitura que falha vira falha da exportacao: a lista sairia sem os
+ * eventos depois do ponto, e a tabela, cortada, com cara de inteira. */
+static bool leAmostraExport(uint32_t id, uint32_t off, examSample_t * s)
+{
+    if(exportOk && !be->read(id, off, s, sizeof(*s))) exportOk = false;
+    return exportOk;
 }
 
 bool examStoreExportCsv(uint32_t id, const char * destPath,
@@ -444,6 +463,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     examHeader_t h;
     if(!readHeader(id, &h)) return false;
     if(!be->exportOpen(destPath)) return false;
+    exportOk = true;
 
     /* 512 e nao 320: a linha de amostra ganhou as colunas Nota e Motivo, e o
      * pior caso passou a nao caber. Somando os campos — 10 do tempo, sete
@@ -492,9 +512,28 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     snprintf(line, sizeof(line), "Tipo;%s\r\n",
              h.examType == (uint16_t)EXAM_CONTINUOUS ? "Continuo"
                                                      : "Pontual");    emit(line);
+
+    /* QUANDO (R16-10, 16/10/2026). O inicio esta no cabecalho desde sempre e
+     * nao saia no arquivo, que se chama exame-NNNNNN.csv: um laudo sem data nao
+     * diz de que dia e. Hora LOCAL, como a tela mostra, em 24 h fixo: o CSV e
+     * formato de arquivo, e nao muda com o ajuste da tela. */
+    {
+        struct tm tmv;
+        if(appLocalTimeFromEpoch(h.startEpoch, &tmv))
+            snprintf(line, sizeof(line), "Inicio;%02d/%02d/%04d %02d:%02d:%02d\r\n",
+                     tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
+                     tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        else
+            snprintf(line, sizeof(line), "Inicio;nao registrado\r\n");
+        emit(line);
+    }
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);
     snprintf(line, sizeof(line), "Intervalo (s);%u\r\n",
              (unsigned)(h.sampleIntervalMs / 1000u));                          emit(line);
+    /* A versao de QUEM EXPORTA (R16-10). A que gravou nao esta no cabecalho, e
+     * escreve-la exigiria mudar o formato do arquivo; o rotulo diz qual das
+     * duas e, para ninguem ler uma pela outra. */
+    snprintf(line, sizeof(line), "Exportado pela versao;%s\r\n", HM_BL_VERSION); emit(line);
 
     /* Bloco do intervalo de media, quando ha um escolhido.
      *
@@ -511,10 +550,18 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         snprintf(line, sizeof(line), "Amostras na media;%u\r\n",
                  (unsigned)sum->samples);                                        emit(line);
 
-        fmtBR(v[0], sizeof(v[0]), sum->REE,  0);
-        fmtBR(v[1], sizeof(v[1]), sum->RQ,   2);
-        fmtBR(v[2], sizeof(v[2]), sum->VO2,  0);
-        fmtBR(v[3], sizeof(v[3]), sum->VCO2, 0);
+        /* Sem amostra valida na media, os quatro saem VAZIOS (R16-12,
+         * 16/10/2026), pela mesma razao do CV logo abaixo: a media de nada e
+         * zero, e "REE medio;0" e um numero que parece medido. */
+        if(sum->samples == 0u) {
+            v[0][0] = v[1][0] = v[2][0] = v[3][0] = '\0';
+        }
+        else {
+            fmtBR(v[0], sizeof(v[0]), sum->REE,  0);
+            fmtBR(v[1], sizeof(v[1]), sum->RQ,   2);
+            fmtBR(v[2], sizeof(v[2]), sum->VO2,  0);
+            fmtBR(v[3], sizeof(v[3]), sum->VCO2, 0);
+        }
         /* Sem dado, o campo sai VAZIO (R-5): "0,0" no laudo diria estado
          * estacionario perfeito sobre um trecho sem amostra valida. */
         if(sum->cvVO2 < 0.0f)  v[4][0] = '\0';
@@ -563,7 +610,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
 
         for(uint32_t i = 0; i < h.sampleCount; i++) {
             examSample_t sv;
-            if(!be->read(id, offEv, &sv, sizeof(sv))) break;
+            if(!leAmostraExport(id, offEv, &sv)) break;
             offEv += (uint32_t)sizeof(sv);
             if(!(sv.flags & EXAM_FLAG_MARKER)) continue;
 
@@ -613,7 +660,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     uint32_t off = samplesOffset(&h);
     for(uint32_t i = 0; i < h.sampleCount; i++) {
         examSample_t s;
-        if(!be->read(id, off, &s, sizeof(s))) break;
+        if(!leAmostraExport(id, off, &s)) break;
         off += (uint32_t)sizeof(s);
 
         /* Mesmo cuidado da lista acima: avancar o cursor antes do snprintf
@@ -650,5 +697,8 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         }
     }
 
-    return be->exportClose();
+    /* Fecha SEMPRE, inclusive depois de uma falha: o arquivo aberto prenderia o
+     * pendrive. O resultado e o das duas coisas. */
+    const bool fechou = be->exportClose();
+    return exportOk && fechou;
 }

@@ -52,6 +52,25 @@ static bool g_failWrites = false;
 
 void examStoreSimFailWrites(bool on) { g_failWrites = on; }
 
+/* Falha NO MEIO da exportacao, so para teste (R16-08, 16/10/2026).
+ *
+ * A escrita de numero `n` da exportacao em diante falha, contando a partir da
+ * abertura do arquivo, como num pendrive que enche no meio; -1 desliga. E a
+ * leitura do arquivo do exame `id` a partir de `offset` bytes falha, como um
+ * setor ruim; id 0 desliga. Sem as duas o "Exportado" sobre um CSV cortado nao
+ * tinha como ser visto. */
+static int      g_exportFalhaEm  = -1;
+static int      g_exportEscritas = 0;
+static uint32_t g_leituraFalhaId = 0;
+static uint32_t g_leituraFalhaDe = 0;
+
+void examStoreSimFailExportAt(int n) { g_exportFalhaEm = n; g_exportEscritas = 0; }
+void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset)
+{
+    g_leituraFalhaId = id;
+    g_leituraFalhaDe = offset;
+}
+
 /* Caminho do arquivo de um exame, para o TESTE.
  *
  * Existe por causa da compatibilidade de formato: para provar que um exame
@@ -97,6 +116,9 @@ static bool simWrite(uint32_t id, uint32_t offset, const void * data, uint32_t l
 
 static bool simRead(uint32_t id, uint32_t offset, void * data, uint32_t len)
 {
+    if(g_leituraFalhaId != 0u && id == g_leituraFalhaId && offset >= g_leituraFalhaDe)
+        return false;
+
     QFile file(examPath(id));
     if(!file.open(QIODevice::ReadOnly)) return false;
     if(!file.seek(offset)) { file.close(); return false; }
@@ -171,12 +193,14 @@ static bool simExportOpen(const char * path)
 
     bool ok = g_export.open(QIODevice::WriteOnly | QIODevice::Truncate);
     qDebug() << "export" << p << (ok ? "ok" : "FALHOU");
+    g_exportEscritas = 0;
     return ok;
 }
 
 static bool simExportWrite(const char * text, uint32_t len)
 {
     if(!g_export.isOpen()) return false;
+    if(g_exportFalhaEm >= 0 && g_exportEscritas++ >= g_exportFalhaEm) return false;
     return g_export.write(text, len) == (qint64)len;
 }
 

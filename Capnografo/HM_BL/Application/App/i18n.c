@@ -655,6 +655,11 @@ static const strLang_t str[STR_COUNT] = {
     [STR_EXAM_TOO_SHORT] = {"Exame curto demais para",
                             "Exam too short for",
                             "Examen demasiado corto para"},
+    /* O exame tem o tamanho, mas todo trecho dele esta suspeito (R16-12,
+     * 16/10/2026): ate aqui saia o "curto demais" acima, que nao era verdade. */
+    [STR_NO_VALID_WINDOW] = {"Nenhum trecho válido de",
+                             "No valid stretch of",
+                             "Ningún tramo válido de"},
     [STR_GO_TO_EXAMS] = {"Ir para exames", "Go to exams", "Ir a exámenes"},
     [STR_OPEN] = {"Abrir", "Open", "Abrir"},
     [STR_LICENSES] = {"Licenças de código aberto", "Open source licenses",

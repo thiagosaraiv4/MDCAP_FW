@@ -91,8 +91,8 @@ acrescentadas além do contratado.
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3). Janela sem dado (vazia, ou com média abaixo de 1 mL/min) não é estado estacionário (R-5) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
-| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c` | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
-| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min; exame mais curto que a janela é dito curto | SW04; a escolha do intervalo com busca automática é **além do escopo** da proposta (RELATORIO §10) | `examResults.c` | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No resultado de um exame, o predito é o do paciente do exame, com a idade na data do exame (R16-06) | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c`, `gui/calResults.c` | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
+| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min; exame mais curto que a janela é dito curto, e o sem trecho válido, sem trecho válido (R16-12). O contínuo abre e sai no CSV com o exame inteiro, por uma regra só (R16-04); sem amostra válida na média, `--`; a tela diz de quem é o exame e quando começou (R16-06) | SW04; a escolha do intervalo com busca automática é **além do escopo** da proposta (RELATORIO §10) | `examResults.c` | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo) | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas, marcadores, fração estável | SW04 | `examDaily.c` | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | RT, revisão de 23/09 | — | — | ⛔ R-6, Fase 3 |
 | RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito não passa por leitura: a monitoração mostra `--` nos números e, com o exame ao vivo, "Sem comunicação" no cabeçalho; a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio | revisão de 16/10 (R16-02) | `sensors.c`, `gui/calorimeter.c`, `gui/calCharts.c` | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
@@ -124,12 +124,13 @@ acrescentadas além do contratado.
 |---|---|---|---|---|---|
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | FW04 | `examStore.h` | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | FW04 | `examStore.c` | idem | ✅ |
-| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média escolhido e resultado dele | FW05 | `examStore.c` | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
+| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do início e versão que exportou (R16-10), intervalo de média escolhido e resultado dele, vazio sem amostra válida (R16-12) | FW05 | `examStore.c` | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …") | ✅ |
 | RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em gravação não se apaga | SW06 | `gui/examList.c` | "apagar exame", "paginacao" | ✅ |
 | RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro recusado volta ao padrão | SW05 | `settingsStore`, `calStore`, `alarmStore` | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura vêm do exame mais recente, com aviso de conferência | SW02; o arquivo de pacientes é **além do escopo** da proposta (RELATORIO §10) | `patientArchive.c`, `gui/calPatients.c` | "arquivo de pacientes", runPatientPersistTests | ✅ |
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | FW04 | — | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV **via USB** | FW05 | — | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
+| RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não diz "Exportado" | revisão de 16/10 (R16-08) | `examStore.c`, `gui/examList.c` | runLaudoTests ("R16-08: …", com controle negativo) | ✅ no simulador, 16/10 |
 
 ## 5. Interface com o operador
 
@@ -203,8 +204,10 @@ verificação, está no DOC-SW-08 §7.
 | RS-ALM-05 | P-16 | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-08 | P-04, P-05 | ✅ desde 25/09 |
 | RS-ALM-13 | P-17 | ✅ |
+| RS-ARM-03 | P-27 | ✅ |
 | RS-ARM-05 | P-18 | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
+| RS-ARM-09 | P-27 | ✅ no simulador, 16/10 |
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |
@@ -219,6 +222,8 @@ verificação, está no DOC-SW-08 §7.
 | RS-MED-04 | P-06 | ✅ número provisório |
 | RS-MED-05 | P-26 | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | P-10 | ✅ |
+| RS-MED-07 | P-27 | ✅ coeficientes não conferidos por profissional |
+| RS-MED-08 | P-27 | ✅ |
 | RS-MED-10 | P-15 | ⛔ R-6, Fase 3 |
 | RS-MED-11 | P-26 | ✅ no simulador, 16/10 |
 | RS-PLT-03 | P-02 | ⛔ R-1, Fase 3 |

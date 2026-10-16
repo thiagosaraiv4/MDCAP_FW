@@ -44,6 +44,12 @@ lv_obj_t * calResultsWindowLabel(void);
 lv_obj_t * calResultsBestLabel(void);
 lv_obj_t * calResultsQualityLabel(void);
 
+/** De quem e o exame e quando comecou, na linha do titulo (R16-06); o numero
+ *  de cada celula (0 REE, 1 RQ, 2 VO2, 3 VCO2) e a linha do "% do predito". */
+lv_obj_t * calResultsWhoLabel(void);
+lv_obj_t * calResultsCellValue(uint32_t i);
+lv_obj_t * calResultsPredLabel(void);
+
 #ifdef __cplusplus
 }
 #endif

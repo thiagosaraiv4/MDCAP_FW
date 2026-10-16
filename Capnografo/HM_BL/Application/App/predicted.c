@@ -54,35 +54,49 @@ void predictedSelect(predictedEq_t eq)
     if(eq < PRED_COUNT) selected = eq;
 }
 
-uint16_t patientAgeYears(void)
+uint16_t predictedAgeAt(const char * s, const struct tm * ref)
 {
-    const char * s = hmbl.patient.dateOfBirth;
-    if(!s || lv_strlen(s) < 10) return 0;
+    if(!s || !ref || lv_strlen(s) < 10) return 0;
 
     int d = (s[0] - '0') * 10 + (s[1] - '0');
     int m = (s[3] - '0') * 10 + (s[4] - '0');
     int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
     if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return 0;
 
+    /* RTC sem hora valida (dominio de backup perdido) devolve ano 1900. Idade
+     * calculada disso sairia por volta de -126 e o guarda-chuva la embaixo a
+     * rejeitaria, mas por acidente; recusar aqui diz o motivo. */
+    if(ref->tm_year + 1900 < 1970) return 0;
+
+    int age = (ref->tm_year + 1900) - y;
+    /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
+     * faz anos em dezembro apareceria um ano mais velho durante onze meses. */
+    if((ref->tm_mon + 1) < m || ((ref->tm_mon + 1) == m && ref->tm_mday < d)) age--;
+
+    if(age < 0 || age > 130) return 0;
+    return (uint16_t)age;
+}
+
+uint16_t patientAgeYears(void)
+{
     /* Aqui nao ha epoch nenhum: a data de nascimento e string "DD/MM/AAAA" e o
      * que falta e o DIA DE HOJE. Ler o RTC direto e mais curto e imune a fuso
      * por construcao — converter para epoch e de volta so introduziria duas
      * chances de errar o sinal do deslocamento. */
     struct tm tmv;
     appGetDateTime(&tmv);
+    return predictedAgeAt(hmbl.patient.dateOfBirth, &tmv);
+}
 
-    /* RTC sem hora valida (dominio de backup perdido) devolve ano 1900. Idade
-     * calculada disso sairia por volta de -126 e o guarda-chuva la embaixo a
-     * rejeitaria, mas por acidente; recusar aqui diz o motivo. */
-    if(tmv.tm_year + 1900 < 1970) return 0;
-
-    int age = (tmv.tm_year + 1900) - y;
-    /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
-     * faz anos em dezembro apareceria um ano mais velho durante onze meses. */
-    if((tmv.tm_mon + 1) < m || ((tmv.tm_mon + 1) == m && tmv.tm_mday < d)) age--;
-
-    if(age < 0 || age > 130) return 0;
-    return (uint16_t)age;
+/* O paciente cadastrado agora, com a idade de hoje: o que a monitoracao usa. */
+static predictedSubject_t pacienteDeAgora(void)
+{
+    predictedSubject_t s;
+    s.weightKg = (uint16_t)hmbl.patient.weightKg;
+    s.heightCm = (uint16_t)hmbl.patient.heightCm;
+    s.gender   = (uint8_t)hmbl.patient.gender;
+    s.ageYears = patientAgeYears();
+    return s;
 }
 
 /** O que cada equacao exige. */
@@ -98,29 +112,41 @@ static uint8_t needs(predictedEq_t eq)
     }
 }
 
-uint8_t predictedMissingFields(void)
+uint8_t predictedMissingFor(const predictedSubject_t * s)
 {
     uint8_t need = needs(selected);
     uint8_t miss = 0;
 
-    if((need & PRED_NEED_WEIGHT) && hmbl.patient.weightKg == 0) miss |= PRED_NEED_WEIGHT;
-    if((need & PRED_NEED_HEIGHT) && hmbl.patient.heightCm == 0) miss |= PRED_NEED_HEIGHT;
-    if((need & PRED_NEED_AGE)    && patientAgeYears() == 0)      miss |= PRED_NEED_AGE;
+    if((need & PRED_NEED_WEIGHT) && s->weightKg == 0) miss |= PRED_NEED_WEIGHT;
+    if((need & PRED_NEED_HEIGHT) && s->heightCm == 0) miss |= PRED_NEED_HEIGHT;
+    if((need & PRED_NEED_AGE)    && s->ageYears == 0) miss |= PRED_NEED_AGE;
     /* Sexo nao informado conta como faltando: as equacoes divergem demais entre
      * os dois para escolher um por conta. */
-    if((need & PRED_NEED_SEX)    && hmbl.patient.gender != MALE
-                                 && hmbl.patient.gender != FEMALE) miss |= PRED_NEED_SEX;
+    if((need & PRED_NEED_SEX)    && s->gender != (uint8_t)MALE
+                                 && s->gender != (uint8_t)FEMALE) miss |= PRED_NEED_SEX;
     return miss;
+}
+
+uint8_t predictedMissingFields(void)
+{
+    const predictedSubject_t s = pacienteDeAgora();
+    return predictedMissingFor(&s);
 }
 
 float predictedREE(void)
 {
-    if(predictedMissingFields() != 0) return 0.0f;
+    const predictedSubject_t s = pacienteDeAgora();
+    return predictedREEFor(&s);
+}
 
-    float    w   = (float)hmbl.patient.weightKg;
-    float    h   = (float)hmbl.patient.heightCm;
-    uint16_t age = patientAgeYears();
-    bool     male = (hmbl.patient.gender == MALE);
+float predictedREEFor(const predictedSubject_t * s)
+{
+    if(!s || predictedMissingFor(s) != 0) return 0.0f;
+
+    float    w   = (float)s->weightKg;
+    float    h   = (float)s->heightCm;
+    uint16_t age = s->ageYears;
+    bool     male = (s->gender == (uint8_t)MALE);
 
     switch(selected) {
 

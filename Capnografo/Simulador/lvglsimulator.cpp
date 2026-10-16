@@ -89,6 +89,8 @@ extern void calStoreInstallSimBackend();
 extern void alarmStoreInstallSimBackend();
 extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
+extern void examStoreSimFailExportAt(int n);
+extern void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset);
 
 extern void simSensorsSetMute(bool on);
 extern void simSensorsUseLoop(void);
@@ -5519,6 +5521,263 @@ static void runSemMedidaTests()
     loadCalHomeScreen();
 }
 
+/* ---- R16-04, 06, 08, 10 E 12: O QUE VAI PARA O LAUDO E PARA O CSV (16/10/2026)
+ *
+ * Cinco achados da revisao de 15-16/10 sobre o resultado e o arquivo:
+ *  - R16-04: o CSV de um exame continuo saia com os melhores 5 min quando
+ *    exportado da lista sem abrir, e com o exame inteiro depois de aberto;
+ *  - R16-06: o "% do predito" de um exame aberto pela lista usava o paciente
+ *    cadastrado agora, e a tela nao dizia de quem nem de quando era o exame;
+ *  - R16-08: escrita ou leitura que falhava no meio da exportacao saia como
+ *    "Exportado", com o arquivo cortado;
+ *  - R16-10: o CSV nao trazia a data do exame nem a versao;
+ *  - R16-12: janela sem amostra valida mostrava REE 0 e "0% do predito", o CSV
+ *    gravava "REE medio;0", e "Exame curto demais" saia sobre exame de horas.
+ * Os exames passam pelo sensor (o backend do R16-01/02) e pelo arquivo.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/laudo.py).
+ * ------------------------------------------------------------------------ */
+static QString lauCsv(uint32_t id, bool * exportou = nullptr)
+{
+    const QString csv = QDir::tempPath() + "/hmbl_laudo.csv";
+    QFile::remove(csv);
+    const bool ok = examResultsExportCsv(id, csv.toLocal8Bit().constData());
+    if(exportou) *exportou = ok;
+    QString t;
+    QFile f(csv);
+    if(f.open(QIODevice::ReadOnly)) {
+        t = QString::fromUtf8(f.readAll());
+        f.close();
+    }
+    QFile::remove(csv);
+    return t;
+}
+
+/* O valor da linha "Rotulo;valor" do CSV, ou "<sem linha>". */
+static QString lauCampo(const QString & t, const QString & rotulo)
+{
+    for(const QString & l : t.split("\r\n"))
+        if(l.startsWith(rotulo + ";")) return l.mid(rotulo.size() + 1);
+    return QString("<sem linha>");
+}
+
+/* Um exame gravado pelo sensor: `min` minutos, com o paciente e o tipo pedidos. */
+static uint32_t lauGrava(uint32_t min, examType_t tipo, bool varia)
+{
+    examFlowAbort();
+    hmbl.monitor.examType = tipo;
+    examFlowEnterMonitoring();
+    smPasso(2, varia);
+    examFlowStartRecording();
+    smPasso(min * 120u, varia);
+    return examFlowFinish();
+}
+
+static void runLaudoTests()
+{
+    const uint16_t      intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto          idiomaAntes    = hmbl.settings.general.idiom;
+    const auto          pacienteAntes  = hmbl.patient;
+    const examType_t    tipoAntes      = hmbl.monitor.examType;
+    const predictedEq_t equacaoAntes   = predictedSelected();
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    predictedSelect(PRED_HARRIS_BENEDICT);
+
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    examStoreSimFailExportAt(-1);
+    examStoreSimFailReadsFrom(0u, 0u);
+    smMudo = false;
+    smRecusa = false;
+    smPassos = 0;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+
+    /* O paciente A, do exame. */
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Laudo A");
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "10/03/1980");
+    hmbl.patient.gender   = MALE;
+    hmbl.patient.weightKg = 80;
+    hmbl.patient.heightCm = 175;
+
+    /* Pontual de 12 min, o VO2 variando: os melhores 5 min sao 30 amostras. */
+    const uint32_t idP = lauGrava(12u, EXAM_SPOT, true);
+
+    /* Continuo de 12 min: 6 variando, 6 parados em 200. Os melhores 5 min caem
+     * no trecho parado, e a media do exame inteiro e outra. */
+    examFlowAbort();
+    hmbl.monitor.examType = EXAM_CONTINUOUS;
+    examFlowEnterMonitoring();
+    smPasso(2, true);
+    examFlowStartRecording();
+    smPasso(720, true);
+    smPaciente(200.0f);
+    smPasso(720);
+    const uint32_t idC = examFlowFinish();
+
+    /* --- R16-04: a janela do continuo nao depende de ter sido aberto --- */
+    {
+        loadCalResultsScreenFor(idP);            /* outro exame aberto na tela */
+        const QString daLista = lauCsv(idC);
+        loadCalResultsScreenFor(idC);
+        const uint32_t n = examResultsSampleCount();
+        const bool inteiro = examResultsWindowStart() == 0u && examResultsWindowEnd() == n - 1u;
+        const QString aberto = lauCsv(idC);
+        navLog << QString("      R16-04: continuo de %1 amostras; da lista %2 na media, REE %3; aberto %4, REE %5")
+                      .arg(n).arg(lauCampo(daLista, "Amostras na media")).arg(lauCampo(daLista, "REE medio (kcal/dia)"))
+                      .arg(lauCampo(aberto, "Amostras na media")).arg(lauCampo(aberto, "REE medio (kcal/dia)"));
+        navCheck("R16-04: o exame continuo abre inteiro na tela de resultado",
+                 idC != 0u && n > 60u && inteiro);
+        navCheck("R16-04: exportado da lista sem abrir, o continuo sai com o exame inteiro, como aberto",
+                 lauCampo(daLista, "Amostras na media") == QString::number(n) &&
+                 lauCampo(daLista, "REE medio (kcal/dia)") == lauCampo(aberto, "REE medio (kcal/dia)") &&
+                 lauCampo(daLista, "Intervalo de media") == lauCampo(aberto, "Intervalo de media"));
+        loadCalResultsScreenFor(idC);
+        const QString pontual = lauCsv(idP);
+        navCheck("R16-04: e o pontual exportado da lista segue com os melhores 5 min (o controle)",
+                 lauCampo(pontual, "Amostras na media") == "30");
+    }
+
+    /* --- R16-06: o predito e o do paciente do exame --- */
+    {
+        /* O paciente B, cadastrado agora. */
+        memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+        lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Laudo B");
+        lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "01/01/2000");
+        hmbl.patient.gender   = FEMALE;
+        hmbl.patient.weightKg = 50;
+        hmbl.patient.heightCm = 150;
+
+        loadCalResultsScreenFor(idP);
+        const examAverage_t * m = examResultsAverage();
+        examHeader_t h;
+        struct tm quando = {};
+        const bool temCab = examStoreReadHeader(idP, &h) && appLocalTimeFromEpoch(h.startEpoch, &quando);
+        /* Harris-Benedict revisada, homem, com A: 80 kg, 175 cm, e a idade na
+         * data do exame, contada aqui por fora da funcao do aparelho. */
+        int idade = (quando.tm_year + 1900) - 1980;
+        if(quando.tm_mon + 1 < 3 || (quando.tm_mon + 1 == 3 && quando.tm_mday < 10)) idade--;
+        const float predA = 88.362f + 13.397f * 80.0f + 4.799f * 175.0f - 5.677f * (float)idade;
+        const QString esperado = QString("%1% %2").arg((int)((m->REE / predA) * 100.0f + 0.5f))
+                                                  .arg(QString::fromUtf8(TXT(STR_PRED_PCT)));
+        const QString na = QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
+        navLog << QString("      R16-06: REE %1, predito de A %2 (%3 anos): '%4', na tela '%5'")
+                      .arg(m->REE, 0, 'f', 0).arg(predA, 0, 'f', 0).arg(idade).arg(esperado).arg(na);
+        navCheck("R16-06: o % do predito do exame aberto pela lista e o do paciente do exame, e nao o do cadastrado agora",
+                 temCab && m->samples > 0u && na == esperado);
+
+        char data[16];
+        lv_snprintf(data, sizeof(data), "%02d/%02d/%04d", quando.tm_mday, quando.tm_mon + 1, quando.tm_year + 1900);
+        const QString quem = QString::fromUtf8(lv_label_get_text(calResultsWhoLabel()));
+        navCheck("R16-06: a tela de resultado diz de quem e o exame e quando comecou",
+                 quem.startsWith("Laudo A") && quem.contains(data) && !quem.contains("Laudo B"));
+
+        struct tm ref = {};
+        ref.tm_year = 2020 - 1900; ref.tm_mon = 2; ref.tm_mday = 9;
+        const uint16_t vespera = predictedAgeAt("10/03/1980", &ref);
+        ref.tm_mday = 10;
+        const uint16_t no_dia = predictedAgeAt("10/03/1980", &ref);
+        const uint16_t malFeita = predictedAgeAt("1980-03-10", &ref);
+        ref.tm_year = 0;
+        const uint16_t semAno = predictedAgeAt("10/03/1980", &ref);
+        navCheck("R16-06: a idade e a da data pedida: 39 na vespera do aniversario, 40 no dia, nada sem ano",
+                 vespera == 39u && no_dia == 40u && semAno == 0u && malFeita == 0u);
+    }
+
+    /* --- R16-10: a data do exame e a versao no CSV --- */
+    {
+        const QString t = lauCsv(idP);
+        examHeader_t h;
+        struct tm tmv = {};
+        const bool temCab = examStoreReadHeader(idP, &h) && appLocalTimeFromEpoch(h.startEpoch, &tmv);
+        const QString inicio = QString::asprintf("%02d/%02d/%04d %02d:%02d:%02d",
+                                                 tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900,
+                                                 tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
+        navCheck("R16-10: o CSV diz quando o exame comecou, na hora local",
+                 temCab && lauCampo(t, "Inicio") == inicio);
+        navCheck("R16-10: e com que versao foi exportado",
+                 lauCampo(t, "Exportado pela versao") == QString(HM_BL_VERSION));
+    }
+
+    /* --- R16-08: a exportacao que falha no meio diz que falhou --- */
+    {
+        bool ok = true;
+        examStoreSimFailExportAt(5);
+        lauCsv(idP, &ok);
+        const bool falhouEscrita = !ok;
+        examStoreSimFailExportAt(-1);
+        lauCsv(idP, &ok);
+        navCheck("R16-08: escrita que falha no meio da exportacao devolve falha, e nao 'Exportado'",
+                 falhouEscrita && ok);
+
+        const QString csv = QDir::tempPath() + "/hmbl_laudo_leitura.csv";
+        examStoreSimFailReadsFrom(idP, (uint32_t)(sizeof(examHeader_t) + 3u * sizeof(examSample_t)));
+        const bool leuComFalha = examStoreExportCsv(idP, csv.toLocal8Bit().constData(), NULL);
+        examStoreSimFailReadsFrom(0u, 0u);
+        const bool leuSemFalha = examStoreExportCsv(idP, csv.toLocal8Bit().constData(), NULL);
+        QFile::remove(csv);
+        navCheck("R16-08: leitura do exame que falha no meio da exportacao tambem devolve falha",
+                 !leuComFalha && leuSemFalha);
+    }
+
+    /* --- R16-12: sem amostra valida, nada de zero com cara de medida --- */
+    {
+        /* 12 min sem ventilacao: toda amostra suspeita, e o exame nao e curto. */
+        smPaciente(250.0f);
+        smLeitura.VE = 0.1f;
+        const uint32_t idS = lauGrava(12u, EXAM_SPOT, false);
+        smPaciente(250.0f);
+        loadCalResultsScreenFor(idS);
+        const examAverage_t * m = examResultsAverage();
+        bool tracos = true;
+        for(uint32_t i = 0; i < 4u; i++)
+            if(!lv_streq(lv_label_get_text(calResultsCellValue(i)), "--")) tracos = false;
+        const QString pred = QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
+        navCheck("R16-12: sem amostra valida, REE, RQ, VO2 e VCO2 mostram '--', e o predito '--%'",
+                 idS != 0u && m->samples == 0u && m->suspect > 0u && tracos &&
+                 pred.startsWith("--%"));
+
+        lv_obj_send_event(calResultsBestButton(), LV_EVENT_CLICKED, NULL);
+        const QString q = QString::fromUtf8(lv_label_get_text(calResultsQualityLabel()));
+        navCheck("R16-12: e o botao dos melhores minutos diz que nao ha trecho valido, e nao que o exame e curto",
+                 q.startsWith(QString::fromUtf8(TXT(STR_NO_VALID_WINDOW))) &&
+                 !q.startsWith(QString::fromUtf8(TXT(STR_EXAM_TOO_SHORT))));
+
+        const QString t = lauCsv(idS);
+        navCheck("R16-12: e o CSV deixa as quatro medias vazias, em vez de zero",
+                 lauCampo(t, "Amostras na media") == "0" &&
+                 lauCampo(t, "REE medio (kcal/dia)").isEmpty() && lauCampo(t, "RQ medio").isEmpty() &&
+                 lauCampo(t, "VO2 medio (mL/min)").isEmpty() && lauCampo(t, "VCO2 medio (mL/min)").isEmpty());
+
+        const uint32_t idCurto = lauGrava(2u, EXAM_SPOT, false);
+        loadCalResultsScreenFor(idCurto);
+        lv_obj_send_event(calResultsBestButton(), LV_EVENT_CLICKED, NULL);
+        const QString qc = QString::fromUtf8(lv_label_get_text(calResultsQualityLabel()));
+        navCheck("R16-12: o exame curto de verdade segue dizendo que e curto (o controle)",
+                 qc.startsWith(QString::fromUtf8(TXT(STR_EXAM_TOO_SHORT))));
+        if(idS)     examStoreDelete(idS);
+        if(idCurto) examStoreDelete(idCurto);
+    }
+
+    if(idP) examStoreDelete(idP);
+    if(idC) examStoreDelete(idC);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.patient = pacienteAntes;
+    hmbl.monitor.examType = tipoAntes;
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    predictedSelect(equacaoAntes);
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -9826,6 +10085,8 @@ static void runNavTest()
     runPluralTests();
 
     runSemMedidaTests();
+
+    runLaudoTests();
 
     runRoteiroTests();
 

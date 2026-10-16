@@ -62,6 +62,19 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**16/10: R16-04, R16-06, R16-08, R16-10 e R16-12, o que vai para o laudo e
+para o CSV.** Bateria **1155 ok / 0 falhas** na plataforma normal, duas
+vezes: os 1141 de antes conferidos pelo nome e os novos ("R16-04: …" a
+"R16-12: …"). Firmware pelo Makefile: 507.052 B de código, `.bss` 2.474.656 B,
+nenhum warning novo.
+
+- *Controle negativo:* 14 sabotagens em `tools/controles/laudo.py`, todas
+  pegas, sem janela.
+- *Capturas:* as 41 capturas comparadas com as da manhã: mudou só a 22 (o nome e o início do exame na linha do título), olhada; a hora desse rótulo entrou nas máscaras de `tools/compara-capturas.py`, como a das telas 06, 08, 12 e 17; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-laudo`.
+- *O que não cobre:* o pendrive de verdade (RS-ARM-08: a CN2 do kit não
+  hospeda). A falha de escrita e de leitura foi injetada no backend do
+  simulador.
+
 **16/10: R16-01 e R16-02, a medida que não existe.** Com o enlace caído ou
 com o quadro recusado do sensor, o último valor aceito deixou de passar por
 leitura: na monitoração, na janela de 5 min, na energia, nas curvas, no
@@ -480,8 +493,8 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60… | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
-| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
-| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
+| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo) | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas… | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
 | RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
@@ -503,12 +516,13 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
-| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, intervalo de média… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo) | ✅ |
+| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …") | ✅ |
 | RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em… | "apagar exame", "paginacao" | ✅ |
 | RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura… | "arquivo de pacientes", runPatientPersistTests | ✅ |
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
+| RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não… | runLaudoTests ("R16-08: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
@@ -538,7 +552,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 73 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 74 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -588,3 +602,4 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |
 | P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 12/10 |
 | P-26 | Sem medida de agora (enlace caído ou quadro recusado do sensor), o… | RS-MED-05, RS-MED-11 | RS-MED-05: ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12); RS-MED-11: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
+| P-27 | O resultado e o CSV podiam levar o número de outro trecho, de… | RS-MED-07, RS-MED-08, RS-ARM-03, RS-ARM-09 | RS-MED-07: ✅ coeficientes não conferidos por profissional; RS-MED-08: ✅; RS-ARM-03: ✅; RS-ARM-09: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |

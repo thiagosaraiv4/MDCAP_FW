@@ -39,6 +39,9 @@ static lv_obj_t * lb_window;
 static lv_obj_t * lb_quality;
 static lv_obj_t * lb_export;
 static lv_obj_t * lb_trends;
+/* De quem e o exame e quando foi (R16-06, 16/10/2026): o resultado de um exame
+ * aberto pela lista nao dizia nem o nome nem a data. */
+static lv_obj_t * lb_who;
 
 static lv_obj_t * chart;
 static lv_chart_series_t * srAll;
@@ -201,6 +204,63 @@ static void refreshChart(void)
     lv_chart_refresh(chart);
 }
 
+/**
+ * O predito DO EXAME (R16-06, 16/10/2026): peso, altura, sexo e nascimento do
+ * cabecalho, e a idade na DATA DO EXAME.
+ *
+ * Era predictedREE(), que le o paciente cadastrado AGORA (hmbl.patient): o
+ * exame de ontem, aberto pela lista, saia com o "% do predito" de quem estiver
+ * no leito hoje, e o laudo levava a razao entre o REE de um e o predito de
+ * outro. A equacao continua sendo a dos Ajustes. Exame sem data valida nao tem
+ * idade conhecida, e as equacoes que a pedem dao "predito indisponivel".
+ */
+static float preditoDoExame(void)
+{
+    examHeader_t h;
+    if(!examStoreReadHeader(examResultsId(), &h)) return 0.0f;
+
+    /* A data de nascimento vem de arquivo: copia terminada, como o nome. */
+    char dob[EXAM_DOB_LEN];
+    lv_memcpy(dob, h.patientDob, sizeof(dob));
+    dob[sizeof(dob) - 1] = '\0';
+
+    predictedSubject_t s;
+    s.weightKg = h.weightKg;
+    s.heightCm = h.heightCm;
+    s.gender   = h.gender;
+    struct tm quando;
+    s.ageYears = appLocalTimeFromEpoch(h.startEpoch, &quando)
+               ? predictedAgeAt(dob, &quando) : 0u;
+    return predictedREEFor(&s);
+}
+
+/* Nome e inicio do exame, como a lista de exames os escreve. */
+static void refreshWho(void)
+{
+    examHeader_t h;
+    if(examResultsId() == 0u || !examStoreReadHeader(examResultsId(), &h)) {
+        lv_label_set_text(lb_who, "");
+        return;
+    }
+    /* O nome vem de arquivo: terminar a copia, como o examStore faz com a
+     * nota, e nao confiar no terminador gravado. */
+    char nome[EXAM_NAME_LEN];
+    lv_memcpy(nome, h.patientName, sizeof(nome));
+    nome[sizeof(nome) - 1] = '\0';
+
+    struct tm tmv;
+    if(appLocalTimeFromEpoch(h.startEpoch, &tmv)) {
+        char hora[16];
+        appFormatClock(&tmv, hora, sizeof(hora), false);
+        lv_label_set_text_fmt(lb_who, "%s \xC2\xB7 %02d/%02d/%04d %s",
+                              nome[0] ? nome : TXT(STR_UNIDENTIFIED),
+                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
+    }
+    else {
+        lv_label_set_text(lb_who, nome[0] ? nome : TXT(STR_UNIDENTIFIED));
+    }
+}
+
 static void refreshValues(void)
 {
     const examAverage_t * m = examResultsAverage();
@@ -212,10 +272,20 @@ static void refreshValues(void)
                 (unsigned)m->samples, TXT(STR_SAMPLES));
     lv_label_set_text(lb_window, buf);
 
+    /* SEM AMOSTRA VALIDA, "--" (R16-12, 16/10/2026). A media de nada sai zero
+     * de computeRange(), e a tela escrevia REE 0, RQ 0,00 e "0% do predito":
+     * numeros que parecem medidos. O R-5 ja tinha tirado o zero do CV; faltava
+     * o resto. */
+    const bool semMedia = (m->samples == 0u);
+    if(semMedia) {
+        for(uint32_t i = 0; i < CELL_N; i++) lv_label_set_text(cellVal[i], "--");
+    }
+    else {
     fmt1(buf, sizeof(buf), m->REE,  0); lv_label_set_text(cellVal[0], buf);
     fmt1(buf, sizeof(buf), m->RQ,   2); lv_label_set_text(cellVal[1], buf);
     fmt1(buf, sizeof(buf), m->VO2,  0); lv_label_set_text(cellVal[2], buf);
     fmt1(buf, sizeof(buf), m->VCO2, 0); lv_label_set_text(cellVal[3], buf);
+    }
 
     /* Qualidade do trecho: os dois CVs e quantas amostras vieram marcadas como
      * suspeitas. E o que decide se este intervalo pode virar laudo. */
@@ -241,9 +311,14 @@ static void refreshValues(void)
     }
     lv_label_set_text(lb_quality, buf);
 
-    /* Percentual do predito com a equacao escolhida nos ajustes. */
-    float pred = predictedREE();
-    if(pred > 0.0f) {
+    /* Percentual do predito com a equacao escolhida nos ajustes, e com o
+     * paciente DO EXAME (ver preditoDoExame). */
+    float pred = preditoDoExame();
+    if(pred > 0.0f && semMedia) {
+        lv_snprintf(buf, sizeof(buf), "--%% %s", TXT(STR_PRED_PCT));
+        lv_label_set_text(lb_reeSub, buf);
+    }
+    else if(pred > 0.0f) {
         lv_snprintf(buf, sizeof(buf), "%d%% %s",
                     (int)((m->REE / pred) * 100.0f + 0.5f), TXT(STR_PRED_PCT));
         lv_label_set_text(lb_reeSub, buf);
@@ -272,6 +347,7 @@ static void refreshStepCaptions(void);
 static void refreshAll(void)
 {
     refreshBestLabel();
+    refreshWho();
     refreshChart();
     refreshValues();
     /* O passo do mais/menos depende do exame carregado: sem isto o rotulo
@@ -404,8 +480,13 @@ static void bestEvent(lv_event_t * e)
      * trecho menor com o nome errado, ou de acusar 5 quando o operador pediu
      * 10. */
     uint32_t win = examResultsWindowMinutes();
-    if(!examResultsBestWindow(win)) {
-        lv_label_set_text_fmt(lb_quality, "%s %u %s", TXT(STR_EXAM_TOO_SHORT),
+    const examBestResult_t r = examResultsFindBestWindow(win);
+    if(r != EXAM_BEST_OK) {
+        /* Curto e sem trecho valido sao coisas diferentes (R16-12, 16/10/2026):
+         * um exame de horas com tudo suspeito ouvia "Exame curto demais". */
+        lv_label_set_text_fmt(lb_quality, "%s %u %s",
+                              TXT(r == EXAM_BEST_TOO_SHORT ? STR_EXAM_TOO_SHORT
+                                                           : STR_NO_VALID_WINDOW),
                               (unsigned)win, TXT(STR_MIN_SHORT));
         lv_obj_set_style_text_color(lb_quality, COL_WARN, 0);
         return;
@@ -470,6 +551,18 @@ void calResultsInit(void)
     lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
     lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
     lv_obj_align(lb_title, LV_ALIGN_TOP_LEFT, 24, 10);
+
+    /* Na mesma linha do titulo, a direita, onde nada mais mora: o titulo mais
+     * longo ("Resultado del examen") termina antes de x = 336. Nome longo vira
+     * reticencia dentro da faixa, sem invadir o titulo. */
+    lb_who = lv_label_create(wd_calResultsPage);
+    lv_obj_set_width(lb_who, 440);
+    lv_label_set_long_mode(lb_who, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_who, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(lb_who, COL_TEXT_SEC, 0);
+    lv_obj_set_style_text_align(lb_who, LV_TEXT_ALIGN_RIGHT, 0);
+    lv_obj_align(lb_who, LV_ALIGN_TOP_RIGHT, -24, 16);
+    lv_label_set_text(lb_who, "");
 
     /* ----- grafico do exame inteiro ----- */
     chart = lv_chart_create(wd_calResultsPage);
@@ -613,7 +706,7 @@ void calResultsTranslateWidgets(void)
     lv_label_set_text(cellCap[2], "VO2");
     lv_label_set_text(cellCap[3], "VCO2");
 
-    if(examResultsId() != 0) refreshValues();
+    if(examResultsId() != 0) { refreshWho(); refreshValues(); }
 }
 
 void loadCalResultsScreenFor(uint32_t id)
@@ -622,25 +715,9 @@ void loadCalResultsScreenFor(uint32_t id)
         /* Abre ja nos melhores N minutos, N vindo dos Ajustes. E o que o
          * operador quer em quase todo exame, e deixar a janela no exame inteiro
          * faria a media incluir o periodo em que o paciente ainda se acomodava.
-         * Exame curto demais fica com o intervalo inteiro, que e o unico que
-         * existe. */
-        /* CONTINUO abre com o exame inteiro; PONTUAL procura o melhor trecho.
-         *
-         * "Melhores 5 minutos" responde a pergunta de uma medida pontual: qual
-         * o trecho estavel que representa o metabolismo. Num exame de quatro
-         * dias a pergunta e outra — o que aconteceu ao longo deles —, e a busca
-         * ainda varreria 34.560 amostras para devolver cinco minutos que nao
-         * resumem nada.
-         *
-         * O tipo vem do CABECALHO do exame e nao do ajuste corrente: quem abre
-         * um exame de ontem tem de ver o que ele era, nao o que o aparelho esta
-         * configurado para fazer agora. */
-        examHeader_t hh;
-        bool continuo = examStoreReadHeader(id, &hh) &&
-                        hh.examType == (uint16_t)EXAM_CONTINUOUS;
-
-        if(continuo || !examResultsBestWindow(examResultsWindowMinutes()))
-            examResultsSetWindow(0, examResultsSampleCount() - 1);
+         * O exame continuo abre inteiro. A regra mora em examResults.c desde
+         * 16/10/2026, para a exportacao usar a mesma (R16-04). */
+        examResultsDefaultWindow();
         refreshAll();
     }
 
@@ -666,5 +743,8 @@ lv_obj_t * calResultsEndPlus(void)     { return bt_ePlus; }
 lv_obj_t * calResultsReeLabel(void)    { return cellVal[0]; }
 lv_obj_t * calResultsBestLabel(void)    { return lb_best; }
 lv_obj_t * calResultsQualityLabel(void) { return lb_quality; }
+lv_obj_t * calResultsWhoLabel(void)     { return lb_who; }
+lv_obj_t * calResultsCellValue(uint32_t i) { return (i < CELL_N) ? cellVal[i] : NULL; }
+lv_obj_t * calResultsPredLabel(void)    { return lb_reeSub; }
 
 lv_obj_t * calResultsWindowLabel(void) { return lb_window; }

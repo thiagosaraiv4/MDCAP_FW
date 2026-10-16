@@ -50,6 +50,7 @@ MASCARAS = {
     '08-gerais': [(400, 118, 670, 226, 'seletor de hora: hora, minuto e segundo do PC')],
     '12-servico': [(636, 234, 736, 258, 'data e hora da ultima calibracao ("14/10 15:55"; o "OK" fica de fora)')],
     '17-apagar-confirmacao': [(222, 214, 266, 238, 'hora do exame no dialogo')],
+    '22-resultado': [(722, 56, 778, 84, 'hora em que o exame comecou, na linha do titulo (R16-06, 16/10/2026)')],
 }
 
 

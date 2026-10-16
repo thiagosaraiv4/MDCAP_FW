@@ -81,9 +81,36 @@ const examAverage_t * examResultsAverage(void);
  * Acha o trecho mais estavel de `minutes` minutos e o seleciona.
  *
  * @return false quando o exame e mais curto que a janela pedida — e a tela diz
- *         isso, em vez de devolver um trecho menor fingindo que atendeu.
+ *         isso, em vez de devolver um trecho menor fingindo que atendeu —, ou
+ *         quando nenhum trecho desse tamanho tem amostra valida.
  */
 bool examResultsBestWindow(uint32_t minutes);
+
+/** Por que a busca dos melhores minutos nao achou trecho (R16-12). */
+typedef enum {
+    EXAM_BEST_OK = 0,      /**< achou, e o trecho esta selecionado */
+    EXAM_BEST_TOO_SHORT,   /**< o exame e mais curto que a janela pedida */
+    EXAM_BEST_NO_VALID     /**< nenhum trecho desse tamanho tem amostra valida */
+} examBestResult_t;
+
+/**
+ * A mesma busca, dizendo por que falhou (16/10/2026). "Exame curto demais" so
+ * quando e curto: um exame de horas com todas as amostras suspeitas nao e
+ * curto, e a tela de resultado dizia que era.
+ */
+examBestResult_t examResultsFindBestWindow(uint32_t minutes);
+
+/**
+ * A janela com que um exame abre e sai no CSV quando ninguem escolheu outra
+ * (R16-04, 16/10/2026): o exame inteiro, se for CONTINUO; os melhores N
+ * minutos dos Ajustes, se for PONTUAL, ou o exame inteiro quando nao houver
+ * trecho desses. O tipo vem do cabecalho do exame carregado.
+ *
+ * Uma funcao so para a tela de resultado e para a exportacao: eram duas
+ * regras, e o CSV de um exame continuo mudava conforme ele tivesse sido
+ * aberto antes ou nao.
+ */
+void examResultsDefaultWindow(void);
 
 /**
  * Janela de media escolhida nos Ajustes, em minutos.
@@ -109,7 +136,8 @@ uint32_t examResultsIntervalSec(void);
  *
  * Qual janela vai no arquivo:
  *  - se `id` e o exame carregado, a janela ESCOLHIDA pelo operador;
- *  - se nao, carrega o exame e usa os melhores 5 minutos.
+ *  - se nao, carrega o exame e usa a janela padrao dele
+ *    (examResultsDefaultWindow), a mesma com que a tela o abriria.
  *
  * A distincao nao e detalhe. Exportar da lista de exames um exame diferente do
  * que esta aberto na tela de resultado nao pode carimbar nele a janela do

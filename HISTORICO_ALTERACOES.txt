@@ -278,3 +278,8 @@ Marcos, para orientar a busca:
          "Sem comunicacao" na monitoracao, janela de 5 min que recomeca,
          energia e curvas sem o valor velho, amostra suspeita. Bateria
          1141/0, firmware 506.196 B
+- 16/10  R16-04, R16-06, R16-08, R16-10 e R16-12: o CSV do exame
+         continuo sai igual exportado da lista ou aberto; o "% do
+         predito" e o do paciente do exame; a exportacao que falha
+         no meio diz que falhou; o CSV traz o inicio e a versao; sem
+         amostra valida, "--" e campo vazio. Bateria 1155/0

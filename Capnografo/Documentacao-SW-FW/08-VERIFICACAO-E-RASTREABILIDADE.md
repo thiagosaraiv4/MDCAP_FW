@@ -62,6 +62,20 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**16/10, tarde: R16-13 (D-13), R16-15 e R16-07 (D-14).** Bateria **1189 ok /
+0 falhas** na plataforma normal, duas vezes: os 1165 de antes conferidos pelo
+nome e os novos ("D-13: …", "R16-13: …", "R16-15: …", "R16-07: …", "D-14: …").
+Firmware pelo Makefile: 508.396 B de código, `.bss` 2.474.664 B, nenhum warning
+novo.
+
+- *Controle negativo:* 22 sabotagens, todas pegas, sem janela: as de
+  `tools/controles/gravacao.py` e, de novo, as do `persistencia.py`, cujas
+  âncoras S2 e S3 o R16-13 mudou (o `--ancoras` acusou).
+- *Capturas:* as 41 capturas comparadas com as do fim da manhã (`tiros-20261016-d10`): nenhuma mudou fora das máscaras de relógio, e nenhuma faltou; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-lote2a`.
+- *O que não cobre:* memória não volátil de verdade. O reinício foi simulado
+  reiniciando o armazenamento e o fluxo do exame sem fechar nada, e a falha de
+  gravação foi injetada nos backends em RAM.
+
 **16/10: R16-03 com a decisão D-10, depois do teto o paciente segue ligado.**
 Bateria **1165 ok / 0 falhas** na plataforma normal, duas vezes: os
 1155 de antes conferidos pelo nome e os novos ("D-10: …"). Firmware pelo
@@ -521,6 +535,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
+| RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade… | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
@@ -533,10 +548,11 @@ que achou quatro citadas errado (DOC-15).
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
 | RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não… | runLaudoTests ("R16-08: …", com controle negativo) | ✅ no simulador, 16/10 |
+| RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na… | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
-| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo) | ✅ |
+| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas"; "plural: …" (a contagem de exames no singular, 14/10) | ✅ |
@@ -562,7 +578,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 74 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 76 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -614,3 +630,5 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-26 | Sem medida de agora (enlace caído ou quadro recusado do sensor), o… | RS-MED-05, RS-MED-11 | RS-MED-05: ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12); RS-MED-11: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
 | P-27 | O resultado e o CSV podiam levar o número de outro trecho, de… | RS-MED-07, RS-MED-08, RS-ARM-03, RS-ARM-09 | RS-MED-07: ✅ coeficientes não conferidos por profissional; RS-MED-08: ✅; RS-ARM-03: ✅; RS-ARM-09: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
 | P-28 | Depois do teto de 24 h (D-4), o exame encerrado sozinho levava ao… | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | 🟢 simulador, 16/10 |
+| P-29 | Gravação de limites, ajustes ou calibração que falhava passava… | RS-ALM-14 | RS-ALM-14: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
+| P-30 | Reinício no meio da gravação (energia, travamento, um watchdog no… | RS-ARM-10 | RS-ARM-10: ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) | 🟢 simulador, 16/10 |

@@ -54,6 +54,12 @@ uint16_t calChartsSpanMinutes(void);
 /** Marcas de trecho invalido da janela corrente, para o teste. */
 const uint8_t * calChartsViewBadForTest(void);
 
+/** O espelho do arquivo (o timer de 500 ms) esta rodando? E um disparo dele,
+ *  como o LVGL o faria. Para a bateria conferir que ele para ao sair da
+ *  tela (R16-15). */
+bool calChartsMirrorRunning(void);
+void calChartsMirrorTickForTest(void);
+
 void loadCalChartsScreen(calChartTile_t tile);
 
 /* Atalhos com assinatura void(void), que e o que o tour e a pilha de

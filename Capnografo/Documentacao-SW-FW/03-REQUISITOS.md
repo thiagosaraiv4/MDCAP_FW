@@ -114,6 +114,7 @@ acrescentadas além do contratado.
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | FW03; derivado pelo RT | `alarmStore.c`, `gui/splash.c` | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | SW03 | `alarms.c` | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede FR, não (D-2) | FW03; decisão D-2 do RT (25/09) | `alarms.c` | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
+| RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade baixa ("Ajustes não gravados - valem até desligar"), até aquele bloco gravar; o aviso de limites perdidos só se apaga com os limites gravados (D-13) | revisão de 16/10 (R16-13); decisão D-13 do RT | `alarms.c`, `alarmStore.c`, `settingsStore.c`, `calStore.c`, `gui/calAlarms.c` | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo, encerrado) decide o que depende de "exame ativo": alarmes, plausibilidade, histórico, tela inicial e o paciente do simulador | FW07; derivado (R-2) | `examFlow.c/.h` | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo sozinho (D-4); a tela diz que foi o limite que encerrou, em texto e cor de aviso | FW07; decisão D-4 do RT (25/09) | `examFlow.c`, `gui/calorimeter.c`, `gui/calHome.c` | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados: `examFlowEnterSetup` e `examFlowEnterCalibration` não trocam o estado | FW07; derivado (capturas de 06/10, P-24) | `examFlow.c` | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
@@ -131,6 +132,7 @@ acrescentadas além do contratado.
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | FW04 | — | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV **via USB** | FW05 | — | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
 | RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não diz "Exportado" | revisão de 16/10 (R16-08) | `examStore.c`, `gui/examList.c` | runLaudoTests ("R16-08: …", com controle negativo) | ✅ no simulador, 16/10 |
+| RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na lista e no CSV; a tela inicial avisa até começar outro exame, e a gravação não recomeça sozinha (D-14) | revisão de 16/10 (R16-07); decisão D-14 do RT | `examStore.c`, `examFlow.c`, `gui/splash.c`, `gui/calHome.c`, `gui/examList.c` | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
 
 ## 5. Interface com o operador
 
@@ -139,7 +141,7 @@ acrescentadas além do contratado.
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria ausente é apontada com o que se perde, sem bloquear | ERU-R03, SW02 | `gui/testFlow.c` | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | ERU-K01, K02 | `gui/testFlow.c` | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de substratos | ERU-P01, SW04 | `gui/calorimeter.c` | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
-| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo, lendo o arquivo | SW04 | `gui/calorimeter.c`, `gui/calCharts.c` | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo) | ✅ |
+| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo, lendo o arquivo | SW04 | `gui/calorimeter.c`, `gui/calCharts.c` | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | FW01 | `gui/guiNav.c` | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | RT | todas as telas | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | SW05 | `i18n.c` | "idiomas", "a troca de idioma alcanca TODAS as telas"; "plural: …" (a contagem de exames no singular, 14/10) | ✅ |
@@ -189,6 +191,11 @@ acrescentadas além do contratado.
 | D-8 | Validade da calibração | RS-ALM-12 | fornecedor do MAG |
 | D-9 | O que a tela de "Pronto" mostra antes de gravar: as curvas do exame anterior? (P-25) **Decidido em 12/10: a história zera ao começar um exame novo; cadastro e calibração não a alimentam; voltar a um exame finalizado mantém as curvas dele. Implementado em 12/10.** | RS-FLX-11 | RT |
 | D-10 | Depois do teto de 24 h (D-4), o exame encerrado sozinho segue com os alarmes do paciente? (R16-03) **Decidido em 16/10: sim. O teto não tira a máscara: os alarmes fisiológicos, a plausibilidade e o cabeçalho continuam até o operador começar outro exame; o encerramento pelo operador continua inibindo (D-1). Implementado em 16/10.** | RS-ALM-08 | RT |
+| D-11 | Quando a tela de resultado diz "estável"? (R16-09) **Decidido em 16/10: só com pelo menos 5 min de amostras válidas e CV ≤ 10 % em VO2 e VCO2, a regra da monitoração; trecho mais curto não se diz estável nem instável. A implementar.** | RS-MED-08 | RT |
+| D-12 | "Retomar" um exame encerrado: volta a "Pronto"? (R16-18) **Decidido em 16/10: não. Abre a monitoração no exame encerrado, sem religar alarmes nem plausibilidade e sem apagar o aviso do teto; exame novo pelo botão "Novo exame". A implementar.** | RS-ALM-08 | RT |
+| D-13 | Falha ao gravar limites, ajustes ou calibração: como avisar? (R16-13) **Decidido em 16/10: alarme técnico de prioridade baixa, até o bloco gravar. Implementado em 16/10.** | RS-ALM-14 | RT |
+| D-14 | Reinício no meio da gravação: o que fazer no arranque? (R16-07) **Decidido em 16/10: marcar o exame "interrompido" e avisar na tela inicial, sem som e sem recomeçar a gravação. Implementado em 16/10.** | RS-ARM-10 | RT |
+| D-15 | Relógio que perdeu a hora (lê 01/01/2000)? (R16-11) **Decidido em 16/10: antes de 2026 conta como sem hora válida, e um alarme técnico baixo pede para acertar. A implementar.** | RS-IHM-09 | RT |
 
 ---
 
@@ -205,10 +212,12 @@ verificação, está no DOC-SW-08 §7.
 | RS-ALM-05 | P-16 | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-08 | P-04, P-05, P-28 | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
 | RS-ALM-13 | P-17 | ✅ |
+| RS-ALM-14 | P-29 | ✅ no simulador, 16/10 |
 | RS-ARM-03 | P-27 | ✅ |
 | RS-ARM-05 | P-18 | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-09 | P-27 | ✅ no simulador, 16/10 |
+| RS-ARM-10 | P-30 | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |

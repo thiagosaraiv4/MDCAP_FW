@@ -69,7 +69,7 @@ exigido no projeto de unidades (§5.4) e na verificação de unidades (§5.5).
 | Projeto detalhado de **cada unidade** | §5.4.2 a §5.4.4 | DOC-SW-05 descreve **itens**, não cada unidade |
 | Verificação de unidade com critérios de aceitação | §5.5.2 a §5.5.5 | a bateria verifica por integração no simulador; não há teste de unidade isolado nem critério escrito por unidade |
 | Teste de integração e de sistema | §5.6, §5.7 | bateria no simulador; **nada no alvo** |
-| Anomalias conhecidas de SOUP avaliadas | §7.1.3 | **não feito** (DOC-SW-06 §1.2) |
+| Anomalias conhecidas de SOUP avaliadas | §7.1.3 | feito em 14/10 para LVGL, stb_truetype, ST e newlib (DOC-SW-06 §1.3); faltam a NemaGFX, sem lista pública, e as três bibliotecas Arduino |
 | Rastreabilidade requisito → teste | §5.7.4 | DOC-SW-08 |
 
 ## 6. Decisão

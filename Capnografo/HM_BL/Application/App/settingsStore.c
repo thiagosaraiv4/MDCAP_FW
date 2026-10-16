@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "settingsStore.h"
+#include "alarms.h"          /* a falha de gravacao vira alarme (R16-13) */
 #include "gui/mdiTheme.h"
 #include "crc32.h"
 
@@ -200,11 +201,22 @@ bool settingsStoreSaveIfChanged(void)
     /* Compara pelo CRC e nao campo a campo: e o mesmo numero que ja resume o
      * bloco, e nao ha o que esquecer de comparar quando alguem acrescentar um
      * campo aqui. */
-    if(haveLast && lastSaved.crc == r.crc) return false;
+    /* Nada mudou: o disco ja tem o que esta em uso, e uma falha anterior
+     * deixa de ter sobre o que falar. A falha, ao contrario, vira alarme
+     * (R16-13, 16/10/2026): o retorno daqui era descartado nas tres telas
+     * que gravam, e depois de reiniciar voltavam os ajustes antigos. */
+    if(haveLast && lastSaved.crc == r.crc) {
+        alarmsReportConfigSave(ALARM_CFG_SETTINGS, false);
+        return false;
+    }
 
-    if(!be->save(&r, sizeof(r))) return false;
+    if(!be->save(&r, sizeof(r))) {
+        alarmsReportConfigSave(ALARM_CFG_SETTINGS, true);
+        return false;
+    }
 
     lastSaved = r;
     haveLast  = true;
+    alarmsReportConfigSave(ALARM_CFG_SETTINGS, false);
     return true;
 }

@@ -13,13 +13,21 @@ SABOTAGENS = [
      'arquivo': AJ, 'espera': 'RS-ARM-05:',
      'de': '    if(r->crc     != recordCrc(r))        return false;\n',
      'para': ''},
+    # As ancoras de S2 e S3 mudaram em 16/10/2026: os dois ramos passaram a
+    # avisar o alarme de gravacao (R16-13). A sabotagem e a mesma.
     {'id': 'S2', 'o_que': 'os ajustes sao gravados de novo mesmo sem mudanca',
      'arquivo': AJ, 'espera': 'RS-ARM-05:',
-     'de': '    if(haveLast && lastSaved.crc == r.crc) return false;\n',
+     'de': '    if(haveLast && lastSaved.crc == r.crc) {\n'
+           '        alarmsReportConfigSave(ALARM_CFG_SETTINGS, false);\n'
+           '        return false;\n'
+           '    }\n',
      'para': ''},
     {'id': 'S3', 'o_que': 'gravacao de ajustes que falha e dada como feita',
      'arquivo': AJ, 'espera': 'RS-ARM-05:',
-     'de': '    if(!be->save(&r, sizeof(r))) return false;\n',
+     'de': '    if(!be->save(&r, sizeof(r))) {\n'
+           '        alarmsReportConfigSave(ALARM_CFG_SETTINGS, true);\n'
+           '        return false;\n'
+           '    }\n',
      'para': '    (void)be->save(&r, sizeof(r));\n'},
     {'id': 'S4', 'o_que': 'o arranque nao restaura os ajustes gravados',
      'arquivo': ARR, 'espera': 'RS-ARM-05:',

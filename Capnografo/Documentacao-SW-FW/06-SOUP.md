@@ -5,7 +5,7 @@
 | **Documento** | DOC-SW-06, Lista e avaliação de SOUP e de software legado |
 | **Cláusula** | IEC 62304 §4.4 (software legado), §5.3.3 e §5.3.4 (requisitos de SOUP), §7.1.2 e §7.1.3 (SOUP como causa de risco), §8.1.2 (identificação) |
 | **Base** | fontes e ELF do commit `c556901`; revisão de 25/09/2026, depois da auditoria da documentação |
-| **Situação** | lista conferida no código **e no ELF** (`arm-none-eabi-nm`). A **avaliação de anomalias conhecidas** de cada SOUP ainda não foi feita |
+| **Situação** | lista conferida no código **e no ELF** (`arm-none-eabi-nm`). A **avaliação de anomalias conhecidas** foi feita em 14/10/2026 (§1.3), menos a NemaGFX, sem lista pública, e as três bibliotecas Arduino |
 
 SOUP é todo software que entra no produto sem ter sido desenvolvido sob o
 processo deste projeto. **Software legado** (§4.4) é o que a própria MDI escreveu

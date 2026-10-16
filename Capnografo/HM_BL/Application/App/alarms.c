@@ -75,7 +75,17 @@ static const struct {
      * apareceria no dia em que o alarme deixasse de tocar, e ai a informacao
      * chega tarde. */
     [ALARM_TECH_LIMITS_LOST]   = { ALARM_PRIO_LOW,    STR_AL_LIMITS_LOST },
+    /* BAIXA, pela mesma razao da de cima (R16-13, decisao D-13 de 16/10/2026).
+     * O aparelho segue medindo e alarmando com o que o operador ajustou; o que
+     * se perde e o ajuste, no proximo arranque, quando voltariam os valores
+     * antigos sem aviso nenhum. Ate 16/10 a falha de gravacao de limites,
+     * ajustes e calibracao so existia no retorno, que ninguem lia. */
+    [ALARM_TECH_CONFIG_SAVE]   = { ALARM_PRIO_LOW,    STR_AL_CONFIG_SAVE },
 };
+
+/* Blocos de configuracao cuja ultima gravacao falhou: um bit por
+ * alarmConfigBlock_t. Ver alarmsReportConfigSave(). */
+static uint8_t cfgSaveFailed;
 
 /* Valores de partida. Mesmas variaveis do physRule, pela mesma razao: oferecer
  * limite para o que o motor nao vigia seria oferecer um ajuste que nao faz
@@ -206,6 +216,7 @@ static uint8_t effectiveVolume(void)
 void alarmsInit(void)
 {
     for(uint32_t i = 0; i < ALARM_TECH_COUNT; i++) techActive[i] = false;
+    cfgSaveFailed = 0u;
     topPrio       = ALARM_PRIO_NONE;
     topMsg        = STR_COUNT;
     topMsgValid   = false;
@@ -222,6 +233,15 @@ void alarmsInit(void)
 void alarmsSetCondition(alarmTech_t id, bool active)
 {
     if(id < ALARM_TECH_COUNT) techActive[id] = active;
+}
+
+void alarmsReportConfigSave(alarmConfigBlock_t block, bool failed)
+{
+    if((uint32_t)block >= 8u) return;
+    const uint8_t bit = (uint8_t)(1u << (uint32_t)block);
+    if(failed) cfgSaveFailed = (uint8_t)(cfgSaveFailed | bit);
+    else       cfgSaveFailed = (uint8_t)(cfgSaveFailed & (uint8_t)~bit);
+    techActive[ALARM_TECH_CONFIG_SAVE] = (cfgSaveFailed != 0u);
 }
 
 /** Valor atual da variavel, na mesma unidade em que o limite e guardado. */

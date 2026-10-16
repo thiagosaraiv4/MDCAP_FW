@@ -72,6 +72,23 @@ extern "C" {
  */
 #define EXAM_FORMAT_VERSION 2
 
+/**
+ * Gravacao ABERTA: o bit alto de formatVersion (R16-07, decisao D-14 de
+ * 16/10/2026).
+ *
+ * examStoreBegin grava o cabecalho com ele ligado, e examStoreEnd o desliga na
+ * escrita final. Exame que o tem no disco e nao e o que esta gravando ficou
+ * aberto: o aparelho reiniciou no meio da gravacao. Ate aqui nada distinguia
+ * esse arquivo de um exame completo.
+ *
+ * O layout nao muda e EXAM_FORMAT_VERSION continua 2: exame encerrado le igual
+ * em qualquer firmware; so o interrompido e recusado por firmware anterior a
+ * esta regra, que nao conhece o bit. Comparar versao sempre com
+ * EXAM_VERSION_OF().
+ */
+#define EXAM_VERSION_OPEN  0x8000u
+#define EXAM_VERSION_OF(v) ((uint16_t)((v) & (uint16_t)~EXAM_VERSION_OPEN))
+
 #define EXAM_NAME_LEN 50
 #define EXAM_DOB_LEN  20
 
@@ -240,6 +257,8 @@ typedef struct
      *  Exame gravado antes de 19/08 le 0 = pontual, que e a verdade sobre ele:
      *  o modo continuo nao existia. */
     uint16_t examType;
+    /** Ficou aberto por um reinicio no meio da gravacao (R16-07). */
+    uint8_t  interrupted;
     char     patientName[EXAM_NAME_LEN];
 } examInfo_t;
 
@@ -329,6 +348,10 @@ uint32_t examStoreRecordingId(void);
 /** Lista exames, do mais recente para o mais antigo. Devolve quantos coube. */
 /** @param skip quantos pular a partir do mais recente (paginacao). */
 uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip);
+
+/** O exame `id` ficou aberto por um reinicio no meio da gravacao? Falso para
+ *  o que esta gravando agora (ver EXAM_VERSION_OPEN). */
+bool examStoreIsInterrupted(uint32_t id);
 
 /**
  * Exporta um exame em CSV para o caminho dado.

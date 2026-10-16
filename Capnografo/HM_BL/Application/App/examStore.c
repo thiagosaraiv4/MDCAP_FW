@@ -46,7 +46,7 @@ void examStoreSetBackend(const examBackend_t * backend)
  * posicao feita fora delas volta a quebrar a leitura dos exames antigos. */
 static uint32_t samplesOffset(const examHeader_t * h)
 {
-    if(h->formatVersion < 2u) return (uint32_t)sizeof(examHeader_t);
+    if(EXAM_VERSION_OF(h->formatVersion) < 2u) return (uint32_t)sizeof(examHeader_t);
     return (uint32_t)sizeof(examHeader_t)
          + (uint32_t)EXAM_NOTE_MAX * (uint32_t)sizeof(examNote_t);
 }
@@ -56,7 +56,7 @@ static uint32_t noteOffset(const examHeader_t * h, uint16_t i)
     /* Na v1 as notas vinham depois das amostras, entao a posicao delas depende
      * da contagem — que e justamente o que se perde numa interrupcao. E por
      * isso que arquivo v1 interrompido nao tem conserto. */
-    if(h->formatVersion < 2u)
+    if(EXAM_VERSION_OF(h->formatVersion) < 2u)
         return (uint32_t)sizeof(examHeader_t)
              + h->sampleCount * (uint32_t)sizeof(examSample_t)
              + (uint32_t)i * (uint32_t)sizeof(examNote_t);
@@ -100,7 +100,10 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     memset(&curHeader, 0, sizeof(curHeader));
     curNoteCount = 0;
     curHeader.magic            = EXAM_MAGIC;
-    curHeader.formatVersion    = EXAM_FORMAT_VERSION;
+    /* ABERTO ate o fechamento (R16-07, decisao D-14): se o aparelho reiniciar
+     * antes de examStoreEnd, o arquivo fica dizendo que a gravacao nao acabou.
+     * Ver EXAM_VERSION_OPEN. */
+    curHeader.formatVersion    = (uint16_t)(EXAM_FORMAT_VERSION | EXAM_VERSION_OPEN);
     curHeader.headerSize       = (uint16_t)sizeof(examHeader_t);
     curHeader.startEpoch       = startEpoch;
     curHeader.sampleIntervalMs = sampleIntervalMs;
@@ -208,7 +211,15 @@ bool examStoreEnd(void)
      * atualizada a cada EXAM_FLUSH_SAMPLES — o que sobra para o fechamento e
      * carimbar a contagem final. Um exame que nunca chega aqui, porque acabou
      * a energia no terceiro dia, continua legivel. */
-    bool ok = flushHeader();
+    /* E e esta escrita que FECHA o arquivo (R16-07): o cabecalho final vai sem
+     * o bit de aberto. Numa copia, e nao em curHeader: se a escrita falhar, a
+     * gravacao continua, e os flushes seguintes nao podem dar por fechado um
+     * exame que ainda grava. */
+    examHeader_t fim = curHeader;
+    fim.formatVersion = (uint16_t)EXAM_FORMAT_VERSION;
+    fim.crc = headerCrc(&fim);
+    bool ok = be->write(curId, 0, &fim, sizeof(fim));
+    if(ok) curHeader = fim;
 
     /* So encerra se de fato gravou. Antes zerava sempre, e ai a segunda
      * tentativa caia no if(!recording) acima e devolvia false para sempre:
@@ -232,7 +243,9 @@ static bool readHeader(uint32_t id, examHeader_t * h)
 {
     if(!be->read(id, 0, h, sizeof(*h)))      return false;
     if(h->magic != EXAM_MAGIC)               return false;
-    if(h->formatVersion > EXAM_FORMAT_VERSION) return false;  /* gravado por firmware mais novo */
+    /* Sem o bit de aberto (R16-07): ele diz se a gravacao acabou, e nao de
+     * que versao e o arquivo. */
+    if(EXAM_VERSION_OF(h->formatVersion) > EXAM_FORMAT_VERSION) return false;  /* gravado por firmware mais novo */
     if(h->crc != headerCrc(h))               return false;
 
     /* RECUPERACAO PELO TAMANHO DO ARQUIVO.
@@ -250,7 +263,7 @@ static bool readHeader(uint32_t id, examHeader_t * h)
      * tamanho do arquivo mistura as duas coisas — deduzir dali daria uma
      * contagem inflada pelas notas. Arquivo v1 interrompido nao tem conserto,
      * e e melhor le-lo como esta do que inventar amostras. */
-    if(h->formatVersion >= 2u && be->size) {
+    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size) {
         uint32_t tam   = be->size(id);
         uint32_t inicio = samplesOffset(h);
         if(tam > inicio) {
@@ -341,6 +354,8 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
         out[k].sampleIntervalMs = h.sampleIntervalMs;
         out[k].testMode         = h.testMode;
         out[k].examType         = h.examType;
+        out[k].interrupted      = (uint8_t)(((h.formatVersion & EXAM_VERSION_OPEN) != 0u) &&
+                                            !(recording && ids[i] == curId));
         memcpy(out[k].patientName, h.patientName, EXAM_NAME_LEN);
         k++;
     }
@@ -350,6 +365,15 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
 uint32_t examStoreRecordingId(void)
 {
     return recording ? curId : 0;
+}
+
+bool examStoreIsInterrupted(uint32_t id)
+{
+    examHeader_t h;
+    if(!be || !readHeader(id, &h)) return false;
+    /* Aberto no disco e nao e o que esta gravando: o aparelho reiniciou com
+     * ele aberto (R16-07). O que esta gravando tem o bit de proposito. */
+    return ((h.formatVersion & EXAM_VERSION_OPEN) != 0u) && !(recording && id == curId);
 }
 
 bool examStoreDelete(uint32_t id)
@@ -525,6 +549,15 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
                      tmv.tm_hour, tmv.tm_min, tmv.tm_sec);
         else
             snprintf(line, sizeof(line), "Inicio;nao registrado\r\n");
+        emit(line);
+    }
+    /* COMO A GRAVACAO ACABOU (R16-07, decisao D-14 de 16/10/2026): o arquivo
+     * de um exame que o reinicio interrompeu era igual ao de um completo. */
+    {
+        const bool aberto = (h.formatVersion & EXAM_VERSION_OPEN) != 0u;
+        const bool emCurso = aberto && recording && id == curId;
+        snprintf(line, sizeof(line), "Gravacao;%s\r\n",
+                 emCurso ? "em curso" : aberto ? "interrompida por reinicio" : "encerrada");
         emit(line);
     }
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);

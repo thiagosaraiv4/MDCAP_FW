@@ -80,6 +80,7 @@ typedef struct {
 
 static limitWidgets_t wg[ROW_N];
 static lv_obj_t * wd_list;
+static lv_obj_t * bt_backLim;   /* o Voltar, que grava: a bateria o aperta (R16-13) */
 static lv_obj_t * lb_title;
 static lv_obj_t * lb_warn;
 static lv_obj_t * lb_hMin;
@@ -239,10 +240,17 @@ static void backEvent(lv_event_t * e)
      * que falar. Desligado aqui, e nao dentro do store, porque quem sabe que o
      * operador TERMINOU e a tela — o store so sabe que houve escrita.
      *
-     * Incondicional de proposito. Sair sem mudar nada tambem e uma decisao:
-     * quem abriu a tela depois do aviso e saiu conferiu os limites, e manter o
-     * alarme depois disso o transformaria em ruido permanente. */
-    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+     * Sem condicao sobre ter mudado algo, de proposito. Sair sem mudar nada
+     * tambem e uma decisao: quem abriu a tela depois do aviso e saiu conferiu
+     * os limites, e manter o alarme depois disso o transformaria em ruido
+     * permanente.
+     *
+     * MAS SO SE A GRAVACAO NAO FALHOU (R16-13, 16/10/2026). Era incondicional:
+     * com a escrita falhando, o aviso sumia e, no proximo arranque, voltavam o
+     * registro recusado ou os limites antigos, sem alarme nenhum. A falha em si
+     * acende ALARM_TECH_CONFIG_SAVE, pelo alarmStore. */
+    if(alarmStoreLastSaveResult() != ALARM_SAVE_FAILED)
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
 
     if(guiCanGoBack()) guiBack();
     else               loadCalSettingsScreen();
@@ -251,6 +259,8 @@ static void backEvent(lv_event_t * e)
 /* ---------------------------------------------------------------------------
  * Tabela das ajustaveis, para quem esta fora da tela (ver calAlarms.h)
  * ------------------------------------------------------------------------- */
+
+lv_obj_t * calAlarmsBackButton(void) { return bt_backLim; }
 
 lv_obj_t * calAlarmsStepButton(uint32_t row, bool isMax, bool up)
 {
@@ -430,6 +440,7 @@ void calAlarmsInit(void)
     lv_obj_set_style_text_font(lb_back, &lv_font_tt_20, 0);
     lv_obj_center(lb_back);
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
+    bt_backLim = bt_back;
 
     lv_obj_t * bt_sug = lv_button_create(wd_calAlarmsPage);
     lv_obj_set_size(bt_sug, 280, TOUCH_MIN);

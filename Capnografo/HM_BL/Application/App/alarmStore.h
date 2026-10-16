@@ -106,9 +106,24 @@ alarmStoreResult_t alarmStoreLastResult(void);
  * disparam por toque, e um ajuste de 100 para 500 sao quarenta eventos.
  *
  * @return true se gravou. False se nada mudou, se nao ha backend, ou se a
- *         gravacao falhou.
+ *         gravacao falhou -- para SABER QUAL, alarmStoreLastSaveResult().
+ *
+ * A falha nao fica so no retorno (R16-13, 16/10/2026): ela acende
+ * ALARM_TECH_CONFIG_SAVE, que so apaga quando os limites gravarem.
  */
 bool alarmStoreSaveIfChanged(void);
+
+/** Desfecho da ultima alarmStoreSaveIfChanged(), como o do calStore. */
+typedef enum
+{
+    ALARM_SAVE_NEVER = 0,  /**< Ainda nao se tentou gravar. */
+    ALARM_SAVE_OK,         /**< Gravou. */
+    ALARM_SAVE_NO_BACKEND, /**< Nao ha onde gravar. */
+    ALARM_SAVE_NO_CHANGE,  /**< Nada mudou desde a ultima. Nao e falha. */
+    ALARM_SAVE_FAILED      /**< Havia backend e a gravacao nao completou. */
+} alarmSaveResult_t;
+
+alarmSaveResult_t alarmStoreLastSaveResult(void);
 
 #ifdef __cplusplus
 }

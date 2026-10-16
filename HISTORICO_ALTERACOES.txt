@@ -288,3 +288,8 @@ Marcos, para orientar a busca:
          o "Sem comunicacao" do cabecalho continuam ate outro exame;
          o encerramento pelo operador continua inibindo (D-1).
          Bateria 1165/0, firmware 507.076 B
+- 16/10  R16-13 (D-13), R16-15 e R16-07 (D-14): a gravacao de ajustes
+         que falha vira alarme tecnico baixo; o espelho dos graficos para
+         fora da tela; o exame que um reinicio interrompeu fica marcado e
+         avisado, sem recomecar sozinho. Bateria 1189/0, firmware
+         508.396 B

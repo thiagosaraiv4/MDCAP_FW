@@ -902,9 +902,11 @@ static bool calRamLoad(void * buf, uint32_t size)
     return true;
 }
 
+static bool calRamFalha;            /* o meio recusa a gravacao (R16-13, 16/10/2026) */
+
 static bool calRamSave(const void * buf, uint32_t size)
 {
-    if(size > sizeof(calRamBuf)) return false;
+    if(calRamFalha || size > sizeof(calRamBuf)) return false;
     const uint8_t * s = (const uint8_t *)buf;
     for(uint32_t i = 0; i < size; i++) calRamBuf[i] = s[i];
     calRamLen = size;
@@ -5914,6 +5916,313 @@ static void runD10Tests()
     loadCalHomeScreen();
 }
 
+/* ---- R16-13, DECISAO D-13: A GRAVACAO DE AJUSTES QUE FALHA VIRA ALARME -------
+ *
+ * Limites de alarme, ajustes e calibracao gravam ao sair das telas deles, e o
+ * retorno das oito chamadas era descartado: a gravacao que falhava passava
+ * calada, e a tela de limites ainda apagava o aviso de limites perdidos.
+ * Depois de reiniciar voltavam o registro recusado ou os valores antigos, sem
+ * alarme. Decidido pelo Thiago em 16/10/2026 (D-13): a falha vira alarme
+ * tecnico de prioridade baixa, que fica ate o bloco gravar. Os backends em RAM
+ * sao os dos casos de persistencia, que recusam a gravacao quando se pede.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/gravacao.py).
+ * ------------------------------------------------------------------------ */
+static bool gcMensagem(strId_t id)
+{
+    alarmsTick(100);
+    const char * m = alarmsTopMessage();
+    return m != NULL && QString::fromUtf8(m) == QString::fromUtf8(TXT(id));
+}
+
+static void runGravacaoConfigTests()
+{
+    const auto     modeloAntes = hmbl.settings;
+    const float    ganhoAntes  = calFactorsValue(CAL_F_O2_GAIN);
+    const uint32_t calAntes    = calFactorsLastEpoch();
+    persLen[0] = persLen[1] = 0u;
+    persFalha[0] = persFalha[1] = false;
+    calRamLen = 0u;
+    calRamFalha = false;
+    settingsStoreInstall(&persAjustes);
+    alarmStoreInstall(&persLimites);
+    calStoreInstall(&calRamBackend);
+    persReinicia();
+    hmbl.settings.general.idiom = PORTUGUESE;
+    calFactorsMarkDone(appNowEpoch());
+
+    /* --- limites --- */
+    hmbl.settings.Alarms[VO2].max       = 470;
+    hmbl.settings.Alarms[VO2].maxEnable = true;
+    navCheck("D-13: limite que grava nao acende alarme (o controle)",
+             alarmStoreSaveIfChanged() && alarmStoreLastSaveResult() == ALARM_SAVE_OK &&
+             !alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+
+    persFalha[1] = true;
+    hmbl.settings.Alarms[VO2].max = 490;
+    const bool gravou = alarmStoreSaveIfChanged();
+    navCheck("D-13: limite que nao grava acende 'Ajustes nao gravados', de prioridade baixa",
+             !gravou && alarmStoreLastSaveResult() == ALARM_SAVE_FAILED &&
+             alarmsTechActive(ALARM_TECH_CONFIG_SAVE) && gcMensagem(STR_AL_CONFIG_SAVE) &&
+             alarmsHighestTech() == ALARM_PRIO_LOW);
+
+    /* A tela: o Voltar grava, e com a gravacao falhando o aviso de limites
+     * perdidos fica. */
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    loadCalSettingsScreen();
+    loadCalAlarmsScreen();
+    lv_obj_send_event(calAlarmsBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("R16-13: com a gravacao falhando, sair da tela de limites nao apaga o aviso de limites perdidos",
+             alarmsTechActive(ALARM_TECH_LIMITS_LOST) && alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    persFalha[1] = false;
+    loadCalAlarmsScreen();
+    lv_obj_send_event(calAlarmsBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("R16-13: gravando de novo pela tela, os dois avisos apagam",
+             alarmStoreLastSaveResult() == ALARM_SAVE_OK &&
+             !alarmsTechActive(ALARM_TECH_LIMITS_LOST) && !alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    persReinicia();
+    navCheck("R16-13: e o limite que volta depois de reiniciar e o que estava valendo",
+             hmbl.settings.Alarms[VO2].max == 490 && hmbl.settings.Alarms[VO2].maxEnable);
+
+    /* --- um bit por bloco: os ajustes gravando nao apagam a falha dos limites --- */
+    persFalha[1] = true;
+    hmbl.settings.Alarms[VO2].max = 500;
+    alarmStoreSaveIfChanged();
+    hmbl.settings.general.sampleIntervalS = 30;
+    const bool ajusteGravou = settingsStoreSaveIfChanged();
+    navCheck("D-13: os ajustes gravando nao apagam a falha dos limites",
+             ajusteGravou && alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    persFalha[1] = false;
+    alarmStoreSaveIfChanged();
+    navCheck("D-13: e os limites gravando, apaga", !alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+
+    /* --- ajustes --- */
+    persFalha[0] = true;
+    hmbl.settings.general.sampleIntervalS = 60;
+    settingsStoreSaveIfChanged();
+    navCheck("D-13: ajustes que nao gravam tambem acendem", alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    /* Voltar ao valor que esta em disco: nada a gravar, e o disco ja tem o que
+     * esta em uso. */
+    hmbl.settings.general.sampleIntervalS = 30;
+    settingsStoreSaveIfChanged();
+    navCheck("D-13: voltar ao valor gravado apaga, porque o disco ja tem o que esta em uso",
+             !alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    persFalha[0] = false;
+
+    /* --- calibracao --- */
+    calStoreSaveIfChanged();
+    calRamFalha = true;
+    calFactorsSet(CAL_F_O2_GAIN, ganhoAntes + 0.01f);
+    calStoreSaveIfChanged();
+    navCheck("D-13: calibracao que nao grava tambem acende",
+             calStoreLastSaveResult() == CAL_SAVE_FAILED && alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+    calRamFalha = false;
+    calStoreSaveIfChanged();
+    navCheck("D-13: e apaga quando grava",
+             calStoreLastSaveResult() == CAL_SAVE_OK && !alarmsTechActive(ALARM_TECH_CONFIG_SAVE));
+
+    /* o aparelho volta a ser o da bateria */
+    settingsStoreInstall(NULL);
+    alarmStoreInstall(NULL);
+    calRamLen = 0u;
+    calStoreInstall(NULL);
+    calFactorsSet(CAL_F_O2_GAIN, ganhoAntes);
+    calFactorsMarkDone(calAntes);
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-15: O ESPELHO DOS GRAFICOS PARA AO SAIR DA TELA (16/10/2026) -------
+ *
+ * O timer de 500 ms dos graficos ampliados e retomado ao abrir a tela e nunca
+ * era pausado: depois de sair, com a vista afastada ou no passado, ele relia o
+ * arquivo do exame para sempre, em qualquer tela (no alvo, uns 30 ms por vez).
+ * Agora o primeiro disparo com a tela escondida o pausa, e abrir o retoma.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/gravacao.py).
+ * ------------------------------------------------------------------------ */
+static void runEspelhoGraficosTests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(240);                             /* 2 min gravados: ha arquivo */
+
+    calChartsSetSource(examStoreRecordingId());
+    loadCalChartsScreen(CAL_CHART_GASES);
+    lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);   /* afastado: do arquivo */
+    calChartsMirrorTickForTest();
+    navCheck("R16-15: com a tela dos graficos a frente, o espelho do arquivo roda (o controle)",
+             calChartsMirrorRunning());
+
+    loadCalorimeterScreen();                  /* sai da tela */
+    calChartsMirrorTickForTest();
+    navCheck("R16-15: saindo da tela, o espelho para no primeiro disparo, e nao rele o arquivo para sempre",
+             !calChartsMirrorRunning());
+
+    calChartsSetSource(examStoreRecordingId());
+    loadCalChartsScreen(CAL_CHART_GASES);
+    navCheck("R16-15: e abrir a tela de novo o retoma", calChartsMirrorRunning());
+
+    loadCalorimeterScreen();
+    calChartsMirrorTickForTest();
+    const uint32_t id = examFlowFinish();
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-07, DECISAO D-14: O EXAME QUE O REINICIO INTERROMPEU (16/10/2026) ---
+ *
+ * Um reinicio no meio da gravacao (energia, travamento, um watchdog no futuro)
+ * deixava o aparelho parado, sem gravar e sem dizer nada, e o arquivo igual ao
+ * de um exame completo. Decidido pelo Thiago em 16/10 (D-14): o exame fica
+ * marcado "interrompido" no arquivo, na lista e no CSV, a tela inicial avisa
+ * como no teto de 24 h, e a gravacao nao recomeca sozinha. O "reinicio" aqui e
+ * o arranque do armazenamento e do fluxo do exame, sem fechar nada, seguido da
+ * restauracao que o SplashInit faz.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/gravacao.py).
+ * ------------------------------------------------------------------------ */
+static void itReinicia(void)
+{
+    examStoreInit();
+    examFlowInit();
+    SplashRestoreSaved();
+    loadCalHomeScreen();
+    lv_obj_update_layout(lv_screen_active());
+}
+
+static int itLinhaDaLista(uint32_t id)
+{
+    loadExamListScreen();
+    for(uint32_t i = 0; i < examListRowCount(); i++)
+        if(examListRowId(i) == id) return (int)i;
+    return -1;
+}
+
+static void runInterrompidoTests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto     idiomaAntes    = hmbl.settings.general.idiom;
+    const auto     pacienteAntes  = hmbl.patient;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Interrompido");
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+
+    /* --- grava, e o aparelho reinicia no meio --- */
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(130);                             /* 65 s gravados */
+    const uint32_t id = examStoreRecordingId();
+    const uint32_t nAntes = id ? examStoreSampleCount(id) : 0u;
+    navCheck("R16-07: gravando, o exame em curso nao se diz interrompido (o controle)",
+             id != 0u && nAntes >= 6u && !examStoreIsInterrupted(id));
+
+    itReinicia();
+    const QString titulo = QString::fromUtf8(lv_label_get_text(calHomeStateLabel()));
+    const QString dica   = QString::fromUtf8(lv_label_get_text(calHomeStateHint()));
+    struct tm ult = {};
+    appLocalTimeFromEpoch(examFlowInterruptedLastEpoch(), &ult);
+    char diaMes[8];
+    lv_snprintf(diaMes, sizeof(diaMes), "%02d/%02d", ult.tm_mday, ult.tm_mon + 1);
+    navLog << QString("      R16-07: depois do reinicio, '%1' / '%2'").arg(titulo, dica);
+    navCheck("R16-07: depois de reiniciar no meio da gravacao, a tela inicial avisa que o exame foi interrompido",
+             examFlowInterruptedId() == id && examStoreIsInterrupted(id) &&
+             titulo == QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)) &&
+             p23Cor(calHomeStateLabel(), COL_WARN) &&
+             dica.startsWith(QString::fromUtf8(TXT(STR_INTERRUPTED_LAST))) && dica.contains(diaMes));
+    navCheck("R16-07: e a gravacao nao recomecou sozinha (D-14)",
+             examFlowState() == EXAM_IDLE && examStoreRecordingId() == 0u);
+    navCheck("R16-07: as amostras do exame interrompido continuam todas legiveis",
+             examStoreSampleCount(id) == nAntes);
+
+    /* O aviso cabe no painel, nos tres idiomas. */
+    {
+        bool cabe = true;
+        int32_t folga = 9999;
+        const systemLang_t idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+        for(int k = 0; k < 3; k++) {
+            hmbl.settings.general.idiom = idiomas[k];
+            loadCalHomeScreen();
+            lv_obj_update_layout(lv_screen_active());
+            lv_area_t a, p;
+            lv_obj_get_coords(calHomeStateHint(), &a);
+            lv_obj_get_coords(lv_obj_get_parent(calHomeStateHint()), &p);
+            const int32_t f = p.x2 - a.x2;
+            if(f < folga) folga = f;
+            if(a.x2 > p.x2 - 4) cabe = false;
+            lv_obj_get_coords(calHomeStateLabel(), &a);
+            if(a.x2 > p.x2 - 4) cabe = false;
+        }
+        hmbl.settings.general.idiom = PORTUGUESE;
+        loadCalHomeScreen();
+        navLog << QString("      R16-07: folga do aviso no painel, a menor dos tres idiomas: %1 px").arg(folga);
+        navCheck("D-14: o aviso do exame interrompido cabe no painel, nos tres idiomas", cabe);
+    }
+
+    const int linha = itLinhaDaLista(id);
+    navCheck("R16-07: a lista de exames diz que ele foi interrompido",
+             linha >= 0 &&
+             QString::fromUtf8(lv_label_get_text(examListRowMeta((uint32_t)linha)))
+                 .contains(QString::fromUtf8(TXT(STR_INTERRUPTED))));
+    navCheck("R16-07: e o CSV tambem", lauCampo(lauCsv(id), "Gravacao") == "interrompida por reinicio");
+
+    /* --- um exame encerrado pelo operador: nada disso (o controle) --- */
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    navCheck("R16-07: comecar outro exame apaga o aviso", examFlowInterruptedId() == 0u);
+    smPasso(40);
+    const uint32_t id2 = examFlowFinish();
+    const int linha2 = itLinhaDaLista(id2);
+    navCheck("R16-07: o exame encerrado pelo operador nao se diz interrompido, na lista nem no CSV",
+             id2 != 0u && !examStoreIsInterrupted(id2) && linha2 >= 0 &&
+             !QString::fromUtf8(lv_label_get_text(examListRowMeta((uint32_t)linha2)))
+                  .contains(QString::fromUtf8(TXT(STR_INTERRUPTED))) &&
+             lauCampo(lauCsv(id2), "Gravacao") == "encerrada");
+    itReinicia();
+    navCheck("R16-07: e reiniciar com o mais recente encerrado nao avisa nada",
+             examFlowInterruptedId() == 0u &&
+             QString::fromUtf8(lv_label_get_text(calHomeStateLabel())) != QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)));
+
+    if(id)  examStoreDelete(id);
+    if(id2) examStoreDelete(id2);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.patient = pacienteAntes;
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -10225,6 +10534,12 @@ static void runNavTest()
     runLaudoTests();
 
     runD10Tests();
+
+    runGravacaoConfigTests();
+
+    runEspelhoGraficosTests();
+
+    runInterrompidoTests();
 
     runRoteiroTests();
 

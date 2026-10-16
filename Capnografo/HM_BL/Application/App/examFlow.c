@@ -44,6 +44,10 @@ static uint32_t    lastMarkerT_s;
 static char        pendingNote[EXAM_NOTE_LEN];
 static uint32_t    lastExamId;
 static bool        autoFinished;   /* encerrado pelo teto de 24 h */
+/* Exame que o reinicio interrompeu (R16-07): o aviso da tela inicial vale ate
+ * comecar outro exame. */
+static uint32_t    interruptedId;
+static uint32_t    interruptedLastEpoch;
 
 void examFlowInit(void)
 {
@@ -54,7 +58,31 @@ void examFlowInit(void)
     lastMarkerT_s = 0;
     pendingNote[0] = 0;
     lastExamId = 0;
+    interruptedId = 0;
+    interruptedLastEpoch = 0;
 }
+
+void examFlowCheckInterrupted(void)
+{
+    interruptedId = 0;
+    interruptedLastEpoch = 0;
+
+    /* So o MAIS RECENTE: e ele que estava gravando quando o aparelho caiu. Um
+     * mais antigo aberto e de uma queda anterior, ja avisada naquele arranque,
+     * e a marca dele segue na lista e no CSV. */
+    examInfo_t info[1];
+    if(examStoreList(info, 1, 0) == 0u || !info[0].interrupted) return;
+
+    interruptedId = info[0].id;
+    interruptedLastEpoch = info[0].startEpoch;
+    examSample_t s;
+    if(info[0].startEpoch != 0u && info[0].sampleCount > 0u &&
+       examStoreReadSample(info[0].id, info[0].sampleCount - 1u, &s))
+        interruptedLastEpoch = info[0].startEpoch + s.t_s;
+}
+
+uint32_t examFlowInterruptedId(void)        { return interruptedId; }
+uint32_t examFlowInterruptedLastEpoch(void) { return interruptedLastEpoch; }
 
 examState_t examFlowState(void)
 {
@@ -238,6 +266,8 @@ bool examFlowStartRecording(void)
 
     state = EXAM_RECORDING;
     autoFinished = false;
+    interruptedId = 0;           /* o aviso do exame interrompido vale ate aqui (R16-07) */
+    interruptedLastEpoch = 0;
     elapsedMs = 0;
     sinceSampleMs = intervalMs;  /* grava a primeira amostra de imediato */
 

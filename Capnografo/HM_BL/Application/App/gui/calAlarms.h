@@ -51,6 +51,10 @@ uint32_t calAlarmsEditableCount(void);
  */
 lv_obj_t * calAlarmsStepButton(uint32_t row, bool isMax, bool up);
 
+/** O Voltar da tela, que grava os limites e decide o aviso de limites
+ *  perdidos (R16-13): a bateria o aperta, em vez de chamar o store por fora. */
+lv_obj_t * calAlarmsBackButton(void);
+
 /** @param i indice de 0 a calAlarmsEditableCount()-1.
  *  @return false se o indice nao existe; os ponteiros de saida podem ser NULL. */
 bool calAlarmsEditableAt(uint32_t i, sensor_t * var, int16_t * lo, int16_t * hi);

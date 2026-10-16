@@ -290,6 +290,13 @@ void SplashRestoreSaved(void)
          * ensina a ignorar alarme. */
         alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
     }
+
+    /* Exame que ficou aberto: o aparelho reiniciou no meio da gravacao (R16-07,
+     * decisao D-14 de 16/10/2026). A tela inicial avisa; a gravacao nao
+     * recomeca sozinha. Pede o armazenamento de exames JA instalado: no
+     * firmware de demonstracao ele e RAM e nasce vazio (P-18), e isto so passa
+     * a achar algo com memoria nao volatil. */
+    examFlowCheckInterrupted();
 }
 
 void SplashInit()

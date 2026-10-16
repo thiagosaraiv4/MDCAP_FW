@@ -56,8 +56,16 @@ typedef enum {
     ALARM_TECH_CALIB_EXPIRED, /**< Calibracao vencida para iniciar exame. */
     ALARM_TECH_STORAGE_FAIL,  /**< Nao consegue gravar o exame na memoria. */
     ALARM_TECH_LIMITS_LOST,   /**< Limites de alarme gravados foram recusados. */
+    ALARM_TECH_CONFIG_SAVE,   /**< Limites, ajustes ou calibracao nao gravaram. */
     ALARM_TECH_COUNT
 } alarmTech_t;
+
+/** Os blocos de configuracao que se gravam, para alarmsReportConfigSave(). */
+typedef enum {
+    ALARM_CFG_LIMITS = 0,
+    ALARM_CFG_SETTINGS,
+    ALARM_CFG_CALIB
+} alarmConfigBlock_t;
 
 /** Tempo que o audio fica pausado antes de voltar sozinho.
  *
@@ -99,6 +107,17 @@ void alarmsTick(uint32_t dtMs);
 
 /** Liga/desliga uma condicao tecnica. Chamada pelo driver, nao pela tela. */
 void alarmsSetCondition(alarmTech_t id, bool active);
+
+/**
+ * Quem grava um bloco de configuracao diz se ele ficou por gravar (R16-13,
+ * decisao D-13 de 16/10/2026).
+ *
+ * ALARM_TECH_CONFIG_SAVE fica acesa enquanto ALGUM bloco estiver com a ultima
+ * gravacao falha: um bit por bloco, para que os ajustes gravando direito nao
+ * apaguem a falha dos limites. `failed` falso (gravou, ou nada a gravar porque
+ * o disco ja tem o que esta em uso) limpa o bit daquele bloco.
+ */
+void alarmsReportConfigSave(alarmConfigBlock_t block, bool failed);
 
 /** Prioridade da condicao mais grave em curso, das duas familias. */
 alarmPriority_t alarmsHighest(void);

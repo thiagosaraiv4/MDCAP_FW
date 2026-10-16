@@ -515,6 +515,26 @@ static void refreshState(void)
             lv_label_set_text(lb_stateHint, TXT(STR_RESUME_HINT));
         }
     }
+    else if(examFlowInterruptedId() != 0u) {
+        /* EXAME INTERROMPIDO POR REINICIO (R16-07, decisao D-14 de 16/10/2026).
+         * Do jeito do aviso do teto, logo acima: texto e cor de aviso, sem som.
+         * Ate aqui o aparelho voltava parado e esta tela dizia "Pronto", como se
+         * nada tivesse acontecido no meio de um exame de dias. Fica ate comecar
+         * outro exame; a faixa de alarme, se houver, segue na barra de status. */
+        lv_label_set_text(ic_state, ICON_HEARTBEAT);
+        lv_obj_set_style_text_color(ic_state, COL_TEXT_SEC, 0);
+        lv_label_set_text(lb_state, TXT(STR_INTERRUPTED_HOME));
+        lv_obj_set_style_text_color(lb_state, COL_WARN, 0);
+        char quando[32] = "";
+        struct tm tmv;
+        if(appLocalTimeFromEpoch(examFlowInterruptedLastEpoch(), &tmv)) {
+            char hora[16];
+            appFormatClock(&tmv, hora, sizeof(hora), false);
+            lv_snprintf(quando, sizeof(quando), " %02d/%02d %s", tmv.tm_mday, tmv.tm_mon + 1, hora);
+        }
+        lv_label_set_text_fmt(lb_stateHint, "%s%s. %s", TXT(STR_INTERRUPTED_LAST), quando,
+                              TXT(STR_INTERRUPTED_NOTE));
+    }
     else {
         /* SO AS TECNICAS. Fisiologico diz que o PACIENTE saiu da faixa, nao que
          * o aparelho parou de servir — e neste ramo nao ha paciente. */

@@ -636,7 +636,16 @@ static void refreshLive(void)
 
 static void mirrorTick(lv_timer_t * t)
 {
-    LV_UNUSED(t);
+    /* SO COM A TELA A FRENTE (R16-15, 16/10/2026). O timer e retomado ao
+     * abrir (loadCalChartsScreen) e nunca era pausado ao sair: com a vista no
+     * passado ou afastada, ele relia o arquivo do exame a cada 500 ms, para
+     * sempre e em qualquer tela -- no alvo, uns 30 ms por vez. Achando a tela
+     * escondida, ele se pausa; abrir de novo o retoma. A chamada direta da
+     * abertura (t NULL) vem antes de a tela aparecer, e por isso fica de fora. */
+    if(t != NULL && lv_obj_has_flag(wd_calChartsPage, LV_OBJ_FLAG_HIDDEN)) {
+        lv_timer_pause(mirrorTimer);
+        return;
+    }
 
     /* Do arquivo quando se esta no passado OU afastado — ver usingFile().
      *
@@ -1097,6 +1106,14 @@ uint16_t calChartsSpanMinutes(void)
 }
 
 const uint8_t * calChartsViewBadForTest(void) { return viewBadGet(); }
+
+bool calChartsMirrorRunning(void)
+{
+    return mirrorTimer != NULL && !lv_timer_get_paused(mirrorTimer);
+}
+
+/* Um disparo do timer, como o LVGL o faria (R16-15). */
+void calChartsMirrorTickForTest(void) { mirrorTick(mirrorTimer); }
 
 void calChartsSetSource(uint32_t examId)
 {

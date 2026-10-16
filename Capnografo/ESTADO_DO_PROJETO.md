@@ -1,6 +1,24 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **16/10/2026, fim da manhã** — **R16-03 COM A DECISÃO D-10 DO THIAGO: DEPOIS DO TETO DE 24 H O PACIENTE SEGUE LIGADO.** O teto finaliza e salva o exame sozinho, e o contexto ia para "encerrado", onde a D-1 cala os alarmes fisiológicos: com o paciente ventilado, um alarme de FiO2 ativo apagava na 24ª hora. Agora `examFlowPatientConnected()` (exame ao vivo, ou encerrado pelo teto) mantém os alarmes fisiológicos, a plausibilidade e o "Sem comunicação" do cabeçalho até começar outro exame; o encerramento pelo operador continua inibindo (D-1). Bateria **1165 ok / 0 falhas** na plataforma normal, duas vezes; 6 sabotagens, todas pegas; firmware 507.076 B de código, `.bss` 2.474.656 B, sem aviso novo. **Com isto ficam feitos os três itens do pedido de 16/10 ("faz 1, 2 e 3").**
+<!-- R16-EM-ANDAMENTO -->
+> **EM ANDAMENTO (16/10/2026, tarde) — o que falta da R16, pedido do Thiago: "vamos seguir oq ainda falta da r16 ?".** Tela do PC autorizada para as rodadas oficiais deste lote ("Pode usar quando precisar").
+>
+> - **Decisões do Thiago em 16/10, registradas no DOC-SW-03 §8:**
+>   - **D-11 (R16-09):** na tela de resultado, "estável" só com pelo menos 5 min de amostras válidas e CV ≤ 10 % em VO2 e VCO2, a regra da monitoração; trecho mais curto não se diz estável nem instável ("trecho curto para dizer").
+>   - **D-12 (R16-18):** "Retomar" um exame encerrado abre a monitoração no exame encerrado, sem religar alarmes nem plausibilidade e sem apagar o aviso do teto; exame novo pelo botão "Novo exame".
+>   - **D-13 (R16-13):** falha ao gravar limites, ajustes ou calibração vira alarme técnico de prioridade baixa ("Ajustes não gravados - valem até desligar"), até o bloco gravar; o aviso de limites perdidos só se apaga com os limites gravados.
+>   - **D-14 (R16-07):** exame interrompido por reinício: marcado "interrompido" no arquivo, na lista e no CSV; aviso na tela inicial como o do teto ("Exame interrompido por reinício", com a hora da última amostra), em cor de aviso e sem som; a gravação não recomeça sozinha.
+>   - **D-15 (R16-11):** relógio antes de 2026 conta como sem hora válida: exame sem data ("sem data" na lista e no CSV), predito que pede idade indisponível, idade da calibração não julgada; alarme técnico baixo "Relógio sem hora - acerte data e hora" até acertar.
+> - **Ordem:** (1) R16-13, R16-15 e R16-07; (2) a regra do R16-11, R16-09 (D-11) e R16-18 (D-12); (3) os baixos que dão para fazer no simulador. Ficam para a bancada: R16-05, R16-14, R16-16 (parte do R-1, vetado sem a placa), R16-17, o fio do VBAT do R16-11, R16-31 a R16-34; o R16-35 é no `mag_uart.c`, protegido.
+> - **Grupo 1 feito e commitado:** R16-13 (D-13), R16-15 e R16-07 (D-14). Bateria 1189/0 duas vezes na plataforma normal; 22 sabotagens pegas (`gravacao.py` e `persistencia.py`); 41 capturas sem mudança; firmware 508.396 B. No mesmo commit, o texto velho que a pergunta sobre as normas achou: as anomalias de SOUP, avaliadas em 14/10, ainda constavam como não avaliadas no DOC-00, no DOC-01 §11, no DOC-02 §5 e no cabeçalho do DOC-06; e o índice contava 68 requisitos e 25 perigos.
+> - **Agora, grupo 2:** D-15 (piso de 2026 em `appNowEpoch()` e na idade do paciente, alarme técnico baixo, "sem data" na lista e no resultado, ano do relógio a partir de 2026), D-11 (`calResults.c`) e D-12 (`examFlowEnterMonitoring()` mantém FINISHED; o caso RS-FLX-01 "retomar leva FINISHED a READY" muda com a decisão).
+>
+> Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §2, §3 e §6; o que já foi feito, §7.
+<!-- /R16-EM-ANDAMENTO -->
+
+> Última atualização: **16/10/2026, tarde** — **R16-13, R16-15 E R16-07 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-13 E D-14.** A gravação de limites, ajustes ou calibração que falha vira alarme técnico baixo ("Ajustes não gravados - valem até desligar"), e a tela de limites não apaga mais o aviso de limites perdidos sem ter gravado (D-13). O espelho dos gráficos ampliados para ao sair da tela. O exame que um reinício interrompeu fica marcado, a tela inicial avisa, a lista e o CSV dizem "interrompido", e a gravação não recomeça sozinha (D-14). Decididas e a implementar: D-11 ("estável" no resultado), D-12 ("Retomar") e D-15 (relógio sem hora). Bateria **1189 ok / 0 falhas** na plataforma normal, duas vezes; 22 sabotagens, todas pegas; firmware 508.396 B de código, `.bss` 2.474.664 B, sem aviso novo.
+>
+> Antes, em **16/10/2026, fim da manhã** — **R16-03 COM A DECISÃO D-10 DO THIAGO: DEPOIS DO TETO DE 24 H O PACIENTE SEGUE LIGADO.** O teto finaliza e salva o exame sozinho, e o contexto ia para "encerrado", onde a D-1 cala os alarmes fisiológicos: com o paciente ventilado, um alarme de FiO2 ativo apagava na 24ª hora. Agora `examFlowPatientConnected()` (exame ao vivo, ou encerrado pelo teto) mantém os alarmes fisiológicos, a plausibilidade e o "Sem comunicação" do cabeçalho até começar outro exame; o encerramento pelo operador continua inibindo (D-1). Bateria **1165 ok / 0 falhas** na plataforma normal, duas vezes; 6 sabotagens, todas pegas; firmware 507.076 B de código, `.bss` 2.474.656 B, sem aviso novo. **Com isto ficam feitos os três itens do pedido de 16/10 ("faz 1, 2 e 3").**
 >
 > Antes, em **16/10/2026, meio da manhã** — **R16-04, R16-06, R16-08, R16-10 E R16-12 CORRIGIDOS NO SIMULADOR: O QUE VAI PARA O LAUDO E PARA O CSV.** O CSV de um exame contínuo sai igual exportado da lista ou aberto (uma regra de janela só); o "% do predito" do resultado é o do paciente do exame, na data dele, e a tela diz de quem e de quando é o exame; a exportação que falha no meio diz que falhou; o CSV traz o início e a versão; sem amostra válida, `--` e campo vazio, e "Nenhum trecho válido" no lugar de "Exame curto demais". Bateria **1155 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 507.052 B de código, `.bss` 2.474.656 B, sem aviso novo.
 >
@@ -112,8 +130,9 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - P-23: o exame contínuo de vários dias recomeça sozinho depois do teto de 24 h?
   (o aviso do encerramento foi feito em 13/10);
 - CV da monitoração (populacional) × CV do resultado (amostral);
-- da revisão de 16/10: o critério de "estável" da tela de resultado (R16-09) e
-  o "Retomar" depois do teto de 24 h (R16-18);
+- da revisão de 16/10: decididas em 16/10 e a implementar, D-11 ("estável" no
+  resultado, R16-09), D-12 ("Retomar", R16-18) e D-15 (relógio sem hora,
+  R16-11);
 - exame abortado guardado como "interrompido" em vez de apagado (débito da D-5);
 - quem pode calibrar: operador ou só serviço autorizado;
 - classe de segurança do software (proposta: C) e as severidades e
@@ -140,8 +159,9 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
 - 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 a R16-04,
-  R16-06, R16-08, R16-10 e R16-12 (16/10; o R16-03 com a decisão D-10); a
-  fazer R16-13, R16-15 e R16-07, e os baixos em lote.
+  R16-06 a R16-08, R16-10, R16-12, R16-13 e R16-15 (16/10; com as decisões
+  D-10, D-13 e D-14); a fazer a regra do R16-11, o R16-09 e o R16-18 (D-15,
+  D-11 e D-12), e os baixos em lote.
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -640,6 +660,29 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**16/10, tarde: R16-13 (D-13), R16-15 e R16-07 (D-14).** O Thiago pediu
+"vamos seguir oq ainda falta da r16?" e decidiu D-11 a D-15 nas perguntas.
+- **R16-13:** `ALARM_TECH_CONFIG_SAVE` (baixa), alimentada por
+  `alarmsReportConfigSave()` com um bit por bloco (limites, ajustes,
+  calibração), que as três gravações chamam; `alarmStoreLastSaveResult()`; a
+  tela de limites só apaga `LIMITS_LOST` se a gravação não falhou. Sem backend
+  não acusa: é o build (P-18).
+- **R16-15:** o `mirrorTick()` se pausa ao achar a tela escondida; abrir a
+  tela o retoma.
+- **R16-07:** bit alto de `formatVersion` (`EXAM_VERSION_OPEN`) no cabeçalho
+  enquanto grava, desligado só pela escrita final; `EXAM_VERSION_OF()` nas
+  comparações de versão. No `SplashRestoreSaved()`,
+  `examFlowCheckInterrupted()` olha o exame mais recente. No firmware de
+  demonstração o armazenamento é RAM e nasce vazio: lá isto só passa a achar
+  algo com memória não volátil.
+- **Casos:** `runGravacaoConfigTests()`, `runEspelhoGraficosTests()` e
+  `runInterrompidoTests()`.
+- **Controles:** `tools/controles/gravacao.py`; o `persistencia.py` repetido,
+  com as âncoras S2 e S3 refeitas.
+- **Números:** bateria **1189 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1189-lote2a.log`; as 41 capturas comparadas com as do fim da manhã (`tiros-20261016-d10`): nenhuma mudou fora das máscaras de relógio, e nenhuma faltou; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-lote2a`;
+  firmware 508.396 B, `.bss` 2.474.664 B.
 
 **16/10, fim da manhã: R16-03 com a decisão D-10.** O Thiago aprovou em 16/10 a
 recomendação ("faz 3"): depois do teto de 24 h os alarmes do paciente

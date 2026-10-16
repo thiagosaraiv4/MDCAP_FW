@@ -80,6 +80,20 @@ examContext_t examFlowContext(void);
  */
 bool examFlowPatientConnected(void);
 
+/**
+ * No arranque: o exame mais recente ficou aberto por um reinicio? (R16-07,
+ * decisao D-14 de 16/10/2026)
+ *
+ * Chamada pelo SplashRestoreSaved(), com o armazenamento de exames ja instalado.
+ * Guarda o id e a hora local da ultima amostra para a tela inicial avisar, ate
+ * comecar outro exame. A gravacao NAO recomeca sozinha: ninguem confirmou que o
+ * paciente continua ligado.
+ */
+void     examFlowCheckInterrupted(void);
+uint32_t examFlowInterruptedId(void);
+/** Epoch da ultima amostra do exame interrompido; 0 se nao ha relogio. */
+uint32_t examFlowInterruptedLastEpoch(void);
+
 /** Comeca um exame novo: leva ao cadastro. */
 void examFlowStartSetup(void);
 

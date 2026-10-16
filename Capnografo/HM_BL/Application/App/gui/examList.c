@@ -330,11 +330,14 @@ static void formatMeta(const examInfo_t * r, char * buf, uint32_t len)
 {
     char dur[24];
     examListFormatDuration(examSeconds(r), dur, sizeof(dur));
-    lv_snprintf(buf, len, "%s   %s   %s",
+    /* O interrompido diz que e (R16-07, decisao D-14): o arquivo de um exame que
+     * o reinicio cortou era igual ao de um completo. Mesma cor da linha: a
+     * palavra basta, e cor nova ali seria um par de contraste sem medida. */
+    lv_snprintf(buf, len, "%s   %s   %s%s%s",
                 TXT(r->examType == (uint16_t)EXAM_CONTINUOUS ? STR_TYPE_CONT
                                                             : STR_TYPE_SPOT),
                 TXT(r->testMode == 0 ? STR_MODE_VENT : STR_MODE_SPONT),
-                dur);
+                dur, r->interrupted ? "   " : "", r->interrupted ? TXT(STR_INTERRUPTED) : "");
 }
 
 static void deleteAskEvent(lv_event_t * e)

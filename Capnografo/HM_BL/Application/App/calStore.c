@@ -7,6 +7,7 @@
 #include "app.h"
 #include "calStore.h"
 #include "calibration.h"
+#include "alarms.h"          /* a falha de gravacao vira alarme (R16-13) */
 #include "crc32.h"
 
 #include "gui/testFlow.h"   /* registro pre-exame: calibrationLastEpoch/Passed */
@@ -208,12 +209,23 @@ bool calStoreSaveIfChanged(void)
 
     /* Compara pelo CRC, como o settingsStore: e o mesmo numero que ja resume o
      * bloco, e nao ha o que esquecer quando alguem acrescentar um campo. */
-    if(haveLast && lastSaved.crc == r.crc) { lastSave = CAL_SAVE_NO_CHANGE; return false; }
+    /* E o motivo vira alarme quando e falha (R16-13, 16/10/2026): registrado,
+     * ele nao tinha leitor -- as tres telas que gravam descartam o retorno. */
+    if(haveLast && lastSaved.crc == r.crc) {
+        lastSave = CAL_SAVE_NO_CHANGE;
+        alarmsReportConfigSave(ALARM_CFG_CALIB, false);
+        return false;
+    }
 
-    if(!be->save(&r, sizeof(r))) { lastSave = CAL_SAVE_FAILED; return false; }
+    if(!be->save(&r, sizeof(r))) {
+        lastSave = CAL_SAVE_FAILED;
+        alarmsReportConfigSave(ALARM_CFG_CALIB, true);
+        return false;
+    }
 
     lastSaved = r;
     haveLast  = true;
     lastSave  = CAL_SAVE_OK;
+    alarmsReportConfigSave(ALARM_CFG_CALIB, false);
     return true;
 }

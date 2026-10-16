@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "alarmStore.h"
+#include "alarms.h"          /* a falha de gravacao vira alarme (R16-13) */
 #include "crc32.h"
 
 #include "gui/calAlarms.h"   /* quais variaveis sao ajustaveis, e em que faixa */
@@ -59,6 +60,7 @@ static const alarmBackend_t * be;
 static alarmRecord_t          lastSaved;
 static bool                   haveLast;
 static alarmStoreResult_t     lastResult = ALARM_STORE_NO_BACKEND;
+static alarmSaveResult_t      lastSave   = ALARM_SAVE_NEVER;
 
 void alarmStoreInstall(const alarmBackend_t * backend)
 {
@@ -68,6 +70,11 @@ void alarmStoreInstall(const alarmBackend_t * backend)
 alarmStoreResult_t alarmStoreLastResult(void)
 {
     return lastResult;
+}
+
+alarmSaveResult_t alarmStoreLastSaveResult(void)
+{
+    return lastSave;
 }
 
 static uint32_t recordCrc(const alarmRecord_t * r)
@@ -188,16 +195,32 @@ bool alarmStoreSaveIfChanged(void)
 {
     alarmRecord_t r;
 
-    if(!be || !be->save) return false;
+    /* CADA SAIDA REGISTRA O SEU MOTIVO, como no calStore (R16-13, 16/10/2026):
+     * a tela de limites apagava o aviso de limites perdidos sem saber se a
+     * gravacao tinha dado certo. Sem backend nao ha o que acusar: e o build,
+     * e nao uma falha (P-18). */
+    if(!be || !be->save) { lastSave = ALARM_SAVE_NO_BACKEND; return false; }
 
     fillFromModel(&r);
 
-    if(haveLast && lastSaved.crc == r.crc) return false;
+    /* Nada mudou: o disco ja tem o que esta em uso, e uma falha anterior deixa
+     * de ter sobre o que falar. */
+    if(haveLast && lastSaved.crc == r.crc) {
+        lastSave = ALARM_SAVE_NO_CHANGE;
+        alarmsReportConfigSave(ALARM_CFG_LIMITS, false);
+        return false;
+    }
 
-    if(!be->save(&r, sizeof(r))) return false;
+    if(!be->save(&r, sizeof(r))) {
+        lastSave = ALARM_SAVE_FAILED;
+        alarmsReportConfigSave(ALARM_CFG_LIMITS, true);
+        return false;
+    }
 
     lastSaved = r;
     haveLast  = true;
+    lastSave  = ALARM_SAVE_OK;
+    alarmsReportConfigSave(ALARM_CFG_LIMITS, false);
 
     /* Gravou com sucesso: o que estava em disco agora e valido de novo, e o
      * alarme de limites perdidos nao tem mais sobre o que falar. Quem o

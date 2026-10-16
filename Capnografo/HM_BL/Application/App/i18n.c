@@ -86,6 +86,15 @@ static const strLang_t str[STR_COUNT] = {
     [STR_AUTO_FINISHED_HINT] = {"O exame chegou ao limite de 24 h e foi salvo.",
                                 "The exam reached the 24 h limit and was saved.",
                                 "El examen llegó al límite de 24 h y se guardó."},
+    /* O exame que o reinicio interrompeu (R16-07, decisao D-14 de 16/10/2026),
+     * na tela inicial e na lista. A dica junta "Ultima amostra", a data e a
+     * hora, e a nota: tem de caber no painel nos tres idiomas (a bateria mede). */
+    [STR_INTERRUPTED_HOME] = {"Exame interrompido por reinício",
+                              "Exam interrupted by a restart",
+                              "Examen interrumpido por reinicio"},
+    [STR_INTERRUPTED_LAST] = {"Última amostra", "Last sample", "Última muestra"},
+    [STR_INTERRUPTED_NOTE] = {"Não recomeçou.", "Not resumed.", "No se reanudó."},
+    [STR_INTERRUPTED]      = {"interrompido", "interrupted", "interrumpido"},
     [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
                            "Prueba finalizada"},
     [STR_RESUME_HINT] = {"Toque para voltar a monitoração.",
@@ -505,6 +514,12 @@ static const strLang_t str[STR_COUNT] = {
     [STR_AL_LIMITS_LOST] = {"Limites de alarme perdidos - valores de fábrica em uso",
                             "Alarm limits lost - factory values in use",
                             "Límites de alarma perdidos - valores de fábrica en uso"},
+    /* Limites, ajustes ou calibracao que nao gravaram (R16-13, 16/10/2026). O
+     * que esta em uso continua valendo; o que se perde e no proximo arranque,
+     * e e isso que a frase diz. */
+    [STR_AL_CONFIG_SAVE] = {"Ajustes não gravados - valem até desligar",
+                            "Settings not saved - valid until power-off",
+                            "Ajustes no guardados - valen hasta apagar"},
     [STR_REC_FAIL] = {"Não foi possível iniciar a gravação",
                       "Could not start recording",
                       "No se pudo iniciar la grabación"},

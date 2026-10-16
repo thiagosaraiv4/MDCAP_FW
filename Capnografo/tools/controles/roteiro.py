@@ -7,10 +7,13 @@ SABOTAGENS = [
      'arquivo': SIM, 'espera': 'roteiro de captura:',
      'de': '    simSensorsSetMute(false);\n    sensorsTick(500);\n    calorimeterTaskForTest();\n}\n',
      'para': '}\n'},
+    # A ancora leva a ultima linha do comentario da tela 34 desde 16/10/2026: o
+    # par "avancaExameReal(10); loadCalorimeterScreen();" passou a existir
+    # tambem numa tela posterior, e com duas ocorrencias este controle nem rodava.
     {'id': 'S2', 'o_que': 'a tela 34 avanca so o exame, e nao o modelo (graficos vazios)',
      'arquivo': SIM, 'espera': 'roteiro de captura:',
-     'de': '    avancaExameReal(10);\n    loadCalorimeterScreen();',
-     'para': '    leituraDoPaciente();\n    for(int i = 0; i < 60; i++) examFlowTick(10000);\n    loadCalorimeterScreen();'},
+     'de': '     * aparelho nao tem. */\n    avancaExameReal(10);\n    loadCalorimeterScreen();',
+     'para': '     * aparelho nao tem. */\n    leituraDoPaciente();\n    for(int i = 0; i < 60; i++) examFlowTick(10000);\n    loadCalorimeterScreen();'},
     {'id': 'S3', 'o_que': 'a tela 15 troca o estado com a gravacao da 14 aberta (telas 19 e 22 com "Falha ao gravar")',
      'arquivo': SIM, 'espera': 'roteiro de captura:',
      'de': '    examFlowAbort();\n    examFlowEnterSetup();\n    patientSetFieldsForTest("teste"',

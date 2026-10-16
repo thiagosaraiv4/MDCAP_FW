@@ -12,6 +12,7 @@
 #include "gui/calorimeter.h"
 #include "gui/testFlow.h"
 #include "alarms.h"
+#include "sensors.h"
 
 #include <time.h>
 #include <string.h>
@@ -367,8 +368,19 @@ uint16_t examFlowWhyInvalid(void)
      *    que era. */
     if(!calorimeterSignalOk()) why |= EXAM_WHY_IMPLAUSIBLE;
 
-    /* 2. Sensor mudo ou em falha: nao ha medida, ha o ultimo valor. */
-    if(alarmsTechActive(ALARM_TECH_SENSOR_LINK) ||
+    /* 2. Sensor mudo ou em falha: nao ha medida, ha o ultimo valor.
+     *
+     *    O QUADRO RECUSADO TAMBEM (R16-01, 16/10/2026). Com o enlace de pe e o
+     *    quadro nao-finito, o sensors.c guarda os ultimos valores aceitos e
+     *    acende o sinal ruim, mas a amostra nao via nada disso: o item 1
+     *    julgava os valores congelados, que sao plausiveis, e este so olhava
+     *    enlace e falha. Saia motivo zero, e minutos de lixo do MAG viravam um
+     *    trecho de CV 0 que a busca dos melhores 5 min escolhia para o laudo.
+     *    Pergunta-se ao sensors.c, que e quem sabe, e nao ao alarme, que e
+     *    consequencia. (Desde entao o item 1 tambem acusa o quadro recusado,
+     *    mas so com o exame ao vivo; este vale sempre.) */
+    if(!sensorsReadingCurrent() ||
+       alarmsTechActive(ALARM_TECH_SENSOR_LINK) ||
        alarmsTechActive(ALARM_TECH_SENSOR_FAIL))
         why |= EXAM_WHY_SENSOR;
 

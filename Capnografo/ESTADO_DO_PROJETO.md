@@ -1,6 +1,18 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **16/10/2026** — **REVISÃO INDEPENDENTE POR QUATRO REVISORES: 36 ACHADOS, CINCO ALTOS, EM `HM_BL/Docs/REVISAO-2026-10-16.md`.** Pedida pelo Thiago em 15/10 (memória, segurança clínica, camada baixa, cálculos), só de leitura. Os altos: quadro recusado do sensor gravado como amostra válida (R16-01); enlace caído com a monitoração mostrando o valor velho como de agora (R16-02); o teto de 24 h calando os alarmes fisiológicos com o paciente ligado (R16-03, decisão do RT); o CSV de exame contínuo mudando conforme a navegação (R16-04); a numeração de 24 bits das listas da GPU que volta e faz a espera passar direto (R16-05, bancada). Nada corrigido ainda; a ordem sugerida está no §6 do documento.
+<!-- R16-EM-ANDAMENTO -->
+> **EM ANDAMENTO (16/10/2026) — correções da revisão R16, pedido do Thiago: "Faz comit e push e faz 1,2 e 3 se o limite acabar recomeça de onde parou assim que voltar".** Tela do PC autorizada para as rodadas oficiais destes três itens.
+>
+> - **Item 1 (R16-01 + R16-02): ✅ commitado** (o commit desta nota). Bateria 1141/0 na plataforma normal, duas vezes; 14 sabotagens em `tools/controles/sem-medida.py`; referências novas: `navtest-1141-sem-medida.log` e `tiros-20261016-sem-medida`.
+> - **Item 2 (R16-04, R16-06, R16-08, R16-10, R16-12): preparado fora da árvore**, em `D:/arquivo-capnografo/trabalho/item2/` (`base/` = os arquivos como estavam ao preparar, `novo/` = com a mudança, mais `novo/tools/controles/laudo.py`). Aplicar como patch (`git diff --no-index base novo`), compilar, ensaiar sem janela, controles, rodada oficial, `r16_item2_docs.py` (preencher os números), commit.
+> - **Item 3 (R16-03 com a decisão do Thiago: depois do teto de 24 h os alarmes do paciente continuam ligados; registrar como D-10, RT, 16/10/2026): preparado em parte**, em `D:/arquivo-capnografo/trabalho/item3/` (`examFlow.c/.h`, `alarms.c`, `sim_stubs.cpp`, `d10.py`, e os casos em `runD10Tests.cpp.txt`). Falta o `calorimeter.c` (plausibilidade e cabeçalho por `examFlowPatientConnected()`) e a preparação do P-23 com leitura pelo sensor.
+>
+> Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §6 e §7.
+<!-- /R16-EM-ANDAMENTO -->
+
+> Última atualização: **16/10/2026, manhã** — **R16-01 E R16-02 CORRIGIDOS NO SIMULADOR: SEM MEDIDA DE AGORA, O ÚLTIMO VALOR NÃO PASSA POR LEITURA.** Com o enlace caído ou com o quadro recusado do sensor, `hmbl.sensorData` guarda o último valor aceito, e até aqui tudo o tratava como leitura. Agora o `sensors.c` responde se há medida de agora (`sensorsReadingCurrent()`), e sem ela: a monitoração mostra `--` e "Sem comunicação" ("Sinal comprometido" com o quadro recusado); a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio; a amostra sai suspeita, com motivo de sensor, e os melhores 5 min não caem mais no trecho congelado. Bateria **1141 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 506.196 B de código, `.bss` 2.474.640 B, sem aviso novo. Detalhe na entrada "16/10, manhã" de ONDE ESTAMOS e no §7 da revisão.
+>
+> Antes, em **16/10/2026** — **REVISÃO INDEPENDENTE POR QUATRO REVISORES: 36 ACHADOS, CINCO ALTOS, EM `HM_BL/Docs/REVISAO-2026-10-16.md`.** Pedida pelo Thiago em 15/10 (memória, segurança clínica, camada baixa, cálculos), só de leitura. Os altos: quadro recusado do sensor gravado como amostra válida (R16-01); enlace caído com a monitoração mostrando o valor velho como de agora (R16-02); o teto de 24 h calando os alarmes fisiológicos com o paciente ligado (R16-03, decisão do RT); o CSV de exame contínuo mudando conforme a navegação (R16-04); a numeração de 24 bits das listas da GPU que volta e faz a espera passar direto (R16-05, bancada). Nada corrigido ainda; a ordem sugerida está no §6 do documento.
 >
 > Antes, em **14/10/2026, noite** — **ANOMALIAS CONHECIDAS DOS SOUP: UMA AFETA O FIRMWARE.** Levantadas na web para LVGL, stb_truetype, USB da ST e newlib (DOC-SW-06 §1.3). A que afeta: no LVGL 9.5.0 sem sistema operacional, a NemaGFX dá a tarefa por pronta antes de a GPU terminar; a 9.6.0 corrigiu (commit `40a64b3`). Latente e nunca visto; **não foi aplicada**, porque mexe na sincronia da GPU e só se mede no alvo: está na lista da bancada. A 9.6.0 também corrige dois laços infinitos, que, lidos pelos diffs, pedem condições que o aparelho não monta (raio enorme; mínimo e máximo de tamanho): pouco prováveis como causa do P-02. Subir de versão ou aplicar uma a uma é decisão do projeto. stb_truetype, USB e newlib: os CVEs publicados não se aplicam, e o porquê está conferido no binário.
 >
@@ -87,7 +99,11 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
   repositório). Medir antes e depois: o roteiro na placa sem artefato, os
   quadros por segundo da barra de desempenho, e nenhum travamento;
 - refazer o build oficial do CubeIDE, criar a configuração `DEMO=0` e provar que
-  gera o mesmo binário do Makefile (DT-1).
+  gera o mesmo binário do Makefile (DT-1);
+- da revisão de 16/10 (`HM_BL/Docs/REVISAO-2026-10-16.md` §6): sanidade por SWD
+  (SHCSR, PWR_VOSR, PLL3CFGR), a numeração das listas da GPU (R16-05), a
+  deriva do relógio do MSI (R16-17), o domínio de backup (R16-11), o RX solto
+  (R16-35) e o HSE parado (R16-34).
 
 **3. Depende da eletrônica do produto**
 - som de alarme (não há backend de áudio nem buzzer no kit);
@@ -102,6 +118,8 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - P-23: o exame contínuo de vários dias recomeça sozinho depois do teto de 24 h?
   (o aviso do encerramento foi feito em 13/10);
 - CV da monitoração (populacional) × CV do resultado (amostral);
+- da revisão de 16/10: o critério de "estável" da tela de resultado (R16-09) e
+  o "Retomar" depois do teto de 24 h (R16-18);
 - exame abortado guardado como "interrompido" em vez de apagado (débito da D-5);
 - quem pode calibrar: operador ou só serviço autorizado;
 - classe de segurança do software (proposta: C) e as severidades e
@@ -126,7 +144,10 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - 🟡 itens A-05 a A-13 da auditoria de temas (14/10: A-07, A-09, A-10, A-11 e A-13 feitos; A-05 e A-08 são decisão de desenho do Thiago; A-06 e A-12, de bancada);
 - ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
-- ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ).
+- ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
+- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 e R16-02
+  (16/10); a fazer R16-04, R16-06, R16-08, R16-12 e R16-10, depois R16-13,
+  R16-15 e R16-07, e os baixos em lote.
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -625,6 +646,35 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**16/10, manhã: R16-01 e R16-02 corrigidos no simulador.** Pedido do Thiago:
+"faz 1, 2 e 3" (os três primeiros passos do §6 da revisão de 15-16/10).
+- **Regra nova:** `sensorsReadingCurrent()` (enlace de pé e último quadro
+  aceito) e `sensorsFrameRejected()`, em `sensors.c`. Perguntam a ela: a
+  amostra (`examFlowWhyInvalid`, motivo de sensor); a plausibilidade (o
+  quadro recusado é sinal ruim no exame ao vivo, e o enlace caído não, para
+  o arquivo não dizer "valor implausivel" de um cabo solto); a monitoração
+  (`--`, "Sem comunicação" no cabeçalho, janela de 5 min que recomeça,
+  energia que não soma, curvas com ponto vazio, "estável" que não sai); e o
+  painel Info.
+- **Achado no caminho:** com buraco no meio da curva, o gráfico afastado sem
+  arquivo (`fillFromLive`, em `calCharts.c`) contava os pontos cheios um a um
+  e perdia o começo do exame; passou a contar do primeiro ponto.
+- **Casos:** `runSemMedidaTests()` (20, "R16-01: …" e "R16-02: …"), com o
+  cenário da revisão: 6 min medidos, 6 de quadros recusados e 6 medidos, e
+  os melhores 5 min longe do trecho congelado. Um caso antigo mudou de
+  preparação: "P-23: ao comecar outro exame o aviso some" gravava sem
+  enlace, e passou a receber uma leitura pelo sensor.
+- **Controles:** `tools/controles/sem-medida.py` (14 sabotagens); o
+  `p23.py` repetido, por causa do caso acima; e o S2 do `roteiro.py`, que
+  não rodava desde que a âncora passou a aparecer duas vezes, com âncora
+  única. `python tools/controle-negativo.py --ancoras` confere todas as
+  âncoras em segundos: vale depois de mexer em código que algum controle
+  sabota. O `controle-negativo.py` chama o `sh` do Git: rodar do Git Bash,
+  e não do PowerShell, onde ele não está no caminho.
+- **Números:** bateria **1141 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1141-sem-medida.log`; as 41 capturas comparadas com as de 14/10: mudou a 11 (alarme ativo: `--` e "Sem comunicação", onde antes ficavam os últimos números com "Pronto para iniciar"), e seis só na data do calendário (06, 08, 14, 17, 23 e 38), todas olhadas; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-sem-medida`;
+  firmware 506.196 B, `.bss` 2.474.640 B.
 
 **14/10, noite: captura reproduzível.**
 - **Como:** `s_tickVirtual` em `Simulador/lvglsimulator.cpp`. Com

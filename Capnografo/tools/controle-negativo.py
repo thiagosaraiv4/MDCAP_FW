@@ -3,6 +3,7 @@
 Controle negativo da bateria: UMA sabotagem por build.
 
     python tools/controle-negativo.py tools/controles/<arquivo>.py [S1 S3 ...]
+    python tools/controle-negativo.py --ancoras    (so confere as ancoras de todos)
 
 O arquivo de controles define SABOTAGENS, uma lista de dicionarios:
     id       'S1'
@@ -67,7 +68,37 @@ def bateria():
     return ok, falhas
 
 
+def ancoras():
+    """--ancoras: confere, SEM compilar, a ancora de toda sabotagem de todo
+    arquivo em tools/controles/.
+
+    Mudanca no produto ou na bateria pode apagar a ancora de um controle
+    antigo, ou faze-la aparecer duas vezes, e ai o controle nem roda: sai na
+    conferencia de antes de sabotar. Em 16/10/2026 o S2 do roteiro.py estava
+    assim desde que o mesmo par de linhas entrou numa tela nova. Roda em
+    segundos; vale passar depois de qualquer mudanca em codigo que algum
+    controle sabota."""
+    import glob
+    ruins = 0
+    arquivos = sorted(glob.glob(os.path.join(AQUI, 'controles', '*.py')))
+    for f in arquivos:
+        spec = importlib.util.spec_from_file_location('controles', f)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for s in getattr(mod, 'SABOTAGENS', []):
+            p = os.path.join(RAIZ, s['arquivo'])
+            n = open(p, encoding='utf-8').read().count(s['de'])
+            if n != 1:
+                ruins += 1
+                print('%s %s: a ancora aparece %d vez(es) em %s'
+                      % (os.path.basename(f), s['id'], n, s['arquivo']))
+    print('%d arquivo(s) de controle, %d ancora(s) com problema' % (len(arquivos), ruins))
+    sys.exit(1 if ruins else 0)
+
+
 def main():
+    if sys.argv[1] == '--ancoras':
+        ancoras()
     spec = importlib.util.spec_from_file_location('controles', sys.argv[1])
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

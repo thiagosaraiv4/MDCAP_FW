@@ -155,10 +155,16 @@ void sensorsTick(uint32_t dtMs)
         sinceFrameMs = 0;
         linkUp       = true;
 
-        /* NAO APLICA leitura com valor nao-finito, e os numeros na tela ficam
-         * sendo os ultimos validos -- mesma politica do enlace caido, logo
+        /* NAO APLICA leitura com valor nao-finito: hmbl.sensorData fica com os
+         * ultimos valores aceitos -- mesma politica do enlace caido, logo
          * abaixo. Aplicar e depois acusar deixaria o NaN gravado no exame e nos
-         * graficos antes de qualquer alarme subir. */
+         * graficos antes de qualquer alarme subir.
+         *
+         * Os ultimos aceitos NAO SAO LEITURA (R16-01, 16/10/2026). Ate aqui
+         * eles seguiam na tela como se fossem de agora, e a amostra do exame
+         * saia sem motivo de invalidez: a plausibilidade julgava os valores
+         * congelados, que sao plausiveis. Quem pergunta agora e
+         * sensorsReadingCurrent(). */
         ultimaLeituraFinita = leituraFinita(&r);
         if(ultimaLeituraFinita) apply(&r);
 
@@ -175,9 +181,9 @@ void sensorsTick(uint32_t dtMs)
      * Vale mesmo com o enlace saudavel: sensor pode responder bonito e estar
      * medindo ar ambiente por circuito desconectado.
      *
-     * Com o enlace caido nao se avalia: os numeros na tela sao os ultimos
-     * validos, e acusa-los de implausiveis somaria um alarme redundante ao de
-     * comunicacao, que ja diz o que houve. */
+     * Com o enlace caido nao se avalia: o que esta em hmbl.sensorData sao os
+     * ultimos valores aceitos, e acusa-los de implausiveis somaria um alarme
+     * redundante ao de comunicacao, que ja diz o que houve. */
     /* A leitura recusada por nao-finita TEM de acender o sinal ruim por conta
      * propria: como ela nao foi aplicada, o calorimeterSignalOk() continuaria
      * julgando os valores ANTIGOS, que sao plausiveis, e o alarme nunca subiria.
@@ -187,6 +193,8 @@ void sensorsTick(uint32_t dtMs)
 }
 
 bool     sensorsLinkUp(void)       { return linkUp; }
+bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraFinita; }
+bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }
 uint32_t sensorsFrameCount(void)   { return frameCount; }
 uint32_t sensorsLostCount(void)    { return lostCount; }
 uint32_t sensorsMsSinceFrame(void) { return sinceFrameMs; }

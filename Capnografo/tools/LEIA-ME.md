@@ -41,7 +41,8 @@ dependências, com estas exceções:
 | `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? |
 | `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
 | `compara-capturas.py <referência> <nova>` | Alguma tela mudou desde a rodada de referência, fora do relógio de parede? Código 1 e a lista das que mudaram; `--prova <pasta>` é o controle negativo. Com ele, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas |
-| `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1 |
+| `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1. Chama o `sh` do Git: rodar do Git Bash |
+| `controle-negativo.py --ancoras` | A âncora de toda sabotagem de `tools/controles/` aparece uma vez só no código? Sem compilar, em segundos. Vale depois de mexer em código que algum controle sabota: em 16/10/2026 o S2 do `roteiro.py` estava com a âncora duplicada e não rodava |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
@@ -52,6 +53,7 @@ python tools/toque-real-windows.py pacote/MetabolixM1.exe --saida --sem-qt-no-pa
 python tools/tinta-sobre-preenchimento.py --prova   # código 1 se achou
 python tools/compara-capturas.py <referência> %TEMP%/hmbl-tiros   # código 1 se alguma tela mudou
 python tools/compara-capturas.py --prova <referência>             # controle negativo
+python tools/controle-negativo.py --ancoras   # código 1 se alguma âncora sumiu ou duplicou
 python tools/fidelidade-desenho.py captura.png desenho.jpg [--dialogo]
 python tools/fidelidade-desenho.py --prova          # controle negativo
 python tools/cor-de-curva.py --confere              # a CURVE_RQ de mdiTheme.c

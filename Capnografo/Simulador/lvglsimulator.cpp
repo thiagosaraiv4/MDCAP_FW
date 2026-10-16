@@ -4547,7 +4547,14 @@ static void runP23Tests()
         loadCalHomeScreen();
     }
 
-    /* --- o exame seguinte nao herda o aviso --- */
+    /* --- o exame seguinte nao herda o aviso ---
+     *
+     * Com uma leitura de verdade no sensor (16/10/2026): desde o R16-02, sem
+     * enlace o cabecalho do exame ao vivo diz "Sem comunicacao", e o caso
+     * passaria a medir o enlace em vez do aviso. */
+    sensorsSetBackend(&r5Backend);
+    sensorsInit();
+    r5Entrega(250.0f, 200.0f);
     examFlowEnterMonitoring();
     examFlowStartRecording();
     calorimeterTaskForTest();
@@ -4570,6 +4577,7 @@ static void runP23Tests()
 
     examFlowAbort();
     alarmsInit();
+    simSensorsUseLoop();        /* o backend com que a bateria seguia ate aqui */
     hmbl.settings.general.idiom = idiomaAntes;
     calorimeterTranslateWidgets();
     loadCalHomeScreen();
@@ -5207,6 +5215,307 @@ static void runPluralTests()
     examFlowAbort();
     hmbl.patient = pacienteAntes;
     hmbl.settings.general.idiom = linguaAntes;
+    loadCalHomeScreen();
+}
+
+/* ---- R16-01 E R16-02: A MEDIDA QUE NAO EXISTE (16/10/2026) -----------------
+ *
+ * Dois achados altos da revisao de 15-16/10, o mesmo tema. Com o enlace caido,
+ * ou com o ultimo quadro recusado (nao-finito), hmbl.sensorData guarda o ultimo
+ * valor ACEITO, e tudo o tratava como leitura: a monitoracao mostrava os
+ * numeros em cor normal com "Coletando dados"; a janela de 5 min recebia o
+ * valor repetido e o CV ia a 0 % verde; a energia somava o REE velho; e a
+ * amostra do quadro recusado saia sem motivo de invalidez, e o trecho podia
+ * virar os "melhores 5 min" do laudo. As leituras entram por um backend que
+ * cala e manda quadro nao-finito, para passar por sensors.c inteiro.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/sem-medida.py).
+ * ------------------------------------------------------------------------ */
+static sensorReading_t smLeitura;
+static uint32_t        smSeq;
+static uint32_t        smPassos;
+static bool            smMudo;
+static bool            smRecusa;
+
+static void smInit(void) {}
+static bool smPoll(sensorReading_t * o)
+{
+    if(smMudo) return false;
+    *o = smLeitura;
+    if(smRecusa) o->VO2 = NAN;                 /* o quadro chega, e e recusado */
+    o->seq = ++smSeq;
+    o->fault = false;
+    return true;
+}
+static const sensorBackend_t smBackend = { smInit, smPoll, nullptr };
+
+/* O paciente: o VO2 pedido, RQ 0,80, gases e fluxo normais. */
+static void smPaciente(float vo2)
+{
+    smLeitura = sensorReading_t{};
+    smLeitura.VO2  = vo2;    smLeitura.VCO2 = vo2 * 0.8f;
+    smLeitura.FiO2 = 21.0f;  smLeitura.FeO2 = 17.0f;  smLeitura.FeCO2 = 3.5f;
+    smLeitura.VE   = 8.0f;   smLeitura.VT   = 500;    smLeitura.FR    = 16;
+}
+
+/* n meios segundos do aparelho: o sensor, depois o exame e a tela. Com `varia`
+ * o VO2 muda a cada amostra de 10 s (235, 250, 265), para o trecho medido ter
+ * CV de verdade, de uns 5 %, e nao zero. */
+static void smPasso(uint32_t n, bool varia = false)
+{
+    for(uint32_t i = 0; i < n; i++) {
+        if(varia) smPaciente(250.0f + 15.0f * (float)((int)((smPassos / 20u) % 3u) - 1));
+        smPassos++;
+        sensorsTick(500);
+        calorimeterTaskForTest();
+    }
+}
+
+/* O ponto mais recente da curva de VO2. */
+static int32_t smUltimoVO2(void)
+{
+    const uint32_t n = calorimeterTrendPoints();
+    return calorimeterTrendData(CAL_TREND_VO2)[(calorimeterTrendStart(CAL_TREND_VO2) + n - 1u) % n];
+}
+
+static bool smTraco(lv_obj_t * o)
+{
+    return o != NULL && lv_streq(lv_label_get_text(o), "--");
+}
+
+/* Os numeros da monitoracao, cartoes e pilulas, todos em "--". A fileira
+ * secundaria e a do modo espontaneo: FiO2, FeO2 e FeCO2. */
+static bool smTudoTraco(void)
+{
+    for(uint32_t i = 0; i < 7u; i++)
+        if(!smTraco(calorimeterValueLabel(i))) return false;
+    return smTraco(calorimeterPillREEValue()) && smTraco(calorimeterPillRQ());
+}
+
+static bool smEstado(const char * txt)
+{
+    return lv_streq(lv_label_get_text(calorimeterStateLabel()), txt);
+}
+
+static void runSemMedidaTests()
+{
+    const uint16_t   intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto       idiomaAntes    = hmbl.settings.general.idiom;
+    const testMode_t modoAntes      = hmbl.monitor.testMode;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());         /* calibrada agora: a amostra medida vale */
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    examDailyReset(0u, 10000u);                /* sem dia gravado: o painel Info e o de agora */
+    smMudo = false;
+    smRecusa = false;
+    smPassos = 0;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    calorimeterSetWide(false);
+    hmbl.monitor.testMode = MODE_SPONTANEOUS;
+    examFlowEnterMonitoring();
+    calorimeterSetMode(MODE_SPONTANEOUS);
+    smPasso(4);
+
+    /* --- pronto, com medida: o controle --- */
+    navCheck("R16-02: com medida, a monitoracao mostra o numero e o estado",
+             lv_streq(lv_label_get_text(calorimeterValueLabel(2)), "250") &&
+             !smTraco(calorimeterValueLabel(0)) && smEstado(TXT(STR_READY_TO_START)));
+
+    /* --- estavel, e o enlace cai antes de a janela andar --- */
+    smPasso(calorimeterVarWindow() + 4u);      /* 5 min do mesmo VO2: a janela cheia */
+    navCheck("R16-01: com 5 min de medida estavel, o exame se diz estavel (o controle)",
+             calorimeterIsSteady());
+    smMudo = true;
+    for(int k = 0; k < 10 && sensorsLinkUp(); k++) sensorsTick(500);   /* so o sensor */
+    navCheck("R16-01: sem medida o exame nao se diz estavel, nem antes de a janela recomecar",
+             !sensorsLinkUp() && calorimeterVarCount() >= calorimeterVarWindow() &&
+             !calorimeterIsSteady());
+    smPasso(1);
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("R16-02: sem enlace, o painel Info nao mostra o REE velho como de agora, e diz 'Sem comunicacao'",
+             strstr(lv_label_get_text(calorimeterDailyQuality()), TXT(STR_INFO_VARIATION)) != NULL &&
+             strstr(lv_label_get_text(calorimeterDailyEnergy()), "--") != NULL &&
+             strstr(lv_label_get_text(calorimeterDailyStatus()), TXT(STR_LINK_DOWN)) != NULL);
+    loadCalorimeterScreen();                   /* fecha o painel */
+    smMudo = false;
+    smPasso(2);
+
+    /* --- gravando: o enlace cai, volta, e o quadro e recusado --- */
+    const bool gravou = examFlowStartRecording();
+    smPasso(60);                               /* 30 s medidos */
+    navCheck("R16-02: gravando com medida: 'Coletando dados', a janela enchendo e a curva com o valor",
+             gravou && smEstado(TXT(STR_COLLECTING)) && calorimeterVarCount() > 0u &&
+             smUltimoVO2() == 250);
+
+    smMudo = true;
+    for(int k = 0; k < 20 && sensorsLinkUp(); k++) smPasso(1);
+    const uint32_t tCaiu    = examFlowElapsedSec();
+    const float    kcalCaiu = calorimeterEnergyKcal();
+    smPasso(40);                               /* 20 s sem enlace */
+    const uint32_t tVolta   = examFlowElapsedSec();
+    navCheck("R16-02: sem enlace, cartoes e pilulas mostram '--', e nao o ultimo valor",
+             !sensorsLinkUp() && smTudoTraco());
+    navCheck("R16-02: sem enlace, o cabecalho diz 'Sem comunicacao' em cor de alarme, e nao 'Coletando dados'",
+             smEstado(TXT(STR_LINK_DOWN)) && p23Cor(calorimeterStateLabel(), COL_ALARM));
+    navCheck("R16-02: sem enlace, a janela de 5 min recomeca e os arcos de CV mostram '--'",
+             calorimeterVarCount() == 0u && calorimeterCvVO2() < 0.0f &&
+             smTraco(calorimeterVarLabel(0)) && smTraco(calorimeterVarLabel(1)));
+    navCheck("R16-02: sem enlace, a energia nao soma o REE velho",
+             calorimeterEnergyKcal() == kcalCaiu);
+    navCheck("R16-02: sem enlace, a curva recebe ponto vazio, e nao o ultimo valor",
+             smUltimoVO2() == LV_CHART_POINT_NONE);
+
+    smMudo = false;
+    smPasso(30);
+    navCheck("R16-02: com o enlace de volta, voltam o numero, o estado, a janela e a energia",
+             sensorsLinkUp() && lv_streq(lv_label_get_text(calorimeterValueLabel(2)), "250") &&
+             smEstado(TXT(STR_COLLECTING)) && calorimeterVarCount() > 0u &&
+             calorimeterEnergyKcal() > kcalCaiu);
+
+    const uint32_t tRecusa = examFlowElapsedSec();
+    smRecusa = true;
+    smPasso(1);
+    const float kcalRecusa = calorimeterEnergyKcal();
+    smPasso(39);                               /* 20 s de quadros recusados */
+    const uint32_t tLimpo = examFlowElapsedSec();
+    navCheck("R16-01: quadro recusado: o enlace segue de pe, e os numeros mostram '--'",
+             sensorsLinkUp() && sensorsFrameRejected() && smTudoTraco());
+    navCheck("R16-01: quadro recusado: o cabecalho diz sinal comprometido, e nao 'Coletando dados'",
+             smEstado(TXT(STR_SIGNAL_BAD)));
+    navCheck("R16-01: quadro recusado: a janela de 5 min nao recebe o valor velho",
+             calorimeterVarCount() == 0u);
+    navCheck("R16-01: quadro recusado: a energia nao soma o REE velho",
+             calorimeterEnergyKcal() == kcalRecusa);
+    smRecusa = false;
+    smPasso(30);
+    const uint32_t id = examFlowFinish();
+
+    /* O que ficou no arquivo, pelo instante de cada amostra. */
+    {
+        uint32_t mudas = 0, mudasSensor = 0, mudasImplaus = 0;
+        uint32_t lixo = 0, lixoSensor = 0, lixoImplaus = 0;
+        uint32_t boas = 0, boasSuspeitas = 0;
+        examSample_t s;
+        for(uint32_t i = 0; id != 0u && examStoreReadSample(id, i, &s); i++) {
+            const bool susp = (s.flags & EXAM_FLAG_SUSPECT) != 0u;
+            if(s.t_s > tCaiu && s.t_s <= tVolta) {
+                mudas++;
+                if(susp && (s.invalidWhy & EXAM_WHY_SENSOR)) mudasSensor++;
+                if(s.invalidWhy & EXAM_WHY_IMPLAUSIBLE)      mudasImplaus++;
+            }
+            else if(s.t_s > tRecusa && s.t_s <= tLimpo) {
+                lixo++;
+                if(susp && (s.invalidWhy & EXAM_WHY_SENSOR)) lixoSensor++;
+                if(s.invalidWhy & EXAM_WHY_IMPLAUSIBLE)      lixoImplaus++;
+            }
+            else {
+                boas++;
+                if(susp) boasSuspeitas++;
+            }
+        }
+        navLog << QString("      R16: amostras sem enlace %1 (sensor %2, implausivel %3), "
+                          "recusadas %4 (sensor %5, implausivel %6), medidas %7 (suspeitas %8)")
+                      .arg(mudas).arg(mudasSensor).arg(mudasImplaus)
+                      .arg(lixo).arg(lixoSensor).arg(lixoImplaus).arg(boas).arg(boasSuspeitas);
+        navCheck("R16-01: sem enlace, a amostra gravada sai suspeita por sensor, e nao por 'valor implausivel'",
+                 mudas >= 1u && mudasSensor == mudas && mudasImplaus == 0u);
+        navCheck("R16-01: quadro recusado: a amostra sai suspeita por sensor e por valor implausivel, e nao com motivo zero",
+                 lixo >= 1u && lixoSensor == lixo && lixoImplaus == lixo);
+        navCheck("R16-01: e as amostras medidas seguem validas", boas >= 4u && boasSuspeitas == 0u);
+    }
+
+    /* --- o laudo: o trecho de lixo nao vira os melhores 5 min ---
+     *
+     * O cenario da revisao: 6 min medidos, 6 min de quadros recusados com o
+     * enlace de pe, 6 min medidos. O lixo congela o ultimo valor aceito: 36
+     * amostras identicas, CV 0, que antes saiam validas e ganhavam a busca
+     * contra os ~10 de um trecho medido. */
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    smPasso(2, true);
+    examFlowStartRecording();
+    smPasso(720, true);
+    const uint32_t tLixo = examFlowElapsedSec();
+    smRecusa = true;
+    smPasso(720, true);
+    const uint32_t tFimLixo = examFlowElapsedSec();
+    smRecusa = false;
+    smPasso(720, true);
+    const uint32_t idL = examFlowFinish();
+    {
+        /* O trecho de lixo achado pelo INSTANTE de cada amostra, e nao pelo
+         * motivo gravado: com a regra desfeita o motivo some, e e justamente
+         * esse o caso em que o trecho tem de ser achado. */
+        uint32_t r0 = UINT32_MAX, r1 = 0u, nr = 0u;
+        examSample_t s;
+        for(uint32_t i = 0; idL != 0u && examStoreReadSample(idL, i, &s); i++) {
+            if(s.t_s > tLixo && s.t_s <= tFimLixo) {
+                if(i < r0) r0 = i;
+                r1 = i;
+                nr++;
+            }
+        }
+        const bool achou = idL != 0u && examResultsLoad(idL) && examResultsBestWindow(5);
+        const examAverage_t * m = examResultsAverage();
+        const uint32_t a = examResultsWindowStart(), b = examResultsWindowEnd();
+        navLog << QString("      R16: %1 amostras, lixo de %2 a %3 (%4), melhores 5 min de %5 a %6, "
+                          "%7 validas e %8 suspeitas, CV VO2 %9")
+                      .arg(examResultsSampleCount()).arg(r0).arg(r1).arg(nr).arg(a).arg(b)
+                      .arg(m->samples).arg(m->suspect).arg(m->cvVO2, 0, 'f', 1);
+        navCheck("R16-01: os melhores 5 min do laudo ficam num trecho medido, e nao no lixo congelado",
+                 achou && nr >= 30u && r1 - r0 + 1u == nr && m->suspect == 0u &&
+                 m->samples == 30u && (b < r0 || a > r1));
+    }
+
+    /* --- o grafico afastado sem arquivo, com o buraco no meio ---
+     *
+     * Monitorando sem gravar, o afastado sai do buffer ao vivo (fillFromLive,
+     * em calCharts.c), que contava os pontos cheios um a um e supunha que eram
+     * os ultimos. Com o buraco no meio, a janela comecava depois do primeiro
+     * ponto. A 60 s por amostra, 1 h sao 60 pontos: um ponto da tela por ponto
+     * do buffer, e da para contar. */
+    examFlowAbort();
+    hmbl.settings.general.sampleIntervalS = 60;
+    smPaciente(400.0f);
+    examFlowEnterMonitoring();
+    smPasso(1);
+    calorimeterRestartHistory();
+    smPasso(360);                              /* 3 min a 400: 3 pontos */
+    smMudo = true;
+    smPasso(300);                              /* 2 min e meio mudo: 2 pontos vazios */
+    smMudo = false;
+    smPaciente(200.0f);
+    smPasso(360);                              /* 3 min a 200: 3 pontos */
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);
+    {
+        const int32_t * yy = calChartsGasesArray();
+        int de400 = 0, de200 = 0;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++) {
+            if(yy[i] == 400) de400++;
+            if(yy[i] == 200) de200++;
+        }
+        navLog << QString("      R16: afastado sem arquivo, %1 pontos de 400 e %2 de 200").arg(de400).arg(de200);
+        navCheck("R16-02: o grafico afastado sem arquivo mostra a historia inteira, com o buraco no meio",
+                 calChartsSpanMinutes() == 60u && de400 == 3 && de200 == 3);
+    }
+
+    if(id)  examStoreDelete(id);
+    if(idL) examStoreDelete(idL);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    calorimeterSetMode(modoAntes);
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
     loadCalHomeScreen();
 }
 
@@ -9515,6 +9824,8 @@ static void runNavTest()
     runTemaAuditoriaTests();
 
     runPluralTests();
+
+    runSemMedidaTests();
 
     runRoteiroTests();
 

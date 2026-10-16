@@ -501,11 +501,16 @@ static void fillFromLive(void)
     const uint8_t * bd = calorimeterTrendBad();
 
     /* Quantos pontos ja existem. O anel nasce cheio de LV_CHART_POINT_NONE e o
-     * modo SHIFT enche do fim para o comeco, entao os validos sao os ULTIMOS
-     * `vivos` da ordem cronologica. */
+     * modo SHIFT enche do fim para o comeco, entao a historia sao os ULTIMOS
+     * `vivos` da ordem cronologica.
+     *
+     * CONTADOS DO PRIMEIRO PONTO CHEIO, e nao um a um (R16-02, 16/10/2026).
+     * Desde que a falta de medida entra como ponto vazio, ha buraco NO MEIO
+     * da historia; contando so os cheios, a janela comecava depois do
+     * primeiro ponto e perdia o comeco do exame. */
     uint32_t vivos = 0;
     for(uint32_t i = 0; i < anel; i++)
-        if(liveAt(CAL_TREND_VO2, i, anel) != LV_CHART_POINT_NONE) vivos++;
+        if(liveAt(CAL_TREND_VO2, i, anel) != LV_CHART_POINT_NONE) { vivos = anel - i; break; }
 
     uint32_t span  = viewSpanSamples();
     uint32_t grupo = (span + pts - 1u) / pts;

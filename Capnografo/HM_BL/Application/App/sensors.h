@@ -84,6 +84,18 @@ void sensorsTick(uint32_t dtMs);
 /** O enlace entregou algo dentro de SENSOR_TIMEOUT_MS? */
 bool sensorsLinkUp(void);
 
+/** Ha medida de AGORA: enlace de pe e o ultimo quadro aceito (R16-01, R16-02).
+ *
+ *  Falso, o que esta em hmbl.sensorData e o ultimo valor ACEITO, e nao uma
+ *  leitura: a monitoracao mostra "--", a amostra sai suspeita, e nada disso
+ *  entra na janela de variabilidade, na energia nem nas curvas. */
+bool sensorsReadingCurrent(void);
+
+/** O ultimo quadro chegou e foi RECUSADO (nao-finito ou fora de modulo), com o
+ *  enlace de pe. E o caso de sensorsReadingCurrent() falso que o enlace caido
+ *  nao explica. */
+bool sensorsFrameRejected(void);
+
 /* Estatisticas do enlace. Existem para a tela de servico (SW06) poder mostrar
  * que o cabo esta ruim antes de ele parar de funcionar de vez. */
 uint32_t sensorsFrameCount(void);

@@ -89,12 +89,13 @@ acrescentadas além do contratado.
 | RS-MED-02 | Leitura não finita (NaN, infinito) do sensor é recusada antes de chegar ao modelo, e a finita de módulo absurdo (acima de 10⁶) também | FW06; derivado pelo RT | `sensors.c` | "REV-35: leitura NAO-FINITA vinda do sensor"; runFase2R5Tests ("R-5: grandeza finita e absurda…") | ✅ |
 | RS-MED-03 | Com exame ao vivo (READY ou RECORDING), valor fora da faixa plausível levanta "sinal implausível". Faixas provisórias: VO2 30–1.200 mL/min, RQ 0,60–1,30, FiO2 15–100 % | RT | `gui/calorimeter.c` | "sem exame, o sensor le o AR" | ✅ números provisórios |
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3). Janela sem dado (vazia, ou com média abaixo de 1 mL/min) não é estado estacionário (R-5) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
-| RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos" | ✅ o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
+| RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c` | "equacoes de predito" | ✅ coeficientes não conferidos por profissional |
 | RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min; exame mais curto que a janela é dito curto | SW04; a escolha do intervalo com busca automática é **além do escopo** da proposta (RELATORIO §10) | `examResults.c` | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas, marcadores, fração estável | SW04 | `examDaily.c` | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | RT, revisão de 23/09 | — | — | ⛔ R-6, Fase 3 |
+| RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito não passa por leitura: a monitoração mostra `--` nos números e, com o exame ao vivo, "Sem comunicação" no cabeçalho; a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio | revisão de 16/10 (R16-02) | `sensors.c`, `gui/calorimeter.c`, `gui/calCharts.c` | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
 
 ## 3. Alarmes (IEC 60601-1-8)
 
@@ -216,8 +217,10 @@ verificação, está no DOC-SW-08 §7.
 | RS-MAG-06 | P-14 | ⛔ as recusas são descartadas hoje |
 | RS-MED-02 | P-12 | ✅ |
 | RS-MED-04 | P-06 | ✅ número provisório |
+| RS-MED-05 | P-26 | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | P-10 | ✅ |
 | RS-MED-10 | P-15 | ⛔ R-6, Fase 3 |
+| RS-MED-11 | P-26 | ✅ no simulador, 16/10 |
 | RS-PLT-03 | P-02 | ⛔ R-1, Fase 3 |
 | RS-PLT-05 | P-12 | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-07 | P-01 | ⛔ pede autorização para mexer em `demo_backends.*` |

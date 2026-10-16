@@ -75,6 +75,11 @@ lv_obj_t * calorimeterSubstrateArc(uint32_t i);
 /** O valor do RQ no cartao e na pilula da monitoracao larga. */
 lv_obj_t * calorimeterRQValue(void);
 lv_obj_t * calorimeterPillRQ(void);
+/** O numero de cada cartao, na ordem da tela: 0 = REE, 1 = RQ, 2 = VO2,
+ *  3 = VCO2, 4 a 7 = fileira secundaria; NULL fora disso. A pilula da REE,
+ *  na vista larga. Para a bateria conferir o "--" sem medida (R16-02). */
+lv_obj_t * calorimeterValueLabel(uint32_t i);
+lv_obj_t * calorimeterPillREEValue(void);
 
 lv_obj_t * calorimeterMarkerButton(void);
 lv_obj_t * calorimeterInfoButton(void);
@@ -85,6 +90,8 @@ lv_obj_t * calorimeterHomeButton(void);
 lv_obj_t * calorimeterDailyDropdown(void);
 lv_obj_t * calorimeterDailyEnergy(void);
 lv_obj_t * calorimeterDailyQuality(void);
+/** A linha de estado da medida ao vivo ("Estavel · Sinal ..."). */
+lv_obj_t * calorimeterDailyStatus(void);
 
 /** Vista larga (desenho 01): graficos na largura toda, REE e RQ em pilulas.
  *  Alterna tambem tocando no bloco REE/RQ. */

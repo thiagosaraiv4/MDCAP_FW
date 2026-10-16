@@ -37,6 +37,7 @@
 #include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
 #include "alarms.h"        /* alarmsHighest: quem divide a barra com o modo */
 #include "examDaily.h"     /* o resumo diario do botao Info */
+#include "sensors.h"       /* sensorsReadingCurrent: ha medida de agora? (R16-02) */
 #include <string.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440.
@@ -707,8 +708,12 @@ static void dailyShow(uint32_t k)
     float med = 0.0f;
     bool temMed = false;
     bool instantaneo = false;
+    /* O instantaneo so com medida de agora (R16-02): sem ela o REE e o ultimo
+     * aceito, e "agora" ao lado dele seria falso. */
     if(d != NULL) temMed = examDailyMeanREE(d, &med);
-    else if(signalOk) { med = hmbl.sensorData.REE; temMed = true; instantaneo = true; }
+    else if(signalOk && sensorsReadingCurrent()) {
+        med = hmbl.sensorData.REE; temMed = true; instantaneo = true;
+    }
 
     if(temMed) formatBR(a, sizeof(a), med, 0);
     else       lv_snprintf(a, sizeof(a), "--");
@@ -764,13 +769,17 @@ static void dailyShow(uint32_t k)
                               TXT(STR_INFO_VARIATION), cvA, cvB);
 
         const bool estavel = calorimeterIsSteady();
+        /* Sem enlace, "Sem comunicacao", e nao "Sinal dentro da faixa": os
+         * valores julgados seriam os ultimos aceitos (R16-02). */
+        const bool enlace = sensorsLinkUp();
         lv_label_set_text_fmt(lb_dStatus, "%s \xC2\xB7 %s",
                               TXT(estavel ? STR_INFO_STEADY : STR_INFO_NOT_STEADY),
-                              TXT(signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
+                              TXT(!enlace  ? STR_LINK_DOWN :
+                                  signalOk ? STR_INFO_SIGNAL_OK : STR_INFO_SIGNAL_BAD));
         /* Ambar quando ha o que olhar, verde quando nao ha. O icone de alerta
          * so aparece no primeiro caso: alerta em linha que diz "tudo certo"
          * ensina a ignorar o icone. */
-        const bool bom = estavel && signalOk;
+        const bool bom = estavel && signalOk && enlace;
         lv_obj_set_style_text_color(lb_dStatus, bom ? COL_OK : COL_WARN, 0);
         if(bom) lv_obj_add_flag(ic_dStatus, LV_OBJ_FLAG_HIDDEN);
         else    lv_obj_remove_flag(ic_dStatus, LV_OBJ_FLAG_HIDDEN);
@@ -2289,7 +2298,17 @@ void calorimeterTranslateWidgets(void)
     const char * txt;
     lv_color_t   col;
 
-    if(!signalOk) {
+    if(examFlowContext() == EXAM_CTX_LIVE && !sensorsLinkUp()) {
+        /* SEM COMUNICACAO (R16-02, 16/10/2026). Precede tudo, pelo motivo do
+         * sinal ruim logo abaixo: sem enlace nao ha numero. Ate aqui o
+         * cabecalho dizia "Coletando dados" sobre os ultimos valores aceitos,
+         * que sao plausiveis, com a faixa de alarme dizendo o contrario. Fora
+         * do exame ao vivo fica o estado, como fica no sinal ruim: o exame
+         * finalizado continua dizendo que foi salvo, e a faixa diz o resto. */
+        txt = TXT(STR_LINK_DOWN);
+        col = COL_ALARM;
+    }
+    else if(!signalOk) {
         /* Precede o estado de gravacao: se o sinal nao presta, saber que
          * estamos coletando e irrelevante — o que importa e que o numero na
          * tela nao deve orientar conduta. Mensagem literal e acionavel. */
@@ -2550,6 +2569,41 @@ static void updateSubstrates(float rq)
     lv_label_set_text_fmt(arcCho.lb_value, "%d%%", cho);
 }
 
+/**
+ * SEM MEDIDA DE AGORA, "--" em tudo o que e numero (R16-02, 16/10/2026).
+ *
+ * Com o enlace caido, ou com o ultimo quadro recusado, o que esta em
+ * hmbl.sensorData e o ultimo valor ACEITO. Ate aqui a monitoracao o mostrava
+ * como de agora: REE e VO2 em cor normal, os arcos de CV em 0 % verde, e a
+ * faixa de alarme dizendo "Sem comunicacao" logo acima. A tela inicial ja
+ * punha "--" sem enlace (calHome.c); e a mesma regra, estendida ao quadro
+ * recusado.
+ *
+ * A COR FICA A DE CADA CARTAO, de proposito: o "--" da REE continua na tinta do
+ * preenchimento de acento, e tinta secundaria ali seria contraste que a
+ * auditoria nao mediu (A-04). So o RQ muda, como ja mudava sem RQ (P-12).
+ */
+static void semMedidaNaTela(void)
+{
+    updateVarArc(&arcVO2,  CV_NO_DATA);
+    updateVarArc(&arcVCO2, CV_NO_DATA);
+    updateSubstrates(0.0f);                 /* sem RQ: arcos vazios e "--" */
+
+    static const calCell_t numeros[] = {
+        CELL_REE, CELL_RQ, CELL_VO2, CELL_VCO2, CELL_S1, CELL_S2, CELL_S3, CELL_S4
+    };
+    for(uint32_t i = 0; i < sizeof(numeros) / sizeof(numeros[0]); i++)
+        lv_label_set_text(cell[numeros[i]].lb_value, "--");
+    lv_obj_set_style_text_color(cell[CELL_RQ].lb_value, COL_TEXT_SEC, 0);
+
+    lv_label_set_text(lb_pillREE, "--");
+    lv_label_set_text(lb_pillRQ,  "--");
+    lv_obj_set_style_text_color(lb_pillRQ, COL_TEXT_SEC, 0);
+
+    if(cell[CELL_REE].lb_sub)
+        lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "--%% %s", TXT(STR_PRED_PCT));
+}
+
 /** Zera as quatro series de tendencia e a de FiO2, sem tocar na de energia.
  *
  *  Chamada quando o passo muda: os pontos ja desenhados sao de outra cadencia
@@ -2636,7 +2690,24 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
     const examContext_t ctxHist = examFlowContext();
     const bool semExame = (ctxHist == EXAM_CTX_NONE || ctxHist == EXAM_CTX_PREP);
 
-    if(!semExame && avanca) {
+    /* HA MEDIDA DE AGORA? (R16-01 e R16-02, 16/10/2026). Com o enlace caido, ou
+     * com o ultimo quadro recusado, hmbl.sensorData guarda o ultimo valor
+     * ACEITO. Ate aqui tudo abaixo o tratava como leitura: a janela de 5 min o
+     * recebia repetido, a energia o somava e as curvas o desenhavam. */
+    const bool medidaAtual = sensorsReadingCurrent();
+
+    if(!semExame && avanca && !medidaAtual) {
+        /* A janela nao recebe o valor velho, e RECOMECA. Estado estacionario
+         * sao cinco minutos CONSECUTIVOS de medida (ver VAR_WINDOW), e um
+         * buraco no meio quebra a sequencia; o valor repetido, por sua vez,
+         * levava o CV a 0 %: estabilidade perfeita, que ninguem mediu. */
+        varIdx     = 0;
+        varCount   = 0;
+        varAccMs   = 0;
+        lastCvVO2  = CV_NO_DATA;
+        lastCvVCO2 = CV_NO_DATA;
+    }
+    else if(!semExame && avanca) {
         varAccMs += dtMs;
         if(varAccMs >= CAL_TASK_MS) {
             varAccMs %= CAL_TASK_MS;
@@ -2660,11 +2731,26 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
      * desconectado. Com exame pronto ou gravando, a regra e a de sempre: a
      * bateria confere que o ar, ali, continua acendendo o alarme. A leitura
      * NAO-FINITA segue barrada em sensors.c em qualquer estado. */
+    /* O QUADRO RECUSADO E SINAL RUIM (R16-01, 16/10/2026). Os valores em
+     * hmbl.sensorData sao entao os ultimos aceitos, plausiveis, e julga-los
+     * aprovava o que nao foi medido. O enlace caido fica de fora de proposito:
+     * ele tem estado proprio no cabecalho e motivo proprio na amostra
+     * (EXAM_WHY_SENSOR), e "valor implausivel" no arquivo diria algo que nao
+     * houve. */
     {
         const bool aoVivo = (examFlowContext() == EXAM_CTX_LIVE);   /* R-2 */
-        signalOk = !aoVivo || valuesPlausible();
+        signalOk = !aoVivo || (!sensorsFrameRejected() && valuesPlausible());
     }
-    if(signalOk != prevOk) calorimeterTranslateWidgets();
+    /* O cabecalho muda tambem com o enlace (R16-02): ver
+     * calorimeterTranslateWidgets(). */
+    {
+        static bool enlaceNaTela = true;
+        const bool enlace = sensorsLinkUp();
+        if(signalOk != prevOk || enlace != enlaceNaTela) {
+            enlaceNaTela = enlace;
+            calorimeterTranslateWidgets();
+        }
+    }
 
     /* 600 leituras por grandeza: so quando a janela mudou, ou para a tela. */
     if(leituraNova || tela) {
@@ -2672,7 +2758,8 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
         lastCvVCO2 = coefVariation(varHistVCO2, varCount);
     }
 
-    if(tela) {
+    if(tela && !medidaAtual) semMedidaNaTela();
+    else if(tela) {
     updateVarArc(&arcVO2,  lastCvVO2);
     updateVarArc(&arcVCO2, lastCvVCO2);
     updateSubstrates(hmbl.sensorData.RQ);
@@ -2738,8 +2825,15 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
          * aqui, vendo o estado mudar entre dois passos, e falhava quando duas
          * gravacoes vinham sem passo nenhum no meio. */
         if(avanca && st == EXAM_RECORDING) {
-            /* REE vem em kcal/dia; 86400 s no dia. */
-            energyKcal += (double)hmbl.sensorData.REE * ((double)dtMs / 1000.0) / 86400.0;
+            /* REE vem em kcal/dia; 86400 s no dia.
+             *
+             * SO COM MEDIDA DE AGORA (R16-02, 16/10/2026). Sem ela o REE e o
+             * ultimo aceito, e soma-lo inventava consumo: com o cabo solto a
+             * energia crescia como se o paciente estivesse sendo medido. O
+             * ponto da curva segue andando com o tempo, e o trecho sai plano:
+             * nada medido foi somado. */
+            if(medidaAtual)
+                energyKcal += (double)hmbl.sensorData.REE * ((double)dtMs / 1000.0) / 86400.0;
 
             energySinceMs += dtMs;
             if(energySinceMs >= energyStepMs) {
@@ -2804,13 +2898,24 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
     if(avanca && trendSinceMs >= trendStepMs) {
         trendSinceMs %= trendStepMs;   /* um ponto so, mesmo com atraso */
 
-        lv_chart_set_next_value(chartGas, srVO2,  (int32_t)hmbl.sensorData.VO2);
-        lv_chart_set_next_value(chartGas, srVCO2, (int32_t)hmbl.sensorData.VCO2);
-        lv_chart_set_next_value(chartMetab, srRQ,  (int32_t)(hmbl.sensorData.RQ * 100.0f));
-        lv_chart_set_next_value(chartMetab, srREE, (int32_t)(hmbl.sensorData.REE));
+        /* Sem medida de agora o ponto sai VAZIO, e nao com o ultimo valor
+         * (R16-02, 16/10/2026): a curva se interrompe no buraco, como o grafico
+         * ampliado ja faz com a amostra gravada com motivo de sensor
+         * (medidaExiste, em calCharts.c). O tempo anda igual: o buraco fica no
+         * lugar em que houve. */
+        const int32_t sem = LV_CHART_POINT_NONE;
+        lv_chart_set_next_value(chartGas, srVO2,
+                                medidaAtual ? (int32_t)hmbl.sensorData.VO2 : sem);
+        lv_chart_set_next_value(chartGas, srVCO2,
+                                medidaAtual ? (int32_t)hmbl.sensorData.VCO2 : sem);
+        lv_chart_set_next_value(chartMetab, srRQ,
+                                medidaAtual ? (int32_t)(hmbl.sensorData.RQ * 100.0f) : sem);
+        lv_chart_set_next_value(chartMetab, srREE,
+                                medidaAtual ? (int32_t)(hmbl.sensorData.REE) : sem);
 
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendFiO2[i - 1] = trendFiO2[i];
-        trendFiO2[TREND_POINTS - 1] = (int32_t)(hmbl.sensorData.FiO2 + 0.5f);
+        trendFiO2[TREND_POINTS - 1] = medidaAtual ? (int32_t)(hmbl.sensorData.FiO2 + 0.5f)
+                                                  : sem;
 
         uint16_t mc = examFlowMarkerCount();
         for(uint32_t i = 1; i < TREND_POINTS; i++) trendMark[i - 1] = trendMark[i];
@@ -2951,6 +3056,9 @@ bool calorimeterSignalOk(void)
 bool calorimeterIsSteady(void)
 {
     if(!signalOk) return false;   /* sinal invalido nunca e "estavel" */
+    /* Nem sem medida de agora (R16-01): a janela recomeca sem ela, e isto so
+     * diz explicitamente o que a janela vazia ja diria. */
+    if(!sensorsReadingCurrent()) return false;
     /* Janela CHEIA, e nao "pelo menos duas amostras": estado estacionario e uma
      * afirmacao sobre cinco minutos de historia, e declara-lo com um segundo de
      * dados seria dizer algo que nao se sabe.
@@ -3254,6 +3362,11 @@ lv_obj_t * calorimeterSubstrateArc(uint32_t i)
 }
 lv_obj_t * calorimeterRQValue(void) { return cell[CELL_RQ].lb_value; }
 lv_obj_t * calorimeterPillRQ(void)  { return lb_pillRQ; }
+lv_obj_t * calorimeterValueLabel(uint32_t i)
+{
+    return (i < (uint32_t)CELL_COUNT) ? cell[i].lb_value : NULL;
+}
+lv_obj_t * calorimeterPillREEValue(void) { return lb_pillREE; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
@@ -3262,6 +3375,7 @@ lv_obj_t * calorimeterHomeButton(void) { return bt_avgToggle; }
 lv_obj_t * calorimeterDailyDropdown(void) { return dd_infoDay; }
 lv_obj_t * calorimeterDailyEnergy(void)   { return lb_dEnergy; }
 lv_obj_t * calorimeterDailyQuality(void)  { return lb_dQual; }
+lv_obj_t * calorimeterDailyStatus(void)   { return lb_dStatus; }
 lv_obj_t * calorimeterPillREE(void)       { return pillREE; }
 lv_obj_t * calorimeterREECard(void)       { return cell[CELL_REE].box; }
 /* Pela POSICAO na tela: desde 22/09/2026 o de cima e o de RQ/EE. */

@@ -2298,13 +2298,15 @@ void calorimeterTranslateWidgets(void)
     const char * txt;
     lv_color_t   col;
 
-    if(examFlowContext() == EXAM_CTX_LIVE && !sensorsLinkUp()) {
+    if(examFlowPatientConnected() && !sensorsLinkUp()) {
         /* SEM COMUNICACAO (R16-02, 16/10/2026). Precede tudo, pelo motivo do
          * sinal ruim logo abaixo: sem enlace nao ha numero. Ate aqui o
          * cabecalho dizia "Coletando dados" sobre os ultimos valores aceitos,
-         * que sao plausiveis, com a faixa de alarme dizendo o contrario. Fora
-         * do exame ao vivo fica o estado, como fica no sinal ruim: o exame
-         * finalizado continua dizendo que foi salvo, e a faixa diz o resto. */
+         * que sao plausiveis, com a faixa de alarme dizendo o contrario. Sem
+         * paciente ligado fica o estado, como fica no sinal ruim: o exame
+         * finalizado pelo operador continua dizendo que foi salvo, e a faixa
+         * diz o resto. Depois do teto de 24 h o paciente segue ligado (D-10):
+         * ali o problema do sinal vem antes do aviso do teto. */
         txt = TXT(STR_LINK_DOWN);
         col = COL_ALARM;
     }
@@ -2737,8 +2739,13 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
      * ele tem estado proprio no cabecalho e motivo proprio na amostra
      * (EXAM_WHY_SENSOR), e "valor implausivel" no arquivo diria algo que nao
      * houve. */
+    /* E DEPOIS DO TETO DE 24 H (R16-03, decisao D-10 de 16/10/2026): o exame
+     * encerra sozinho com o paciente ligado, os alarmes fisiologicos continuam,
+     * e a plausibilidade continua com eles. Sem ela, um circuito solto ali daria
+     * "VO2 abaixo do minimo" em vez de "sinal comprometido" -- a resposta a
+     * causa errada que o P-05 descreve. */
     {
-        const bool aoVivo = (examFlowContext() == EXAM_CTX_LIVE);   /* R-2 */
+        const bool aoVivo = examFlowPatientConnected();   /* R-2, D-10 */
         signalOk = !aoVivo || (!sensorsFrameRejected() && valuesPlausible());
     }
     /* O cabecalho muda tambem com o enlace (R16-02): ver

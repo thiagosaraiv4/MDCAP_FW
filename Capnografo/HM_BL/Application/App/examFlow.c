@@ -416,6 +416,13 @@ bool examFlowAutoFinished(void)
     return autoFinished && state == EXAM_FINISHED;
 }
 
+bool examFlowPatientConnected(void)
+{
+    /* Ver o header (D-10). examFlowAutoFinished() ja so vale em FINISHED: sair
+     * do encerrado (novo exame, retomar) devolve a regra ao contexto. */
+    return examFlowContext() == EXAM_CTX_LIVE || examFlowAutoFinished();
+}
+
 void examFlowTick(uint32_t dtMs)
 {
     if(state != EXAM_RECORDING) return;

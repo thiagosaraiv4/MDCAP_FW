@@ -108,7 +108,7 @@ acrescentadas além do contratado.
 | RS-ALM-05 | Os **valores** dos limites de fábrica | planilha de ERU | `appDefaults.c`, `alarms.c` | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | RT, a partir da IEC 60601-1-8 (a norma regula os estados de áudio desligado; o projeto optou por não oferecê-los) | `gui/calSettings.c` | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | IEC 60601-1-8 | barra de status | runAlarmeVisivelTests ("RS-ALM-07: …", com controle negativo) | ✅ desde 13/10 nas 41 telas do roteiro, no simulador. O texto longo passa por baixo dos botões da própria barra: anomalia conhecida e aceita |
-| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do `examFlow`; em FINISHED ficam inibidos (D-1) | FW03; derivado pelo RT | `alarms.c` | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo) | ✅ desde 25/09 |
+| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do `examFlow`; em FINISHED ficam inibidos (D-1), salvo no exame encerrado pelo teto de 24 h, em que o paciente segue ligado: ali eles continuam, com a plausibilidade, até começar outro exame (D-10) | FW03; derivado pelo RT | `alarms.c` | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo); runD10Tests ("D-10: …", idem) | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
 | RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | FW06 | `sensors.c` | "camada de sensores (FW06)" | ✅ |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | FW04 | `examFlow.c` | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | FW03; derivado pelo RT | `alarmStore.c`, `gui/splash.c` | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
@@ -188,6 +188,7 @@ acrescentadas além do contratado.
 | D-7 | Condição do gás (STPD ou ATPS) e formato dos quadros do MAG4 | RS-MED-10, RS-MAG-05 | fornecedor do MAG |
 | D-8 | Validade da calibração | RS-ALM-12 | fornecedor do MAG |
 | D-9 | O que a tela de "Pronto" mostra antes de gravar: as curvas do exame anterior? (P-25) **Decidido em 12/10: a história zera ao começar um exame novo; cadastro e calibração não a alimentam; voltar a um exame finalizado mantém as curvas dele. Implementado em 12/10.** | RS-FLX-11 | RT |
+| D-10 | Depois do teto de 24 h (D-4), o exame encerrado sozinho segue com os alarmes do paciente? (R16-03) **Decidido em 16/10: sim. O teto não tira a máscara: os alarmes fisiológicos, a plausibilidade e o cabeçalho continuam até o operador começar outro exame; o encerramento pelo operador continua inibindo (D-1). Implementado em 16/10.** | RS-ALM-08 | RT |
 
 ---
 
@@ -202,7 +203,7 @@ verificação, está no DOC-SW-08 §7.
 |---|---|---|
 | RS-ALM-01 | P-03 | 🟡 o padrão está verificado no simulador; **não há som no firmware** |
 | RS-ALM-05 | P-16 | ⛔ planilha nunca chegou; os sugeridos são provisórios |
-| RS-ALM-08 | P-04, P-05 | ✅ desde 25/09 |
+| RS-ALM-08 | P-04, P-05, P-28 | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
 | RS-ALM-13 | P-17 | ✅ |
 | RS-ARM-03 | P-27 | ✅ |
 | RS-ARM-05 | P-18 | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |

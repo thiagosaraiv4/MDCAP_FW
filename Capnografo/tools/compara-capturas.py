@@ -46,7 +46,10 @@ BARRA_Y = 40
 
 # tela -> lista de (x1, y1, x2, y2, motivo). Coordenadas da captura de 800x480.
 MASCARAS = {
-    '06-exames': [(140, 110, 185, 135, 'hora em que o exame foi gravado')],
+    # Desde x = 132, e nao 140 (16/10/2026): a hora "10:23" comeca no "1" em
+    # x = 135, fora da mascara antiga; com hora "0x" o digito cabia dentro e
+    # a folga estreita nao aparecia. A data acaba antes de x = 130.
+    '06-exames': [(132, 110, 185, 135, 'hora em que o exame foi gravado')],
     '08-gerais': [(400, 118, 670, 226, 'seletor de hora: hora, minuto e segundo do PC')],
     '12-servico': [(636, 234, 736, 258, 'data e hora da ultima calibracao ("14/10 15:55"; o "OK" fica de fora)')],
     '17-apagar-confirmacao': [(222, 214, 266, 238, 'hora do exame no dialogo')],

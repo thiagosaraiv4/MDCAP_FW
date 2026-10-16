@@ -4480,7 +4480,13 @@ static void p23AoTeto(void)
 {
     examFlowAbort();
     alarmsInit();
-    r4Sinal();
+    /* Com leitura pelo sensor (16/10/2026): desde a D-10 o paciente segue
+     * ligado depois do teto, e sem enlace o cabecalho diria "Sem comunicacao"
+     * no lugar do aviso que estes casos conferem. Era r4Sinal(), que escreve
+     * no modelo por fora e deixa o enlace como a bateria o tiver deixado. */
+    sensorsSetBackend(&r5Backend);
+    sensorsInit();
+    r5Entrega(250.0f, 200.0f);
     examFlowEnterMonitoring();
     examFlowStartRecording();
     examTimerTick(500);
@@ -5773,6 +5779,136 @@ static void runLaudoTests()
     hmbl.settings.general.sampleIntervalS = intervaloAntes;
     hmbl.settings.general.idiom = idiomaAntes;
     predictedSelect(equacaoAntes);
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-03, DECISAO D-10: DEPOIS DO TETO DE 24 H O PACIENTE SEGUE LIGADO ----
+ *
+ * O teto (D-4) finaliza e salva o exame sozinho, e o contexto ia para DONE,
+ * onde a D-1 inibe os alarmes fisiologicos ("mascara retirada"). Com o
+ * paciente ventilado, na 24a hora um alarme de FiO2 ativo apagava sozinho, e
+ * nenhum outro tocava ate alguem tocar em "Novo exame". O Thiago decidiu em
+ * 16/10/2026 (D-10): depois do teto os alarmes do paciente continuam. Seguem
+ * com eles a plausibilidade, o cabecalho da monitoracao e o paciente do
+ * simulador; o exame encerrado pelo operador continua inibindo (D-1).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/d10.py).
+ * ------------------------------------------------------------------------ */
+static void d10Grava(void)
+{
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(4);
+}
+
+/* Algum alarme de pe, e nenhum tecnico: e o fisiologico que toca. */
+static bool d10Fisiologico(void)
+{
+    alarmsTick(100);
+    return alarmsHighestTech() == ALARM_PRIO_NONE && alarmsHighest() != ALARM_PRIO_NONE;
+}
+
+static void runD10Tests()
+{
+    const auto modeloAntes = hmbl.settings;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+
+    /* O paciente tem VO2 250, e o minimo de 900 esta ligado: medindo, toca. */
+    hmbl.settings.Alarms[VO2].min = 900;
+    hmbl.settings.Alarms[VO2].minEnable = true;
+
+    d10Grava();
+    navCheck("D-10: gravando, o limite de VO2 dispara (o controle)", d10Fisiologico());
+
+    examTimerTick(EXAM_MAX_DURATION_MS);      /* chega ao teto: finaliza e salva */
+    smPasso(1);
+    const uint32_t id1 = examFlowLastExamId();
+    const bool noTeto = examFlowState() == EXAM_FINISHED && examFlowAutoFinished();
+    navCheck("D-10: encerrado pelo teto de 24 h, o alarme fisiologico continua",
+             noTeto && d10Fisiologico());
+    navCheck("D-10: e o cabecalho segue dizendo que o exame encerrou no teto",
+             smEstado(TXT(STR_AUTO_FINISHED)));
+
+    /* A plausibilidade vem junto: com o paciente ligado, VO2 zero e circuito
+     * solto, e nao "VO2 abaixo do minimo". */
+    hmbl.settings.Alarms[VO2].minEnable = false;
+    smPaciente(0.0f);
+    smPasso(2);
+    alarmsTick(100);
+    navCheck("D-10: depois do teto, leitura impossivel acende o sinal ruim, e o cabecalho o diz",
+             alarmsTechActive(ALARM_TECH_SIGNAL_BAD) && smEstado(TXT(STR_SIGNAL_BAD)));
+    smPaciente(250.0f);
+    smPasso(2);
+
+    smMudo = true;
+    for(int k = 0; k < 20 && sensorsLinkUp(); k++) smPasso(1);
+    navCheck("D-10: depois do teto, sem enlace o cabecalho diz 'Sem comunicacao'",
+             !sensorsLinkUp() && smEstado(TXT(STR_LINK_DOWN)));
+    smMudo = false;
+    smPasso(2);
+    navCheck("D-10: e com o enlace de volta, de novo o aviso do teto",
+             sensorsLinkUp() && smEstado(TXT(STR_AUTO_FINISHED)));
+
+    /* Sair do encerrado devolve a regra ao contexto: no cadastro de outro
+     * exame o analisador le ar ou gas de referencia. */
+    hmbl.settings.Alarms[VO2].minEnable = true;
+    examFlowStartSetup();
+    alarmsTick(100);
+    navCheck("D-10: ao comecar outro exame (cadastro), os fisiologicos param",
+             examFlowContext() == EXAM_CTX_PREP && alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* D-1: encerrado pelo operador, a mascara saiu. */
+    d10Grava();
+    const uint32_t id2 = examFlowFinish();
+    smPasso(1);
+    alarmsTick(100);
+    navCheck("D-10: encerrado pelo operador, os fisiologicos seguem inibidos (D-1)",
+             examFlowState() == EXAM_FINISHED && !examFlowAutoFinished() &&
+             alarmsHighest() == ALARM_PRIO_NONE);
+    hmbl.settings.Alarms[VO2].minEnable = false;
+    smPaciente(0.0f);
+    smPasso(2);
+    alarmsTick(100);
+    navCheck("D-10: e o ar, depois de o operador finalizar, nao acende o sinal ruim (D-1)",
+             !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+    smPaciente(250.0f);
+
+    /* O simulador: depois do teto o sensor segue no paciente. */
+    d10Grava();
+    examTimerTick(EXAM_MAX_DURATION_MS);
+    const uint32_t id3 = examFlowLastExamId();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    sensorsTick(500);
+    const float vo2Teto = hmbl.sensorData.VO2;
+    d10Grava();
+    const uint32_t id4 = examFlowFinish();
+    simSensorsUseLoop();
+    sensorsTick(500);
+    const float vo2Operador = hmbl.sensorData.VO2;
+    navLog << QString("      D-10: VO2 no simulador depois do teto %1, depois de finalizar %2")
+                  .arg(vo2Teto, 0, 'f', 0).arg(vo2Operador, 0, 'f', 0);
+    navCheck("D-10: no simulador, depois do teto o sensor segue no paciente; finalizado pelo operador, no ar",
+             vo2Teto > 50.0f && vo2Operador == 0.0f);
+
+    const uint32_t ids[4] = { id1, id2, id3, id4 };
+    for(uint32_t k = 0; k < 4u; k++) if(ids[k]) examStoreDelete(ids[k]);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
     simSensorsSetMute(false);
     simSensorsUseLoop();
     loadCalHomeScreen();
@@ -10087,6 +10223,8 @@ static void runNavTest()
     runSemMedidaTests();
 
     runLaudoTests();
+
+    runD10Tests();
 
     runRoteiroTests();
 

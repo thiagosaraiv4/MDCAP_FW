@@ -283,3 +283,8 @@ Marcos, para orientar a busca:
          predito" e o do paciente do exame; a exportacao que falha
          no meio diz que falhou; o CSV traz o inicio e a versao; sem
          amostra valida, "--" e campo vazio. Bateria 1155/0
+- 16/10  R16-03 com a decisao D-10 do Thiago: depois do teto de 24 h o
+         paciente segue ligado; alarmes fisiologicos, plausibilidade e
+         o "Sem comunicacao" do cabecalho continuam ate outro exame;
+         o encerramento pelo operador continua inibindo (D-1).
+         Bateria 1165/0, firmware 507.076 B

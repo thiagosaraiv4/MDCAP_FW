@@ -29,7 +29,8 @@ SABOTAGENS = [
      'para': '        signalOk = !aoVivo || (sensorsReadingCurrent() && valuesPlausible());'},
     {'id': 'S5', 'o_que': 'o cabecalho volta a dizer "Coletando dados" sem enlace',
      'arquivo': CAL, 'espera': 'R16-02:',
-     'de': '    if(examFlowContext() == EXAM_CTX_LIVE && !sensorsLinkUp()) {',
+     # desde a D-10 (16/10/2026) a condicao e a do paciente ligado
+     'de': '    if(examFlowPatientConnected() && !sensorsLinkUp()) {',
      'para': '    if(0) {'},
     {'id': 'S6', 'o_que': 'o cabecalho so se refaz quando o sinal muda, e nao quando o enlace cai',
      'arquivo': CAL, 'espera': 'R16-02:',

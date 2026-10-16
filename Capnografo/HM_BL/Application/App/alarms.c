@@ -243,10 +243,11 @@ static float readVar(sensor_t v)
 /**
  * O aparelho esta medindo um paciente agora?
  *
- * So nesses tres estados hmbl.sensorData representa alguem: em READY a tela
- * de monitoracao mostra os valores ao vivo, em RECORDING eles estao sendo
- * gravados, e em FINISHED o exame acabou de ser salvo com o paciente
- * possivelmente ainda conectado.
+ * So nesses casos hmbl.sensorData representa alguem: em READY a tela de
+ * monitoracao mostra os valores ao vivo, em RECORDING eles estao sendo
+ * gravados, e no exame encerrado pelo teto de 24 h o paciente segue ligado
+ * (D-10). No FINISHED pelo operador a mascara saiu (D-1); ate 16/10/2026 este
+ * paragrafo ainda dizia que o FINISHED contava, desde antes da D-1.
  *
  * Os outros tres nao: em IDLE nao ha paciente, em SETUP se preenche o
  * cadastro, e em CALIBRATING os analisadores estao lendo AR AMBIENTE ou gas de
@@ -267,8 +268,13 @@ static bool measuringPatient(void)
 {
     /* Pelo contexto unico do examFlow (R-2). FINISHED saiu em 25/09/2026, pela
      * decisao D-1: exame finalizado, mascara retirada, e o ar ambiente dispararia
-     * VO2, VCO2 e REE baixos sem motivo clinico. */
-    return examFlowContext() == EXAM_CTX_LIVE;
+     * VO2, VCO2 e REE baixos sem motivo clinico.
+     *
+     * O ENCERRADO PELO TETO DE 24 H VOLTOU (R16-03, decisao D-10 de 16/10/2026).
+     * Ali ninguem tirou a mascara: o teto finaliza sozinho, e com o paciente
+     * ventilado um alarme de FiO2 ativo apagava na 24a hora. Quem diz se ha
+     * paciente e examFlowPatientConnected(). */
+    return examFlowPatientConnected();
 }
 
 alarmPriority_t alarmsHighestTech(void)

@@ -1,16 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-<!-- R16-EM-ANDAMENTO -->
-> **EM ANDAMENTO (16/10/2026) — correções da revisão R16, pedido do Thiago: "Faz comit e push e faz 1,2 e 3 se o limite acabar recomeça de onde parou assim que voltar".** Tela do PC autorizada para as rodadas oficiais destes três itens.
+> Última atualização: **16/10/2026, fim da manhã** — **R16-03 COM A DECISÃO D-10 DO THIAGO: DEPOIS DO TETO DE 24 H O PACIENTE SEGUE LIGADO.** O teto finaliza e salva o exame sozinho, e o contexto ia para "encerrado", onde a D-1 cala os alarmes fisiológicos: com o paciente ventilado, um alarme de FiO2 ativo apagava na 24ª hora. Agora `examFlowPatientConnected()` (exame ao vivo, ou encerrado pelo teto) mantém os alarmes fisiológicos, a plausibilidade e o "Sem comunicação" do cabeçalho até começar outro exame; o encerramento pelo operador continua inibindo (D-1). Bateria **1165 ok / 0 falhas** na plataforma normal, duas vezes; 6 sabotagens, todas pegas; firmware 507.076 B de código, `.bss` 2.474.656 B, sem aviso novo. **Com isto ficam feitos os três itens do pedido de 16/10 ("faz 1, 2 e 3").**
 >
-> - **Item 1 (R16-01 + R16-02): ✅ commitado em `613c9f5`.**
-> - **Item 2 (R16-04, R16-06, R16-08, R16-10, R16-12): ✅ commitado** (o commit desta nota). Bateria 1155/0 na plataforma normal, duas vezes; 14 sabotagens em `tools/controles/laudo.py`; referências novas: `navtest-1155-laudo.log` e `tiros-20261016-laudo`.
-> - **Item 3 (R16-03 com a decisão do Thiago: depois do teto de 24 h os alarmes do paciente continuam ligados; registrar como D-10, RT, 16/10/2026): preparado fora da árvore**, em `D:/arquivo-capnografo/trabalho/item3/` (`base/` e `novo/` com `examFlow.c/.h`, `alarms.c`, `sim_stubs.cpp`, `gui/calorimeter.c`, `Simulador/lvglsimulator.cpp` com `runD10Tests` e o `p23AoTeto` com leitura pelo sensor; `novo/tools/controles/d10.py`). Aplicar conferindo `base` contra a árvore, compilar, ensaiar sem janela, `d10.py` e `p23.py`, rodada oficial, `r16_item3_docs.py` (preencher os números), commit, e por fim `andamento_r16.py --tira`.
->
-> Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §6 e §7.
-<!-- /R16-EM-ANDAMENTO -->
-
-> Última atualização: **16/10/2026, meio da manhã** — **R16-04, R16-06, R16-08, R16-10 E R16-12 CORRIGIDOS NO SIMULADOR: O QUE VAI PARA O LAUDO E PARA O CSV.** O CSV de um exame contínuo sai igual exportado da lista ou aberto (uma regra de janela só); o "% do predito" do resultado é o do paciente do exame, na data dele, e a tela diz de quem e de quando é o exame; a exportação que falha no meio diz que falhou; o CSV traz o início e a versão; sem amostra válida, `--` e campo vazio, e "Nenhum trecho válido" no lugar de "Exame curto demais". Bateria **1155 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 507.052 B de código, `.bss` 2.474.656 B, sem aviso novo.
+> Antes, em **16/10/2026, meio da manhã** — **R16-04, R16-06, R16-08, R16-10 E R16-12 CORRIGIDOS NO SIMULADOR: O QUE VAI PARA O LAUDO E PARA O CSV.** O CSV de um exame contínuo sai igual exportado da lista ou aberto (uma regra de janela só); o "% do predito" do resultado é o do paciente do exame, na data dele, e a tela diz de quem e de quando é o exame; a exportação que falha no meio diz que falhou; o CSV traz o início e a versão; sem amostra válida, `--` e campo vazio, e "Nenhum trecho válido" no lugar de "Exame curto demais". Bateria **1155 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 507.052 B de código, `.bss` 2.474.656 B, sem aviso novo.
 >
 > Antes, em **16/10/2026, manhã** — **R16-01 E R16-02 CORRIGIDOS NO SIMULADOR: SEM MEDIDA DE AGORA, O ÚLTIMO VALOR NÃO PASSA POR LEITURA.** Com o enlace caído ou com o quadro recusado do sensor, `hmbl.sensorData` guarda o último valor aceito, e até aqui tudo o tratava como leitura. Agora o `sensors.c` responde se há medida de agora (`sensorsReadingCurrent()`), e sem ela: a monitoração mostra `--` e "Sem comunicação" ("Sinal comprometido" com o quadro recusado); a janela de 5 min recomeça; a energia não soma; as curvas recebem ponto vazio; a amostra sai suspeita, com motivo de sensor, e os melhores 5 min não caem mais no trecho congelado. Bateria **1141 ok / 0 falhas** na plataforma normal, duas vezes; 14 sabotagens, todas pegas; firmware 506.196 B de código, `.bss` 2.474.640 B, sem aviso novo. Detalhe na entrada "16/10, manhã" de ONDE ESTAMOS e no §7 da revisão.
 >
@@ -147,9 +139,9 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
-- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01, R16-02,
-  R16-04, R16-06, R16-08, R16-10 e R16-12 (16/10); a fazer R16-13, R16-15 e
-  R16-07, e os baixos em lote.
+- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 a R16-04,
+  R16-06, R16-08, R16-10 e R16-12 (16/10; o R16-03 com a decisão D-10); a
+  fazer R16-13, R16-15 e R16-07, e os baixos em lote.
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -648,6 +640,23 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**16/10, fim da manhã: R16-03 com a decisão D-10.** O Thiago aprovou em 16/10 a
+recomendação ("faz 3"): depois do teto de 24 h os alarmes do paciente
+continuam ligados.
+- **Regra:** `examFlowPatientConnected()` em `examFlow.c` = exame ao vivo, ou
+  encerrado pelo teto (`examFlowAutoFinished()`, que só vale em FINISHED).
+  Perguntam a ela `measuringPatient()` (alarms.c), a plausibilidade e o
+  "Sem comunicação" do cabeçalho (calorimeter.c) e o paciente do simulador
+  (sim_stubs.cpp). Sair do encerrado (outro exame, retomar) devolve a regra
+  ao contexto.
+- **Casos:** `runD10Tests()` ("D-10: …"). O `p23AoTeto()` passou a gravar com
+  leitura pelo sensor: sem enlace, depois do teto o cabeçalho diria
+  "Sem comunicação" no lugar do aviso que aqueles casos conferem.
+- **Controles:** `tools/controles/d10.py` (6); `p23.py` repetido.
+- **Números:** bateria **1165 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1165-d10.log`; as 41 capturas comparadas com as do meio da manhã: mudaram a 40 e a 41, que vêm depois do teto (o paciente no sensor, e não o ar), olhadas; e a 06, só porque a hora passou de 09 para 10 e a máscara de 14/10 começava em x = 140, com o "1" em x = 136 (corrigida para 132, depois do fim da data); referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-d10`;
+  firmware 507.076 B, `.bss` 2.474.656 B.
 
 **16/10, meio da manhã: R16-04, R16-06, R16-08, R16-10 e R16-12 corrigidos no simulador.**
 - **Janela padrão:** `examResultsDefaultWindow()` (examResults.c), pelo tipo do

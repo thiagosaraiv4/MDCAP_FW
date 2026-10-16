@@ -151,8 +151,9 @@ static bool simMuted = false;
 
 void simSensorsSetMute(bool on) { simMuted = on; }
 
-/* Paciente ligado = exame AO VIVO (pronto ou gravando). Fora dele o sensor le o
- * ar: sem exame, no cadastro, na calibracao e depois de finalizar.
+/* Paciente ligado = exame AO VIVO (pronto ou gravando), ou encerrado pelo teto
+ * de 24 h (D-10). Fora disso o sensor le o ar: sem exame, no cadastro, na
+ * calibracao e depois de o operador finalizar.
  *
  * A regra ja foi esta, e foi alargada para "do cadastro ao finalizado" porque
  * a captura do grafico ampliado, tirada depois de finalizar, mostrava as duas
@@ -174,8 +175,10 @@ static bool simPacienteLigado(void)
     if(simPacienteSempre) return true;
     /* Pelo contexto unico (R-2): no cadastro e na calibracao o analisador le ar
      * ou gas de referencia, e depois de finalizar a mascara sai. So com o exame
-     * ao vivo o simulador entrega o paciente. */
-    return examFlowContext() == EXAM_CTX_LIVE;
+     * ao vivo o simulador entrega o paciente -- e depois do teto de 24 h, que
+     * encerra o exame sem ninguem tirar a mascara (D-10, 16/10/2026). Pela
+     * mesma pergunta que os alarmes fazem, para os dois nao divergirem. */
+    return examFlowPatientConnected();
 }
 
 static const float SIM_CO2_AR_PCT      = 0.03f;   /* revisao de 22/09/2026 */

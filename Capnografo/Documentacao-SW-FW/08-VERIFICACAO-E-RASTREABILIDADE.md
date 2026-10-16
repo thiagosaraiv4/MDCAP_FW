@@ -62,6 +62,16 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**16/10: R16-03 com a decisão D-10, depois do teto o paciente segue ligado.**
+Bateria **1165 ok / 0 falhas** na plataforma normal, duas vezes: os
+1155 de antes conferidos pelo nome e os novos ("D-10: …"). Firmware pelo
+Makefile: 507.076 B de código, `.bss` 2.474.656 B, nenhum warning novo.
+
+- *Controle negativo:* 6 sabotagens em `tools/controles/d10.py`, todas
+  pegas, sem janela; o `p23.py` repetido, porque o exame que chega ao teto
+  nos casos do P-23 passou a ter leitura pelo sensor.
+- *Capturas:* as 41 capturas comparadas com as do meio da manhã: mudaram a 40 e a 41, que vêm depois do teto (o paciente no sensor, e não o ar), olhadas; e a 06, só porque a hora passou de 09 para 10 e a máscara de 14/10 começava em x = 140, com o "1" em x = 136 (corrigida para 132, depois do fim da data); referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-d10`.
+
 **16/10: R16-04, R16-06, R16-08, R16-10 e R16-12, o que vai para o laudo e
 para o CSV.** Bateria **1155 ok / 0 falhas** na plataforma normal, duas
 vezes: os 1141 de antes conferidos pelo nome e os novos ("R16-04: …" a
@@ -505,7 +515,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-05 | Os valores dos limites de fábrica | — | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | runAlarmeVisivelTests ("RS-ALM-07: …", com controle negativo) | ✅ desde 13/10 nas 41 telas do roteiro, no simulador. O texto longo passa por baixo dos botões da própria barra: anomalia conhecida e aceita |
-| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do… | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo) | ✅ desde 25/09 |
+| RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do… | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo); runD10Tests ("D-10: …", idem) | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
 | RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | "camada de sensores (FW06)" | ✅ |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
@@ -579,8 +589,8 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-01 | O build padrão (`DEMO=1`) mostra valores inventados pelo gerador… | RS-PLT-07 | RS-PLT-07: ⛔ pede autorização para mexer em `demo_backends.*` | 🔴 |
 | P-02 | Travamento em laço infinito com a última imagem congelada, números… | RS-PLT-03 | RS-PLT-03: ⛔ R-1, Fase 3 | 🔴 |
 | P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware** | 🔴 |
-| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09 | ⚪ |
-| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
+| P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | ⚪ |
+| P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10); RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
 | P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 25/09 |
 | P-07 | O painel Info mostrava o resumo de outro exame com o nome do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 24/09 |
 | P-08 | O tempo do exame é contagem de tiques de 500 ms, e não tempo real… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🟡 simulador, 06/10; no alvo falta medir |
@@ -603,3 +613,4 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 12/10 |
 | P-26 | Sem medida de agora (enlace caído ou quadro recusado do sensor), o… | RS-MED-05, RS-MED-11 | RS-MED-05: ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12); RS-MED-11: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
 | P-27 | O resultado e o CSV podiam levar o número de outro trecho, de… | RS-MED-07, RS-MED-08, RS-ARM-03, RS-ARM-09 | RS-MED-07: ✅ coeficientes não conferidos por profissional; RS-MED-08: ✅; RS-ARM-03: ✅; RS-ARM-09: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
+| P-28 | Depois do teto de 24 h (D-4), o exame encerrado sozinho levava ao… | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | 🟢 simulador, 16/10 |

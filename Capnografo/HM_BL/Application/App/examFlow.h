@@ -46,11 +46,13 @@ examState_t examFlowState(void);
  *  EXAM_CTX_NONE  IDLE: sem exame; o sensor le o ar.
  *  EXAM_CTX_PREP  SETUP e CALIBRATING: cadastro e calibracao; o analisador le ar
  *                 ou gas de referencia.
- *  EXAM_CTX_LIVE  READY e RECORDING: o dado atual vem do paciente. So aqui valem
+ *  EXAM_CTX_LIVE  READY e RECORDING: o dado atual vem do paciente. Aqui valem
  *                 os alarmes fisiologicos e a plausibilidade.
  *  EXAM_CTX_DONE  FINISHED: exame salvo, mascara retirada. Sem alarme
  *                 fisiologico (decisao D-1 de 25/09/2026: o ar ambiente ali so
- *                 daria falso alarme).
+ *                 daria falso alarme). SALVO o encerrado pelo teto de 24 h, em
+ *                 que ninguem tirou a mascara (D-10): ver
+ *                 examFlowPatientConnected().
  */
 typedef enum {
     EXAM_CTX_NONE = 0,
@@ -60,6 +62,23 @@ typedef enum {
 } examContext_t;
 
 examContext_t examFlowContext(void);
+
+/**
+ * O paciente esta ligado ao aparelho? (R16-03, decisao D-10 do RT, 16/10/2026)
+ *
+ * Exame ao vivo, OU encerrado pelo teto de 24 h. O teto finaliza e salva o
+ * exame sozinho (D-4), e ninguem tirou a mascara nem desligou o ventilador: a
+ * premissa da D-1, "mascara retirada", so vale para o encerramento pelo
+ * operador. Ate 16/10 o teto levava ao contexto DONE e calava os alarmes
+ * fisiologicos com o paciente ligado: na 24a hora, de madrugada, um alarme de
+ * FiO2 ativo apagava sozinho. Decidido pelo Thiago em 16/10: depois do teto os
+ * alarmes do paciente continuam.
+ *
+ * Perguntam aqui o que depende de haver paciente no sensor: os alarmes
+ * fisiologicos, a plausibilidade e o cabecalho da monitoracao, e o paciente do
+ * simulador. O resto (historico, tela inicial) segue pelo contexto.
+ */
+bool examFlowPatientConnected(void);
 
 /** Comeca um exame novo: leva ao cadastro. */
 void examFlowStartSetup(void);

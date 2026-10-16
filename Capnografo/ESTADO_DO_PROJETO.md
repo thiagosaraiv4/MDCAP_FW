@@ -160,11 +160,12 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
   usabilidade da pergunta de abortar;
 - a constante de versão do firmware continua em 1.0.0.
 
-**8. Simulador de apresentação**
-- o resultado da instalação da 1.0.13 no painel Advantech não voltou;
-- a 1.0.13 não tem nenhuma correção desde 24/09: decidir se sai pacote novo;
-- na pasta de envio o ZIP está como `MetabolixM1_simulador.zip`, sem a versão no
-  nome; o registro diz que o nome com versão tinha sido devolvido. Ninguém mexeu.
+**8. Simulador de apresentação: ✅ concluído, sai da lista.** Em 15/10/2026 o
+Thiago informou que o simulador já foi para o evento ("a 6 já foi, então pode
+sair da lista, foi para o evento com o simulador"). Os três pontos que estavam
+aqui (o retorno da instalação no painel Advantech, pacote novo depois da 1.0.13 e
+o nome do ZIP sem a versão) deixam de ser pendência. Pacote novo do simulador só
+volta à lista se houver outro evento ou outra entrega.
 
 ---
 

@@ -126,6 +126,13 @@ def main():
     quais = set(sys.argv[2:])
     sabs = [s for s in mod.SABOTAGENS if not quais or s['id'] in quais]
 
+    # Id pedido que nao existe aborta. Com um nome errado, ou uma opcao fora
+    # do lugar (`--ancoras` depois do arquivo, 17/10/2026), nenhuma sabotagem
+    # rodava e a saida terminava em "recompilado limpo: sim".
+    desconhecidos = quais - set(s['id'] for s in mod.SABOTAGENS)
+    if desconhecidos:
+        sys.exit('id(s) que nao existem em %s: %s' % (sys.argv[1], ', '.join(sorted(desconhecidos))))
+
     # tudo conferido ANTES de sabotar qualquer coisa
     for s in sabs:
         p = os.path.join(RAIZ, s['arquivo'])

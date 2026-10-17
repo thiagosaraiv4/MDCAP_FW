@@ -183,6 +183,10 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   intervalo de média escolhido antes da tabela. Nome e notas passam por
   `csvTexto()` na exportação: sem começo de fórmula nem coluna partida (R16-25).
 - **Exame em gravação não pode ser apagado** pela lista.
+- **O que vem do disco é conferido** (R16-28): nome e nascimento do cabeçalho
+  terminados, sexo conhecido; amostra com valor que não é medida conta como
+  suspeita na média e vira buraco na curva. Arquivo criado sem cabeçalho é
+  removido (R16-29).
 
 **Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
 depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como

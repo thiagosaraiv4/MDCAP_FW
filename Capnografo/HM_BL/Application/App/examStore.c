@@ -121,7 +121,14 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
 
     curHeader.crc = headerCrc(&curHeader);
 
-    if(!be->write(curId, 0, &curHeader, sizeof(curHeader))) return false;
+    if(!be->write(curId, 0, &curHeader, sizeof(curHeader))) {
+        /* Sem cabecalho, o arquivo recem-criado nao serve para nada (R16-29,
+         * revisao de 16/10/2026): ficava vazio no disco, um a cada tentativa
+         * de comecar a gravar com a memoria recusando. */
+        if(be->remove) (void)be->remove(curId);
+        curId = 0;
+        return false;
+    }
 
     recording = true;
     return true;
@@ -247,6 +254,15 @@ static bool readHeader(uint32_t id, examHeader_t * h)
      * que versao e o arquivo. */
     if(EXAM_VERSION_OF(h->formatVersion) > EXAM_FORMAT_VERSION) return false;  /* gravado por firmware mais novo */
     if(h->crc != headerCrc(h))               return false;
+
+    /* Arquivo vindo de disco nao merece confianca (R16-28, revisao de
+     * 16/10/2026). O CRC confere o que foi gravado, e nao que quem gravou
+     * terminou as strings: sem terminador, a lista, o resultado e o CSV
+     * varreriam memoria atras do nome. E sexo fora dos valores conhecidos vira
+     * "nao informado", como o cadastro trata. */
+    h->patientName[EXAM_NAME_LEN - 1] = '\0';
+    h->patientDob[EXAM_DOB_LEN - 1]   = '\0';
+    if(h->gender != (uint8_t)MALE && h->gender != (uint8_t)FEMALE) h->gender = (uint8_t)UNKNOW;
 
     /* RECUPERACAO PELO TAMANHO DO ARQUIVO.
      *

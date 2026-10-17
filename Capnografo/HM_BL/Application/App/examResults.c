@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "examResults.h"
+#include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
 
 #include <math.h>
 
@@ -120,6 +121,9 @@ bool examResultsSampleREE(uint32_t i, float * out)
 {
     examSample_t s;
     if(!out || !sampleAt(i, &s)) return false;
+    /* Valor relido do disco que nao e medida (R16-28): a curva tem um buraco
+     * ali, em vez de um (int32_t) de NaN. */
+    if(!calFactorsIsMeasurable(s.REE)) return false;
     *out = s.REE;
     return true;
 }
@@ -151,6 +155,13 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
         if(!sampleAt(i, &s)) continue;
 
         if(s.flags & EXAM_FLAG_SUSPECT) { susp++; continue; }
+
+        /* Amostra relida do disco com valor que nao e medida (R16-28, revisao
+         * de 16/10/2026): conta como suspeita, em vez de levar NaN ou infinito
+         * para a media. A entrada ja recusa o nao-finito do sensor (R16-01);
+         * o disco e outra porta. */
+        if(!calFactorsIsMeasurable(s.VO2) || !calFactorsIsMeasurable(s.VCO2) ||
+           !calFactorsIsMeasurable(s.REE)) { susp++; continue; }
 
         sVO2  += s.VO2;   qVO2  += (double)s.VO2  * s.VO2;
         sVCO2 += s.VCO2;  qVCO2 += (double)s.VCO2 * s.VCO2;
@@ -231,7 +242,14 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
 
     bool proprio = (curId == id && nSamples > 0);
     if(!proprio) {
-        if(!examResultsLoad(id)) return false;
+        if(!examResultsLoad(id)) {
+            /* A exportacao que falha ao abrir o exame pedido nao leva junto o
+             * que a tela mostrava (R16-36, revisao de 16/10/2026): o
+             * examResultsLoad ja o tinha descarregado. */
+            if(antesId != 0 && examResultsLoad(antesId))
+                examResultsSetWindow(antesStart, antesEnd);
+            return false;
+        }
         /* Exame que nao esta aberto na tela sai com a janela com que a tela o
          * abriria, pela MESMA funcao (R16-04, 16/10/2026). O comentario dizia
          * isso desde sempre, mas a regra era outra: aqui os melhores minutos,

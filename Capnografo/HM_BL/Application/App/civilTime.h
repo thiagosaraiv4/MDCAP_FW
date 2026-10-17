@@ -72,6 +72,11 @@ void civilFromEpoch(uint32_t epoch, struct tm * out);
 /** true se o ano e bissexto no calendario gregoriano (regra dos 4/100/400). */
 bool civilIsLeapYear(int year);
 
+/** Quantos dias tem o mes `month` (1 a 12) do ano `year`; 0 com mes invalido.
+ *  Exposta para o cadastro conferir a data de nascimento (R16-36): o 31/02
+ *  passava. */
+int civilDaysInMonth(int year, int month);
+
 #ifdef __cplusplus
 }
 #endif

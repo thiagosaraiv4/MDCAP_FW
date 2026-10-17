@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "mag.h"
+#include "civilTime.h"   /* civilDaysInMonth: o dia da data de nascimento (R16-36) */
 #include <time.h>
 #include "i18n.h"
 #include "mdiTheme.h"
@@ -403,7 +404,10 @@ static bool dobValid(const char * s)
     int d = (s[0] - '0') * 10 + (s[1] - '0');
     int m = (s[3] - '0') * 10 + (s[4] - '0');
     int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
-    return d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 1900 && y <= 2100;
+    /* O dia conferido contra o mes e o ano (R16-36, revisao de 16/10/2026): o
+     * limite era 31 para todo mes, e 31/02 passava e ia para o arquivo. */
+    return m >= 1 && m <= 12 && y >= 1900 && y <= 2100 &&
+           d >= 1 && d <= civilDaysInMonth(y, m);
 }
 
 /** Contorno de alerta no campo que nao passou. */

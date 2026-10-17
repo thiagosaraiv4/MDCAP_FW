@@ -21,6 +21,11 @@ static int daysInMonth(int y, int m)
     return dm[m - 1];
 }
 
+int civilDaysInMonth(int year, int month)
+{
+    return daysInMonth(year, month);
+}
+
 /**
  * Dias desde 1970-01-01, algoritmo days_from_civil (Howard Hinnant).
  *

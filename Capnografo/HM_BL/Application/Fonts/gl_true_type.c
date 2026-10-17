@@ -854,6 +854,12 @@ static void stbtt__rasterize_sorted_edges(stbtt__bitmap *result, stbtt__edge *e,
                 k = scanline[i] + sum;
                 k = (float) fabs(k)*255 + 0.5f;
                 m = (int) k;
+                /* Teto de 255 (R16-30, revisao de 16/10/2026), como no
+                 * stb_truetype original: contornos sobrepostos somam
+                 * cobertura acima de 1, e 256 em diante dava a volta no
+                 * byte do pixel. Um icone de dois contornos saia com
+                 * buraco ou com o miolo mais claro. */
+                if (m > 255) m = 255;
                 result->pixels[j*result->stride + i] = m;
             }
 

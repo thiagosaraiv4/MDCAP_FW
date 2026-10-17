@@ -308,3 +308,8 @@ Marcos, para orientar a busca:
          mesma amostra juntas; graficos com o intervalo do exame; CSV
          sem formula nem coluna partida. Bateria 1253/0, firmware
          509.916 B
+- 17/10  R16-28, R16-29, R16-30 e R16-36: o que vem do disco conferido;
+         arquivo vazio de um comeco que falhou removido; teto de 255 no
+         rasterizador; 31/02 recusado no cadastro; a exportacao que falha
+         devolve o exame da tela. A R16 fica com 27 dos 36 achados
+         corrigidos. Bateria 1262/0, firmware 510.092 B

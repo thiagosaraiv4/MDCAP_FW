@@ -13,6 +13,7 @@
 #include <Rtc/Rtc.hpp>
 #include <perf_measure.h>
 #include <calStore.h>
+#include <crc32.h>
 
 #include <cmath>
 
@@ -7117,6 +7118,170 @@ static void runBaixosTecnicosATests()
     loadCalHomeScreen();
 }
 
+/* ---- R16-28, R16-29, R16-30 E R16-36: BAIXOS TECNICOS, SEGUNDA PARTE (17/10/2026)
+ *
+ * O que vem do disco sem conferencia: o cabecalho relido sem terminador no
+ * nome nem sexo conhecido, e a amostra com valor que nao e medida (R16-28); o
+ * arquivo criado que fica vazio quando o cabecalho nao grava (R16-29); a
+ * cobertura do pixel do rasterizador sem teto de 255 (R16-30); e o 31/02 no
+ * cadastro, com a exportacao que falha levando junto o exame da tela (R16-36).
+ * Os arquivos sao forjados direto no armazenamento do simulador, com o CRC
+ * refeito pelo crc32() do projeto.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/grupo3b2.py).
+ * ------------------------------------------------------------------------ */
+static void runBaixosTecnicosBTests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+
+    /* --- R16-28: o cabecalho relido --- */
+    b1Prepara();
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Cabecalho");
+    hmbl.patient.gender = MALE;
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(80);                                     /* 40 s, umas 5 amostras */
+    const uint32_t id = examFlowFinish();
+    bool forjou = false;
+    {
+        QFile f(examStoreSimPath(id));
+        examHeader_t h;
+        if(id != 0u && f.open(QIODevice::ReadWrite) &&
+           f.read((char *)&h, sizeof(h)) == (qint64)sizeof(h)) {
+            memset(h.patientName, 'A', sizeof(h.patientName));   /* sem terminador */
+            h.gender = 7u;
+            h.crc = crc32(&h, (uint32_t)(sizeof(examHeader_t) - sizeof(uint32_t)));
+            forjou = f.seek(0) && f.write((const char *)&h, sizeof(h)) == (qint64)sizeof(h);
+        }
+        f.close();
+    }
+    examHeader_t lido = {};
+    const bool leu = forjou && examStoreReadHeader(id, &lido);
+    navCheck("R16-28: cabecalho relido com o nome sem terminador sai com o nome cortado no tamanho do campo",
+             leu && strlen(lido.patientName) == (size_t)EXAM_NAME_LEN - 1u);
+    navCheck("R16-28: e o sexo fora dos valores conhecidos sai 'nao informado'",
+             leu && lido.gender == (uint8_t)UNKNOW);
+
+    /* --- R16-28: uma amostra do meio com VO2 que nao e numero --- */
+    bool estragou = false;
+    {
+        QFile f(examStoreSimPath(id));
+        const qint64 off = (qint64)sizeof(examHeader_t)
+                         + (qint64)EXAM_NOTE_MAX * (qint64)sizeof(examNote_t)
+                         + 2 * (qint64)sizeof(examSample_t)
+                         + (qint64)offsetof(examSample_t, VO2);
+        const float nan = NAN;
+        if(f.open(QIODevice::ReadWrite) && f.seek(off))
+            estragou = f.write((const char *)&nan, sizeof(nan)) == (qint64)sizeof(nan);
+        f.close();
+    }
+    loadCalResultsScreenFor(id);
+    examResultsSetWindow(0, examResultsSampleCount() - 1u);
+    const examAverage_t * m = examResultsAverage();
+    navLog << QString("      R16-28: %1 amostras; media de VO2 %2, %3 suspeita(s)")
+                  .arg(examResultsSampleCount()).arg(m ? m->VO2 : -1.0f).arg(m ? m->suspect : 0u);
+    navCheck("R16-28: amostra relida com VO2 que nao e numero conta como suspeita, e a media segue finita",
+             estragou && m && m->suspect == 1u && std::isfinite(m->VO2) && std::isfinite(m->REE));
+
+    /* E a curva do resultado: o REE estragado de outra amostra vira buraco, e
+     * nao um (int32_t) de NaN. Reabre o exame para esvaziar o cache. */
+    bool estragouREE = false;
+    {
+        QFile f(examStoreSimPath(id));
+        const qint64 off = (qint64)sizeof(examHeader_t)
+                         + (qint64)EXAM_NOTE_MAX * (qint64)sizeof(examNote_t)
+                         + 3 * (qint64)sizeof(examSample_t)
+                         + (qint64)offsetof(examSample_t, REE);
+        const float nan = NAN;
+        if(f.open(QIODevice::ReadWrite) && f.seek(off))
+            estragouREE = f.write((const char *)&nan, sizeof(nan)) == (qint64)sizeof(nan);
+        f.close();
+    }
+    loadCalResultsScreenFor(id);
+    float reeBom = 0.0f, reeRuim = 0.0f;
+    const bool leuBom  = examResultsSampleREE(0, &reeBom);
+    const bool leuRuim = examResultsSampleREE(3, &reeRuim);
+    navCheck("R16-28: na curva do resultado, a amostra com REE que nao e numero fica de fora, e as outras nao",
+             estragouREE && leuBom && std::isfinite(reeBom) && !leuRuim);
+
+    /* --- R16-36: a exportacao que falha nao descarrega o exame da tela --- */
+    examResultsSetWindow(1, 3);
+    const QString csvFalha = QDir::tempPath() + "/hmbl_r16_36.csv";
+    const bool exportou = examResultsExportCsv(999999u, csvFalha.toLocal8Bit().constData());
+    navCheck("R16-36: exportar um exame que nao abre falha e deixa o exame da tela aberto, com a mesma janela",
+             !exportou && examResultsId() == id &&
+             examResultsWindowStart() == 1u && examResultsWindowEnd() == 3u);
+    QFile::remove(csvFalha);
+    if(id) examStoreDelete(id);
+
+    /* --- R16-29: o cabecalho que nao grava --- */
+    b1Prepara();
+    examStoreSimFailWritesKeepCreate(true);
+    const int arqAntes = examStoreSimFileCount();
+    const bool comecou = examStoreBegin(appNowEpoch(), 10000u);
+    const int arqDepois = examStoreSimFileCount();
+    examStoreSimFailWritesKeepCreate(false);
+    navLog << QString("      R16-29: arquivos de exame antes %1, depois %2").arg(arqAntes).arg(arqDepois);
+    navCheck("R16-29: o cabecalho que nao grava nao deixa um arquivo vazio para tras",
+             !comecou && arqDepois == arqAntes && examStoreRecordingId() == 0u);
+
+    /* --- R16-30: dois contornos sobrepostos --- */
+    {
+        int nv = 0;
+        for(int k = 0; k < 2; k++) {                 /* o mesmo quadrado, duas vezes */
+            const short xs[4] = { 10, 30, 30, 10 };
+            const short ys[4] = { 10, 10, 30, 30 };
+            for(int i = 0; i < 4; i++) {
+                stbtt_vertex v = {};
+                v.x = xs[i];
+                v.y = ys[i];
+                v.type = (unsigned char)(i == 0 ? vmove : vline);
+                r9Vert[nv++] = v;
+            }
+        }
+        r9Desenha(nv, 60);
+        int menor = 999, maior = -1;
+        for(int linha = 18; linha <= 34; linha++)
+            for(int x = 12; x <= 28; x++) {
+                const int p = r9Pix[linha * 60 + x];
+                if(p < menor) menor = p;
+                if(p > maior) maior = p;
+            }
+        navLog << QString("      R16-30: miolo de dois contornos sobrepostos, de %1 a %2").arg(menor).arg(maior);
+        navCheck("R16-30: dois contornos sobrepostos pintam o miolo cheio, 255, sem dar a volta no byte",
+                 menor == 255 && maior == 255);
+    }
+
+    /* --- R16-36: o dia conferido contra o mes --- */
+    examFlowAbort();
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    examFlowEnterSetup();
+    patientSetFieldsForTest("Data", "31/02/1980", 70, 170, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    const bool recusou3102 = (hmbl.patient.dateOfBirth[0] == '\0');
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    examFlowEnterSetup();
+    patientSetFieldsForTest("Data", "29/02/1983", 70, 170, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    const bool recusou2983 = (hmbl.patient.dateOfBirth[0] == '\0');
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    examFlowEnterSetup();
+    patientSetFieldsForTest("Data", "29/02/1984", 70, 170, MALE);
+    lv_obj_send_event(patientContinueButton(), LV_EVENT_CLICKED, NULL);
+    const bool aceitou2984 = (strcmp(hmbl.patient.dateOfBirth, "29/02/1984") == 0);
+    navCheck("R16-36: 31/02 nao passa como data de nascimento", recusou3102);
+    navCheck("R16-36: e 29/02 passa so em ano bissexto", recusou2983 && aceitou2984);
+
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -11454,6 +11619,8 @@ static void runNavTest()
     runSubstratosEnergiaTests();
 
     runBaixosTecnicosATests();
+
+    runBaixosTecnicosBTests();
 
     runRoteiroTests();
 

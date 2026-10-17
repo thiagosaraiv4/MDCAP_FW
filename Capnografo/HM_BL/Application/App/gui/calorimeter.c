@@ -253,6 +253,14 @@ static lv_obj_t * lb_record;
 static lv_obj_t * bt_record;
 static lv_obj_t * bt_marker;
 
+/* Trava do toque duplo no botao de gravar (R16-22, decisao D-17): a funcao
+ * que o botao tinha no ultimo redesenho (-1 = tela recem-aberta), e quando
+ * ela trocou. */
+#define RECORD_LOCK_MS 1000u
+static int      recordFuncao = -1;
+static uint32_t recordMudouEm;
+static bool     recordTravado;
+
 static lv_obj_t * chartGas;
 static lv_obj_t * chartMetab;
 static lv_chart_series_t * srVO2;
@@ -1356,6 +1364,11 @@ static void buildNotePanel(void)
 static void recordEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    /* Primeiro segundo depois de o botao trocar de funcao: o toque e ignorado
+     * (D-17). Ver a trava em calorimeterTranslateWidgets(). */
+    if(recordTravado && lv_tick_elaps(recordMudouEm) < RECORD_LOCK_MS) return;
+    recordTravado = false;
+
     if(examFlowState() == EXAM_RECORDING) {
         /* O retorno E lido. Zero quer dizer que a escrita do cabecalho falhou,
          * e e nela que a contagem de amostras entra: sem ela o arquivo fica
@@ -2349,6 +2362,22 @@ void calorimeterTranslateWidgets(void)
                           examFlowState() == EXAM_FINISHED  ? STR_NEW_EXAM_BTN :
                                                               STR_START_REC));
 
+    /* Trava do toque duplo (R16-22, decisao D-17 do Thiago, 16/10/2026). O
+     * botao troca de funcao no toque, e o segundo toque de um duplo caia na
+     * funcao nova: comecava e encerrava o exame na hora, ou, vindo do
+     * encerrado, gravava um exame vazio. A troca e vista AQUI, e nao no evento
+     * do toque, porque o teto de 24 h tambem troca a funcao. Abrir a tela nao
+     * conta como troca (recordFuncao volta a -1 em loadCalorimeterScreen). */
+    {
+        const int funcao = (examFlowState() == EXAM_RECORDING) ? 1
+                         : (examFlowState() == EXAM_FINISHED)  ? 2 : 0;
+        if(recordFuncao >= 0 && funcao != recordFuncao) {
+            recordMudouEm = lv_tick_get();
+            recordTravado = true;
+        }
+        recordFuncao = funcao;
+    }
+
     /* Gravando, o botao da esquerda descarta e por isso e vermelho. Fora da
      * gravacao ele so sai da tela: vermelho ali sugeriria perda de dado onde
      * nao ha nenhuma. */
@@ -2564,7 +2593,17 @@ static void updateSubstrates(float rq)
     if(rq < 0.707f) rq = 0.707f;
     if(rq > 1.000f) rq = 1.000f;
 
-    int cho = (int)(((rq - 0.707f) / (1.000f - 0.707f)) * 100.0f + 0.5f);
+    /* FRACAO DA ENERGIA, e nao do O2 (R16-27, decisao D-19 do Thiago,
+     * 16/10/2026). A posicao do RQ entre 0,707 e 1,00 e a fracao do O2 que cada
+     * substrato consumiu, e ate aqui era isso que o arco mostrava. Mas um litro
+     * de O2 rende 5,047 kcal queimando carboidrato e 4,686 queimando gordura: a
+     * energia pesa o O2 de cada um pelo seu equivalente. Sao os equivalentes da
+     * tabela de Lusk do RQ nao proteico, e esta conta e a que gera a tabela: RQ
+     * 0,85 da 50,7 % de carboidrato (a reta dava 48,8), RQ 0,90 da 67,5 %. */
+    const float o2Cho = (rq - 0.707f) / (1.000f - 0.707f);
+    const float eCho  = o2Cho * 5.047f;
+    const float eFat  = (1.0f - o2Cho) * 4.686f;
+    int cho = (int)((eCho / (eCho + eFat)) * 100.0f + 0.5f);
     int fat = 100 - cho;
 
     lv_arc_set_value(arcFat.arc, fat);
@@ -2816,10 +2855,13 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
          * um, a linha diz que nao ha predito em vez de mostrar um numero
          * inventado: predito errado orienta prescricao errada. */
         float pred = predictedREE();
-        if(pred > 0.0f)
-            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% %s",
-                                  (int)((hmbl.sensorData.REE / pred) * 100.0f + 0.5f),
-                                  TXT(STR_PRED_PCT));
+        /* Percentual absurdo vira "--" (R16-26, decisao D-18): cadastro de
+         * 1 kg e 33 cm, aceito pelas faixas, dava "800000 %". */
+        const int pct = predictedPercent(hmbl.sensorData.REE, pred);
+        if(pct >= 0)
+            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "%d%% %s", pct, TXT(STR_PRED_PCT));
+        else if(pred > 0.0f)
+            lv_label_set_text_fmt(cell[CELL_REE].lb_sub, "--%% %s", TXT(STR_PRED_PCT));
         else
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
@@ -3380,6 +3422,11 @@ lv_obj_t * calorimeterValueLabel(uint32_t i)
 {
     return (i < (uint32_t)CELL_COUNT) ? cell[i].lb_value : NULL;
 }
+
+lv_obj_t * calorimeterREEPredLabel(void)
+{
+    return cell[CELL_REE].lb_sub;
+}
 lv_obj_t * calorimeterPillREEValue(void) { return lb_pillREE; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
@@ -3426,6 +3473,10 @@ void loadCalorimeterScreen(void)
     guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);
+    /* Abrir a tela nao e trocar a funcao do botao (D-17): a trava do toque
+     * duplo so vale para a troca vista com a tela aberta. */
+    recordFuncao  = -1;
+    recordTravado = false;
     /* Sem isto o cabecalho e o botao ficam com o texto do momento da
      * inicializacao: a tela abria em EXAM_READY dizendo "Modo Espontaneo" e o
      * operador nao tinha como saber em que estado estava. */

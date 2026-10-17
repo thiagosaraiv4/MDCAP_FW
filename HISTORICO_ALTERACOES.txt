@@ -298,3 +298,7 @@ Marcos, para orientar a busca:
          data; "estavel" no resultado so com 5 min e CV ate 10 %;
          "Retomar" nao tira o exame do encerrado. Bateria 1219/0,
          firmware 508.756 B
+- 17/10  R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19): "+N"
+         na faixa de alarme; trava de 1 s no botao de gravar; predito so
+         de adulto e percentual absurdo como "--"; arcos de substrato na
+         fracao da energia (Lusk). Bateria 1242/0, firmware 509.460 B

@@ -397,6 +397,10 @@ extern lv_obj_t * StatusBar;
  * nenhuma variavel -- so na posicao. */
 lv_obj_t * appStatusPatientLabel(void);
 lv_obj_t * appStatusAlarmLabel(void);
+/** O "+N" das outras condicoes ativas, ao lado da faixa (D-16), e o sino: a
+ *  bateria confere que a contagem fica antes dele. */
+lv_obj_t * appStatusAlarmMoreLabel(void);
+lv_obj_t * appStatusBellIcon(void);
 
 /**
  * @brief LVGL style for the title.

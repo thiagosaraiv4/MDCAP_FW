@@ -72,6 +72,9 @@ float    calorimeterCvVCO2(void);
 /** Rotulo do arco de variabilidade: 0 = VO2, 1 = VCO2. */
 lv_obj_t * calorimeterVarLabel(uint32_t i);
 uint16_t calorimeterVarWindow(void);
+/** A linha "% do predito" do cartao de REE: "--%" com percentual absurdo e
+ *  "predito indisponivel" sem predito (D-18). */
+lv_obj_t * calorimeterREEPredLabel(void);
 /** Arcos de substrato: 0 = GORD, 1 = CARB. Sem RQ mostram "--" (14/10/2026). */
 lv_obj_t * calorimeterSubstrateLabel(uint32_t i);
 lv_obj_t * calorimeterSubstrateArc(uint32_t i);

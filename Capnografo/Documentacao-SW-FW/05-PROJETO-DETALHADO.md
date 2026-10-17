@@ -79,7 +79,8 @@ não é detectado.
 **Garante:** três prioridades, com sinal visual e padrão sonoro distintos;
 técnico separado de fisiológico; pausa de áudio limitada a 120 s
 (`ALARM_SILENCE_MS`); elevação de prioridade rearma o som; sinalizador na barra
-de status, que a navegação nunca esconde.
+de status, que a navegação nunca esconde. Com mais de uma condição ativa, a
+faixa mostra a mais grave e "+N" (D-16, 17/10).
 
 | Condição técnica | Prioridade |
 |---|---|
@@ -138,17 +139,23 @@ aparece aqui.
   `wd_abort`, sobre um véu clicável que cobre a página; o exame segue andando.
   `abortDiscardEvent` só descarta se o estado ainda é `RECORDING`. O painel
   fecha sozinho se o exame acaba com ele aberto, e ao reentrar na tela.
-- **Plausibilidade só com exame ao vivo** (READY ou RECORDING): sem exame, o
-  sensor lê o ar, e isso é o esperado.
+- **Plausibilidade só com o paciente ligado**: exame ao vivo (READY ou
+  RECORDING), ou encerrado pelo teto de 24 h (D-10). Sem exame, o sensor lê o
+  ar, e isso é o esperado.
+- **Substratos:** os arcos GORD/CARB são a fração da energia, pelos
+  equivalentes da tabela de Lusk (5,047 e 4,686 kcal por litro de O2; D-19).
+- **Botão de gravar:** ignora toques no primeiro segundo depois de trocar de
+  função (D-17).
 - **Estado estacionário** exige a janela cheia e os dois CV dentro do limiar
   (`calorimeterIsSteady`). A flag vai gravada em cada amostra.
 - **Energia acumulada** em double, zerada a cada gravação nova.
 - **Tendências:** 60 pontos no passo do intervalo de amostra; cinco níveis de
   janela (10 min a exame inteiro); a de energia decima em vez de rolar.
 
-**Conhecido:** a janela de 5 min, as curvas e as marcas **não zeram entre
-exames** (R3-01, R3-02, R3-03, decisão pendente); com média ≤ 0 o CV sai 0 % em
-verde (R-5).
+**Corrigidos depois deste texto:** a janela de 5 min, as curvas e as marcas
+zeram ao começar a gravar (D-3, 25/09) e no cadastro de outro exame (D-9,
+12/10, P-25); sem dado, o CV é "sem dado" (`--`), e não 0 % em verde (R-5,
+08/10). Até 17/10 este parágrafo os dava por abertos.
 
 ---
 
@@ -251,7 +258,8 @@ nome e data de nascimento. Paciente sem exame não existe.
 
 Seis equações selecionáveis: Harris-Benedict (Roza & Shizgal), ESPEN, Mifflin-St
 Jeor, Owen, Schofield e FAO/WHO/UNU. Cada uma exige um conjunto de dados do
-paciente, e a tela diz o que falta. **Os coeficientes não foram conferidos
+paciente, e a tela diz o que falta. Só de adulto (`PRED_AGE_MIN`, 18 anos), e
+percentual acima de 999 % sai "--" (`predictedPercent()`; D-18, 17/10). **Os coeficientes não foram conferidos
 contra os artigos originais por profissional da área.**
 
 ---

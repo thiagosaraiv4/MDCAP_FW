@@ -83,7 +83,7 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Sem backend de áudio no firmware | aberto; depende da placa |
 | revisão de 23/09 | Corrida no `DIEPEMPMSK` da USB (só a bancada) | aberto |
 | revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | aberto |
-| revisão de 16/10 | 36 achados de quatro revisores independentes, cinco altos (R16-01 a R16-05), em `HM_BL/Docs/REVISAO-2026-10-16.md` | R16-01 a R16-04, R16-06 a R16-13 (o R16-11, a regra), R16-15 e R16-18 corrigidos no simulador em 16/10, com as decisões D-10 a D-15 (§7 do documento); o resto aberto, na ordem do §6 |
+| revisão de 16/10 | 36 achados de quatro revisores independentes, cinco altos (R16-01 a R16-05), em `HM_BL/Docs/REVISAO-2026-10-16.md` | R16-01 a R16-04, R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18, R16-19, R16-22, R16-26 e R16-27 corrigidos no simulador em 16 e 17/10, com as decisões D-10 a D-19 (§7 do documento); o resto aberto, na ordem do §6 |
 | DOC-SW-06, 14/10 | LVGL 9.5.0 sem sistema operacional: a NemaGFX dá a tarefa de desenho por pronta antes de a GPU terminar (corrigido na 9.6.0, commit `40a64b3`). Outro mecanismo que o do `flush_cb` | aberto; aplicar e medir na bancada |
 | revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto |

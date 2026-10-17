@@ -149,6 +149,10 @@ float predictedREE(void)
 float predictedREEFor(const predictedSubject_t * s)
 {
     if(!s || predictedMissingFor(s) != 0) return 0.0f;
+    /* So adultos (R16-26, decisao D-18): ver PRED_AGE_MIN. Schofield e OMS ja
+     * recusavam abaixo de 18 por conta propria; as outras quatro calculavam
+     * para crianca. */
+    if(s->ageYears > 0u && s->ageYears < PRED_AGE_MIN) return 0.0f;
 
     float    w   = (float)s->weightKg;
     float    h   = (float)s->heightCm;
@@ -204,4 +208,16 @@ float predictedREEFor(const predictedSubject_t * s)
     default:
         return 0.0f;
     }
+}
+
+int predictedPercent(float ree, float pred)
+{
+    /* As comparacoes estao escritas para que NaN caia fora: comparar com NaN
+     * da sempre falso, e "!(x > 0)" e verdadeiro para ele. */
+    if(!(pred > 0.0f) || !(ree >= 0.0f)) return -1;
+    const float p = (ree / pred) * 100.0f;
+    /* Teto antes do arredondamento e da conversao para int: com predito de
+     * fracao de kcal o quociente nao cabe num int (D-18). */
+    if(!(p < (float)PRED_PCT_MAX + 0.5f)) return -1;
+    return (int)(p + 0.5f);
 }

@@ -4780,6 +4780,19 @@ static bool almVisivel(lv_obj_t * o)
     return true;
 }
 
+/* A faixa mostra a mensagem: inteira, ou o comeco dela com reticencias quando o
+ * "+N" precisa do espaco (D-16, 16/10/2026). O LVGL troca o fim do texto do
+ * rotulo pelas reticencias, entao o texto lido deixa de ser igual a mensagem.
+ * Nunca outra mensagem: o que sobra antes das reticencias tem de ser o comeco
+ * desta. */
+static bool faixaMostra(lv_obj_t * la, const char * msg)
+{
+    const QString t = QString::fromUtf8(lv_label_get_text(la));
+    const QString m = QString::fromUtf8(msg ? msg : "");
+    if(t == m) return true;
+    return t.endsWith("...") && t.size() > 8 && m.startsWith(t.left(t.size() - 3));
+}
+
 static bool almCruza(const lv_area_t * a, const lv_area_t * b)
 {
     return !(a->x2 < b->x1 || b->x2 < a->x1 || a->y2 < b->y1 || b->y2 < a->y1);
@@ -4809,8 +4822,7 @@ static void runAlarmeVisivelTests()
         const char * msg = alarmsTopMessage();
         lv_area_t ar;
         lv_obj_get_coords(la, &ar);
-        const bool naTela = almVisivel(la) && msg != NULL &&
-                            QString::fromUtf8(lv_label_get_text(la)) == QString::fromUtf8(msg) &&
+        const bool naTela = almVisivel(la) && msg != NULL && faixaMostra(la, msg) &&
                             ar.x1 >= 0 && ar.y1 >= 0 && ar.x2 <= 799 && ar.y2 <= 479 &&
                             ar.x2 > ar.x1 && ar.y2 > ar.y1;
         if(!naTela) {
@@ -4917,13 +4929,15 @@ static void runSubstratosTests()
     sensorsInit();
     loadCalorimeterScreen();
 
-    /* RQ 0,80: (0,80 - 0,707) / 0,293 = 31,7 % de carboidrato. */
+    /* RQ 0,80: 33,4 % de carboidrato na ENERGIA (tabela de Lusk, decisao D-19 de
+     * 16/10/2026). Ate ali o arco era a fracao do O2, (0,80 - 0,707) / 0,293 =
+     * 31,7 %, e este caso dizia 32. */
     r5Entrega(250.0f, 200.0f);
     calorimeterTaskForTest();
     navCheck("P-12: com RQ medido, os arcos de substrato mostram a composicao",
-             subMostra("68%", "32%") &&
-             lv_arc_get_value(calorimeterSubstrateArc(0)) == 68 &&
-             lv_arc_get_value(calorimeterSubstrateArc(1)) == 32 &&
+             subMostra("67%", "33%") &&
+             lv_arc_get_value(calorimeterSubstrateArc(0)) == 67 &&
+             lv_arc_get_value(calorimeterSubstrateArc(1)) == 33 &&
              p23Cor(calorimeterSubstrateLabel(0), COL_TEXT));
 
     r5Entrega(0.0f, 200.0f);
@@ -4943,7 +4957,7 @@ static void runSubstratosTests()
     r5Entrega(250.0f, 200.0f);
     calorimeterTaskForTest();
     navCheck("P-12: com o consumo de volta, arcos e RQ voltam ao numero e a cor normal",
-             subMostra("68%", "32%") && p23Cor(calorimeterSubstrateLabel(1), COL_TEXT) &&
+             subMostra("67%", "33%") && p23Cor(calorimeterSubstrateLabel(1), COL_TEXT) &&
              lv_streq(lv_label_get_text(calorimeterRQValue()), "0,80") &&
              p23Cor(calorimeterRQValue(), COL_TEXT));
 
@@ -6581,6 +6595,337 @@ static void runRetomarEncerradoTests()
     if(id2) examStoreDelete(id2);
     alarmsInit();
     hmbl.settings = modeloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-19, R16-22, R16-26 E R16-27: AS DECISOES D-16 A D-19 (16/10/2026) ---
+ *
+ * Quatro baixos da revisao de 15-16/10 que pediam decisao do Thiago, tomadas na
+ * noite de 16/10: "+N" ao lado da mensagem do alarme mais grave (D-16); o botao
+ * de gravar ignora toques no primeiro segundo depois de mudar de funcao (D-17);
+ * predito so a partir de 18 anos, e percentual absurdo vira "--" (D-18); os
+ * arcos GORD/CARB na fracao da energia, pelos equivalentes da tabela de Lusk
+ * (D-19). Cada caso visto falhar com a regra desfeita
+ * (tools/controles/grupo3a.py).
+ * ------------------------------------------------------------------------ */
+static void acRedesenha(void)
+{
+    /* O temporizador da barra e de 100 ms: adianta o relogio do LVGL e roda. */
+    s_tickSalto += 150;
+    lv_timer_handler();
+    lv_obj_update_layout(lv_screen_active());
+}
+
+static QString acTexto(lv_obj_t * o)
+{
+    return QString::fromUtf8(lv_label_get_text(o));
+}
+
+static void runAlarmeContagemTests()
+{
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    loadCalHomeScreen();
+    lv_obj_t * faixa = appStatusAlarmLabel();
+    lv_obj_t * mais  = appStatusAlarmMoreLabel();
+    lv_obj_t * sino  = appStatusBellIcon();
+    lv_area_t af, am, as;
+
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+    acRedesenha();
+    navCheck("D-16: com um alarme so, a faixa mostra a mensagem e nenhum '+N' (o controle)",
+             alarmsActiveCount() == 1u &&
+             acTexto(faixa) == QString::fromUtf8(TXT(STR_AL_STORAGE_FAIL)) &&
+             lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN));
+
+    /* Sem "+N" a faixa e a de sempre: uma linha, na largura do texto inteiro. */
+    const lv_font_t * fonteFaixa = lv_obj_get_style_text_font(faixa, LV_PART_MAIN);
+    const int32_t     linhaFaixa = lv_font_get_line_height(fonteFaixa);
+    lv_point_t tamTexto;
+    lv_text_get_size(&tamTexto, TXT(STR_AL_STORAGE_FAIL), fonteFaixa, 0, 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_NONE);
+    lv_obj_get_coords(faixa, &af);
+    navLog << QString("      D-16: um alarme so: faixa %1-%2 x %3-%4, texto de %5 px, linha de %6 px")
+                  .arg(af.x1).arg(af.x2).arg(af.y1).arg(af.y2).arg(tamTexto.x).arg(linhaFaixa);
+    navCheck("D-16: sem outras, a faixa e a de sempre: uma linha, na largura do texto inteiro",
+             af.y1 >= 0 && (af.y2 - af.y1 + 1) <= linhaFaixa + 2 && (af.x2 - af.x1 + 1) == tamTexto.x);
+
+    /* tres ativos: armazenamento (media), limites perdidos e ajustes (baixas) */
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    alarmsReportConfigSave(ALARM_CFG_SETTINGS, true);
+    acRedesenha();
+    lv_obj_get_coords(faixa, &af);
+    lv_obj_get_coords(mais, &am);
+    lv_obj_get_coords(sino, &as);
+    navLog << QString("      D-16: faixa %1-%2, '+N' %3-%4, sino em %5")
+                  .arg(af.x1).arg(af.x2).arg(am.x1).arg(am.x2).arg(as.x1);
+    navCheck("R16-19: com tres ativos, a faixa mostra o mais grave e '+2' ao lado",
+             alarmsActiveCount() == 3u && faixaMostra(faixa, TXT(STR_AL_STORAGE_FAIL)) &&
+             !lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN) && acTexto(mais) == "+2");
+    navCheck("D-16: o '+2' vem logo depois da mensagem e antes do sino",
+             am.x1 > af.x2 && am.x1 - af.x2 <= 16 && am.x2 < as.x1);
+    /* Com a altura livre o LVGL 9 quebrava a faixa em duas linhas, por cima da
+     * borda da barra (16/10/2026): reticencias pedem a altura de uma linha. */
+    navCheck("D-16: com '+N' a faixa fica em uma linha, dentro da barra",
+             af.y1 >= 0 && (af.y2 - af.y1 + 1) <= linhaFaixa + 2);
+
+    /* No empate vence a primeira da tabela, como antes; o "+N" conta a outra. */
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    acRedesenha();
+    navCheck("D-16: no empate segue a primeira da tabela, e o '+1' conta a outra",
+             faixaMostra(faixa, TXT(STR_AL_LIMITS_LOST)) && acTexto(mais) == "+1");
+
+    /* A mensagem mais longa e a de limites perdidos. Nos tres idiomas o '+1'
+     * fica antes do sino: e a mensagem que perde letras, nunca a contagem. */
+    {
+        bool cabe = true;
+        int32_t folga = 9999;
+        const systemLang_t idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+        for(int k = 0; k < 3; k++) {
+            hmbl.settings.general.idiom = idiomas[k];
+            acRedesenha();
+            lv_obj_get_coords(faixa, &af);
+            lv_obj_get_coords(mais, &am);
+            lv_obj_get_coords(sino, &as);
+            navLog << QString("      D-16: idioma %1: faixa %2-%3, '+1' %4-%5, sino em %6")
+                          .arg(k).arg(af.x1).arg(af.x2).arg(am.x1).arg(am.x2).arg(as.x1);
+            const int32_t f = as.x1 - am.x2;
+            if(f < folga) folga = f;
+            if(f < 4 || lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN) || acTexto(mais) != "+1")
+                cabe = false;
+        }
+        hmbl.settings.general.idiom = PORTUGUESE;
+        navLog << QString("      D-16: folga do '+1' ate o sino, a menor dos tres idiomas: %1 px").arg(folga);
+        navCheck("D-16: com a mensagem mais longa, o '+1' fica antes do sino, nos tres idiomas", cabe);
+    }
+
+    /* Todos apagam e voltam os mesmos dois: o "+1" tem de voltar. O leiaute do
+     * "+N" so e refeito quando a mensagem ou a contagem mudam, e a faixa vazia
+     * tem de esquecer o que mostrava.
+     *
+     * O redesenho em portugues ANTES de apagar e o que faz o caso valer: o laco
+     * acima termina em espanhol, e sem ele a volta trocaria o ponteiro da
+     * mensagem, e o leiaute se refaria pela troca de idioma, esquecendo ou nao
+     * (o A4 do grupo3a.py passou verde assim, 17/10/2026). */
+    acRedesenha();
+    const bool comMais = !lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN) && acTexto(mais) == "+1";
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+    alarmsReportConfigSave(ALARM_CFG_SETTINGS, false);
+    acRedesenha();
+    const bool apagou = lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN) && lv_obj_has_flag(faixa, LV_OBJ_FLAG_HIDDEN);
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    alarmsReportConfigSave(ALARM_CFG_SETTINGS, true);
+    acRedesenha();
+    navCheck("D-16: depois de apagar tudo, os mesmos dois de volta mostram o '+1' de novo",
+             comMais && apagou && !lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN) && acTexto(mais) == "+1");
+
+    alarmsReportConfigSave(ALARM_CFG_SETTINGS, false);
+    acRedesenha();
+    navCheck("D-16: voltando a um alarme so, o '+N' some",
+             alarmsActiveCount() == 1u && lv_obj_has_flag(mais, LV_OBJ_FLAG_HIDDEN));
+
+    alarmsInit();
+    acRedesenha();
+    hmbl.settings.general.idiom = idiomaAntes;
+    loadCalHomeScreen();
+}
+
+static void runToqueDuploTests()
+{
+    const auto modeloAntes = hmbl.settings;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    d10Grava();                                   /* gravando, na monitoracao */
+    const uint32_t id0 = examFlowFinish();
+    loadCalorimeterScreen();                      /* o botao visto em "Novo exame" */
+    smPasso(1);
+
+    /* --- abrir a tela nao trava: o primeiro toque vale na hora --- */
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("D-17: abrir a tela nao trava o botao: o primeiro toque comeca a gravar",
+             examFlowState() == EXAM_RECORDING);
+
+    /* --- o segundo toque do duplo cai na funcao nova --- */
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("R16-22: o segundo toque de um duplo nao encerra o exame que acabou de comecar",
+             examFlowState() == EXAM_RECORDING && visiblePageIs("calorimetro"));
+    smPasso(40);                                  /* 20 s gravados */
+    s_tickSalto += 1100;
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    const uint32_t id1 = examFlowLastExamId();
+    navCheck("D-17: passado um segundo, o toque encerra e leva ao resultado",
+             examFlowState() == EXAM_FINISHED && visiblePageIs("resultado") && id1 != 0u);
+
+    /* --- vindo do encerrado: o duplo nao grava um exame vazio --- */
+    reRetoma();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    const uint32_t gravando = examStoreRecordingId();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("R16-22: vindo do encerrado, o duplo toque nao grava um exame vazio",
+             examFlowState() == EXAM_RECORDING && gravando != 0u &&
+             examStoreRecordingId() == gravando && examFlowLastExamId() == id1);
+
+    examFlowAbort();
+    if(id0) examStoreDelete(id0);
+    if(id1) examStoreDelete(id1);
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+static void runPreditoAdultoTests()
+{
+    const predictedEq_t equacaoAntes  = predictedSelected();
+    const auto          pacienteAntes = hmbl.patient;
+    const auto          modeloAntes   = hmbl.settings;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+
+    /* --- as seis equacoes, pela idade --- */
+    predictedSubject_t s;
+    s.weightKg = 30;
+    s.heightCm = 140;
+    s.gender   = (uint8_t)MALE;
+    const predictedEq_t eqs[6] = { PRED_HARRIS_BENEDICT, PRED_ESPEN, PRED_MIFFLIN,
+                                   PRED_OWEN, PRED_SCHOFIELD, PRED_WHO };
+    bool onze = true, dezessete = true, dezoito = true;
+    for(int k = 0; k < 6; k++) {
+        predictedSelect(eqs[k]);
+        s.ageYears = 11; if(predictedREEFor(&s) != 0.0f)     onze      = false;
+        s.ageYears = 17; if(predictedREEFor(&s) != 0.0f)     dezessete = false;
+        s.ageYears = 18; if(!(predictedREEFor(&s) > 0.0f))   dezoito   = false;
+    }
+    navCheck("R16-26: crianca de 11 anos nao tem predito, em nenhuma das seis equacoes", onze);
+    navCheck("D-18: 17 anos tambem nao; 18 anos tem, nas seis", dezessete && dezoito);
+
+    s.ageYears = 0;                               /* idade desconhecida */
+    predictedSelect(PRED_ESPEN);
+    const bool espen = predictedREEFor(&s) > 0.0f;
+    predictedSelect(PRED_OWEN);
+    const bool owen = predictedREEFor(&s) > 0.0f;
+    predictedSelect(PRED_HARRIS_BENEDICT);
+    const bool hb = predictedREEFor(&s) == 0.0f;
+    navCheck("D-18: com a idade desconhecida, ESPEN e Owen seguem calculando, e Harris-Benedict pede a idade",
+             espen && owen && hb);
+
+    navCheck("D-18: o percentual so sai entre 0 e 999 %",
+             predictedPercent(1500.0f, 1500.0f) == 100 && predictedPercent(9990.0f, 1000.0f) == 999 &&
+             predictedPercent(9996.0f, 1000.0f) == -1 && predictedPercent(1500.0f, 0.25f) == -1 &&
+             predictedPercent(1500.0f, 0.0f) == -1 && predictedPercent(NAN, 1500.0f) == -1);
+
+    /* --- na tela: o adulto de cadastro absurdo --- */
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    /* 30 anos hoje, para nao depender do calendario: com 1 kg e 33 cm o Mifflin
+     * da 71 kcal/d, positivo e absurdo. Com mais de 44 anos ele ficaria
+     * negativo, e a tela diria "predito indisponivel" por outro motivo. */
+    struct tm hoje = {};
+    appGetDateTime(&hoje);
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Predito");
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "%02d/%02d/%04d",
+                hoje.tm_mday, hoje.tm_mon + 1, hoje.tm_year + 1900 - 30);
+    hmbl.patient.gender   = MALE;
+    hmbl.patient.weightKg = 1;
+    hmbl.patient.heightCm = 33;
+    predictedSelect(PRED_MIFFLIN);
+    examFlowEnterMonitoring();
+    smPasso(4);
+    const QString absurdo = acTexto(calorimeterREEPredLabel());
+    navLog << QString("      D-18: 1 kg e 33 cm, Mifflin %1 kcal/d: '%2'")
+                  .arg(predictedREE(), 0, 'f', 1).arg(absurdo);
+    navCheck("R16-26: adulto com cadastro absurdo nao mostra '800000 %' na monitoracao, e sim '--'",
+             predictedREE() > 0.0f && absurdo.startsWith("--%") && !absurdo.contains("000"));
+
+    /* e no resultado de um exame com esse cadastro */
+    examFlowStartRecording();
+    smPasso(80);
+    const uint32_t id = examFlowFinish();
+    loadCalResultsScreenFor(id);
+    navCheck("D-18: e o resultado do exame tambem diz '--'",
+             id != 0u && acTexto(calResultsPredLabel()).startsWith("--%"));
+
+    /* --- a crianca: faz 11 anos hoje, para nao depender do calendario --- */
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "%02d/%02d/%04d",
+                hoje.tm_mday, hoje.tm_mon + 1, hoje.tm_year + 1900 - 11);
+    hmbl.patient.weightKg = 35;
+    hmbl.patient.heightCm = 140;
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    smPasso(4);
+    navCheck("D-18: na monitoracao, a crianca de 11 anos tem 'predito indisponivel'",
+             patientAgeYears() == 11u &&
+             acTexto(calorimeterREEPredLabel()) == QString::fromUtf8(TXT(STR_PRED_NA)));
+
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    predictedSelect(equacaoAntes);
+    hmbl.patient  = pacienteAntes;
+    hmbl.settings = modeloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* O texto do arco de carboidrato com o RQ pedido (VO2 250). */
+static QString d19Carb(float rq)
+{
+    smPaciente(250.0f);
+    smLeitura.VCO2 = 250.0f * rq;
+    smPasso(2);
+    return acTexto(calorimeterSubstrateLabel(1));
+}
+
+static void runSubstratosEnergiaTests()
+{
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    smPasso(2);
+
+    const QString c85 = d19Carb(0.85f);
+    const QString g85 = acTexto(calorimeterSubstrateLabel(0));
+    const QString c80 = d19Carb(0.80f);
+    const QString c90 = d19Carb(0.90f);
+    const QString c95 = d19Carb(0.95f);
+    navLog << QString("      D-19: CARB com RQ 0,80 / 0,85 / 0,90 / 0,95: %1 / %2 / %3 / %4 (GORD %5 em 0,85)")
+                  .arg(c80, c85, c90, c95, g85);
+    navCheck("R16-27: RQ 0,85 da 51 % de carboidrato na energia (Lusk: 50,7), e nao os 49 % da reta",
+             c85 == "51%" && g85 == "49%");
+    navCheck("D-19: RQ 0,80, 0,90 e 0,95 batem com a tabela de Lusk (33,4, 67,5 e 84,0 %)",
+             c80 == "33%" && c90 == "68%" && c95 == "84%");
+    navCheck("D-19: nos extremos, gordura pura e carboidrato puro",
+             d19Carb(0.707f) == "0%" && d19Carb(1.0f) == "100%");
+
+    examFlowAbort();
+    alarmsInit();
     simSensorsSetMute(false);
     simSensorsUseLoop();
     loadCalHomeScreen();
@@ -9116,7 +9461,11 @@ static void runNavTest()
     navCheck("amostra perdida levanta alarme tecnico",
              alarmsHighest() != ALARM_PRIO_NONE);
 
-    /* 3. salvar que falha nao pode navegar como se tivesse salvo */
+    /* 3. salvar que falha nao pode navegar como se tivesse salvo
+     *
+     * Um segundo depois de comecar: o botao ignora o toque no primeiro segundo
+     * depois de trocar de funcao (decisao D-17 de 16/10/2026). */
+    s_tickSalto += 1100;
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
     navCheck("salvar que falha nao sai da monitoracao", visiblePageIs("calorimetro"));
     navCheck("salvar que falha avisa na tela",
@@ -10909,6 +11258,14 @@ static void runNavTest()
     runEstavelResultadoTests();
 
     runRetomarEncerradoTests();
+
+    runAlarmeContagemTests();
+
+    runToqueDuploTests();
+
+    runPreditoAdultoTests();
+
+    runSubstratosEnergiaTests();
 
     runRoteiroTests();
 

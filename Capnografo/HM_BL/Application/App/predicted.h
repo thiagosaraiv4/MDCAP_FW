@@ -106,6 +106,25 @@ uint16_t predictedAgeAt(const char * dob, const struct tm * ref);
 float   predictedREEFor(const predictedSubject_t * s);
 uint8_t predictedMissingFor(const predictedSubject_t * s);
 
+/**
+ * Predito so para adultos (R16-26, decisao D-18 do Thiago, 16/10/2026).
+ *
+ * As seis equacoes sao de adulto, e em crianca davam numero sem sentido. Com a
+ * idade conhecida e abaixo desta, nao ha predito, em qualquer equacao. Idade
+ * desconhecida segue a regra de cada uma: ESPEN e Owen nao pedem idade e
+ * continuam calculando; as outras pedem e ficam sem predito.
+ */
+#define PRED_AGE_MIN 18u
+
+/** Maior "% do predito" que a tela escreve (D-18). Com cadastro absurdo dentro
+ *  das faixas aceitas (1 kg, 33 cm), o predito sai de poucas kcal/dia e o
+ *  percentual passava de 800000 %. */
+#define PRED_PCT_MAX 999
+
+/** O "% do predito" para a tela, ou -1 quando nao ha o que escrever: sem
+ *  predito, sem medida, ou acima de PRED_PCT_MAX. */
+int predictedPercent(float ree, float pred);
+
 #ifdef __cplusplus
 }
 #endif

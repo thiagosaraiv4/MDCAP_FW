@@ -91,7 +91,7 @@ acrescentadas além do contratado.
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia **da gravação em curso** e CV de VO2 **e** de VCO2 ≤ 10 %; a flag vai em cada amostra. O tempo em "Pronto" não conta (D-3). Janela sem dado (vazia, ou com média abaixo de 1 mL/min) não é estado estacionário (R-5) | SW04; número provisório | `gui/calorimeter.c` | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60 %, calibração vencida, sem ventilação) é gravada com o motivo e fica fora das médias | RT | `examFlow.c` | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | SW04 | `gui/calorimeter.c` | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
-| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No resultado de um exame, o predito é o do paciente do exame, com a idade na data do exame (R16-06) | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c`, `gui/calResults.c` | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No resultado de um exame, o predito é o do paciente do exame, com a idade na data do exame (R16-06). Só de adulto: com a idade conhecida e abaixo de 18 anos, nenhuma das seis dá predito; percentual acima de 999 % sai "--" (D-18, R16-26) | SW05; a escolha da equação é **além do escopo** da proposta (RELATORIO §10) | `predicted.c`, `gui/calResults.c` | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo); runPreditoAdultoTests ("R16-26: …", "D-18: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
 | RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min; exame mais curto que a janela é dito curto, e o sem trecho válido, sem trecho válido (R16-12). O contínuo abre e sai no CSV com o exame inteiro, por uma regra só (R16-04); sem amostra válida na média, `--`; a tela diz de quem é o exame e quando começou (R16-06); "estável" só com pelo menos 5 min de amostras válidas e CV ≤ 10 %, a regra do RS-MED-04, e o trecho mais curto sai "trecho curto" (D-11, R16-09) | SW04; a escolha do intervalo com busca automática é **além do escopo** da proposta (RELATORIO §10) | `examResults.c` | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo); runEstavelResultadoTests ("D-11: …", "R16-09: …", com controle negativo) | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas, marcadores, fração estável | SW04 | `examDaily.c` | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | RT, revisão de 23/09 | — | — | ⛔ R-6, Fase 3 |
@@ -116,10 +116,12 @@ acrescentadas além do contratado.
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede FR, não (D-2) | FW03; decisão D-2 do RT (25/09) | `alarms.c` | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade baixa ("Ajustes não gravados - valem até desligar"), até aquele bloco gravar; o aviso de limites perdidos só se apaga com os limites gravados (D-13) | revisão de 16/10 (R16-13); decisão D-13 do RT | `alarms.c`, `alarmStore.c`, `settingsStore.c`, `calStore.c`, `gui/calAlarms.c` | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-ALM-15 | Relógio sem hora válida (domínio de backup perdido, ou ano antes de 2026) é alarme técnico de prioridade baixa, "Relógio sem hora - acerte data e hora", até acertar; o exame começado sem hora fica sem data na lista, na confirmação de apagar, no resultado e no CSV; a idade do paciente fica indisponível, e a da calibração não é julgada (D-15) | revisão de 16/10 (R16-11); decisão D-15 do RT | `app.cpp`, `alarms.c`, `predicted.c`, `gui/examList.c`, `gui/calResults.c`, `gui/general.c` | runRelogioSemHoraTests ("R16-11: …", "D-15: …", com controle negativo) | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
+| RS-ALM-16 | Com mais de uma condição de alarme ativa, a faixa mostra a mais grave seguida de "+N" (as outras ativas); com "+N", a mensagem perde letras antes da contagem, que fica antes do sino (D-16) | revisão de 16/10 (R16-19); decisão D-16 do RT | `app.cpp`, `alarms.c` | runAlarmeContagemTests ("R16-19: …", "D-16: …", com controle negativo) | ✅ no simulador, 17/10 |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo, encerrado) decide o que depende de "exame ativo": alarmes, plausibilidade, histórico, tela inicial e o paciente do simulador | FW07; derivado (R-2) | `examFlow.c/.h` | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo sozinho (D-4); a tela diz que foi o limite que encerrou, em texto e cor de aviso | FW07; decisão D-4 do RT (25/09) | `examFlow.c`, `gui/calorimeter.c`, `gui/calHome.c` | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados: `examFlowEnterSetup` e `examFlowEnterCalibration` não trocam o estado | FW07; derivado (capturas de 06/10, P-24) | `examFlow.c` | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a "Pronto", não religa alarmes fisiológicos nem plausibilidade e não apaga o aviso do teto; o exame novo começa pelo botão "Novo exame" (D-12) | revisão de 16/10 (R16-18); decisão D-12 do RT | `examFlow.c`, `gui/calHome.c` | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
+| RS-FLX-17 | O botão de gravar ignora toques no primeiro segundo depois de trocar de função (iniciar, finalizar, novo exame); abrir a tela não conta como troca (D-17) | revisão de 16/10 (R16-22); decisão D-17 do RT | `gui/calorimeter.c` | runToqueDuploTests ("R16-22: …", "D-17: …", com controle negativo) | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
 
 ## 4. Armazenamento e exportação
 
@@ -142,7 +144,7 @@ acrescentadas além do contratado.
 |---|---|---|---|---|---|
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria ausente é apontada com o que se perde, sem bloquear | ERU-R03, SW02 | `gui/testFlow.c` | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | ERU-K01, K02 | `gui/testFlow.c` | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
-| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de substratos | ERU-P01, SW04 | `gui/calorimeter.c` | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
+| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de substratos. A composição de substratos é a fração da energia, pelos equivalentes da tabela de Lusk (D-19, R16-27) | ERU-P01, SW04 | `gui/calorimeter.c` | "painel de informacoes", "a vista larga (desenho 01)"; runSubstratosEnergiaTests ("R16-27: …", "D-19: …", com controle negativo) | ✅ |
 | RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo, lendo o arquivo | SW04 | `gui/calorimeter.c`, `gui/calCharts.c` | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | FW01 | `gui/guiNav.c` | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | RT | todas as telas | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
@@ -198,6 +200,10 @@ acrescentadas além do contratado.
 | D-13 | Falha ao gravar limites, ajustes ou calibração: como avisar? (R16-13) **Decidido em 16/10: alarme técnico de prioridade baixa, até o bloco gravar. Implementado em 16/10.** | RS-ALM-14 | RT |
 | D-14 | Reinício no meio da gravação: o que fazer no arranque? (R16-07) **Decidido em 16/10: marcar o exame "interrompido" e avisar na tela inicial, sem som e sem recomeçar a gravação. Implementado em 16/10.** | RS-ARM-10 | RT |
 | D-15 | Relógio que perdeu a hora (lê 01/01/2000)? (R16-11) **Decidido em 16/10: antes de 2026 conta como sem hora válida, e um alarme técnico baixo pede para acertar. Implementado em 16/10 no simulador; o fio do VBAT, na bancada.** | RS-ALM-15, RS-IHM-09 | RT |
+| D-16 | Mais de um alarme ativo: a faixa diz que há outros? (R16-19) **Decidido em 16/10: "+N" ao lado da mensagem do mais grave. Implementado em 17/10.** | RS-ALM-16 | RT |
+| D-17 | Toque duplo no botão Iniciar/Finalizar? (R16-22) **Decidido em 16/10: toques no primeiro segundo depois de o botão trocar de função são ignorados. Implementado em 17/10.** | RS-FLX-17 | RT |
+| D-18 | Predito em criança e com cadastro absurdo? (R16-26) **Decidido em 16/10: só de adulto, 18 anos ou mais; percentual absurdo vira "--". Implementado em 17/10, nas seis equações.** | RS-MED-07 | RT |
+| D-19 | Os arcos GORD/CARB mostram a fração do O2 ou da energia? (R16-27) **Decidido em 16/10: da energia, pela tabela de Lusk do RQ não proteico. Implementado em 17/10.** | RS-IHM-03 | RT |
 
 ---
 
@@ -216,6 +222,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-ALM-13 | P-17 | ✅ |
 | RS-ALM-14 | P-29 | ✅ no simulador, 16/10 |
 | RS-ALM-15 | P-19 | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
+| RS-ALM-16 | P-33 | ✅ no simulador, 17/10 |
 | RS-ARM-03 | P-27 | ✅ |
 | RS-ARM-05 | P-18 | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-07 | P-18 | ⛔ não há backend no firmware com `DEMO=0` |
@@ -229,6 +236,8 @@ verificação, está no DOC-SW-08 §7.
 | RS-FLX-14 | P-23 | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | P-24 | ✅ desde 07/10 |
 | RS-FLX-16 | P-32 | ✅ no simulador, 16/10 |
+| RS-FLX-17 | P-34 | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
+| RS-IHM-03 | P-36 | ✅ |
 | RS-IHM-09 | P-19 | ✅ |
 | RS-MAG-05 | P-14 | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | P-14 | ⛔ as recusas são descartadas hoje |
@@ -236,7 +245,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-MED-04 | P-06 | ✅ número provisório |
 | RS-MED-05 | P-26 | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | P-10 | ✅ |
-| RS-MED-07 | P-27 | ✅ coeficientes não conferidos por profissional |
+| RS-MED-07 | P-27, P-35 | ✅ coeficientes não conferidos por profissional |
 | RS-MED-08 | P-27, P-31 | ✅ |
 | RS-MED-10 | P-15 | ⛔ R-6, Fase 3 |
 | RS-MED-11 | P-26 | ✅ no simulador, 16/10 |

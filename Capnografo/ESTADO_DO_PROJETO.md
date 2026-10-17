@@ -9,7 +9,7 @@
 >   - **D-13 (R16-13):** falha ao gravar limites, ajustes ou calibração vira alarme técnico de prioridade baixa ("Ajustes não gravados - valem até desligar"), até o bloco gravar; o aviso de limites perdidos só se apaga com os limites gravados.
 >   - **D-14 (R16-07):** exame interrompido por reinício: marcado "interrompido" no arquivo, na lista e no CSV; aviso na tela inicial como o do teto ("Exame interrompido por reinício", com a hora da última amostra), em cor de aviso e sem som; a gravação não recomeça sozinha.
 >   - **D-15 (R16-11):** relógio antes de 2026 conta como sem hora válida: exame sem data ("sem data" na lista e no CSV), predito que pede idade indisponível, idade da calibração não julgada; alarme técnico baixo "Relógio sem hora - acerte data e hora" até acertar.
-> - **Decisões do Thiago em 16/10, à noite, para o grupo 3 (a registrar):**
+> - **Decisões do Thiago em 16/10, à noite, para o grupo 3 (registradas no DOC-SW-03 §8):**
 >   - **D-16 (R16-19):** com mais de um alarme ativo, a barra mostra "+N" ao lado da mensagem do mais grave.
 >   - **D-17 (R16-22):** o botão Iniciar/Finalizar ignora toques no primeiro segundo depois de mudar de função.
 >   - **D-18 (R16-26):** predito (Harris-Benedict, Mifflin e ESPEN) só a partir de 18 anos; abaixo, "predito indisponível". E percentual absurdo vira "--".
@@ -17,12 +17,15 @@
 > - **Ordem:** (1) R16-13, R16-15 e R16-07; (2) a regra do R16-11, R16-09 (D-11) e R16-18 (D-12); (3) os baixos que dão para fazer no simulador: R16-19, 20, o resto do 21, 22 a 30 e 36. Ficam para a bancada: R16-05, R16-14, R16-16 (parte do R-1, vetado sem a placa), R16-17, o fio do VBAT do R16-11, R16-31 a R16-34; o R16-35 é no `mag_uart.c`, protegido.
 > - **Grupo 1 feito e commitado (`ea41621`):** R16-13 (D-13), R16-15 e R16-07 (D-14). Bateria 1189/0 duas vezes na plataforma normal; 22 sabotagens pegas; firmware 508.396 B. No mesmo commit, o texto velho que a pergunta sobre as normas achou (anomalias de SOUP; contagens do índice).
 > - **Grupo 2 feito e commitado:** R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12). Bateria 1219/0 duas vezes na plataforma normal; 20 sabotagens pegas (`relogio.py`, `estavel.py`, `retomar.py` e o `p25.py`, cujo S3 passou verde com a D-12 até entrar um caso novo); só a captura 08 mudou (o seletor de ano); firmware 508.756 B. O `controle-negativo.py` passou a gravar com novas tentativas (OSError 22). Junto, o texto velho do DOC-04 e do DOC-05 (D-10, D-13 e D-14).
-> - **Agora, grupo 3a:** as decisões D-16 a D-19 (R16-19, R16-22, R16-26 e R16-27). Depois, o 3b: os baixos técnicos R16-20, o resto do R16-21, R16-23, R16-24, R16-25, R16-28, R16-29, R16-30 e R16-36.
+> - **Grupo 3a feito e commitado (17/10, madrugada):** R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19). Bateria 1242/0 duas vezes na plataforma normal; 17 sabotagens pegas (`grupo3a.py`, com o A4 passando verde até o caso da D-16 ser corrigido, e o `substratos.py`); 12 capturas mudaram, olhadas (arcos e a data); firmware 509.460 B. Achado no caminho: com largura fixa e altura livre o LVGL 9 quebra a faixa de alarme em duas linhas.
+> - **Agora, grupo 3b:** os baixos técnicos R16-20 (teto com o armazenamento falhando: tentar de novo com intervalo), o resto do R16-21 (cor do RQ pelo valor arredondado; tempos pelo `t_s`), R16-23 (segunda nota pendente: juntar à primeira), R16-24 (intervalo do exame nos gráficos), R16-25 (CSV: aspas e prefixo de fórmula), R16-28 (cabeçalho e amostras relidos), R16-29 (arquivo criado e não usado), R16-30 (teto de 255 no rasterizador) e R16-36 (31/02 e a exportação que descarrega o exame da tela).
 >
 > Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §2, §3 e §6; o que já foi feito, §7.
 <!-- /R16-EM-ANDAMENTO -->
 
-> Última atualização: **16/10/2026, noite** — **R16-11, R16-09 E R16-18 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-15, D-11 E D-12.** O relógio antes de 2026 é relógio sem hora: o exame fica sem data, a idade do paciente indisponível, e um alarme técnico baixo pede para acertar; o seletor de ano começa em 2026. "Estável" na tela de resultado só com 5 min de amostras válidas e CV ≤ 10 %, a regra da monitoração; trecho mais curto sai "trecho curto". "Retomar" não tira mais o exame do encerrado. Bateria **1219 ok / 0 falhas** na plataforma normal, duas vezes; 20 sabotagens, todas pegas; firmware 508.756 B de código, `.bss` 2.474.672 B, sem aviso novo.
+> Última atualização: **17/10/2026, madrugada** — **R16-19, R16-22, R16-26 E R16-27 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-16 A D-19.** Com mais de um alarme ativo a faixa mostra "+N"; o botão de gravar ignora o primeiro segundo depois de trocar de função; o predito é só de adulto, e percentual absurdo sai "--"; os arcos GORD/CARB passam à fração da energia, pela tabela de Lusk. Bateria **1242 ok / 0 falhas** na plataforma normal, duas vezes; 17 sabotagens, todas pegas; firmware 509.460 B de código, `.bss` 2.474.688 B, sem aviso novo.
+>
+> Antes, em **16/10/2026, noite** — **R16-11, R16-09 E R16-18 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-15, D-11 E D-12.** O relógio antes de 2026 é relógio sem hora: o exame fica sem data, a idade do paciente indisponível, e um alarme técnico baixo pede para acertar; o seletor de ano começa em 2026. "Estável" na tela de resultado só com 5 min de amostras válidas e CV ≤ 10 %, a regra da monitoração; trecho mais curto sai "trecho curto". "Retomar" não tira mais o exame do encerrado. Bateria **1219 ok / 0 falhas** na plataforma normal, duas vezes; 20 sabotagens, todas pegas; firmware 508.756 B de código, `.bss` 2.474.672 B, sem aviso novo.
 >
 > Antes, em **16/10/2026, tarde** — **R16-13, R16-15 E R16-07 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-13 E D-14.** A gravação de limites, ajustes ou calibração que falha vira alarme técnico baixo ("Ajustes não gravados - valem até desligar"), e a tela de limites não apaga mais o aviso de limites perdidos sem ter gravado (D-13). O espelho dos gráficos ampliados para ao sair da tela. O exame que um reinício interrompeu fica marcado, a tela inicial avisa, a lista e o CSV dizem "interrompido", e a gravação não recomeça sozinha (D-14). Decididas e a implementar: D-11 ("estável" no resultado), D-12 ("Retomar") e D-15 (relógio sem hora). Bateria **1189 ok / 0 falhas** na plataforma normal, duas vezes; 22 sabotagens, todas pegas; firmware 508.396 B de código, `.bss` 2.474.664 B, sem aviso novo.
 >
@@ -166,8 +169,9 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
 - 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 a R16-04,
-  R16-06 a R16-13 (o R16-11, a regra), R16-15 e R16-18 (16/10; com as decisões
-  D-10 a D-15); a fazer os baixos em lote.
+  R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18, R16-19, R16-22, R16-26 e
+  R16-27 (16 e 17/10; com as decisões D-10 a D-19); a fazer os baixos técnicos
+  (R16-20, o resto do R16-21, R16-23 a R16-25, R16-28 a R16-30, R16-36).
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -666,6 +670,31 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**17/10, madrugada: R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19).** O
+Thiago decidiu os quatro na noite de 16/10, pelas perguntas.
+- **R16-19 (D-16):** rótulo próprio para o "+N" na barra (`lb_alarmMore`).
+  Com "+N", a faixa tem a altura de uma linha e a largura que deixa a contagem
+  antes do sino; sem "+N", é a de sempre. Com largura fixa e altura livre, o
+  LVGL 9 quebrava a faixa em duas linhas: o RS-ALM-07 acusou nas 41 telas.
+- **R16-22 (D-17):** `RECORD_LOCK_MS` (1 s) no `calorimeter.c`; a troca de
+  função é vista no redesenho do botão (o teto também a troca), e abrir a tela
+  zera a trava.
+- **R16-26 (D-18):** `PRED_AGE_MIN` (18) nas seis equações, Owen incluída: a
+  pergunta citou três, e a regra escolhida foi "só adultos";
+  `predictedPercent()` com teto de 999 %.
+- **R16-27 (D-19):** os equivalentes de Lusk (5,047 e 4,686 kcal por litro de
+  O2), que reproduzem a tabela: a bateria confere RQ 0,80, 0,85, 0,90 e 0,95.
+- **Texto velho:** o §4 do DOC-05 dava a plausibilidade só com exame ao vivo
+  (D-10) e a janela que não zera e o CV de 0 % (D-3, D-9, R-5) por abertos.
+- **Casos:** `runAlarmeContagemTests()`, `runToqueDuploTests()`,
+  `runPreditoAdultoTests()` e `runSubstratosEnergiaTests()`.
+- **Controles:** `tools/controles/grupo3a.py`, com o A4 passando verde até o
+  caso da D-16 redesenhar em português antes de apagar; o `substratos.py`
+  repetido.
+- **Números:** bateria **1242 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1242-lote3a.log`; as 41 capturas comparadas com as da noite de 16/10 (`tiros-20261016-lote2b`): mudaram doze, todas olhadas. Seis pelos arcos de substrato (02, 03, 14, 27, 34 e 40: em RQ 0,78, GORD 74 % e CARB 26 % passaram a 73 % e 27 %, o que a tabela de Lusk dá), e sete só pela data, que passou da meia-noite e a máscara não cobre (06, 08, 14, 17, 22, 23 e 38). Nenhuma faixa de alarme do roteiro tem "+N": lá há um alarme por vez. Referência nova em `D:/arquivo-capnografo/referencias/tiros-20261017-lote3a`;
+  firmware 509.460 B, `.bss` 2.474.688 B.
 
 **16/10, noite: R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12).** O segundo grupo
 do pedido "vamos seguir oq ainda falta da r16?".

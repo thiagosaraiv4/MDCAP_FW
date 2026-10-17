@@ -62,6 +62,33 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**17/10, madrugada: R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19).**
+Bateria **1242 ok / 0 falhas** na plataforma normal, duas vezes: os 1219 de
+antes conferidos pelo nome, e os novos ("R16-19: …", "D-16: …", "R16-22: …",
+"D-17: …", "R16-26: …", "D-18: …", "R16-27: …", "D-19: …"). Firmware pelo
+Makefile: 509.460 B de código, `.bss` 2.474.688 B, nenhum warning novo.
+
+- *Controle negativo:* 17 sabotagens, todas pegas, sem janela: as 11 de
+  `tools/controles/grupo3a.py` e, de novo, as do `substratos.py`, porque o
+  P-12 passou a esperar 33 % de carboidrato em RQ 0,80 (a reta dava 32).
+  **O A4 passou verde na primeira rodada.** Ele faz a faixa vazia não esquecer
+  o leiaute do "+N", e o caso apagava tudo logo depois do laço dos três
+  idiomas: a volta ao português trocava o ponteiro da mensagem e refazia o
+  leiaute de qualquer jeito. Com um redesenho em português antes de apagar, o
+  A4, repetido sozinho, foi pego (as outras dez são de casos que vêm antes).
+- *O que a bateria mudou de caso antigo:* o RS-ALM-07 compara a faixa com a
+  mensagem aceitando o começo dela com reticências, que o LVGL escreve no
+  próprio texto do rótulo; a sequência de persistência que salva logo depois
+  de começar espera o segundo da trava; o P-12, a fração da energia.
+- *Achado no caminho:* com largura fixa e altura livre, o LVGL 9 quebra a
+  faixa em duas linhas, por cima da borda da barra. O RS-ALM-07 acusou nas 41
+  telas, e um registro provisório mostrou a faixa de y = -5 a 44. Com "+N" a
+  faixa tem a altura de uma linha.
+- *Capturas:* as 41 capturas comparadas com as da noite de 16/10 (`tiros-20261016-lote2b`): mudaram doze, todas olhadas. Seis pelos arcos de substrato (02, 03, 14, 27, 34 e 40: em RQ 0,78, GORD 74 % e CARB 26 % passaram a 73 % e 27 %, o que a tabela de Lusk dá), e sete só pela data, que passou da meia-noite e a máscara não cobre (06, 08, 14, 17, 22, 23 e 38). Nenhuma faixa de alarme do roteiro tem "+N": lá há um alarme por vez. Referência nova em `D:/arquivo-capnografo/referencias/tiros-20261017-lote3a`.
+- *O que não cobre:* o toque real no painel (a trava foi vista pelo evento do
+  botão, com o relógio do LVGL adiantado); e os coeficientes das equações de
+  predito, que seguem sem conferência por profissional da área.
+
 **16/10, noite: R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12).** Bateria
 **1219 ok / 0 falhas** na plataforma normal, duas vezes: os 1189 de antes
 conferidos pelo nome, menos dois do RS-FLX-01 que a D-12 renomeou ("retomar
@@ -553,7 +580,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60… | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
-| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo); runPreditoAdultoTests ("R16-26: …", "D-18: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
 | RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo); runEstavelResultadoTests ("D-11: …", "R16-09: …", com controle negativo) | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas… | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
@@ -573,10 +600,12 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade… | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-ALM-15 | Relógio sem hora válida (domínio de backup perdido, ou ano antes de 2026) é alarme… | runRelogioSemHoraTests ("R16-11: …", "D-15: …", com controle negativo) | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
+| RS-ALM-16 | Com mais de uma condição de alarme ativa, a faixa mostra a mais grave seguida de "+N"… | runAlarmeContagemTests ("R16-19: …", "D-16: …", com controle negativo) | ✅ no simulador, 17/10 |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a… | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
+| RS-FLX-17 | O botão de gravar ignora toques no primeiro segundo depois de trocar de função… | runToqueDuploTests ("R16-22: …", "D-17: …", com controle negativo) | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …") | ✅ |
@@ -589,7 +618,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na… | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo" | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
-| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)" | ✅ |
+| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)"; runSubstratosEnergiaTests ("R16-27: …", "D-19: …", com controle negativo) | ✅ |
 | RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
@@ -616,7 +645,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 78 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 80 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -672,3 +701,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-30 | Reinício no meio da gravação (energia, travamento, um watchdog no… | RS-ARM-10 | RS-ARM-10: ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) | 🟢 simulador, 16/10 |
 | P-31 | A tela de resultado dizia "estável" de qualquer trecho com CV… | RS-MED-08 | RS-MED-08: ✅ | 🟢 simulador, 16/10 |
 | P-32 | "Retomar" um exame encerrado o levava a "Pronto": apagava o aviso… | RS-FLX-16 | RS-FLX-16: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
+| P-33 | Com mais de uma condição de alarme ativa, a faixa mostrava só a… | RS-ALM-16 | RS-ALM-16: ✅ no simulador, 17/10 | 🟢 simulador, 17/10 |
+| P-34 | "Iniciar gravação" e "Finalizar" são o mesmo botão, sem trava: um… | RS-FLX-17 | RS-FLX-17: ✅ no simulador, 17/10. O toque real no painel não foi refeito | 🟢 simulador, 17/10 |
+| P-35 | As equações de predito eram aplicadas a criança, e cadastro… | RS-MED-07 | RS-MED-07: ✅ coeficientes não conferidos por profissional | 🟢 simulador, 17/10 |
+| P-36 | Os arcos GORD/CARB eram a fração do O2, lida como fração da… | RS-IHM-03 | RS-IHM-03: ✅ | 🟢 simulador, 17/10 |

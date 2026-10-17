@@ -48,7 +48,7 @@ anomalias residuais avaliadas):
 4. armazenamento só em RAM;
 5. classe de segurança não atribuída e análise de risco sem severidades;
 6. decisões D-6 a D-8 pendentes (limiares clínicos de alarme; condição do gás e
-   formato dos quadros do MAG4; validade da calibração). D-1 a D-5 e D-9 a D-15 estão
+   formato dos quadros do MAG4; validade da calibração). D-1 a D-5 e D-9 a D-19 estão
    decididas e implementadas no simulador;
 7. não existe a configuração de produção (`DEMO=0`) no build oficial, e com
    `DEMO=0` o firmware não tem sensor nem armazenamento;

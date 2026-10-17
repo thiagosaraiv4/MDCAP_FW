@@ -46,10 +46,17 @@ static void appTask(lv_timer_t * timer);
 #define ALARM_TICK_MS 100
 
 static lv_obj_t * lb_alarm;
+static lv_obj_t * lb_alarmMore;   /* "+N" das outras condicoes ativas (D-16) */
+/* O que a faixa mostrava no ultimo leiaute do "+N" (D-16): refaz so quando
+ * muda a mensagem ou a contagem. */
+static const char * alarmUltimaMsg;
+static uint32_t     alarmUltimasOutras = UINT32_MAX;
 static lv_obj_t * lb_battPct;
 
 lv_obj_t * appStatusPatientLabel(void) { return lb_patient_data; }
 lv_obj_t * appStatusAlarmLabel(void)   { return lb_alarm; }
+lv_obj_t * appStatusAlarmMoreLabel(void) { return lb_alarmMore; }
+lv_obj_t * appStatusBellIcon(void)     { return ic_silent; }
 
 static void silenceEvent(lv_event_t * e)
 {
@@ -70,6 +77,9 @@ static void alarmTask(lv_timer_t * timer)
 
     if(p == ALARM_PRIO_NONE) {
         lv_obj_add_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(lb_alarmMore, LV_OBJ_FLAG_HIDDEN);
+        alarmUltimaMsg     = NULL;            /* o proximo alarme refaz o leiaute */
+        alarmUltimasOutras = UINT32_MAX;
         lv_obj_remove_flag(ic_dateTime, LV_OBJ_FLAG_HIDDEN);
         lv_label_set_text(ic_silent, ICON_BELL);
         lv_obj_set_style_text_color(ic_silent, COL_TEXT_SEC, 0);
@@ -86,6 +96,48 @@ static void alarmTask(lv_timer_t * timer)
     const char * am = alarmsTopMessage();
     lv_label_set_text(lb_alarm, am ? am : "");
 
+    /* "+N" ao lado da mensagem do mais grave (R16-19, decisao D-16 do Thiago,
+     * 16/10/2026). A faixa mostra uma condicao so, a mais grave (no empate, a
+     * primeira da tabela), e nada dizia que havia outras ativas. A contagem e
+     * a do motor, que inclui a mostrada.
+     *
+     * Rotulo proprio, e nao o fim do texto da faixa: a mensagem mais longa
+     * chega perto do sino, e as reticencias cortariam justamente a contagem.
+     * Com "+N", a mensagem fica na largura do texto ate o limite que deixa a
+     * contagem antes do sino: so a mensagem perde letras, nunca a contagem.
+     * Sem "+N", a faixa e a de sempre. */
+    {
+        const uint32_t ativos = alarmsActiveCount();
+        const uint32_t outras = (ativos > 1u) ? ativos - 1u : 0u;
+        if(am != alarmUltimaMsg || outras != alarmUltimasOutras) {
+            alarmUltimaMsg     = am;
+            alarmUltimasOutras = outras;
+            if(outras == 0u) {
+                /* Sem outras: a faixa como sempre foi, na largura do texto. */
+                lv_label_set_long_mode(lb_alarm, LV_LABEL_LONG_WRAP);
+                lv_obj_set_size(lb_alarm, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                lv_obj_add_flag(lb_alarmMore, LV_OBJ_FLAG_HIDDEN);
+            }
+            else {
+                /* 44 px para o "+N": o espaco e um "+12". */
+                int32_t limite = lv_obj_get_x(ic_silent) - 12 - lv_obj_get_x(lb_alarm) - 44;
+                if(limite < 120) limite = 120;      /* barra ainda sem leiaute */
+                lv_point_t tam;
+                lv_text_get_size(&tam, am ? am : "", &lv_font_tt_20, 0, 0, LV_COORD_MAX,
+                                 LV_TEXT_FLAG_NONE);
+                /* Altura de UMA linha: com a altura livre o LVGL 9 quebra a
+                 * linha em vez de por reticencias, e a faixa saia em duas
+                 * linhas, por cima da borda da barra (16/10/2026, medido). */
+                lv_label_set_long_mode(lb_alarm, LV_LABEL_LONG_DOT);
+                lv_obj_set_size(lb_alarm, (tam.x < limite) ? tam.x : limite,
+                                lv_font_get_line_height(&lv_font_tt_20));
+                lv_label_set_text_fmt(lb_alarmMore, "+%u", (unsigned)outras);
+                lv_obj_align_to(lb_alarmMore, lb_alarm, LV_ALIGN_OUT_RIGHT_MID, 10, 0);
+                lv_obj_remove_flag(lb_alarmMore, LV_OBJ_FLAG_HIDDEN);
+            }
+        }
+    }
+
     lv_color_t c = (p == ALARM_PRIO_HIGH)   ? COL_ALARM
                  : (p == ALARM_PRIO_MEDIUM) ? COL_WARN
                                             : COL_ACCENT_2;
@@ -93,6 +145,7 @@ static void alarmTask(lv_timer_t * timer)
      * nivel seja reconhecivel sem ler o texto. Apaga para COL_TEXT_TER e nao
      * para o fundo: texto que some por completo e ilegivel em movimento. */
     lv_obj_set_style_text_color(lb_alarm, alarmsFlashOn() ? c : COL_TEXT_TER, 0);
+    lv_obj_set_style_text_color(lb_alarmMore, alarmsFlashOn() ? c : COL_TEXT_TER, 0);
 
     /* Sino cortado enquanto o audio esta pausado, como nos monitores: diz que
      * o som esta em pausa sem esconder que o alarme continua. */
@@ -347,6 +400,12 @@ void appInit()
     lv_obj_set_style_text_font(lb_alarm, &lv_font_tt_20, 0);
     lv_label_set_text(lb_alarm, "");
     lv_obj_add_flag(lb_alarm, LV_OBJ_FLAG_HIDDEN);
+
+    /* O "+N" da faixa (D-16): ver alarmTask. */
+    lb_alarmMore = lv_label_create(StatusBar);
+    lv_obj_set_style_text_font(lb_alarmMore, &lv_font_tt_20, 0);
+    lv_label_set_text(lb_alarmMore, "");
+    lv_obj_add_flag(lb_alarmMore, LV_OBJ_FLAG_HIDDEN);
 
     lb_battPct = lv_label_create(StatusBar);
     lv_obj_set_style_text_font(lb_battPct, &lv_font_tt_16, 0);

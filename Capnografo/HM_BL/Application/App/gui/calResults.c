@@ -325,13 +325,14 @@ static void refreshValues(void)
     /* Percentual do predito com a equacao escolhida nos ajustes, e com o
      * paciente DO EXAME (ver preditoDoExame). */
     float pred = preditoDoExame();
-    if(pred > 0.0f && semMedia) {
+    /* Percentual absurdo vira "--", como sem media (R16-26, decisao D-18). */
+    const int pct = predictedPercent(m->REE, pred);
+    if(pred > 0.0f && (semMedia || pct < 0)) {
         lv_snprintf(buf, sizeof(buf), "--%% %s", TXT(STR_PRED_PCT));
         lv_label_set_text(lb_reeSub, buf);
     }
     else if(pred > 0.0f) {
-        lv_snprintf(buf, sizeof(buf), "%d%% %s",
-                    (int)((m->REE / pred) * 100.0f + 0.5f), TXT(STR_PRED_PCT));
+        lv_snprintf(buf, sizeof(buf), "%d%% %s", pct, TXT(STR_PRED_PCT));
         lv_label_set_text(lb_reeSub, buf);
     }
     else {

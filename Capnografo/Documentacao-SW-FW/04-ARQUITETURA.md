@@ -43,7 +43,7 @@ flowchart LR
 | Analisador (MAG4) | UART4 em PC10/PC11 (CN1, pinos 16 e 18). **Só transmite**; a recepção é guardada e não interpretada | o mesmo protocolo, com parser (R-7) |
 | Armazenamento | em RAM, pelo backend de demonstração: some ao reiniciar | backend de arquivo (FatFS ou flash), a definir |
 | Alarme sonoro | **não existe**: o kit não tem buzzer, e o TIM3 CH4 é o PWM da luz da tela | buzzer no TIM3 CH2 |
-| Relógio | RTC com LSE; a data nunca foi acertada na placa | o mesmo, com ajuste pela tela |
+| Relógio | RTC com LSE; a data nunca foi acertada na placa. Ano antes de 2026 conta como sem hora, com alarme técnico baixo (D-15, 16/10) | o mesmo, com ajuste pela tela |
 | USB (CN2) | porta serial virtual que espelha o tráfego do MAG, para a bancada | a definir; exportação de exames em pendrive pede host USB, que a CN2 não é |
 
 A placa própria do calorímetro **não foi fabricada**. O projeto Altium em
@@ -247,7 +247,7 @@ stateDiagram-v2
     READY --> RECORDING: examFlowStartRecording
     RECORDING --> FINISHED: examFlowFinish, salva
     RECORDING --> IDLE: examFlowAbort, apaga a gravação
-    FINISHED --> READY: examFlowEnterMonitoring, Retomar
+    FINISHED --> FINISHED: examFlowEnterMonitoring, Retomar (D-12)
     FINISHED --> RECORDING: examFlowStartRecording
     FINISHED --> SETUP: examFlowStartSetup
     READY --> SETUP: examFlowStartSetup
@@ -258,8 +258,9 @@ stateDiagram-v2
 
 ⚠️ **As funções do `examFlow` aceitam mais origens do que o diagrama mostra.**
 Quem impede as outras transições é a **navegação**, e não o `examFlow`:
-- `examFlowEnterMonitoring` leva **qualquer** estado ≠ RECORDING a READY
-  (`examFlow.c:169-175`);
+- `examFlowEnterMonitoring` leva a READY qualquer estado que não seja
+  RECORDING nem FINISHED (`examFlow.c`; o FINISHED desde a decisão D-12,
+  16/10/2026);
 - `examFlowEnterSetup` e `examFlowEnterCalibration` **não entram gravando**
   desde 07/10/2026 (P-24). Antes trocavam o estado sem fechar a gravação: ela
   ficava aberta no armazenamento, e toda gravação seguinte era recusada até
@@ -279,7 +280,7 @@ diagrama só existem no build de demonstração, pela semeadura.
 | CALIBRATING | calibração | idem; o MAG recebe `C1` |
 | READY | pronto, sem gravar | alarmes fisiológicos e "sinal implausível" valem |
 | RECORDING | gravando uma amostra a cada intervalo (10, 30 ou 60 s) | idem; energia acumula |
-| FINISHED | exame salvo | **sem alarme fisiológico** (decisão D-1) e sem plausibilidade |
+| FINISHED | exame salvo | encerrado pelo operador, **sem alarme fisiológico** e sem plausibilidade (D-1); encerrado pelo teto de 24 h, o paciente segue ligado (D-10). "Retomar" abre a monitoração sem sair dele (D-12) |
 
 Desde 25/09/2026 (R-2), o que conta como "exame ativo" sai de uma função só,
 `examFlowContext()`: sem exame (IDLE), preparação (SETUP, CALIBRATING), ao vivo

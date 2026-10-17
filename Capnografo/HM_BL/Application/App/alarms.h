@@ -57,6 +57,7 @@ typedef enum {
     ALARM_TECH_STORAGE_FAIL,  /**< Nao consegue gravar o exame na memoria. */
     ALARM_TECH_LIMITS_LOST,   /**< Limites de alarme gravados foram recusados. */
     ALARM_TECH_CONFIG_SAVE,   /**< Limites, ajustes ou calibracao nao gravaram. */
+    ALARM_TECH_CLOCK_UNSET,   /**< Relogio sem hora valida (D-15). */
     ALARM_TECH_COUNT
 } alarmTech_t;
 

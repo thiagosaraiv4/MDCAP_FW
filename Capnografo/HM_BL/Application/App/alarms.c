@@ -81,6 +81,11 @@ static const struct {
      * antigos sem aviso nenhum. Ate 16/10 a falha de gravacao de limites,
      * ajustes e calibracao so existia no retorno, que ninguem lia. */
     [ALARM_TECH_CONFIG_SAVE]   = { ALARM_PRIO_LOW,    STR_AL_CONFIG_SAVE },
+    /* BAIXA (R16-11, decisao D-15 de 16/10/2026). O aparelho mede e alarma do
+     * mesmo jeito; o que falta e a data: o exame sai sem data, o predito que
+     * pede idade fica indisponivel e a idade da calibracao nao e julgada. Nada
+     * a fazer em segundos, e sim acertar a data e a hora antes de seguir. */
+    [ALARM_TECH_CLOCK_UNSET]   = { ALARM_PRIO_LOW,    STR_AL_CLOCK_UNSET },
 };
 
 /* Blocos de configuracao cuja ultima gravacao falhou: um bit por
@@ -276,7 +281,10 @@ static float readVar(sensor_t v)
  *
  * Nao ha risco de calar alarme com a tela de monitoracao a frente:
  * examFlowEnterMonitoring() move o estado para READY ao abrir a tela, entao
- * dado ao vivo na tela e estado IDLE nao coexistem.
+ * dado ao vivo na tela e estado IDLE nao coexistem. A excecao e o exame
+ * encerrado, que desde a decisao D-12 (16/10/2026) continua encerrado ao
+ * "Retomar": ali a D-1 vale de proposito, e o encerrado pelo teto segue com o
+ * paciente ligado (D-10).
  *
  * PUXADO e nao empurrado, ao contrario das condicoes tecnicas. Empurrar por
  * alarmsSetPhysiologicalEnabled() em cada transicao seria mais coerente com o
@@ -342,6 +350,21 @@ static void evaluateCalibrationAge(void)
 
     alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED,
                        (agora - feita) > (CAL_VALIDITY_H * 3600u));
+}
+
+/**
+ * Relogio sem hora valida (R16-11, decisao D-15 de 16/10/2026).
+ *
+ * appNowEpoch() devolve 0 com o dominio de backup perdido e com ano antes de
+ * APP_CLOCK_YEAR_MIN, que e o 01/01/2000 a que o RTC volta. Sem o alarme, o
+ * aparelho seguia gravando exames sem data e calculando predito sem idade, e
+ * nada dizia por que. PUXADO, como a idade da calibracao: a condicao e "o
+ * relogio esta assim", nenhum evento a anuncia, e acertar a hora a apaga no
+ * tique seguinte.
+ */
+static void evaluateClock(void)
+{
+    alarmsSetCondition(ALARM_TECH_CLOCK_UNSET, appNowEpoch() == 0u);
 }
 
 /** Percorre tecnicas e fisiologicas e guarda a mais grave. */
@@ -449,6 +472,7 @@ static void driveTone(uint32_t dtMs)
 
 void alarmsTick(uint32_t dtMs)
 {
+    evaluateClock();
     evaluateCalibrationAge();
     evaluate();
 

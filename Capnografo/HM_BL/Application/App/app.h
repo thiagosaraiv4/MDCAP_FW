@@ -491,11 +491,37 @@ void appGetDateTime(struct tm * out);
  * Caminho: RTC (hora local) -> civilToEpoch() (aritmetica pura) -> desconto do
  * fuso -> epoch UTC. Nenhuma etapa usa time(), mktime() ou a variavel TZ.
  *
- * @return 0 se o RTC nao tem hora valida (dominio de backup perdido). Zero e
- *         "sem hora", e nao uma data: o chamador precisa decidir o que fazer,
- *         em vez de gravar um carimbo plausivel e errado.
+ * @return 0 se o RTC nao tem hora valida: dominio de backup perdido, ou ano
+ *         antes de APP_CLOCK_YEAR_MIN. Zero e "sem hora", e nao uma data: o
+ *         chamador precisa decidir o que fazer, em vez de gravar um carimbo
+ *         plausivel e errado.
  */
 uint32_t appNowEpoch(void);
+
+/**
+ * Primeiro ano que o relogio aceita como hora certa (R16-11, decisao D-15 do
+ * Thiago, 16/10/2026).
+ *
+ * O RTC que perde o dominio de backup volta a 01/01/2000, e esse dia existe no
+ * calendario: civilToEpoch() o aceitava, o exame saia datado de 2000, a idade
+ * do paciente saia contra o ano 2000 e a calibracao "feita no futuro" nunca
+ * vencia. Nenhum aparelho deste produto mediu antes de 2026: ano anterior e
+ * relogio que ninguem acertou. Sem hora o exame fica sem data, o predito que
+ * pede idade fica indisponivel, a idade da calibracao nao e julgada, e um
+ * alarme tecnico baixo pede para acertar.
+ */
+#define APP_CLOCK_YEAR_MIN 2026
+
+/**
+ * Estado estacionario: CV ate 10 % em VO2 e em VCO2, num trecho de pelo menos
+ * 5 min. E a regra da monitoracao (gui/calorimeter.c, janela de 600 leituras de
+ * 500 ms) e, desde a decisao D-11 do Thiago (16/10/2026, R16-09), tambem a da
+ * tela de resultado, que dizia "estavel" de qualquer trecho com CV abaixo de
+ * 10 %, ate de 30 s. Trecho com menos de 5 min de amostras validas nao se diz
+ * estavel nem instavel.
+ */
+#define APP_STEADY_CV_PCT 10.0f
+#define APP_STEADY_MIN_S  300u
 
 /**
  * Deslocamento do fuso, em minutos. Convencao: hora local = UTC + offset,

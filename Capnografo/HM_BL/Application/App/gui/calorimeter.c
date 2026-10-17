@@ -162,8 +162,10 @@ _Static_assert(TREND_POINTS <= CAL_TREND_POINTS_MAX,
 #define VAR_WINDOW    600
 
 /** Limite classico de estado estacionario em calorimetria indireta: com
- *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel. */
-#define VAR_STEADY_PCT 10.0f
+ *  coeficiente de variacao abaixo de 10%, o REE medido e considerado confiavel.
+ *  O valor mora em app.h desde 16/10/2026, porque a tela de resultado passou a
+ *  usar a mesma regra (D-11). */
+#define VAR_STEADY_PCT APP_STEADY_CV_PCT
 /* CV "sem dado" (R-5, 08/10/2026). Zero e um CV legitimo, e o melhor que ha:
  * devolve-lo quando a janela esta vazia, ou quando a media e de quem nao tem
  * paciente, punha "0 %" em verde na tela, que se le como estado estacionario.
@@ -3324,6 +3326,11 @@ lv_obj_t * calorimeterStateLabel(void)  { return lb_state; }
 lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;
+}
+
+lv_obj_t * calorimeterRecordLabel(void)
+{
+    return lb_record;
 }
 
 /* Um passo de CAL_TASK_MS pelo caminho de verdade, com o delta injetado: o

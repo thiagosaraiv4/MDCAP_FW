@@ -198,8 +198,14 @@ void examFlowEnterCalibration(void)
 void examFlowEnterMonitoring(void)
 {
     /* Nao mexe no estado se houver gravacao em curso: abrir a tela nao pode
-     * interromper um exame. */
-    if(state != EXAM_RECORDING) state = EXAM_READY;
+     * interromper um exame.
+     *
+     * Nem num exame encerrado (R16-18, decisao D-12 do Thiago, 16/10/2026).
+     * "Retomar" levava FINISHED a READY: apagava o aviso do teto de 24 h e
+     * religava alarmes fisiologicos e plausibilidade com a mascara fora (D-1).
+     * Agora a monitoracao abre no exame encerrado, e o exame novo comeca pelo
+     * botao "Novo exame" dela, que examFlowStartRecording() aceita de FINISHED. */
+    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;
     loadCalorimeterScreen();
 }
 

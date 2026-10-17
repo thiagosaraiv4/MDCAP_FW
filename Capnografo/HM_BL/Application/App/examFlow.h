@@ -105,7 +105,9 @@ void examFlowEnterSetup(void);
 /** Entra na calibracao. Gravando, nao faz nada (P-24). */
 void examFlowEnterCalibration(void);
 
-/** Entra na monitoracao. Se ja estiver gravando, nao interrompe. */
+/** Entra na monitoracao. Se ja estiver gravando, nao interrompe; num exame
+ *  encerrado, continua encerrado (D-12): o "Retomar" da tela inicial nao volta
+ *  a "Pronto". De qualquer outro estado, vai a READY. */
 void examFlowEnterMonitoring(void);
 
 /** Cadastro concluido; leva a calibracao. */

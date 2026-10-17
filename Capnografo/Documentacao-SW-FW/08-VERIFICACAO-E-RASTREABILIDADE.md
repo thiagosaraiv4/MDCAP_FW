@@ -62,6 +62,42 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**16/10, noite: R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12).** Bateria
+**1219 ok / 0 falhas** na plataforma normal, duas vezes: os 1189 de antes
+conferidos pelo nome, menos dois do RS-FLX-01 que a D-12 renomeou ("retomar
+leva FINISHED a READY" virou "retomar mantem FINISHED (D-12)", e "de READY grava
+de novo", "de FINISHED, Novo exame grava de novo"), e os novos ("R16-11: …",
+"D-15: …", "R16-09: …", "D-11: …", "R16-18: …", "D-12: …", e um "P-25: …").
+Firmware pelo Makefile: 508.756 B de código, `.bss` 2.474.672 B, nenhum
+warning novo.
+
+- *Controle negativo:* 20 sabotagens, todas pegas, sem janela:
+  `tools/controles/relogio.py` (9), `estavel.py` (5) e `retomar.py` (2), e o
+  `p25.py` de novo (4), cuja âncora S3 a D-12 mudou. **O S3 passou verde**: o
+  caso que o pegava voltava à monitoração depois de finalizar, e desde a D-12
+  esse caminho não passa mais por READY. Entrou o caso "P-25: voltar a
+  monitoracao em Pronto mantem as curvas do paciente", e o S3, repetido
+  sozinho, foi pego (S1, S2 e S4 já tinham sido pegos na mesma árvore, e caso a
+  mais só acrescenta falha). O S14 do `r5.py` saiu: ele
+  tirava a guarda `!semCv` do "estável", e com a D-11 todo trecho sem CV é
+  curto ou só de suspeitas, e nenhum caso o vê; a regra que o cobre agora é o
+  E1 do `estavel.py`. O `r5.py` não foi repetido: das sabotagens dele, só a S13
+  cai no `calResults.c`, e o caso que a pega lê o ramo das suspeitas, que a
+  D-11 não tocou (o `--ancoras` confere as 14).
+- *A ferramenta:* na primeira rodada o `p25.py` caiu com `OSError 22` ao
+  abrir o `examFlow.c`, logo depois de o `retomar.py` restaurá-lo. A
+  sabotagem nem entrou, e o arquivo ficou intacto (conferido no `git diff`).
+  Mas falhar só na restauração deixaria a árvore sabotada para o build
+  seguinte: o `controle-negativo.py` passou a gravar com novas tentativas,
+  e o `p25.py` foi rodado de novo.
+- *A fronteira do CV:* k amostras a 275, k a 225 e uma a 250 têm desvio de
+  exatamente 25 sobre 250, e o CV sai 10,0 % exato: é o que separa "até 10 %"
+  de "abaixo de 10 %".
+- *Capturas:* as 41 capturas comparadas com as da tarde (`tiros-20261016-lote2a`): mudou só a 08, o seletor de ano, que agora começa em 2026 (sem o 2025 acima), olhada; a 22, o resultado, não mudou, porque a janela dela tem 30 amostras de 10 s e segue "estável"; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-lote2b`.
+- *O que não cobre:* o RTC de verdade. No simulador o relógio vai a 2000 pelo
+  `updateDateTime()` da tela de ajustes; a placa volta a 2000 sozinha a cada
+  desligamento enquanto o VBAT do DK2 não tiver bateria.
+
 **16/10, tarde: R16-13 (D-13), R16-15 e R16-07 (D-14).** Bateria **1189 ok /
 0 falhas** na plataforma normal, duas vezes: os 1165 de antes conferidos pelo
 nome e os novos ("D-13: …", "R16-13: …", "R16-15: …", "R16-07: …", "D-14: …").
@@ -518,7 +554,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60… | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
 | RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
-| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo) | ✅ |
+| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo); runEstavelResultadoTests ("D-11: …", "R16-09: …", com controle negativo) | ✅ |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas… | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
 | RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
@@ -536,9 +572,11 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
 | RS-ALM-13 | A FR só é julgada contra os limites no modo Ventilador; no Espontâneo, que não mede… | runFase1R2R3Tests ("D-2: …", com controle negativo) | ✅ |
 | RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade… | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
+| RS-ALM-15 | Relógio sem hora válida (domínio de backup perdido, ou ano antes de 2026) é alarme… | runRelogioSemHoraTests ("R16-11: …", "D-15: …", com controle negativo) | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
+| RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a… | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação | "exame gravado no formato ANTIGO continua legivel" | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …") | ✅ |
@@ -557,7 +595,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas"; "plural: …" (a contagem de exames no singular, 14/10) | ✅ |
 | RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | runThemeTests | ✅ |
-| RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests | ✅ |
+| RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests; runRelogioSemHoraTests ("D-15: …": o seletor de ano) | ✅ |
 | RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca"; "RS-IHM-10: …" (4 casos, um deles confere na tela que a última linha aparece com a caixa rolada até o fim) | ✅ desde 14/10: as três que faltavam (`String` e `BQ24295`, LGPL; `BQ27441`, MIT) citadas com o aviso de cada uma. ⚠️ O texto completo da LGPL não está na tela; se basta é da análise jurídica (DOC-SW-06 §1.1) |
 | RS-IHM-11 | Tela de serviço: diagnóstico do enlace, identificação, teste do alto-falante… | "tela de servico (SW06)" | ✅ |
 | RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | "fatores de calibracao dos analisadores" | ✅ |
@@ -578,7 +616,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 76 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 78 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -620,7 +658,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
 | P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
 | P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
-| P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09 | RS-IHM-09: ✅ | 🟡 |
+| P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09, RS-ALM-15 | RS-IHM-09: ✅; RS-ALM-15: ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) | 🟡 simulador, 16/10: a regra (D-15); o fio do VBAT do DK2, na bancada |
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🔴 |
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟢 firmware pelo Makefile, 14/10 |
 | P-22 | No simulador, as teclas do tour apagavam o exame em gravação (R8-02) | — | — | 🟢 simulador, 24/09 |
@@ -632,3 +670,5 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-28 | Depois do teto de 24 h (D-4), o exame encerrado sozinho levava ao… | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | 🟢 simulador, 16/10 |
 | P-29 | Gravação de limites, ajustes ou calibração que falhava passava… | RS-ALM-14 | RS-ALM-14: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
 | P-30 | Reinício no meio da gravação (energia, travamento, um watchdog no… | RS-ARM-10 | RS-ARM-10: ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) | 🟢 simulador, 16/10 |
+| P-31 | A tela de resultado dizia "estável" de qualquer trecho com CV… | RS-MED-08 | RS-MED-08: ✅ | 🟢 simulador, 16/10 |
+| P-32 | "Retomar" um exame encerrado o levava a "Pronto": apagava o aviso… | RS-FLX-16 | RS-FLX-16: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |

@@ -24,7 +24,7 @@ guardam estado próprio (`examFlow.h:5-13`).
 | `examFlowStartSetup` | → SETUP; se gravava, descarta; esquece resumo e marcadores do exame anterior | cartão "Novo exame" (`calHome.c`) |
 | `examFlowSetupDone` | SETUP → CALIBRATING | tela de cadastro |
 | `examFlowCalibrationPassed` | CALIBRATING → READY, zera o tempo | tela de calibração |
-| `examFlowEnterMonitoring` | qualquer estado ≠ RECORDING → READY | "Retomar", semeadura de demonstração |
+| `examFlowEnterMonitoring` | IDLE, SETUP, CALIBRATING ou READY → READY; RECORDING e FINISHED ficam (D-12, 16/10) | "Retomar", semeadura de demonstração |
 | `examFlowStartRecording` | READY ou FINISHED → RECORDING; abre o arquivo, zera o resumo diário e os marcadores, e zera a história da monitoração (R-3, D-3) | botão "Iniciar gravação" |
 | `examFlowContext` | não muda estado: diz se há exame, preparação, exame ao vivo ou encerrado (R-2). É a única definição de "exame ativo" | alarmes, monitoração, tela inicial, simulador |
 | `examFlowFinish` | RECORDING → FINISHED; fecha e salva; manda `CF` ao MAG | botão "Finalizar" |
@@ -89,16 +89,19 @@ de status, que a navegação nunca esconde.
 | `STORAGE_FAIL`, gravação recusada | média |
 | `CALIB_EXPIRED`, calibração vencida | baixa |
 | `LIMITS_LOST`, limites gravados recusados | baixa |
+| `CONFIG_SAVE`, limites, ajustes ou calibração não gravaram (D-13) | baixa |
+| `CLOCK_UNSET`, relógio sem hora válida (D-15) | baixa |
 
 | Regra fisiológica | Prioridade |
 |---|---|
 | FiO2 baixa ou alta | alta |
 | VO2, VCO2, REE, RQ e FR, baixos ou altos | média |
 
-**Quando vale:** as regras fisiológicas só são julgadas com o exame ao vivo,
-READY ou RECORDING, pelo `examFlowContext()`. SETUP e CALIBRATING ficam de fora
-de propósito (`alarms.c:248-254`), e FINISHED desde 25/09 (D-1). **A FR só é
-julgada no modo Ventilador** (D-2).
+**Quando vale:** as regras fisiológicas só são julgadas com o paciente ligado,
+pelo `examFlowPatientConnected()`: exame ao vivo (READY ou RECORDING), ou
+encerrado pelo teto de 24 h (D-10, 16/10). SETUP e CALIBRATING ficam de fora
+de propósito (`alarms.c:248-254`), e o encerrado pelo operador desde 25/09
+(D-1). **A FR só é julgada no modo Ventilador** (D-2).
 
 **Limites:** de fábrica, os de calorimetria nascem desligados. O **máximo de FR
 nasce ligado em 35 irpm**, por causa da ordem do enum (`appDefaults.c:22`). Os
@@ -160,7 +163,11 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   fica até a gravação seguinte começar.
 - **Encerrar reescreve o cabeçalho** com a contagem de amostras. Se falhar, o
   encerramento não é dado por concluído, e a tela permite repetir.
-- **Exame interrompido** (queda de energia) continua legível.
+- **Exame interrompido** (queda de energia, travamento) continua legível, e
+  desde 16/10 fica marcado: o cabeçalho é gravado com o bit alto de
+  `formatVersion` (`EXAM_VERSION_OPEN`) e só o encerramento o desliga; no
+  arranque a tela inicial avisa, e a lista e o CSV dizem "interrompido"; a
+  gravação não recomeça sozinha (D-14).
 - **Formato antigo** continua abrindo.
 - **CSV em pt-BR:** separador `;`, vírgula decimal, CRLF, metadados e o
   intervalo de média escolhido antes da tabela.
@@ -178,7 +185,9 @@ então um formato v3 não seria lido pelo firmware de hoje.
 - **Resultado do exame:** média de um intervalo escolhido e busca automática dos
   melhores 5 min (menor soma dos CV de VO2 e VCO2; amostras suspeitas pesam
   contra). Exame mais curto que a janela pedida é dito curto, e não recebe um
-  trecho menor com o mesmo nome.
+  trecho menor com o mesmo nome. "Estável" só com pelo menos 5 min de amostras
+  válidas e CV ≤ 10 % nos dois, a regra da monitoração (`APP_STEADY_CV_PCT`,
+  `APP_STEADY_MIN_S`); trecho mais curto sai "trecho curto" (D-11, 16/10).
 - **Resumo diário:** o exame em curso agrupado por dia de calendário local, até
   31 dias (`EXAM_DAILY_MAX`); média do REE só das amostras válidas.
 
@@ -228,9 +237,10 @@ formato dos quadros de dados não foi informado (`ESPEC_INTERFACE_MAG4.md`).
 Ajustes de conforto, calibração e limites de alarme vão cada um num registro
 próprio, versionado e com CRC-32 (`crc32.c`). Registro recusado não quebra o
 arranque: volta ao padrão de fábrica, e no caso dos limites acende
-`ALARM_TECH_LIMITS_LOST`. **No firmware de demonstração os três backends são em
-RAM**, então nada disso atravessa um reinício no kit (o tema, por exemplo, se
-perde).
+`ALARM_TECH_LIMITS_LOST`. Gravação que falha acende `ALARM_TECH_CONFIG_SAVE`
+(baixa, "Ajustes não gravados"), até aquele bloco gravar (D-13, 16/10). **No
+firmware de demonstração os três backends são em RAM**, então nada disso
+atravessa um reinício no kit (o tema, por exemplo, se perde).
 
 O arquivo de pacientes é **derivado** dos cabeçalhos dos exames, agrupando por
 nome e data de nascimento. Paciente sem exame não existe.

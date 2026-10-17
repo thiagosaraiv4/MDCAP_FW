@@ -35,6 +35,10 @@ lv_obj_t * examListStatus(void);
 uint32_t   examListRowCount(void);
 uint32_t   examListRowId(uint32_t i);
 lv_obj_t * examListRowMeta(uint32_t i);
+/** A linha de cima (data, hora e nome) e a data na confirmacao de apagar: para
+ *  a bateria conferir o "sem data" do exame comecado sem hora (D-15). */
+lv_obj_t * examListRowLabel(uint32_t i);
+lv_obj_t * examListConfirmWhen(void);
 
 /** Duracao em texto: "45 s", "40 min", "3 h 20 min", "4 d 2 h".
  *

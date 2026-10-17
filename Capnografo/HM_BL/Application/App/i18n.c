@@ -95,6 +95,9 @@ static const strLang_t str[STR_COUNT] = {
     [STR_INTERRUPTED_LAST] = {"Última amostra", "Last sample", "Última muestra"},
     [STR_INTERRUPTED_NOTE] = {"Não recomeçou.", "Not resumed.", "No se reanudó."},
     [STR_INTERRUPTED]      = {"interrompido", "interrupted", "interrumpido"},
+    /* Exame comecado com o relogio sem hora (D-15): no lugar da data, que
+     * sairia 00/01/1900. */
+    [STR_NO_DATE]          = {"sem data", "no date", "sin fecha"},
     [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
                            "Prueba finalizada"},
     [STR_RESUME_HINT] = {"Toque para voltar a monitoração.",
@@ -520,6 +523,11 @@ static const strLang_t str[STR_COUNT] = {
     [STR_AL_CONFIG_SAVE] = {"Ajustes não gravados - valem até desligar",
                             "Settings not saved - valid until power-off",
                             "Ajustes no guardados - valen hasta apagar"},
+    /* Relogio sem hora valida (R16-11, decisao D-15 de 16/10/2026): o que o
+     * operador tem de fazer, e nao so o que aconteceu. */
+    [STR_AL_CLOCK_UNSET] = {"Relógio sem hora - acerte data e hora",
+                            "Clock not set - set date and time",
+                            "Reloj sin hora - ajuste fecha y hora"},
     [STR_REC_FAIL] = {"Não foi possível iniciar a gravação",
                       "Could not start recording",
                       "No se pudo iniciar la grabación"},
@@ -667,6 +675,11 @@ static const strLang_t str[STR_COUNT] = {
     [STR_SUSPECT_SAMPLES] = {"suspeitas", "suspect", "sospechosas"},
     [STR_STEADY_YES] = {"estável", "steady", "estable"},
     [STR_STEADY_NO]  = {"instável", "unsteady", "inestable"},
+    /* Trecho com menos de 5 min de amostras validas (R16-09, decisao D-11 de
+     * 16/10/2026): nem estavel nem instavel, a regra da monitoracao. A frase da
+     * decisao era "trecho curto para dizer", e com "CV 10,0% / 10,0%" na frente
+     * ela passava 23 px da margem em portugues e em espanhol (medido). */
+    [STR_STEADY_SHORT] = {"trecho curto", "too short", "tramo corto"},
     [STR_EXAM_TOO_SHORT] = {"Exame curto demais para",
                             "Exam too short for",
                             "Examen demasiado corto para"},

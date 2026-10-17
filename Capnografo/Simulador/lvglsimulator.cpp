@@ -3261,12 +3261,14 @@ static void runAuditoriaTests()
         const uint32_t id = examFlowFinish();
         navCheck("RS-FLX-01: finalizar salva e leva a FINISHED", id != 0 &&
                  examFlowState() == EXAM_FINISHED);
+        /* Retomar nao volta a READY desde a decisao D-12 (16/10/2026, R16-18): o
+         * exame encerrado continua encerrado, e o exame novo sai dali direto. */
         examFlowEnterMonitoring();
-        navCheck("RS-FLX-01: retomar leva FINISHED a READY", examFlowState() == EXAM_READY);
+        navCheck("RS-FLX-01: retomar mantem FINISHED (D-12)", examFlowState() == EXAM_FINISHED);
         examFlowFinish();   /* fora de RECORDING nao muda nada */
         navCheck("RS-FLX-01: finalizar fora da gravacao nao muda o estado",
-                 examFlowState() == EXAM_READY);
-        navCheck("RS-FLX-01: de READY grava de novo", examFlowStartRecording());
+                 examFlowState() == EXAM_FINISHED);
+        navCheck("RS-FLX-01: de FINISHED, Novo exame grava de novo", examFlowStartRecording());
         examFlowAbort();
         navCheck("RS-FLX-01: abortar a gravacao leva a IDLE", examFlowState() == EXAM_IDLE);
         navCheck("RS-FLX-01: de IDLE nao se grava", !examFlowStartRecording() &&
@@ -4430,6 +4432,18 @@ static void runP25Tests()
              examFlowState() == EXAM_READY && nB >= 3 && lo == 300 && hi == 300);
     navCheck("P-25: e a janela de variabilidade tambem",
              calorimeterVarCount() >= 100 && calorimeterCvVO2() == 0.0f);
+
+    /* --- voltar a monitoracao em Pronto tambem nao zera ---
+     *
+     * Entrar na tela nao e comecar exame: zerar ali era a alternativa recusada
+     * no P-25. O caso de cima, que volta depois de finalizar, pegava isso pelo
+     * FINISHED que ia a READY; desde a decisao D-12 (16/10/2026) o encerrado nao
+     * passa mais por READY ao "Retomar", e este e o caminho que sobra. */
+    loadCalHomeScreen();
+    examFlowEnterMonitoring();
+    navCheck("P-25: voltar a monitoracao em Pronto mantem as curvas do paciente",
+             examFlowState() == EXAM_READY && p25Pontos(&lo, &hi) == nB &&
+             lo == 300 && hi == 300);
 
     /* --- abortar a gravacao leva junto as curvas do exame descartado --- */
     examFlowStartRecording();
@@ -6218,6 +6232,355 @@ static void runInterrompidoTests()
     hmbl.patient = pacienteAntes;
     hmbl.settings.general.sampleIntervalS = intervaloAntes;
     hmbl.settings.general.idiom = idiomaAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-11, DECISAO D-15: RELOGIO ANTES DE 2026 E RELOGIO SEM HORA (16/10/2026)
+ *
+ * O RTC que perde o dominio de backup volta a 01/01/2000, e esse dia passava
+ * por hora certa: o exame saia datado de 2000, a idade do paciente saia contra
+ * o ano 2000 (o predito de outra pessoa), e nada avisava. Decidido pelo Thiago
+ * em 16/10/2026 (D-15): antes de 2026 o aparelho esta sem hora. O exame fica
+ * sem data, o predito que pede idade fica indisponivel, a idade da calibracao
+ * nao e julgada, e um alarme tecnico baixo pede para acertar. O relogio do
+ * simulador vai a 2000 pelo mesmo updateDateTime() da tela de ajustes.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/relogio.py).
+ * ------------------------------------------------------------------------ */
+static void rsVoltaRelogio(void)
+{
+    /* O relogio do PC de novo: o simulador guarda so a diferenca para ele. */
+    time_t agora = time(NULL);
+    struct tm l = {};
+    localtime_s(&l, &agora);
+    l.tm_isdst = -1;
+    updateDateTime(&l);
+}
+
+static void rsPoeRelogio(int ano, int mes, int dia, int hora, int min)
+{
+    struct tm t = {};
+    t.tm_year = ano - 1900; t.tm_mon = mes - 1; t.tm_mday = dia;
+    t.tm_hour = hora;       t.tm_min = min;     t.tm_isdst = -1;
+    updateDateTime(&t);
+}
+
+static void runRelogioSemHoraTests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto     idiomaAntes    = hmbl.settings.general.idiom;
+    const auto     pacienteAntes  = hmbl.patient;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Sem hora");
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "10/03/1960");
+    hmbl.patient.gender   = MALE;
+    hmbl.patient.weightKg = 80;
+    hmbl.patient.heightCm = 175;
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    smPasso(2);
+
+    /* --- o controle: com o relogio do PC ha hora, idade, e nenhum alarme --- */
+    alarmsTick(100);
+    const uint16_t idadeComHora = patientAgeYears();
+    navCheck("D-15: com o relogio certo ha hora, idade, e nenhum alarme de relogio (o controle)",
+             appNowEpoch() != 0u && idadeComHora > 0u && !alarmsTechActive(ALARM_TECH_CLOCK_UNSET));
+
+    /* --- o RTC que voltou a 01/01/2000 --- */
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    struct tm lido = {};
+    appGetDateTime(&lido);
+    navCheck("D-15: o relogio do simulador foi a 2000 (a preparacao)", lido.tm_year + 1900 == 2000);
+    navCheck("R16-11: relogio em 01/01/2000 nao e hora valida", appNowEpoch() == 0u);
+    navCheck("D-15: sem hora, a idade do paciente fica indisponivel, e nao a contada de 2000",
+             patientAgeYears() == 0u);
+    const bool topo = gcMensagem(STR_AL_CLOCK_UNSET);
+    navLog << QString("      D-15: mensagem do alarme no topo: '%1'")
+                  .arg(QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : "(nenhuma)"));
+    navCheck("D-15: sem hora, acende o alarme tecnico 'Relogio sem hora', de prioridade baixa",
+             topo && alarmsTechActive(ALARM_TECH_CLOCK_UNSET) && alarmsHighestTech() == ALARM_PRIO_LOW);
+
+    /* --- o exame comecado sem hora --- */
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(80);                                  /* 40 s gravados */
+    const uint32_t id = examFlowFinish();
+    examHeader_t h = {};
+    navCheck("D-15: o exame comecado sem hora fica com inicio 0, e nao datado de 2000",
+             id != 0u && examStoreReadHeader(id, &h) && h.startEpoch == 0u);
+
+    const int linha = itLinhaDaLista(id);
+    const QString principal = (linha >= 0)
+        ? QString::fromUtf8(lv_label_get_text(examListRowLabel((uint32_t)linha))) : QString();
+    navLog << QString("      D-15: a linha da lista diz '%1'").arg(principal);
+    navCheck("D-15: a lista diz 'sem data', e nao 00/01/1900",
+             principal.startsWith(QString::fromUtf8(TXT(STR_NO_DATE))) && !principal.contains("1900"));
+    QString quando;
+    if(linha >= 0) {
+        lv_obj_send_event(examListRow((uint32_t)linha), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        quando = QString::fromUtf8(lv_label_get_text(examListConfirmWhen()));
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmNo()), LV_EVENT_CLICKED, NULL);
+    }
+    navCheck("D-15: a confirmacao de apagar tambem diz 'sem data'",
+             quando == QString::fromUtf8(TXT(STR_NO_DATE)) && examStoreSampleCount(id) > 0u);
+
+    loadCalResultsScreenFor(id);
+    const QString quem = QString::fromUtf8(lv_label_get_text(calResultsWhoLabel()));
+    navCheck("D-15: o resultado diz de quem e o exame e que ele nao tem data",
+             quem.startsWith("Sem hora") && quem.endsWith(QString::fromUtf8(TXT(STR_NO_DATE))));
+    navCheck("D-15: e o CSV diz que o inicio nao foi registrado",
+             lauCampo(lauCsv(id), "Inicio") == "nao registrado");
+
+    /* --- acertar o relogio apaga o alarme no tique seguinte --- */
+    rsVoltaRelogio();
+    alarmsTick(100);
+    navCheck("D-15: acertar o relogio apaga o alarme, e a idade volta",
+             appNowEpoch() != 0u && !alarmsTechActive(ALARM_TECH_CLOCK_UNSET) &&
+             patientAgeYears() == idadeComHora);
+
+    /* --- o piso: 31/12/2025 ainda e sem hora, 01/01/2026 ja e hora --- */
+    rsPoeRelogio(2025, 12, 31, 23, 50);
+    const bool antesDoPiso = (appNowEpoch() == 0u);
+    rsPoeRelogio(2026, 1, 1, 0, 10);
+    const bool noPiso = (appNowEpoch() != 0u);
+    rsVoltaRelogio();
+    navCheck("D-15: 31/12/2025 ainda e sem hora, e 01/01/2026 ja e hora", antesDoPiso && noPiso);
+
+    /* --- o seletor de ano comeca no piso --- */
+    loadGeneralScreen();
+    const QString anos = QString::fromUtf8(lv_roller_get_options(generalRollerYear()));
+    navCheck("D-15: o seletor de ano comeca em 2026; 2024 e 2025 deixariam o aparelho sem hora",
+             anos.startsWith(QString::number(APP_CLOCK_YEAR_MIN) + "\n") &&
+             !anos.contains("2025") && !anos.contains("2024"));
+
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.patient = pacienteAntes;
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-09, DECISAO D-11: "ESTAVEL" NO RESULTADO SO COM 5 MIN (16/10/2026) --
+ *
+ * A tela de resultado dizia "estavel" de qualquer trecho com CV abaixo de 10 %,
+ * ate de tres amostras (30 s), enquanto a monitoracao exige 5 min e CV ate
+ * 10 %. Decidido pelo Thiago em 16/10/2026 (D-11): a regra da monitoracao, e o
+ * trecho mais curto nao se diz estavel nem instavel. As amostras saem do
+ * sensor simulado uma a uma, cada valor esperando a sua amostra. O padrao de
+ * k amostras a 275, k a 225 e uma a 250 tem desvio de exatamente 25 sobre 250:
+ * CV de 10,0 % exato, a fronteira.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/estavel.py).
+ * ------------------------------------------------------------------------ */
+static void erAmostra(uint32_t id, uint32_t n, float vo2)
+{
+    smPaciente(vo2);
+    for(int k = 0; k < 60 && examStoreSampleCount(id) < n; k++) smPasso(1);
+}
+
+static QString erJanela(uint32_t a, uint32_t b)
+{
+    examResultsSetWindow(a, b);
+    refreshResultsForTest();
+    return QString::fromUtf8(lv_label_get_text(calResultsQualityLabel()));
+}
+
+static void runEstavelResultadoTests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    const auto     idiomaAntes    = hmbl.settings.general.idiom;
+    const auto     pacienteAntes  = hmbl.patient;
+    hmbl.settings.general.sampleIntervalS = 10;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Estavel");
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+
+    /* 92 amostras de 10 s: [0..30] CV 10,0 %; [31..60] constantes; [61..91] CV 20 %. */
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    const uint32_t gravando = examStoreRecordingId();
+    float pedido[92];
+    uint32_t n = 0;
+    auto poe = [&](float v) { pedido[n] = v; erAmostra(gravando, n + 1u, v); n++; };
+    poe(250.0f);
+    for(int k = 0; k < 15; k++) { poe(275.0f); poe(225.0f); }
+    for(int k = 0; k < 30; k++) poe(250.0f);
+    poe(250.0f);
+    for(int k = 0; k < 15; k++) { poe(300.0f); poe(200.0f); }
+    const uint32_t id = examFlowFinish();
+
+    bool comoPedido = (id != 0u && examStoreSampleCount(id) == 92u);
+    for(uint32_t i = 0; comoPedido && i < 92u; i++) {
+        examSample_t s;
+        comoPedido = examStoreReadSample(id, i, &s) && s.VO2 == pedido[i] &&
+                     s.invalidWhy == 0u;
+    }
+    navCheck("D-11: as 92 amostras sairam como pedidas, nenhuma suspeita (a preparacao)", comoPedido);
+
+    loadCalResultsScreenFor(id);
+    const QString curto  = QString::fromUtf8(TXT(STR_STEADY_SHORT));
+    const QString sim    = QString::fromUtf8(TXT(STR_STEADY_YES));
+    const QString nao    = QString::fromUtf8(TXT(STR_STEADY_NO));
+
+    const QString q1 = erJanela(31, 34);
+    navLog << QString("      D-11: 40 s constantes: '%1'").arg(q1);
+    navCheck("R16-09: 40 s com CV 0 nao se dizem estaveis: 'trecho curto', na cor neutra",
+             q1.endsWith(curto) && !q1.contains(sim) && p23Cor(calResultsQualityLabel(), COL_TEXT_SEC));
+
+    const QString q2 = erJanela(0, 4);
+    const examAverage_t * m2 = examResultsAverage();
+    navCheck("D-11: e 50 s com CV de 10 % tambem nao se dizem instaveis",
+             m2 && m2->cvVO2 == 10.0f && q2.endsWith(curto) && !q2.contains(nao));
+
+    const QString q3 = erJanela(31, 60);
+    navCheck("D-11: 30 amostras de 10 s, os 5 min, com CV 0 sao estaveis",
+             q3.endsWith(sim) && p23Cor(calResultsQualityLabel(), COL_OK));
+
+    const QString q4 = erJanela(0, 30);
+    const examAverage_t * m4 = examResultsAverage();
+    navLog << QString("      D-11: 5 min com CV 10,0 %: '%1'").arg(q4);
+    navCheck("D-11: CV de exatamente 10,0 % em 5 min e estavel: ate 10 %, como na monitoracao",
+             m4 && m4->samples == 31u && m4->cvVO2 == 10.0f && m4->cvVCO2 == 10.0f &&
+             q4.endsWith(sim));
+
+    const QString q5 = erJanela(61, 91);
+    navCheck("D-11: CV de 20 % em 5 min e instavel (o controle)",
+             q5.endsWith(nao) && p23Cor(calResultsQualityLabel(), COL_WARN));
+
+    /* O texto mais longo, com "10,0%" nos dois CVs, cabe na tela nos tres idiomas. */
+    {
+        bool cabe = true;
+        int32_t folga = 9999;
+        const systemLang_t idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+        for(int k = 0; k < 3; k++) {
+            hmbl.settings.general.idiom = idiomas[k];
+            calResultsTranslateWidgets();
+            erJanela(0, 4);
+            lv_obj_update_layout(lv_screen_active());
+            lv_area_t a;
+            lv_obj_get_coords(calResultsQualityLabel(), &a);
+            const int32_t f = (800 - 24) - a.x2;
+            if(f < folga) folga = f;
+            if(f < 0) cabe = false;
+        }
+        hmbl.settings.general.idiom = PORTUGUESE;
+        calResultsTranslateWidgets();
+        navLog << QString("      D-11: folga do 'trecho curto' ate a margem, a menor dos tres idiomas: %1 px").arg(folga);
+        navCheck("D-11: 'trecho curto' cabe na tela, nos tres idiomas", cabe);
+    }
+
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.patient = pacienteAntes;
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    hmbl.settings.general.idiom = idiomaAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/* ---- R16-18, DECISAO D-12: "RETOMAR" O EXAME ENCERRADO (16/10/2026) ---------
+ *
+ * O cartao "Retomar" da tela inicial levava FINISHED a READY: apagava o aviso
+ * do teto de 24 h e religava alarmes fisiologicos e plausibilidade com a
+ * mascara fora (D-1). Decidido pelo Thiago em 16/10/2026 (D-12): a monitoracao
+ * abre no exame encerrado, e o exame novo comeca pelo botao "Novo exame" dela.
+ * O toque entra pelo evento do cartao, como o dedo.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/retomar.py).
+ * ------------------------------------------------------------------------ */
+static void reRetoma(void)
+{
+    loadCalHomeScreen();
+    lv_obj_send_event(lv_obj_get_parent(calHomeStateLabel()), LV_EVENT_CLICKED, NULL);
+    smPasso(1);
+}
+
+static void runRetomarEncerradoTests()
+{
+    const auto modeloAntes = hmbl.settings;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    /* O paciente tem VO2 250, e o minimo de 900 esta ligado: medindo, toca. */
+    hmbl.settings.Alarms[VO2].min = 900;
+    hmbl.settings.Alarms[VO2].minEnable = true;
+
+    /* --- encerrado pelo teto de 24 h --- */
+    d10Grava();
+    examTimerTick(EXAM_MAX_DURATION_MS);
+    smPasso(1);
+    const uint32_t id1 = examFlowLastExamId();
+    navCheck("D-12: o exame chega ao teto e encerra (a preparacao)",
+             examFlowState() == EXAM_FINISHED && examFlowAutoFinished());
+    reRetoma();
+    navCheck("R16-18: retomar o exame encerrado pelo teto nao volta a 'Pronto'",
+             examFlowState() == EXAM_FINISHED && visiblePageIs("calorimetro"));
+    navCheck("D-12: e o aviso do teto continua no cabecalho",
+             examFlowAutoFinished() && smEstado(TXT(STR_AUTO_FINISHED)));
+    navCheck("D-12: com o paciente ligado para os alarmes, como depois do teto (D-10)",
+             d10Fisiologico());
+    navCheck("D-12: o botao da monitoracao e 'Novo exame'",
+             lv_streq(lv_label_get_text(calorimeterRecordLabel()), TXT(STR_NEW_EXAM_BTN)));
+
+    /* --- encerrado pelo operador: a mascara saiu (D-1) --- */
+    d10Grava();
+    const uint32_t id2 = examFlowFinish();
+    smPasso(1);
+    reRetoma();
+    alarmsTick(100);
+    navCheck("R16-18: retomar o exame encerrado pelo operador continua encerrado",
+             id2 != 0u && examFlowState() == EXAM_FINISHED && !examFlowAutoFinished() &&
+             visiblePageIs("calorimetro"));
+    navCheck("D-12: e os alarmes fisiologicos seguem inibidos (D-1)",
+             alarmsHighest() == ALARM_PRIO_NONE);
+    hmbl.settings.Alarms[VO2].minEnable = false;
+    smPaciente(0.0f);
+    smPasso(2);
+    alarmsTick(100);
+    navCheck("D-12: e a plausibilidade tambem: o ar nao acende o sinal ruim",
+             !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+    smPaciente(250.0f);
+    smPasso(2);
+
+    /* --- o exame novo, pelo botao --- */
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("D-12: 'Novo exame' na monitoracao comeca a gravar outro exame",
+             examFlowState() == EXAM_RECORDING && examStoreRecordingId() != 0u &&
+             examStoreRecordingId() != id2);
+
+    examFlowAbort();
+    if(id1) examStoreDelete(id1);
+    if(id2) examStoreDelete(id2);
+    alarmsInit();
+    hmbl.settings = modeloAntes;
     simSensorsSetMute(false);
     simSensorsUseLoop();
     loadCalHomeScreen();
@@ -9396,7 +9759,7 @@ static void runNavTest()
         navCheck("seletor de mes abre no mes corrente",
                  (int)lv_roller_get_selected(generalRollerMonth()) == now.tm_mon);
         navCheck("seletor de ano abre no ano corrente",
-                 (int)lv_roller_get_selected(generalRollerYear()) + 2024
+                 (int)lv_roller_get_selected(generalRollerYear()) + APP_CLOCK_YEAR_MIN
                      == now.tm_year + 1900);
 
         /* 2. Mexer numa roda grava, e grava o que a roda diz. */
@@ -9469,7 +9832,7 @@ static void runNavTest()
             /* E cresce de volta: 2028 e bissexto, fevereiro tem 29. Sem
              * refazer a lista na troca de ANO, 29/02 seria inalcancavel. */
             lv_roller_set_selected(generalRollerYear(),
-                                   (uint32_t)(2028 - 2024), LV_ANIM_OFF);
+                                   (uint32_t)(2028 - APP_CLOCK_YEAR_MIN), LV_ANIM_OFF);
             lv_obj_send_event(generalRollerYear(), LV_EVENT_VALUE_CHANGED, NULL);
             navCheck("fevereiro de 2028 oferece 29 dias",
                      lv_roller_get_option_count(generalRollerDay()) == 29);
@@ -10540,6 +10903,12 @@ static void runNavTest()
     runEspelhoGraficosTests();
 
     runInterrompidoTests();
+
+    runRelogioSemHoraTests();
+
+    runEstavelResultadoTests();
+
+    runRetomarEncerradoTests();
 
     runRoteiroTests();
 

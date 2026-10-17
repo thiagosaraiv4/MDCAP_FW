@@ -85,6 +85,13 @@ uint16_t patientAgeYears(void)
      * chances de errar o sinal do deslocamento. */
     struct tm tmv;
     appGetDateTime(&tmv);
+    /* Sem hora valida nao ha dia de hoje (R16-11, decisao D-15). O RTC que
+     * voltou a 01/01/2000 passava pelo guarda de 1970 de predictedAgeAt(), e a
+     * idade saia 26 ou 27 anos menor: na conta da revisao de 16/10, +153 kcal
+     * de predito pela Harris-Benedict num homem de 66 anos. A regra fica aqui,
+     * e nao em predictedAgeAt(), que tambem calcula a idade na data de um exame
+     * gravado. */
+    if(tmv.tm_year + 1900 < APP_CLOCK_YEAR_MIN) return 0;
     return predictedAgeAt(hmbl.patient.dateOfBirth, &tmv);
 }
 

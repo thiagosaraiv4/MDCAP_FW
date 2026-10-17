@@ -257,7 +257,10 @@ static void refreshWho(void)
                               tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
     }
     else {
-        lv_label_set_text(lb_who, nome[0] ? nome : TXT(STR_UNIDENTIFIED));
+        /* Comecado com o relogio sem hora (D-15): diz que nao tem data, como a
+         * lista, em vez de so calar a data. */
+        lv_label_set_text_fmt(lb_who, "%s \xC2\xB7 %s",
+                              nome[0] ? nome : TXT(STR_UNIDENTIFIED), TXT(STR_NO_DATE));
     }
 }
 
@@ -304,10 +307,18 @@ static void refreshValues(void)
         lv_obj_set_style_text_color(lb_quality, COL_ALARM, 0);
     }
     else {
-        bool estavel = !semCv && (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);
+        /* A regra da monitoracao (R16-09, decisao D-11 de 16/10/2026): "estavel"
+         * so com pelo menos 5 min de amostras validas e CV ate 10 % nos dois.
+         * Ate aqui bastava CV abaixo de 10 % num trecho de qualquer tamanho, e
+         * tres amostras de 10 s saiam "estavel" em verde. Trecho mais curto nao
+         * se diz estavel nem instavel, e fica na cor neutra. */
+        const bool curto = (uint64_t)m->samples * examResultsIntervalSec() < APP_STEADY_MIN_S;
+        const bool estavel = !curto && !semCv &&
+                             m->cvVO2 <= APP_STEADY_CV_PCT && m->cvVCO2 <= APP_STEADY_CV_PCT;
         lv_snprintf(buf, sizeof(buf), "CV %s / %s   %s", cv1, cv2,
-                    TXT(estavel ? STR_STEADY_YES : STR_STEADY_NO));
-        lv_obj_set_style_text_color(lb_quality, estavel ? COL_OK : COL_WARN, 0);
+                    TXT(curto ? STR_STEADY_SHORT : estavel ? STR_STEADY_YES : STR_STEADY_NO));
+        lv_obj_set_style_text_color(lb_quality,
+                                    curto ? COL_TEXT_SEC : estavel ? COL_OK : COL_WARN, 0);
     }
     lv_label_set_text(lb_quality, buf);
 

@@ -32,11 +32,11 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 |---|---|---|---|
 | [01](01-PLANO-DE-DESENVOLVIMENTO.md) | Plano de desenvolvimento | §5.1, §4.1, §4.2 | descreve a prática; lista o que falta à norma |
 | [02](02-CLASSIFICACAO-DE-SEGURANCA.md) | Classificação de segurança | §4.3 | ⚠️ proposta: tratar como C; **não atribuída** |
-| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 76 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
+| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 78 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
 | [04](04-ARQUITETURA.md) | Arquitetura, com os esquemas | §5.3 | conferida no código |
 | [05](05-PROJETO-DETALHADO.md) | Projeto detalhado | §5.4 | por item de software; não por unidade |
 | [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida no ELF, com o software legado da MDI; ⚠️ LGPL ligada estaticamente; anomalias conhecidas avaliadas em 14/10, menos a NemaGFX e as três bibliotecas Arduino |
-| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 30 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
+| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 32 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
 | [08](08-VERIFICACAO-E-RASTREABILIDADE.md) | Verificação e rastreabilidade | §5.5 a §5.7 | resultados de 24/09, a matriz requisito → teste e a cadeia perigo → requisito → teste |
 | [09](09-GERENCIA-DE-CONFIGURACAO.md) | Gerência de configuração | §8 | git, tags, pacotes, build reproduzível |
 | [10](10-PROBLEMAS-E-BACKLOG.md) | Problemas e backlog | §9 | backlog em três fases, com a situação de cada item |

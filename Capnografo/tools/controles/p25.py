@@ -14,8 +14,9 @@ SABOTAGENS = [
      'para': '    const bool semExame = (ctxHist == EXAM_CTX_NONE);'},
     {'id': 'S3', 'o_que': 'a historia zera ao ENTRAR na monitoracao (a alternativa recusada)',
      'arquivo': FLOW, 'espera': 'P-25:',
-     'de': '    if(state != EXAM_RECORDING) state = EXAM_READY;\n    loadCalorimeterScreen();',
-     'para': '    if(state != EXAM_RECORDING) { state = EXAM_READY; calorimeterRestartHistory(); }\n    loadCalorimeterScreen();'},
+     # A guarda ganhou o FINISHED em 16/10/2026 (D-12); a sabotagem e a mesma.
+     'de': '    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;\n    loadCalorimeterScreen();',
+     'para': '    if(state != EXAM_RECORDING && state != EXAM_FINISHED) { state = EXAM_READY; calorimeterRestartHistory(); }\n    loadCalorimeterScreen();'},
     {'id': 'S4', 'o_que': 'o exame encerrado tambem para de entrar no historico',
      'arquivo': CAL, 'espera': 'P-25:',
      'de': '    const bool semExame = (ctxHist == EXAM_CTX_NONE || ctxHist == EXAM_CTX_PREP);',

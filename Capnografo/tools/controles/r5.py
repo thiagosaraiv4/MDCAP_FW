@@ -62,10 +62,11 @@ SABOTAGENS = [
      'arquivo': TELA, 'espera': 'R-5:',
      'de': '    if(m->cvVO2 < 0.0f)  lv_snprintf(cv1, sizeof(cv1), "--");\n    else {',
      'para': '    if(0)                lv_snprintf(cv1, sizeof(cv1), "--");\n    else {'},
-    {'id': 'S14', 'o_que': 'a tela de resultado chama de "estavel" o trecho sem CV',
-     'arquivo': TELA, 'espera': 'R-5:',
-     'de': '        bool estavel = !semCv && (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);',
-     'para': '        bool estavel = (m->cvVO2 < 10.0f && m->cvVCO2 < 10.0f);'},
+    # S14 saiu em 16/10/2026. Tirava a guarda !semCv do "estavel" da tela de
+    # resultado. Com a decisao D-11 (R16-09), trecho sem CV ou tem menos de 2
+    # amostras validas, e entao e curto, ou so tem suspeitas, e sai pelo ramo
+    # delas: a guarda segue no codigo como defesa, mas nenhum caso a ve falhar.
+    # A regra que a cobre agora e a do trecho curto (estavel.py, E1).
     {'id': 'S15', 'o_que': 'o CSV grava o sentinela como numero',
      'arquivo': ARQ, 'espera': 'R-5:',
      'de': "        if(sum->cvVO2 < 0.0f)  v[4][0] = '\\0';\n        else                   fmtBR",

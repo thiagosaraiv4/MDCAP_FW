@@ -319,11 +319,16 @@ static void formatMain(const examInfo_t * r, char * buf, uint32_t len)
 {
     struct tm tmv;
     char hora[16];
-    appLocalTimeFromEpoch(r->startEpoch, &tmv);
+    const char * nome = r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED);
+    /* Exame comecado com o relogio sem hora (R16-11, decisao D-15) tem inicio 0,
+     * e a conversao recusa e zera a struct: a linha saia "00/01/1900 00:00". */
+    if(!appLocalTimeFromEpoch(r->startEpoch, &tmv)) {
+        lv_snprintf(buf, len, "%s   %s", TXT(STR_NO_DATE), nome);
+        return;
+    }
     appFormatClock(&tmv, hora, sizeof(hora), false);
     lv_snprintf(buf, len, "%02d/%02d/%04d %s   %s",
-                tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora,
-                r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED));
+                tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora, nome);
 }
 
 static void formatMeta(const examInfo_t * r, char * buf, uint32_t len)
@@ -357,10 +362,14 @@ static void deleteAskEvent(lv_event_t * e)
 
     struct tm tmv;
     char hora[16];
-    appLocalTimeFromEpoch(r->startEpoch, &tmv);
-    appFormatClock(&tmv, hora, sizeof(hora), false);
-    lv_label_set_text_fmt(lb_cfVal[CF_WHEN], "%02d/%02d/%04d  %s",
-                          tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
+    if(appLocalTimeFromEpoch(r->startEpoch, &tmv)) {
+        appFormatClock(&tmv, hora, sizeof(hora), false);
+        lv_label_set_text_fmt(lb_cfVal[CF_WHEN], "%02d/%02d/%04d  %s",
+                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
+    }
+    else {
+        lv_label_set_text(lb_cfVal[CF_WHEN], TXT(STR_NO_DATE));   /* D-15, como a linha */
+    }
 
     /* Tipo e modo juntos, como no desenho ("Continuo espontaneo"), mas com o
      * ponto no meio: juntar as duas palavras em minuscula exigiria rebaixar a
@@ -564,6 +573,8 @@ lv_obj_t * examListStatus(void)         { return lb_status; }
 uint32_t   examListRowCount(void)       { return rowCount; }
 uint32_t   examListRowId(uint32_t i)     { return i < rowCount ? rows[i].id : 0; }
 lv_obj_t * examListRowMeta(uint32_t i)   { return i < MAX_ROWS ? rowMeta[i] : NULL; }
+lv_obj_t * examListRowLabel(uint32_t i)  { return i < MAX_ROWS ? rowLabel[i] : NULL; }
+lv_obj_t * examListConfirmWhen(void)     { return lb_cfVal[CF_WHEN]; }
 lv_obj_t * examListPrevButton(void)      { return bt_prev; }
 lv_obj_t * examListNextButton(void)      { return bt_next; }
 lv_obj_t * examListPageLabel(void)       { return lb_page; }

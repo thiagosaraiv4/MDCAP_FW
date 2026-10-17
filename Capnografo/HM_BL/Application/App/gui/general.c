@@ -61,9 +61,13 @@ const char * cstr_hour= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
                         "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23";
 /* O primeiro ano da lista. Estava repetido como literal no calculo do
  * tm_year, entao acrescentar um ano a lista exigia lembrar de mexer nos
- * dois lugares. */
-#define ROLLER_YEAR0 2024
-const char * cstr_year= "2024\n2025\n2026\n2027\n2028\n2029\n2030\n2031"
+ * dois lugares.
+ *
+ * E o primeiro ano que o relogio aceita (R16-11, decisao D-15): a lista
+ * comecava em 2024, e escolher 2024 ou 2025 deixaria o aparelho "sem hora",
+ * com o alarme pedindo para acertar a hora que se acabou de acertar. */
+#define ROLLER_YEAR0 APP_CLOCK_YEAR_MIN
+const char * cstr_year= "2026\n2027\n2028\n2029\n2030\n2031"
                         "\n2032\n2033\n2034\n2035\n2036\n2037\n2038\n2039\n2040";
 const char * cstr_min= "00\n01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
                        "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20"

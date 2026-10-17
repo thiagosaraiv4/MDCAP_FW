@@ -30,6 +30,9 @@ void loadCalorimeterScreen(void);
  * tambem cobre o callback estar registrado — falha que ja aconteceu neste
  * rodape e que nada mais detecta. */
 lv_obj_t * calorimeterRecordButton(void);
+/** O texto do botao: "Iniciar gravacao", "Salvar / Finalizar" ou "Novo exame"
+ *  (este, num exame encerrado: D-12). */
+lv_obj_t * calorimeterRecordLabel(void);
 /** Rotulo do cabecalho onde as mensagens passageiras aparecem. */
 lv_obj_t * calorimeterHeaderMsg(void);
 /** Rotulo de estado da faixa ("Coletando dados", "Teste finalizado", ...). */

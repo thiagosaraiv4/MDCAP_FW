@@ -491,6 +491,13 @@ uint32_t appNowEpoch(void)
      * seria o mesmo 0xFFFFFFFF de antes, por outra porta. */
     if(!civilToEpoch(&t, &local)) return 0;
 
+    /* Ano antes de 2026 tambem e "sem hora" (R16-11, decisao D-15). O RTC que
+     * perde o dominio de backup recomeca do valor de reset, 01/01/2000; a
+     * struct zerada acima so sai com o LSE em falha. Esse dia existe no
+     * calendario, civilToEpoch() o aceita, e ate 16/10/2026 o exame saia
+     * datado de 2000. */
+    if(t.tm_year + 1900 < APP_CLOCK_YEAR_MIN) return 0;
+
     /* Em 64 bits para que a checagem de faixa aconteça ANTES de qualquer
      * truncamento — em uint32_t o estouro ja teria acontecido quando fosse
      * testado. */

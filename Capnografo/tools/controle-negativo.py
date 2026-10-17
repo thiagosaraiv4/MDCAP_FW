@@ -32,6 +32,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -40,6 +41,26 @@ LOG = os.path.join(RAIZ, 'Simulador', 'build', 'Desktop_Qt_6_11_1_MinGW_64_bit_D
 
 def sha(p):
     return hashlib.sha1(open(p, 'rb').read()).hexdigest()
+
+
+def grava(p, dados):
+    """Grava bytes, com novas tentativas.
+
+    No Windows, o arquivo que acabou de ser restaurado pode estar aberto por
+    outro processo por instantes (antivirus, indexador), e o open() sai com
+    OSError 22. Foi assim em 16/10/2026: o p25.py caiu logo depois do
+    retomar.py, que tinha restaurado o mesmo examFlow.c. Ali falharam a
+    sabotagem e a restauracao, e a arvore ficou intacta por sorte. Falhar so
+    na RESTAURACAO deixaria a arvore sabotada para o build seguinte."""
+    for k in range(20):
+        try:
+            with open(p, 'wb') as f:
+                f.write(dados)
+            return
+        except OSError:
+            if k == 19:
+                raise
+            time.sleep(0.5)
 
 
 def acha(nome, reserva):
@@ -132,7 +153,7 @@ def main():
         if crlf:
             sabotado = sabotado.replace('\n', '\r\n')
         try:
-            open(p, 'w', encoding='utf-8', newline='').write(sabotado)
+            grava(p, sabotado.encode('utf-8'))
             feito, saida = constroi()
             if not feito:
                 print('== %s  %s\n   NAO COMPILOU: %s' % (s['id'], s['o_que'], saida))
@@ -140,7 +161,7 @@ def main():
                 continue
             ok, falhas = bateria()
         finally:
-            open(p, 'wb').write(original)
+            grava(p, original)
         assert sha(p) == antes, 'restauracao falhou em ' + p
         if ok is None:
             print('== %s  %s\n   A BATERIA NAO GEROU REGISTRO' % (s['id'], s['o_que']))

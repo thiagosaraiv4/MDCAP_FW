@@ -293,3 +293,8 @@ Marcos, para orientar a busca:
          fora da tela; o exame que um reinicio interrompeu fica marcado e
          avisado, sem recomecar sozinho. Bateria 1189/0, firmware
          508.396 B
+- 16/10  R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12): relogio antes de
+         2026 e relogio sem hora, com alarme tecnico baixo e exame sem
+         data; "estavel" no resultado so com 5 min e CV ate 10 %;
+         "Retomar" nao tira o exame do encerrado. Bateria 1219/0,
+         firmware 508.756 B

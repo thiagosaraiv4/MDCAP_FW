@@ -52,6 +52,17 @@ static bool g_failWrites = false;
 
 void examStoreSimFailWrites(bool on) { g_failWrites = on; }
 
+/* Mais tres ganchos de teste (R16-20 e R16-29, 17/10/2026): falhar a ESCRITA
+ * sem falhar a criacao do arquivo, que e como o cabecalho de um exame novo
+ * falha depois de o arquivo existir; contar as tentativas de escrita, para ver
+ * se o fechamento no teto e tentado a cada volta do laco; e contar os arquivos
+ * de exame, para ver se sobra arquivo vazio. */
+static bool g_failOnlyWrites  = false;
+static int  g_tentativasEscrita = 0;
+
+void examStoreSimFailWritesKeepCreate(bool on) { g_failOnlyWrites = on; }
+int  examStoreSimWriteAttempts(void)          { return g_tentativasEscrita; }
+
 /* Falha NO MEIO da exportacao, so para teste (R16-08, 16/10/2026).
  *
  * A escrita de numero `n` da exportacao em diante falha, contando a partir da
@@ -80,6 +91,11 @@ void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset)
  * para um arquivo que ninguem mais grava. */
 QString examStoreSimPath(uint32_t id) { return examPath(id); }
 
+int examStoreSimFileCount(void)
+{
+    return QDir(examDir()).entryList(QStringList() << "exame-*.bin", QDir::Files).size();
+}
+
 /** Id sequencial a partir do maior existente: sobrevive a reinicios sem manter
  *  contador em lugar nenhum. */
 static uint32_t simCreate(void)
@@ -102,7 +118,8 @@ static uint32_t simCreate(void)
 
 static bool simWrite(uint32_t id, uint32_t offset, const void * data, uint32_t len)
 {
-    if(g_failWrites) return false;
+    g_tentativasEscrita++;
+    if(g_failWrites || g_failOnlyWrites) return false;
 
     QFile file(examPath(id));
     /* ReadWrite e nao Append: o cabecalho e reescrito no fim do exame, quando a

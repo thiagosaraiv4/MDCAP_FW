@@ -423,6 +423,47 @@ static bool readNote(uint32_t id, const examHeader_t * h, uint16_t i, examNote_t
 }
 
 /**
+ * Texto do operador para uma celula do CSV (R16-25, revisao de 16/10/2026).
+ *
+ * O nome do paciente saia cru: um ";" nele partia a linha em duas colunas. E nem
+ * o nome nem a nota tratavam aspas ou o comeco de formula: a planilha executa
+ * como formula a celula que comeca com "=", "+", "-" ou "@" (injecao de CSV).
+ * - O comeco de formula ganha um apostrofo na frente, que a planilha mostra e
+ *   nao executa.
+ * - ";" vira "," e quebra de linha vira espaco, como a nota ja fazia ao gravar.
+ * - O campo com aspas sai entre aspas, com as de dentro dobradas, como o CSV
+ *   manda.
+ *
+ * Na EXPORTACAO, e nao na gravacao: assim vale tambem para os exames ja
+ * gravados. `n` tem de caber 2 x o texto + 4 (aspas dobradas, o apostrofo e as
+ * aspas de fora); quem chama usa o dobro do campo.
+ */
+static void csvTexto(char * out, size_t n, const char * in)
+{
+    size_t o = 0;
+    if(n == 0u) return;
+    if(in == NULL) in = "";
+    const bool aspas = (strchr(in, '"') != NULL);
+    if(aspas && o + 1u < n) out[o++] = '"';
+    if((in[0] == '=' || in[0] == '+' || in[0] == '-' || in[0] == '@' || in[0] == '\t') &&
+       o + 1u < n)
+        out[o++] = '\'';
+    for(const char * p = in; *p != '\0'; p++) {
+        char c = *p;
+        if(c == ';')                    c = ',';
+        else if(c == '\r' || c == '\n') c = ' ';
+        if(c == '"') {
+            if(o + 2u >= n) break;      /* sem meia aspa no fim */
+            out[o++] = '"';
+        }
+        if(o + 1u >= n) break;
+        out[o++] = c;
+    }
+    if(aspas && o + 1u < n) out[o++] = '"';
+    out[o] = '\0';
+}
+
+/**
  * Motivo da invalidez em texto, para a coluna do CSV.
  *
  * Em PORTUGUES FIXO, como todo o resto do arquivo: CSV e formato, nao tela, e
@@ -513,7 +554,10 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
      * encontrar estes rotulos. Nao e esquecimento: se voce veio ate aqui para
      * "corrigir", leia "Binario para guardar, CSV para exportar" na secao 4 do
      * ESTADO_DO_PROJETO.md antes. */
-    snprintf(line, sizeof(line), "Paciente;%s\r\n", h.patientName);            emit(line);
+    /* O nome passa pelo tratamento de texto do operador (R16-25). */
+    char nomeCsv[2u * EXAM_NAME_LEN + 4u];
+    csvTexto(nomeCsv, sizeof(nomeCsv), h.patientName);
+    snprintf(line, sizeof(line), "Paciente;%s\r\n", nomeCsv);                  emit(line);
     snprintf(line, sizeof(line), "Nascimento;%s\r\n", h.patientDob);           emit(line);
     snprintf(line, sizeof(line), "Sexo;%s\r\n",
              h.gender == 1 ? "Masculino" : (h.gender == 2 ? "Feminino" : "Nao informado")); emit(line);
@@ -658,8 +702,12 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
              * linha seguinte. Foi assim que este laco nasceu, e o CSV saiu com
              * a mesma nota repetida em dois eventos. */
             const char * texto = "";
+            char notaCsv[2u * EXAM_NOTE_LEN + 4u];
             bool consumir = (temNota && nt.t_s == sv.t_s);
-            if(consumir) texto = nt.text;
+            if(consumir) {
+                csvTexto(notaCsv, sizeof(notaCsv), nt.text);   /* R16-25 */
+                texto = notaCsv;
+            }
 
             unsigned t = (unsigned)sv.t_s;
             snprintf(line, sizeof(line), "%u;%u;%u:%02u:%02u;%s\r\n",
@@ -702,9 +750,13 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         whyText(motivo, sizeof(motivo), s.invalidWhy);
 
         const char * notaRow = "";
+        char notaRowCsv[2u * EXAM_NOTE_LEN + 4u];
         bool consumirRow = (s.flags & EXAM_FLAG_MARKER) && temNotaRow
                         && ntrow.t_s == s.t_s;
-        if(consumirRow) notaRow = ntrow.text;
+        if(consumirRow) {
+            csvTexto(notaRowCsv, sizeof(notaRowCsv), ntrow.text);   /* R16-25 */
+            notaRow = notaRowCsv;
+        }
 
         fmtBR(f[0], sizeof(f[0]), s.REE,   0);
         fmtBR(f[1], sizeof(f[1]), s.RQ,    2);

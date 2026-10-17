@@ -131,6 +131,12 @@ uint32_t examResultsWindowMinutes(void);
 /** Intervalo entre amostras do exame carregado, em segundos. */
 uint32_t examResultsIntervalSec(void);
 
+/** O instante gravado na amostra `i` do exame carregado, em segundos desde o
+ *  inicio (R16-21, revisao de 16/10/2026). O indice vezes o intervalo se
+ *  descola dele depois de um atraso do laco, que grava uma amostra so e segue
+ *  a cadencia dali (R-4). Sem a amostra, o indice vezes o intervalo. */
+uint32_t examResultsSampleSec(uint32_t i);
+
 /**
  * Exporta o exame `id` em CSV, com o bloco do intervalo de media.
  *

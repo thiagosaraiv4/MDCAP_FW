@@ -73,10 +73,12 @@ static void fmt1(char * buf, size_t n, float v, uint8_t dec)
                 (int)(scaled % mult));
 }
 
-/** mm:ss a partir do indice da amostra. */
+/** mm:ss da amostra `idx`: o instante gravado nela, e nao o indice vezes o
+ *  intervalo, que se descola depois de um atraso (R16-21). Passa de 99 min
+ *  como minutos, "125:00", como antes. */
 static void fmtTime(char * buf, size_t n, uint32_t idx)
 {
-    uint32_t sec = idx * examResultsIntervalSec();
+    uint32_t sec = examResultsSampleSec(idx);
     lv_snprintf(buf, n, "%02u:%02u", (unsigned)(sec / 60), (unsigned)(sec % 60));
 }
 

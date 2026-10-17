@@ -302,3 +302,9 @@ Marcos, para orientar a busca:
          na faixa de alarme; trava de 1 s no botao de gravar; predito so
          de adulto e percentual absurdo como "--"; arcos de substrato na
          fracao da energia (Lusk). Bateria 1242/0, firmware 509.460 B
+- 17/10  R16-20, R16-21, R16-23, R16-24 e R16-25: teto de 24 h com o
+         armazenamento falhando tentado uma vez por segundo; cor do RQ
+         pelo numero mostrado e tempos pelo instante gravado; notas da
+         mesma amostra juntas; graficos com o intervalo do exame; CSV
+         sem formula nem coluna partida. Bateria 1253/0, firmware
+         509.916 B

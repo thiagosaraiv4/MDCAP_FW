@@ -108,6 +108,14 @@ uint32_t examResultsWindowStart(void) { return winStart; }
 uint32_t examResultsWindowEnd(void)   { return winEnd; }
 uint32_t examResultsIntervalSec(void) { return intervalSec; }
 
+uint32_t examResultsSampleSec(uint32_t i)
+{
+    /* O instante GRAVADO (R16-21): ver o header. */
+    examSample_t s;
+    if(i < nSamples && sampleAt(i, &s)) return s.t_s;
+    return i * intervalSec;
+}
+
 bool examResultsSampleREE(uint32_t i, float * out)
 {
     examSample_t s;
@@ -234,8 +242,9 @@ bool examResultsExportCsv(uint32_t id, const char * destPath)
 
     const examAverage_t * m = examResultsAverage();
     examCsvSummary_t sum;
-    sum.startSec = winStart * intervalSec;
-    sum.endSec   = winEnd   * intervalSec;
+    /* Os instantes gravados, e nao indice vezes intervalo (R16-21). */
+    sum.startSec = examResultsSampleSec(winStart);
+    sum.endSec   = examResultsSampleSec(winEnd);
     sum.samples  = m->samples;
     sum.suspect  = m->suspect;
     sum.REE      = m->REE;

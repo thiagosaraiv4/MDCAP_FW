@@ -26,6 +26,8 @@ SABOTAGENS = [
      'para': ''},
     {'id': 'S6', 'o_que': 'RQ fora de 0,70-1,00 deixa de ficar em ambar',
      'arquivo': CAL, 'espera': 'P-12:',
-     'de': '        lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;',
-     'para': '        lv_color_t c = COL_TEXT;'},
+     # A cor passou a julgar o RQ arredondado em 17/10/2026 (R16-21); a sabotagem
+     # e a mesma.
+     'de': '        lv_color_t c = (rq100 >= 70u && rq100 <= 100u) ? COL_TEXT : COL_WARN;',
+     'para': '        lv_color_t c = COL_TEXT; (void)rq100;'},
 ]

@@ -169,6 +169,11 @@ uint32_t examFlowFinish(void);
  *  em ms num uint32_t, a 49 dias de distancia do estouro. */
 #define EXAM_MAX_DURATION_MS (24u * 3600u * 1000u)
 
+/** No teto, com o armazenamento falhando, de quanto em quanto o fechamento e
+ *  tentado de novo (R16-20, revisao de 16/10/2026). Era a cada volta do laco,
+ *  de 5 ms: 200 tentativas de escrita por segundo. */
+#define EXAM_CAP_RETRY_MS 1000u
+
 /**
  * @brief O relogio do exame. Chamar do LACO PRINCIPAL, com o tempo real.
  * @param deltaMs milissegundos decorridos desde a chamada anterior

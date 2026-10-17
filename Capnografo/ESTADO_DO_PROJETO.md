@@ -18,12 +18,15 @@
 > - **Grupo 1 feito e commitado (`ea41621`):** R16-13 (D-13), R16-15 e R16-07 (D-14). Bateria 1189/0 duas vezes na plataforma normal; 22 sabotagens pegas; firmware 508.396 B. No mesmo commit, o texto velho que a pergunta sobre as normas achou (anomalias de SOUP; contagens do índice).
 > - **Grupo 2 feito e commitado:** R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12). Bateria 1219/0 duas vezes na plataforma normal; 20 sabotagens pegas (`relogio.py`, `estavel.py`, `retomar.py` e o `p25.py`, cujo S3 passou verde com a D-12 até entrar um caso novo); só a captura 08 mudou (o seletor de ano); firmware 508.756 B. O `controle-negativo.py` passou a gravar com novas tentativas (OSError 22). Junto, o texto velho do DOC-04 e do DOC-05 (D-10, D-13 e D-14).
 > - **Grupo 3a feito e commitado (17/10, madrugada):** R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19). Bateria 1242/0 duas vezes na plataforma normal; 17 sabotagens pegas (`grupo3a.py`, com o A4 passando verde até o caso da D-16 ser corrigido, e o `substratos.py`); 12 capturas mudaram, olhadas (arcos e a data); firmware 509.460 B. Achado no caminho: com largura fixa e altura livre o LVGL 9 quebra a faixa de alarme em duas linhas.
-> - **Agora, grupo 3b:** os baixos técnicos R16-20 (teto com o armazenamento falhando: tentar de novo com intervalo), o resto do R16-21 (cor do RQ pelo valor arredondado; tempos pelo `t_s`), R16-23 (segunda nota pendente: juntar à primeira), R16-24 (intervalo do exame nos gráficos), R16-25 (CSV: aspas e prefixo de fórmula), R16-28 (cabeçalho e amostras relidos), R16-29 (arquivo criado e não usado), R16-30 (teto de 255 no rasterizador) e R16-36 (31/02 e a exportação que descarrega o exame da tela).
+> - **Grupo 3b1 feito e commitado (17/10, madrugada):** R16-20, R16-21, R16-23, R16-24 e R16-25. Bateria 1253/0 duas vezes na plataforma normal; 13 sabotagens pegas (`grupo3b1.py` e o S6 do `substratos.py`); só a captura 22 mudou (a janela pelos instantes gravados); firmware 509.916 B.
+> - **Agora, grupo 3b2:** R16-28 (terminador e sexo no cabeçalho relido; amostra não finita do disco como suspeita), R16-29 (arquivo criado e não usado removido), R16-30 (teto de 255 no rasterizador) e R16-36 (31/02 no cadastro; a exportação que falha devolve o exame da tela). Depois, tirar esta nota e o relatório final.
 >
 > Detalhe dos achados: `HM_BL/Docs/REVISAO-2026-10-16.md` §2, §3 e §6; o que já foi feito, §7.
 <!-- /R16-EM-ANDAMENTO -->
 
-> Última atualização: **17/10/2026, madrugada** — **R16-19, R16-22, R16-26 E R16-27 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-16 A D-19.** Com mais de um alarme ativo a faixa mostra "+N"; o botão de gravar ignora o primeiro segundo depois de trocar de função; o predito é só de adulto, e percentual absurdo sai "--"; os arcos GORD/CARB passam à fração da energia, pela tabela de Lusk. Bateria **1242 ok / 0 falhas** na plataforma normal, duas vezes; 17 sabotagens, todas pegas; firmware 509.460 B de código, `.bss` 2.474.688 B, sem aviso novo.
+> Última atualização: **17/10/2026, madrugada, mais tarde** — **R16-20, R16-21, R16-23, R16-24 E R16-25 CORRIGIDOS NO SIMULADOR.** No teto de 24 h com o armazenamento falhando, o fechamento é tentado uma vez por segundo; a cor do RQ julga o número mostrado, e os tempos da janela são os instantes gravados; duas notas da mesma amostra se juntam; os gráficos de um exame salvo usam o intervalo dele; o CSV não leva fórmula nem coluna partida no nome e nas notas. Bateria **1253 ok / 0 falhas** na plataforma normal, duas vezes; 13 sabotagens, todas pegas; firmware 509.916 B de código, `.bss` 2.474.688 B, sem aviso novo.
+>
+> Antes, em **17/10/2026, madrugada** — **R16-19, R16-22, R16-26 E R16-27 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-16 A D-19.** Com mais de um alarme ativo a faixa mostra "+N"; o botão de gravar ignora o primeiro segundo depois de trocar de função; o predito é só de adulto, e percentual absurdo sai "--"; os arcos GORD/CARB passam à fração da energia, pela tabela de Lusk. Bateria **1242 ok / 0 falhas** na plataforma normal, duas vezes; 17 sabotagens, todas pegas; firmware 509.460 B de código, `.bss` 2.474.688 B, sem aviso novo.
 >
 > Antes, em **16/10/2026, noite** — **R16-11, R16-09 E R16-18 CORRIGIDOS NO SIMULADOR, COM AS DECISÕES D-15, D-11 E D-12.** O relógio antes de 2026 é relógio sem hora: o exame fica sem data, a idade do paciente indisponível, e um alarme técnico baixo pede para acertar; o seletor de ano começa em 2026. "Estável" na tela de resultado só com 5 min de amostras válidas e CV ≤ 10 %, a regra da monitoração; trecho mais curto sai "trecho curto". "Retomar" não tira mais o exame do encerrado. Bateria **1219 ok / 0 falhas** na plataforma normal, duas vezes; 20 sabotagens, todas pegas; firmware 508.756 B de código, `.bss` 2.474.672 B, sem aviso novo.
 >
@@ -169,9 +172,8 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
 - 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 a R16-04,
-  R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18, R16-19, R16-22, R16-26 e
-  R16-27 (16 e 17/10; com as decisões D-10 a D-19); a fazer os baixos técnicos
-  (R16-20, o resto do R16-21, R16-23 a R16-25, R16-28 a R16-30, R16-36).
+  R16-06 a R16-13 (o R16-11, a regra), R16-15 e R16-18 a R16-27 (16 e 17/10;
+  com as decisões D-10 a D-19); a fazer R16-28 a R16-30 e R16-36.
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -670,6 +672,27 @@ simulador de apresentação). Ele pediu o grupo 5, o do software sem bancada.
   41/41, olhada; firmware 503.548 B, `.bss` 2.475.064 B.
 - **Visto de passagem, sem mexer:** com RQ zero os arcos de substrato mostram
   "GORD 100 %" (DOC-SW-10).
+
+**17/10, madrugada, mais tarde: R16-20, R16-21, R16-23, R16-24 e R16-25.** Os baixos técnicos,
+sem decisão clínica, primeira parte.
+- **R16-20:** `EXAM_CAP_RETRY_MS` (1 s) no `examFlow.c`. O 0xCF "em rajada" do
+  achado não acontecia: o `mag.c` manda o CF uma vez só.
+- **R16-21:** a cor do RQ pelo inteiro de centésimos que o `formatBR` mostra;
+  `examResultsSampleSec()` para os tempos da janela, na tela e no CSV.
+- **R16-23:** a segunda nota pendente se junta à primeira, com " / ".
+- **R16-24:** `viewIntervalSec()` no `calCharts.c`, lido do cabeçalho do exame
+  mostrado a cada chamada (um id volta a ser usado depois de apagar o exame
+  mais recente, e guardar por id daria o intervalo de outro exame).
+- **R16-25:** `csvTexto()` no `examStore.c`, na exportação.
+- **Texto velho:** o §1 do DOC-05 dizia que o teto não avisava o operador.
+- **Casos:** `runBaixosTecnicosATests()`; ganchos novos no armazenamento do
+  simulador (tentativas de escrita, falha de escrita sem falhar a criação,
+  contagem de arquivos).
+- **Controles:** `tools/controles/grupo3b1.py`; o S6 do `substratos.py`
+  repetido, com a âncora nova.
+- **Números:** bateria **1253 ok / 0 falhas**, referência em
+  `D:/arquivo-capnografo/referencias/navtest-1253-lote3b1.log`; as 41 capturas comparadas com as do grupo 3a (`tiros-20261017-lote3a`): mudou só a 22, o resultado, olhada: a janela passou de "00:00 - 04:50" a "00:10 - 05:00", porque a primeira amostra do exame do roteiro está gravada em 10 s, e a tela agora mostra os instantes gravados, os mesmos da tabela do CSV. Referência nova em `D:/arquivo-capnografo/referencias/tiros-20261017-lote3b1`;
+  firmware 509.916 B, `.bss` 2.474.688 B.
 
 **17/10, madrugada: R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19).** O
 Thiago decidiu os quatro na noite de 16/10, pelas perguntas.

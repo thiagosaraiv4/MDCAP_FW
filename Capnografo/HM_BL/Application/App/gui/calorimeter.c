@@ -2820,7 +2820,11 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
      * (hiperventilacao, cetose, erro de coleta), entao o numero muda de cor. */
     {
         float rq = hmbl.sensorData.RQ;
-        lv_color_t c = (rq >= 0.70f && rq <= 1.00f) ? COL_TEXT : COL_WARN;
+        /* A cor julga o numero que a tela MOSTRA (R16-21, revisao de 16/10/2026):
+         * RQ 1,004 saia "1,00" em ambar. Arredondado como o formatBR arredonda,
+         * em centesimos. */
+        const uint32_t rq100 = (rq > 0.0f) ? (uint32_t)(rq * 100.0f + 0.5f) : 0u;
+        lv_color_t c = (rq100 >= 70u && rq100 <= 100u) ? COL_TEXT : COL_WARN;
         /* Sem RQ, "--" em cor neutra, e nao "0,00" em ambar: o ambar diz achado
          * clinico, e RQ zero aqui e so a falta de VO2 (ver updateSubstrates). */
         if(!(rq > 0.0f)) {

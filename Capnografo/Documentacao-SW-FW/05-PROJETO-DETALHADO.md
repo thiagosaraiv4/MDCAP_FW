@@ -31,7 +31,7 @@ guardam estado próprio (`examFlow.h:5-13`).
 | `examFlowAbort` | → IDLE; se gravava, **apaga** o arquivo e esquece o resumo; manda `CF` ao MAG | botão da barra (gravando), voltar do cadastro |
 | `examTimerTick(deltaMs)` | o relógio do exame: avança o modelo da monitoração e depois o exame, com o tempo real (R-4) | laço principal (`main.c`; `LvglSimulator::tick` no simulador) |
 | `examFlowTick(dt)` | avança o tempo e grava uma amostra por intervalo; depois de atraso, uma só; no teto de 24 h, finaliza e salva | `examTimerTick` |
-| `examFlowMarker` / `examFlowMarkerNote` | marca a próxima amostra e prende uma nota | botão "Marcar evento" |
+| `examFlowMarker` / `examFlowMarkerNote` | marca a próxima amostra e prende uma nota; duas notas para a mesma amostra se juntam (R16-23) | botão "Marcar evento" |
 
 **Constantes:** intervalo de amostra de 10, 30 ou 60 s (ajuste do operador),
 congelado no início do exame; piso de segurança de 10 s
@@ -43,11 +43,12 @@ implausível, enlace ou sensor em falha, FiO2 acima de 60 %
 (`VE_DISCONNECT_LPM`).
 
 **Teto de sessão:** 24 h (`EXAM_MAX_DURATION_MS`); `examFlowAutoFinished()` diz se
-o exame foi encerrado por ele.
+o exame foi encerrado por ele. Com o armazenamento falhando no teto, o
+fechamento é tentado de novo uma vez por segundo (`EXAM_CAP_RETRY_MS`, R16-20).
 
 **Conhecido:** o tempo real só foi verificado no simulador, com o delta
-injetado; o encerramento pelo teto não avisa o operador (P-23); a recusa do MAG
-a um comando é descartada.
+injetado; a recusa do MAG a um comando é descartada. O encerramento pelo teto
+avisa o operador desde 13/10 (P-23); até 17/10 este parágrafo dizia que não.
 
 ---
 
@@ -142,6 +143,8 @@ aparece aqui.
 - **Plausibilidade só com o paciente ligado**: exame ao vivo (READY ou
   RECORDING), ou encerrado pelo teto de 24 h (D-10). Sem exame, o sensor lê o
   ar, e isso é o esperado.
+- **RQ em âmbar** fora de 0,70 a 1,00, julgado pelo número que a tela mostra,
+  arredondado em centésimos como o `formatBR` (R16-21).
 - **Substratos:** os arcos GORD/CARB são a fração da energia, pelos
   equivalentes da tabela de Lusk (5,047 e 4,686 kcal por litro de O2; D-19).
 - **Botão de gravar:** ignora toques no primeiro segundo depois de trocar de
@@ -177,7 +180,8 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   gravação não recomeça sozinha (D-14).
 - **Formato antigo** continua abrindo.
 - **CSV em pt-BR:** separador `;`, vírgula decimal, CRLF, metadados e o
-  intervalo de média escolhido antes da tabela.
+  intervalo de média escolhido antes da tabela. Nome e notas passam por
+  `csvTexto()` na exportação: sem começo de fórmula nem coluna partida (R16-25).
 - **Exame em gravação não pode ser apagado** pela lista.
 
 **Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
@@ -194,7 +198,8 @@ então um formato v3 não seria lido pelo firmware de hoje.
   contra). Exame mais curto que a janela pedida é dito curto, e não recebe um
   trecho menor com o mesmo nome. "Estável" só com pelo menos 5 min de amostras
   válidas e CV ≤ 10 % nos dois, a regra da monitoração (`APP_STEADY_CV_PCT`,
-  `APP_STEADY_MIN_S`); trecho mais curto sai "trecho curto" (D-11, 16/10).
+  `APP_STEADY_MIN_S`); trecho mais curto sai "trecho curto" (D-11, 16/10). Os
+  tempos da janela são os instantes gravados nas amostras (R16-21).
 - **Resumo diário:** o exame em curso agrupado por dia de calendário local, até
   31 dias (`EXAM_DAILY_MAX`); média do REE só das amostras válidas.
 

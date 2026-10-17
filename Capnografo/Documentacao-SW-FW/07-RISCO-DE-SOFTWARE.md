@@ -73,6 +73,7 @@ verificado na placa com o analisador.
 | P-34 | "Iniciar gravação" e "Finalizar" são o mesmo botão, sem trava: um toque duplo começava e encerrava o exame na hora, ou, vindo do encerrado, gravava um exame vazio (R16-22, revisão de 16/10) | `gui/calorimeter.c` | o exame que o operador acha que está gravando não está | o toque no primeiro segundo depois de o botão trocar de função é ignorado (D-17) | — | RS-FLX-17 | 🟢 simulador, 17/10 |  |  |
 | P-35 | As equações de predito eram aplicadas a criança, e cadastro absurdo dentro das faixas (1 kg, 33 cm) dava "800000 %" (R16-26, revisão de 16/10) | `predicted.c`, `gui/calorimeter.c`, `gui/calResults.c` | "% do predito" sem sentido ao lado de um número que orienta prescrição | predito só de adulto, nas seis equações; percentual acima de 999 % sai "--" (D-18) | — | RS-MED-07 | 🟢 simulador, 17/10 |  |  |
 | P-36 | Os arcos GORD/CARB eram a fração do O2, lida como fração da energia: até uns 2 pontos de diferença (R16-27, revisão de 16/10) | `gui/calorimeter.c` | composição de substratos de 49 % onde a energia diz 51 % | fração da energia pelos equivalentes de Lusk (D-19) | — | RS-IHM-03 | 🟢 simulador, 17/10 |  |  |
+| P-37 | O CSV levava o nome do paciente cru e as notas sem tratar aspas nem começo de fórmula: um ";" no nome partia a linha, e a planilha executava como fórmula a célula que começa com "=", "+", "-" ou "@" (R16-25, revisão de 16/10) | `examStore.c` | o laudo exportado sai com colunas deslocadas, ou abre executando uma fórmula que veio do teclado | `csvTexto()` na exportação (R16-25) | — | RS-ARM-03 | 🟢 simulador, 17/10 |  |  |
 
 ---
 
@@ -109,6 +110,7 @@ camada é o simulador, salvo dito o contrário.
 | Trava de 1 s no botão de gravar | exame encerrado ou vazio por toque duplo (P-34) | `gui/calorimeter.c` | RS-FLX-17 | runToqueDuploTests ("R16-22: …", "D-17: …"), controle negativo em 17/10 |
 | Predito só de adulto, percentual com teto | "% do predito" sem sentido (P-35) | `predicted.c` | RS-MED-07 | runPreditoAdultoTests ("R16-26: …", "D-18: …"), controle negativo em 17/10 |
 | Arcos de substrato na fração da energia | composição de substratos deslocada (P-36) | `gui/calorimeter.c` | RS-IHM-03 | runSubstratosEnergiaTests ("R16-27: …", "D-19: …"), controle negativo em 17/10 |
+| CSV sem fórmula nem coluna partida | laudo com colunas deslocadas ou fórmula executada (P-37) | `examStore.c` | RS-ARM-03 | runBaixosTecnicosATests ("R16-25: …"), controle negativo em 17/10 |
 
 ---
 
@@ -143,6 +145,7 @@ pedem avaliação formal.**
 | 16/10 | R16-13 (D-13), R16-15 e R16-07 (D-14) | **muda o alarme**: condição técnica nova de prioridade baixa, "Ajustes não gravados", e o aviso de limites perdidos não se apaga mais com a gravação falhando. **Muda o arranque e o arquivo**: o exame que o reinício interrompeu fica marcado (bit alto de `formatVersion`, sem mudar o layout), a tela inicial avisa e a lista e o CSV dizem "interrompido". O espelho dos gráficos deixa de reler o arquivo fora da tela. Reduz P-29 e P-30 | decisões do RT em 16/10. Avaliação formal pendente |
 | 16/10 | R16-11 (D-15), R16-09 (D-11) e R16-18 (D-12) | **muda o alarme**: condição técnica nova de prioridade baixa, "Relógio sem hora", com o relógio antes de 2026 ou sem domínio de backup; "Retomar" não religa mais os fisiológicos nem a plausibilidade num exame encerrado pelo operador. **Muda o que se grava e se mostra**: exame começado sem hora fica sem data, e a idade do paciente fica indisponível. **Muda o que a tela diz do cálculo**: "estável" no resultado só com 5 min de amostras válidas e CV ≤ 10 %. Reduz P-19, P-31 e P-32 | decisões do RT em 16/10. Avaliação formal pendente |
 | 17/10 | R16-19 (D-16), R16-22 (D-17), R16-26 (D-18) e R16-27 (D-19) | **muda o alarme**: a faixa mostra "+N" com mais de uma condição ativa, e a mensagem longa perde o fim para a contagem caber. **Muda o cálculo mostrado**: os arcos de substrato passam à fração da energia (até 2 pontos), e o predito deixa de existir para menor de 18 anos e de passar de 999 %. **Muda o toque**: o botão de gravar ignora o primeiro segundo depois de trocar de função. Reduz P-33 a P-36 | decisões do RT em 16/10. Avaliação formal pendente |
+| 17/10 | R16-20, R16-21, R16-23, R16-24 e R16-25 | **Muda o que se mostra e se grava**: a cor do RQ pelo número mostrado; os tempos da janela, na tela e no CSV, pelos instantes gravados; duas notas da mesma amostra juntas; os gráficos de um exame salvo com o intervalo dele; o CSV sem fórmula nem coluna partida. **Muda o teto de 24 h**: com o armazenamento falhando, o fechamento é tentado uma vez por segundo. Reduz P-37 | baixos da revisão de 16/10, sem decisão clínica. Avaliação formal pendente |
 
 ### 3.2 Reconstituído dos registros (antes de 25/09)
 

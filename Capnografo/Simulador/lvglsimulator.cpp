@@ -91,6 +91,9 @@ extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 extern void examStoreSimFailExportAt(int n);
 extern void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset);
+extern void examStoreSimFailWritesKeepCreate(bool on);
+extern int  examStoreSimWriteAttempts(void);
+extern int  examStoreSimFileCount(void);
 
 extern void simSensorsSetMute(bool on);
 extern void simSensorsUseLoop(void);
@@ -6931,6 +6934,189 @@ static void runSubstratosEnergiaTests()
     loadCalHomeScreen();
 }
 
+/* ---- R16-20, R16-21, R16-23, R16-24 E R16-25: BAIXOS TECNICOS (17/10/2026) ---
+ *
+ * Cinco baixos da revisao de 15-16/10 que nao pedem decisao: o fechamento no
+ * teto com o armazenamento falhando era tentado a cada volta do laco (R16-20);
+ * a cor do RQ julgava o valor sem arredondar, e os tempos do resultado e do CSV
+ * eram indice vezes intervalo (R16-21); a segunda nota antes da amostra
+ * marcada apagava a primeira (R16-23); os graficos de um exame salvo contavam
+ * o tempo com o intervalo do ajuste corrente (R16-24); e o CSV nao tratava
+ * aspas nem comeco de formula no nome e nas notas (R16-25).
+ * Cada caso visto falhar com a regra desfeita (tools/controles/grupo3b1.py).
+ * ------------------------------------------------------------------------ */
+static void b1Prepara(void)
+{
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    examStoreSimFailWritesKeepCreate(false);
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+}
+
+/* O texto e a cor do cartao do RQ com o RQ pedido (VO2 250). */
+static QString b1RQ(float rq, lv_color_t * cor)
+{
+    smPaciente(250.0f);
+    smLeitura.VCO2 = 250.0f * rq;
+    smPasso(2);
+    *cor = lv_obj_get_style_text_color(calorimeterRQValue(), LV_PART_MAIN);
+    return acTexto(calorimeterRQValue());
+}
+
+static void runBaixosTecnicosATests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+
+    /* --- R16-20: o teto com o armazenamento falhando --- */
+    b1Prepara();
+    d10Grava();
+    examStoreSimFailWrites(true);
+    const int antes = examStoreSimWriteAttempts();
+    examTimerTick(EXAM_MAX_DURATION_MS);             /* chega ao teto: a primeira falha */
+    for(int k = 0; k < 100; k++) examTimerTick(5);   /* meio segundo de laco */
+    const int emMeio = examStoreSimWriteAttempts() - antes;
+    navLog << QString("      R16-20: tentativas de escrita em meio segundo de laco no teto: %1").arg(emMeio);
+    navCheck("R16-20: no teto com o armazenamento falhando, o fechamento nao e tentado a cada volta do laco",
+             examFlowState() == EXAM_RECORDING && emMeio >= 1 && emMeio <= 4);
+    for(int k = 0; k < 120; k++) examTimerTick(5);   /* passa de um segundo */
+    navCheck("R16-20: e e tentado de novo passado um segundo",
+             examStoreSimWriteAttempts() - antes > emMeio);
+    examStoreSimFailWrites(false);
+    for(int k = 0; k < 220; k++) examTimerTick(5);
+    const uint32_t idTeto = examFlowLastExamId();
+    navCheck("R16-20: com o armazenamento de volta, o exame fecha no teto",
+             examFlowState() == EXAM_FINISHED && examFlowAutoFinished() && idTeto != 0u);
+    if(idTeto) examStoreDelete(idTeto);
+
+    /* --- R16-21: a cor do RQ pelo numero mostrado --- */
+    b1Prepara();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    lv_color_t c1, c2, c3, c4;
+    const QString r1 = b1RQ(1.004f, &c1);
+    const QString r2 = b1RQ(1.006f, &c2);
+    const QString r3 = b1RQ(0.6951f, &c3);
+    const QString r4 = b1RQ(0.694f, &c4);
+    navLog << QString("      R16-21: RQ 1,004 / 1,006 / 0,6951 / 0,694 na tela: %1 / %2 / %3 / %4")
+                  .arg(r1, r2, r3, r4);
+    navCheck("R16-21: RQ 1,004 aparece '1,00' na cor normal, e nao em ambar",
+             r1 == "1,00" && lv_color_eq(c1, COL_TEXT));
+    navCheck("R16-21: e o '1,01', o '0,70' e o '0,69' tem a cor do numero que mostram",
+             r2 == "1,01" && lv_color_eq(c2, COL_WARN) &&
+             r3 == "0,70" && lv_color_eq(c3, COL_TEXT) &&
+             r4 == "0,69" && lv_color_eq(c4, COL_WARN));
+
+    /* --- R16-21: os tempos pelo instante gravado, depois de um atraso --- */
+    b1Prepara();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(120);                                    /* 60 s */
+    examTimerTick(35000);                            /* o laco parado 35 s */
+    smPasso(40);                                     /* mais 20 s */
+    const uint32_t idAtraso = examFlowFinish();
+    loadCalResultsScreenFor(idAtraso);
+    const uint32_t nAtraso = examResultsSampleCount();
+    examSample_t ult = {};
+    examStoreReadSample(idAtraso, nAtraso - 1u, &ult);
+    examResultsSetWindow(0, nAtraso - 1u);
+    refreshResultsForTest();
+    char fim[16];
+    lv_snprintf(fim, sizeof(fim), "%02u:%02u", (unsigned)(ult.t_s / 60u), (unsigned)(ult.t_s % 60u));
+    const QString janela = acTexto(calResultsWindowLabel());
+    navLog << QString("      R16-21: %1 amostras, a ultima em %2 s; a janela diz '%3'")
+                  .arg(nAtraso).arg(ult.t_s).arg(janela);
+    navCheck("R16-21: depois de um atraso, o fim da janela no resultado e o instante gravado",
+             idAtraso != 0u && ult.t_s > (nAtraso - 1u) * 10u && janela.contains(QString::fromLatin1(fim)));
+    navCheck("R16-21: e o 'Intervalo de media' do CSV tambem",
+             lauCampo(lauCsv(idAtraso), "Intervalo de media").endsWith(QString::fromLatin1(fim)));
+    if(idAtraso) examStoreDelete(idAtraso);
+
+    /* --- R16-23: duas notas para a mesma amostra marcada --- */
+    b1Prepara();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(4);
+    examFlowMarker();
+    examFlowMarkerNote("aspiracao");
+    examFlowMarkerNote("troca de posicao");
+    smPasso(24);                                     /* a amostra marcada sai */
+    const uint32_t idNotas = examFlowFinish();
+    const QString csvNotas = lauCsv(idNotas);
+    navCheck("R16-23: a segunda nota antes da amostra marcada se junta a primeira, e nao a apaga",
+             idNotas != 0u && csvNotas.contains("aspiracao / troca de posicao"));
+    if(idNotas) examStoreDelete(idNotas);
+
+    /* --- R16-24: o intervalo do exame mostrado, nos graficos --- */
+    b1Prepara();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    for(int i = 0; i < 240; i++) { examFlowTick(10000); calorimeterTaskForTest(); }   /* 40 min */
+    const uint32_t idGraf = examFlowFinish();
+    hmbl.settings.general.sampleIntervalS = 60;      /* o ajuste muda depois do exame */
+    calChartsSetSource(idGraf);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);   /* de "tudo" a uma janela */
+    calChartsPanForTest(lv_obj_get_content_width(calChartsGasesChart()) * 3 / 2);
+    const uint32_t volta = calChartsViewBack();
+    const uint32_t segVolta = volta * 10u;
+    char esperado[24];
+    if(segVolta < 3600u)
+        lv_snprintf(esperado, sizeof(esperado), "-%u %s", (unsigned)(segVolta / 60u), TXT(STR_MIN_SHORT));
+    else
+        lv_snprintf(esperado, sizeof(esperado), "-%uh%02u", (unsigned)(segVolta / 3600u),
+                    (unsigned)((segVolta / 60u) % 60u));
+    const QString rotuloVolta = r8Rotulo(calChartsLiveButton());
+    navLog << QString("      R16-24: %1 amostras para tras; o botao diz '%2', o esperado e '%3'")
+                  .arg(volta).arg(rotuloVolta, QString::fromUtf8(esperado));
+    navCheck("R16-24: num exame de 10 s aberto com o ajuste em 60 s, os graficos contam 10 s por amostra",
+             idGraf != 0u && volta > 0u && rotuloVolta == QString::fromUtf8(esperado));
+    calChartsSetSource(0u);
+    if(idGraf) examStoreDelete(idGraf);
+
+    /* --- R16-25: nome e nota no CSV --- */
+    b1Prepara();
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "=1+1;\"ok\"");
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(4);
+    examFlowMarker();
+    examFlowMarkerNote("@soma(1;2)");
+    smPasso(24);
+    const uint32_t idCsv = examFlowFinish();
+    const QString csv = lauCsv(idCsv);
+    const QString nome = lauCampo(csv, "Paciente");
+    navLog << QString("      R16-25: Paciente;%1").arg(nome);
+    navCheck("R16-25: o nome no CSV nao vira formula nem parte a linha: apostrofo, ';' trocado e aspas dobradas",
+             nome == QString::fromUtf8("\"'=1+1,\"\"ok\"\"\""));
+    navCheck("R16-25: e a nota que comeca com '@' tambem nao vira formula, nos dois lugares do CSV",
+             csv.contains(";'@soma(1,2)\r\n") && csv.contains(";'@soma(1,2);"));
+    if(idCsv) examStoreDelete(idCsv);
+
+    examFlowAbort();
+    alarmsInit();
+    examStoreSimFailWrites(false);
+    examStoreSimFailWritesKeepCreate(false);
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* O que o roteiro tinha em 07/10/2026, com a tela 39. Tela nova com exame so
  * aumenta. */
 static const int ROTEIRO_MIN_AO_VIVO  = 20;
@@ -11266,6 +11452,8 @@ static void runNavTest()
     runPreditoAdultoTests();
 
     runSubstratosEnergiaTests();
+
+    runBaixosTecnicosATests();
 
     runRoteiroTests();
 

@@ -252,6 +252,26 @@ static const uint8_t * viewBadGet(void)
     return usingFile() ? viewBad : calorimeterTrendBad();
 }
 
+/**
+ * O intervalo, em segundos, do exame que a tela mostra (R16-24, revisao de
+ * 16/10/2026).
+ *
+ * Os rotulos ("1 h", "-6 min") usavam o ajuste corrente: um exame gravado a
+ * 10 s, aberto com o ajuste em 60 s, dizia "-6 min" onde eram 60 s. O exame
+ * salvo diz o dele no cabecalho; o em gravacao, o examFlow ja da o congelado.
+ * Le o cabecalho a cada chamada, sem guardar por id: um id volta a ser usado
+ * depois de apagar o exame mais recente, e o guardado seria o de outro exame.
+ */
+static uint32_t viewIntervalSec(void)
+{
+    examHeader_t h;
+    if(viewExamId != 0u && viewExamId != examStoreRecordingId() &&
+       examStoreReadHeader(viewExamId, &h) && h.sampleIntervalMs >= 1000u)
+        return h.sampleIntervalMs / 1000u;
+    uint32_t ivl = examFlowSampleIntervalMs() / 1000u;
+    return ivl ? ivl : 10u;
+}
+
 /** Quantas amostras o exame que estamos vendo ja tem. */
 static uint32_t viewTotal(void)
 {
@@ -269,8 +289,7 @@ static uint32_t viewSpanSamples(void)
     }
 
     uint32_t seg = (uint32_t)spanMin[viewSpanIdx] * 60u;
-    uint32_t ivl = examFlowSampleIntervalMs() / 1000u;
-    if(ivl == 0u) ivl = 10u;
+    uint32_t ivl = viewIntervalSec();   /* o do exame mostrado (R16-24) */
 
     uint32_t n = seg / ivl;
     return (n > pts) ? n : pts;   /* nunca menos de um ponto por amostra */
@@ -625,7 +644,7 @@ static void refreshLive(void)
     }
     lv_obj_remove_flag(bt_live, LV_OBJ_FLAG_HIDDEN);
 
-    uint32_t seg = viewBack * (examFlowSampleIntervalMs() / 1000u);
+    uint32_t seg = viewBack * viewIntervalSec();   /* R16-24 */
     if(seg < 3600u)
         lv_label_set_text_fmt(lb_live, "-%u %s", (unsigned)(seg / 60u),
                               TXT(STR_MIN_SHORT));

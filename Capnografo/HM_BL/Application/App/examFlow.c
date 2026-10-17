@@ -44,6 +44,8 @@ static uint32_t    lastMarkerT_s;
 static char        pendingNote[EXAM_NOTE_LEN];
 static uint32_t    lastExamId;
 static bool        autoFinished;   /* encerrado pelo teto de 24 h */
+static bool        capTentou;      /* no teto, o fechamento ja foi tentado (R16-20) */
+static uint32_t    capDesdeMs;     /* desde a ultima tentativa no teto */
 /* Exame que o reinicio interrompeu (R16-07): o aviso da tela inicial vale ate
  * comecar outro exame. */
 static uint32_t    interruptedId;
@@ -272,6 +274,8 @@ bool examFlowStartRecording(void)
 
     state = EXAM_RECORDING;
     autoFinished = false;
+    capTentou  = false;
+    capDesdeMs = 0;
     interruptedId = 0;           /* o aviso do exame interrompido vale ate aqui (R16-07) */
     interruptedLastEpoch = 0;
     elapsedMs = 0;
@@ -323,6 +327,18 @@ bool examFlowMarkerNote(const char * text)
      * pelo t_s crescente. Nos dois caminhos o t_s da nota e o da amostra
      * marcada mais recente, entao a sequencia nunca anda para tras. */
     if(markerPending) {
+        /* SEGUNDA NOTA antes de a amostra marcada ser gravada (R16-23, revisao
+         * de 16/10/2026): junta a primeira, separada por " / ", em vez de a
+         * apagar calada. O que nao cabe em EXAM_NOTE_LEN sai do fim da
+         * segunda, e nunca da primeira. */
+        if(pendingNote[0] != 0) {
+            const size_t usado = strlen(pendingNote);
+            if(usado + 3u < (size_t)EXAM_NOTE_LEN - 1u) {
+                strncat(pendingNote, " / ", (size_t)EXAM_NOTE_LEN - 1u - usado);
+                strncat(pendingNote, text, (size_t)EXAM_NOTE_LEN - 1u - strlen(pendingNote));
+            }
+            return true;
+        }
         strncpy(pendingNote, text, EXAM_NOTE_LEN - 1);
         pendingNote[EXAM_NOTE_LEN - 1] = 0;
         return true;
@@ -469,6 +485,15 @@ void examFlowTick(uint32_t dtMs)
      * examFlowFinish(), e a proxima chamada tenta de novo. */
     if(dtMs >= EXAM_MAX_DURATION_MS - elapsedMs) {
         elapsedMs = EXAM_MAX_DURATION_MS;
+        /* Uma tentativa por EXAM_CAP_RETRY_MS (R16-20, revisao de 16/10/2026).
+         * Com o armazenamento falhando, a tentativa se repetia a cada volta do
+         * laco: 200 escritas do cabecalho por segundo, ate a memoria voltar. */
+        if(capTentou) {
+            capDesdeMs += dtMs;
+            if(capDesdeMs < EXAM_CAP_RETRY_MS) return;
+        }
+        capTentou  = true;
+        capDesdeMs = 0;
         if(examFlowFinish() != 0u) autoFinished = true;
         return;
     }

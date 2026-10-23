@@ -35,7 +35,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 80 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
 | [04](04-ARQUITETURA.md) | Arquitetura, com os esquemas | §5.3 | conferida no código |
 | [05](05-PROJETO-DETALHADO.md) | Projeto detalhado | §5.4 | por item de software; não por unidade |
-| [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida no ELF, com o software legado da MDI; ⚠️ LGPL ligada estaticamente; anomalias conhecidas avaliadas em 14/10, menos a NemaGFX e as três bibliotecas Arduino |
+| [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida no ELF, com o software legado da MDI; ⚠️ LGPL ligada estaticamente; anomalias conhecidas avaliadas em 14 e 23/10, para todos os SOUP do binário |
 | [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 38 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
 | [08](08-VERIFICACAO-E-RASTREABILIDADE.md) | Verificação e rastreabilidade | §5.5 a §5.7 | resultados de 24/09, a matriz requisito → teste e a cadeia perigo → requisito → teste |
 | [09](09-GERENCIA-DE-CONFIGURACAO.md) | Gerência de configuração | §8 | git, tags, pacotes, build reproduzível |

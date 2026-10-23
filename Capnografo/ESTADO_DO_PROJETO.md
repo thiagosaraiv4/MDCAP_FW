@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **17/10/2026, madrugada, perto das 4 h** — **R16-28, R16-29, R16-30 E R16-36 CORRIGIDOS NO SIMULADOR: A R16 FICA COM 27 DOS 36 ACHADOS CORRIGIDOS.** O que vem do disco passa a ser conferido (cabeçalho e amostras); o arquivo vazio de um começo que falhou é removido; o rasterizador tem o teto de 255; 31/02 não passa no cadastro, e a exportação que falha devolve o exame da tela. Ficam nove achados: R16-05, R16-14, R16-16, R16-17 e R16-31 a R16-34, que pedem a bancada (com o fio do VBAT do R16-11), e o R16-35, no `mag_uart.c` protegido. Bateria **1262 ok / 0 falhas** na plataforma normal, duas vezes; 8 sabotagens, todas pegas; firmware 510.092 B de código, `.bss` 2.474.688 B, sem aviso novo.
+> Última atualização: **23/10/2026** — **ANOMALIAS CONHECIDAS DA NEMAGFX E DAS TRÊS BIBLIOTECAS ARDUINO LEVANTADAS (DOC-SW-06 §1.3): TRÊS POSSÍVEIS NA TELA DA PLACA, PARA OLHAR NA BANCADA, E UM DEFEITO LATENTE NO DRIVER DO CARREGADOR.** Da NemaGFX não há lista do fabricante; o rastreador do LVGL, que distribui o binário, foi percorrido, e o nosso `.a` é idêntico ao da 9.6.0 e do `master`. Podem aparecer na placa: ícones com cor errada, porque o `lv_conf.h` não pede o alinhamento de 4 bytes que a GPU exige (lvgl#9975, relatado no nosso kit); o resto de um rótulo em retângulos brancos depois de um caractere que falta na fonte (lvgl#9966, corrigido na 9.6.0); e um triângulo mais escuro nas barras de rolagem (lvgl#7337). E a lvgl#9362 mostra que a falta de espera da `40a64b3` já corrompeu o framebuffer de outra U5. Nas bibliotecas Arduino, nenhum CVE, e nada delas roda no kit; para a placa do produto, o `getRegister()` do BQ24295 grava 0x01 no registrador antes de ler (latente: hoje só lê registradores só de leitura), e o BQ27441 não espera os 66 µs que a TI pede entre pacotes. Só leitura e documentação: nenhum código mudou.
+>
+> Antes, em **17/10/2026, madrugada, perto das 4 h** — **R16-28, R16-29, R16-30 E R16-36 CORRIGIDOS NO SIMULADOR: A R16 FICA COM 27 DOS 36 ACHADOS CORRIGIDOS.** O que vem do disco passa a ser conferido (cabeçalho e amostras); o arquivo vazio de um começo que falhou é removido; o rasterizador tem o teto de 255; 31/02 não passa no cadastro, e a exportação que falha devolve o exame da tela. Ficam nove achados: R16-05, R16-14, R16-16, R16-17 e R16-31 a R16-34, que pedem a bancada (com o fio do VBAT do R16-11), e o R16-35, no `mag_uart.c` protegido. Bateria **1262 ok / 0 falhas** na plataforma normal, duas vezes; 8 sabotagens, todas pegas; firmware 510.092 B de código, `.bss` 2.474.688 B, sem aviso novo.
 >
 > Antes, em **17/10/2026, madrugada, mais tarde** — **R16-20, R16-21, R16-23, R16-24 E R16-25 CORRIGIDOS NO SIMULADOR.** No teto de 24 h com o armazenamento falhando, o fechamento é tentado uma vez por segundo; a cor do RQ julga o número mostrado, e os tempos da janela são os instantes gravados; duas notas da mesma amostra se juntam; os gráficos de um exame salvo usam o intervalo dele; o CSV não leva fórmula nem coluna partida no nome e nas notas. Bateria **1253 ok / 0 falhas** na plataforma normal, duas vezes; 13 sabotagens, todas pegas; firmware 509.916 B de código, `.bss` 2.474.688 B, sem aviso novo.
 >
@@ -107,13 +109,19 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - da revisão de 16/10 (`HM_BL/Docs/REVISAO-2026-10-16.md` §6): sanidade por SWD
   (SHCSR, PWR_VOSR, PLL3CFGR), a numeração das listas da GPU (R16-05), a
   deriva do relógio do MSI (R16-17), o domínio de backup (R16-11), o RX solto
-  (R16-35) e o HSE parado (R16-34).
+  (R16-35) e o HSE parado (R16-34);
+- dos SOUP, em 23/10 (DOC-SW-06 §1.3): ligar o alinhamento de 4 bytes do LVGL
+  e olhar os ícones (lvgl#9975); aplicar a `672e8f5` ou desligar o substituto
+  de glifo (lvgl#9966); olhar as barras de rolagem e os cantos arredondados
+  pequenos (lvgl#7337 e #7866).
 
 **3. Depende da eletrônica do produto**
 - som de alarme (não há backend de áudio nem buzzer no kit);
 - armazenamento não volátil (exames, ajustes, limites e calibração em RAM);
 - exportação por USB: host com alimentação, ou a placa como disco;
-- energia: módulo de carga e bateria herdado, não adaptado.
+- energia: módulo de carga e bateria herdado, não adaptado; antes de ligar o
+  carregador, corrigir o `getRegister()` do BQ24295, que grava antes de ler, e
+  os 66 µs entre pacotes do BQ27441 (DOC-SW-06 §1.3).
 
 **4. Depende de decisão do Thiago ou da equipe clínica**
 - limiares clínicos de alarme (D-6; a planilha nunca chegou);
@@ -174,9 +182,10 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
   ele até sair pacote novo.
 
 **7. Documentação, processo e legal**
-- 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP (14/10: LVGL, stb_truetype,
-  HAL/CMSIS/BSP, USB e newlib levantados, DOC-SW-06 §1.3; faltam NemaGFX e
-  Arduino);
+- 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP, ✅ para todos os SOUP do
+  binário (14/10: LVGL, stb_truetype, HAL/CMSIS/BSP, USB e newlib; 23/10:
+  NemaGFX e as três bibliotecas Arduino; DOC-SW-06 §1.3, com as ações na
+  bancada e no módulo de energia);
   avaliação do software legado;
 - DT-3: LGPL ligada estaticamente (a tela de Licenças cita as duas desde 14/10,
   sem o texto completo da LGPL: análise jurídica da empresa); a licença da

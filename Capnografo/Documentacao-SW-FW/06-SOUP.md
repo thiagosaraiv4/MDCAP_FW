@@ -5,7 +5,7 @@
 | **Documento** | DOC-SW-06, Lista e avaliação de SOUP e de software legado |
 | **Cláusula** | IEC 62304 §4.4 (software legado), §5.3.3 e §5.3.4 (requisitos de SOUP), §7.1.2 e §7.1.3 (SOUP como causa de risco), §8.1.2 (identificação) |
 | **Base** | fontes e ELF do commit `c556901`; revisão de 25/09/2026, depois da auditoria da documentação |
-| **Situação** | lista conferida no código **e no ELF** (`arm-none-eabi-nm`). A **avaliação de anomalias conhecidas** foi feita em 14/10/2026 (§1.3), menos a NemaGFX, sem lista pública, e as três bibliotecas Arduino |
+| **Situação** | lista conferida no código **e no ELF** (`arm-none-eabi-nm`). A **avaliação de anomalias conhecidas** foi feita em 14/10/2026 e completada em 23/10/2026, com a NemaGFX e as três bibliotecas Arduino (§1.3) |
 
 SOUP é todo software que entra no produto sem ter sido desenvolvido sob o
 processo deste projeto. **Software legado** (§4.4) é o que a própria MDI escreveu
@@ -82,25 +82,43 @@ jurídica é da empresa.
 
 ### 1.3 Anomalias conhecidas (§7.1.3)
 
-**Levantamento de 14/10/2026**, na web e conferido contra o binário e o código.
-Cobre LVGL, stb_truetype, a HAL, o CMSIS e o BSP da ST, a biblioteca USB e a
-newlib. **Falta**: a NemaGFX, que não tem lista pública de defeitos (perguntar à
-Think Silicon), e os repositórios das três bibliotecas Arduino, que servem a
-chips que o kit não tem. A errata do silício do STM32U5G9 é hardware e fica
-para a bancada.
+**Levantamento de 14/10/2026**, na web e conferido contra o binário e o código:
+LVGL, stb_truetype, a HAL, o CMSIS e o BSP da ST, a biblioteca USB e a newlib.
+**Completado em 23/10/2026** com a NemaGFX e as três bibliotecas Arduino. A
+Think Silicon e a ST não publicam lista de defeitos da NemaGFX: o registro
+público é o rastreador do LVGL, que distribui o binário: as issues que citam
+a NemaGFX, de 10/2024 até 23/10/2026, foram listadas todas, e lidas as que
+tocam o que o aparelho usa. Das bibliotecas Arduino, os repositórios de
+origem, com issues e pull requests, e o histórico das correções do `String`
+no Arduino. A errata do silício do STM32U5G9 é hardware e fica para a
+bancada.
 
 | SOUP | O que se publicou | Afeta o produto? |
 |---|---|---|
-| LVGL 9.5.0 | Nenhum aviso de segurança publicado (página de *security advisories* do repositório, 14/10). Não houve 9.5.x; a 9.6.0, de 16/09/2026, traz cerca de 271 correções (CHANGELOG da v9.6.0) | **Sim, uma, latente:** commit `40a64b3` (PR #10230), "ensure cmd end wait in !LV_USE_OS mode". Na nossa cópia, com `LV_USE_OS = LV_OS_NONE`, o despacho da NemaGFX dá a tarefa por pronta logo depois de enviar a lista de comandos, e preenchimento, imagem, borda, linha, triângulo e arco não esperam a GPU terminar (só o texto espera). Uma tarefa por software na mesma área pode começar antes e ser pintada por cima. O quadro entregue ao display sai completo, porque o LVGL espera a GPU antes (`lv_draw_wait_for_finish`). Nunca visto na placa. **Ação: aplicar a correção na bancada e medir**, porque ela acrescenta esperas sem teto (R-1). O diff está em `HM_BL/Docs/patch-lvgl-40a64b3-nemagfx-sem-so.diff`. É outro mecanismo que o possível rasgo do `flush_cb` (DOC-SW-10) |
+| LVGL 9.5.0 | Nenhum aviso de segurança publicado (página de *security advisories* do repositório, 14/10). Não houve 9.5.x; a 9.6.0, de 16/09/2026, traz cerca de 271 correções (CHANGELOG da v9.6.0) | **Sim, uma, latente:** commit `40a64b3` (PR #10230), "ensure cmd end wait in !LV_USE_OS mode". Na nossa cópia, com `LV_USE_OS = LV_OS_NONE`, o despacho da NemaGFX dá a tarefa por pronta logo depois de enviar a lista de comandos, e preenchimento, imagem, borda, linha, triângulo e arco não esperam a GPU terminar (só o texto espera). Uma tarefa por software na mesma área pode começar antes e ser pintada por cima. O quadro entregue ao display sai completo, porque o LVGL espera a GPU antes (`lv_draw_wait_for_finish`). Nunca visto na nossa placa; é o mecanismo da lvgl#9362, em que outro usuário viu o framebuffer corromper ao pintar um retângulo simples numa U5A9 com o LVGL sem `LV_USE_OS`, e resolveu com a mesma espera. **Ação: aplicar a correção na bancada e medir**, porque ela acrescenta esperas sem teto (R-1). O diff está em `HM_BL/Docs/patch-lvgl-40a64b3-nemagfx-sem-so.diff`. É outro mecanismo que o possível rasgo do `flush_cb` (DOC-SW-10) |
 | LVGL 9.5.0, outras da 9.6.0 | laço infinito e acesso fora do vetor no cache de máscara circular (`f9c0597`, renderizador por software, cantos arredondados); laço infinito no cálculo de layout (`ec3b2d5`, flex); verificações de alocação que faltavam (arco `fbbc2cc`, sombra e máscara `8783e15`, buffer de glifo do rótulo `50693fc`, estouro em `lv_calloc` `6645af0`, alinhamento no TLSF `9242b9f`); referência a variável de pilha no desenho de rótulo (`01b1bca`); rolagem do campo de uma linha (`607ce5a`); sinal numa conta da matriz de botões (`1e334db`) | **Possivelmente**, em funções que o aparelho usa; nenhum foi visto. Os dois laços infinitos, lidos pelos diffs em 14/10, **são pouco prováveis aqui**: o da máscara circular (`circ_calc_aa4`) aparece com raio enorme (o caso da correção usa um objeto de 2560 px com raio de 1280), e os raios do aparelho são de poucos px; o do layout pede tamanho em porcentagem com mínimo ou máximo dentro de um pai de tamanho por conteúdo, ou mínimo maior que máximo, e o aparelho não usa mínimo nem máximo de tamanho (os nove `LV_PCT` ficam em contêineres de tamanho fixo). As alocações só pesam com heap esgotado. **Decisão do projeto**: subir para a 9.6.x ou aplicar estas correções uma a uma, com a bateria e a bancada |
 | stb_truetype (modificado) | CVE-2022-25514, CVE-2022-25515 e CVE-2022-25516 (v1.26): leitura fora do vetor com arquivo de fonte malicioso; contestados, porque a biblioteca declara servir só a fonte confiável | **Não:** a única fonte é a `System_Font`, constante embutida no firmware; nenhuma fonte entra de fora |
 | STM32 USB Device Library | Os CVEs publicados da ST (CVE-2021-34259, CVE-2021-34268, CVE-2021-42553) são da pilha de **host** (`USBH_ParseCfgDesc`, `USBH_ParseDevDesc`) | **Não:** o firmware só usa a pilha de dispositivo; `nm` no ELF de 14/10: 0 símbolos `USBH_`, 64 `USBD_`. A versão da biblioteca não está declarada nos fontes |
 | HAL 1.6.3, CMSIS de dispositivo 1.4.3, BSP da STM32U5G9J-DK2 1.2.1 (os do pacote CubeU5 1.9.0, conferidos nos `#define` de versão) | São os mais recentes publicados (notas de versão de 03/06/2026). A HAL lista "N/A" em limitações conhecidas; as limitações do pacote são de outros componentes (USBX, NetXDuo, Wi-Fi, exemplos) | **Não**, pelo que está publicado. Uma nota da 1.9.0 manda ligar o relógio da DCACHE2 só com a GPU2D em uso: já está assim, com o motivo escrito (`board_shim.c:85-96`, `main.c:198-224`) |
 | newlib-nano | CVE-2019-14871 a CVE-2019-14878: ponteiro nulo quando uma alocação interna falha (`REENT_CHECK`), corrigidos na 3.3.0 com `--enable-newlib-reent-check-verify` | **Não:** a GNU Arm 14.3 do STM32CubeIDE 2.2.0 traz a newlib **4.5.0** (`_newlib_version.h`) com `_REENT_CHECK_VERIFY 1` (`newlib.h`) |
+| NemaGFX (S-03), a biblioteca NemaPVG | Nem a Think Silicon nem a ST publicam lista de defeitos. O nosso `.a` é idêntico ao das tags v9.5.0 e v9.6.0 e do `master` do LVGL (mesmo hash de blob do git, 23/10): não há binário mais novo. Publicado: o retângulo arredondado **semitransparente** sai com um triângulo mais escuro (`nema_fill_rounded_rect_aa`, lvgl#7337), corrigido para a U5 pela biblioteca "revC" (PR #8138, 04/2025); a NemaPVG, que é a do U5G9, entrou dois meses depois (PR #8430), e ninguém disse se traz a correção. E o antisserrilhado pobre em cantos e círculos de raio pequeno no U5G9 com a NemaVG ligada (lvgl#7866, fechada sem resposta; aqui a NemaVG é desligada) | **Possivelmente, só na aparência.** Os únicos retângulos arredondados semitransparentes das telas são as barras de rolagem das listas (60 %). **Ação: olhar na placa** as barras de rolagem e os cantos arredondados pequenos |
+| Adaptador NemaGFX (S-04): alinhamento | Imagem cuja origem não está alinhada em 4 bytes sai com cores erradas, relatado no nosso kit, a STM32U5G9J-DK2 (lvgl#9975, aberta, 04/2026). A saída confirmada por dois usuários é `LV_ATTRIBUTE_MEM_ALIGN_SIZE 4` com `LV_ATTRIBUTE_MEM_ALIGN __attribute__((aligned(4)))`; a nota proposta para o `lv_conf.h` diz que a NemaGFX pede buffer de imagem alinhado em palavra | **Possivelmente.** O nosso `lv_conf.h` tem `LV_ATTRIBUTE_MEM_ALIGN_SIZE 1` e `LV_ATTRIBUTE_MEM_ALIGN` vazio, e o firmware compila com `-Os`, em que, diz o próprio `lv_conf.h`, os dados podem não sair alinhados. Os quatro ícones Lucide (A8) começam em endereço múltiplo de 4 no ELF de 17/10, mas por acaso: nada no código garante. E cada linha deles tem 18 bytes, então as linhas seguintes não ficam alinhadas; se a GPU exige isso também, não está publicado. Os glifos são desenhados no `draw_buf` do LVGL, alinhado em 4 (`LV_DRAW_BUF_ALIGN`). **Ação: ligar o alinhamento de 4 bytes e olhar os ícones na placa** |
+| Adaptador NemaGFX (S-04): substituto de glifo | Com `LV_USE_FONT_PLACEHOLDER 1`, o glifo que falta desenha o retângulo de substituto e deixa a GPU no modo de preenchimento: os glifos seguintes do mesmo rótulo saem como retângulos brancos (lvgl#9966; corrigido na 9.6.0, `672e8f5`, 20 linhas em `lv_draw_nema_gfx_label.c`) | **Possivelmente.** Temos `LV_USE_FONT_PLACEHOLDER 1`, e a nossa cópia não tem a correção. Cai no substituto o caractere que nem a fonte TrueType nem a Montserrat de reserva têm (`tt_font.c` devolve falso no `.notdef`), por exemplo um nome relido do disco com byte estranho. Só com a GPU: o simulador desenha por software, e a bateria não vê. **Ação: aplicar a `672e8f5`, ou desligar o substituto** |
+| Adaptador NemaGFX (S-04): os outros | Artefatos em rótulos no U5G9 com a NemaPVG, que o autor resolveu desligando a DCACHE2 (lvgl#9796). Imagem girada mais escura (lvgl#9402) ou escalada sem desenhar (`9e61721`, 9.6.0). Com `LV_USE_OS`, a tarefa dada por pronta antes de a GPU terminar (lvgl#10851, aberta em 19/10/2026). Um literal `0.5` em `double` no desenho de glifo de 1 a 4 bits, que puxa soft-float: 9 % da CPU numa cena de texto no U5G9 (`eaeed76`, 9.6.0) | **Não**, nos quatro: a DCACHE2 está desligada e a SRAM fica fora do cache (`main.c:198-230`); o aparelho não gira nem escala imagem; o firmware é `LV_OS_NONE`, e o caso sem sistema operacional é o da `40a64b3`, acima; e o soft-float só custa tempo, e só na Montserrat de reserva (4 bits), porque a fonte TrueType entrega A8 |
+| String (S-13) | Nenhum CVE. A cópia corresponde ao `WString.cpp` do núcleo AVR do Arduino entre 07/2016 e 07/2019 (tem a correção `5dd628a`, do `move` de uma String inválida, e não a `c270eaa`, do teste de nulo no destrutor), reformatada e com `ltoa`, `ultoa` e `dtostrf` próprios. Corrigido depois, no ArduinoCore-API: `concat` e `copy` com `strcpy` passam do tamanho pedido quando o texto é mais longo (`59dd995`, `d6fd84f`); `move` que copia em vez de mover, e cópia sobreposta quando a origem é a própria String (`9668aa6`, `b99609e`); o construtor de `float` e `double`, com 33 bytes, estoura com número grande (`952d776`, `3c76ef2`; no núcleo AVR, em 2025 e 2026) | **Não**, no uso de hoje. Dos 12 símbolos no ELF, o `concat` só recebe literais, com o tamanho tirado do `strlen`; o `move` só recebe temporários; os construtores numéricos não estão no binário. E nada disso roda no kit, que não tem o carregador |
+| BQ24295 (S-14) | Nenhum. Os dois repositórios de origem não têm issue nem pull request: `VIDI-X/VIDI-X_BQ24295`, o "v.1.1" do cabeçalho (três commits, de 28/03/2024), e `daumemo/Arduino_BQ24295`, de 03/06/2020, de que ela deriva | — (o defeito que importa é da porta para a HAL: tabela de baixo) |
+| BQ27441 (S-15) | A cópia é a v1.1.0 da SparkFun, de 29/03/2020, a última (tem as funções do PR #6 e a correção da issue #4), passada da `Wire` para a HAL. O repositório tem 11 issues, 6 abertas. A que pesa: **a TI exige 66 µs de barramento livre entre pacotes** (issues #12 e #14, abertas; folha de dados SLUSBH1C, §9.5.4.3 e tabela 8.11), e acima de 100 kHz o subcomando tem de ir em escritas de 1 byte. A mesma seção proíbe repetir um comando padrão mais de duas vezes por segundo, sob pena de o medidor reiniciar. As outras são de configuração (`setCapacity`, limiares de SOC1: #2, #11, #12) de dúvida de uso (#5, #8, #9, #13) e do nome no gerenciador de bibliotecas (#7); o PR #10, fechado sem entrar, diz que a temperatura vem em 0,1 K | **Possivelmente, na placa do produto.** O `BatteryStats()` faz sete leituras seguidas, sem espera, e o `readControlWord` escreve 2 bytes e lê logo em seguida. Leitura que falha devolve 0, e só a tensão é conferida: com a tensão boa e a carga falhando, a barra mostraria "0 %" com a bateria vazia. A cadência está dentro do limite: uma leitura de cada comando por segundo (`appTask`, 1000 ms). As funções de configuração e a de temperatura não estão no binário. **No kit, nada disso roda**: o `hi2c4` não é inicializado, a tensão volta 0 e o resto não é lido |
 
 Referências: github.com/lvgl/lvgl/security/advisories; github.com/lvgl/lvgl/releases;
 docs/src/changelog/CHANGELOG.mdx da tag v9.6.0; github.com/lvgl/lvgl/commit/40a64b3;
-nvd.nist.gov para os CVEs citados; o aviso da Census Labs sobre a newlib.
+nvd.nist.gov para os CVEs citados; o aviso da Census Labs sobre a newlib. Para
+a NemaGFX e as bibliotecas Arduino (23/10): as issues e os PRs citados, em
+github.com/lvgl/lvgl; github.com/sparkfun/SparkFun_BQ27441_Arduino_Library
+(issues e tags); github.com/VIDI-X/VIDI-X_BQ24295 e
+github.com/daumemo/Arduino_BQ24295; os históricos do `WString.cpp` em
+github.com/arduino/ArduinoCore-avr e do `api/String.cpp` em
+github.com/arduino/ArduinoCore-API; as folhas de dados da TI SLUSBH1C
+(BQ27441-G1) e SLUSBC1B (BQ24295).
 
 Anomalias que o projeto achou **por conta própria** nos SOUP:
 
@@ -112,6 +130,8 @@ Anomalias que o projeto achou **por conta própria** nos SOUP:
 | LVGL | `lv_timer` não recupera atraso: temporizador de 500 ms não é relógio | R4-01. **Contornado em 06/10**: o relógio do exame saiu do temporizador (`examTimerTick`, no laço) |
 | LVGL | `CLICKED` chega também depois de toque longo | R-8. **Contornado em 07/10**: o toque em abortar só abre uma pergunta, e descartar pede um segundo toque |
 | newlib (nosys) | `_sbrk` sem limite | R-1/R-5, a decidir |
+| BQ24295, na porta para a HAL | `getRegister()` **grava 0x01 no registrador antes de ler**: usa `HAL_I2C_Mem_Write` com um byte de dado onde o original só apontava o endereço. Os registradores 00 a 07 são de leitura e escrita (SLUSBC1B, §8.6.1), e 0x01 neles desligaria, no REG05, a terminação, o watchdog e o temporizador de segurança da carga; no REG01, a própria carga; e baixaria, no REG00, a corrente de entrada para 150 mA. E o construtor global roda antes do `main()`, com o `hi2c4` zerado: a HAL responde ocupado, a detecção do chip (`gReady`) nunca dá verdadeiro, e ninguém a lê | **Latente.** Hoje só entram no binário as leituras do 0x0A (no construtor) e do 0x08 (`getStatus`), que são só de leitura. Mas o arquivo tem 36 chamadas sobre 00 a 07, nos getters e nos setters que leem antes de gravar. **Corrigir antes de ligar qualquer uma**, com o módulo de energia |
+| String, no `powerManager.cpp` | `batt = bq24295.getStatus()` monta uma String de seis pedaços por segundo, e `batt` nunca é lida | só na placa do produto, e só com o medidor respondendo: alocações a cada segundo no heap da newlib, com o `_sbrk` sem limite (linha acima). Tirar com o módulo de energia |
 
 ---
 
@@ -166,12 +186,16 @@ lacuna de documentação e o plano (manter, documentar ou retirar).
 ## 5. Pendências da qualidade
 
 1. **Levantar as anomalias conhecidas** de cada SOUP (§1.3). Feito em 14/10/2026
-   para LVGL, stb_truetype, HAL/CMSIS/BSP, USB e newlib; faltam a NemaGFX e as
-   bibliotecas Arduino.
+   para LVGL, stb_truetype, HAL/CMSIS/BSP, USB e newlib, e em 23/10/2026 para a
+   NemaGFX e as bibliotecas Arduino. As ações que ele deixou são de bancada
+   (alinhamento, substituto de glifo, retângulos semitransparentes) e do módulo
+   de energia (BQ24295 e BQ27441); estão no DOC-SW-10 §3.
 2. **LGPL:** análise de isolamento ou troca (§1.1). Feito em 14/10/2026: as três
    bibliotecas na tela de Licenças, e a licença da `BQ27441` lida no repositório
    de origem (MIT).
 3. **NemaGFX:** obter a licença de redistribuição do binário da Think Silicon.
+   Junto, perguntar à ST se há lista de defeitos da NemaGFX e se a NemaPVG do
+   LVGL traz a correção da revC (lvgl#7337).
 4. **Fonte Ubuntu modificada:** renomear, como pede a cláusula 2 da UFL, ou
    decidir outra fonte.
 5. **Software legado:** avaliar cada componente em uso. `SensorSpo2`, `EtCO2` e

@@ -119,5 +119,5 @@ fases.
 | Registro de mudança com efeito sobre risco | vigente só desde 25/09/2026; o anterior foi reconstituído |
 | Build de produção | o oficial é o do CubeIDE, mas ele só tem a configuração Debug com `DEMO=1`; a de produção não existe (DOC-SW-09 §3) |
 | Justificativa do simulador como ambiente de teste | escrita em 25/09 (DOC-SW-08 §2.1), sem aprovação |
-| Anomalias de SOUP | avaliadas em 14/10 para LVGL, stb_truetype, ST e newlib (DOC-SW-06 §1.3); faltam a NemaGFX, sem lista pública, e as três bibliotecas Arduino |
+| Anomalias de SOUP | avaliadas em 14/10 para LVGL, stb_truetype, ST e newlib, e em 23/10 para a NemaGFX, pelo rastreador do LVGL, e as três bibliotecas Arduino (DOC-SW-06 §1.3) |
 | Requisitos de origem | a proposta e a "Sugestão de telas" não estão no repositório; a planilha clínica nunca chegou |

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **23/10/2026** — **ANOMALIAS CONHECIDAS DA NEMAGFX E DAS TRÊS BIBLIOTECAS ARDUINO LEVANTADAS (DOC-SW-06 §1.3): TRÊS POSSÍVEIS NA TELA DA PLACA, PARA OLHAR NA BANCADA, E UM DEFEITO LATENTE NO DRIVER DO CARREGADOR.** Da NemaGFX não há lista do fabricante; o rastreador do LVGL, que distribui o binário, foi percorrido, e o nosso `.a` é idêntico ao da 9.6.0 e do `master`. Podem aparecer na placa: ícones com cor errada, porque o `lv_conf.h` não pede o alinhamento de 4 bytes que a GPU exige (lvgl#9975, relatado no nosso kit); o resto de um rótulo em retângulos brancos depois de um caractere que falta na fonte (lvgl#9966, corrigido na 9.6.0); e um triângulo mais escuro nas barras de rolagem (lvgl#7337). E a lvgl#9362 mostra que a falta de espera da `40a64b3` já corrompeu o framebuffer de outra U5. Nas bibliotecas Arduino, nenhum CVE, e nada delas roda no kit; para a placa do produto, o `getRegister()` do BQ24295 grava 0x01 no registrador antes de ler (latente: hoje só lê registradores só de leitura), e o BQ27441 não espera os 66 µs que a TI pede entre pacotes. Só leitura e documentação: nenhum código mudou.
+> Última atualização: **23/10/2026, noite** — **A LISTA DO QUE FALTA POSTA EM DIA, E A ANÁLISE DAS NORMAS DE 16/10 REGISTRADA NO DOC-SW-01 §11.1.** Na lista: os nove achados da R16 que pedem a bancada, cada um com o que é; a pergunta da Owen na D-18; o desempenho essencial e a escolha de um processador entre as decisões; o que a análise das normas deixou para fazer sem a placa (MISRA, teste de unidade com cobertura, análise de pilha); e as normas sem nada escrito. No DOC-SW-01, a avaliação ponto a ponto contra a classe C, com os números de hoje, o que o texto de referência dizia e a norma não diz, e as duas recomendações; e a lista de normas corrigida, que dizia que a IEC 60601-1 é só da placa. Só documentação: nenhum código mudou.
+>
+> Antes, em **23/10/2026** — **ANOMALIAS CONHECIDAS DA NEMAGFX E DAS TRÊS BIBLIOTECAS ARDUINO LEVANTADAS (DOC-SW-06 §1.3): TRÊS POSSÍVEIS NA TELA DA PLACA, PARA OLHAR NA BANCADA, E UM DEFEITO LATENTE NO DRIVER DO CARREGADOR.** Da NemaGFX não há lista do fabricante; o rastreador do LVGL, que distribui o binário, foi percorrido, e o nosso `.a` é idêntico ao da 9.6.0 e do `master`. Podem aparecer na placa: ícones com cor errada, porque o `lv_conf.h` não pede o alinhamento de 4 bytes que a GPU exige (lvgl#9975, relatado no nosso kit); o resto de um rótulo em retângulos brancos depois de um caractere que falta na fonte (lvgl#9966, corrigido na 9.6.0); e um triângulo mais escuro nas barras de rolagem (lvgl#7337). E a lvgl#9362 mostra que a falta de espera da `40a64b3` já corrompeu o framebuffer de outra U5. Nas bibliotecas Arduino, nenhum CVE, e nada delas roda no kit; para a placa do produto, o `getRegister()` do BQ24295 grava 0x01 no registrador antes de ler (latente: hoje só lê registradores só de leitura), e o BQ27441 não espera os 66 µs que a TI pede entre pacotes. Só leitura e documentação: nenhum código mudou.
 >
 > Antes, em **17/10/2026, madrugada, perto das 4 h** — **R16-28, R16-29, R16-30 E R16-36 CORRIGIDOS NO SIMULADOR: A R16 FICA COM 27 DOS 36 ACHADOS CORRIGIDOS.** O que vem do disco passa a ser conferido (cabeçalho e amostras); o arquivo vazio de um começo que falhou é removido; o rasterizador tem o teto de 255; 31/02 não passa no cadastro, e a exportação que falha devolve o exame da tela. Ficam nove achados: R16-05, R16-14, R16-16, R16-17 e R16-31 a R16-34, que pedem a bancada (com o fio do VBAT do R16-11), e o R16-35, no `mag_uart.c` protegido. Bateria **1262 ok / 0 falhas** na plataforma normal, duas vezes; 8 sabotagens, todas pegas; firmware 510.092 B de código, `.bss` 2.474.688 B, sem aviso novo.
 >
@@ -64,12 +66,13 @@
 
 ---
 
-## 📋 O QUE FALTA, LISTA COMPLETA (13/10/2026, posta em dia em 14/10)
+## 📋 O QUE FALTA, LISTA COMPLETA (13/10/2026, posta em dia em 23/10)
 
 Pedida pelo Thiago em 13/10 ("o que ainda falta, lista completa de tudo que
 precisa"). Montada dos requisitos (DOC-SW-03), da análise de risco (DOC-SW-07),
 do backlog (DOC-SW-10), do documento de liberação (DOC-SW-11) e do relatório
-(§7), no estado do commit `419b12b`. **Quase tudo depende de três coisas fora do
+(§7), no estado do commit `419b12b`, e posta em dia em 23/10 sobre o `2ca79eb`,
+com a R16 e a análise das normas (DOC-SW-01 §11.1). **Quase tudo depende de três coisas fora do
 código: o formato dos dados do MAG4, a placa na bancada e decisões do Thiago ou
 da equipe clínica.** Quem mexer num item atualiza esta lista.
 
@@ -106,10 +109,21 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
   quadros por segundo da barra de desempenho, e nenhum travamento;
 - refazer o build oficial do CubeIDE, criar a configuração `DEMO=0` e provar que
   gera o mesmo binário do Makefile (DT-1);
-- da revisão de 16/10 (`HM_BL/Docs/REVISAO-2026-10-16.md` §6): sanidade por SWD
-  (SHCSR, PWR_VOSR, PLL3CFGR), a numeração das listas da GPU (R16-05), a
-  deriva do relógio do MSI (R16-17), o domínio de backup (R16-11), o RX solto
-  (R16-35) e o HSE parado (R16-34);
+- da revisão de 16/10 (`HM_BL/Docs/REVISAO-2026-10-16.md` §6), os achados que o
+  simulador não alcança, começando pela sanidade por SWD (SHCSR, PWR_VOSR,
+  PLL3CFGR):
+  - R16-05: a numeração das listas da GPU volta a zero e a espera passa direto;
+  - R16-14: a pausa do silêncio (120 s) dura de ~140 a ~200 s, a medir;
+  - R16-16: os `assert()` do rasterizador continuam no firmware, e o `_exit`
+    congela a tela (parte do R-1);
+  - R16-17: o relógio do exame sai do MSI, sem o LSE travando nem supervisão;
+  - R16-31: MemManage, BusFault e UsageFault desligadas, tudo vira HardFault;
+  - R16-32: os retornos da configuração de tensão e de alimentação descartados;
+  - R16-33: a faixa de entrada da PLL3 do LTDC, a conferir no RM0456;
+  - R16-34: o HSE parado sem supervisão, com o painel congelando;
+  - do R16-11, o fio do VBAT e o domínio de backup (a regra do relógio sem
+    hora já está feita);
+  - o R16-35, o RX solto, é no `mag_uart.c` protegido: item 4;
 - dos SOUP, em 23/10 (DOC-SW-06 §1.3): ligar o alinhamento de 4 bytes do LVGL
   e olhar os ícones (lvgl#9975); aplicar a `672e8f5` ou desligar o substituto
   de glifo (lvgl#9966); olhar as barras de rolagem e os cantos arredondados
@@ -132,12 +146,20 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - CV da monitoração (populacional) × CV do resultado (amostral);
 - da revisão de 16/10: como mostrar a calibração feita com o relógio sem hora,
   que hoje aparece como "nunca calibrado" (R16-11, do lado seguro);
+- da D-18 (17/10): a pergunta citou três equações de predito (Harris-Benedict,
+  Mifflin e ESPEN), e a regra "só adultos" pegou também a de Owen; Schofield e
+  OMS já recusavam menores. Confirmar, ou tirar a Owen da regra;
 - exame abortado guardado como "interrompido" em vez de apagado (débito da D-5);
 - quem pode calibrar: operador ou só serviço autorizado;
 - classe de segurança do software (proposta: C) e as severidades e
   probabilidades da análise de risco, em branco;
+- o desempenho essencial do M1 (IEC 60601-1, 4.3) e a indicação de uso, de que
+  dependem a classe e a validação do PEMS (DOC-SW-01 §11.1);
+- um processador ou dois: a recomendação de 16/10 é manter um, tratar tudo
+  como classe C e investir no R-1 (DOC-SW-01 §11.1);
 - autorização para mexer em `demo_backends.*` e `mag_uart.c`: dela dependem o
-  aviso "dados de demonstração" e o tema que se perde ao reiniciar;
+  aviso "dados de demonstração", o tema que se perde ao reiniciar e o R16-35
+  (RX sem pull-up lê ruído com o cabo solto);
 - nome da fonte Ubuntu modificada (a licença pede renomear);
 - daltonismo: âmbar perto do vermelho de "Apagar", curva de EE perto do vermelho
   de alarme;
@@ -157,11 +179,20 @@ curta, e o `ESPEC_INTERFACE_MAG4.md` atualizado, com as perguntas acima.
 - ✅ compilar com mais avisos além de `-Wall` (14/10: `-Wextra` no Makefile, sem aviso novo e sem defeito achado); os `check-arm*.sh` não existem mais, e o backlog dizia que sim;
 - ✅ caso para a guarda de `MemVertex` do rasterizador (14/10; a do glifo composto continua sem caso);
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
-- 🟡 correções da revisão de 16/10 (§6 e §7 do documento): ✅ R16-01 a R16-04,
-  R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18 a R16-30 e R16-36 (16 e
-  17/10; com as decisões D-10 a D-19); ficam para a bancada R16-05, R16-14,
-  R16-16, R16-17, o fio do VBAT do R16-11 e R16-31 a R16-34; o R16-35 é no
-  `mag_uart.c`, protegido.
+- ✅ correções da revisão de 16/10 que o simulador alcança (§7 do documento): 27
+  dos 36 achados, em 16 e 17/10, com as decisões D-10 a D-19 (commits `613c9f5`
+  a `d6cbfd8`); os nove que faltam estão no item 2, e o R16-35, no item 4;
+- ✅ anomalias conhecidas da NemaGFX e das bibliotecas Arduino (23/10,
+  `2ca79eb`; DOC-SW-06 §1.3);
+- o que a análise das normas de 16/10 deixou (DOC-SW-01 §11.1): uma linha de
+  base MISRA em `Application/App` (cppcheck com o complemento MISRA, ou
+  ferramenta paga); teste de unidade com cobertura (Unity, CMock e Ceedling, e
+  gcov) nos arquivos que controlam perigo; análise de pilha, com o pior caso e
+  a procura de recursão; e a justificativa do pool do LVGL;
+- tirar a `String` do driver do carregador, montada a cada segundo e nunca lida,
+  e deixar prontas, sem aplicar, as correções de bancada dos SOUP: o
+  alinhamento de 4 bytes, o substituto de glifo e o `getRegister()` do BQ24295
+  (DOC-SW-06 §1.3).
 
 Os três primeiros estão no commit `decf2cd` (14/10). Os drivers e a tela de
 Licenças, na segunda leva, commits `bc53901` e `63905db` (14/10; o primeiro subiu
@@ -185,17 +216,23 @@ visual do alarme) e A-08 (tracejado na curva de VCO2).
 - 🟡 DT-2: anomalias conhecidas e CVEs dos SOUP, ✅ para todos os SOUP do
   binário (14/10: LVGL, stb_truetype, HAL/CMSIS/BSP, USB e newlib; 23/10:
   NemaGFX e as três bibliotecas Arduino; DOC-SW-06 §1.3, com as ações na
-  bancada e no módulo de energia);
-  avaliação do software legado;
+  bancada e no módulo de energia); falta a avaliação do software legado;
 - DT-3: LGPL ligada estaticamente (a tela de Licenças cita as duas desde 14/10,
   sem o texto completo da LGPL: análise jurídica da empresa); a licença da
   terceira biblioteca, a BQ27441, foi achada em 14/10: MIT, no repositório de
   origem;
 - DT-4: aprovação e controle de versão dos documentos, quem executou cada teste,
   plano de integração, unidades de software;
-- avaliação formal das mudanças de 06/10 a 14/10 (as de 14/10 já registradas no
-  DOC-SW-07 §3.1, com o efeito sobre risco; a avaliação em si é do RT), e a de
-  usabilidade da pergunta de abortar;
+- avaliação formal das mudanças de 06/10 a 17/10 (as de 14 a 17/10 já
+  registradas no DOC-SW-07 §3.1, com o efeito sobre risco; a avaliação em si é
+  do RT), e a de usabilidade da pergunta de abortar;
+- padrão de codificação, análise estática e ferramenta de teste de unidade:
+  nenhum adotado, e o plano tem de declará-los (IEC 62304, 5.1.4; DOC-SW-01
+  §11.1);
+- normas sem nada escrito: a cláusula 14 da IEC 60601-1 (PEMS), a ISO 80601-2-55
+  (monitor de gases respiratórios), o arquivo de usabilidade da IEC 62366-1 e o
+  sistema de gestão da qualidade (ISO 13485, RDC 665/2022), que a IEC 62304
+  pressupõe (DOC-SW-01 §4);
 - a constante de versão do firmware continua em 1.0.0.
 
 **8. Simulador de apresentação: ✅ concluído, sai da lista.** Em 15/10/2026 o

@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/10/2026** — **A COBRANÇA AO FORNECEDOR DO MAG4 FOI ENVIADA; O THIAGO ESPERA OS PROTOCOLOS REVISADOS, E O KIT FOI ENVIADO E DEVE CHEGAR NESTA SEMANA.** Registrado no item 1 da lista do que falta. Só documentação.
+> Última atualização: **24/10/2026** — **A COBRANÇA AO FORNECEDOR DO MAG4 FOI ENVIADA, E O THIAGO ESPERA OS PROTOCOLOS REVISADOS; NESTA SEMANA CHEGA SÓ UM DEV KIT DO STM32U5, SEM O MAG.** Com o dev kit, entra na bancada o que não depende do MAG (item 2 da lista do que falta); o R-1 e o R-7 continuam esperando o MAG. Só documentação.
 >
 > Antes, em **23/10/2026, noite** — **A LISTA DO QUE FALTA POSTA EM DIA, E A ANÁLISE DAS NORMAS DE 16/10 REGISTRADA NO DOC-SW-01 §11.1.** Na lista: os nove achados da R16 que pedem a bancada, cada um com o que é; a pergunta da Owen na D-18; o desempenho essencial e a escolha de um processador entre as decisões; o que a análise das normas deixou para fazer sem a placa (MISRA, teste de unidade com cobertura, análise de pilha); e as normas sem nada escrito. No DOC-SW-01, a avaliação ponto a ponto contra a classe C, com os números de hoje, o que o texto de referência dizia e a norma não diz, e as duas recomendações; e a lista de normas corrigida, que dizia que a IEC 60601-1 é só da placa. Só documentação: nenhum código mudou.
 >
@@ -93,11 +93,16 @@ da equipe clínica.** Quem mexer num item atualiza esta lista.
 
 **Enviada.** A cobrança de 14/10 (`RASCUNHO-MENSAGEM-MAG4.md`, com o
 `ESPEC_INTERFACE_MAG4.md` atualizado e as perguntas acima) foi mandada pelo
-Thiago. Em 24/10 ele contou que espera os **protocolos revisados** e que **o kit
-foi enviado e deve chegar nesta semana**. Com o kit na bancada, entram o R-1 e
-o R-7, que o Thiago só libera com a placa no depurador e o MAG ligado.
+Thiago. Em 24/10 ele contou que espera os **protocolos revisados**; o MAG ainda
+não tem data. O que chega nesta semana é só o dev kit do STM32U5 (item 2).
 
 **2. Depende da placa na bancada** (em 12/10 não havia ST-LINK ligado)
+
+**Em 24/10 o Thiago avisou que um dev kit do STM32U5 foi enviado e deve chegar
+nesta semana, sem o MAG.** Com ele dá para fazer o que está abaixo e não depende
+do MAG. O R-1 (watchdog) e o R-7 (recepção da UART) continuam esperando a
+bancada com o MAG ligado, como o Thiago decidiu.
+
 - gravar o firmware atual: nada foi gravado desde o pacote de 10/09, então
   nenhuma correção desde 24/09 rodou no alvo;
 - medir no alvo: relógio do exame (R-4), pergunta de abortar (R-8), contador de

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/10/2026** — **A COBRANÇA AO FORNECEDOR DO MAG4 FOI ENVIADA, E O THIAGO ESPERA OS PROTOCOLOS REVISADOS; NESTA SEMANA CHEGA SÓ UM DEV KIT DO STM32U5, SEM O MAG.** Com o dev kit, entra na bancada o que não depende do MAG (item 2 da lista do que falta); o R-1 e o R-7 continuam esperando o MAG. Só documentação.
+> Última atualização: **24/10/2026, tarde** — **O ROTEIRO DA PRIMEIRA SESSÃO COM O DEV KIT, COM FOCO EM 60 QUADROS POR SEGUNDO (`HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`).** O painel varre a 62,6 Hz, e o orçamento é 16 ms por quadro. Os suspeitos, lidos no código: a fonte TrueType rasterizada a cada redesenho e a GPU esperada a cada letra; o esmaecimento das páginas numa camada de 24 KB; a cópia entre os dois framebuffers pela CPU; o `-Os`. O build do Makefile de hoje tem o mesmo arranjo de RAM do `GRAVAR-3`, que rodou fluido. Antes da sessão, falta contar quadros entregues: hoje o `g_perf` conta voltas do laço. Só documentação.
+>
+> Antes, em **24/10/2026** — **A COBRANÇA AO FORNECEDOR DO MAG4 FOI ENVIADA, E O THIAGO ESPERA OS PROTOCOLOS REVISADOS; NESTA SEMANA CHEGA SÓ UM DEV KIT DO STM32U5, SEM O MAG.** Com o dev kit, entra na bancada o que não depende do MAG (item 2 da lista do que falta); o R-1 e o R-7 continuam esperando o MAG. Só documentação.
 >
 > Antes, em **23/10/2026, noite** — **A LISTA DO QUE FALTA POSTA EM DIA, E A ANÁLISE DAS NORMAS DE 16/10 REGISTRADA NO DOC-SW-01 §11.1.** Na lista: os nove achados da R16 que pedem a bancada, cada um com o que é; a pergunta da Owen na D-18; o desempenho essencial e a escolha de um processador entre as decisões; o que a análise das normas deixou para fazer sem a placa (MISRA, teste de unidade com cobertura, análise de pilha); e as normas sem nada escrito. No DOC-SW-01, a avaliação ponto a ponto contra a classe C, com os números de hoje, o que o texto de referência dizia e a norma não diz, e as duas recomendações; e a lista de normas corrigida, que dizia que a IEC 60601-1 é só da placa. Só documentação: nenhum código mudou.
 >
@@ -102,6 +104,12 @@ não tem data. O que chega nesta semana é só o dev kit do STM32U5 (item 2).
 nesta semana, sem o MAG.** Com ele dá para fazer o que está abaixo e não depende
 do MAG. O R-1 (watchdog) e o R-7 (recepção da UART) continuam esperando a
 bancada com o MAG ligado, como o Thiago decidiu.
+
+**O roteiro da primeira sessão está em `HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`**
+(24/10), com o foco que o Thiago pediu: o firmware a 60 quadros por segundo, já
+que as gravações de 10/09 rodaram "pesadas". O painel varre a 62,6 Hz. Antes de
+o kit chegar: a instrumentação de quadros no `g_perf`, o script de medida por
+SWD e as variantes compiladas (B0 a B7).
 
 - gravar o firmware atual: nada foi gravado desde o pacote de 10/09, então
   nenhuma correção desde 24/09 rodou no alvo;

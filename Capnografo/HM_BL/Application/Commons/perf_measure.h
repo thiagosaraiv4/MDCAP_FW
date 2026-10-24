@@ -45,8 +45,34 @@ typedef struct {
     uint32_t charts_us;      /**< Microseconds spent updating chart data */
     uint32_t font_us;        /**< Microseconds spent in TT font rasterizer */
     uint32_t max_render_us;  /**< Worst-case render time */
-    uint32_t frame_count;    /**< Total rendered frames */
+    uint32_t frame_count;    /**< Voltas do laco principal, e NAO quadros: ver `frames` */
+
+    /* PARA A BANCADA (24/10/2026, HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md).
+     *
+     * Os seis de cima nao respondem "quantos quadros por segundo": o
+     * frame_count conta voltas do laco, e o render_us mede o lv_timer_handler()
+     * inteiro, com os timers das telas dentro. Os de baixo sao lidos por SWD
+     * (tools/bancada-desempenho.py), sem desenhar nada na tela: o contador
+     * desenhado do pacote B de 10/09 custava quadro ele mesmo.
+     *
+     * Acrescentados NO FIM, para os seis antigos nao mudarem de lugar. Todos
+     * uint32_t, sem buraco: o script le de 4 em 4 bytes, e o perf_measure.c
+     * para o build se o tamanho mudar. */
+    uint32_t tick_ms;        /**< HAL_GetTick() da ultima volta: o relogio da propria leitura */
+    uint32_t frames;         /**< Quadros entregues ao LTDC (flush_cb com o ultimo pedaco) */
+    uint32_t draw_us;        /**< RENDER_START a RENDER_READY do ultimo quadro desenhado */
+    uint32_t draw_max_us;    /**< O pior deles; zera-se escrevendo 0 por SWD */
+    uint32_t refr_us;        /**< REFR_START a REFR_READY: layout, copia entre buffers, desenho e entrega */
+    uint32_t refr_max_us;    /**< O pior deles */
+    uint32_t glyphs;         /**< Letras rasterizadas pela fonte TrueType */
+    uint32_t font_us_sum;    /**< Tempo somado dessas letras */
+    uint32_t touch_us;       /**< A ultima leitura do GT911 */
+    uint32_t touch_max_us;   /**< A pior */
+    volatile uint32_t stress; /**< Escrito por SWD: com 1, a tela inteira e invalidada a cada volta (so no build de demonstracao) */
 } perf_metrics_t;
+
+/** Quantos campos de 32 bits tem perf_metrics_t; o script da bancada confere. */
+#define PERF_METRICS_WORDS 17u
 
 extern perf_metrics_t g_perf;
 

@@ -174,10 +174,10 @@ lacuna de documentação e o plano (manter, documentar ou retirar).
 | Ferramenta | Versão | Uso |
 |---|---|---|
 | **STM32CubeIDE** | 2.2.0 | **build oficial de produção** (build gerenciado, `.cproject`) e gravação |
-| GNU Arm Toolchain | 14.3 rel1, do STM32CubeIDE 2.2.0 | compila e liga o firmware |
+| GNU Arm Toolchain | 14.3 rel1, do STM32CubeIDE 2.2.0 | compila e liga o firmware; o `arm-none-eabi-gdb` dela dá ao `tools/bancada-desempenho.py` os endereços e os deslocamentos lidos na placa |
 | GNU Make | a do STM32CubeIDE 2.2.0 | build pelo `Makefile`, conferência independente |
 | STM32CubeMX | a instalada | referência de configuração (`.ioc`) |
-| STM32CubeProgrammer CLI | a do CubeIDE | gravação |
+| STM32CubeProgrammer CLI | a do CubeIDE | gravação, e leitura da placa por SWD sem parar o processador (`tools/bancada-desempenho.py`) |
 | Qt | 6.11.1, MinGW 13.1 | simulador e bateria de testes (ferramenta de verificação) |
 | Python | 3.11 | ferramentas de verificação em `tools/` |
 

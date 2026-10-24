@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/10/2026, tarde** — **O ROTEIRO DA PRIMEIRA SESSÃO COM O DEV KIT, COM FOCO EM 60 QUADROS POR SEGUNDO (`HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`).** O painel varre a 62,6 Hz, e o orçamento é 16 ms por quadro. Os suspeitos, lidos no código: a fonte TrueType rasterizada a cada redesenho e a GPU esperada a cada letra; o esmaecimento das páginas numa camada de 24 KB; a cópia entre os dois framebuffers pela CPU; o `-Os`. O build do Makefile de hoje tem o mesmo arranjo de RAM do `GRAVAR-3`, que rodou fluido. Antes da sessão, falta contar quadros entregues: hoje o `g_perf` conta voltas do laço. Só documentação.
+> Última atualização: **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
+>
+> Antes, em **24/10/2026, tarde** — **O ROTEIRO DA PRIMEIRA SESSÃO COM O DEV KIT, COM FOCO EM 60 QUADROS POR SEGUNDO (`HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`).** O painel varre a 62,6 Hz, e o orçamento é 16 ms por quadro. Os suspeitos, lidos no código: a fonte TrueType rasterizada a cada redesenho e a GPU esperada a cada letra; o esmaecimento das páginas numa camada de 24 KB; a cópia entre os dois framebuffers pela CPU; o `-Os`. O build do Makefile de hoje tem o mesmo arranjo de RAM do `GRAVAR-3`, que rodou fluido. Antes da sessão, falta contar quadros entregues: hoje o `g_perf` conta voltas do laço. Só documentação.
 >
 > Antes, em **24/10/2026** — **A COBRANÇA AO FORNECEDOR DO MAG4 FOI ENVIADA, E O THIAGO ESPERA OS PROTOCOLOS REVISADOS; NESTA SEMANA CHEGA SÓ UM DEV KIT DO STM32U5, SEM O MAG.** Com o dev kit, entra na bancada o que não depende do MAG (item 2 da lista do que falta); o R-1 e o R-7 continuam esperando o MAG. Só documentação.
 >
@@ -107,9 +109,10 @@ bancada com o MAG ligado, como o Thiago decidiu.
 
 **O roteiro da primeira sessão está em `HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`**
 (24/10), com o foco que o Thiago pediu: o firmware a 60 quadros por segundo, já
-que as gravações de 10/09 rodaram "pesadas". O painel varre a 62,6 Hz. Antes de
-o kit chegar: a instrumentação de quadros no `g_perf`, o script de medida por
-SWD e as variantes compiladas (B0 a B7).
+que as gravações de 10/09 rodaram "pesadas". O painel varre a 62,6 Hz. Feitos
+em 24/10, sem placa: a instrumentação de quadros no `g_perf` e o script de
+medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
+(B0 a B7).
 
 - gravar o firmware atual: nada foi gravado desde o pacote de 10/09, então
   nenhuma correção desde 24/09 rodou no alvo;

@@ -10,7 +10,9 @@ dependências, com estas exceções:
 - `font-vs-oficial.py` e `font-cmap.py` usam `fontTools`;
 - `toque-real-windows.py` usa Pillow;
 - `fidelidade-desenho.py` usa Pillow e numpy;
-- `auditoria-quiosque.ps1` é PowerShell 5.1, sem Python.
+- `auditoria-quiosque.ps1` é PowerShell 5.1, sem Python;
+- `bancada-desempenho.py` usa o gravador e o `gdb` que vêm no STM32CubeIDE, e o
+  Pillow só no `--tela`.
 
 > Vieram de `MDCAP_FW/tools/` em 04/09/2026, resgatados antes de a pasta do
 > H743 ser apagada: são da camada de **aplicação**, não do firmware antigo, e
@@ -42,6 +44,7 @@ dependências, com estas exceções:
 | `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
 | `compara-capturas.py <referência> <nova>` | Alguma tela mudou desde a rodada de referência, fora do relógio de parede? Código 1 e a lista das que mudaram; `--prova <pasta>` é o controle negativo. Com ele, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas |
 | `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1. Chama o `sh` do Git: rodar do Git Bash |
+| `bancada-desempenho.py` | **Na placa, pelo cabo do CN8:** quantos quadros por segundo, quanto dura o pior quadro, quanto do tempo vai na fonte, quanto demora o toque e em quanto tempo a numeração da GPU dá a volta (R16-05)? Lê o `g_perf` sem parar o processador, com os endereços tirados do `.elf` pelo `gdb`, e para se o `.elf` não for o do binário gravado. `--zera`, `--estresse 1`, `--estado`, `--tela <png>`; `--confere` confere o `.elf` e as contas sem placa. Roteiro em `HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md` (24/10/2026) |
 | `controle-negativo.py --ancoras` | A âncora de toda sabotagem de `tools/controles/` aparece uma vez só no código? Sem compilar, em segundos. Vale depois de mexer em código que algum controle sabota: em 16/10/2026 o S2 do `roteiro.py` estava com a âncora duplicada e não rodava |
 
 ```bash

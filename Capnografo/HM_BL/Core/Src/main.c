@@ -163,6 +163,7 @@ static void diagLcdPuro(void)
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
 static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
+static void perf_disp_event_cb(lv_event_t * e);
 
 void BoardShim_GpioInit(void);
 void BoardShim_TimersInit(void);
@@ -301,6 +302,13 @@ int main(void)
                            FB_PIXELS * (LV_COLOR_DEPTH / 8),
                            LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(lv_display_driver, flush_cb);
+    /* Tempos de quadro para a bancada (g_perf.draw_us, refr_us). Um registro
+     * por evento, e nao LV_EVENT_ALL: este chegaria tambem a cada
+     * invalidacao, que acontece dezenas de vezes por quadro. */
+    lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_REFR_START, NULL);
+    lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_RENDER_START, NULL);
+    lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_RENDER_READY, NULL);
+    lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_REFR_READY, NULL);
 
     {
         lv_indev_t * indev_touch = lv_indev_create();
@@ -429,6 +437,15 @@ int main(void)
         magUartDrena();
 #endif
 
+#if HM_BL_DEMO
+        /* ESTRESSE DE BANCADA: com g_perf.stress em 1 (escrito por SWD), a tela
+         * inteira e invalidada a cada volta, e os quadros por segundo passam a
+         * medir a CAPACIDADE da tela aberta, e nao quanto ela muda. Medir numa
+         * tela parada nao mede nada: o LVGL so redesenha o que mudou. So no
+         * build de demonstracao; o do produto nao tem isto. */
+        if(g_perf.stress) lv_obj_invalidate(lv_screen_active());
+#endif
+
         uint32_t t = perf_start();
         uint32_t idle_ms = lv_timer_handler();
         g_perf.render_us = perf_stop_us(t);
@@ -436,6 +453,10 @@ int main(void)
             g_perf.max_render_us = g_perf.render_us;
         }
         g_perf.frame_count++;
+        /* O relogio vai junto dos contadores: uma leitura so do g_perf por SWD
+         * ja traz o instante dela, e a conta de quadros por segundo nao depende
+         * do tempo de conexao do gravador. */
+        g_perf.tick_ms = HAL_GetTick();
 
         if(idle_ms > 0) {
             if(idle_ms > 5) idle_ms = 5;
@@ -481,8 +502,45 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_NONE);
         BSP_LCD_SetLayerAddress(0, 0, (uint32_t)px_map);
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);
+        g_perf.frames++;
     }
     lv_display_flush_ready(disp);
+}
+
+/**
+ * Tempos de quadro para a bancada: o desenho (RENDER_START a RENDER_READY) e a
+ * atualizacao inteira (REFR_START a REFR_READY), com a copia entre os dois
+ * framebuffers e a entrega. O LVGL manda REFR_START a cada 16 ms mesmo sem
+ * nada a desenhar; por isso o refr_us so conta as atualizacoes que desenharam,
+ * senao a media seria de tempos vazios.
+ */
+static void perf_disp_event_cb(lv_event_t * e)
+{
+    static uint32_t tRefr, tRender;
+    static bool desenhou;
+
+    switch(lv_event_get_code(e)) {
+        case LV_EVENT_REFR_START:
+            tRefr = perf_start();
+            desenhou = false;
+            break;
+        case LV_EVENT_RENDER_START:
+            tRender = perf_start();
+            desenhou = true;
+            break;
+        case LV_EVENT_RENDER_READY:
+            g_perf.draw_us = perf_stop_us(tRender);
+            if(g_perf.draw_us > g_perf.draw_max_us) g_perf.draw_max_us = g_perf.draw_us;
+            break;
+        case LV_EVENT_REFR_READY:
+            if(desenhou) {
+                g_perf.refr_us = perf_stop_us(tRefr);
+                if(g_perf.refr_us > g_perf.refr_max_us) g_perf.refr_max_us = g_perf.refr_us;
+            }
+            break;
+        default:
+            break;
+    }
 }
 
 /** Toque, pelo GT911 do kit. */
@@ -499,7 +557,13 @@ static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data)
     }
 
     TS_State_t st = {0};
-    if(BSP_TS_GetState(0, &st) == BSP_ERROR_NONE && st.TouchDetected) {
+    /* A leitura do GT911 e I2C dentro do mesmo laco que desenha: se demorar,
+     * o quadro espera. Medida para a bancada (g_perf.touch_us). */
+    uint32_t t = perf_start();
+    int32_t lido = BSP_TS_GetState(0, &st);
+    g_perf.touch_us = perf_stop_us(t);
+    if(g_perf.touch_us > g_perf.touch_max_us) g_perf.touch_max_us = g_perf.touch_us;
+    if(lido == BSP_ERROR_NONE && st.TouchDetected) {
         ultimoX = (int32_t)st.TouchX;
         ultimoY = (int32_t)st.TouchY;
         data->state = LV_INDEV_STATE_PRESSED;

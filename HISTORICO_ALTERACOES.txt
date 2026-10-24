@@ -321,3 +321,6 @@ Marcos, para orientar a busca:
 - 23/10  Lista do que falta posta em dia (R16 de bancada, Owen,
          normas); a analise das normas de 16/10 no DOC-SW-01 11.1,
          e a lista de normas corrigida. Sem mudanca de codigo
+- 24/10  Instrumentacao de quadros no g_perf (lida por SWD) e o
+         tools/bancada-desempenho.py, para o roteiro da primeira
+         sessao com o dev kit (60 fps). Nao rodou na placa ainda

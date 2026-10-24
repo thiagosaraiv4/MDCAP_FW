@@ -141,6 +141,10 @@ const void * TT_get_bitmap_fmt_txt(lv_font_glyph_dsc_t * g_dsc, lv_draw_buf_t * 
     stbtt_MakeGlyphBitmapSubpixel(tt_dsc->font, &bitmap, w, h, (int)stride, scale, g1);
 
     g_perf.font_us = perf_stop_us(t_start);
+    /* A soma e a contagem dizem quanto do quadro e rasterizacao (o roteiro da
+     * bancada): o font_us sozinho e so a ultima letra. */
+    g_perf.glyphs++;
+    g_perf.font_us_sum += g_perf.font_us;
     return draw_buf;
 }
 

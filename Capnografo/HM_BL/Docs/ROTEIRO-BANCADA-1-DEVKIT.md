@@ -69,32 +69,49 @@ código que entrou depois de 02/09, e não na RAM.
 
 ## Antes de o kit chegar (no PC, sem placa)
 
-Hoje o firmware não conta quadros entregues: o `g_perf.frame_count` conta voltas
-do laço, e o `render_us` mede o `lv_timer_handler()` inteiro. Sem isso a sessão
-volta para o "parece pesado". Então, antes:
+Até 24/10 o firmware não contava quadros entregues: o `g_perf.frame_count` conta
+voltas do laço, e o `render_us` mede o `lv_timer_handler()` inteiro. Sem isso a
+sessão voltaria para o "parece pesado".
 
-1. **Instrumentação no firmware**, só no build de demonstração e lida por SWD,
-   sem nada na tela (o contador desenhado na tela do pacote B provavelmente foi
-   o que se leu como "fps baixo", e ele mesmo custa quadro). Campos novos no fim
-   do `g_perf`, para não mexer nos que já existem:
-   - `quadros`: quadros entregues ao LTDC (o `flush_cb` com `is_last`);
-   - `desenho_us` e `desenho_max_us`: de `LV_EVENT_RENDER_START` a
+1. ✅ **Instrumentação no firmware (24/10).** Onze campos novos no fim do
+   `g_perf` (`Application/Commons/perf_measure.h`), lidos por SWD, sem nada na
+   tela: o contador desenhado na tela do pacote B provavelmente foi o que se leu
+   como "fps baixo", e ele mesmo custa quadro.
+   - `frames`: quadros entregues ao LTDC (o `flush_cb` com o último pedaço);
+   - `draw_us` e `draw_max_us`: de `LV_EVENT_RENDER_START` a
      `LV_EVENT_RENDER_READY`, o último e o pior;
-   - `quadro_us` e `quadro_max_us`: de `LV_EVENT_REFR_START` a
-     `LV_EVENT_REFR_READY` (desenho, cópia entre buffers e entrega);
-   - `glifos` e `fonte_us_soma`: letras rasterizadas e o tempo somado delas;
-   - `toque_us` e `toque_max_us`: a leitura do GT911;
-   - `estresse`: escrito por SWD; com 1, a tela inteira é invalidada a cada
-     volta, e o contador dá a capacidade, não a taxa de mudança.
-   Os máximos se zeram escrevendo 0 por SWD. Conferir no simulador que compila,
-   que a bateria passa igual e que as capturas não mudam.
-2. **Um script de medida**, `tools/bancada-desempenho.py`: tira os endereços do
-   `.elf` gravado (`arm-none-eabi-nm`), lê o `g_perf`, o `uwTick` e o
-   `last_cl_id` da NemaGFX duas vezes, N segundos de relógio do PC entre elas,
-   e imprime quadros por segundo, tempos, letras por segundo e submissões da
-   GPU por segundo, com o tempo até a numeração de 24 bits voltar (R16-05). Com
-   `--tela`, lê o `LTDC_L1CFBAR` e baixa o framebuffer no ar para PNG
-   (`HM_BL/Docs/framebuffer-para-png.py`).
+   - `refr_us` e `refr_max_us`: de `LV_EVENT_REFR_START` a
+     `LV_EVENT_REFR_READY` (layout, cópia entre buffers, desenho e entrega), só
+     das atualizações que desenharam;
+   - `glyphs` e `font_us_sum`: letras rasterizadas e o tempo somado delas
+     (`Fonts/tt_font.c`);
+   - `touch_us` e `touch_max_us`: a leitura do GT911;
+   - `tick_ms`: o `HAL_GetTick()` da última volta, para cada leitura trazer o
+     próprio relógio;
+   - `stress`: escrito por SWD; com 1, a tela inteira é invalidada a cada volta,
+     e os quadros por segundo dão a capacidade, não a taxa de mudança. Só no
+     build de demonstração.
+   Os máximos se zeram escrevendo 0 por SWD. Conferido: o firmware compila pelo
+   Makefile com os 7 avisos de sempre (+320 B de código, `g_perf` com 68 bytes,
+   e o build para se a struct ganhar campo que não seja `uint32_t`); a bateria
+   do simulador, sem janela, deu 1262 ok / 0 falhas com os mesmos nomes; das
+   41 capturas, 7 mudaram, todas na data, porque a referência é de 17/10
+   (olhadas). **Na placa, nada disto foi visto ainda:** o primeiro passo da
+   sessão confere que os contadores andam.
+2. ✅ **O script de medida, `tools/bancada-desempenho.py` (24/10).** Tira os
+   endereços e os deslocamentos do `.elf` pelo `gdb` do CubeIDE; lê o `g_perf`
+   inteiro e o `last_cl_id` da NemaGFX duas vezes, pelo gravador em
+   `mode=hotplug` (o processador não para); e imprime quadros por segundo,
+   tempos, letras por segundo, a parte da fonte, o pior toque e as submissões
+   da GPU por segundo, com o tempo até a numeração de 24 bits voltar (R16-05).
+   As taxas usam o relógio da placa; só a da GPU usa o do PC. Antes de medir,
+   confere que o `SystemCoreClock` lido dá 160 MHz: se não der, o `.elf` não é
+   o do binário gravado. Anota cada medida em
+   `D:/arquivo-capnografo/bancada-1/medidas.csv`. Conferido sem placa: o
+   `--confere` acha os endereços (iguais aos do `nm`) e acerta as contas, com o
+   tick e a numeração da GPU dando a volta; quatro sabotagens das contas, todas
+   pegas; um `.elf` de antes da instrumentação é recusado; e sem placa ligada o
+   erro do gravador sai claro.
 3. **As variantes já compiladas**, cada uma de uma cópia limpa do commit e com
    o SHA-1 anotado, em `D:/arquivo-capnografo/bancada-1/`:
 
@@ -130,14 +147,29 @@ diz o que vê.
    "$PROG" -c port=SWD -w build/HM_BL.hex -v -rst
    ```
 
-4. Conferir por SWD, sem parar o processador (`mode=hotplug`): `g_bootStep`
-   no fim do arranque, `g_falta` e `g_gpu2dErro` em 0, `SystemCoreClock` em
-   160.000.000. Os endereços saem do `.elf` gravado e mudam a cada build.
-5. Baixar a tela para PNG e olhar.
+4. Conferir por SWD, sem parar o processador: `g_bootStep` no fim do arranque,
+   `g_falta` e `g_gpu2dErro` em 0, o clock em 160 MHz. Os endereços saem do
+   `.elf` gravado e mudam a cada build:
+
+   ```
+   python tools/bancada-desempenho.py --estado
+   ```
+
+5. Baixar a tela para PNG e olhar:
+   `python tools/bancada-desempenho.py --tela D:/arquivo-capnografo/bancada-1/B0-inicial.png`.
+6. **Conferir que os contadores andam:** medir 10 s parado e 10 s mexendo na
+   tela. Parado, quase nenhum quadro; mexendo, `frames` e `glyphs` sobem, e o
+   `touch_us` deixa de ser zero.
 
 ### 2. A linha de base, no B0 (40 min)
 
-Cada cenário dura 20 s, medido duas vezes. Antes de cada um, zerar os máximos.
+Cada cenário dura 20 s, medido duas vezes, com os máximos zerados antes:
+
+```
+python tools/bancada-desempenho.py --zera --segundos 20 --rotulo "B0 C3"
+```
+
+Para o C7: `--estresse 1`, medir, e `--estresse 0` no fim.
 
 | | cenário | o que se faz |
 |---|---|---|

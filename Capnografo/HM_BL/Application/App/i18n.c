@@ -273,6 +273,24 @@ static const strLang_t str[STR_COUNT] = {
     [STR_FAT]  = {"GORD", "FAT", "GRASA"},
     [STR_CARB] = {"CARB", "CARB", "CARB"},
     [STR_PROT_NA] = {"PROT n/d", "PROT n/a", "PROT n/d"},
+    /* O quinto arco e o painel do nitrogenio (D-20, 27/10/2026). "PROT" nas
+     * tres linguas, como "CARB": e a sigla que o desenho traz. */
+    [STR_PROT]       = {"PROT", "PROT", "PROT"},
+    [STR_UREN_TITLE] = {"Nitrogênio urinário", "Urinary nitrogen", "Nitrógeno urinario"},
+    [STR_UREN_UNIT]  = {"g/24 h", "g/24 h", "g/24 h"},
+    [STR_UREN_HINT]  = {"Da urina de 24 h. Com ele, o PROT entra na composição.",
+                        "From the 24 h urine. With it, PROT enters the composition.",
+                        "De la orina de 24 h. Con él, PROT entra en la composición."},
+    [STR_UREN_RANGE] = {"Entre 0,5 e 60 g/24 h", "Between 0.5 and 60 g/24 h",
+                        "Entre 0,5 y 60 g/24 h"},
+    [STR_UREN_SAVE]  = {"Salvar", "Save", "Guardar"},
+    [STR_UREN_REMOVE] = {"Remover", "Remove", "Quitar"},
+    [STR_UREN_OLD]   = {"Exame em formato antigo: não guarda o nitrogênio",
+                        "Exam in an old format: cannot store nitrogen",
+                        "Examen en formato antiguo: no guarda el nitrógeno"},
+    [STR_UREN_FAIL]  = {"Falha ao gravar o nitrogênio", "Failed to save nitrogen",
+                        "Error al grabar el nitrógeno"},
+    [STR_UREN_BTN]   = {"Nitrogênio", "Nitrogen", "Nitrógeno"},
 
     /* Curtos de proposito: a linha de identificacao tem 452 px para cinco
      * pares, e o rotulo da tela de cadastro traz a unidade dentro dele

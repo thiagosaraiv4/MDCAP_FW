@@ -75,9 +75,12 @@ uint16_t calorimeterVarWindow(void);
 /** A linha "% do predito" do cartao de REE: "--%" com percentual absurdo e
  *  "predito indisponivel" sem predito (D-18). */
 lv_obj_t * calorimeterREEPredLabel(void);
-/** Arcos de substrato: 0 = GORD, 1 = CARB. Sem RQ mostram "--" (14/10/2026). */
+/** Arcos de substrato: 0 = GORD, 1 = CARB, 2 = PROT (D-20). Sem RQ mostram
+ *  "--" (14/10/2026); o PROT, tambem sem o nitrogenio. */
 lv_obj_t * calorimeterSubstrateLabel(uint32_t i);
 lv_obj_t * calorimeterSubstrateArc(uint32_t i);
+/** A celula do arco PROT, que abre o painel do nitrogenio ao toque. */
+lv_obj_t * calorimeterProtCell(void);
 /** O valor do RQ no cartao e na pilula da monitoracao larga. */
 lv_obj_t * calorimeterRQValue(void);
 lv_obj_t * calorimeterPillRQ(void);

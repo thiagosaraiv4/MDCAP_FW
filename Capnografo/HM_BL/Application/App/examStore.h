@@ -69,8 +69,25 @@ extern "C" {
  * Exames da versao 1 CONTINUAM SENDO LIDOS: os deslocamentos consultam a
  * versao. O que nao da para fazer e recuperar um arquivo v1 interrompido — no
  * layout dele, o inicio das notas depende da contagem que se perdeu.
+ *
+ * VERSAO 3 — nitrogenio urinario (D-20, 27/10/2026)
+ *     [cabecalho de 108 bytes][area de notas][amostras...]
+ *   O cabecalho ganhou urineN_dg e dois bytes de reserva, ANTES do crc, que
+ *   tem de ser o ultimo campo: 104 bytes ate a v2, 108 desde a v3. Nao havia
+ *   mais byte livre: o noteCount e o examType ja tinham ocupado o reservado
+ *   e o preenchimento. Todo deslocamento sai de examHeaderBytes(), que olha
+ *   a versao: exame v1 e v2 continua sendo lido, com N = 0 ("nao
+ *   informado"). O que nao se faz e gravar o N num exame v1 ou v2: o
+ *   cabecalho dele nao tem onde, e crescer o cabecalho empurraria notas e
+ *   amostras do arquivo inteiro. examStoreSetUrineN() recusa.
  */
-#define EXAM_FORMAT_VERSION 2
+#define EXAM_FORMAT_VERSION 3
+
+/** Bytes do cabecalho no ARQUIVO, por versao: 104 ate a v2, 108 desde a v3.
+ *  Os 100 primeiros sao os mesmos em todas; o que muda e o que vem antes do
+ *  crc. */
+#define EXAM_HEADER_BYTES_V2  104u
+#define EXAM_HEADER_BYTES_V3  108u
 
 /**
  * Gravacao ABERTA: o bit alto de formatVersion (R16-07, decisao D-14 de
@@ -193,9 +210,19 @@ typedef struct
      *  tamanho e a validacao nao mudam, e exame gravado antes le 0 = pontual,
      *  que e a verdade sobre ele. */
     uint16_t examType;
+    /** Nitrogenio urinario de 24 h, em DECIGRAMAS (125 = 12,5 g/24 h); 0 = nao
+     *  informado. Desde a v3 (D-20, 27/10/2026). Digitado pelo operador, a
+     *  qualquer momento, porque o resultado da urina de 24 h costuma chegar
+     *  depois do exame. Com ele, a composicao separa a proteina e corrige o
+     *  RQ nao proteico (substrates.h). */
+    uint16_t urineN_dg;
+    uint16_t reserved3;         /**< Zerado. Mantem o crc alinhado em 4. */
     uint32_t crc;               /**< Sobre os campos anteriores. */
 } examHeader_t;
-EXAM_STATIC_ASSERT(sizeof(examHeader_t) == 104, "layout de examHeader_t mudou: subir EXAM_FORMAT_VERSION");
+EXAM_STATIC_ASSERT(sizeof(examHeader_t) == EXAM_HEADER_BYTES_V3, "layout de examHeader_t mudou: subir EXAM_FORMAT_VERSION");
+/* Os 100 bytes de antes do urineN_dg sao o cabecalho v2 inteiro sem o crc:
+ * e isso que deixa a v2 ser lida por copia. */
+EXAM_STATIC_ASSERT(offsetof(examHeader_t, urineN_dg) == EXAM_HEADER_BYTES_V2 - 4u, "o cabecalho v2 deixou de ser prefixo do v3");
 
 /*
  * O layout E o formato de arquivo: se um compilador diferente inserir padding,
@@ -367,8 +394,20 @@ bool examStoreIsInterrupted(uint32_t id);
  * de um intervalo escolhido — e ler o arquivo de novo, em vez de guardar o
  * exame inteiro em RAM, mantem o custo em uma amostra de cada vez. */
 
-/** Cabecalho do exame: paciente, inicio, contagem de amostras. */
+/** Cabecalho do exame: paciente, inicio, contagem de amostras. Exame v1 ou
+ *  v2 sai com urineN_dg = 0. */
 bool examStoreReadHeader(uint32_t id, examHeader_t * out);
+
+/**
+ * Grava o nitrogenio urinario (decigramas por 24 h; 0 apaga) no cabecalho
+ * do exame `id` (D-20). Vale para o que esta gravando e para um exame ja
+ * fechado, inclusive o interrompido, que continua marcado como tal. Recusa
+ * exame v1 ou v2, que nao tem o campo (ver EXAM_FORMAT_VERSION).
+ */
+bool examStoreSetUrineN(uint32_t id, uint16_t dg);
+
+/** O exame `id` tem onde guardar o nitrogenio (versao 3 ou mais nova)? */
+bool examStoreHasUrineN(uint32_t id);
 
 /** Quantas amostras o exame tem. 0 se nao der para ler. */
 uint32_t examStoreSampleCount(uint32_t id);

@@ -41,6 +41,7 @@
 #include <gui/calCalib.h>
 #include <gui/calLicenses.h>
 #include <gui/calResults.h>
+#include <gui/nitroPanel.h>
 #include <examResults.h>
 #include <gui/calPatients.h>
 #include <patientArchive.h>
@@ -68,6 +69,7 @@
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
 #include <examStore.h>
+#include <substrates.h>
 #include <gui/calCharts.h>
 #include <alarms.h>
 #include <audio.h>
@@ -6935,6 +6937,535 @@ static void runSubstratosEnergiaTests()
     loadCalHomeScreen();
 }
 
+/* ---- D-20: A PROTEINA PELO NITROGENIO URINARIO (27/10/2026) -----------------
+ *
+ * O arco PROT voltou por decisao do Thiago (D-20): o operador digita o
+ * nitrogenio urinario de 24 h tocando no arco, e a proteina sai do VO2 e do
+ * VCO2 antes da divisao entre gordura e carboidrato (5,92 L de O2 e 4,75 L de
+ * CO2 por grama de N). Sem o nitrogenio, o PROT fica "--" e o resto e a D-19,
+ * ponto por ponto. O valor vai no cabecalho do exame (formato v3, 108 bytes),
+ * sai no resultado e no CSV, e pode ser digitado depois, no resultado de um
+ * exame encerrado; exame v1 ou v2 le "nao informado" e nao o guarda.
+ * Os numeros esperados foram calculados FORA do firmware, em Python, com as
+ * mesmas constantes, e nenhum fica a menos de 0,08 ponto do arredondamento.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/proteina.py).
+ * ------------------------------------------------------------------------ */
+
+/* b1Prepara mora com os baixos tecnicos, logo abaixo. */
+static void b1Prepara(void);
+
+/* Os tres arcos de substrato da monitoracao, "GORD/CARB/PROT". */
+static QString d20Arcos(void)
+{
+    return acTexto(calorimeterSubstrateLabel(0)) + "/" +
+           acTexto(calorimeterSubstrateLabel(1)) + "/" +
+           acTexto(calorimeterSubstrateLabel(2));
+}
+
+/* COM O PAINEL FECHADO, os auxiliares nao tocam em objeto nenhum. Uma
+ * sabotagem que fecha o painel antes da hora fazia o caso seguinte escrever
+ * num campo que nao existe mais, e a bateria caia antes de gravar o registro:
+ * o controle saia "sem registro" em vez de "pego" (N24 e N26, 28/10/2026).
+ * Com o painel aberto, fazem o mesmo de antes. */
+static QString d20Campo(void)
+{
+    if(!nitroPanelIsOpen()) return QString("<painel fechado>");
+    return QString::fromUtf8(lv_textarea_get_text(nitroPanelTextarea()));
+}
+
+static bool d20Desligado(lv_obj_t * o) { return o != NULL && lv_obj_has_state(o, LV_STATE_DISABLED); }
+static bool d20Ligado(lv_obj_t * o)    { return o != NULL && !lv_obj_has_state(o, LV_STATE_DISABLED); }
+static bool d20MsgEm(lv_color_t cor)
+{
+    return nitroPanelMessageLabel() != NULL && p23Cor(nitroPanelMessageLabel(), cor);
+}
+
+/* Escreve no campo do painel aberto (se `txt`) e aperta o botao. O painel se
+ * apaga no proximo lv_timer_handler (lv_obj_delete_async); sem ele, o veu
+ * ainda estaria por cima e pegaria o toque seguinte. */
+static void d20Aperta(const char * txt, lv_obj_t * botao)
+{
+    if(nitroPanelIsOpen() && botao) {
+        if(txt) lv_textarea_set_text(nitroPanelTextarea(), txt);
+        lv_obj_send_event(botao, LV_EVENT_CLICKED, NULL);
+    }
+    lv_timer_handler();
+}
+
+/* A caixa do painel inteira acima do teclado, dentro da pagina. */
+static bool d20CaixaAcimaDoTeclado(void)
+{
+    if(!nitroPanelIsOpen() || !nitroPanelKeyboard()) return false;
+    lv_obj_update_layout(lv_screen_active());
+    lv_area_t cx, kx;
+    lv_obj_get_coords(lv_obj_get_parent(nitroPanelTextarea()), &cx);
+    lv_obj_get_coords(nitroPanelKeyboard(), &kx);
+    return cx.y1 >= SCR_Y0 && cx.y2 < kx.y1 && kx.y2 <= SCR_Y0 + SCR_H;
+}
+
+/* O cabecalho como esta no ARQUIVO, sem passar pelo examStore: os 108 bytes
+ * da v3, e se o crc dos 104 primeiros confere. */
+static bool d20CabecalhoCru(uint32_t id, examHeader_t * h, bool * crcOk)
+{
+    QFile f(examStoreSimPath(id));
+    if(!f.open(QIODevice::ReadOnly)) return false;
+    const QByteArray b = f.read(EXAM_HEADER_BYTES_V3);
+    f.close();
+    if(b.size() != (int)EXAM_HEADER_BYTES_V3) return false;
+    memcpy(h, b.constData(), sizeof(*h));
+    uint32_t crc;
+    memcpy(&crc, b.constData() + EXAM_HEADER_BYTES_V3 - 4u, sizeof(crc));
+    *crcOk = (crc == crc32(b.constData(), EXAM_HEADER_BYTES_V3 - 4u));
+    return true;
+}
+
+static int32_t d20Largura(const char * txt, const lv_font_t * fonte)
+{
+    lv_point_t p;
+    lv_text_get_size(&p, txt, fonte, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return p.x;
+}
+
+static QString d20Linha(const char * l)
+{
+    return QString::fromUtf8(l);
+}
+
+static void runProteinaTests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    const examType_t tipoAntes = hmbl.monitor.examType;
+    b1Prepara();
+    hmbl.monitor.urineN_dg = 0;
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Proteina");
+
+    /* --- a conta, sem a tela --- */
+    {
+        /* A D-19 copiada aqui, operacao por operacao: sem o nitrogenio, nada
+         * pode ter mudado. */
+        bool igual = true;
+        for(int k = 0; k <= 80; k++) {
+            const float rq    = 0.65f + 0.005f * (float)k;
+            const float r     = rq < 0.707f ? 0.707f : (rq > 1.0f ? 1.0f : rq);
+            const float o2Cho = (r - 0.707f) / (1.0f - 0.707f);
+            const float eCho  = o2Cho * 5.047f;
+            const float eFat  = (1.0f - o2Cho) * 4.686f;
+            const int   cho   = (int)((eCho / (eCho + eFat)) * 100.0f + 0.5f);
+            const substrates_t c = substratesCompute(rq, 250.0f, 250.0f * rq, 0u);
+            if(!c.ok || c.hasProt || c.cho != cho || c.fat != 100 - cho) igual = false;
+        }
+        navCheck("D-20: sem o nitrogenio, a composicao e a da D-19 em todo RQ de 0,650 a 1,050, e sem PROT", igual);
+    }
+    const substrates_t n12 = substratesCompute(0.85f, 250.0f, 212.5f, 120u);
+    const substrates_t n85 = substratesCompute(0.85f, 250.0f, 212.5f, 85u);
+    navLog << QString("      D-20: VO2 250, RQ 0,85: N 12 -> %1/%2/%3, N 8,5 -> %4/%5/%6")
+                  .arg(n12.fat).arg(n12.cho).arg(n12.prot).arg(n85.fat).arg(n85.cho).arg(n85.prot);
+    navCheck("D-20: VO2 250, RQ 0,85 e N 12 g/24 h dao GORD 37, CARB 45 e PROT 18 % (conta de fora: 18,44 % de proteina)",
+             n12.ok && n12.hasProt && n12.fat == 37 && n12.cho == 45 && n12.prot == 18);
+    navCheck("D-20: com N 8,5 g/24 h, 41, 46 e 13 %; e os tres somam 100 nos dois",
+             n85.ok && n85.hasProt && n85.fat == 41 && n85.cho == 46 && n85.prot == 13 &&
+             n12.fat + n12.cho + n12.prot == 100 && n85.fat + n85.cho + n85.prot == 100);
+    {
+        /* VO2 100 sao 144 L de O2 por dia, e 25 g de N gastariam 148. */
+        const substrates_t alto = substratesCompute(0.85f, 100.0f, 85.0f, 250u);
+        const substrates_t zero = substratesCompute(0.0f, 0.0f, 0.0f, 120u);
+        const substrates_t nan1 = substratesCompute(NAN, NAN, NAN, 120u);
+        navCheck("D-20: nitrogenio que nao cabe no O2 consumido (25 g com VO2 100) nao da composicao, e nao uma negativa",
+                 !alto.ok);
+        navCheck("D-20: sem VO2 mensuravel, ou com NaN, tambem nao", !zero.ok && !nan1.ok);
+    }
+
+    /* --- a digitacao --- */
+    {
+        uint16_t dg = 0;
+        const bool aceita =
+            nitroParse("12,5", &dg) && dg == 125u &&
+            nitroParse("12.5", &dg) && dg == 125u &&
+            nitroParse("0,5", &dg)  && dg == 5u   &&
+            nitroParse("60", &dg)   && dg == 600u &&
+            nitroParse("8", &dg)    && dg == 80u;
+        dg = 77u;
+        const bool recusa =
+            !nitroParse("", &dg)     && !nitroParse(",", &dg)     && !nitroParse("0,4", &dg) &&
+            !nitroParse("60,1", &dg) && !nitroParse("12,55", &dg) && !nitroParse("1,2,3", &dg) &&
+            !nitroParse("12a", &dg)  && !nitroParse("1000", &dg)  && !nitroParse("-5", &dg) &&
+            !nitroParse("0", &dg)    && dg == 77u;
+        char b1[12], b2[12];
+        nitroFormat(125u, b1, sizeof(b1));
+        nitroFormat(5u, b2, sizeof(b2));
+        navCheck("D-20: a digitacao aceita virgula ou ponto e uma casa, de 0,5 a 60 g/24 h", aceita);
+        navCheck("D-20: e recusa vazio, letra, sinal, duas casas, duas virgulas e fora da faixa, sem mexer no valor", recusa);
+        navCheck("D-20: o valor volta com virgula: 12,5 e 0,5", QString(b1) == "12,5" && QString(b2) == "0,5");
+    }
+
+    /* --- na monitoracao, em Pronto --- */
+    examFlowEnterMonitoring();
+    smPaciente(250.0f);
+    smLeitura.VCO2 = 212.5f;
+    smPasso(2);
+    navLog << QString("      D-20: arcos sem o nitrogenio: %1").arg(d20Arcos());
+    navCheck("D-20: sem o nitrogenio, os arcos sao os da D-19 e o PROT mostra \"--\" na cor neutra",
+             d20Arcos() == "49%/51%/--" && p23Cor(calorimeterSubstrateLabel(2), COL_TEXT_SEC));
+    {
+        lv_obj_update_layout(lv_screen_active());
+        lv_area_t a, v;
+        lv_obj_get_coords(calorimeterSubstrateArc(2), &a);
+        lv_obj_get_coords(calorimeterSubstrateLabel(2), &v);
+        lv_point_t pArco  = { (a.x1 + a.x2) / 2, a.y1 + 6 };
+        lv_point_t pValor = { (v.x1 + v.x2) / 2, (v.y1 + v.y2) / 2 };
+        navCheck("D-20: o toque no arco e no numero do PROT chega a celula, e nao para no arco",
+                 lv_indev_search_obj(lv_screen_active(), &pArco)  == calorimeterProtCell() &&
+                 lv_indev_search_obj(lv_screen_active(), &pValor) == calorimeterProtCell());
+    }
+    toqueComEscorregao(calorimeterProtCell(), 0);
+    navCheck("D-20: o toque de verdade no arco PROT abre o painel do nitrogenio, vazio, com a faixa e sem Remover",
+             nitroPanelIsOpen() && d20Campo().isEmpty() &&
+             d20Desligado(nitroPanelRemoveButton()) &&
+             d20Linha(nitroPanelMessage()) == d20Linha(TXT(STR_UREN_RANGE)) &&
+             !d20MsgEm(COL_ALARM));
+    navCheck("D-20: na monitoracao, a caixa do painel fica inteira acima do teclado",
+             d20CaixaAcimaDoTeclado());
+    d20Aperta("70", nitroPanelSaveButton());
+    navCheck("D-20: 70 g/24 h nao grava: o painel fica aberto, com o numero digitado e a faixa em vermelho",
+             nitroPanelIsOpen() && d20Campo() == "70" && hmbl.monitor.urineN_dg == 0u &&
+             d20MsgEm(COL_ALARM));
+    d20Aperta("12", nitroPanelSaveButton());
+    navLog << QString("      D-20: arcos com 12 g/24 h: %1").arg(d20Arcos());
+    navCheck("D-20: 12 g/24 h grava, fecha o painel e os arcos mudam na hora: GORD 37, CARB 45 e PROT 18 %",
+             !nitroPanelIsOpen() && hmbl.monitor.urineN_dg == 120u && d20Arcos() == "37%/45%/18%" &&
+             p23Cor(calorimeterSubstrateLabel(2), COL_TEXT));
+    smPasso(2);
+    navCheck("D-20: e continuam assim no tique seguinte, com a medida nova", d20Arcos() == "37%/45%/18%");
+
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    const QString campo12 = d20Campo();
+    const bool removivel = d20Ligado(nitroPanelRemoveButton());
+    d20Aperta(NULL, nitroPanelRemoveButton());
+    navCheck("D-20: reaberto, o painel traz 12,0; Remover apaga, e o PROT volta a \"--\"",
+             campo12 == "12,0" && removivel && !nitroPanelIsOpen() &&
+             hmbl.monitor.urineN_dg == 0u && d20Arcos() == "49%/51%/--");
+
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("30", nitroPanelCancelButton());
+    navCheck("D-20: Cancelar fecha sem gravar o que foi digitado",
+             !nitroPanelIsOpen() && hmbl.monitor.urineN_dg == 0u);
+
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    if(nitroPanelIsOpen()) {
+        lv_textarea_set_text(nitroPanelTextarea(), "8,5");
+        lv_obj_send_event(nitroPanelKeyboard(), LV_EVENT_READY, NULL);
+    }
+    lv_timer_handler();
+    navCheck("D-20: o OK do teclado grava como o Salvar: 8,5 g/24 h, PROT 13 %",
+             !nitroPanelIsOpen() && hmbl.monitor.urineN_dg == 85u && d20Arcos() == "41%/46%/13%");
+
+    /* --- o digitado em Pronto vai para o exame que comeca --- */
+    navCheck("D-20: comecar a gravar", examFlowStartRecording());
+    const uint32_t id1 = examStoreRecordingId();
+    examHeader_t cru;
+    bool crcOk = false;
+    bool leu = d20CabecalhoCru(id1, &cru, &crcOk);
+    navLog << QString("      D-20: cabecalho novo: versao %1, %2 bytes, N %3 dg, crc %4")
+                  .arg(EXAM_VERSION_OF(cru.formatVersion)).arg(cru.headerSize).arg(cru.urineN_dg)
+                  .arg(crcOk ? "confere" : "NAO confere");
+    navCheck("D-20: o cabecalho novo e v3, de 108 bytes, com o crc nos quatro ultimos",
+             leu && crcOk && EXAM_VERSION_OF(cru.formatVersion) == 3u &&
+             cru.headerSize == EXAM_HEADER_BYTES_V3);
+    navCheck("D-20: o nitrogenio digitado em Pronto foi para o cabecalho do exame que comecou",
+             leu && cru.urineN_dg == 85u);
+
+    smPasso(20);
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("10", nitroPanelSaveButton());
+    leu = d20CabecalhoCru(id1, &cru, &crcOk);
+    navCheck("D-20: digitado durante a gravacao, vai ao arquivo na hora, sem esperar o flush, e o exame segue aberto",
+             leu && crcOk && cru.urineN_dg == 100u && (cru.formatVersion & EXAM_VERSION_OPEN) != 0u &&
+             examStoreRecordingId() == id1);
+
+    /* Com o armazenamento recusando, nao grava em lugar nenhum: o painel fica
+     * aberto dizendo que falhou, e nem a RAM do exame guarda o numero, que
+     * iria para o arquivo no flush seguinte sem a tela saber (o fechamento,
+     * logo abaixo, tem de sair com os 10 g, e nao com 20). */
+    examStoreSimFailWrites(true);
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("20", nitroPanelSaveButton());
+    const bool falhaGravando = nitroPanelIsOpen() &&
+        d20Linha(nitroPanelMessage()) == d20Linha(TXT(STR_UREN_FAIL)) &&
+        d20MsgEm(COL_ALARM);
+    d20Aperta(NULL, nitroPanelCancelButton());
+    examStoreSimFailWrites(false);
+    navCheck("D-20: com o armazenamento recusando, o painel fica aberto dizendo que nao gravou, e os arcos seguem no valor de antes",
+             falhaGravando && hmbl.monitor.urineN_dg == 100u && d20Arcos() == "39%/46%/15%");
+
+    smPasso(6u * 120u);
+    const uint32_t fim1 = examFlowFinish();
+    examHeader_t h;
+    navCheck("D-20: o exame encerra com o nitrogenio no cabecalho",
+             fim1 == id1 && examStoreReadHeader(id1, &h) && h.urineN_dg == 100u);
+
+    /* Encerrado, a monitoracao ainda mostra o exame (D-12), e o toque no arco
+     * grava no arquivo dele. */
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    const QString campoFim = d20Campo();
+    const bool podeFim = d20Ligado(nitroPanelSaveButton());
+    d20Aperta("11", nitroPanelSaveButton());
+    navCheck("D-20: encerrado, o toque no arco reabre com 10,0 e grava 11 no exame salvo, com o crc valido",
+             campoFim == "10,0" && podeFim && !nitroPanelIsOpen() &&
+             examStoreReadHeader(id1, &h) && h.urineN_dg == 110u &&
+             hmbl.monitor.urineN_dg == 110u && d20Arcos() == "38%/45%/17%");
+
+    /* --- o resultado e o CSV --- */
+    loadCalResultsScreenFor(id1);
+    lv_obj_update_layout(lv_screen_active());
+    const QString comp1 = acTexto(calResultsCompLabel());
+    const QString csv1  = lauCsv(id1);
+    navLog << QString("      D-20: resultado: '%1'; CSV: N %2, GORD %3, CARB %4, PROT %5")
+                  .arg(comp1, lauCampo(csv1, "Nitrogenio urinario (g/24h)"),
+                       lauCampo(csv1, "Gordura (% da energia)"),
+                       lauCampo(csv1, "Carboidrato (% da energia)"),
+                       lauCampo(csv1, "Proteina (% da energia)"));
+    navCheck("D-20: o resultado mostra a composicao com a proteina, e o nitrogenio de que ela saiu",
+             comp1 == d20Linha("GORD 38% \xC2\xB7 CARB 45% \xC2\xB7 PROT 17% \xC2\xB7 N 11,0 g/24 h"));
+    navCheck("D-20: o CSV traz o nitrogenio e a composicao com proteina, iguais aos da tela",
+             lauCampo(csv1, "Nitrogenio urinario (g/24h)") == "11,0" &&
+             lauCampo(csv1, "Gordura (% da energia)") == "38" &&
+             lauCampo(csv1, "Carboidrato (% da energia)") == "45" &&
+             lauCampo(csv1, "Proteina (% da energia)") == "17");
+
+    examStoreSimFailWrites(true);
+    lv_obj_send_event(calResultsNitroButton(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("13", nitroPanelSaveButton());
+    const bool falhaRes = nitroPanelIsOpen() &&
+        d20Linha(nitroPanelMessage()) == d20Linha(TXT(STR_UREN_FAIL));
+    d20Aperta(NULL, nitroPanelCancelButton());
+    examStoreSimFailWrites(false);
+    navCheck("D-20: num exame encerrado, com o armazenamento recusando, tambem: nada muda no arquivo nem na tela",
+             falhaRes && examStoreReadHeader(id1, &h) && h.urineN_dg == 110u &&
+             hmbl.monitor.urineN_dg == 110u && acTexto(calResultsCompLabel()) == comp1);
+
+    lv_obj_send_event(calResultsNitroButton(), LV_EVENT_CLICKED, NULL);
+    const QString campoRes = d20Campo();
+    navCheck("D-20: no resultado, a caixa do painel tambem fica inteira acima do teclado",
+             d20CaixaAcimaDoTeclado());
+    d20Aperta("12", nitroPanelSaveButton());
+    navCheck("D-20: pelo resultado, o botao Nitrogenio reabre com 11,0, grava 12 e a linha muda na hora",
+             campoRes == "11,0" && !nitroPanelIsOpen() &&
+             examStoreReadHeader(id1, &h) && h.urineN_dg == 120u &&
+             acTexto(calResultsCompLabel()) ==
+                 d20Linha("GORD 37% \xC2\xB7 CARB 45% \xC2\xB7 PROT 18% \xC2\xB7 N 12,0 g/24 h"));
+    navCheck("D-20: e, sendo o exame que a monitoracao mostra, os arcos dela passam ao mesmo valor",
+             hmbl.monitor.urineN_dg == 120u);
+
+    /* --- um exame novo nao herda --- */
+    loadCalorimeterScreen();
+    navCheck("D-20: um exame novo, a partir do encerrado", examFlowStartRecording());
+    const uint32_t id2 = examStoreRecordingId();
+    leu = d20CabecalhoCru(id2, &cru, &crcOk);
+    smPasso(2);
+    navCheck("D-20: o exame novo comeca SEM o nitrogenio do anterior, no arquivo e nos arcos",
+             id2 != 0u && id2 != id1 && leu && cru.urineN_dg == 0u &&
+             hmbl.monitor.urineN_dg == 0u && d20Arcos() == "49%/51%/--");
+    smPasso(6u * 120u);
+    examFlowFinish();
+    loadCalResultsScreenFor(id2);
+    const QString comp2 = acTexto(calResultsCompLabel());
+    const QString csv2  = lauCsv(id2);
+    navCheck("D-20: sem o nitrogenio, o resultado diz PROT \"--\" e nao fala em N",
+             comp2 == d20Linha("GORD 49% \xC2\xB7 CARB 51% \xC2\xB7 PROT --"));
+    navCheck("D-20: e o CSV diz \"nao informado\", com a proteina vazia e gordura e carboidrato da D-19",
+             lauCampo(csv2, "Nitrogenio urinario (g/24h)") == "nao informado" &&
+             lauCampo(csv2, "Proteina (% da energia)") == "" &&
+             lauCampo(csv2, "Gordura (% da energia)") == "49" &&
+             lauCampo(csv2, "Carboidrato (% da energia)") == "51");
+    navCheck("D-20: o exame anterior continua com os 12 g dele",
+             examStoreReadHeader(id1, &h) && h.urineN_dg == 120u);
+
+    loadCalResultsScreenFor(id1);
+    lv_obj_send_event(calResultsNitroButton(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("9", nitroPanelSaveButton());
+    navCheck("D-20: gravar no resultado de um exame mais antigo muda so ele, e nao a monitoracao, que mostra outro",
+             examStoreReadHeader(id1, &h) && h.urineN_dg == 90u && hmbl.monitor.urineN_dg == 0u &&
+             acTexto(calResultsCompLabel()) ==
+                 d20Linha("GORD 40% \xC2\xB7 CARB 46% \xC2\xB7 PROT 14% \xC2\xB7 N 9,0 g/24 h"));
+
+    /* --- cabe, nos tres idiomas: o rodape de quatro botoes, a linha da
+     *     composicao (com o N, a mais longa) e os textos do painel --- */
+    {
+        const systemLang_t idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+        bool rodape = true, linha = true, painel = true;
+        int32_t folgaBotao = 9999, folgaEntre = 9999, folgaLinha = 9999;
+        QString rotulos;
+        for(int k = 0; k < 3; k++) {
+            hmbl.settings.general.idiom = idiomas[k];
+            loadCalResultsScreenFor(id1);
+            lv_obj_update_layout(lv_screen_active());
+            lv_area_t nb;
+            lv_obj_get_coords(calResultsNitroButton(), &nb);
+            lv_obj_t * pag = lv_obj_get_parent(calResultsNitroButton());
+            QVector<lv_area_t> bts;
+            for(uint32_t i = 0; i < lv_obj_get_child_count(pag); i++) {
+                lv_obj_t * c = lv_obj_get_child(pag, (int32_t)i);
+                if(!lv_obj_check_type(c, &lv_button_class)) continue;
+                lv_area_t a;
+                lv_obj_get_coords(c, &a);
+                if(a.y1 != nb.y1) continue;
+                bts.append(a);
+                lv_obj_t * l = lv_obj_get_child(c, 0);
+                if(!l) { rodape = false; continue; }
+                lv_area_t la;
+                lv_obj_get_coords(l, &la);
+                const int32_t f = qMin(la.x1 - a.x1, a.x2 - la.x2);
+                if(f < folgaBotao) folgaBotao = f;
+                if(f < 8) rodape = false;
+                if(k == 0) rotulos += QString::fromUtf8(lv_label_get_text(l)) + " | ";
+            }
+            std::sort(bts.begin(), bts.end(),
+                      [](const lv_area_t & p, const lv_area_t & q) { return p.x1 < q.x1; });
+            if(bts.size() != 4 || bts.first().x1 < 24 || bts.last().x2 > 800 - 24) rodape = false;
+            for(int i = 1; i < bts.size(); i++) {
+                const int32_t e = bts[i].x1 - bts[i - 1].x2 - 1;
+                if(e < folgaEntre) folgaEntre = e;
+                if(e < 8) rodape = false;
+            }
+            for(const lv_area_t & a : bts)
+                if(a.y2 - a.y1 + 1 < TOUCH_MIN) rodape = false;
+
+            lv_area_t pc, pp;
+            lv_obj_get_coords(calResultsCompLabel(), &pc);
+            lv_obj_get_coords(calResultsPredLabel(), &pp);
+            const int32_t fl = qMin(pc.x1 - pp.x2 - 1, (int32_t)(800 - 24) - pc.x2);
+            if(fl < folgaLinha) folgaLinha = fl;
+            if(fl < 8) linha = false;
+
+            const char * curtos[4] = { TXT(STR_UREN_HINT), TXT(STR_UREN_RANGE),
+                                       TXT(STR_UREN_OLD), TXT(STR_UREN_FAIL) };
+            for(int i = 0; i < 4; i++)
+                if(d20Largura(curtos[i], &lv_font_tt_14) > 480 - 48) painel = false;
+            if(d20Largura(TXT(STR_UREN_TITLE), &lv_font_tt_20) > 480 - 48) painel = false;
+            const char * botoes[3] = { TXT(STR_CANCEL), TXT(STR_UREN_REMOVE), TXT(STR_UREN_SAVE) };
+            for(int i = 0; i < 3; i++)
+                if(d20Largura(botoes[i], &lv_font_tt_20) > 136 - 16) painel = false;
+        }
+        hmbl.settings.general.idiom = PORTUGUESE;
+        navLog << QString("      D-20: rodape (pt): %1menor folga do rotulo %2 px, entre botoes %3 px; "
+                          "linha da composicao: folga %4 px").arg(rotulos).arg(folgaBotao)
+                          .arg(folgaEntre).arg(folgaLinha);
+        navCheck("D-20: o rodape do resultado tem quatro botoes de toque, sem encostar, com o rotulo dentro, nos tres idiomas",
+                 rodape);
+        navCheck("D-20: a linha da composicao, com o N, nao encosta no % do predito nem passa da margem, nos tres idiomas",
+                 linha);
+        navCheck("D-20: os textos do painel cabem na caixa e nos botoes, nos tres idiomas", painel);
+    }
+
+    /* --- paciente novo: o nitrogenio e do exame, e nao passa ao proximo --- */
+    loadCalorimeterScreen();
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("7", nitroPanelSaveButton());
+    const uint16_t antesDoCadastro = hmbl.monitor.urineN_dg;
+    examFlowStartSetup();
+    navCheck("D-20: comecar o cadastro de um paciente novo esquece o nitrogenio do exame anterior",
+             antesDoCadastro == 70u && hmbl.monitor.urineN_dg == 0u);
+
+    /* --- interrompido: o nitrogenio grava e a marca fica --- */
+    examFlowAbort();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(130);
+    const uint32_t id3 = examStoreRecordingId();
+    const uint32_t n3  = id3 ? examStoreSampleCount(id3) : 0u;
+    itReinicia();
+    const bool interrompido = (id3 != 0u) && examStoreIsInterrupted(id3);
+    loadCalResultsScreenFor(id3);
+    lv_obj_send_event(calResultsNitroButton(), LV_EVENT_CLICKED, NULL);
+    d20Aperta("11", nitroPanelSaveButton());
+    navCheck("D-20: num exame interrompido o nitrogenio grava, e ele continua interrompido, com as amostras todas",
+             interrompido && n3 >= 6u && examStoreReadHeader(id3, &h) && h.urineN_dg == 110u &&
+             examStoreIsInterrupted(id3) && examStoreSampleCount(id3) == n3);
+
+    /* --- exame v2: le "nao informado" e nao guarda ---
+     *
+     * FORJADO byte a byte no layout v2, [cabecalho de 104][notas][amostras],
+     * como o caso do v1 la embaixo: nenhum codigo do projeto grava mais assim. */
+    {
+        const uint32_t idV2 = 999002u;
+        const QString caminho = examStoreSimPath(idV2);
+        QFile::remove(caminho);
+        examHeader_t h2;
+        memset(&h2, 0, sizeof(h2));
+        h2.magic            = EXAM_MAGIC;
+        h2.formatVersion    = 2u;
+        h2.headerSize       = (uint16_t)EXAM_HEADER_BYTES_V2;
+        h2.startEpoch       = 1700000000u;
+        h2.sampleIntervalMs = 10000u;
+        h2.sampleCount      = 36u;
+        strncpy(h2.patientName, "paciente v2", EXAM_NAME_LEN - 1);
+        uint8_t cab[EXAM_HEADER_BYTES_V2];
+        memcpy(cab, &h2, EXAM_HEADER_BYTES_V2 - 4u);
+        const uint32_t crcV2 = crc32(cab, EXAM_HEADER_BYTES_V2 - 4u);
+        memcpy(cab + EXAM_HEADER_BYTES_V2 - 4u, &crcV2, sizeof(crcV2));
+        QByteArray arq((const char *)cab, (int)sizeof(cab));
+        arq.append(QByteArray((int)(EXAM_NOTE_MAX * sizeof(examNote_t)), '\0'));
+        /* O COMECO DA AREA DE NOTAS traz justamente o crc que uma leitura de 108
+         * bytes conferiria, o crc32 dos 104 primeiros. Exame v2 de verdade so faz
+         * isso por acaso, mas assim a recusa pela VERSAO e a unica guarda do
+         * caso: em 28/10 o N9 passou verde porque o crc errado tambem recusava. */
+        const uint32_t armadilha = crc32(arq.constData(), EXAM_HEADER_BYTES_V2);
+        memcpy(arq.data() + EXAM_HEADER_BYTES_V2, &armadilha, sizeof(armadilha));
+        for(uint32_t i = 0; i < 36u; i++) {
+            examSample_t s;
+            memset(&s, 0, sizeof(s));
+            s.t_s  = 10u * (i + 1u);
+            s.VO2  = 250.0f;
+            s.VCO2 = 212.5f;
+            s.RQ   = 0.85f;
+            s.REE  = 1750.0f;
+            arq.append((const char *)&s, (int)sizeof(s));
+        }
+        QFile f(caminho);
+        const bool forjou = f.open(QIODevice::WriteOnly) && f.write(arq) == arq.size();
+        f.close();
+        navCheck("D-20: arquivo v2 forjado", forjou);
+
+        examHeader_t lido;
+        const bool le = examStoreReadHeader(idV2, &lido);
+        const bool recusou = !examStoreSetUrineN(idV2, 100u);
+        QFile g(caminho);
+        QByteArray depois;
+        if(g.open(QIODevice::ReadOnly)) { depois = g.readAll(); g.close(); }
+        navCheck("D-20: o exame v2 continua abrindo, com o nitrogenio \"nao informado\"",
+                 le && lido.urineN_dg == 0u && lido.sampleCount == 36u && !examStoreHasUrineN(idV2));
+        navCheck("D-20: e recusa guardar o nitrogenio, sem mexer em um byte do arquivo",
+                 recusou && depois == arq);
+
+        loadCalResultsScreenFor(idV2);
+        lv_obj_send_event(calResultsNitroButton(), LV_EVENT_CLICKED, NULL);
+        navCheck("D-20: no resultado dele, o painel abre para dizer que o formato antigo nao guarda, sem Salvar nem teclado",
+                 nitroPanelIsOpen() &&
+                 d20Linha(nitroPanelMessage()) == d20Linha(TXT(STR_UREN_OLD)) &&
+                 d20Desligado(nitroPanelSaveButton()) && nitroPanelKeyboard() != NULL &&
+                 lv_obj_has_flag(nitroPanelKeyboard(), LV_OBJ_FLAG_HIDDEN));
+        d20Aperta(NULL, nitroPanelCancelButton());
+        navCheck("D-20: e a composicao dele e a da D-19, com o PROT em \"--\"",
+                 acTexto(calResultsCompLabel()) == d20Linha("GORD 49% \xC2\xB7 CARB 51% \xC2\xB7 PROT --"));
+        navCheck("D-20: o CSV do v2 diz \"nao informado\"",
+                 lauCampo(lauCsv(idV2), "Nitrogenio urinario (g/24h)") == "nao informado");
+        loadCalHomeScreen();
+        QFile::remove(caminho);   /* nao deixa exame forjado na lista */
+    }
+
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    hmbl.monitor.examType  = tipoAntes;
+    hmbl.monitor.urineN_dg = 0;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* ---- R16-20, R16-21, R16-23, R16-24 E R16-25: BAIXOS TECNICOS (17/10/2026) ---
  *
  * Cinco baixos da revisao de 15-16/10 que nao pedem decisao: o fechamento no
@@ -9389,13 +9920,20 @@ static void runNavTest()
         memset(&h1, 0, sizeof(h1));
         h1.magic            = EXAM_MAGIC;
         h1.formatVersion    = 1u;
-        h1.headerSize       = (uint16_t)sizeof(examHeader_t);
+        h1.headerSize       = (uint16_t)EXAM_HEADER_BYTES_V2;
         h1.startEpoch       = 1700000000u;
         h1.sampleIntervalMs = 10000u;
         h1.sampleCount      = 3u;
         h1.noteCount        = 1u;
         strncpy(h1.patientName, "paciente v1", EXAM_NAME_LEN - 1);
-        h1.crc = crc32(&h1, (uint32_t)(sizeof(h1) - sizeof(uint32_t)));
+        /* O CABECALHO V1 TEM 104 BYTES, com o crc nos quatro ultimos (D-20,
+         * 27/10/2026): os 100 primeiros sao os campos que continuam existindo,
+         * na mesma ordem. Forjar com sizeof(examHeader_t), que desde a v3 tem
+         * 108, gravaria um v1 que nunca existiu. */
+        uint8_t cabV1[EXAM_HEADER_BYTES_V2];
+        memcpy(cabV1, &h1, EXAM_HEADER_BYTES_V2 - 4u);
+        const uint32_t crcV1 = crc32(cabV1, EXAM_HEADER_BYTES_V2 - 4u);
+        memcpy(cabV1 + EXAM_HEADER_BYTES_V2 - 4u, &crcV1, sizeof(crcV1));
 
         examSample_t sv[3];
         memset(sv, 0, sizeof(sv));
@@ -9412,7 +9950,7 @@ static void runNavTest()
 
         QFile fv(caminho);
         navCheck("arquivo v1 forjado", fv.open(QIODevice::WriteOnly));
-        fv.write((const char *)&h1, sizeof(h1));
+        fv.write((const char *)cabV1, sizeof(cabV1));
         fv.write((const char *)sv,  sizeof(sv));
         fv.write((const char *)&nv, sizeof(nv));
         fv.close();
@@ -11617,6 +12155,8 @@ static void runNavTest()
     runPreditoAdultoTests();
 
     runSubstratosEnergiaTests();
+
+    runProteinaTests();
 
     runBaixosTecnicosATests();
 

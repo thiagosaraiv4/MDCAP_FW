@@ -56,7 +56,8 @@ SABOTAGENS = [
      'para': ''},
     # ----- R16-27, D-19 -----
     {'id': 'A11', 'o_que': 'os arcos voltam a fracao do O2 (a reta)',
-     'arquivo': CAL, 'espera': 'R16-27:',
-     'de': '    int cho = (int)((eCho / (eCho + eFat)) * 100.0f + 0.5f);',
-     'para': '    int cho = (int)(o2Cho * 100.0f + 0.5f); (void)eCho; (void)eFat;'},
+     # Em substrates.c desde a D-20 (27/10/2026): a mesma conta, no lugar novo.
+     'arquivo': 'HM_BL/Application/App/substrates.c', 'espera': 'R16-27:',
+     'de': '        s.cho = (int)((eCho / (eCho + eFat)) * 100.0f + 0.5f);',
+     'para': '        s.cho = (int)(o2Cho * 100.0f + 0.5f); (void)eCho; (void)eFat;'},
 ]

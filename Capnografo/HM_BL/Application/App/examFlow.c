@@ -108,6 +108,33 @@ uint32_t examFlowLastExamId(void)
     return lastExamId;
 }
 
+/** O exame que a monitoracao mostra: o que grava, ou o encerrado (D-12). */
+static uint32_t exameDaMonitoracao(void)
+{
+    if(state == EXAM_RECORDING) return examStoreRecordingId();
+    if(state == EXAM_FINISHED)  return lastExamId;
+    return 0u;
+}
+
+bool examFlowSetUrineN(uint16_t dg)
+{
+    /* Em Pronto ainda nao ha arquivo: fica em hmbl.monitor, e o
+     * examStoreBegin o leva ao cabecalho quando a gravacao comeca. */
+    const uint32_t id = exameDaMonitoracao();
+    if(id != 0u && !examStoreSetUrineN(id, dg)) return false;
+    hmbl.monitor.urineN_dg = dg;
+    return true;
+}
+
+bool examFlowSetUrineNOf(uint32_t id, uint16_t dg)
+{
+    if(id == 0u || !examStoreSetUrineN(id, dg)) return false;
+    /* Gravado pelo resultado no exame que a monitoracao tambem mostra: os
+     * arcos dela passam a usar o mesmo valor. */
+    if(id == exameDaMonitoracao()) hmbl.monitor.urineN_dg = dg;
+    return true;
+}
+
 uint32_t examFlowElapsedSec(void)
 {
     return elapsedMs / 1000u;
@@ -145,6 +172,9 @@ static void forgetPreviousExam(void)
 {
     examDailyReset(0u, intervalMs);
     markerCount = 0;
+    /* O nitrogenio e do exame, e nao do paciente (D-20): o de ontem nao
+     * vale para hoje. */
+    hmbl.monitor.urineN_dg = 0;
     /* E A HISTORIA DA MONITORACAO (P-25, decisao de 12/10/2026).
      *
      * A gravacao ja a zerava ao comecar (R-3). Faltava o intervalo ANTES dela:
@@ -234,6 +264,11 @@ bool examFlowStartRecording(void)
     /* FINISHED tambem inicia: depois de salvar um exame, o passo natural e
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
+
+    /* DE UM ENCERRADO, EXAME NOVO SEM O NITROGENIO DELE (D-20). Em Pronto, o
+     * digitado antes de gravar vale para este exame, e o examStoreBegin o
+     * grava no cabecalho. */
+    if(state == EXAM_FINISHED) hmbl.monitor.urineN_dg = 0;
 
     /* Avisa o MAG que o exame comeca -- DEPOIS da guarda acima, e isso importa.
      *

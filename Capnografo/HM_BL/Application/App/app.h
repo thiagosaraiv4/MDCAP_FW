@@ -315,6 +315,9 @@ typedef struct
         examType_t examType;   /**< Pontual ou continuo. Escolhido no cadastro. */
         bool showAverage;      /**< Alternancia Atual/Medio da barra inferior (ERU-R02). */
         bool recording;        /**< Gravacao em curso (ERU-R04). */
+        /** Nitrogenio urinario de 24 h do exame da monitoracao, em decigramas;
+         *  0 = nao informado (D-20, 27/10/2026). Zera com exame novo. */
+        uint16_t urineN_dg;
         /* Havia aqui um `uint32_t elapsedSec`, o relogio da barra superior.
          * Saiu em 24/09/2026: contava tiques da tela em qualquer estado e
          * nunca era zerado. O cabecalho usa examFlowElapsedSec(). */

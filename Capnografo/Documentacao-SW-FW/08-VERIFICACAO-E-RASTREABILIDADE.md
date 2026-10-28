@@ -62,6 +62,35 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 16/10/2026
 
+**28/10, madrugada: D-20, o PROT pelo nitrogênio urinário digitado.** Bateria
+**1310 ok / 0 falhas** na plataforma normal, duas vezes: os 1262 de antes
+conferidos pelo nome, e os 48 novos ("D-20: …", `runProteinaTests()`). Os números
+esperados foram calculados fora do firmware, em Python, com as mesmas
+constantes. Firmware pelo Makefile, numa cópia limpa: 515.708 B de código
+(+5.296 B sobre o `d64474f`), `.bss` 2.474.816 B (+80 B), os 7 avisos de sempre.
+
+- *Controle negativo:* 31 sabotagens em `tools/controles/proteina.py`, todas
+  pegas pelo caso certo, e as quatro antigas re-ancoradas em `substrates.c` (S1,
+  S3 e S5 do `substratos.py`, A11 do `grupo3a.py`), pegas. Na primeira rodada,
+  seis não compilaram (o exe preso; o `sim-construir.sh` passou a tentar de
+  novo), duas derrubaram a bateria antes do registro (os auxiliares mexiam no
+  painel já fechado; agora não mexem, e isso só muda o caminho que derrubava),
+  e duas passaram verde por erro da sabotagem ou guarda dupla: o N17 tirava um
+  flag que a célula já tem, e virou duas sabotagens; no N9 o crc também recusava
+  o v2, e o arquivo forjado passou a trazer o crc que a leitura errada conferiria.
+- *Arquivos forjados:* um v2 byte a byte, com a área de notas e 36 amostras,
+  lido sem o nitrogênio e recusado sem mudar um byte; o cabeçalho v3 lido cru
+  do arquivo, com o crc conferido fora do `examStore`.
+- *Toque do Windows:* o painel aberto pelo toque no arco, os dígitos, o
+  Salvar, a recusa fora da faixa e o Remover, com janela e as guardas do toque
+  real; fotos olhadas.
+- *Capturas:* 41, comparadas com as de 17/10 (`tiros-20261017-lote3b1`): 13
+  mudaram, todas olhadas: sete pela fileira de arcos (o PROT em "--", os outros
+  quatro com os mesmos números), o resultado (a linha da composição e o quarto
+  botão) e cinco só pela data. Referência nova em `tiros-20261028-d20`.
+- *O que não cobre:* as constantes clínicas (a conferir pela equipe); o
+  teclado do painel no toque do painel de verdade; o firmware na placa.
+
 **17/10, madrugada, perto das 4 h: R16-28, R16-29, R16-30 e R16-36.** Bateria **1262 ok / 0
 falhas** na plataforma normal, duas vezes: os 1253 de antes conferidos pelo
 nome, e os novos ("R16-28: …", "R16-29: …", "R16-30: …", "R16-36: …").
@@ -618,6 +647,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas… | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
 | RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
+| RS-MED-12 | Composição da energia com a proteína: com o nitrogênio urinário de 24 h digitado pelo… | runProteinaTests ("D-20: …", com controle negativo) | ✅ no simulador, 27/10; constantes a conferir pela equipe clínica |
 | RS-ALM-01 | Três prioridades (alta, média, baixa), com sinal visual e padrão sonoro distintos | runAuditoriaTests ("RS-ALM-01: …": meio período do pisca e pulsos por rajada de cada prioridade, com controle negativo) | 🟡 o padrão está verificado no simulador; **não há som no firmware** |
 | RS-ALM-02 | Condições técnicas separadas das fisiológicas, com a prioridade da tabela do DOC-SW-05 §3 | "alarmsHighestTech() ignora o fisiologico" | ✅ prioridades a confirmar na análise de risco |
 | RS-ALM-03 | Pausa do som por no máximo 120 s, com retorno automático; alarme de prioridade maior… | "alarmes (FW03)" | ✅ |
@@ -639,9 +669,9 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a… | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
 | RS-FLX-17 | O botão de gravar ignora toques no primeiro segundo depois de trocar de função… | runToqueDuploTests ("R16-22: …", "D-17: …", com controle negativo) | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
-| RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação; o… | "exame gravado no formato ANTIGO continua legivel"; runBaixosTecnicosBTests ("R16-28: …", "R16-29: …", com controle negativo) | ✅ |
+| RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação; o… | "exame gravado no formato ANTIGO continua legivel"; runBaixosTecnicosBTests ("R16-28: …", "R16-29: …", com controle negativo); runProteinaTests ("D-20: …": o cabeçalho v3 lido cru do arquivo, e um v2 forjado) | ✅ |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
-| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …"); runBaixosTecnicosATests ("R16-25: …", com controle negativo) | ✅ |
+| RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …"); runBaixosTecnicosATests ("R16-25: …", com controle negativo); runProteinaTests ("D-20: …", com controle negativo) | ✅ |
 | RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em… | "apagar exame", "paginacao" | ✅ |
 | RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
 | RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura… | "arquivo de pacientes", runPatientPersistTests | ✅ |
@@ -651,7 +681,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na… | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo"; runBaixosTecnicosBTests ("R16-36: …", com controle negativo) | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
-| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)"; runSubstratosEnergiaTests ("R16-27: …", "D-19: …", com controle negativo) | ✅ |
+| RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)"; runSubstratosEnergiaTests ("R16-27: …", "D-19: …", com controle negativo); runProteinaTests ("D-20: …", com controle negativo) | ✅ |
 | RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela); runBaixosTecnicosATests ("R16-24: …", com controle negativo) | ✅ |
 | RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
@@ -678,7 +708,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 80 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 81 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -740,3 +770,4 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-36 | Os arcos GORD/CARB eram a fração do O2, lida como fração da… | RS-IHM-03 | RS-IHM-03: ✅ | 🟢 simulador, 17/10 |
 | P-37 | O CSV levava o nome do paciente cru e as notas sem tratar aspas… | RS-ARM-03 | RS-ARM-03: ✅ | 🟢 simulador, 17/10 |
 | P-38 | O que vinha do disco entrava sem conferência: nome e nascimento do… | RS-ARM-01 | RS-ARM-01: ✅ | 🟢 simulador, 17/10 |
+| P-39 | O nitrogênio urinário é digitado pelo operador (D-20): um número… | RS-MED-12 | RS-MED-12: ✅ no simulador, 27/10; constantes a conferir pela equipe clínica | 🟡 simulador, 27/10 |

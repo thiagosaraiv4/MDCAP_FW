@@ -53,7 +53,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | 1b | **Decidido em 25/09:** a LGPL ligada estaticamente fica registrada como risco de conformidade legal, com plano de isolamento ou troca em ciclos futuros | DOC-SW-06 §1.1 |
 | 2 | Severidade e probabilidade de cada perigo | DOC-SW-07 |
 | 3 | Limiares clínicos de alarme (a planilha de requisitos clínicos) | DOC-SW-03, D-6 |
-| 4 | Dezenove decisões de produto (D-1 a D-19): alarmes em FINISHED, FR no Espontâneo, onde zerar a janela de 5 min, tempo do exame e duração máxima, gesto e retenção do abortar, limiares, condição do gás e formato do MAG, validade da calibração, curvas em "Pronto", alarmes depois do teto de 24 h, "estável" no resultado, "Retomar", falha ao gravar ajustes, exame interrompido por reinício, relógio sem hora, "+N" na faixa de alarme, toque duplo no botão de gravar, predito só de adulto, arcos na fração da energia | DOC-SW-03 §8 |
+| 4 | Vinte decisões de produto (D-1 a D-20): alarmes em FINISHED, FR no Espontâneo, onde zerar a janela de 5 min, tempo do exame e duração máxima, gesto e retenção do abortar, limiares, condição do gás e formato do MAG, validade da calibração, curvas em "Pronto", alarmes depois do teto de 24 h, "estável" no resultado, "Retomar", falha ao gravar ajustes, exame interrompido por reinício, relógio sem hora, "+N" na faixa de alarme, toque duplo no botão de gravar, predito só de adulto, arcos na fração da energia, proteína pelo nitrogênio urinário digitado | DOC-SW-03 §8 |
 | 5 | Prioridades das condições técnicas de alarme | DOC-SW-07 §4 |
 | 6 | Licença da NemaGFX e nome da fonte modificada | DOC-SW-06 §4 |
 | 7 | Revisão por pessoa qualificada: as revisões independentes registradas foram feitas por agentes de IA | DOC-SW-01 §2 |

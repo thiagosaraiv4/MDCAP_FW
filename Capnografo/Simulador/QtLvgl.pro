@@ -94,6 +94,7 @@ SOURCES += \
     ../HM_BL/Application/App/calibration.c \
     ../HM_BL/Application/App/predicted.c \
     ../HM_BL/Application/App/examResults.c \
+    ../HM_BL/Application/App/substrates.c \
     ../HM_BL/Application/App/patientArchive.c \
     ../HM_BL/Application/App/audio.c \
     ../HM_BL/Application/App/sensors.c \
@@ -141,6 +142,8 @@ HEADERS += \
     ../HM_BL/Application/App/settingsStore.h \
     ../HM_BL/Application/App/calStore.h \
     ../HM_BL/Application/App/alarmStore.h \
+    ../HM_BL/Application/App/substrates.h \
+    ../HM_BL/Application/App/gui/nitroPanel.h \
     ../HM_BL/Application/App/gui/general.h \
     ../HM_BL/Application/App/gui/calHome.h \
     ../HM_BL/Application/App/gui/calCharts.h \

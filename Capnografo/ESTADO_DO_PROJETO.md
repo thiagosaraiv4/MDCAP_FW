@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `54e505fc`). Build release do `ae5aede`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech, e refeito na mesma noite a pedido do Thiago: imagem centralizada, título só com o nome e ampliação mais nítida (SHA-1 novo `54e505fc`). Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, 41 capturas iguais fora a data, aberto com janela, e o toque real do Windows passando (6 de 6 em cada modo; saída 12 de 12). Ver a seção do pacote, logo abaixo.
+> Última atualização: **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. Ver a seção da D-20, logo abaixo.
+>
+> Antes, em **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `54e505fc`). Build release do `ae5aede`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech, e refeito na mesma noite a pedido do Thiago: imagem centralizada, título só com o nome e ampliação mais nítida (SHA-1 novo `54e505fc`). Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, 41 capturas iguais fora a data, aberto com janela, e o toque real do Windows passando (6 de 6 em cada modo; saída 12 de 12). Ver a seção do pacote, logo abaixo.
 >
 > Antes, em **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
 >
@@ -71,6 +73,105 @@
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 🧮 D-20 — O PROT PELO NITROGÊNIO URINÁRIO DIGITADO (27 e 28/10/2026)
+
+> Pedido do Thiago, olhando os arcos da monitoração: *"esta bom mas mais uma
+> coisa que tinha esquecido vamos adicionar o prote que é o indicardor de
+> proteina"*. Nas perguntas ele escolheu o **nitrogênio urinário digitado** e o
+> **toque no arco PROT**, na monitoração e no resultado de um exame salvo.
+
+**O que faz.**
+- Cinco arcos na monitoração; o quinto, PROT, em cinza neutro (as cores que
+  sobram no tema são reservadas a alarme, aviso, RQ e aprovado). Tocar nele abre
+  o painel "Nitrogênio urinário", com um teclado só de dígitos e vírgula, na
+  mesma disposição do teclado da data de nascimento.
+- Aceita de 0,5 a 60 g/24 h, com uma casa, vírgula ou ponto. Fora da faixa o
+  painel fica aberto, com o número digitado e a faixa em vermelho. "Remover"
+  apaga; "Cancelar" fecha sem gravar.
+- A conta (`substrates.c`, uma só para a monitoração, o resultado e o CSV): VO2
+  e VCO2 em litros por dia (× 1,44), menos 5,92 L de O2 e 4,75 L de CO2 por grama
+  de N; o RQ não proteico dá GORD e CARB pelos equivalentes de Lusk (D-19); a
+  proteína rende 4,485 kcal por litro de O2. Nitrogênio que não cabe no O2 ou no
+  CO2 medidos não dá composição. **Sem o nitrogênio, nada muda**: a bateria
+  confere a D-19 ponto por ponto, de RQ 0,650 a 1,050.
+- O nitrogênio é do exame: digitado em "Pronto", vai para o exame que começa;
+  gravando, o cabeçalho é reescrito na hora; encerrado, só o cabeçalho, com o
+  CRC refeito (o exame interrompido continua interrompido). Zera no exame novo e
+  no cadastro novo.
+- O resultado mostra "GORD x % · CARB y % · PROT z % · N 12,0 g/24 h", e o
+  rodapé ganhou o quarto botão, "Nitrogênio" (150, 170, 170 e 211 px, com 17 px
+  entre eles). O CSV ganhou "Nitrogenio urinario (g/24h)" (ou "nao informado") e
+  as três linhas da composição da energia.
+- **Formato do exame v3**: o cabeçalho foi de 104 a 108 bytes, com o nitrogênio
+  antes do crc. Exame v1 e v2 continuam abrindo, com o nitrogênio "não
+  informado", e não o guardam: o painel abre para dizer que o formato é antigo,
+  sem Salvar. Um firmware anterior a esta mudança recusa os exames v3.
+
+**Conferido.**
+- Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes (e sem janela),
+  com os 1262 nomes da referência e 48 casos novos ("D-20: …",
+  `runProteinaTests()`). Os números esperados foram calculados fora do firmware,
+  em Python, e nenhum fica a menos de 0,08 ponto do arredondamento. Referência
+  nova em `D:/arquivo-capnografo/referencias/navtest-1310-d20.log`.
+- **Controle negativo**: `tools/controles/proteina.py`, 31 sabotagens (N1 a N30,
+  mais o N17b), todas pegas pelo caso certo; e as quatro antigas que a conta
+  mudada de lugar deixou sem âncora (S1, S3 e S5 do `substratos.py`, A11 do
+  `grupo3a.py`), re-ancoradas em `substrates.c` e pegas.
+- **Firmware** pelo Makefile, numa cópia limpa: 515.708 B de código e `.bss`
+  2.474.816 B, contra 510.412 B e 2.474.736 B do commit anterior (`d64474f`)
+  compilado do mesmo jeito; os 7 avisos de sempre.
+- **Capturas**: 41, comparadas com as de 17/10 (`tiros-20261017-lote3b1`).
+  Mudaram 13, todas olhadas: sete pela fileira de arcos, com o PROT em "--" e os
+  outros quatro com os mesmos números (02, 03, 11, 14, 27, 34 e 40); o resultado
+  (22), com a linha da composição e o quarto botão; e cinco só pela data (06, 08,
+  17, 23 e 38). Referência nova em `tiros-20261028-d20`.
+- **O painel pelo toque do Windows**, com janela (`InjectTouchInput`, com as
+  guardas do toque real): o toque no arco abriu o painel; "1" e "2" deram "12";
+  Salvar fechou e pôs PROT 12 % (GORD 70, CARB 18, que bate com a conta); o
+  arco reabriu com "12,0"; "123,9" foi recusado com o painel aberto e a faixa em
+  vermelho; Remover voltou o PROT a "--". Fotos em
+  `D:/arquivo-capnografo/trabalho/fotos-d20`.
+
+**Achado e corrigido durante a verificação.** Gravando, a escrita do cabeçalho
+que falhava deixava o número novo na RAM do exame: o painel dizia que não tinha
+gravado, os arcos ficavam no valor de antes, e o número ia para o arquivo no
+flush seguinte, sem a tela saber. Agora a falha devolve o valor de antes.
+Casos: "com o armazenamento recusando…", gravando e com o exame encerrado.
+
+**Tropeços do próprio controle, para não repetir.**
+- Seis sabotagens "não compilaram": o `cp` do exe achou o arquivo preso
+  ("Device or resource busy"). O `tools/sim-construir.sh` passou a tentar por
+  até 60 s.
+- Duas derrubavam a bateria antes de ela gravar o registro: com o painel fechado
+  pela sabotagem, o caso seguinte escrevia num campo que não existia mais. Os
+  auxiliares do teste não tocam mais em objeto do painel fechado. Isso só muda
+  o caminho que antes derrubava a bateria, e por isso as 19 sabotagens pegas
+  antes da mudança continuam valendo.
+- O N17 de 27/10 passou verde porque estava errado: a célula do LVGL já nasce
+  clicável, e tirar o `lv_obj_add_flag` não muda nada. Viraram duas sabotagens,
+  sem o tratador do toque e com o arco clicável, as duas pegas.
+- O N9 passou verde por uma segunda guarda: lido com 108 bytes, um cabeçalho v2
+  pega o "crc" da área de notas e é recusado de qualquer jeito. O v2 forjado
+  passou a trazer ali o crc que essa leitura conferiria, e o N9 foi pego.
+- O primeiro script das fotos mandou um toque logo depois do outro, sem pausa:
+  os dois viraram um arrasto, e pareceu que o painel não reabria. Com a pausa,
+  reabre.
+
+**Para o Thiago e a equipe clínica** (DOC-SW-03 §8, D-20; DOC-SW-07, P-39):
+- as constantes: 5,92 L de O2, 4,75 L de CO2 e 4,485 kcal por litro de O2 por
+  grama de N (Frayn, 1983, usa 6,04 e 4,89);
+- a faixa de 0,5 a 60 g/24 h;
+- o RQ não proteico fora de 0,707 a 1,00, que hoje é limitado como o RQ, sem
+  aviso: com 60 g e VO2 250 a conta dá 99 % de proteína;
+- o REE, que continua pela Weir abreviada mesmo com o nitrogênio conhecido (a
+  Weir completa tira 2,17 kcal por grama de N por dia, uns 1,5 % com 12 g);
+- o cinza do arco PROT.
+
+**Não conferido.** A placa: o firmware compila e liga, mas não foi gravado. O
+teclado do painel no toque do painel de verdade.
 
 ---
 
@@ -235,6 +336,10 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
 - da D-18 (17/10): a pergunta citou três equações de predito (Harris-Benedict,
   Mifflin e ESPEN), e a regra "só adultos" pegou também a de Owen; Schofield e
   OMS já recusavam menores. Confirmar, ou tirar a Owen da regra;
+- da D-20 (28/10): as constantes da proteína, a faixa do nitrogênio, o RQ não
+  proteico fora de 0,707 a 1,00 (hoje limitado em silêncio), o REE pela Weir
+  completa quando o nitrogênio é conhecido, e o cinza do arco PROT (ver a
+  seção da D-20);
 - exame abortado guardado como "interrompido" em vez de apagado (débito da D-5);
 - quem pode calibrar: operador ou só serviço autorizado;
 - classe de segurança do software (proposta: C) e as severidades e
@@ -245,7 +350,10 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
   como classe C e investir no R-1 (DOC-SW-01 §11.1);
 - autorização para mexer em `demo_backends.*` e `mag_uart.c`: dela dependem o
   aviso "dados de demonstração", o tema que se perde ao reiniciar e o R16-35
-  (RX sem pull-up lê ruído com o cabo solto);
+  (RX sem pull-up lê ruído com o cabo solto). E um comentário velho: a conta
+  da piscina de exames do `demo_backends.c` começa nos 104 bytes do cabeçalho
+  v2; desde a v3 são 108, e as amostras começam em 16.492. As 1.487 amostras
+  continuam cabendo nos 80 KB, agora com folga de zero byte (eram 4);
 - nome da fonte Ubuntu modificada (a licença pede renomear);
 - daltonismo: âmbar perto do vermelho de "Apagar", curva de EE perto do vermelho
   de alarme;

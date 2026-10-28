@@ -25,6 +25,8 @@
 #include "examFlow.h"
 #include "predicted.h"
 #include "i18n.h"
+#include "substrates.h"
+#include "nitroPanel.h"
 
 lv_obj_t * wd_calResultsPage;
 
@@ -55,6 +57,11 @@ static lv_obj_t * lb_sCap,  * lb_eCap;
 static lv_obj_t * cellCap[CELL_N];
 static lv_obj_t * cellVal[CELL_N];
 static lv_obj_t * lb_reeSub;
+/* De onde veio a energia, pela media do intervalo (D-19 e D-20), e o botao
+ * que abre o painel do nitrogenio urinario deste exame. */
+static lv_obj_t * lb_comp;
+static lv_obj_t * lb_nitro;
+static lv_obj_t * bt_nitro;
 
 /* ---------------------------------------------------------------------------
  * Formatacao
@@ -216,6 +223,14 @@ static void refreshChart(void)
  * outro. A equacao continua sendo a dos Ajustes. Exame sem data valida nao tem
  * idade conhecida, e as equacoes que a pedem dao "predito indisponivel".
  */
+/** O nitrogenio urinario gravado no exame aberto (D-20); 0 = nao informado,
+ *  que e tambem o que um exame v1 ou v2 le. */
+static uint16_t nitroDoExame(void)
+{
+    examHeader_t h;
+    return examStoreReadHeader(examResultsId(), &h) ? h.urineN_dg : 0u;
+}
+
 static float preditoDoExame(void)
 {
     examHeader_t h;
@@ -339,6 +354,40 @@ static void refreshValues(void)
     }
     else {
         lv_label_set_text(lb_reeSub, TXT(STR_PRED_NA));
+    }
+
+    /* COMPOSICAO, pela media do intervalo e com o nitrogenio DESTE exame
+     * (D-20): a mesma conta dos arcos da monitoracao e do CSV. Sem media,
+     * "--" nos tres; sem o nitrogenio, o PROT fica "--" e GORD + CARB somam
+     * 100, como na monitoracao. Com o nitrogenio, ele vem no fim da linha:
+     * o PROT do laudo tem de dizer de que numero saiu. */
+    {
+        const uint16_t n = nitroDoExame();
+        const substrates_t c = semMedia
+            ? substratesCompute(0.0f, 0.0f, 0.0f, 0u)
+            : substratesCompute(m->RQ, m->VO2, m->VCO2, n);
+        char g[8], k[8], p[8];
+        if(c.ok) {
+            lv_snprintf(g, sizeof(g), "%d%%", c.fat);
+            lv_snprintf(k, sizeof(k), "%d%%", c.cho);
+        }
+        else {
+            lv_snprintf(g, sizeof(g), "--");
+            lv_snprintf(k, sizeof(k), "--");
+        }
+        if(c.ok && c.hasProt) lv_snprintf(p, sizeof(p), "%d%%", c.prot);
+        else                  lv_snprintf(p, sizeof(p), "--");
+        if(n != 0u) {
+            char nb[12];
+            nitroFormat(n, nb, sizeof(nb));
+            lv_label_set_text_fmt(lb_comp, "%s %s \xC2\xB7 %s %s \xC2\xB7 %s %s \xC2\xB7 N %s %s",
+                                  TXT(STR_FAT), g, TXT(STR_CARB), k, TXT(STR_PROT), p,
+                                  nb, TXT(STR_UREN_UNIT));
+        }
+        else {
+            lv_label_set_text_fmt(lb_comp, "%s %s \xC2\xB7 %s %s \xC2\xB7 %s %s",
+                                  TXT(STR_FAT), g, TXT(STR_CARB), k, TXT(STR_PROT), p);
+        }
     }
 }
 
@@ -527,6 +576,23 @@ static void backEvent(lv_event_t * e)
  * Init
  * ------------------------------------------------------------------------- */
 
+/** Grava o nitrogenio digitado no painel no exame aberto (D-20). */
+static bool resNitroSave(uint16_t dg)
+{
+    if(!examFlowSetUrineNOf(examResultsId(), dg)) return false;
+    refreshValues();
+    return true;
+}
+
+static void nitroEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    const uint32_t id = examResultsId();
+    if(id == 0u) return;
+    nitroPanelOpen(wd_calResultsPage, SCR_H, nitroDoExame(),
+                   examStoreHasUrineN(id), resNitroSave);
+}
+
 static lv_obj_t * smallButton(lv_coord_t x, lv_coord_t y, const char * txt, int code)
 {
     lv_obj_t * b = lv_button_create(wd_calResultsPage);
@@ -658,9 +724,19 @@ void calResultsInit(void)
     lv_obj_set_style_text_color(lb_reeSub, COL_TEXT_SEC, 0);
     lv_obj_set_pos(lb_reeSub, 24, 362);
 
+    /* Na mesma linha do "% do predito", embaixo do RQ, VO2 e VCO2: ali nao
+     * ha nada, e a composicao fica perto do RQ de que sai. */
+    lb_comp = lv_label_create(wd_calResultsPage);
+    lv_obj_set_style_text_font(lb_comp, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_comp, COL_TEXT_SEC, 0);
+    lv_obj_set_pos(lb_comp, 214, 362);
+    lv_label_set_text(lb_comp, "");
+
     /* ----- rodape ----- */
     lv_obj_t * bt_back = lv_button_create(wd_calResultsPage);
-    lv_obj_set_size(bt_back, 160, TOUCH_MIN);
+    /* QUATRO BOTOES desde a D-20 (27/10/2026): 150, 170, 170 e 211 px, com
+     * 17 px entre eles, de 24 a 776. Eram tres (160, 200 e 250). */
+    lv_obj_set_size(bt_back, 150, TOUCH_MIN);
     lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -12);
     lv_obj_set_style_radius(bt_back, 6, 0);
     lv_obj_set_style_bg_color(bt_back, COL_BG_PANEL, 0);
@@ -672,7 +748,7 @@ void calResultsInit(void)
     lv_obj_add_event_cb(bt_back, backEvent, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t * bt_exp = lv_button_create(wd_calResultsPage);
-    lv_obj_set_size(bt_exp, 250, TOUCH_MIN);
+    lv_obj_set_size(bt_exp, 211, TOUCH_MIN);
     lv_obj_align(bt_exp, LV_ALIGN_BOTTOM_RIGHT, -24, -12);
     lv_obj_set_style_radius(bt_exp, 6, 0);
     lv_obj_set_style_bg_color(bt_exp, COL_BG_PANEL, 0);
@@ -692,8 +768,8 @@ void calResultsInit(void)
      * durante a gravacao, e rever depois e justamente o uso principal de um
      * exame de dias. */
     lv_obj_t * bt_tr = lv_button_create(wd_calResultsPage);
-    lv_obj_set_size(bt_tr, 200, TOUCH_MIN);
-    lv_obj_align(bt_tr, LV_ALIGN_BOTTOM_MID, -40, -12);
+    lv_obj_set_size(bt_tr, 170, TOUCH_MIN);
+    lv_obj_align(bt_tr, LV_ALIGN_BOTTOM_LEFT, 191, -12);
     lv_obj_set_style_radius(bt_tr, 6, 0);
     lv_obj_set_style_bg_color(bt_tr, COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_tr, COL_BORDER, 0);
@@ -702,6 +778,20 @@ void calResultsInit(void)
     lv_obj_set_style_text_font(lb_trends, &lv_font_tt_20, 0);
     lv_obj_center(lb_trends);
     lv_obj_add_event_cb(bt_tr, trendsEvent, LV_EVENT_CLICKED, NULL);
+
+    /* O nitrogenio urinario deste exame (D-20): o resultado da urina de 24 h
+     * costuma chegar depois do exame, e e aqui que se volta a ele. */
+    bt_nitro = lv_button_create(wd_calResultsPage);
+    lv_obj_set_size(bt_nitro, 170, TOUCH_MIN);
+    lv_obj_align(bt_nitro, LV_ALIGN_BOTTOM_LEFT, 378, -12);
+    lv_obj_set_style_radius(bt_nitro, 6, 0);
+    lv_obj_set_style_bg_color(bt_nitro, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_nitro, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_nitro, 1, 0);
+    lb_nitro = lv_label_create(bt_nitro);
+    lv_obj_set_style_text_font(lb_nitro, &lv_font_tt_20, 0);
+    lv_obj_center(lb_nitro);
+    lv_obj_add_event_cb(bt_nitro, nitroEvent, LV_EVENT_CLICKED, NULL);
 
     calResultsTranslateWidgets();
 }
@@ -713,6 +803,7 @@ void calResultsTranslateWidgets(void)
     refreshBestLabel();
     lv_label_set_text(lb_export, TXT(STR_GO_TO_EXAMS));
     lv_label_set_text(lb_trends, TXT(STR_TRENDS));
+    lv_label_set_text(lb_nitro,  TXT(STR_UREN_BTN));
     refreshStepCaptions();
 
     lv_label_set_text(cellCap[0], TXT(STR_INFO_ENERGY));
@@ -758,6 +849,8 @@ lv_obj_t * calResultsReeLabel(void)    { return cellVal[0]; }
 lv_obj_t * calResultsBestLabel(void)    { return lb_best; }
 lv_obj_t * calResultsQualityLabel(void) { return lb_quality; }
 lv_obj_t * calResultsWhoLabel(void)     { return lb_who; }
+lv_obj_t * calResultsCompLabel(void)    { return lb_comp; }
+lv_obj_t * calResultsNitroButton(void)  { return bt_nitro; }
 lv_obj_t * calResultsCellValue(uint32_t i) { return (i < CELL_N) ? cellVal[i] : NULL; }
 lv_obj_t * calResultsPredLabel(void)    { return lb_reeSub; }
 

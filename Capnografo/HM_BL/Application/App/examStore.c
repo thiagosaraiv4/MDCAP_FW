@@ -6,6 +6,7 @@
 #include "app.h"
 #include "examStore.h"
 #include "crc32.h"
+#include "substrates.h"
 
 #include <string.h>
 #include <stdio.h>
@@ -44,10 +45,18 @@ void examStoreSetBackend(const examBackend_t * backend)
  * Ver o comentario de EXAM_FORMAT_VERSION em examStore.h para os dois layouts.
  * Estas duas funcoes sao o UNICO lugar que sabe a diferenca; qualquer conta de
  * posicao feita fora delas volta a quebrar a leitura dos exames antigos. */
+/** Bytes do cabecalho NO ARQUIVO: 108 desde a v3, 104 antes (D-20). Nunca
+ *  sizeof(examHeader_t), que e o da versao mais nova. */
+static uint32_t examHeaderBytes(const examHeader_t * h)
+{
+    return (EXAM_VERSION_OF(h->formatVersion) >= 3u) ? EXAM_HEADER_BYTES_V3
+                                                     : EXAM_HEADER_BYTES_V2;
+}
+
 static uint32_t samplesOffset(const examHeader_t * h)
 {
-    if(EXAM_VERSION_OF(h->formatVersion) < 2u) return (uint32_t)sizeof(examHeader_t);
-    return (uint32_t)sizeof(examHeader_t)
+    if(EXAM_VERSION_OF(h->formatVersion) < 2u) return examHeaderBytes(h);
+    return examHeaderBytes(h)
          + (uint32_t)EXAM_NOTE_MAX * (uint32_t)sizeof(examNote_t);
 }
 
@@ -57,11 +66,11 @@ static uint32_t noteOffset(const examHeader_t * h, uint16_t i)
      * da contagem — que e justamente o que se perde numa interrupcao. E por
      * isso que arquivo v1 interrompido nao tem conserto. */
     if(EXAM_VERSION_OF(h->formatVersion) < 2u)
-        return (uint32_t)sizeof(examHeader_t)
+        return examHeaderBytes(h)
              + h->sampleCount * (uint32_t)sizeof(examSample_t)
              + (uint32_t)i * (uint32_t)sizeof(examNote_t);
 
-    return (uint32_t)sizeof(examHeader_t)
+    return examHeaderBytes(h)
          + (uint32_t)i * (uint32_t)sizeof(examNote_t);
 }
 
@@ -113,6 +122,9 @@ bool examStoreBegin(uint32_t startEpoch, uint32_t sampleIntervalMs)
     curHeader.examType         = (uint16_t)hmbl.monitor.examType;
     curHeader.weightKg         = hmbl.patient.weightKg;
     curHeader.heightCm         = hmbl.patient.heightCm;
+    /* O nitrogenio digitado ANTES de gravar, em "Pronto" (D-20). Depois do
+     * inicio ele entra por examStoreSetUrineN. */
+    curHeader.urineN_dg        = hmbl.monitor.urineN_dg;
 
     /* strncpy sem terminador garantido e uma armadilha classica; os campos sao
      * zerados acima e copiamos no maximo len-1. */
@@ -248,12 +260,31 @@ void examStoreAbort(void)
 
 static bool readHeader(uint32_t id, examHeader_t * h)
 {
-    if(!be->read(id, 0, h, sizeof(*h)))      return false;
+    /* O CABECALHO TEM DOIS TAMANHOS (D-20): 104 bytes ate a v2, 108 desde a
+     * v3. Os 104 primeiros existem em qualquer versao, e os 100 primeiros
+     * sao os mesmos campos: le-se 104, e a versao diz o resto. Ler 108 de
+     * um v2 poria 4 bytes da area de notas no lugar do crc, e todo exame
+     * antigo seria recusado. */
+    uint8_t bruto[EXAM_HEADER_BYTES_V2];
+    if(!be->read(id, 0, bruto, EXAM_HEADER_BYTES_V2)) return false;
+    memset(h, 0, sizeof(*h));
+    memcpy(h, bruto, EXAM_HEADER_BYTES_V2 - 4u);
     if(h->magic != EXAM_MAGIC)               return false;
     /* Sem o bit de aberto (R16-07): ele diz se a gravacao acabou, e nao de
      * que versao e o arquivo. */
     if(EXAM_VERSION_OF(h->formatVersion) > EXAM_FORMAT_VERSION) return false;  /* gravado por firmware mais novo */
-    if(h->crc != headerCrc(h))               return false;
+    if(EXAM_VERSION_OF(h->formatVersion) >= 3u) {
+        if(!be->read(id, 0, h, sizeof(*h)))  return false;
+        if(h->crc != headerCrc(h))           return false;
+    }
+    else {
+        /* v1 e v2: o crc e o dos 100 bytes, e o nitrogenio fica 0, "nao
+         * informado", que e a verdade sobre eles. */
+        uint32_t crc;
+        memcpy(&crc, bruto + EXAM_HEADER_BYTES_V2 - 4u, sizeof(crc));
+        if(crc != crc32(bruto, EXAM_HEADER_BYTES_V2 - 4u)) return false;
+        h->crc = crc;
+    }
 
     /* Arquivo vindo de disco nao merece confianca (R16-28, revisao de
      * 16/10/2026). O CRC confere o que foi gravado, e nao que quem gravou
@@ -293,6 +324,45 @@ static bool readHeader(uint32_t id, examHeader_t * h)
 bool examStoreReadHeader(uint32_t id, examHeader_t * out)
 {
     return (be && out) ? readHeader(id, out) : false;
+}
+
+bool examStoreSetUrineN(uint32_t id, uint16_t dg)
+{
+    if(!be || id == 0u) return false;
+
+    /* O QUE ESTA GRAVANDO: o cabecalho da RAM e reescrito ja, com o bit de
+     * aberto (R16-07). Se a escrita falhar, o valor de antes VOLTA para o
+     * curHeader: ficando, iria para o arquivo no proximo flush ou no
+     * fechamento, com a tela dizendo que nao gravou e os arcos no valor
+     * velho. Falso quer dizer "nada mudou". */
+    if(recording && id == curId) {
+        const uint16_t antes = curHeader.urineN_dg;
+        curHeader.urineN_dg = dg;
+        if(flushHeader()) return true;
+        curHeader.urineN_dg = antes;
+        return false;
+    }
+
+    /* JA FECHADO: le o cabecalho como esta no disco, e nao pelo readHeader,
+     * que corrige a contagem pelo tamanho do arquivo: aqui so muda o
+     * nitrogenio. O bit de aberto de um exame interrompido fica como esta. */
+    examHeader_t h;
+    if(!be->read(id, 0, &h, EXAM_HEADER_BYTES_V2)) return false;
+    if(h.magic != EXAM_MAGIC) return false;
+    const uint16_t v = EXAM_VERSION_OF(h.formatVersion);
+    if(v < 3u || v > EXAM_FORMAT_VERSION) return false;   /* sem o campo: ver EXAM_FORMAT_VERSION */
+    if(!be->read(id, 0, &h, sizeof(h))) return false;
+    if(h.crc != headerCrc(&h)) return false;
+    h.urineN_dg = dg;
+    h.crc = headerCrc(&h);
+    return be->write(id, 0, &h, sizeof(h));
+}
+
+bool examStoreHasUrineN(uint32_t id)
+{
+    if(recording && id == curId) return true;
+    examHeader_t h;
+    return be && id != 0u && readHeader(id, &h) && EXAM_VERSION_OF(h.formatVersion) >= 3u;
 }
 
 uint32_t examStoreSampleCount(uint32_t id)
@@ -587,6 +657,14 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
     if(h.heightCm) snprintf(line, sizeof(line), "Altura (cm);%u\r\n", (unsigned)h.heightCm);
     else           snprintf(line, sizeof(line), "Altura (cm);nao informado\r\n");
     emit(line);
+    /* O nitrogenio urinario (D-20), com a mesma regra do peso: zero e "nao
+     * informado", e exame v1 ou v2 le zero. */
+    if(h.urineN_dg) {
+        fmtBR(f[0], sizeof(f[0]), (float)h.urineN_dg / 10.0f, 1);
+        snprintf(line, sizeof(line), "Nitrogenio urinario (g/24h);%s\r\n", f[0]);
+    }
+    else snprintf(line, sizeof(line), "Nitrogenio urinario (g/24h);nao informado\r\n");
+    emit(line);
     snprintf(line, sizeof(line), "Modo;%s\r\n",
              h.testMode == 0 ? "Ventilador" : "Espontaneo");                   emit(line);
 
@@ -666,6 +744,25 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         snprintf(line, sizeof(line), "RQ medio;%s\r\n",             v[1]);     emit(line);
         snprintf(line, sizeof(line), "VO2 medio (mL/min);%s\r\n",   v[2]);     emit(line);
         snprintf(line, sizeof(line), "VCO2 medio (mL/min);%s\r\n",  v[3]);     emit(line);
+        /* De onde veio a energia, pela media do intervalo (D-19 e D-20). Sem
+         * amostra valida, ou sem composicao possivel, os tres saem VAZIOS;
+         * sem nitrogenio, a proteina sai vazia e gordura e carboidrato somam
+         * 100, como na tela. */
+        {
+            const substrates_t c = (sum->samples == 0u)
+                ? substratesCompute(0.0f, 0.0f, 0.0f, 0u)
+                : substratesCompute(sum->RQ, sum->VO2, sum->VCO2, h.urineN_dg);
+            if(c.ok) {
+                snprintf(v[6], sizeof(v[6]), "%d", c.fat);
+                snprintf(v[7], sizeof(v[7]), "%d", c.cho);
+            }
+            else v[6][0] = v[7][0] = '\0';
+            snprintf(line, sizeof(line), "Gordura (%% da energia);%s\r\n",     v[6]); emit(line);
+            snprintf(line, sizeof(line), "Carboidrato (%% da energia);%s\r\n", v[7]); emit(line);
+            if(c.ok && c.hasProt) snprintf(v[6], sizeof(v[6]), "%d", c.prot);
+            else                  v[6][0] = '\0';
+            snprintf(line, sizeof(line), "Proteina (%% da energia);%s\r\n",    v[6]); emit(line);
+        }
         snprintf(line, sizeof(line), "CV VO2 (%%);%s\r\n",          v[4]);     emit(line);
         snprintf(line, sizeof(line), "CV VCO2 (%%);%s\r\n",         v[5]);     emit(line);
         /* Amostra suspeita e a gravada com o sinal comprometido. Uma que seja

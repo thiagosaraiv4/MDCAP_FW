@@ -85,6 +85,9 @@ typedef enum {
     /* tipo de exame: pontual ou continuo */
     STR_EXAM_TYPE, STR_TYPE_SPOT, STR_TYPE_CONT, STR_TYPE_HINT,
     STR_SUBSTRATES, STR_FAT, STR_CARB, STR_PROT_NA,
+    /* D-20 (27/10/2026): o PROT pelo nitrogenio urinario. */
+    STR_PROT, STR_UREN_TITLE, STR_UREN_UNIT, STR_UREN_HINT, STR_UREN_RANGE,
+    STR_UREN_SAVE, STR_UREN_REMOVE, STR_UREN_OLD, STR_UREN_FAIL, STR_UREN_BTN,
     /* rotulos da linha de identificacao da monitoracao */
     STR_HDR_PATIENT, STR_HDR_AGE, STR_HDR_HEIGHT, STR_HDR_WEIGHT,
     STR_PRED_NA, STR_PRED_PCT, STR_RQ_NORMAL,

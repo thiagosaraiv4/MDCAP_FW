@@ -145,8 +145,15 @@ aparece aqui.
   ar, e isso é o esperado.
 - **RQ em âmbar** fora de 0,70 a 1,00, julgado pelo número que a tela mostra,
   arredondado em centésimos como o `formatBR` (R16-21).
-- **Substratos:** os arcos GORD/CARB são a fração da energia, pelos
-  equivalentes da tabela de Lusk (5,047 e 4,686 kcal por litro de O2; D-19).
+- **Substratos:** três arcos, GORD, CARB e PROT, de uma conta só
+  (`substrates.c`), a mesma do resultado e do CSV. São a fração da energia,
+  pelos equivalentes da tabela de Lusk (5,047 e 4,686 kcal por litro de O2;
+  D-19). Com o nitrogênio urinário de 24 h (D-20), a proteína sai do VO2 e do
+  VCO2 antes (5,92 L e 4,75 L por grama de N; 4,485 kcal por litro de O2), e
+  os três somam 100 %; sem ele, o PROT é `--`. O toque no arco PROT abre o
+  painel do nitrogênio (`gui/nitroPanel.c`), criado ao abrir e apagado ao
+  fechar, porque duas telas o usam; o resultado o abre pelo botão
+  "Nitrogênio".
 - **Botão de gravar:** ignora toques no primeiro segundo depois de trocar de
   função (D-17).
 - **Estado estacionário** exige a janela cheia e os dois CV dentro do limiar
@@ -164,8 +171,9 @@ zeram ao começar a gravar (D-3, 25/09) e no cadastro de outro exame (D-9,
 
 ## 5. Armazenamento — `examStore.c/.h`
 
-**Formato binário versionado:** número mágico `0x4D444341`, versão 2
-(`EXAM_FORMAT_VERSION`), cabeçalho de 104 B e amostra de 44 B, travados em tempo
+**Formato binário versionado:** número mágico `0x4D444341`, versão 3
+(`EXAM_FORMAT_VERSION`, desde a D-20, 27/10/2026), cabeçalho de 108 B e
+amostra de 44 B, travados em tempo
 de compilação (`EXAM_STATIC_ASSERT`). Mudar um campo sem subir a versão tornaria
 ilegíveis os exames gravados, sem erro visível; a trava impede.
 
@@ -179,6 +187,12 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   arranque a tela inicial avisa, e a lista e o CSV dizem "interrompido"; a
   gravação não recomeça sozinha (D-14).
 - **Formato antigo** continua abrindo.
+- **Nitrogênio urinário no cabeçalho** (v3, D-20): `urineN_dg`, em decigramas
+  por 24 h, 0 = não informado. Os 100 primeiros bytes do cabeçalho são os
+  mesmos da v2, e o tamanho dele no arquivo sai de `examHeaderBytes()`, pela
+  versão. `examStoreSetUrineN` grava no exame que está gravando (o cabeçalho
+  é reescrito na hora) ou num encerrado (só o cabeçalho, com o CRC refeito e o
+  bit de aberto como estava), e recusa v1 e v2, que não têm o campo.
 - **CSV em pt-BR:** separador `;`, vírgula decimal, CRLF, metadados e o
   intervalo de média escolhido antes da tabela. Nome e notas passam por
   `csvTexto()` na exportação: sem começo de fórmula nem coluna partida (R16-25).
@@ -190,8 +204,8 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
 
 **Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
 depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como
-"interrompido" fica como débito (D-5). `readHeader` recusa versão mais nova,
-então um formato v3 não seria lido pelo firmware de hoje.
+"interrompido" fica como débito (D-5). `readHeader` recusa versão mais nova:
+um exame v3 não abre num firmware anterior a 27/10/2026.
 
 ---
 

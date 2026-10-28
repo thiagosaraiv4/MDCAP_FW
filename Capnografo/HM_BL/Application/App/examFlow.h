@@ -221,6 +221,18 @@ uint32_t examFlowSampleIntervalMs(void);
 /** Id do ultimo exame gravado com sucesso, 0 se nenhum nesta sessao. */
 uint32_t examFlowLastExamId(void);
 
+/**
+ * Nitrogenio urinario de 24 h do exame da monitoracao, em decigramas (0
+ * apaga), digitado no arco PROT (D-20, 27/10/2026). Vai para o cabecalho do
+ * exame que grava, ou do encerrado que a monitoracao mostra; em Pronto, fica
+ * para o exame que vai comecar. Falso se o armazenamento recusar, ou se o
+ * exame for de formato antigo (examStoreSetUrineN).
+ */
+bool examFlowSetUrineN(uint16_t dg);
+
+/** O mesmo, para um exame gravado qualquer (a tela de resultado). */
+bool examFlowSetUrineNOf(uint32_t id, uint16_t dg);
+
 /** Marcadores efetivamente gravados neste exame.
  *  Conta no instante em que a flag entra na amostra, e nao no toque: entre um
  *  e outro passa ate um intervalo inteiro, e contar o toque diria que ha

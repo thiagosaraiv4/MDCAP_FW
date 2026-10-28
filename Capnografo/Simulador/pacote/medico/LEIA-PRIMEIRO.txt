@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DA INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.14 — 27/10/2026
+Versão 1.0.14 — 28/10/2026
 
 
 O QUE É
@@ -63,10 +63,14 @@ UM PERCURSO DE 10 MINUTOS
      baixo troca a grandeza, e para os lados anda no tempo;
    - "Marcar evento", para marcar um momento (aspiração, troca de posição)
      com uma nota;
-   - o "i", no alto, que abre o resumo do dia.
+   - o "i", no alto, que abre o resumo do dia;
+   - tocar no arco PROT, que abre um teclado para o nitrogênio urinário
+     de 24 h (em g/24 h). Com ele, a composição da energia separa a
+     proteína da gordura e do carboidrato; sem ele, o PROT fica "--".
 
 5. Toque em "Finalizar teste". Abre o Resultado do exame, já nos melhores
-   5 minutos. Dá para mudar o início e o fim do trecho.
+   5 minutos. Dá para mudar o início e o fim do trecho. O nitrogênio
+   urinário também pode ser digitado depois, no botão "Nitrogênio".
 
 6. Na tela inicial, "Exames" guarda os exames gravados: abrir, apagar ou
    exportar em CSV, que abre no Excel. O arquivo exportado vai para a pasta
@@ -87,6 +91,8 @@ O QUE GOSTARÍAMOS DE SABER
 - As mensagens e os alarmes dizem o que fazer?
 - O resultado (média dos melhores 5 minutos, porcentagem do predito) é o
   que você usaria para prescrever?
+- O nitrogênio urinário de 24 h costuma estar pronto na hora do exame, ou
+  só depois? Digitá-lo no aparelho faz sentido?
 - Os limites de alarme e as equações de predito ainda não foram definidos
   pela equipe clínica: sugestões sobre eles ajudam muito.
 
@@ -102,6 +108,8 @@ LIMITAÇÕES CONHECIDAS
   este exame gravado quase nunca fica "estável". É do exame, e não defeito
   da tela.
 - Os limites de alarme e as equações de predito são provisórios.
+- As constantes da proteína (5,92 L de O2 e 4,75 L de CO2 por grama de
+  nitrogênio) ainda não foram conferidas pela equipe clínica.
 - O inglês e o espanhol não foram revisados por falante nativo.
 - Se o programa fechar sozinho, aparece um arquivo lv_assert.txt na pasta
   dele: mande esse arquivo junto com o relato.

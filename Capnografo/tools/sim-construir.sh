@@ -34,5 +34,13 @@ rm -f debug/QtLvglW.exe
 g++ -Wl,-subsystem,windows -mthreads -o debug/QtLvglW.exe @debug/object_script.QtLvgl.Debug \
     $Q/libQt6Widgets.a $Q/libQt6Gui.a $Q/libQt6SerialPort.a $Q/libQt6Core.a \
     -lmingw32 $Q/libQt6EntryPoint.a -lshell32
-cp debug/QtLvglW.exe debug/QtLvgl.exe
+# O exe pode estar preso por uns segundos: a rodada anterior saindo, ou o
+# antivirus lendo o arquivo novo. Em 28/10/2026 seis sabotagens seguidas sairam
+# "nao compilou" por um "Device or resource busy" aqui. Tenta por ate 60 s.
+n=0
+until cp debug/QtLvglW.exe debug/QtLvgl.exe 2>/dev/null; do
+    n=$((n + 1))
+    if [ $n -ge 20 ]; then echo "exe preso: debug/QtLvgl.exe"; exit 1; fi
+    sleep 3
+done
 head -c 2 debug/QtLvgl.exe | grep -q MZ && echo "ligado: $(ls -la debug/QtLvgl.exe | awk '{print $5}') bytes (registro: $LOG)"

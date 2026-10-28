@@ -38,6 +38,8 @@
 #include "alarms.h"        /* alarmsHighest: quem divide a barra com o modo */
 #include "examDaily.h"     /* o resumo diario do botao Info */
 #include "sensors.h"       /* sensorsReadingCurrent: ha medida de agora? (R16-02) */
+#include "substrates.h"    /* a composicao da energia, com e sem nitrogenio (D-20) */
+#include "nitroPanel.h"    /* o painel do nitrogenio urinario (D-20) */
 #include <string.h>
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440.
@@ -273,6 +275,7 @@ static lv_timer_t * calTimer;
 /** Arco de variabilidade: anel, o valor no centro e a grandeza embaixo. */
 typedef struct
 {
+    lv_obj_t * cel;        /**< a celula inteira: o alvo de toque do PROT */
     lv_obj_t * arc;
     lv_obj_t * lb_value;
     lv_obj_t * lb_name;
@@ -281,12 +284,14 @@ typedef struct
 static varArc_t arcVO2;
 static varArc_t arcVCO2;
 /* Os substratos eram uma barra empilhada de tres segmentos (FAT, CHO, PRO).
- * Viraram dois arcos, do mesmo tipo dos de variabilidade — e DOIS, nao tres:
- * o desenho do William traz um "PROT 13" e este aparelho nao mede oxidacao
- * proteica. Decisao do Thiago em 17/09/2026. O "n/d" que deixava isso explicito
- * na tela passou para o painel de Info, que e onde ainda cabe uma frase. */
+ * Viraram arcos do mesmo tipo dos de variabilidade. Em 17/09/2026 ficaram so
+ * DOIS, porque o aparelho nao mede oxidacao proteica sozinho; desde a D-20 do
+ * Thiago (27/10/2026) sao TRES: o PROT sai do nitrogenio urinario de 24 h,
+ * digitado pelo operador tocando no proprio arco. Sem ele, o PROT mostra "--"
+ * e GORD e CARB continuam somando 100 %. */
 static varArc_t arcFat;
 static varArc_t arcCho;
+static varArc_t arcProt;
 
 /* Historico curto para o coeficiente de variacao. Circular, sem realocacao. */
 static float varHistVO2[VAR_WINDOW];
@@ -479,7 +484,8 @@ static void stackCell(metricCell_t * c, const lv_font_t * labelFont, lv_coord_t 
  *  Cada arco mora numa celula transparente de largura igual dentro da fileira,
  *  em vez de receber um x em pixel. Assim acrescentar ou tirar um arco nao
  *  exige recalcular a posicao dos outros — que foi exatamente o que aconteceu
- *  quando o quinto arco do desenho (PROT) nao entrou.
+ *  quando o quinto arco do desenho (PROT) nao entrou, e de novo quando
+ *  entrou, em 27/10/2026 (D-20).
  *
  *  @param max faixa do arco: 20 para coeficiente de variacao (acima disso a
  *             leitura ja nao importa), 100 para fracao de substrato.
@@ -488,6 +494,7 @@ static void buildVarArc(varArc_t * v, lv_obj_t * row, const char * name,
                         int32_t max, lv_color_t col)
 {
     lv_obj_t * cel = lv_obj_create(row);
+    v->cel = cel;
     lv_obj_remove_flag(cel, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_height(cel, LV_PCT(100));
     lv_obj_set_flex_grow(cel, 1);
@@ -634,6 +641,9 @@ static lv_obj_t * lb_kcalDayLeg;
 
 /* formatBR mora mais abaixo, junto da atualizacao dos numeros. */
 static void formatBR(char * buf, size_t n, float v, int decimals);
+/* O toque no arco PROT e o refresco dos arcos moram com a composicao. */
+static void protTapEvent(lv_event_t * e);
+static void updateSubstrates(float rq, float vo2, float vco2);
 
 static void infoCloseEvent(lv_event_t * e)
 {
@@ -2125,15 +2135,22 @@ void calorimeterInit(void)
      * desenho os poe assim e porque as quatro leituras descrevem a MEDIDA, e
      * nao o paciente.
      *
-     * Sao QUATRO e nao cinco: o desenho traz um quinto, "PROT 13", e este
-     * aparelho nao mede oxidacao proteica — ela exige nitrogenio urinario de
-     * 24 horas. Numero ali seria medida inventada. Decisao do Thiago em
-     * 17/09/2026: so GORD e CARB. */
+     * Sao CINCO desde a D-20 (27/10/2026). Em 17/09/2026 o Thiago tirou o
+     * quinto, "PROT 13", porque a oxidacao proteica exige nitrogenio
+     * urinario de 24 horas, que o aparelho nao mede: numero ali seria medida
+     * inventada. Agora o nitrogenio e DIGITADO, tocando no proprio arco, e
+     * sem ele o PROT mostra "--". Cinza neutro: as cores que sobram no tema
+     * sao reservadas (alarme, aviso, RQ, aprovado). */
     lv_obj_t * row3 = buildRow(panelCol, PROW3_H);
     buildVarArc(&arcVO2,  row3, "VO2",          20,  COL_ACCENT);
     buildVarArc(&arcVCO2, row3, "VCO2",         20,  COL_ACCENT);
     buildVarArc(&arcFat,  row3, TXT(STR_FAT),  100,  COL_ACCENT);
     buildVarArc(&arcCho,  row3, TXT(STR_CARB), 100,  COL_ACCENT_2);
+    buildVarArc(&arcProt, row3, TXT(STR_PROT), 100,  COL_TEXT_SEC);
+    /* A celula ja nasce clicavel (lv_obj); o flag fica explicito. Quem
+     * deixa o toque chegar nela e o arco NAO ser clicavel (buildVarArc). */
+    lv_obj_add_flag(arcProt.cel, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(arcProt.cel, protTapEvent, LV_EVENT_CLICKED, NULL);
 
     /* ----- os quatro que mudam com o modo ----- */
     lv_obj_t * row4 = buildRow(panelCol, PROW4_H);
@@ -2425,6 +2442,7 @@ void calorimeterTranslateWidgets(void)
      * sao siglas de grandeza e nao mudam de idioma. */
     lv_label_set_text(arcFat.lb_name, TXT(STR_FAT));
     lv_label_set_text(arcCho.lb_name, TXT(STR_CARB));
+    lv_label_set_text(arcProt.lb_name, TXT(STR_PROT));
     refreshPatientRow();
 
     /* Estes dois sao escritos na criacao dos widgets e nao por nenhuma tarefa
@@ -2558,58 +2576,60 @@ static void updateVarArc(varArc_t * v, float cv)
 }
 
 /**
- * Composicao de substratos a partir do RQ nao proteico.
+ * Composicao da energia nos tres arcos de substrato (substrates.h).
  *
- * RQ 0,707 = oxidacao de gordura pura; RQ 1,00 = carboidrato puro. A fracao de
- * carboidrato e a posicao do RQ medido entre os dois extremos.
- *
- * A PROTEINA NAO APARECE. A fracao proteica exige nitrogenio urinario de 24
- * horas, que este aparelho nao coleta: estimar sem ela produziria um numero que
- * parece medido e nao e. Ate 17/09/2026 a tela mostrava um terceiro segmento
- * escrito "PROT n/d", e agora sao dois arcos so — entao o aviso mudou de lugar
- * e NAO sumiu: ele esta no painel de Info. Dois arcos que somam 100% sem essa
- * frase em algum lugar se leem como "a energia veio so de gordura e
- * carboidrato", que e uma afirmacao que este aparelho nao mede.
+ * SEM O NITROGENIO, o RQ medido e o RQ nao proteico, como desde a D-19, e
+ * GORD + CARB somam 100 %; o PROT mostra "--" na cor neutra, que e "nao
+ * informado" e nao "zero". COM O NITROGENIO (D-20), a proteina sai do VO2
+ * e do VCO2 antes, e os tres somam 100 %.
  */
-static void updateSubstrates(float rq)
+static void setSubstrato(varArc_t * v, bool ok, int pct)
 {
-    /* SEM RQ (14/10/2026). derive() devolve RQ zero quando nao ha consumo de
-     * oxigenio mensuravel (R-5), e ate aqui o zero caia no limite de baixo e a
-     * tela dizia "GORD 100 %" e "CARB 0 %" com a mascara fora: o mesmo "sem
-     * dado mostrado como valor" que o R-5 tirou do CV. Sem RQ positivo nao ha
-     * composicao a mostrar: arco vazio, cor neutra e "--". */
-    if(!(rq > 0.0f)) {
-        varArc_t * const v[2] = { &arcFat, &arcCho };
-        for(uint32_t i = 0; i < 2u; i++) {
-            lv_arc_set_value(v[i]->arc, 0);
-            lv_obj_set_style_text_color(v[i]->lb_value, COL_TEXT_SEC, 0);
-            lv_label_set_text(v[i]->lb_value, "--");
-        }
-        return;
-    }
-    lv_obj_set_style_text_color(arcFat.lb_value, COL_TEXT, 0);
-    lv_obj_set_style_text_color(arcCho.lb_value, COL_TEXT, 0);
+    lv_arc_set_value(v->arc, ok ? pct : 0);
+    lv_obj_set_style_text_color(v->lb_value, ok ? COL_TEXT : COL_TEXT_SEC, 0);
+    if(ok) lv_label_set_text_fmt(v->lb_value, "%d%%", pct);
+    else   lv_label_set_text(v->lb_value, "--");
+}
 
-    if(rq < 0.707f) rq = 0.707f;
-    if(rq > 1.000f) rq = 1.000f;
+static void updateSubstrates(float rq, float vo2, float vco2)
+{
+    /* SEM RQ (14/10/2026): derive() devolve RQ zero quando nao ha consumo
+     * de oxigenio mensuravel (R-5), e o zero ja caiu no limite de baixo,
+     * com "GORD 100 %" e "CARB 0 %" na tela. Sem composicao, arco vazio,
+     * cor neutra e "--" nos tres. */
+    const substrates_t c = substratesCompute(rq, vo2, vco2, hmbl.monitor.urineN_dg);
+    setSubstrato(&arcFat,  c.ok, c.fat);
+    setSubstrato(&arcCho,  c.ok, c.cho);
+    setSubstrato(&arcProt, c.ok && c.hasProt, c.prot);
+}
 
-    /* FRACAO DA ENERGIA, e nao do O2 (R16-27, decisao D-19 do Thiago,
-     * 16/10/2026). A posicao do RQ entre 0,707 e 1,00 e a fracao do O2 que cada
-     * substrato consumiu, e ate aqui era isso que o arco mostrava. Mas um litro
-     * de O2 rende 5,047 kcal queimando carboidrato e 4,686 queimando gordura: a
-     * energia pesa o O2 de cada um pelo seu equivalente. Sao os equivalentes da
-     * tabela de Lusk do RQ nao proteico, e esta conta e a que gera a tabela: RQ
-     * 0,85 da 50,7 % de carboidrato (a reta dava 48,8), RQ 0,90 da 67,5 %. */
-    const float o2Cho = (rq - 0.707f) / (1.000f - 0.707f);
-    const float eCho  = o2Cho * 5.047f;
-    const float eFat  = (1.0f - o2Cho) * 4.686f;
-    int cho = (int)((eCho / (eCho + eFat)) * 100.0f + 0.5f);
-    int fat = 100 - cho;
+/** Os tres arcos ja, com o valor de agora (ou "--" sem medida de agora):
+ *  depois de gravar o nitrogenio, sem esperar o proximo tique. */
+static void refreshSubstrates(void)
+{
+    if(sensorsReadingCurrent())
+        updateSubstrates(hmbl.sensorData.RQ, hmbl.sensorData.VO2, hmbl.sensorData.VCO2);
+    else
+        updateSubstrates(0.0f, 0.0f, 0.0f);
+}
 
-    lv_arc_set_value(arcFat.arc, fat);
-    lv_arc_set_value(arcCho.arc, cho);
-    lv_label_set_text_fmt(arcFat.lb_value, "%d%%", fat);
-    lv_label_set_text_fmt(arcCho.lb_value, "%d%%", cho);
+/** Grava o nitrogenio digitado no painel (D-20). */
+static bool protSave(uint16_t dg)
+{
+    if(!examFlowSetUrineN(dg)) return false;
+    refreshSubstrates();
+    return true;
+}
+
+/** Toque no arco PROT: abre o painel do nitrogenio. Em exame encerrado de
+ *  formato antigo ele abre para dizer que nao guarda (examStoreHasUrineN). */
+static void protTapEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    bool pode = true;
+    if(examFlowState() == EXAM_FINISHED && examFlowLastExamId() != 0u)
+        pode = examStoreHasUrineN(examFlowLastExamId());
+    nitroPanelOpen(wd_calorimeterPage, CAL_H, hmbl.monitor.urineN_dg, pode, protSave);
 }
 
 /**
@@ -2630,7 +2650,7 @@ static void semMedidaNaTela(void)
 {
     updateVarArc(&arcVO2,  CV_NO_DATA);
     updateVarArc(&arcVCO2, CV_NO_DATA);
-    updateSubstrates(0.0f);                 /* sem RQ: arcos vazios e "--" */
+    updateSubstrates(0.0f, 0.0f, 0.0f);     /* sem RQ: arcos vazios e "--" */
 
     static const calCell_t numeros[] = {
         CELL_REE, CELL_RQ, CELL_VO2, CELL_VCO2, CELL_S1, CELL_S2, CELL_S3, CELL_S4
@@ -2810,7 +2830,7 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
     else if(tela) {
     updateVarArc(&arcVO2,  lastCvVO2);
     updateVarArc(&arcVCO2, lastCvVCO2);
-    updateSubstrates(hmbl.sensorData.RQ);
+    updateSubstrates(hmbl.sensorData.RQ, hmbl.sensorData.VO2, hmbl.sensorData.VCO2);
 
     setValue(CELL_REE,  hmbl.sensorData.REE,  0);
     setValue(CELL_RQ,   hmbl.sensorData.RQ,   2);
@@ -3414,12 +3434,15 @@ lv_obj_t * calorimeterVarLabel(uint32_t i)
 }
 lv_obj_t * calorimeterSubstrateLabel(uint32_t i)
 {
-    return (i == 0u) ? arcFat.lb_value : (i == 1u) ? arcCho.lb_value : NULL;
+    return (i == 0u) ? arcFat.lb_value : (i == 1u) ? arcCho.lb_value
+         : (i == 2u) ? arcProt.lb_value : NULL;
 }
 lv_obj_t * calorimeterSubstrateArc(uint32_t i)
 {
-    return (i == 0u) ? arcFat.arc : (i == 1u) ? arcCho.arc : NULL;
+    return (i == 0u) ? arcFat.arc : (i == 1u) ? arcCho.arc
+         : (i == 2u) ? arcProt.arc : NULL;
 }
+lv_obj_t * calorimeterProtCell(void) { return arcProt.cel; }
 lv_obj_t * calorimeterRQValue(void) { return cell[CELL_RQ].lb_value; }
 lv_obj_t * calorimeterPillRQ(void)  { return lb_pillRQ; }
 lv_obj_t * calorimeterValueLabel(uint32_t i)

@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
+> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `e398b810`). Build release do `7fb6da8`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech. Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, e as 41 capturas iguais às de 24/10 fora a data. Falta abrir com janela de verdade, que pede a tela do PC. Ver a seção do pacote, logo abaixo.
+>
+> Antes, em **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
 >
 > Antes, em **24/10/2026, tarde** — **O ROTEIRO DA PRIMEIRA SESSÃO COM O DEV KIT, COM FOCO EM 60 QUADROS POR SEGUNDO (`HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md`).** O painel varre a 62,6 Hz, e o orçamento é 16 ms por quadro. Os suspeitos, lidos no código: a fonte TrueType rasterizada a cada redesenho e a GPU esperada a cada letra; o esmaecimento das páginas numa camada de 24 KB; a cópia entre os dois framebuffers pela CPU; o `-Os`. O build do Makefile de hoje tem o mesmo arranjo de RAM do `GRAVAR-3`, que rodou fluido. Antes da sessão, falta contar quadros entregues: hoje o `g_perf` conta voltas do laço. Só documentação.
 >
@@ -69,6 +71,44 @@
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 📦 PACOTE 1.0.14 — para um médico interessado no aparelho (27/10/2026)
+
+> Pedido do Thiago: *"prepare um zip para enviar para um medico interessado no
+> beira de leito e instruçoes simples para ele rodar o simulador"*.
+
+**`C:/dev/MetabolixM1_simulador_v1.0.14.zip`**: 15.989.711 bytes, 22 arquivos,
+SHA-1 `e398b8100ddc612a60754f4475e2d54e10efbfd4`. `MetabolixM1.exe` 1.747.456
+bytes, SHA-1 `7f696d22e30862e0160135479aadcb0682892b68`, build release
+(`CONFIG+=release`, pasta própria `Simulador/build/rel1014`) do commit
+`7fb6da8`, com a árvore limpa: tudo o que entrou desde a 1.0.13, inclusive as
+correções da R16.
+
+**Mais enxuto que a 1.0.13, de propósito.** Saíram o LEIA-ME de 24 KB para quem
+apresenta, o passo a passo da Advantech, os três `.bat` do quiosque e o exemplo
+do pendrive. Entrou uma folha só, `LEIA-PRIMEIRO.txt` (fonte em
+`Simulador/pacote/medico/`): o que é e o que não é, como abrir (extrair, dois
+cliques, o aviso do SmartScreen e o caso do Smart App Control), um percurso de
+10 minutos, o que gostaríamos de saber, as limitações e como remover. Ela pede
+para não digitar nome de paciente real, porque fica gravado no computador. As
+20 DLLs e plugins são idênticos, por SHA-1, aos da 1.0.13.
+
+**Conferido, sem usar a tela do PC:**
+- o ZIP extraído pelo mecanismo do Explorador (`Shell.Application`), e não pela
+  ferramenta que o criou: 22 de 22 arquivos idênticos aos montados;
+- da cópia extraída, com o `PATH` só das pastas do Windows (sem Qt nem
+  compilador alcançáveis) e uma pasta de exames virgem: bateria **1262 ok /
+  0 falhas**, com os mesmos 1262 nomes da referência `navtest-1262-lote3b2`;
+  41 capturas, iguais às de 24/10 fora a data (as 7 que mudaram, olhadas: só o
+  dia); nenhum `lv_assert.txt`. Sem janela: para isso o `qoffscreen.dll` foi
+  posto só na cópia de auditoria, e não no pacote.
+
+**Não conferido:** a abertura com janela de verdade (o `qwindows.dll`, que é o
+que o médico usa), porque toma a tela do PC e pede o aviso do Thiago; e o
+computador do médico. Sem tag `v1.0.14`: fica para quando o Thiago aprovar o
+pacote.
 
 ---
 
@@ -261,7 +301,8 @@ Thiago informou que o simulador já foi para o evento ("a 6 já foi, então pode
 sair da lista, foi para o evento com o simulador"). Os três pontos que estavam
 aqui (o retorno da instalação no painel Advantech, pacote novo depois da 1.0.13 e
 o nome do ZIP sem a versão) deixam de ser pendência. Pacote novo do simulador só
-volta à lista se houver outro evento ou outra entrega.
+volta à lista se houver outro evento ou outra entrega. **Houve em 27/10:** a
+1.0.14, para um médico (seção do pacote, acima); falta abri-la com janela.
 
 ---
 

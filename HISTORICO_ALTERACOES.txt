@@ -324,3 +324,6 @@ Marcos, para orientar a busca:
 - 24/10  Instrumentacao de quadros no g_perf (lida por SWD) e o
          tools/bancada-desempenho.py, para o roteiro da primeira
          sessao com o dev kit (60 fps). Nao rodou na placa ainda
+- 27/10  Pacote 1.0.14 do simulador, para um medico: build release
+         do 7fb6da8 e uma folha LEIA-PRIMEIRO.txt; bateria 1262/0 da
+         copia extraida pelo Explorador, sem Qt no PATH

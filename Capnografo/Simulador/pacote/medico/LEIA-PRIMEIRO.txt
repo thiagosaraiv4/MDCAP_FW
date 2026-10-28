@@ -1,0 +1,114 @@
+﻿METABOLIX M1 — SIMULADOR DA INTERFACE
+Calorímetro indireto de beira de leito
+Versão 1.0.14 — 27/10/2026
+
+
+O QUE É
+-------
+
+É a tela do aparelho rodando no seu computador, com as mesmas telas e o
+mesmo programa que vão para o equipamento. Serve para você ver como é o uso
+e nos dizer o que mudaria.
+
+É um protótipo em desenvolvimento, e não um aparelho médico. Não há
+sensores: os números vêm de um exame gravado (respiração espontânea em ar
+ambiente, 9 min 20 s), repetido sem parar. Nenhum valor tem significado
+clínico.
+
+Não digite nome de paciente real: o que for digitado fica gravado neste
+computador.
+
+
+PARA ABRIR (Windows 10 ou 11)
+-----------------------------
+
+1. Clique com o botão direito no arquivo .zip, escolha "Extrair tudo..." e
+   depois "Extrair". Não abra o programa de dentro do .zip: ele precisa dos
+   outros arquivos da pasta.
+
+2. Na pasta extraída, dê dois cliques em MetabolixM1.exe.
+   Não precisa instalar nada.
+
+3. Se aparecer "O Windows protegeu o computador", clique em "Mais
+   informações" e depois em "Executar assim mesmo". O aviso aparece porque o
+   programa não tem assinatura digital.
+
+   Se aparecer "Uma política de Controle de Aplicativos bloqueou este
+   arquivo", este computador não deixa abrir programas sem assinatura (é o
+   Smart App Control do Windows 11). Não o desligue, porque não tem volta:
+   avise quem lhe mandou o arquivo.
+
+O programa abre em tela cheia e funciona com mouse ou com tela de toque.
+
+   Alt+F4 ....... fecha o programa
+   Ctrl+F ....... alterna entre tela cheia e janela
+
+
+UM PERCURSO DE 10 MINUTOS
+-------------------------
+
+1. Na tela inicial, toque em "Novo exame".
+
+2. Em "Paciente e modo de teste" já vem um paciente de demonstração
+   (masculino, 42 anos, 170 cm, 80 kg), no modo Espontâneo. Pode trocar os
+   dados: tocando num campo, o teclado sobe. Toque em "Continuar".
+
+3. Em "Calibração e conexão" os três sensores se aprovam sozinhos em poucos
+   segundos. Toque em "Iniciar teste".
+
+4. Na monitoração ficam o gasto energético (REE) em destaque, o RQ, o VO2,
+   o VCO2 e os gráficos. Toque em "Iniciar gravação" e deixe correr pelo
+   menos 6 minutos. Enquanto grava, experimente:
+   - tocar num gráfico para ampliá-lo; ampliado, o dedo para cima ou para
+     baixo troca a grandeza, e para os lados anda no tempo;
+   - "Marcar evento", para marcar um momento (aspiração, troca de posição)
+     com uma nota;
+   - o "i", no alto, que abre o resumo do dia.
+
+5. Toque em "Finalizar teste". Abre o Resultado do exame, já nos melhores
+   5 minutos. Dá para mudar o início e o fim do trecho.
+
+6. Na tela inicial, "Exames" guarda os exames gravados: abrir, apagar ou
+   exportar em CSV, que abre no Excel. O arquivo exportado vai para a pasta
+   %LOCALAPPDATA%\MetabolixM1\hmbl-exames\export
+   (cole esse caminho na barra de endereço do Explorador de Arquivos).
+
+7. Em "Ajustes": a equação de predito, o intervalo de média e os limites de
+   alarme; em "Abrir ajustes gerais", o idioma (português, inglês e
+   espanhol), o tema da tela, a data e a hora.
+
+
+O QUE GOSTARÍAMOS DE SABER
+--------------------------
+
+- Os números e gráficos que importam à beira do leito estão lá? Falta algum?
+- Dá para ler os números grandes à distância do leito?
+- A ordem das telas segue a rotina de um exame de calorimetria?
+- As mensagens e os alarmes dizem o que fazer?
+- O resultado (média dos melhores 5 minutos, porcentagem do predito) é o
+  que você usaria para prescrever?
+- Os limites de alarme e as equações de predito ainda não foram definidos
+  pela equipe clínica: sugestões sobre eles ajudam muito.
+
+Capturas de tela, com uma frase sobre o que chamou atenção, valem mais que
+uma descrição longa.
+
+
+LIMITAÇÕES CONHECIDAS
+---------------------
+
+- Sem sensores: os valores são de um exame gravado, em loop.
+- Pela regra do aparelho (5 minutos com variação de VO2 e VCO2 de até 10 %),
+  este exame gravado quase nunca fica "estável". É do exame, e não defeito
+  da tela.
+- Os limites de alarme e as equações de predito são provisórios.
+- O inglês e o espanhol não foram revisados por falante nativo.
+- Se o programa fechar sozinho, aparece um arquivo lv_assert.txt na pasta
+  dele: mande esse arquivo junto com o relato.
+
+
+PARA REMOVER
+------------
+
+Apague a pasta do programa. Os exames gravados ficam em
+%LOCALAPPDATA%\MetabolixM1 : apague essa pasta também.

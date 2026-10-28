@@ -12083,6 +12083,16 @@ void LvglSimulator::perfReportMax()
  */
 void LvglSimulator::updateTitleStats()
 {
+#ifdef QT_NO_DEBUG
+    /* NO PACOTE, O TITULO E SO O NOME (27/10/2026). Os numeros abaixo sao do
+     * simulador (quadros por segundo da JANELA, com a ampliacao para o monitor
+     * dentro), e apareciam no Alt+Tab e fora da tela cheia para quem recebe o
+     * pacote: um medico leria "30 fps" como aparelho lento. No build de
+     * depuracao eles continuam. */
+    if(window()->windowTitle() != QLatin1String("Metabolix M1"))
+        window()->setWindowTitle(QStringLiteral("Metabolix M1"));
+    return;
+#endif
     if(!m_titleTimer.isValid()) m_titleTimer.start();
 
     const qint64 elapsed = m_titleTimer.elapsed();
@@ -12287,23 +12297,56 @@ void LvglSimulator::update_frame(lv_display_t *disp, uint8_t *px_map)
      * o mais caro do quadro, medido em 21/08/2026. */
     const bool paraOlho = m_shotDir.isEmpty() && !m_navTest;
 
-    if(m_scale != 1.0 && paraOlho) {
-        /* SmoothTransformation e nao Fast: a 2x o vizinho-mais-proximo faz o
-         * texto de 16 px virar serra, e e justamente o texto que se quer ler de
-         * longe numa tela grande.
+    /* A escala da tela do Windows (125% e 150% sao comuns em notebook). */
+    const double dpr = devicePixelRatioF();
+
+    if((m_scale != 1.0 || dpr != 1.0) && paraOlho) {
+        /* NITIDEZ (27/10/2026, o Thiago: "aumenta a nitidez, ainda os pixels
+         * estao mt grande").
          *
-         * O custo NAO e desprezivel, ao contrario do que este comentario dizia
-         * antes de alguem medir: a 2x, o redimensionamento sozinho da ~22 ms por
-         * flush nesta maquina, contra ~2 ms que o LVGL leva para desenhar. E
-         * custo do simulador, que no aparelho nao existe (la o LTDC recebe o
-         * framebuffer direto). Ver a secao de 21/08/2026 no ESTADO. */
+         * A interface tem 800x480 pontos, a resolucao do aparelho, e ampliar
+         * nao cria detalhe. O que se escolhe e COMO ampliar:
+         *   - o vizinho-mais-proximo direto a 2,25x faz blocos desiguais (2 e 3
+         *     pixels alternados), e o texto vira serra;
+         *   - a suavizacao direta, que era a unica ate aqui, borra todas as
+         *     bordas;
+         *   - dobrar cada ponto pelo MAIOR MULTIPLO INTEIRO, que da blocos
+         *     exatos, e suavizar so o resto (de 2x a 2,25x num monitor de
+         *     1080p) mantem as bordas e ainda preenche a tela.
+         * Comparadas as tres numa captura em 27/10: a terceira e a mais nitida.
+         *
+         * E NO TAMANHO FISICO DA TELA. Com a escala do Windows acima de 100%, a
+         * imagem feita no tamanho logico seria ampliada DE NOVO pelo Qt na hora
+         * de pintar: duas ampliacoes, duas borradas. Feita em pixels fisicos e
+         * marcada com o devicePixelRatio, o Qt pinta um para um. Vale tambem no
+         * painel de 800x480 a 125%: ali a interface encolhe para 640x384
+         * logicos, que sao os mesmos 800x480 fisicos, e sai sem reamostragem.
+         *
+         * O custo NAO e desprezivel: a 2x, o redimensionamento sozinho deu ~22
+         * ms por quadro nesta maquina em 21/08/2026, contra ~2 ms do desenho do
+         * LVGL. E custo do simulador; no aparelho o LTDC recebe o framebuffer
+         * direto. */
         const uint32_t t_sc = perf_start();
-        /* Serve para os dois sentidos: ampliar para a tela grande e ENCOLHER
-         * quando 800x480 nao cabe. */
-        QImage grande = m_screenBuffer->scaled(
-                            (int)(m_hor * m_scale), (int)(m_ver * m_scale),
-                            Qt::IgnoreAspectRatio,
-                            Qt::SmoothTransformation);
+        const int larg = (int)std::lround(m_hor * m_scale * dpr);
+        const int alt  = (int)std::lround(m_ver * m_scale * dpr);
+        const int k    = (int)std::floor(m_scale * dpr + 1e-9);
+        QImage grande;
+        if(k >= 2) {
+            QImage inteira = m_screenBuffer->scaled(m_hor * k, m_ver * k,
+                                                    Qt::IgnoreAspectRatio,
+                                                    Qt::FastTransformation);
+            grande = (inteira.width() == larg && inteira.height() == alt)
+                   ? inteira
+                   : inteira.scaled(larg, alt, Qt::IgnoreAspectRatio,
+                                    Qt::SmoothTransformation);
+        }
+        else {
+            /* Abaixo de 2x, e ao ENCOLHER quando 800x480 nao cabe: suavizacao
+             * direta, que nao tem degrau inteiro para preservar. */
+            grande = m_screenBuffer->scaled(larg, alt, Qt::IgnoreAspectRatio,
+                                            Qt::SmoothTransformation);
+        }
+        grande.setDevicePixelRatio(dpr);
         s_scale_us += perf_stop_us(t_sc);
         const uint32_t t_px = perf_start();
         setPixmap(QPixmap::fromImage(grande));

@@ -67,7 +67,26 @@ MainWindow::MainWindow(QWidget *parent)
     ui->setupUi(this);
 
     lvgl = new LvglSimulator(DISPLAY_HOR, DISPLAY_VER);
-    ui->Frame->addWidget(lvgl);
+    /* CENTRALIZADA, com moldura preta (27/10/2026). A interface tem a proporcao
+     * do aparelho (5:3), e o monitor comum e 16:9: em tela cheia a 1080p ela
+     * ocupa 1800 dos 1920 px, e ficava encostada a esquerda com uma faixa
+     * cinza de 120 px a direita. Agora sobram 60 px pretos de cada lado, como a
+     * moldura do aparelho. Na janela normal nao muda nada: ela abraca a
+     * interface. O toque continua certo porque e mapeado pelo proprio widget
+     * (toLvgl, mapFrom), e nao pela origem da janela. */
+    ui->Frame->addWidget(lvgl, 0, Qt::AlignCenter);
+    {
+        QPalette pal = palette();
+        pal.setColor(QPalette::Window, Qt::black);
+        setPalette(pal);
+        setAutoFillBackground(true);
+        if(centralWidget()) {
+            centralWidget()->setPalette(pal);
+            centralWidget()->setAutoFillBackground(true);
+        }
+    }
+    /* O titulo nasce com o nome, e nao com o "MainWindow" do .ui. */
+    setWindowTitle(QStringLiteral("Metabolix M1"));
 
     /* NASCE EM TELA CHEIA.
      *

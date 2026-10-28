@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `e398b810`). Build release do `7fb6da8`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech. Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, e as 41 capturas iguais às de 24/10 fora a data. Aberto com janela de verdade em 27/10, noite: tela inicial certa e fechamento limpo; vistas a faixa cinza à direita e os números de desempenho no título. Ver a seção do pacote, logo abaixo.
+> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `54e505fc`). Build release do `ae5aede`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech, e refeito na mesma noite a pedido do Thiago: imagem centralizada, título só com o nome e ampliação mais nítida (SHA-1 novo `54e505fc`). Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, 41 capturas iguais fora a data, aberto com janela, e o toque real do Windows passando (6 de 6 em cada modo; saída 12 de 12). Ver a seção do pacote, logo abaixo.
 >
 > Antes, em **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
 >
@@ -79,12 +79,25 @@
 > Pedido do Thiago: *"prepare um zip para enviar para um medico interessado no
 > beira de leito e instruçoes simples para ele rodar o simulador"*.
 
-**`C:/dev/MetabolixM1_simulador_v1.0.14.zip`**: 15.989.711 bytes, 22 arquivos,
-SHA-1 `e398b8100ddc612a60754f4475e2d54e10efbfd4`. `MetabolixM1.exe` 1.747.456
-bytes, SHA-1 `7f696d22e30862e0160135479aadcb0682892b68`, build release
+**`C:/dev/MetabolixM1_simulador_v1.0.14.zip`**: 15.990.184 bytes, 22 arquivos,
+SHA-1 `54e505fc8cb256e4310f03d820bef5defa449f74`. `MetabolixM1.exe` 1.750.016
+bytes, SHA-1 `0defa9e2986a9d4f4510feb584a472586e0294ec`, build release
 (`CONFIG+=release`, pasta própria `Simulador/build/rel1014`) do commit
-`7fb6da8`, com a árvore limpa: tudo o que entrou desde a 1.0.13, inclusive as
+`ae5aede`, com a árvore limpa: tudo o que entrou desde a 1.0.13, inclusive as
 correções da R16.
+
+**Refeito na mesma noite, antes de sair daqui.** O primeiro ZIP (SHA-1
+`e398b810`, do `7fb6da8`) foi aberto com janela e o Thiago pediu: *"centraliza
+e tira os números do título e aumenta a nitidez ainda os pixels estão mt
+grande"*. No `ae5aede`: a imagem centralizada com moldura preta (sobravam 120
+px cinza à direita); o título só "Metabolix M1" no release (os números de
+desempenho ficam no de depuração); e a ampliação passou a dobrar cada ponto
+pelo maior múltiplo inteiro e suavizar só o resto, no tamanho físico da tela
+(com a escala do Windows acima de 100% o Qt não amplia de novo). **A
+interface continua com 800x480 pontos**: a ampliação ficou mais nítida, mas
+os pontos continuam do tamanho de 2,25 pixels de um monitor de 1080p. Nitidez
+de 1080p de verdade pediria desenhar a interface em outra resolução, e o
+simulador deixaria de ser o aparelho.
 
 **Mais enxuto que a 1.0.13, de propósito.** Saíram o LEIA-ME de 24 KB para quem
 apresenta, o passo a passo da Advantech, os três `.bat` do quiosque e o exemplo
@@ -105,18 +118,19 @@ para não digitar nome de paciente real, porque fica gravado no computador. As
   dia); nenhum `lv_assert.txt`. Sem janela: para isso o `qoffscreen.dll` foi
   posto só na cópia de auditoria, e não no pacote.
 
-**Aberto com janela de verdade (27/10, noite, com a tela autorizada pelo
-Thiago):** extraído de novo pelo Explorador, `PATH` só do Windows e pasta de
-exames vazia, no monitor de 1920×1080 deste PC. Abriu em tela cheia na tela
-inicial certa para um computador novo ("Demo Espontâneo", "Equipamento
-pronto", "0 exames"), o texto ampliado legível, e fechou limpo, sem
-`lv_assert.txt`. Vistos, e não corrigidos: a interface ocupa 1800 dos 1920 px
-(2,25 × 800), com uma faixa cinza de 120 px à direita, em vez de centralizada;
-e o título da janela traz os números de desempenho do simulador ("30 fps |
-CPU 10% | laco 18.0 ms ..."), em qualquer build (`updateTitleStats`), o que
-só aparece fora da tela cheia ou no Alt+Tab. A 1.0.13 já era assim. Os 30
-quadros por segundo são do simulador, que gasta ~18 ms por quadro ampliando a
-imagem para 1080p; no aparelho essa etapa não existe.
+**O ZIP refeito, conferido da mesma forma (27/10, noite, com a tela autorizada
+pelo Thiago):** extraído pelo Explorador, 22 de 22 arquivos idênticos aos
+montados; da cópia extraída, `PATH` só do Windows e pasta de exames vazia:
+bateria 1262 ok / 0 falhas com os mesmos nomes; 41 capturas, as mesmas 7
+mudanças de data, nos mesmos pixels; aberto com janela no monitor de
+1920×1080: tela inicial certa, interface de x = 60 a 1859 com preto dos dois
+lados, título "Metabolix M1", bordas mais firmes que no primeiro ZIP (antes e
+depois recortados lado a lado); toque real do Windows no pacote: mouse e toques
+de 10, 80 e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando
+toque; `--saida`, 12 de 12 (seta, gesto de saída e de volta, janela com o X
+dentro da tela). Fechou limpo, sem `lv_assert.txt`. Fora da tela cheia a
+janela fica em 1,98x, abaixo do degrau inteiro: ali a ampliação continua só
+suavizada.
 
 **Não conferido:** o computador do médico. Sem tag `v1.0.14`: fica para quando
 o Thiago aprovar o pacote.

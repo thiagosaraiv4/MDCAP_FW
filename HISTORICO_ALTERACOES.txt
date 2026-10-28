@@ -327,3 +327,6 @@ Marcos, para orientar a busca:
 - 27/10  Pacote 1.0.14 do simulador, para um medico: build release
          do 7fb6da8 e uma folha LEIA-PRIMEIRO.txt; bateria 1262/0 da
          copia extraida pelo Explorador, sem Qt no PATH
+- 27/10  Simulador: imagem centralizada, ampliacao mais nitida e
+         titulo so com o nome no release; pacote 1.0.14 refeito
+         (54e505fc), com o toque real do Windows passando

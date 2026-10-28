@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. Ver a seção da D-20, logo abaixo.
+> Última atualização: **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. **O pacote 1.0.14 foi refeito com ela, e é o que vai para o médico**: `C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `4beb541c`, conferido da cópia extraída pelo Explorador (bateria 1310 ok / 0 falhas, 41 capturas iguais, janela, toque real 6 de 6). Ver a seção da D-20 e a do pacote, logo abaixo.
 >
 > Antes, em **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `54e505fc`). Build release do `ae5aede`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech, e refeito na mesma noite a pedido do Thiago: imagem centralizada, título só com o nome e ampliação mais nítida (SHA-1 novo `54e505fc`). Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, 41 capturas iguais fora a data, aberto com janela, e o toque real do Windows passando (6 de 6 em cada modo; saída 12 de 12). Ver a seção do pacote, logo abaixo.
 >
@@ -175,10 +175,42 @@ teclado do painel no toque do painel de verdade.
 
 ---
 
-## 📦 PACOTE 1.0.14 — para um médico interessado no aparelho (27/10/2026)
+## 📦 PACOTE 1.0.14 — para um médico interessado no aparelho (27/10/2026, refeito em 28/10 com a D-20)
 
 > Pedido do Thiago: *"prepare um zip para enviar para um medico interessado no
 > beira de leito e instruçoes simples para ele rodar o simulador"*.
+
+**Refeito em 28/10, madrugada, com a D-20 (o PROT).** Pedido do Thiago antes
+de sair: *"pode usar oq precisar e dps gere o zip para eu enviar amanha"*.
+**Este é o ZIP a enviar.**
+- `C:/dev/MetabolixM1_simulador_v1.0.14.zip`: 16.010.512 bytes, 22 arquivos,
+  SHA-1 `4beb541c36634605001363da95c5626da42451a2`. `MetabolixM1.exe` 1.793.024
+  bytes, SHA-1 `ef984d560e4f2075d7d493e454909d2b3c6c565e`, build release
+  (`CONFIG+=release`) de uma cópia da árvore igual à do commit `0765b93`
+  (conferida com `diff -r`), em `D:/arquivo-capnografo/trabalho/rel-d20`, para
+  não disputar o diretório de build com os controles negativos. As 20 DLLs e
+  plugins, idênticos por SHA-1 aos da 1.0.13.
+- A folha `LEIA-PRIMEIRO.txt` ganhou o PROT: tocar no arco abre o teclado do
+  nitrogênio urinário, que também entra depois, pelo botão "Nitrogênio" do
+  resultado; uma pergunta ao médico, se o nitrogênio de 24 h fica pronto na
+  hora do exame; e a limitação das constantes ainda não conferidas.
+- O ZIP de 27/10 (SHA-1 `54e505fc`, sem o PROT) ficou guardado em
+  `D:/arquivo-capnografo/pacotes/MetabolixM1_simulador_v1.0.14-sem-prot-54e505fc.zip`.
+- **Conferido como em 27/10** (`D:/arquivo-capnografo/trabalho/audita_pacote_1014b.py`
+  e `janela_pacote_1014b.py`): extraído pelo Explorador, 22 de 22 arquivos
+  idênticos aos montados; da cópia extraída, com o `PATH` só do Windows e pasta
+  de exames vazia, bateria **1310 ok / 0 falhas** com os mesmos nomes da
+  referência `navtest-1310-d20`, e 41 capturas iguais às de hoje
+  (`tiros-20261028-d20`) fora o relógio; nenhum `lv_assert.txt`. Com janela:
+  título "Metabolix M1", a interface de x = 60 a 1859 com preto dos dois lados,
+  fechou limpo pelo X. Toque real do Windows no pacote: mouse e toques de 10, 80
+  e 150 ms e duplo, 6 de 6 cada, nenhum clique de mouse duplicando toque.
+- **O `--saida` saiu INVÁLIDO, e não falhou**: o Windows não via mouse ligado
+  (`SM_MOUSEPRESENT = 0`; o mouse sem fio dormiu com o Thiago fora). O gesto de
+  saída passou nas 7 checagens dele; as 5 da seta pedem o mouse. Em 27/10 deram
+  12 de 12, e o código da seta não mudou. Refazer com o mouse ligado.
+
+**A montagem de 27/10, para o histórico:**
 
 **`C:/dev/MetabolixM1_simulador_v1.0.14.zip`**: 15.990.184 bytes, 22 arquivos,
 SHA-1 `54e505fc8cb256e4310f03d820bef5defa449f74`. `MetabolixM1.exe` 1.750.016

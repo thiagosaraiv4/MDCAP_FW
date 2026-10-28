@@ -1,6 +1,6 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `e398b810`). Build release do `7fb6da8`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech. Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, e as 41 capturas iguais às de 24/10 fora a data. Falta abrir com janela de verdade, que pede a tela do PC. Ver a seção do pacote, logo abaixo.
+> Última atualização: **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `e398b810`). Build release do `7fb6da8`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech. Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, e as 41 capturas iguais às de 24/10 fora a data. Aberto com janela de verdade em 27/10, noite: tela inicial certa e fechamento limpo; vistas a faixa cinza à direita e os números de desempenho no título. Ver a seção do pacote, logo abaixo.
 >
 > Antes, em **24/10/2026, noite** — **A INSTRUMENTAÇÃO DE QUADROS E O SCRIPT DA BANCADA, PARA O ROTEIRO DOS 60 FPS.** O `g_perf` ganhou onze campos no fim, lidos por SWD sem nada na tela: quadros entregues, tempo de desenho e da atualização inteira (último e pior), letras rasterizadas e o tempo delas, a leitura do toque, o relógio da própria leitura e um estresse que invalida a tela inteira (só no build de demonstração). O `tools/bancada-desempenho.py` tira endereços e deslocamentos do `.elf` pelo `gdb`, lê pela placa em `mode=hotplug` e imprime as taxas, com a volta da numeração da GPU (R16-05). Firmware pelo Makefile com os 7 avisos de sempre, +320 B; bateria sem janela 1262 ok / 0 falhas com os mesmos nomes; 7 capturas mudaram, todas na data (referência de 17/10), olhadas; o `--confere` do script com quatro sabotagens, todas pegas. **Nada disto rodou na placa ainda.**
 >
@@ -105,10 +105,21 @@ para não digitar nome de paciente real, porque fica gravado no computador. As
   dia); nenhum `lv_assert.txt`. Sem janela: para isso o `qoffscreen.dll` foi
   posto só na cópia de auditoria, e não no pacote.
 
-**Não conferido:** a abertura com janela de verdade (o `qwindows.dll`, que é o
-que o médico usa), porque toma a tela do PC e pede o aviso do Thiago; e o
-computador do médico. Sem tag `v1.0.14`: fica para quando o Thiago aprovar o
-pacote.
+**Aberto com janela de verdade (27/10, noite, com a tela autorizada pelo
+Thiago):** extraído de novo pelo Explorador, `PATH` só do Windows e pasta de
+exames vazia, no monitor de 1920×1080 deste PC. Abriu em tela cheia na tela
+inicial certa para um computador novo ("Demo Espontâneo", "Equipamento
+pronto", "0 exames"), o texto ampliado legível, e fechou limpo, sem
+`lv_assert.txt`. Vistos, e não corrigidos: a interface ocupa 1800 dos 1920 px
+(2,25 × 800), com uma faixa cinza de 120 px à direita, em vez de centralizada;
+e o título da janela traz os números de desempenho do simulador ("30 fps |
+CPU 10% | laco 18.0 ms ..."), em qualquer build (`updateTitleStats`), o que
+só aparece fora da tela cheia ou no Alt+Tab. A 1.0.13 já era assim. Os 30
+quadros por segundo são do simulador, que gasta ~18 ms por quadro ampliando a
+imagem para 1080p; no aparelho essa etapa não existe.
+
+**Não conferido:** o computador do médico. Sem tag `v1.0.14`: fica para quando
+o Thiago aprovar o pacote.
 
 ---
 
@@ -302,7 +313,7 @@ sair da lista, foi para o evento com o simulador"). Os três pontos que estavam
 aqui (o retorno da instalação no painel Advantech, pacote novo depois da 1.0.13 e
 o nome do ZIP sem a versão) deixam de ser pendência. Pacote novo do simulador só
 volta à lista se houver outro evento ou outra entrega. **Houve em 27/10:** a
-1.0.14, para um médico (seção do pacote, acima); falta abri-la com janela.
+1.0.14, para um médico (seção do pacote, acima), aberta com janela em 27/10.
 
 ---
 

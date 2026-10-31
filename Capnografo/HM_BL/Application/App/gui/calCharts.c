@@ -21,6 +21,7 @@
 #include "examFlow.h"
 #include "examStore.h"
 #include "calCharts.h"
+#include "calResults.h"
 
 #include "mdiTheme.h"
 #include "guiNav.h"
@@ -56,6 +57,7 @@ static int32_t    energyTop;     /* topo corrente do eixo, para nao redesenhar a
 
 static lv_obj_t * tileview;
 static lv_obj_t * lb_title;
+static lv_obj_t * lb_who;
 static lv_obj_t * lb_back;
 static const char * tileTitle[CAL_CHART_COUNT];
 static lv_obj_t * dot[CAL_CHART_COUNT];
@@ -71,7 +73,13 @@ static lv_timer_t * mirrorTimer;
  * o buffer cobre dez minutos.
  *
  * `viewBack` conta AMOSTRAS a partir do fim: 0 e o agora. `viewExamId` diz de
- * qual exame se le — o em gravacao, ou um ja salvo aberto pela lista.
+ * qual exame se le: o que QUEM ABRIU a tela disse (calChartsSetSource), e toda
+ * abertura diz. Zero e o exame em gravacao, perguntado na hora (viewExam).
+ *
+ * Ate 30/10/2026 a monitoracao nao dizia, e o id ficava o da ultima visita: o
+ * grafico do paciente B abria nas curvas do paciente A, sem nada na tela dizer
+ * de quem eram (AUD-CORE-APP-002). A bateria nao via porque chamava
+ * calChartsSetSource(0) a mao, chamada que o aparelho nao fazia.
  *
  * Ao vivo (viewBack 0 com exame gravando) continua espelhando o buffer, e nao
  * lendo o arquivo: a amostra mais recente so vai para o disco no tick seguinte,
@@ -226,6 +234,18 @@ static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t i
     for(uint32_t i = 0; i < n; i++) out[i] = src[(start + i) % n];
 }
 
+/** O exame mostrado: o que a tela recebeu, ou o que esta gravando agora. */
+static uint32_t viewExam(void)
+{
+    return viewExamId != 0u ? viewExamId : examStoreRecordingId();
+}
+
+/** A tela mostra o que o buffer da monitoracao esta recebendo agora? */
+static bool viewIsLive(void)
+{
+    return viewExamId == 0u || viewExamId == examStoreRecordingId();
+}
+
 /**
  * Se a tela esta lendo do ARQUIVO em vez de espelhar o buffer ao vivo.
  *
@@ -237,7 +257,10 @@ static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t i
  */
 static bool usingFile(void)
 {
-    return viewBack > 0u || viewSpanIdx > 0u;
+    /* O exame salvo le SEMPRE do arquivo (AUD-CORE-APP-003): em "10 min" ele
+     * caia no ramo do buffer, e o primeiro toque na janela trocava a curva dele
+     * pela do paciente da monitoracao, sem nada dizer. */
+    return !viewIsLive() || viewBack > 0u || viewSpanIdx > 0u;
 }
 
 /** De onde saem as marcas: do buffer ao vivo, ou do trecho lido do arquivo. */
@@ -275,7 +298,8 @@ static uint32_t viewIntervalSec(void)
 /** Quantas amostras o exame que estamos vendo ja tem. */
 static uint32_t viewTotal(void)
 {
-    return viewExamId ? examStoreSampleCount(viewExamId) : 0u;
+    const uint32_t id = viewExam();
+    return id ? examStoreSampleCount(id) : 0u;
 }
 
 /** Quantas amostras a janela corrente cobre. */
@@ -407,7 +431,7 @@ static void fillFromFile(void)
         if(quer > (uint32_t)(sizeof(buf) / sizeof(buf[0])))
             quer = (uint32_t)(sizeof(buf) / sizeof(buf[0]));
 
-        uint32_t got = examStoreReadSamples(viewExamId, ini + lido, quer, buf);
+        uint32_t got = examStoreReadSamples(viewExam(), ini + lido, quer, buf);
         if(got == 0u) break;
 
         for(uint32_t k = 0; k < got; k++) {
@@ -416,6 +440,9 @@ static void fillFromFile(void)
             const examSample_t * s = &buf[k];
 
             if(s->flags & EXAM_FLAG_MARKER)  viewMark[p] = 1u;
+            /* Nem na media nem na curva (AUD-CORE-APP-013): disco estragado nao
+             * e medida, e o (int32_t) de NaN nem resultado definido tem. */
+            if(!examSampleMeasurable(s)) { viewBad[p] = 1u; continue; }
             if(s->flags & EXAM_FLAG_SUSPECT) {
                 viewBad[p] = 1u;
                 /* Guarda a invalida SO se o motivo for de validade, e nao de
@@ -653,6 +680,51 @@ static void refreshLive(void)
                               (unsigned)((seg / 60u) % 60u));
 }
 
+/**
+ * O tile da energia, em todo disparo e nao so no modo ao vivo.
+ *
+ * O total nao e grandeza gravada por amostra: so a monitoracao o conhece, e so
+ * do exame dela. De outro exame ele nao se reconstroi aqui, e a tela diz "--"
+ * (AUD-CORE-APP-003): mostrava o total do ultimo exame visto ao vivo, e quem
+ * prescreve dieta le esse numero.
+ */
+static void refreshEnergy(void)
+{
+    const bool doExame = (viewExamId == 0u || viewExamId == examFlowMonitorExamId());
+    if(!doExame) {
+        lv_obj_add_flag(energy.chart, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(sc_energy, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lb_energyNow, "--");
+        return;
+    }
+    lv_obj_remove_flag(energy.chart, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(sc_energy, LV_OBJ_FLAG_HIDDEN);
+    copySeries(energy.chart, energy.s1, CAL_TREND_ENERGY);
+
+    /* O eixo da energia cresce com o exame. Sobe em degraus fixos e nunca
+     * desce: eixo que se reajusta a cada ponto faz a curva parecer parada,
+     * porque o desenho se reescala junto com o dado. */
+    float k = calorimeterEnergyKcal();
+    /* Comeca em 25 e nao em 100: exame de meia hora a 1500 kcal/dia acumula
+     * ~31 kcal, e com o topo em 100 a curva fica colada no chao justamente
+     * na parte do exame em que ainda se decide se vale continuar. */
+    static const int32_t degrau[] = {25, 50, 100, 250, 500, 1000, 2500,
+                                     5000, 10000};
+    int32_t topo = degrau[sizeof(degrau) / sizeof(degrau[0]) - 1];
+
+    for(uint32_t i = 0; i < sizeof(degrau) / sizeof(degrau[0]); i++) {
+        if(k <= (float)degrau[i]) { topo = degrau[i]; break; }
+    }
+    if(topo > energyTop) {
+        energyTop = topo;
+        lv_chart_set_range(energy.chart, LV_CHART_AXIS_PRIMARY_Y, 0, energyTop);
+        lv_scale_set_range(sc_energy, 0, energyTop);
+    }
+    lv_label_set_text_fmt(lb_energyNow, "%d kcal %s",
+                          (int)(k + 0.5f), TXT(STR_ACCUMULATED));
+    lv_chart_refresh(energy.chart);
+}
+
 static void mirrorTick(lv_timer_t * t)
 {
     /* SO COM A TELA A FRENTE (R16-15, 16/10/2026). O timer e retomado ao
@@ -666,6 +738,8 @@ static void mirrorTick(lv_timer_t * t)
         return;
     }
 
+    refreshEnergy();
+
     /* Do arquivo quando se esta no passado OU afastado — ver usingFile().
      *
      * O buffer ao vivo tem 60 amostras e so serve para a janela de 60 amostras.
@@ -673,9 +747,10 @@ static void mirrorTick(lv_timer_t * t)
      * arquivo. */
     if(usingFile()) {
         /* Ha exame em disco? Monitorando sem gravar nao ha, e ai a janela sai
-         * do buffer ao vivo em vez de sair vazia. */
-        if(viewTotal() > 0u) fillFromFile();
-        else                 fillFromLive();
+         * do buffer ao vivo em vez de sair vazia. Um exame salvo sem amostras
+         * sai vazio mesmo: o buffer e de outro. */
+        if(viewTotal() > 0u || !viewIsLive()) fillFromFile();
+        else                                  fillFromLive();
         lv_chart_refresh(gases.chart);
         lv_chart_refresh(metab.chart);
         lv_chart_refresh(fio2.chart);
@@ -687,36 +762,10 @@ static void mirrorTick(lv_timer_t * t)
     copySeries(metab.chart, metab.s1, CAL_TREND_RQ);
     copySeries(metab.chart, metab.s2, CAL_TREND_REE);
     copySeries(fio2.chart,  fio2.s1,  CAL_TREND_FIO2);
-    copySeries(energy.chart, energy.s1, CAL_TREND_ENERGY);
-
-    /* O eixo da energia cresce com o exame. Sobe em degraus fixos e nunca
-     * desce: eixo que se reajusta a cada ponto faz a curva parecer parada,
-     * porque o desenho se reescala junto com o dado. */
-    {
-        float k = calorimeterEnergyKcal();
-        /* Comeca em 25 e nao em 100: exame de meia hora a 1500 kcal/dia acumula
-         * ~31 kcal, e com o topo em 100 a curva fica colada no chao justamente
-         * na parte do exame em que ainda se decide se vale continuar. */
-        static const int32_t degrau[] = {25, 50, 100, 250, 500, 1000, 2500,
-                                         5000, 10000};
-        int32_t topo = degrau[sizeof(degrau) / sizeof(degrau[0]) - 1];
-
-        for(uint32_t i = 0; i < sizeof(degrau) / sizeof(degrau[0]); i++) {
-            if(k <= (float)degrau[i]) { topo = degrau[i]; break; }
-        }
-        if(topo > energyTop) {
-            energyTop = topo;
-            lv_chart_set_range(energy.chart, LV_CHART_AXIS_PRIMARY_Y, 0, energyTop);
-            lv_scale_set_range(sc_energy, 0, energyTop);
-        }
-        lv_label_set_text_fmt(lb_energyNow, "%d kcal %s",
-                              (int)(k + 0.5f), TXT(STR_ACCUMULATED));
-    }
 
     lv_chart_refresh(gases.chart);
     lv_chart_refresh(metab.chart);
     lv_chart_refresh(fio2.chart);
-    lv_chart_refresh(energy.chart);
 }
 
 static void refreshDots(void)
@@ -858,6 +907,18 @@ void calChartsInit(void)
     lv_obj_set_style_text_font(lb_title, &lv_font_tt_28, 0);
     lv_obj_set_style_text_color(lb_title, COL_TEXT, 0);
     lv_obj_set_pos(lb_title, 12, 6);
+
+    /* De quem e a curva (AUD-CORE-APP-002). A barra de status diz o paciente da
+     * monitoracao, que num exame salvo nao e o da curva. Mora no rodape, na
+     * faixa abaixo do grafico: o cabecalho nao tem largura para o nome ao lado
+     * de "Energia acumulada" e dos botoes. */
+    lb_who = lv_label_create(wd_calChartsPage);
+    lv_obj_set_width(lb_who, 760);
+    lv_label_set_long_mode(lb_who, LV_LABEL_LONG_DOT);
+    lv_obj_set_style_text_font(lb_who, &lv_font_tt_14, 0);
+    lv_obj_set_style_text_color(lb_who, COL_TEXT_SEC, 0);
+    lv_obj_align(lb_who, LV_ALIGN_BOTTOM_LEFT, 12, -3);
+    lv_label_set_text(lb_who, "");
 
     lv_obj_t * bt_back = lv_button_create(wd_calChartsPage);
     lv_obj_set_size(bt_back, 120, 32);
@@ -1154,13 +1215,28 @@ void calChartsSetSource(uint32_t examId)
     viewSpanIdx = encerrado ? (uint8_t)SPAN_LEVELS : 0u;
 }
 
+/**
+ * Diz de quem e a curva (AUD-CORE-APP-002, auditoria de 30/10/2026): do cabecalho
+ * do exame mostrado, que e a mesma fonte das curvas; sem exame, do paciente da
+ * monitoracao, que e de quem e o buffer ao vivo.
+ *
+ * So na abertura: o exame mostrado nao muda com a tela aberta, e este texto le
+ * o armazenamento.
+ */
+static void refreshWho(void)
+{
+    char buf[EXAM_NAME_LEN + 40];
+    if(calResultsWhoText(viewExam(), buf, sizeof(buf))) lv_label_set_text(lb_who, buf);
+    else lv_label_set_text(lb_who, hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_UNIDENTIFIED));
+}
+
 void loadCalChartsScreen(calChartTile_t tile)
 {
     if(tile >= CAL_CHART_COUNT) tile = CAL_CHART_GASES;
 
-    /* Sem fonte definida, assume o exame em gravacao — que e como esta tela era
-     * aberta antes de existir arrasto, pelo botao da monitoracao. */
-    if(viewExamId == 0u) viewExamId = examStoreRecordingId();
+    /* A fonte NAO se define aqui: esta funcao tambem e a entrada do guiBack(),
+     * e voltar a tela tem de reencontrar o que estava nela. Quem abre diz de
+     * quem e, com calChartsSetSource (AUD-CORE-APP-002). */
 
     /* ANIM_OFF: a tela ja entra com o fade do guiShowPage, e deslizar por cima
      * disso da a impressao de que o toque errou de destino. */
@@ -1169,6 +1245,7 @@ void loadCalChartsScreen(calChartTile_t tile)
 
     mirrorTick(NULL);          /* ja abre com o historico, nao em branco */
     lv_timer_resume(mirrorTimer);
+    refreshWho();
     refreshDots();
     refreshSpan();
     refreshLive();
@@ -1178,6 +1255,8 @@ void loadCalChartsScreen(calChartTile_t tile)
 }
 
 lv_obj_t * calChartsTitle(void) { return lb_title; }
+lv_obj_t * calChartsEnergyLabel(void) { return lb_energyNow; }
+lv_obj_t * calChartsWhoLabel(void) { return lb_who; }
 
 const int32_t * calChartsGasesArray(void)
 {

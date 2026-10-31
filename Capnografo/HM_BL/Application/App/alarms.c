@@ -463,7 +463,10 @@ static void driveTone(uint32_t dtMs)
     uint32_t step = toneOn ? PULSE_ON_MS : PULSE_OFF_MS;
     if(toneAccMs < step) return;
 
-    toneAccMs = 0;
+    /* Tira o passo, e nao zera (AUD-CORE-APP-019): com o tique de 100 ms do
+     * produto, zerar arredondava 150 e 120 para 200 ms, e a rajada alta durava
+     * 4 s, e nao 2,7. Assim cada pulso oscila um tique, e a media e a do projeto. */
+    toneAccMs -= step;
     toneOn    = !toneOn;
     if(toneOn) audioPulseOn(pulseFreq(topPrio, tonePulse), effectiveVolume());
     else       audioPulseOff();
@@ -490,7 +493,8 @@ void alarmsTick(uint32_t dtMs)
     }
     else {
         flashAccMs += dtMs;
-        if(flashAccMs >= half) { flashAccMs = 0; flashState = !flashState; }
+        /* Tira o meio periodo, e nao zera: ver driveTone (AUD-CORE-APP-019). */
+        if(flashAccMs >= half) { flashAccMs -= half; flashState = !flashState; }
     }
 
     driveTone(dtMs);

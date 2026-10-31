@@ -14,6 +14,8 @@
 #include "guiNav.h"
 #include "patientArchive.h"
 #include "examFlow.h"
+#include "testFlow.h"
+#include "calHome.h"
 #include "i18n.h"
 
 #include <time.h>
@@ -27,6 +29,7 @@ lv_obj_t * wd_calPatientsPage;
 static lv_obj_t * wd_list;
 static lv_obj_t * lb_title;
 static lv_obj_t * lb_back;
+static lv_obj_t * bt_back;
 static lv_obj_t * lb_status;
 static lv_obj_t * ta_filter;
 static lv_obj_t * kb;
@@ -115,8 +118,12 @@ static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
-    if(guiCanGoBack()) guiBack();
-    else               examFlowEnterSetup();
+    /* A busca so abre pelo cadastro, e o cadastro nao entra na pilha: guiBack
+     * levava a tela inicial, com o estado em SETUP e o digitado perdido
+     * (AUD-CORE-APP-018). */
+    if(examFlowState() == EXAM_SETUP) patientSetupResume();
+    else if(guiCanGoBack())           guiBack();
+    else                              loadCalHomeScreen();
 }
 
 /* ---------------------------------------------------------------------------
@@ -187,7 +194,7 @@ void calPatientsInit(void)
     lv_obj_set_style_text_font(lb_status, &lv_font_tt_20, 0);
     lv_obj_set_pos(lb_status, 24, LIST_Y + 8);
 
-    lv_obj_t * bt_back = lv_button_create(wd_calPatientsPage);
+    bt_back = lv_button_create(wd_calPatientsPage);
     lv_obj_set_size(bt_back, 160, TOUCH_MIN);
     lv_obj_align(bt_back, LV_ALIGN_BOTTOM_LEFT, 24, -16);
     lv_obj_set_style_radius(bt_back, 6, 0);
@@ -231,3 +238,4 @@ void loadCalPatientsScreen(void)
 
 lv_obj_t * calPatientsRow(uint32_t i) { return i < PATIENT_MAX ? rowBtn[i] : NULL; }
 lv_obj_t * calPatientsFilter(void)    { return ta_filter; }
+lv_obj_t * calPatientsBackButton(void) { return bt_back; }

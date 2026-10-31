@@ -42,10 +42,11 @@ SABOTAGENS = [
      'arquivo': FLO, 'espera': 'R16-23:',
      'de': '        if(pendingNote[0] != 0) {\n'
            '            const size_t usado = strlen(pendingNote);\n'
-           '            if(usado + 3u < (size_t)EXAM_NOTE_LEN - 1u) {\n'
-           '                strncat(pendingNote, " / ", (size_t)EXAM_NOTE_LEN - 1u - usado);\n'
-           '                strncat(pendingNote, text, (size_t)EXAM_NOTE_LEN - 1u - strlen(pendingNote));\n'
-           '            }\n'
+           '            /* Nao coube nada: diz que nao gravou (AUD-CORE-APP-006), para a tela\n'
+           '             * nao escrever "Nota registrada" sobre um texto que foi fora. */\n'
+           '            if(usado + 3u >= (size_t)EXAM_NOTE_LEN - 1u) return false;\n'
+           '            strncat(pendingNote, " / ", (size_t)EXAM_NOTE_LEN - 1u - usado);\n'
+           '            strncat(pendingNote, text, (size_t)EXAM_NOTE_LEN - 1u - strlen(pendingNote));\n'
            '            return true;\n'
            '        }\n',
      'para': ''},

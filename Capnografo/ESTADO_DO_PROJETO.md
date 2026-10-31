@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **30/10/2026** — **AUDITORIA DE `Core` E `Application/App`: 58 ACHADOS, QUATRO ALTOS, NENHUM CORRIGIDO.** Leitura arquivo por arquivo de 105 arquivos sobre o `c856017`, com cinco revisores, sete achados reproduzidos em execução e conferência contra DS14102, UM3223, ES0595 e RM0456. **O que muda para quem retoma: o aviso de exame interrompido (D-14, R16-07) não funciona no arranque real, e a bateria o dava por verificado.** Código e firmware não mudaram; os documentos foram postos em dia. Relatório em `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`, verificações em `Documentacao-SW-FW/14-VERIFICACOES-DA-AUDITORIA.md`, detalhe logo abaixo.
+> Última atualização: **31/10/2026** — **PRIORIDADE 1 DA AUDITORIA E ACHADOS MÉDIOS SEM DECISÃO CORRIGIDOS NO SIMULADOR: 001, 002, 003, 005, 006, 007, 012, 013, 017, 018 E N-3, E 019 EM PARTE.** O aviso de exame interrompido funciona no arranque real; os gráficos mostram sempre o exame certo e dizem de quem é; o painel do nitrogênio não atravessa paciente; a marca final vai ao arquivo; exame sem amostras não mostra o anterior; amostra corrompida fica fora do gráfico e do CSV; o exame começa inteiro ou nada muda; a busca volta ao cadastro com o digitado; a equação do predito persiste. Bateria: 1371 ok / 0 falhas na plataforma normal, 0 sumiram e 61 novos (`navtest-1371-aud-medios-oficial.log`), com 37 sabotagens novas pegas (23 em `auditoria-p1.py`, 14 em `auditoria-medios.py`), mais 13 antigas refeitas. **Heap do LVGL com folga curta, sem vazamento: ver abaixo.** **Sem commit e sem placa.** Detalhe logo abaixo.
+>
+> Antes, em **30/10/2026** — **AUDITORIA DE `Core` E `Application/App`: 58 ACHADOS, QUATRO ALTOS, NENHUM CORRIGIDO.** Leitura arquivo por arquivo de 105 arquivos sobre o `c856017`, com cinco revisores, sete achados reproduzidos em execução e conferência contra DS14102, UM3223, ES0595 e RM0456. **O que muda para quem retoma: o aviso de exame interrompido (D-14, R16-07) não funciona no arranque real, e a bateria o dava por verificado.** Código e firmware não mudaram; os documentos foram postos em dia. Relatório em `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`, verificações em `Documentacao-SW-FW/14-VERIFICACOES-DA-AUDITORIA.md`, detalhe logo abaixo.
 >
 > Antes, em **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. **O pacote 1.0.14 foi refeito com ela, e é o que vai para o médico**: `C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `4beb541c`, conferido da cópia extraída pelo Explorador (bateria 1310 ok / 0 falhas, 41 capturas iguais, janela, toque real 6 de 6). Ver a seção da D-20 e a do pacote, logo abaixo.
 >
@@ -75,6 +77,82 @@
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 🛠️ PRIORIDADE 1 DA AUDITORIA E ACHADOS MÉDIOS SEM DECISÃO (31/10/2026)
+
+**Pedidos do Thiago.** Em 30/10, a prioridade 1 da §16. Em 31/10, ao desligar o
+monitor: *"pode seguir ate terminar faz a de maior e media prioridade amanha reviso"*.
+Li assim: a prioridade 2 da §16 são decisões do RT, que não entram em delegação, e
+por isso viraram o DOC-SW-15, com proposta; dos achados de severidade alta e média,
+corrigi os que não dependem de decisão, de bancada nem de arquivo protegido. **Nada
+foi commitado:** ele não pediu, e disse que revisa amanhã. Cada caso entrou ANTES da
+correção e foi visto falhar: 28 falhas na primeira leva
+(`D:\arquivo-capnografo\referencias\navtest-p1-vermelho.log`). Na segunda, 14
+(`navtest-p2-vermelho.log`), das quais 9 sumiram com a correção. As outras 5 eram
+montagem minha: três da equação rodavam sem backend de ajustes e foram refeitas, e
+quem prova a regra são os controles M10 a M13; um caso inválido saiu; o piso de heap
+era chute e virou 12 KB, como guarda de regressão.
+
+| Achado | O que mudou | Onde |
+|---|---|---|
+| 001 | `examFlowInit` não apaga mais o aviso: ele vale até começar a gravar outro exame, como a D-14 diz. O simulador instala o armazenamento antes do `main_app`, como o `main.c` | `examFlow.c`, `lvglsimulator.cpp` |
+| 002 | Toda abertura diz a fonte, e o rodapé da tela de gráficos diz paciente e data, do cabeçalho do exame mostrado | `calCharts.c`, `calorimeter.c`, `calResults.c` |
+| 003 | Exame salvo lê sempre o arquivo. Total de energia de outro exame sai `--`, e o do exame em curso não congela mais com a janela afastada | `calCharts.c` |
+| 005 | O painel do nitrogênio fecha ao voltar à monitoração, no botão da barra e ao abrir outro resultado | `calorimeter.c`, `calResults.c` |
+| 006 | Ao finalizar ou no teto, com marca pendente, grava-se uma amostra final com ela, fora da cadência, como depois de um atraso (D-4). Segunda nota que não cabe diz que não gravou; nota recusada vira alarme; o painel da nota fecha quando o exame acaba, e diz se perdeu texto | `examFlow.c`, `calorimeter.c` |
+| 007 | Exame sem amostras mostra o nome dele, `--`, "0 amostras" e nenhuma curva, e somem Tendências e Nitrogênio | `calResults.c`, `examResults.c` |
+| 012 | A equação do predito grava com os ajustes, num byte do `pad`, sem mudar `sizeof`. Bloco antigo lê 0, Harris-Benedict. A tela de ajustes mostra a que vale, e restaurar a fábrica volta ao padrão | `settingsStore.c`, `appDefaults.c`, `calSettings.c` |
+| 013 | `examSampleMeasurable`, um predicado para resultado, gráfico e CSV. No CSV, campo vazio com o motivo "valor ilegivel" | `examStore.c`, `calCharts.c`, `examResults.c` |
+| 017, N-3 | O arquivo abre antes de falar com o MAG: recusado, o analisador, o nitrogênio e o intervalo ficam como estavam. Cadastro novo com gravação em curso encerra o MAG | `examFlow.c` |
+| 018 | "Voltar" da busca volta ao cadastro sem repreencher: nome, nascimento, peso e altura digitados continuam | `calPatients.c`, `testFlow.c` |
+| 019, em parte | Pisca e pulso guardam o resto do tique: com 100 ms, a média é a do projeto, e cada fase oscila um tique. Falta o delta real (R16-14) e a conferência contra a norma | `alarms.c` |
+| 024, 026 | Só comentários: `beep()` não é o alarme, e nenhuma conta lê os fatores do cilindro | `app.cpp`, `Makefile`, `calibration.*` |
+
+**Heap do LVGL, achado pelo controle P8.** Sabotada, a bateria caiu sem registro. O
+`gdb` mostrou o porquê: o pool esgotou, o `lv_malloc_zeroed` do `update_obj_state`
+devolveu NULL, e o LVGL escreve nele sem conferir. Medi por bloco da bateria e por 20
+ciclos completos de uso: **não há vazamento** (6.857 a 6.865 blocos), e 23 KB eram
+fila de `lv_obj_delete_async` parada, porque aquela parte da bateria não roda o laço
+do LVGL. Mas **a folga é curta**: com todas as telas criadas sobram 43 KB de 465, o
+maior bloco tem 15 KB e o pico é de 448 KB. O comentário do `lv_conf.h` dizia 52 %. É
+em ponteiro de 8 bytes: **a placa, de 4, não foi medida**. Registrado no DOC-SW-10;
+a decisão entre aumentar o pool e criar telas sob demanda depende da medida na placa.
+Os casos "heap: …" foram provados pelos controles M15 (vazamento de 400 B por ciclo) e
+M16 (piso). Um vazamento grande não chega a eles: sem o `lv_obj_delete_async(kb)` do
+painel do nitrogênio a bateria cai antes, com 136 B livres, agora no assert do LVGL ao
+criar o teclado. Por isso a M14 saiu do controle, com o motivo escrito lá.
+
+**Duas escolhas minhas, que o Thiago pode mudar:**
+
+- **O marco da D-14 ficou o texto dela:** o aviso some ao começar a gravar, e não ao
+  tocar em "Novo exame". É a pergunta 11 da §14.
+- **Total de energia de exame salvo é `--`, e não reconstruído do arquivo:** a soma
+  sobre as amostras não é a mesma conta da monitoração, e daria dois números para o
+  mesmo exame. Curva e marcas do tile somem junto.
+
+**Processo (item 7).** `itReinicia()` passou à ordem do aparelho, e foi isso que
+derrubou o "R16-07: …". A bateria espera o splash acabar: ela começava por relógio,
+com ele em pé. Revisei os `calChartsSetSource` da bateria: agora equivalem ao toque.
+O alarme ganhou caso com `ALARM_TICK_MS`, que mudou do `app.cpp` para o `alarms.h`.
+
+**Como foi verificado.** 1371 ok / 0 falhas na plataforma normal, 0 sumiram e 61 novos (`navtest-1371-aud-medios-oficial.log`), os 1310 de 28/10 pelo nome. Controles: 37 sabotagens novas pegas (23 em `auditoria-p1.py`, 14 em `auditoria-medios.py`), mais 13 antigas refeitas.
+Rodaram numa cópia isolada, que difere da árvore só em comentários e no `#include` do
+`calPatients.c`. Capturas na plataforma normal: 41, das quais 24 idênticas à referência
+de 28/10, 7 só com a data do dia e 10 gráficos com o rodapé novo, as 17 abertas; a
+referência nova é `tiros-20261031-aud-p1`. Firmware pelo Makefile: 516.604 B de código
+(+896 B), `.bss` 2.474.832 B (+16 B), os 7 avisos de sempre; `DEMO=0` compila (514.436
+B de código). O firmware pegou um protótipo que faltava e o compilador do simulador
+deixou passar.
+
+**O que ficou de fora, e por quê:** 004, 021, 024 (som), 025 e 028 pedem trabalho novo
+ou decisão; 008, 009, 010, 011 e 016 são decisões (DOC-SW-15); 014, 015, 020 e 057
+pedem backend ou placa; 022 mexe em periférico sem bancada; 023 e 027 mexem em
+arquivo protegido. Na prioridade 3, seguem 043 e N-7.
+
+**O que falta:** a revisão do Thiago e o commit, que ele não pediu; e a placa. O pacote
+1.0.14 entregue continua com os defeitos antigos, e a tag `v1.0.14` segue sem criar.
 
 ---
 
@@ -482,10 +560,10 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
 - ✅ correções da revisão de 16/10 que o simulador alcança (§7 do documento): 27
   dos 36 achados, em 16 e 17/10, com as decisões D-10 a D-19 (commits `613c9f5`
   a `d6cbfd8`); os nove que faltam estão no item 2, e o R16-35, no item 4.
-  **Em 30/10: o R16-07 voltou a aberto, e R16-02, R16-08, R16-23, R16-26 e R16-28
-  ficaram parciais** (§12.2 da auditoria);
-- corrigir a prioridade 1 da auditoria de 30/10, verificável no simulador: 001,
-  002, 003, 005, 006, 007 e 013, marcando antes o caso que falha hoje;
+  **Em 30/10: o R16-07 voltou a aberto (corrigido em 31/10), e R16-02, R16-08, R16-23,
+  R16-26 e R16-28 ficaram parciais** (§12.2 da auditoria);
+- ✅ prioridade 1 da auditoria de 30/10 (31/10: 001, 002, 003, 005, 006, 007 e 013; 019 em parte);
+- as decisões do DOC-SW-15, que destravam 008, 009, 010, 011 e 016;
 - ✅ anomalias conhecidas da NemaGFX e das bibliotecas Arduino (23/10,
   `2ca79eb`; DOC-SW-06 §1.3);
 - o que a análise das normas de 16/10 deixou (DOC-SW-01 §11.1): uma linha de
@@ -1097,8 +1175,8 @@ do pedido "vamos seguir oq ainda falta da r16?".
   `D:/arquivo-capnografo/referencias/navtest-1219-lote2b.log`; as 41 capturas comparadas com as da tarde (`tiros-20261016-lote2a`): mudou só a 08, o seletor de ano, que agora começa em 2026 (sem o 2025 acima), olhada; a 22, o resultado, não mudou, porque a janela dela tem 30 amostras de 10 s e segue "estável"; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-lote2b`;
   firmware 508.756 B, `.bss` 2.474.672 B.
 
-> **Nota de 30/10:** o R16-07 abaixo foi dado por corrigido, e não estava. Ver a
-> auditoria de 30/10, no alto deste arquivo.
+> **Nota de 30/10:** o R16-07 abaixo foi dado por corrigido, e não estava. Corrigido
+> em 31/10: ver a prioridade 1 da auditoria, no alto deste arquivo.
 
 **16/10, tarde: R16-13 (D-13), R16-15 e R16-07 (D-14).** O Thiago pediu
 "vamos seguir oq ainda falta da r16?" e decidiu D-11 a D-15 nas perguntas.

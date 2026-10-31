@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "examStore.h"
+#include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
 #include "crc32.h"
 #include "substrates.h"
 
@@ -477,10 +478,26 @@ bool examStoreDelete(uint32_t id)
  * Exportacao CSV
  * ------------------------------------------------------------------------- */
 
+bool examSampleMeasurable(const examSample_t * s)
+{
+    return calFactorsIsMeasurable(s->REE)   && calFactorsIsMeasurable(s->RQ)    &&
+           calFactorsIsMeasurable(s->VO2)   && calFactorsIsMeasurable(s->VCO2)  &&
+           calFactorsIsMeasurable(s->FiO2)  && calFactorsIsMeasurable(s->FeO2)  &&
+           calFactorsIsMeasurable(s->FeCO2) && calFactorsIsMeasurable(s->VE);
+}
+
 /** Float em convencao pt-BR: virgula decimal, sem separador de milhar (numero
- *  para planilha nao leva ponto de milhar, senao vira texto). */
+ *  para planilha nao leva ponto de milhar, senao vira texto).
+ *
+ *  O que nao e medida sai VAZIO (AUD-CORE-APP-013): NaN para inteiro e
+ *  comportamento indefinido, e saia zero, ou 3000000000, com cara de medido. */
 static int fmtBR(char * buf, size_t n, float v, int decimals)
 {
+    if(!calFactorsIsMeasurable(v)) {
+        if(n != 0u) buf[0] = 0;
+        return 0;
+    }
+
     int32_t mult = 1;
     for(int i = 0; i < decimals; i++) mult *= 10;
 
@@ -559,6 +576,10 @@ static void csvTexto(char * out, size_t n, const char * in)
  * Concatena quando ha mais de um: uma desconexao durante FiO2 alta e as duas
  * coisas, e escolher uma esconderia a outra de quem for auditar o exame.
  */
+/* So para o texto da exportacao, e nunca gravado: a amostra relida que nao e
+ * medida (examSampleMeasurable) nao tem bit no arquivo. */
+#define WHY_ILEGIVEL (1u << 15)
+
 static void whyText(char * buf, size_t n, uint16_t why)
 {
     buf[0] = 0;
@@ -570,6 +591,7 @@ static void whyText(char * buf, size_t n, uint16_t why)
         { EXAM_WHY_FIO2_HIGH,   "FiO2 alta" },
         { EXAM_WHY_IMPLAUSIBLE, "valor implausivel" },
         { EXAM_WHY_CALIB,       "calibracao vencida" },
+        { WHY_ILEGIVEL,         "valor ilegivel" },
     };
 
     size_t used = 0;
@@ -860,7 +882,9 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         /* Mesmo cuidado da lista acima: avancar o cursor antes do snprintf
          * sobrescreveria o texto apontado por notaRow. */
         char motivo[64];
-        whyText(motivo, sizeof(motivo), s.invalidWhy);
+        whyText(motivo, sizeof(motivo),
+                examSampleMeasurable(&s) ? s.invalidWhy
+                                         : (uint16_t)(s.invalidWhy | WHY_ILEGIVEL));
 
         const char * notaRow = "";
         char notaRowCsv[2u * EXAM_NOTE_LEN + 4u];

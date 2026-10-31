@@ -904,6 +904,24 @@ void loadPatientSetupScreen(void)
     guiShowPage(wd_patientSetupPage);
 }
 
+/**
+ * A volta de "Buscar paciente" sem escolher ninguem (AUD-CORE-APP-018).
+ *
+ * Nao passa por loadPatientSetupScreen: ela repreenche do modelo, e o formulario
+ * so vai ao modelo no Continuar, entao nome e nascimento digitados sumiriam.
+ * Peso e altura guardados por searchEvent saem da reserva, porque continuam nos
+ * campos.
+ */
+void patientSetupResume(void)
+{
+    s_keepW = false;
+    s_keepH = false;
+    lv_keyboard_set_textarea(kb, NULL);
+    lv_obj_add_flag(kb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_scroll_to_y(wd_patientSetupPage, 0, LV_ANIM_OFF);
+    guiShowPage(wd_patientSetupPage);
+}
+
 /* ---------------------------------------------------------------------------
  * Tela 2 — Calibracao e conexao
  *

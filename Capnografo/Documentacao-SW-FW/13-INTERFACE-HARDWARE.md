@@ -63,7 +63,8 @@ flowchart LR
 | SysTick | base de tempo de 1 kHz (`HAL_GetTick`) | — | HAL | a mais baixa |
 | LEDs | verde e vermelho, sinal de arranque e de erro | do BSP | `BSP_LED_Init` | — |
 
-⚠️ **O TIM3 não está livre no kit.** O produto usa o TIM3 canal 2 para o buzzer;
+⚠️ **O TIM3 não está livre no kit.** O produto usaria o TIM3 canal 2 para um buzzer
+(buzzer ou DAC está em aberto, e o `beep()` não é o caminho do alarme: AUD-CORE-APP-024);
 no kit, o canal 4 é a luz do painel. Por isso o `beep()` não toca no TIM3 quando
 `HM_BL_BOARD_DK2` está definido (`board_shim.c:42-52`). **O alarme sonoro não soa
 no kit**, e num teste de alarme isso parece defeito e não é.

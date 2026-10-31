@@ -1425,6 +1425,9 @@ static void recordEvent(lv_event_t * e)
  * de evento" sem dizer nada que o proprio grafico nao diga. */
 static void chartTapEvent(lv_event_t * e)
 {
+    /* A fonte vai junto, como no Tendencias do resultado: o exame desta tela,
+     * e nao o que a tela de graficos viu por ultimo (AUD-CORE-APP-002). */
+    calChartsSetSource(examFlowMonitorExamId());
     loadCalChartsScreen((calChartTile_t)(uintptr_t)lv_event_get_user_data(e));
 }
 
@@ -1573,6 +1576,9 @@ static void buildAbortPanel(void)
 static void abortEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    /* Os dois caminhos saem do assunto do painel: o botao mora na barra de
+     * status, fora do veu dele (AUD-CORE-APP-005). */
+    nitroPanelClose();
     /* Gravando, o botao PERGUNTA (R-8). O toque repetido com a pergunta aberta
      * so a mantem aberta: o botao mora na barra de status, fora do veu. */
     if(examFlowState() == EXAM_RECORDING) {
@@ -3025,6 +3031,16 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
          * exame que ja esta salvo. */
         if(agora != EXAM_RECORDING && wd_abort &&
            !lv_obj_has_flag(wd_abort, LV_OBJ_FLAG_HIDDEN)) abortDlgClose();
+        /* O painel da nota tambem, e diz o que aconteceu (AUD-CORE-APP-006):
+         * o exame acabou no teto com o texto ainda sendo digitado, e nao ha mais
+         * onde grava-lo. */
+        if(agora != EXAM_RECORDING && wd_note &&
+           !lv_obj_has_flag(wd_note, LV_OBJ_FLAG_HIDDEN)) {
+            const char * digitado = lv_textarea_get_text(ta_note);
+            const bool perdeu = digitado && digitado[0] != 0;
+            noteClose();
+            if(perdeu) headerMsg(STR_NOTE_FAILED, COL_WARN, FAIL_MSG_MS);
+        }
     }
     if(markerMsgMs == 0) {
         lv_obj_remove_flag(lb_state, LV_OBJ_FLAG_HIDDEN);
@@ -3389,6 +3405,7 @@ const int32_t * calorimeterTrendData(calTrendId_t id)
 
 lv_obj_t * calorimeterHeaderMsg(void)   { return lb_elapsed; }
 lv_obj_t * calorimeterStateLabel(void)  { return lb_state; }
+lv_obj_t * calorimeterElapsedLabel(void) { return lb_elapsed; }
 lv_obj_t * calorimeterRecordButton(void)
 {
     return bt_record;
@@ -3497,6 +3514,10 @@ void loadCalorimeterScreen(void)
     /* E a pergunta de abortar: voltar a tela com ela aberta seria reencontrar
      * um "Descartar Exame" que ninguem mais lembra ter pedido. */
     if(wd_abort) abortDlgClose();
+    /* E o painel do nitrogenio (AUD-CORE-APP-005): o valor do paciente anterior,
+     * pronto para salvar, por cima da monitoracao do seguinte, depois de o
+     * modelo ja o ter esquecido. */
+    nitroPanelClose();
     guiEnter(loadCalorimeterScreen);
     guiShowPage(wd_calorimeterPage);
     lv_timer_resume(calTimer);

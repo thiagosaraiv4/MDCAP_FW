@@ -390,6 +390,9 @@ void loadCalSettingsScreen(void)
         if(hmbl.settings.general.averageIntervalMin == averageOpts[i])
             lv_dropdown_set_selected(dd_average, i);
 
+    /* Gravada, a equacao pode nao ser a primeira da lista (AUD-CORE-APP-012). */
+    lv_dropdown_set_selected(dd_pred, (uint32_t)predictedSelected());
+
     lv_slider_set_value(sl_bright, hmbl.settings.general.backLigth, LV_ANIM_OFF);
     lv_slider_set_value(sl_volume, hmbl.settings.general.volume, LV_ANIM_OFF);
     lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), hmbl.settings.general.backLigth);

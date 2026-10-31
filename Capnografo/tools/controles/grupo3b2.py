@@ -21,12 +21,11 @@ SABOTAGENS = [
      'para': ''},
     {'id': 'H3', 'o_que': 'amostra relida que nao e medida volta a entrar na media',
      'arquivo': RES, 'espera': 'R16-28:',
-     'de': '        if(!calFactorsIsMeasurable(s.VO2) || !calFactorsIsMeasurable(s.VCO2) ||\n'
-           '           !calFactorsIsMeasurable(s.REE)) { susp++; continue; }\n',
+     'de': '        if(!examSampleMeasurable(&s)) { susp++; continue; }\n',
      'para': ''},
     {'id': 'H4', 'o_que': 'a curva do resultado volta a receber o REE que nao e numero',
      'arquivo': RES, 'espera': 'R16-28:',
-     'de': '    if(!calFactorsIsMeasurable(s.REE)) return false;\n',
+     'de': '    if(!examSampleMeasurable(&s)) return false;\n',
      'para': ''},
     # ----- R16-29 -----
     {'id': 'H5', 'o_que': 'o arquivo criado sem cabecalho volta a ficar no disco',

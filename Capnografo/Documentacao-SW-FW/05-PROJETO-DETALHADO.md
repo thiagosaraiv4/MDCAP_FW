@@ -185,8 +185,8 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   desde 16/10 fica marcado: o cabeçalho é gravado com o bit alto de
   `formatVersion` (`EXAM_VERSION_OPEN`) e só o encerramento o desliga; no
   arranque a tela inicial avisa, e a lista e o CSV dizem "interrompido"; a
-  gravação não recomeça sozinha (D-14). **No arranque real o aviso não aparece**:
-  o `SplashTask` chama `examFlowInit` depois da checagem (AUD-CORE-APP-001).
+  gravação não recomeça sozinha (D-14). `examFlowInit` não toca no aviso, que
+  veio do disco: quem o apaga é o início da gravação (AUD-CORE-APP-001).
 - **Formato antigo** continua abrindo.
 - **Nitrogênio urinário no cabeçalho** (v3, D-20): `urineN_dg`, em decigramas
   por 24 h, 0 = não informado. Os 100 primeiros bytes do cabeçalho são os
@@ -280,7 +280,8 @@ nome e data de nascimento. Paciente sem exame não existe.
 
 ## 10. Predito — `predicted.c/.h`
 
-Seis equações selecionáveis: Harris-Benedict (Roza & Shizgal), ESPEN, Mifflin-St
+A escolha é gravada com os ajustes, num byte do `settingsRecord_t`, sem mudar o
+tamanho do registro (AUD-CORE-APP-012). Seis equações selecionáveis: Harris-Benedict (Roza & Shizgal), ESPEN, Mifflin-St
 Jeor, Owen, Schofield e FAO/WHO/UNU. Cada uma exige um conjunto de dados do
 paciente, e a tela diz o que falta. Só de adulto (`PRED_AGE_MIN`, 18 anos), e
 percentual acima de 999 % sai "--" (`predictedPercent()`; D-18, 17/10). **Os coeficientes não foram conferidos

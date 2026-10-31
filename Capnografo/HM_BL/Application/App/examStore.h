@@ -179,6 +179,16 @@ typedef struct
     uint16_t invalidWhy;
 } examSample_t;
 
+/**
+ * A amostra relida do disco tem numeros que podem ser medida?
+ *
+ * Valor que nao e numero ou de modulo impossivel so chega aqui por disco
+ * estragado: a entrada ja o recusa (R16-01), e so o cabecalho tem CRC. UM
+ * predicado para os tres leitores, o resultado, o grafico ampliado e o CSV
+ * (AUD-CORE-APP-013): o R16-28 tinha posto a conferencia so no primeiro.
+ */
+bool examSampleMeasurable(const examSample_t * s);
+
 /** Cabecalho do exame. Gravado uma vez, no inicio do arquivo. */
 typedef struct
 {

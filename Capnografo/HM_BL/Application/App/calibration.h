@@ -27,8 +27,9 @@
  *  - Seringa de 3 L e vazao de calibracao do pneumotacografo, pela mesma razao.
  *
  * O MAG4 le a parte de gases, entao os fatores de gases sao os que este
- * projeto tem como preencher. Quem os escrever e o driver, por
- * calFactorsSet(); esta camada so guarda, confere faixa e diz PASS/FAIL.
+ * projeto tem como preencher. Quem os escreveria e o driver, por
+ * calFactorsSet(), e esse driver ainda nao existe; esta camada so guarda, confere
+ * faixa e diz PASS/FAIL, e nenhuma conta os le (AUD-CORE-APP-026).
  *
  * A MEMORIA NAO VOLATIL ENTROU EM 14/08/2026, e mora no calStore.c — este
  * arquivo continua sem saber que ela existe. O que mudou: os valores param de

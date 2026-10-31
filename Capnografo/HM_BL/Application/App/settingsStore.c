@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "settingsStore.h"
+#include "predicted.h"
 #include "alarms.h"          /* a falha de gravacao vira alarme (R16-13) */
 #include "gui/mdiTheme.h"
 #include "crc32.h"
@@ -49,7 +50,11 @@ typedef struct
     uint8_t  themeId;
     uint16_t sampleIntervalS;
     uint16_t averageIntervalMin;
-    uint16_t pad;               /**< Fecha em multiplo de 4 antes do crc. */
+    /* A equacao do predito (AUD-CORE-APP-012). Saiu do `pad`, pelo mesmo
+     * motivo do tema: sizeof continua 24, e todo bloco ja gravado tem aqui o 0
+     * do memset(), que le como Harris-Benedict, o padrao. */
+    uint8_t  equation;
+    uint8_t  pad;               /**< Fecha em multiplo de 4 antes do crc. */
     uint32_t crc;
 } settingsRecord_t;
 
@@ -88,6 +93,7 @@ static void fillFromModel(settingsRecord_t * r)
      * arranque, e o ativo so muda quando o aparelho reinicia. Gravar o ativo
      * faria a escolha do operador nunca chegar ao disco. */
     r->themeId            = (uint8_t)themePending();
+    r->equation           = (uint8_t)predictedSelected();
     r->crc                = recordCrc(r);
 }
 
@@ -132,6 +138,7 @@ static bool isPlausible(const settingsRecord_t * r)
      * inteiro e o certo: aceitar e cair no themeSet() faria o setter recusar
      * calado e o aparelho ficaria com o tema errado sem ninguem saber. */
     if(r->themeId >= (uint8_t)THEME_COUNT) return false;
+    if(r->equation >= (uint8_t)PRED_COUNT) return false;
 
     return true;
 }
@@ -184,6 +191,7 @@ bool settingsStoreLoad(void)
      * aqui era "seguro e obrigatorio" porque rodaria antes de qualquer tela:
      * era a justificativa escrita do defeito A-01 (AUDITORIA_TEMAS.md, A-13). */
     themeSet((themeId_t)r.themeId);
+    predictedSelect((predictedEq_t)r.equation);
 
     lastSaved = r;
     haveLast  = true;

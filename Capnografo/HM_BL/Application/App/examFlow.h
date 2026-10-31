@@ -221,6 +221,11 @@ uint32_t examFlowSampleIntervalMs(void);
 /** Id do ultimo exame gravado com sucesso, 0 se nenhum nesta sessao. */
 uint32_t examFlowLastExamId(void);
 
+/** O exame que a monitoracao mostra: o que grava, ou o encerrado (D-12). 0 se
+ *  nenhum. Quem abre uma tela a partir da monitoracao pergunta aqui, e nao
+ *  guarda o id (AUD-CORE-APP-002). */
+uint32_t examFlowMonitorExamId(void);
+
 /**
  * Nitrogenio urinario de 24 h do exame da monitoracao, em decigramas (0
  * apaga), digitado no arco PROT (D-20, 27/10/2026). Vai para o cabecalho do

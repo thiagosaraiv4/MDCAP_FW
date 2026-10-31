@@ -11,6 +11,7 @@
  */
 
 #include "app.h"
+#include "predicted.h"
 #include "alarms.h"
 
 void resetSettings(void)
@@ -32,6 +33,7 @@ void resetSettings(void)
     hmbl.settings.general.hourFormat         = DEFAULT_HOUR_FORMAT;
     hmbl.settings.general.volume             = DEFAULT_VOLUME;
     hmbl.settings.general.backLigth          = DEFAULT_BACKLIGHT;
+    predictedSelect(PRED_HARRIS_BENEDICT);
     hmbl.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
     hmbl.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
 

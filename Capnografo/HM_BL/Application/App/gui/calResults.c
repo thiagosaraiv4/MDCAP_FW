@@ -62,6 +62,10 @@ static lv_obj_t * lb_reeSub;
 static lv_obj_t * lb_comp;
 static lv_obj_t * lb_nitro;
 static lv_obj_t * bt_nitro;
+static lv_obj_t * bt_trends;
+/* O exame pedido que nao abriu por nao ter amostras (AUD-CORE-APP-007). 0 no
+ * caso normal. */
+static uint32_t    semAmostrasId;
 
 /* ---------------------------------------------------------------------------
  * Formatacao
@@ -161,7 +165,13 @@ static void trendsEvent(lv_event_t * e)
 static void refreshChart(void)
 {
     uint32_t n = examResultsSampleCount();
-    if(n == 0) return;
+    if(n == 0) {
+        /* Sem isto ficava a curva do exame anterior (AUD-CORE-APP-007). */
+        lv_chart_set_all_value(chart, srAll, LV_CHART_POINT_NONE);
+        lv_chart_set_all_value(chart, srWin, LV_CHART_POINT_NONE);
+        lv_chart_refresh(chart);
+        return;
+    }
 
     /* O grafico se ajusta ao exame quando ele tem menos amostras que pontos.
      *
@@ -252,13 +262,10 @@ static float preditoDoExame(void)
 }
 
 /* Nome e inicio do exame, como a lista de exames os escreve. */
-static void refreshWho(void)
+bool calResultsWhoText(uint32_t id, char * out, size_t n)
 {
     examHeader_t h;
-    if(examResultsId() == 0u || !examStoreReadHeader(examResultsId(), &h)) {
-        lv_label_set_text(lb_who, "");
-        return;
-    }
+    if(id == 0u || !examStoreReadHeader(id, &h)) return false;
     /* O nome vem de arquivo: terminar a copia, como o examStore faz com a
      * nota, e nao confiar no terminador gravado. */
     char nome[EXAM_NAME_LEN];
@@ -269,16 +276,24 @@ static void refreshWho(void)
     if(appLocalTimeFromEpoch(h.startEpoch, &tmv)) {
         char hora[16];
         appFormatClock(&tmv, hora, sizeof(hora), false);
-        lv_label_set_text_fmt(lb_who, "%s \xC2\xB7 %02d/%02d/%04d %s",
-                              nome[0] ? nome : TXT(STR_UNIDENTIFIED),
-                              tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
+        lv_snprintf(out, n, "%s \xC2\xB7 %02d/%02d/%04d %s",
+                    nome[0] ? nome : TXT(STR_UNIDENTIFIED),
+                    tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
     }
     else {
         /* Comecado com o relogio sem hora (D-15): diz que nao tem data, como a
          * lista, em vez de so calar a data. */
-        lv_label_set_text_fmt(lb_who, "%s \xC2\xB7 %s",
-                              nome[0] ? nome : TXT(STR_UNIDENTIFIED), TXT(STR_NO_DATE));
+        lv_snprintf(out, n, "%s \xC2\xB7 %s",
+                    nome[0] ? nome : TXT(STR_UNIDENTIFIED), TXT(STR_NO_DATE));
     }
+    return true;
+}
+
+static void refreshWho(void)
+{
+    char buf[EXAM_NAME_LEN + 40];
+    const uint32_t id = examResultsId() != 0u ? examResultsId() : semAmostrasId;
+    lv_label_set_text(lb_who, calResultsWhoText(id, buf, sizeof(buf)) ? buf : "");
 }
 
 static void refreshValues(void)
@@ -767,7 +782,7 @@ void calResultsInit(void)
      * tendencias e arrasta ate ele. Sem este botao, o arrasto so existiria
      * durante a gravacao, e rever depois e justamente o uso principal de um
      * exame de dias. */
-    lv_obj_t * bt_tr = lv_button_create(wd_calResultsPage);
+    lv_obj_t * bt_tr = bt_trends = lv_button_create(wd_calResultsPage);
     lv_obj_set_size(bt_tr, 170, TOUCH_MIN);
     lv_obj_align(bt_tr, LV_ALIGN_BOTTOM_LEFT, 191, -12);
     lv_obj_set_style_radius(bt_tr, 6, 0);
@@ -816,14 +831,29 @@ void calResultsTranslateWidgets(void)
 
 void loadCalResultsScreenFor(uint32_t id)
 {
-    if(examResultsLoad(id)) {
-        /* Abre ja nos melhores N minutos, N vindo dos Ajustes. E o que o
-         * operador quer em quase todo exame, e deixar a janela no exame inteiro
-         * faria a media incluir o periodo em que o paciente ainda se acomodava.
-         * O exame continuo abre inteiro. A regra mora em examResults.c desde
-         * 16/10/2026, para a exportacao usar a mesma (R16-04). */
-        examResultsDefaultWindow();
-        refreshAll();
+    /* O painel aberto e do exame que estava na tela (AUD-CORE-APP-005). */
+    nitroPanelClose();
+
+    /* Sem amostras nao ha o que abrir, e a tela NAO fica como estava
+     * (AUD-CORE-APP-007): mostrava o REE e o nome do exame de antes, sob o
+     * resultado pedido. Exame assim nasce de queda de energia antes da primeira
+     * amostra, ou de memoria recusando. refreshAll() diz "--" e "0 amostras". */
+    const bool abriu = examResultsLoad(id);
+    semAmostrasId = abriu ? 0u : id;
+    /* Abre ja nos melhores N minutos, N vindo dos Ajustes. E o que o
+     * operador quer em quase todo exame, e deixar a janela no exame inteiro
+     * faria a media incluir o periodo em que o paciente ainda se acomodava.
+     * O exame continuo abre inteiro. A regra mora em examResults.c desde
+     * 16/10/2026, para a exportacao usar a mesma (R16-04). */
+    if(abriu) examResultsDefaultWindow();
+    refreshAll();
+    if(abriu) {
+        lv_obj_remove_flag(bt_trends, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(bt_nitro,  LV_OBJ_FLAG_HIDDEN);
+    }
+    else {
+        lv_obj_add_flag(bt_trends, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(bt_nitro,  LV_OBJ_FLAG_HIDDEN);
     }
 
     guiEnter(loadCalResultsScreen);
@@ -851,6 +881,15 @@ lv_obj_t * calResultsQualityLabel(void) { return lb_quality; }
 lv_obj_t * calResultsWhoLabel(void)     { return lb_who; }
 lv_obj_t * calResultsCompLabel(void)    { return lb_comp; }
 lv_obj_t * calResultsNitroButton(void)  { return bt_nitro; }
+lv_obj_t * calResultsTrendsButton(void) { return bt_trends; }
+
+bool calResultsChartEmpty(void)
+{
+    const int32_t * all = lv_chart_get_y_array(chart, srAll);
+    const uint32_t  pts = (uint32_t)lv_chart_get_point_count(chart);
+    for(uint32_t p = 0; p < pts; p++) if(all[p] != LV_CHART_POINT_NONE) return false;
+    return true;
+}
 lv_obj_t * calResultsCellValue(uint32_t i) { return (i < CELL_N) ? cellVal[i] : NULL; }
 lv_obj_t * calResultsPredLabel(void)    { return lb_reeSub; }
 

@@ -73,11 +73,11 @@ SABOTAGENS = [
      'para': '     * vale para hoje. */\n'},
     {'id': 'N15', 'o_que': 'gravar num exame antigo muda os arcos da monitoracao',
      'arquivo': FLW, 'espera': 'D-20: gravar no resultado de um exame mais antigo',
-     'de': '    if(id == exameDaMonitoracao()) hmbl.monitor.urineN_dg = dg;\n',
+     'de': '    if(id == examFlowMonitorExamId()) hmbl.monitor.urineN_dg = dg;\n',
      'para': '    hmbl.monitor.urineN_dg = dg;\n'},
     {'id': 'N16', 'o_que': 'gravar no exame da monitoracao deixa os arcos com o valor velho',
      'arquivo': FLW, 'espera': 'D-20: e, sendo o exame que a monitoracao',
-     'de': '    if(id == exameDaMonitoracao()) hmbl.monitor.urineN_dg = dg;\n',
+     'de': '    if(id == examFlowMonitorExamId()) hmbl.monitor.urineN_dg = dg;\n',
      'para': ''},
     # ----- a monitoracao -----
     # O N17 de 27/10 tirava o lv_obj_add_flag(CLICKABLE) da celula e passou

@@ -102,6 +102,10 @@ void alarmsApplySuggestions(bool enable);
 
 void alarmsInit(void);
 
+/** De quanto em quanto o produto chama alarmsTick(). A bateria mede com este
+ *  numero (AUD-CORE-APP-019). */
+#define ALARM_TICK_MS 100u
+
 /** Avalia as condicoes fisiologicas e conduz o padrao sonoro.
  *  @param dtMs tempo desde a chamada anterior. */
 void alarmsTick(uint32_t dtMs);

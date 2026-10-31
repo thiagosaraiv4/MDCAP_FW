@@ -51,6 +51,8 @@ static uint32_t    capDesdeMs;     /* desde a ultima tentativa no teto */
 static uint32_t    interruptedId;
 static uint32_t    interruptedLastEpoch;
 
+static void gravaAmostra(void);
+
 void examFlowInit(void)
 {
     state = EXAM_IDLE;
@@ -60,8 +62,13 @@ void examFlowInit(void)
     lastMarkerT_s = 0;
     pendingNote[0] = 0;
     lastExamId = 0;
-    interruptedId = 0;
-    interruptedLastEpoch = 0;
+    /* interruptedId NAO se zera aqui (AUD-CORE-APP-001, auditoria de 30/10/2026).
+     * Esta funcao e "comecar a sessao do zero", e roda no SplashTask DEPOIS de
+     * o SplashInit achar o exame interrompido; e no cadastro novo tambem. Zerar
+     * aqui apagava o aviso uns 100 ms depois de ele nascer, no aparelho e so no
+     * aparelho: a bateria arrancava noutra ordem. O aviso e o que veio do disco,
+     * e vale ate comecar outro exame (D-14): quem o apaga e o inicio da
+     * gravacao, e a proxima checagem. */
 }
 
 void examFlowCheckInterrupted(void)
@@ -108,8 +115,7 @@ uint32_t examFlowLastExamId(void)
     return lastExamId;
 }
 
-/** O exame que a monitoracao mostra: o que grava, ou o encerrado (D-12). */
-static uint32_t exameDaMonitoracao(void)
+uint32_t examFlowMonitorExamId(void)
 {
     if(state == EXAM_RECORDING) return examStoreRecordingId();
     if(state == EXAM_FINISHED)  return lastExamId;
@@ -120,7 +126,7 @@ bool examFlowSetUrineN(uint16_t dg)
 {
     /* Em Pronto ainda nao ha arquivo: fica em hmbl.monitor, e o
      * examStoreBegin o leva ao cabecalho quando a gravacao comeca. */
-    const uint32_t id = exameDaMonitoracao();
+    const uint32_t id = examFlowMonitorExamId();
     if(id != 0u && !examStoreSetUrineN(id, dg)) return false;
     hmbl.monitor.urineN_dg = dg;
     return true;
@@ -131,7 +137,7 @@ bool examFlowSetUrineNOf(uint32_t id, uint16_t dg)
     if(id == 0u || !examStoreSetUrineN(id, dg)) return false;
     /* Gravado pelo resultado no exame que a monitoracao tambem mostra: os
      * arcos dela passam a usar o mesmo valor. */
-    if(id == exameDaMonitoracao()) hmbl.monitor.urineN_dg = dg;
+    if(id == examFlowMonitorExamId()) hmbl.monitor.urineN_dg = dg;
     return true;
 }
 
@@ -193,7 +199,13 @@ void examFlowStartSetup(void)
 {
     /* Exame anterior em curso e descartado aqui e nao silenciosamente mais
      * tarde: comecar um cadastro novo e uma decisao explicita do operador. */
-    if(state == EXAM_RECORDING) examStoreAbort();
+    if(state == EXAM_RECORDING) {
+        /* O analisador sai do exame junto (N-3, auditoria de 30/10/2026): como
+         * no abortar, MAG_EM_EXAME sem exame deste lado recusa a calibracao
+         * seguinte, e a tela a aprova sem o comando ter saido. */
+        (void)magEncerraExame();
+        examStoreAbort();
+    }
 
     forgetPreviousExam();
     examFlowInit();
@@ -267,10 +279,39 @@ bool examFlowStartRecording(void)
 
     /* DE UM ENCERRADO, EXAME NOVO SEM O NITROGENIO DELE (D-20). Em Pronto, o
      * digitado antes de gravar vale para este exame, e o examStoreBegin o
-     * grava no cabecalho. */
+     * grava no cabecalho. Por isso zera antes, e volta se o arquivo recusar. */
+    const uint16_t nitrogenioAntes = hmbl.monitor.urineN_dg;
     if(state == EXAM_FINISHED) hmbl.monitor.urineN_dg = 0;
 
-    /* Avisa o MAG que o exame comeca -- DEPOIS da guarda acima, e isso importa.
+    /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
+     *
+     * O cabecalho declara um intervalo e o arquivo e indexado por
+     * multiplicacao; se o ajuste valesse em tempo real, mudar o dropdown no
+     * meio de um exame faria as amostras seguintes nascerem noutra cadencia
+     * que a declarada, e o exame passaria a mentir sobre si mesmo. Por isto
+     * mexer no dropdown durante a gravacao nao altera o exame em andamento —
+     * vale para o proximo. */
+    uint32_t novoIntervalo = (uint32_t)hmbl.settings.general.sampleIntervalS * 1000u;
+    if(novoIntervalo == 0u) novoIntervalo = SAMPLE_INTERVAL_FALLBACK_MS;
+
+    /* Um so instante para o arquivo e para o resumo diario: lido duas vezes,
+     * um segundo de diferenca na virada da meia-noite poria a primeira
+     * amostra num dia no arquivo e noutro no resumo. */
+    const uint32_t inicio = appNowEpoch();
+
+    /* O ARQUIVO VEM PRIMEIRO (AUD-CORE-APP-017, auditoria de 30/10/2026): ou o
+     * exame comeca inteiro, ou nada muda. Com o MAG avisado antes, a recusa do
+     * armazenamento deixava o analisador em exame sem exame deste lado, e a
+     * autocalibracao seguinte era recusada com a tela dizendo "aprovada". */
+    if(!examStoreBegin(inicio, novoIntervalo)) {
+        hmbl.monitor.urineN_dg = nitrogenioAntes;
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        return false;
+    }
+    intervalMs = novoIntervalo;
+
+    /* Avisa o MAG que o exame comeca -- DEPOIS da guarda e do arquivo, e isso
+     * importa.
      *
      * Ate 29/08/2026 esta chamada era a PRIMEIRA linha da funcao: o comando
      * saia, a guarda recusava logo abaixo, e o analisador ficava iniciado
@@ -283,25 +324,6 @@ bool examFlowStartRecording(void)
      * modulo que ninguem ligou. A decisao fica para a bancada. */
     (void)magIniciaExame();
 
-    /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
-     *
-     * O cabecalho declara um intervalo e o arquivo e indexado por
-     * multiplicacao; se o ajuste valesse em tempo real, mudar o dropdown no
-     * meio de um exame faria as amostras seguintes nascerem noutra cadencia
-     * que a declarada, e o exame passaria a mentir sobre si mesmo. Por isto
-     * mexer no dropdown durante a gravacao nao altera o exame em andamento —
-     * vale para o proximo. */
-    intervalMs = (uint32_t)hmbl.settings.general.sampleIntervalS * 1000u;
-    if(intervalMs == 0u) intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
-
-    /* Um so instante para o arquivo e para o resumo diario: lido duas vezes,
-     * um segundo de diferenca na virada da meia-noite poria a primeira
-     * amostra num dia no arquivo e noutro no resumo. */
-    const uint32_t inicio = appNowEpoch();
-    if(!examStoreBegin(inicio, intervalMs)) {
-        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
-        return false;
-    }
     examDailyReset(inicio, intervalMs);
 
     /* So aqui a condicao se apaga: exame novo, arquivo novo. */
@@ -368,10 +390,11 @@ bool examFlowMarkerNote(const char * text)
          * segunda, e nunca da primeira. */
         if(pendingNote[0] != 0) {
             const size_t usado = strlen(pendingNote);
-            if(usado + 3u < (size_t)EXAM_NOTE_LEN - 1u) {
-                strncat(pendingNote, " / ", (size_t)EXAM_NOTE_LEN - 1u - usado);
-                strncat(pendingNote, text, (size_t)EXAM_NOTE_LEN - 1u - strlen(pendingNote));
-            }
+            /* Nao coube nada: diz que nao gravou (AUD-CORE-APP-006), para a tela
+             * nao escrever "Nota registrada" sobre um texto que foi fora. */
+            if(usado + 3u >= (size_t)EXAM_NOTE_LEN - 1u) return false;
+            strncat(pendingNote, " / ", (size_t)EXAM_NOTE_LEN - 1u - usado);
+            strncat(pendingNote, text, (size_t)EXAM_NOTE_LEN - 1u - strlen(pendingNote));
             return true;
         }
         strncpy(pendingNote, text, EXAM_NOTE_LEN - 1);
@@ -421,6 +444,14 @@ uint32_t examFlowFinish(void)
     (void)magEncerraExame();   /* ver a nota em examFlowStartRecording */
 
     if(state != EXAM_RECORDING) return 0;
+
+    /* A MARCA QUE ESPERAVA A AMOSTRA SEGUINTE (AUD-CORE-APP-006, auditoria de
+     * 30/10/2026). So examFlowTick a consumia: quem marcava, lia "Nota
+     * registrada" e finalizava antes de vencer o intervalo perdia a marca e a
+     * nota, caladas. Sem amostra seguinte, a seguinte e esta: fora da cadencia,
+     * com o tempo real, como depois de um atraso (D-4). Se a escrita falhar, o
+     * alarme de gravacao diz. */
+    if(markerPending) gravaAmostra();
 
     /* Falhar aqui e pior do que parece: e nesta escrita que o cabecalho recebe
      * a contagem de amostras. Sem ela o arquivo fica com sampleCount = 0 e o
@@ -543,6 +574,12 @@ void examFlowTick(uint32_t dtMs)
      * seguintes gravavam amostras em rajada para "recuperar". */
     sinceSampleMs %= intervalMs;
 
+    gravaAmostra();
+}
+
+/** Grava a amostra deste instante, com a marca que estiver esperando. */
+static void gravaAmostra(void)
+{
     examSample_t s;
     s.t_s      = elapsedMs / 1000u;
     s.REE      = hmbl.sensorData.REE;
@@ -574,7 +611,10 @@ void examFlowTick(uint32_t dtMs)
          * ainda encontre a que marcar. */
         lastMarkerT_s = s.t_s;
         if(pendingNote[0] != 0) {
-            examStoreNote(s.t_s, pendingNote);
+            /* A tela ja disse "Nota registrada": se o arquivo recusar, nao pode
+             * ser calado (AUD-CORE-APP-006). */
+            if(!examStoreNote(s.t_s, pendingNote))
+                alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
             pendingNote[0] = 0;
         }
     }

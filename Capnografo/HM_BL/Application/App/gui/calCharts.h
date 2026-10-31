@@ -34,7 +34,9 @@ void calChartsTranslateWidgets(void);
  * a mesma tela servir para rever uma internacao ja encerrada — que, com exame de
  * dias, e o uso principal e nao o acessorio.
  *
- * Chamar ANTES de loadCalChartsScreen.
+ * Chamar ANTES de loadCalChartsScreen, em TODA abertura: a fonte fica ate a
+ * proxima, e tela aberta sem dizer de quem e mostra o exame da visita anterior
+ * (AUD-CORE-APP-002).
  */
 void calChartsSetSource(uint32_t examId);
 
@@ -71,6 +73,9 @@ void loadCalChartsEnergy(void);
 
 /** Rotulo do titulo, para o teste conferir que ele segue o tile. */
 lv_obj_t * calChartsTitle(void);
+lv_obj_t * calChartsEnergyLabel(void);
+/** De quem e a curva na tela (AUD-CORE-APP-002). */
+lv_obj_t * calChartsWhoLabel(void);
 
 /** Array desenhado pelo grafico ampliado de gases (serie VO2), para o teste
  *  conferir que o espelhamento nao roda a serie. */

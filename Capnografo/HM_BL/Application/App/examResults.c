@@ -81,6 +81,8 @@ bool examResultsLoad(uint32_t id)
     if(!examStoreReadHeader(id, &h) || h.sampleCount == 0) {
         curId = 0;
         nSamples = 0;
+        winStart = 0;      /* a janela do exame de antes nao e deste (AUD-CORE-APP-007) */
+        winEnd   = 0;
         avgValid = false;
         return false;
     }
@@ -123,7 +125,7 @@ bool examResultsSampleREE(uint32_t i, float * out)
     if(!out || !sampleAt(i, &s)) return false;
     /* Valor relido do disco que nao e medida (R16-28): a curva tem um buraco
      * ali, em vez de um (int32_t) de NaN. */
-    if(!calFactorsIsMeasurable(s.REE)) return false;
+    if(!examSampleMeasurable(&s)) return false;
     *out = s.REE;
     return true;
 }
@@ -160,8 +162,7 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
          * de 16/10/2026): conta como suspeita, em vez de levar NaN ou infinito
          * para a media. A entrada ja recusa o nao-finito do sensor (R16-01);
          * o disco e outra porta. */
-        if(!calFactorsIsMeasurable(s.VO2) || !calFactorsIsMeasurable(s.VCO2) ||
-           !calFactorsIsMeasurable(s.REE)) { susp++; continue; }
+        if(!examSampleMeasurable(&s)) { susp++; continue; }
 
         sVO2  += s.VO2;   qVO2  += (double)s.VO2  * s.VO2;
         sVCO2 += s.VCO2;  qVCO2 += (double)s.VCO2 * s.VCO2;

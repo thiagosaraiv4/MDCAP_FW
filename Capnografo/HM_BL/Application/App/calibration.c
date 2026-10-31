@@ -184,9 +184,9 @@ float calFactorsRefCO2(void) { return refCO2; }
  * Entao a checagem de faixa sozinha DEIXA PASSAR NaN: as duas comparacoes
  * reprovam, o `if` nao dispara, e o valor e escrito.
  *
- * Isto esteve aberto ate 05/09/2026, e a referencia do cilindro e o DIVISOR de
- * toda medida seguinte -- um NaN aqui contamina cada resultado do exame, e a
- * tela de Servico passa a imprimir "nan".
+ * Isto esteve aberto ate 05/09/2026: um NaN aqui faz a tela de Servico imprimir
+ * "nan" e iria ao disco. Nenhuma conta le estes valores hoje (AUD-CORE-APP-026):
+ * quem os consumira e o driver do MAG, que ainda nao existe.
  *
  * Como escapou: em 04/09 a blindagem contra nao-finito entrou no
  * calFactorsSet(), cinquenta linhas acima, e nao foi aplicada aqui. Corrigir

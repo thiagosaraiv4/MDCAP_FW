@@ -6135,8 +6135,8 @@ static void runEspelhoGraficosTests()
 static void itReinicia(void)
 {
     examStoreInit();
-    examFlowInit();
-    SplashRestoreSaved();
+    SplashRestoreSaved();    /* no SplashInit */
+    examFlowInit();          /* no SplashTask, DEPOIS: a ordem do aparelho (AUD-001) */
     loadCalHomeScreen();
     lv_obj_update_layout(lv_screen_active());
 }
@@ -7897,6 +7897,609 @@ static void runRoteiroTests()
              pontos35 >= 55);
 }
 
+/* ---- AUDITORIA DE 30/10/2026, PRIORIDADE 1 (HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md)
+ *
+ * Cada caso foi visto FALHAR no codigo de antes da correcao, e por isso os
+ * caminhos aqui sao os do produto: o toque no grafico pequeno, e nao
+ * calChartsSetSource() a mao; o arranque pelo SplashTask de verdade, e nao uma
+ * sequencia parecida; o alarme com o tique que o aparelho usa. A auditoria achou
+ * esses defeitos justamente onde a bateria passava por um atalho.
+ * Cada caso visto falhar com a regra desfeita (tools/controles/auditoria-p1.py).
+ * ------------------------------------------------------------------------ */
+static uint32_t ap1Aberto;
+
+/** ANTES do main_app, e so na bateria: o disco de um aparelho que caiu gravando.
+ *  examStoreInit() e o reinicio: a RAM esquece, e o arquivo fica aberto. */
+static void ap1DeixaExameAberto(void)
+{
+    if(!examStoreBegin(1790000000u, 10000u)) return;
+    const uint32_t id = examStoreRecordingId();
+    examSample_t s;
+    memset(&s, 0, sizeof(s));
+    s.t_s = 10u; s.REE = 1500.0f; s.RQ = 0.85f; s.VO2 = 220.0f; s.VCO2 = 187.0f;
+    s.FiO2 = 21.0f;
+    if(examStoreAppend(&s)) ap1Aberto = id;
+    examStoreInit();
+}
+
+static void runArranqueRealTests()
+{
+    examInfo_t info[1];
+    const uint32_t n = examStoreList(info, 1, 0);
+    navLog << QString("      AUD-001: semeado %1; splash %2; %3 exame(s) na lista, id %4, interrompido %5")
+                  .arg(ap1Aberto).arg(wd_splashPage == NULL ? "encerrado" : "ainda existe").arg(n)
+                  .arg(n ? info[0].id : 0u).arg(n ? (int)info[0].interrupted : -1);
+    navCheck("AUD-001: a bateria arrancou pelo splash de verdade, com um exame aberto no disco (o controle)",
+             ap1Aberto != 0u && wd_splashPage == NULL && n == 1u &&
+             info[0].id == ap1Aberto && info[0].interrupted);
+    loadCalHomeScreen();
+    lv_obj_update_layout(lv_screen_active());
+    navLog << QString("      AUD-001: id do aviso %1, tela '%2'")
+                  .arg(examFlowInterruptedId()).arg(acTexto(calHomeStateLabel()));
+    navCheck("AUD-001: depois do arranque real, a tela inicial avisa o exame interrompido",
+             examFlowInterruptedId() == ap1Aberto &&
+             acTexto(calHomeStateLabel()) == QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)));
+
+    /* A D-14 diz "ate comecar outro exame": abrir o cadastro e desistir nao e
+     * comecar. */
+    examFlowStartSetup();
+    examFlowAbort();
+    loadCalHomeScreen();
+    lv_obj_update_layout(lv_screen_active());
+    navCheck("AUD-001: tocar em Novo exame e voltar nao apaga o aviso",
+             examFlowInterruptedId() == ap1Aberto &&
+             acTexto(calHomeStateLabel()) == QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)));
+
+    if(ap1Aberto) examStoreDelete(ap1Aberto);
+    examFlowCheckInterrupted();
+    loadCalHomeScreen();
+}
+
+static int32_t ap1UltimoGas(void)
+{
+    calChartsMirrorTickForTest();
+    const int32_t * y = calChartsGasesArray();
+    const int n = (int)calorimeterTrendPoints();
+    for(int i = n - 1; i >= 0; i--) if(y[i] != LV_CHART_POINT_NONE) return y[i];
+    return -1;
+}
+
+static bool ap1Perto(int32_t v, int32_t alvo) { return v >= alvo - 8 && v <= alvo + 8; }
+
+static void ap1Nome(const char * n)
+{
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", n);
+}
+
+static void ap1Toca(lv_obj_t * o) { lv_obj_send_event(o, LV_EVENT_CLICKED, NULL); }
+
+/** A i-esima linha de dados do CSV, em colunas. */
+static QStringList ap1Linha(const QString & csv, int i)
+{
+    const QStringList l = csv.split("\r\n");
+    int h = -1;
+    for(int k = 0; k < l.size(); k++) if(l[k].startsWith("Tempo (s);")) h = k;
+    return (h >= 0 && h + 1 + i < l.size()) ? l[h + 1 + i].split(';') : QStringList();
+}
+
+static void runAuditoriaP1Tests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    const examType_t tipoAntes = hmbl.monitor.examType;
+    b1Prepara();
+    hmbl.monitor.urineN_dg = 0;
+
+    /* --- AUD-002: a fonte dos graficos --- */
+    ap1Nome("Paciente A");
+    examFlowEnterMonitoring();
+    smPaciente(200.0f); smPasso(2);
+    examFlowStartRecording();
+    smPasso(1440);
+    ap1Toca(calorimeterGasChart());
+    ap1Toca(calChartsSpanButton());
+    navCheck("AUD-002: gravando, o grafico afastado le o arquivo deste exame (o controle)",
+             calChartsSpanMinutes() == 60u && ap1Perto(ap1UltimoGas(), 200));
+    loadCalorimeterScreen();
+    const uint32_t idA = examFlowFinish();
+
+    examFlowStartSetup();
+    ap1Nome("Paciente B");
+    examFlowEnterMonitoring();
+    smPaciente(300.0f); smPasso(2);
+    examFlowStartRecording();
+    smPasso(1440);
+    ap1Toca(calorimeterGasChart());
+    navLog << QString("      AUD-002: exame seguinte aberto pelo toque, janela %1 min, ultimo ponto %2")
+                  .arg(calChartsSpanMinutes()).arg(ap1UltimoGas());
+    navCheck("AUD-002: o exame seguinte, aberto pelo toque, abre em 10 min, no agora e nele",
+             calChartsSpanMinutes() == 10u && calChartsViewBack() == 0u &&
+             ap1Perto(ap1UltimoGas(), 300));
+    calChartsPanForTest(300);
+    navCheck("AUD-002: arrastado no tempo, le o arquivo deste exame, e nao o do anterior",
+             calChartsViewBack() > 0u && ap1Perto(ap1UltimoGas(), 300));
+    ap1Toca(calChartsSpanButton());
+    navCheck("AUD-002: afastado tambem",
+             calChartsSpanMinutes() == 60u && ap1Perto(ap1UltimoGas(), 300));
+
+    /* --- AUD-003: o exame salvo, com outro exame ao vivo --- */
+    loadCalResultsScreenFor(idA);
+    ap1Toca(calResultsTrendsButton());
+    navCheck("AUD-003: o exame salvo abre inteiro, com a curva dele (o controle)",
+             calChartsSpanMinutes() == 0u && ap1Perto(ap1UltimoGas(), 200));
+    ap1Toca(calChartsSpanButton());
+    navLog << QString("      AUD-003: um toque na janela, %1 min, ultimo ponto %2")
+                  .arg(calChartsSpanMinutes()).arg(ap1UltimoGas());
+    navCheck("AUD-003: um toque na janela continua no exame salvo, e nao passa ao buffer ao vivo",
+             calChartsSpanMinutes() == 10u && ap1Perto(ap1UltimoGas(), 200));
+    navCheck("AUD-003: o tile de energia de um exame salvo nao mostra o total de outro",
+             acTexto(calChartsEnergyLabel()) == "--");
+
+    loadCalorimeterScreen();
+    ap1Toca(calorimeterGasChart());
+    navCheck("AUD-002: saindo de um exame salvo, o toque no grafico volta ao exame da monitoracao",
+             calChartsSpanMinutes() == 10u && ap1Perto(ap1UltimoGas(), 300));
+    navCheck("AUD-003: e o tile de energia volta ao total dele",
+             acTexto(calChartsEnergyLabel()).contains("kcal"));
+    ap1Toca(calChartsSpanButton());
+    ap1UltimoGas();
+    const QString energiaAntes = acTexto(calChartsEnergyLabel());
+    smPasso(480);
+    ap1UltimoGas();
+    navLog << QString("      AUD-003: afastado, energia '%1' e depois '%2'")
+                  .arg(energiaAntes, acTexto(calChartsEnergyLabel()));
+    navCheck("AUD-003: afastado, o total do exame em curso continua andando",
+             acTexto(calChartsEnergyLabel()) != energiaAntes);
+
+    /* O encerrado pela monitoracao: o buffer dela segue recebendo o ar. */
+    loadCalorimeterScreen();
+    examFlowFinish();
+    smPaciente(100.0f);
+    smPasso(1440);
+    ap1Toca(calorimeterGasChart());
+    navCheck("AUD-002: exame encerrado, o grafico aberto pela monitoracao mostra o exame, e nao o ar",
+             ap1Perto(ap1UltimoGas(), 300));
+    navCheck("AUD-003: e o total de energia e o dele",
+             acTexto(calChartsEnergyLabel()).contains("kcal"));
+    smPaciente(250.0f);
+
+    /* --- AUD-005: o painel do nitrogenio nao atravessa paciente --- */
+    loadCalorimeterScreen();
+    ap1Toca(calorimeterProtCell());
+    d20Aperta("12", nitroPanelSaveButton());
+    ap1Toca(calorimeterProtCell());
+    navCheck("AUD-005: o painel abre com o nitrogenio do exame (o controle)",
+             nitroPanelIsOpen() && d20Campo() == "12,0");
+    ap1Toca(calorimeterHomeButton());
+    lv_timer_handler();
+    navCheck("AUD-005: sair pelo botao de inicio fecha o painel", !nitroPanelIsOpen());
+    examFlowStartSetup();
+    ap1Nome("Paciente C");
+    examFlowEnterMonitoring();
+    smPasso(2);
+    navCheck("AUD-005: o paciente seguinte, em Pronto, nao reencontra o painel nem o valor",
+             !nitroPanelIsOpen() && hmbl.monitor.urineN_dg == 0u);
+
+    ap1Toca(calorimeterProtCell());
+    loadCalHomeScreen();
+    loadCalorimeterScreen();
+    navCheck("AUD-005: voltar a monitoracao por qualquer caminho fecha o painel", !nitroPanelIsOpen());
+
+    examFlowStartRecording();
+    smPasso(40);
+    ap1Toca(calorimeterProtCell());
+    ap1Toca(calorimeterHomeButton());
+    navCheck("AUD-005: gravando, a pergunta de abortar fecha o painel",
+             !nitroPanelIsOpen() && examFlowState() == EXAM_RECORDING);
+    /* A falha fica no registro: sem isto, o painel que sobra soma ao que esta
+     * na fila de apagar, o heap esgota no roteiro e a bateria cai sem gravar
+     * nada (sabotagem P8, 31/10/2026). */
+    nitroPanelClose();
+    ap1Toca(calorimeterAbortKeep());
+    const uint32_t idC = examFlowFinish();
+
+    loadCalResultsScreenFor(idC);
+    ap1Toca(calResultsNitroButton());
+    navCheck("AUD-005: o painel abre no resultado (o controle)", nitroPanelIsOpen());
+    loadCalResultsScreenFor(idA);
+    navCheck("AUD-005: abrir outro exame fecha o painel do anterior", !nitroPanelIsOpen());
+    /* Esvazia a fila do lv_obj_delete_async: esta funcao nao roda o laco do
+     * LVGL, e os paineis apagados seguravam 23 KB ate o roteiro. */
+    lv_timer_handler();
+
+    /* --- AUD-006: marca e nota pendentes ao finalizar --- */
+    loadCalorimeterScreen();
+    examFlowStartRecording();
+    smPasso(40);
+    examFlowMarker();
+    const bool notaOk = examFlowMarkerNote("NOTA-AUD-006");
+    const uint32_t idN = examFlowFinish();
+    const QString csvN = lauCsv(idN);
+    navCheck("AUD-006: marca e nota de antes da amostra seguinte vao ao arquivo, ao finalizar",
+             notaOk && examFlowMarkerCount() == 1u && csvN.contains(";sim;NOTA-AUD-006;"));
+
+    examFlowStartRecording();
+    smPasso(40);
+    examFlowMarker();
+    const uint32_t idM = examFlowFinish();
+    navCheck("AUD-006: a marca sem nota tambem", examFlowMarkerCount() == 1u &&
+             lauCsv(idM).contains(";sim;;"));
+
+    examFlowStartRecording();
+    smPasso(40);
+    {
+        const QByteArray cheia(EXAM_NOTE_LEN - 1, 'x');
+        examFlowMarker();
+        const bool primeira = examFlowMarkerNote(cheia.constData());
+        const bool segunda  = examFlowMarkerNote("nao cabe");
+        navCheck("AUD-006: a segunda nota que nao cabe nao se diz gravada", primeira && !segunda);
+        for(int k = 0; k < EXAM_NOTE_MAX; k++) examStoreNote(1u, "n");
+        smPasso(24);
+        navCheck("AUD-006: nota pendente que o arquivo recusou vira alarme de gravacao",
+                 alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    }
+    const uint32_t idL = examFlowFinish();
+
+    /* --- AUD-007: exame sem amostras --- */
+    ap1Nome("Paciente Z");
+    examFlowStartRecording();
+    const uint32_t idZ = examFlowFinish();
+    loadCalResultsScreenFor(idA);
+    const QString reeA = acTexto(calResultsReeLabel());
+    navCheck("AUD-007: o exame A mostra o REE dele (o controle)",
+             reeA != "--" && acTexto(calResultsWhoLabel()).contains("Paciente A"));
+    loadCalResultsScreenFor(idZ);
+    navLog << QString("      AUD-007: exame sem amostras, '%1' / REE %2 / '%3'")
+                  .arg(acTexto(calResultsWhoLabel()), acTexto(calResultsReeLabel()),
+                       acTexto(calResultsWindowLabel()));
+    navCheck("AUD-007: exame sem amostras nao mostra o numero nem o nome do anterior",
+             idZ != 0u && examStoreSampleCount(idZ) == 0u &&
+             acTexto(calResultsReeLabel()) == "--" &&
+             acTexto(calResultsWhoLabel()).contains("Paciente Z"));
+    navCheck("AUD-007: e diz que nao ha amostras, sem a janela do anterior",
+             acTexto(calResultsWindowLabel()).startsWith("00:00 - 00:00") &&
+             acTexto(calResultsWindowLabel()).contains(QString("(0 %1)").arg(QString::fromUtf8(TXT(STR_SAMPLES)))));
+    navCheck("AUD-007: a curva do anterior sai da tela", calResultsChartEmpty());
+    navCheck("AUD-007: e Tendencias e Nitrogenio somem, que nao ha o que abrir",
+             lv_obj_has_flag(calResultsTrendsButton(), LV_OBJ_FLAG_HIDDEN) &&
+             lv_obj_has_flag(calResultsNitroButton(), LV_OBJ_FLAG_HIDDEN));
+    /* Com curva no buffer ao vivo. Vazio, ele deixava este caso verde sem a
+     * regra: a sabotagem P4 cai no buffer e nao havia o que mostrar. */
+    loadCalorimeterScreen();
+    smPasso(40);
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    navCheck("AUD-003: o buffer ao vivo tem curva (o controle)", ap1UltimoGas() != -1);
+    calChartsSetSource(idZ);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    navCheck("AUD-003: exame salvo sem amostras sai vazio, e nao cai no buffer ao vivo",
+             ap1UltimoGas() == -1);
+    calChartsSetSource(0);
+    loadCalResultsScreenFor(idA);
+    navCheck("AUD-007: abrir um exame com amostras devolve tudo (o controle)",
+             acTexto(calResultsReeLabel()) == reeA && !calResultsChartEmpty() &&
+             !lv_obj_has_flag(calResultsTrendsButton(), LV_OBJ_FLAG_HIDDEN));
+
+    /* --- AUD-013: amostra estragada no meio do arquivo, nos tres leitores --- */
+    examFlowStartRecording();
+    smPasso(100);
+    const uint32_t idF = examFlowFinish();
+    bool estragou = false;
+    {
+        QFile f(examStoreSimPath(idF));
+        const qint64 base = (qint64)sizeof(examHeader_t)
+                          + (qint64)EXAM_NOTE_MAX * (qint64)sizeof(examNote_t)
+                          + 2 * (qint64)sizeof(examSample_t);
+        const float nan = NAN, inf = INFINITY, enorme = 3e9f;
+        if(f.open(QIODevice::ReadWrite)) {
+            estragou = f.seek(base + (qint64)offsetof(examSample_t, VO2)) &&
+                       f.write((const char *)&nan, sizeof(nan)) == (qint64)sizeof(nan) &&
+                       f.seek(base + (qint64)offsetof(examSample_t, RQ)) &&
+                       f.write((const char *)&inf, sizeof(inf)) == (qint64)sizeof(inf) &&
+                       f.seek(base + (qint64)offsetof(examSample_t, REE)) &&
+                       f.write((const char *)&enorme, sizeof(enorme)) == (qint64)sizeof(enorme);
+            f.close();
+        }
+    }
+    calChartsSetSource(idF);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    calChartsMirrorTickForTest();
+    {
+        const int32_t * y = calChartsGasesArray();
+        const uint8_t * bad = calChartsViewBadForTest();
+        const int n = (int)calorimeterTrendPoints();
+        bool limpo = true, marcou = false;
+        for(int i = 0; i < n; i++) {
+            if(y[i] != LV_CHART_POINT_NONE && (y[i] < 0 || y[i] > 1000)) limpo = false;
+            if(bad[i]) marcou = true;
+        }
+        navCheck("AUD-013: no grafico ampliado, a amostra estragada fica de fora, e o trecho sai marcado",
+                 estragou && limpo && marcou);
+    }
+    const QString csvF = lauCsv(idF);
+    const QStringList boa = ap1Linha(csvF, 1), ruim = ap1Linha(csvF, 2);
+    navLog << QString("      AUD-013: linha estragada do CSV: %1").arg(ruim.join(';'));
+    navCheck("AUD-013: no CSV, o que nao e medida sai vazio, com o motivo, e a linha vizinha nao muda",
+             ruim.size() == 15 && ruim[1].isEmpty() && ruim[2].isEmpty() && ruim[3].isEmpty() &&
+             ruim[14].contains("ilegivel") &&
+             boa.size() == 15 && !boa[1].isEmpty() && !boa[3].isEmpty() && boa[14].isEmpty());
+
+    /* --- AUD-019: o alarme com o tique do produto --- */
+    {
+        examFlowAbort();
+        alarmsInit();
+        hmbl.settings.general.volume = 60;
+        audioResetStats();
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+        bool antes = alarmsFlashOn();
+        uint32_t primeira = 0, ultima = 0, trocas = 0, mx = 0, pulsos3s = 0;
+        for(uint32_t t = ALARM_TICK_MS; t <= 20000u; t += ALARM_TICK_MS) {
+            alarmsTick(ALARM_TICK_MS);
+            if(t == 3000u) pulsos3s = audioPulseCount();
+            const bool agora = alarmsFlashOn();
+            if(agora == antes) continue;
+            if(ultima != 0u && t - ultima > mx) mx = t - ultima;
+            if(primeira == 0u) primeira = t;
+            ultima = t;
+            trocas++;
+            antes = agora;
+        }
+        const uint32_t media = trocas > 1u ? (ultima - primeira) / (trocas - 1u) : 0u;
+        navLog << QString("      AUD-019: tique de %1 ms: meio periodo medio %2 ms, maior %3 ms; %4 pulsos em 3 s")
+                      .arg(ALARM_TICK_MS).arg(media).arg(mx).arg(pulsos3s);
+        navCheck("AUD-019: com o tique do produto, alta pisca com meio periodo medio de 250 ms",
+                 media >= 245u && media <= 255u && mx <= 300u);
+        navCheck("AUD-019: e a rajada alta de 10 pulsos cabe nos 3 s, como o projeto pede",
+                 pulsos3s == 10u);
+        alarmsInit();
+    }
+
+    const uint32_t apaga[] = { idA, idC, idN, idM, idL, idZ, idF };
+    for(uint32_t id : apaga) if(id) examStoreDelete(id);
+    examInfo_t resto[8];
+    const uint32_t nResto = examStoreList(resto, 8, 0);
+    for(uint32_t i = 0; i < nResto; i++) examStoreDelete(resto[i].id);
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    hmbl.monitor.examType = tipoAntes;
+    hmbl.monitor.urineN_dg = 0;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+/*
+ * Achados de severidade media da auditoria de 30/10/2026 que nao dependem de
+ * decisao do RT, de bancada nem de arquivo protegido: de quem e a curva (o
+ * resto do AUD-002), a nota no teto (o resto do AUD-006), o exame que comeca
+ * inteiro ou nao muda nada (AUD-017 e N-3), a volta da busca de pacientes
+ * (AUD-018) e a equacao do predito depois de reiniciar (AUD-012).
+ */
+static void runAuditoriaMediosTests()
+{
+    const auto modeloAntes     = hmbl.settings;
+    const auto pacienteAntes   = hmbl.patient;
+    const examType_t tipoAntes = hmbl.monitor.examType;
+    const predictedEq_t eqAntes = predictedSelected();
+    b1Prepara();
+    hmbl.monitor.urineN_dg = 0;
+
+    /* --- AUD-002: de quem e a curva --- */
+    ap1Nome("Paciente A");
+    examFlowEnterMonitoring();
+    smPaciente(200.0f); smPasso(2);
+    examFlowStartRecording();
+    smPasso(40);
+    const uint32_t idA = examFlowFinish();
+
+    examFlowStartSetup();
+    ap1Nome("Paciente B");
+    examFlowEnterMonitoring();
+    smPaciente(300.0f); smPasso(2);
+    ap1Toca(calorimeterGasChart());
+    navCheck("AUD-002: monitorando sem gravar, o grafico diz o paciente da monitoracao",
+             acTexto(calChartsWhoLabel()).contains("Paciente B"));
+    loadCalorimeterScreen();
+    examFlowStartRecording();
+    smPasso(40);
+    ap1Toca(calorimeterGasChart());
+    navCheck("AUD-002: gravando, o grafico diz o paciente do exame",
+             acTexto(calChartsWhoLabel()).contains("Paciente B"));
+    calChartsSetSource(idA);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    navLog << QString("      AUD-002: exame salvo, com outro gravando: '%1'").arg(acTexto(calChartsWhoLabel()));
+    navCheck("AUD-002: exame salvo de outro paciente, o grafico diz de quem e a curva",
+             acTexto(calChartsWhoLabel()).contains("Paciente A") &&
+             !acTexto(calChartsWhoLabel()).contains("Paciente B"));
+    calChartsSetSource(0);
+
+    /* --- AUD-006: o teto de 24 h --- */
+    loadCalorimeterScreen();
+    examFlowMarker();
+    examFlowMarkerNote("NOTA-TETO");
+    examFlowTick(EXAM_MAX_DURATION_MS);
+    const uint32_t idB = examFlowMonitorExamId();
+    navCheck("AUD-006: no teto de 24 h, a marca e a nota pendentes vao ao arquivo",
+             examFlowState() == EXAM_FINISHED && idB != 0u && lauCsv(idB).contains(";sim;NOTA-TETO;"));
+
+    examFlowStartRecording();
+    smPasso(40);
+    ap1Toca(calorimeterMarkerButton());
+    navCheck("AUD-006: o painel da nota abre (o controle)",
+             !lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
+    lv_textarea_set_text(calorimeterNoteTextarea(), "digitando");
+    examFlowTick(EXAM_MAX_DURATION_MS);
+    calorimeterTaskForTest();
+    navCheck("AUD-006: o exame acabou com a nota aberta, e o painel fecha",
+             examFlowState() == EXAM_FINISHED &&
+             lv_obj_has_flag(calorimeterNotePanel(), LV_OBJ_FLAG_HIDDEN));
+    navCheck("AUD-006: e diz que o texto digitado nao foi gravado",
+             acTexto(calorimeterElapsedLabel()) == QString::fromUtf8(TXT(STR_NOTE_FAILED)));
+    const uint32_t idT = examFlowMonitorExamId();
+
+    /* --- AUD-017: o exame comeca inteiro, ou nada muda --- */
+    magReset();
+    magAutoCal();
+    magTick(MAG_AUTOCAL_MS);
+    navCheck("AUD-017: o MAG esta pronto (o controle)", magEstado() == MAG_PRONTO);
+    hmbl.monitor.urineN_dg = 120;
+    examStoreSimFailWrites(true);
+    const bool recusou = !examFlowStartRecording();
+    examStoreSimFailWrites(false);
+    navCheck("AUD-017: o arquivo recusou, e o MAG nao entra em exame",
+             recusou && examFlowState() == EXAM_FINISHED && magEstado() == MAG_PRONTO);
+    navCheck("AUD-017: e o nitrogenio do exame encerrado continua na tela",
+             hmbl.monitor.urineN_dg == 120u);
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    const bool comecou = examFlowStartRecording();
+    navCheck("AUD-017: aceito, o MAG entra em exame e o exame novo nasce sem o nitrogenio",
+             comecou && magEstado() == MAG_EM_EXAME && hmbl.monitor.urineN_dg == 0u);
+
+    /* --- N-3: cadastro novo com gravacao em curso --- */
+    examFlowStartSetup();
+    navCheck("N-3: cadastro novo com gravacao em curso encerra o MAG", magEstado() == MAG_PRONTO);
+    magReset();
+
+    /* --- AUD-018: voltar da busca de pacientes --- */
+    examFlowAbort();
+    loadCalHomeScreen();
+    examFlowStartSetup();
+    lv_textarea_set_text(patientNameField(), "Digitado Agora");
+    lv_textarea_set_text(patientDobField(), "01/02/1980");
+    lv_textarea_set_text(patientWeightField(), "71");
+    lv_textarea_set_text(patientHeightField(), "172");
+    ap1Toca(patientSearchButton());
+    navCheck("AUD-018: buscar paciente abre a busca (o controle)", visiblePageIs("pacientes"));
+    ap1Toca(calPatientsBackButton());
+    navCheck("AUD-018: voltar da busca volta ao cadastro, e nao a tela inicial",
+             visiblePageIs("paciente") && examFlowState() == EXAM_SETUP);
+    navCheck("AUD-018: com tudo o que foi digitado",
+             QString::fromUtf8(lv_textarea_get_text(patientNameField())) == "Digitado Agora" &&
+             QString::fromUtf8(lv_textarea_get_text(patientDobField())) == "01/02/1980" &&
+             QString::fromUtf8(lv_textarea_get_text(patientWeightField())) == "71" &&
+             QString::fromUtf8(lv_textarea_get_text(patientHeightField())) == "172");
+    ap1Toca(patientBackButton());
+    navCheck("AUD-018: e o Voltar do cadastro segue indo a tela inicial",
+             visiblePageIs("inicial") && examFlowState() == EXAM_IDLE);
+    navCheck("AUD-018: sem levar o digitado para o modelo",
+             strcmp(hmbl.patient.name, "Digitado Agora") != 0);
+
+    /* --- AUD-012: a equacao do predito depois de reiniciar --- */
+    persLen[0] = 0u;
+    persFalha[0] = false;
+    settingsStoreInstall(&persAjustes);
+    predictedSelect(PRED_ESPEN);
+    navCheck("AUD-012: escolhida nos ajustes, a equacao vai ao disco",
+             settingsStoreSaveIfChanged() && persLen[0] > 0u);
+    persReinicia();
+    navCheck("AUD-012: a equacao escolhida volta depois de reiniciar",
+             predictedSelected() == PRED_ESPEN);
+    loadCalSettingsScreen();
+    navCheck("AUD-012: e a tela de ajustes mostra a que vale",
+             lv_dropdown_get_selected(calSettingsPredDropdown()) == (uint32_t)PRED_ESPEN);
+    loadCalHomeScreen();
+    resetSettings();
+    navCheck("AUD-012: restaurar a fabrica volta a equacao ao padrao",
+             predictedSelected() == PRED_HARRIS_BENEDICT);
+    settingsStoreInstall(NULL);
+
+    const uint32_t apaga[] = { idA, idB, idT };
+    for(uint32_t id : apaga) if(id) examStoreDelete(id);
+    examInfo_t resto[8];
+    const uint32_t nResto = examStoreList(resto, 8, 0);
+    for(uint32_t i = 0; i < nResto; i++) examStoreDelete(resto[i].id);
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    hmbl.monitor.examType = tipoAntes;
+    hmbl.monitor.urineN_dg = 0;
+    predictedSelect(eqAntes);
+    lv_timer_handler();
+}
+
+/* Um ciclo de uso, pelas telas que criam e apagam objeto. */
+static void heapCiclo(void)
+{
+    loadCalHomeScreen();
+    examFlowStartSetup();
+    ap1Nome("Ciclo");
+    examFlowEnterMonitoring();
+    smPaciente(250.0f);
+    smPasso(2);
+    ap1Toca(calorimeterProtCell());
+    loadCalorimeterScreen();
+    examFlowStartRecording();
+    smPasso(40);
+    ap1Toca(calorimeterGasChart());
+    loadCalorimeterScreen();
+    const uint32_t id = examFlowFinish();
+    loadCalResultsScreenFor(id);
+    ap1Toca(calResultsNitroButton());
+    loadCalResultsScreenFor(id);
+    calChartsSetSource(id);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    calChartsSetSource(0);
+    loadExamListScreen();
+    loadCalPatientsScreen();
+    loadCalSettingsScreen();
+    loadCalHomeScreen();
+    /* O painel se apaga por lv_obj_delete_async: sem o laco do LVGL, a fila
+     * parada pareceria vazamento. */
+    for(int i = 0; i < 4; i++) lv_timer_handler();
+    if(id) examStoreDelete(id);
+}
+
+/*
+ * O HEAP DO LVGL, por ultimo porque depende de todas as telas ja criadas.
+ *
+ * A sabotagem P8 da auditoria de 30/10/2026 derrubou a bateria sem registro: o
+ * pool esgotou, o lv_malloc_zeroed do update_obj_state devolveu NULL, e o LVGL
+ * escreve nele sem conferir. Medido por 20 ciclos: nao ha vazamento (6.857 a
+ * 6.865 blocos), mas a folga e curta. Estes dois casos guardam as duas coisas.
+ * O simulador tem ponteiro de 8 bytes e a placa, de 4: o numero aqui serve para
+ * comparar rodadas, e nao e o do aparelho.
+ */
+static void runHeapTests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    const examType_t tipoAntes = hmbl.monitor.examType;
+    b1Prepara();
+
+    lv_mem_monitor_t a, b;
+    lv_memzero(&a, sizeof(a));
+    for(int c = 0; c < 10; c++) {
+        heapCiclo();
+        if(c == 2) lv_mem_monitor(&a);     /* depois de as telas nascerem */
+    }
+    lv_mem_monitor(&b);
+    navLog << QString("      heap: ciclo 3 com %1 blocos e %2 B livres; ciclo 10 com %3 blocos e %4 B livres; "
+                      "maior bloco %5 B; pico %6 de %7 B")
+                  .arg(a.used_cnt).arg(a.free_size).arg(b.used_cnt).arg(b.free_size)
+                  .arg(b.free_biggest_size).arg(b.max_used).arg(b.total_size);
+    const int difBlocos = (int)b.used_cnt - (int)a.used_cnt;
+    const int difLivre  = (int)a.free_size - (int)b.free_size;
+    navCheck("heap: sete ciclos de uso nao perdem memoria",
+             difBlocos >= -16 && difBlocos <= 16 && difLivre <= 1500);
+    /* Piso de regressao, e nao especificacao: hoje sao 43 KB e 15 KB. */
+    navCheck("heap: com todas as telas criadas, sobra folga (32 KB livres, 12 KB contiguos)",
+             b.free_size >= 32u * 1024u && b.free_biggest_size >= 12u * 1024u);
+
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    hmbl.monitor.examType = tipoAntes;
+    hmbl.monitor.urineN_dg = 0;
+}
+
 static void runNavTest()
 {
     qDebug().noquote() << "== teste de navegacao ==";
@@ -7914,6 +8517,8 @@ static void runNavTest()
                             .arg(predictedREE(), 0, 'f', 0).toLatin1();
         navCheck(pr.constData(), predictedMissingFields() == 0 && predictedREE() > 1000.0f);
     }
+
+    runArranqueRealTests();
 
     loadCalHomeScreen();               navExpect("inicial", "inicial");
 
@@ -12162,7 +12767,13 @@ static void runNavTest()
 
     runBaixosTecnicosBTests();
 
+    runAuditoriaP1Tests();
+
+    runAuditoriaMediosTests();
+
     runRoteiroTests();
+
+    runHeapTests();
 
     navLog << (navFails ? QString("== FALHOU: %1 ==").arg(navFails)
                         : QString("== tudo certo =="));
@@ -12367,6 +12978,18 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
         }
     }
 
+    /* Backend de armazenamento SEMPRE, nao so no modo de demonstracao. Ficava
+     * dentro de simulateExamRecording(), que so roda com HM_BL_EXAM_CSV
+     * definida — sem ela o examStore ficava sem backend, examStoreBegin()
+     * falhava na primeira linha e o botao "Iniciar gravacao" nao fazia nada
+     * nem mudava o estado.
+     *
+     * ANTES do main_app, como em main.c (AUD-CORE-APP-001): o SplashInit procura
+     * nele o exame que um reinicio interrompeu. Depois, a procura achava o
+     * armazenamento vazio, e o simulador nunca avisava nada. */
+    examStoreInstallSimBackend();
+    if(!qgetenv("HM_BL_NAVTEST").isEmpty()) ap1DeixaExameAberto();
+
     main_app();
 
     /* Idioma pela linha de comando: HM_BL_LANG=en|es|pt.
@@ -12535,10 +13158,16 @@ void LvglSimulator::tick()
     /* Depois do splash, nao no construtor: as telas so passam a existir quando
      * SplashTask() as inicializa, uma por tick. Rodar antes disso pegava
      * ponteiros nulos e travava sem dizer nada. Os 1500 ms sao os mesmos que a
-     * captura espera, pela mesma razao. */
+     * captura espera, pela mesma razao.
+     *
+     * E com o splash ENCERRADO (AUD-CORE-APP-001): a bateria corria com ele em
+     * pe, e o fim dele chama loadCalHomeScreen() no meio do que estivesse
+     * rodando. Os 30 s sao so para nao travar: splash que nao acaba cai no
+     * controle do primeiro caso. */
     if(m_navTest) {
         if(!m_shotTimer.isValid()) m_shotTimer.start();
-        if(m_shotTimer.elapsed() >= 1500) {
+        if((m_shotTimer.elapsed() >= 1500 && wd_splashPage == NULL) ||
+           m_shotTimer.elapsed() >= 30000) {
             m_navTest = false;
             runNavTest();
             ::exit(navFails ? 1 : 0);

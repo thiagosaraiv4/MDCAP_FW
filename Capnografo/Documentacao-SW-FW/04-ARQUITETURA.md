@@ -42,7 +42,7 @@ flowchart LR
 | Painel e toque | LCD RK050HR18 pelo LTDC, toque GT911, do BSP da ST | a definir com a placa |
 | Analisador (MAG4) | UART4 em PC10/PC11 (CN1, pinos 16 e 18). **Só transmite**; a recepção é guardada e não interpretada | o mesmo protocolo, com parser (R-7) |
 | Armazenamento | em RAM, pelo backend de demonstração: some ao reiniciar | backend de arquivo (FatFS ou flash), a definir |
-| Alarme sonoro | **não existe**: o kit não tem buzzer, e o TIM3 CH4 é o PWM da luz da tela | buzzer no TIM3 CH2 |
+| Alarme sonoro | **não existe**: o kit não tem buzzer, e o TIM3 CH4 é o PWM da luz da tela | a decidir, buzzer no TIM3 CH2 ou DAC (pergunta 13 da auditoria). O motor de alarmes não passa por `beep()`: precisa de `audioSetBackend` (AUD-CORE-APP-024) |
 | Relógio | RTC com LSE; a data nunca foi acertada na placa. Ano antes de 2026 conta como sem hora, com alarme técnico baixo (D-15, 16/10) | o mesmo, com ajuste pela tela |
 | USB (CN2) | porta serial virtual que espelha o tráfego do MAG, para a bancada | a definir; exportação de exames em pendrive pede host USB, que a CN2 não é |
 

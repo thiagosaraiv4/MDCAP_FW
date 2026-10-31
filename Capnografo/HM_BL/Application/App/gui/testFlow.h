@@ -30,6 +30,8 @@ extern lv_obj_t * wd_calibrationPage;
 
 void patientSetupInit(void);
 void loadPatientSetupScreen(void);
+/** Volta ao cadastro SEM repreencher: o que foi digitado continua nos campos. */
+void patientSetupResume(void);
 /** Descarta peso e altura digitados antes de uma ida a "Buscar paciente".
  *  Chamado ao comecar cadastro novo: o digitado era de outra sessao. */
 void patientSetupForgetTyped(void);

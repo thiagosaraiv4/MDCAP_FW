@@ -1,0 +1,115 @@
+# Controles negativos da prioridade 1 da auditoria de 30/10/2026: o aviso do
+# exame interrompido no arranque real (AUD-001), a fonte dos graficos (AUD-002 e
+# AUD-003), o painel do nitrogenio (AUD-005), marca e nota ao finalizar (AUD-006),
+# o exame sem amostras (AUD-007), a amostra estragada nos tres leitores (AUD-013)
+# e o alarme com o tique do produto (AUD-019).
+# Uso: python tools/controle-negativo.py tools/controles/auditoria-p1.py
+FLW = 'HM_BL/Application/App/examFlow.c'
+STO = 'HM_BL/Application/App/examStore.c'
+GRA = 'HM_BL/Application/App/gui/calCharts.c'
+CAL = 'HM_BL/Application/App/gui/calorimeter.c'
+RES = 'HM_BL/Application/App/gui/calResults.c'
+RSL = 'HM_BL/Application/App/examResults.c'
+ALM = 'HM_BL/Application/App/alarms.c'
+
+SABOTAGENS = [
+    # ----- AUD-001 -----
+    {'id': 'P1', 'o_que': 'iniciar o modulo volta a zerar o que veio do disco',
+     'arquivo': FLW, 'espera': 'AUD-001: depois do arranque real',
+     'de': '    lastExamId = 0;\n    /* interruptedId NAO se zera aqui',
+     'para': '    lastExamId = 0;\n    interruptedId = 0;\n    /* interruptedId NAO se zera aqui'},
+    # ----- AUD-002 e AUD-003 -----
+    {'id': 'P2', 'o_que': 'o toque no grafico volta a nao dizer a fonte',
+     'arquivo': CAL, 'espera': 'AUD-002: o exame seguinte',
+     'de': '    calChartsSetSource(examFlowMonitorExamId());\n',
+     'para': ''},
+    {'id': 'P3', 'o_que': 'o exame salvo em 10 min volta ao buffer ao vivo',
+     'arquivo': GRA, 'espera': 'AUD-003: um toque na janela',
+     'de': '    return !viewIsLive() || viewBack > 0u || viewSpanIdx > 0u;',
+     'para': '    return viewBack > 0u || viewSpanIdx > 0u;'},
+    {'id': 'P4', 'o_que': 'exame salvo sem amostras cai no buffer ao vivo',
+     'arquivo': GRA, 'espera': 'AUD-003: exame salvo sem amostras',
+     'de': '        if(viewTotal() > 0u || !viewIsLive()) fillFromFile();',
+     'para': '        if(viewTotal() > 0u) fillFromFile();'},
+    {'id': 'P5', 'o_que': 'o tile de energia volta a mostrar o total de outro exame',
+     'arquivo': GRA, 'espera': 'AUD-003: o tile de energia de um exame salvo',
+     'de': '    const bool doExame = (viewExamId == 0u || viewExamId == examFlowMonitorExamId());',
+     'para': '    const bool doExame = true;'},
+    {'id': 'P6', 'o_que': 'a energia para de andar com a janela afastada',
+     'arquivo': GRA, 'espera': 'AUD-003: afastado, o total',
+     'de': '    refreshEnergy();\n',
+     'para': '    if(!usingFile()) refreshEnergy();\n'},
+    # ----- AUD-005 -----
+    {'id': 'P7', 'o_que': 'voltar a monitoracao nao fecha o painel do nitrogenio',
+     'arquivo': CAL, 'espera': 'AUD-005: voltar a monitoracao',
+     'de': '     * modelo ja o ter esquecido. */\n    nitroPanelClose();\n',
+     'para': '     * modelo ja o ter esquecido. */\n'},
+    {'id': 'P8', 'o_que': 'o botao da barra nao fecha o painel do nitrogenio',
+     'arquivo': CAL, 'espera': 'AUD-005: gravando, a pergunta',
+     'de': '     * status, fora do veu dele (AUD-CORE-APP-005). */\n    nitroPanelClose();\n',
+     'para': '     * status, fora do veu dele (AUD-CORE-APP-005). */\n'},
+    {'id': 'P9', 'o_que': 'abrir outro exame no resultado nao fecha o painel',
+     'arquivo': RES, 'espera': 'AUD-005: abrir outro exame',
+     'de': '    /* O painel aberto e do exame que estava na tela (AUD-CORE-APP-005). */\n    nitroPanelClose();\n',
+     'para': '    /* O painel aberto e do exame que estava na tela (AUD-CORE-APP-005). */\n'},
+    # ----- AUD-006 -----
+    {'id': 'P10', 'o_que': 'finalizar volta a perder a marca pendente',
+     'arquivo': FLW, 'espera': 'AUD-006: marca e nota',
+     'de': '    if(markerPending) gravaAmostra();\n',
+     'para': ''},
+    {'id': 'P11', 'o_que': 'a segunda nota que nao cabe volta a se dizer gravada',
+     'arquivo': FLW, 'espera': 'AUD-006: a segunda nota',
+     'de': '            if(usado + 3u >= (size_t)EXAM_NOTE_LEN - 1u) return false;\n',
+     'para': '            if(usado + 3u >= (size_t)EXAM_NOTE_LEN - 1u) return true;\n'},
+    {'id': 'P12', 'o_que': 'nota pendente recusada pelo arquivo volta a sumir calada',
+     'arquivo': FLW, 'espera': 'AUD-006: nota pendente',
+     'de': '            if(!examStoreNote(s.t_s, pendingNote))\n                alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);\n',
+     'para': '            (void)examStoreNote(s.t_s, pendingNote);\n'},
+    # ----- AUD-007 -----
+    {'id': 'P13', 'o_que': 'exame sem amostras nao refaz a tela',
+     'arquivo': RES, 'espera': 'AUD-007: exame sem amostras',
+     'de': '    if(abriu) examResultsDefaultWindow();\n    refreshAll();\n',
+     'para': '    if(abriu) { examResultsDefaultWindow(); refreshAll(); }\n'},
+    {'id': 'P14', 'o_que': 'exame sem amostras nao diz de quem e',
+     'arquivo': RES, 'espera': 'AUD-007: exame sem amostras',
+     'de': '    const uint32_t id = examResultsId() != 0u ? examResultsId() : semAmostrasId;\n',
+     'para': '    const uint32_t id = examResultsId();\n'},
+    {'id': 'P15', 'o_que': 'a curva do exame anterior fica na tela',
+     'arquivo': RES, 'espera': 'AUD-007: a curva do anterior',
+     'de': '        lv_chart_set_all_value(chart, srAll, LV_CHART_POINT_NONE);\n',
+     'para': ''},
+    {'id': 'P16', 'o_que': 'Tendencias continua na tela sem exame',
+     'arquivo': RES, 'espera': 'AUD-007: e Tendencias',
+     'de': '        lv_obj_add_flag(bt_trends, LV_OBJ_FLAG_HIDDEN);\n',
+     'para': ''},
+    {'id': 'P17', 'o_que': 'a janela do exame anterior fica no rotulo',
+     'arquivo': RSL, 'espera': 'AUD-007: e diz que nao ha amostras',
+     'de': '        winEnd   = 0;\n        avgValid = false;\n',
+     'para': '        avgValid = false;\n'},
+    # ----- AUD-013 -----
+    {'id': 'P18', 'o_que': 'o grafico ampliado volta a somar a amostra estragada',
+     'arquivo': GRA, 'espera': 'AUD-013: no grafico ampliado',
+     'de': '            if(!examSampleMeasurable(s)) { viewBad[p] = 1u; continue; }\n',
+     'para': ''},
+    {'id': 'P19', 'o_que': 'o CSV volta a escrever o que nao e medida',
+     'arquivo': STO, 'espera': 'AUD-013: no CSV',
+     'de': '    if(!calFactorsIsMeasurable(v)) {\n        if(n != 0u) buf[0] = 0;\n        return 0;\n    }\n',
+     'para': ''},
+    {'id': 'P20', 'o_que': 'o CSV deixa o campo vazio sem dizer por que',
+     'arquivo': STO, 'espera': 'AUD-013: no CSV',
+     'de': '                examSampleMeasurable(&s) ? s.invalidWhy\n                                         : (uint16_t)(s.invalidWhy | WHY_ILEGIVEL));\n',
+     'para': '                s.invalidWhy);\n'},
+    {'id': 'P21', 'o_que': 'o predicado deixa de olhar o VO2',
+     'arquivo': STO, 'espera': 'R16-28: amostra relida com VO2',
+     'de': '           calFactorsIsMeasurable(s->VO2)   && calFactorsIsMeasurable(s->VCO2)  &&\n',
+     'para': '           calFactorsIsMeasurable(s->VCO2)  &&\n'},
+    # ----- AUD-019 -----
+    {'id': 'P22', 'o_que': 'o pisca volta a perder o resto do tique',
+     'arquivo': ALM, 'espera': 'AUD-019: com o tique do produto',
+     'de': '        if(flashAccMs >= half) { flashAccMs -= half; flashState = !flashState; }\n',
+     'para': '        if(flashAccMs >= half) { flashAccMs = 0; flashState = !flashState; }\n'},
+    {'id': 'P23', 'o_que': 'o pulso sonoro volta a perder o resto do tique',
+     'arquivo': ALM, 'espera': 'AUD-019: e a rajada',
+     'de': '    toneAccMs -= step;\n',
+     'para': '    toneAccMs = 0;\n'},
+]

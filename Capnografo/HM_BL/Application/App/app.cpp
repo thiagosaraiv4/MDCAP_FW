@@ -43,8 +43,6 @@ Rtc rtc(&hrtc);
 
 static void appTask(lv_timer_t * timer);
 
-#define ALARM_TICK_MS 100
-
 static lv_obj_t * lb_alarm;
 static lv_obj_t * lb_alarmMore;   /* "+N" das outras condicoes ativas (D-16) */
 /* O que a faixa mostrava no ultimo leiaute do "+N" (D-16): refaz so quando
@@ -426,9 +424,10 @@ void appInit()
     lv_obj_add_event_cb(ic_silent, silenceEvent, LV_EVENT_CLICKED, NULL);
 
     alarmsInit();
-    /* 100 ms: o pisca da prioridade alta tem meio periodo de 250 ms e o pulso
-     * sonoro dura 150 ms. O appTimer de 1 s nao serve para conduzir nenhum dos
-     * dois. */
+    /* O pisca da prioridade alta tem meio periodo de 250 ms e o pulso sonoro dura
+     * 150 ms, e o appTimer de 1 s nao serve para conduzir nenhum dos dois. Com
+     * este tique cada fase oscila um tique em torno do valor do projeto, e a
+     * media e a dele (AUD-CORE-APP-019). */
     lv_timer_create(alarmTask, ALARM_TICK_MS, NULL);
 
     // Initialize Splash Screen
@@ -708,9 +707,12 @@ void beep(bool en)
      * a resposta certa, e nao um remendo.
      *
      * ⚠ ESTE GUARDA E POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto
-     * tambem sera STM32U5, e la o TIM3 E o buzzer -- guardar por STM32U5G9xx
-     * calaria o alarme do produto. Quem criar o projeto da placa definitiva NAO
-     * deve definir HM_BL_BOARD_DK2. */
+     * tambem sera STM32U5, e la o TIM3 seria o buzzer. Quem criar o projeto da
+     * placa definitiva NAO deve definir HM_BL_BOARD_DK2.
+     *
+     * ⚠ ISTO NAO E O ALARME (AUD-CORE-APP-024). So o splash chama beep(). O motor
+     * de alarmes usa audioPulseOn/Off, e audioSetBackend nao tem chamador: um
+     * bipe de arranque na placa nao prova que o alarme toca. */
     (void)en;
 
 #else

@@ -111,6 +111,14 @@
      * medido subiu para 265 KB e o uso para 76% — perto demais dos 88% que
      * fizeram a interface travar. 512 KB devolve a folga: 52% de uso.
      *
+     * Em 31/10/2026 os 52% ja tinham ficado para tras. Medido no simulador, cujo
+     * ponteiro tem 8 bytes (a placa, de 4, nao foi medida): 81% na captura, e com
+     * todas as telas criadas sobram 43 KB de 465, maior bloco de 15 KB, pico de
+     * 448 KB. Vinte ciclos de uso nao perderam memoria. Ao esgotar, o que acontece
+     * depende de onde: criar um teclado para no assert do LVGL, e o update_obj_state
+     * escreve no NULL do lv_malloc_zeroed. A bateria guarda vazamento e folga nos
+     * casos "heap: ...".
+     *
      * A regra que sai daqui: tela nova mexe no orcamento de heap. Conferir o
      * heap.csv da captura faz parte de acrescentar tela, nao e passo extra. */
     #define LV_MEM_SIZE (512 * 1024U)              /*[bytes]*/

@@ -232,9 +232,10 @@ DEMO ?= 1
 # HM_BL_BOARD_DK2 diz QUAL PLACA e, e nao qual microcontrolador.
 #
 # Existe porque o kit e a placa do produto compartilham o MCU mas NAO os
-# perifericos: no kit o TIM3 e o retroiluminador do LCD, no produto e o
-# buzzer. Guardar por STM32U5G9xx calaria o alarme do produto, que tambem
-# sera U5. Quem criar o projeto da placa definitiva NAO define isto.
+# perifericos: no kit o TIM3 e o retroiluminador do LCD, no produto seria o
+# buzzer. Guardar por STM32U5G9xx calaria o bipe de arranque, que tambem sera
+# U5. O alarme nao passa por beep(): nao tem backend de som (AUD-CORE-APP-024).
+# Quem criar o projeto da placa definitiva NAO define isto.
 DEFS = -DUSE_HAL_DRIVER -DSTM32U5G9xx -DMCU=stm32u5xx -DLV_LVGL_H_INCLUDE_SIMPLE -DHM_BL_DEMO=$(DEMO) -DHM_BL_BOARD_DK2=1 $(NEMA_DEFS) $(DIAG_DEFS)
 
 INCLUDES  = -ICore/Inc

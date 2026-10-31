@@ -21,6 +21,7 @@ void loadCalPatientsScreen(void);
 /* Para o teste de navegacao. */
 lv_obj_t * calPatientsRow(uint32_t i);
 lv_obj_t * calPatientsFilter(void);
+lv_obj_t * calPatientsBackButton(void);
 
 #ifdef __cplusplus
 }

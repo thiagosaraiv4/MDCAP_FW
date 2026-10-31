@@ -37,6 +37,7 @@ lv_obj_t * calorimeterRecordLabel(void);
 lv_obj_t * calorimeterHeaderMsg(void);
 /** Rotulo de estado da faixa ("Coletando dados", "Teste finalizado", ...). */
 lv_obj_t * calorimeterStateLabel(void);
+lv_obj_t * calorimeterElapsedLabel(void);
 
 /**
  * Escreve a duracao do exame como o cabecalho da monitoracao mostra: mm:ss

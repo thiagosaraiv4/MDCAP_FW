@@ -12,8 +12,9 @@
 #include <time.h>
 #include "lvgl.h"
 
-/* Selecao corrente. Sem memoria nao volatil, volta ao padrao a cada arranque —
- * a mesma limitacao dos fatores de calibracao e dos ajustes gerais. */
+/* Selecao corrente. Gravada pelo settingsStore com os ajustes gerais
+ * (AUD-CORE-APP-012): sem memoria nao volatil, volta ao padrao a cada arranque,
+ * como eles. */
 static predictedEq_t selected = PRED_HARRIS_BENEDICT;
 
 /* Nomes proprios: nao entram na tabela de traducao. "Harris-Benedict" e

@@ -16,6 +16,8 @@ extern lv_obj_t * wd_calResultsPage;
 
 void calResultsInit(void);
 void calResultsTranslateWidgets(void);
+/** "Nome · data hora" do exame, como o resultado mostra. Falso sem cabecalho. */
+bool calResultsWhoText(uint32_t id, char * out, size_t n);
 
 /** Abre com o exame `id`. */
 void loadCalResultsScreenFor(uint32_t id);
@@ -51,6 +53,9 @@ lv_obj_t * calResultsWhoLabel(void);
  *  urinario (D-20). */
 lv_obj_t * calResultsCompLabel(void);
 lv_obj_t * calResultsNitroButton(void);
+lv_obj_t * calResultsTrendsButton(void);
+/** A curva do resultado nao tem ponto nenhum? */
+bool calResultsChartEmpty(void);
 lv_obj_t * calResultsCellValue(uint32_t i);
 lv_obj_t * calResultsPredLabel(void);
 

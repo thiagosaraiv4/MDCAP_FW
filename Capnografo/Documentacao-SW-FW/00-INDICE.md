@@ -43,6 +43,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | [11](11-LIBERACAO-E-ANOMALIAS.md) | Liberação e anomalias | §5.8 | simulador 1.0.13 liberado; **firmware não liberado** |
 | [12](12-PLANO-DE-MANUTENCAO.md) | Manutenção | §6 | proposta |
 | [13](13-INTERFACE-HARDWARE.md) | Interface com o hardware | apoio ao §5.3.2 | periféricos, pinos, memória e depuração do kit |
+| [15](15-DECISOES-RT-AUDITORIA.md) | Decisões do RT pedidas pela auditoria | apoio ao §5.7 | os itens 1 a 7 da §14, com proposta, para aceitar ou trocar |
 | [14](14-VERIFICACOES-DA-AUDITORIA.md) | Verificações da auditoria de 30/10 | apoio ao §5.7 | conferência contra DS14102, UM3223, ES0595 e RM0456; reproduções em cópia do simulador |
 
 ## O que falta a empresa decidir

@@ -60,7 +60,17 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 16/10/2026
+## 3. Resultados de 24/09 a 30/10/2026
+
+**30/10: auditoria de `Core` e `Application/App`, sem mudança de código.** Sobre o
+`c856017`: 58 achados, quatro altos (`HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`).
+**Muda o que esta seção dizia:** o caso "R16-07: …" passava numa ordem de arranque
+que o aparelho não usa, e o aviso da D-14 não atua no arranque real. Sete achados
+foram reproduzidos em cópia do simulador, com controle; bateria com verificação de
+comportamento indefinido: 1310 ok / 0 falhas, 0 deteções, com controle positivo;
+`-fanalyzer` em 51 fontes C, nenhum aviso. Conferência contra DS14102, UM3223,
+ES0595 e RM0456 e o passo a passo das reproduções: DOC-SW-14. **Nenhum achado foi
+corrigido.** Nada disso rodou na placa.
 
 **28/10, madrugada: D-20, o PROT pelo nitrogênio urinário digitado.** Bateria
 **1310 ok / 0 falhas** na plataforma normal, duas vezes: os 1262 de antes
@@ -627,7 +637,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-01 | O exame segue seis estados: IDLE, SETUP, CALIBRATING, READY, RECORDING e FINISHED, com… | runAuditoriaTests ("RS-FLX-01: …", as transições uma a uma, com controle negativo) | ✅ |
 | RS-FLX-02 | Iniciar a monitoração só com todos os sensores aprovados na calibração | **sem caso**: nenhum caso confere que o botão só libera com todos aprovados | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-03 | Gravar uma amostra a cada intervalo escolhido pelo operador (10, 30 ou 60 s)… | "cadencia das series de tendencia", "o passo do mais/menos acompanha o exame" | ✅ |
-| RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV; duas… | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR"; o painel da nota pelo dedo: toque real `--nota` (08/10, com controle negativo); runBaixosTecnicosATests ("R16-23: …", com controle negativo) | ✅ |
+| RS-FLX-04 | Marcar um evento na próxima amostra, com nota de texto opcional que sai no CSV; duas… | "marcador de evento", "nota do marcador", "O ✓ DO TECLADO TEM DE SALVAR"; o painel da nota pelo dedo: toque real `--nota` (08/10, com controle negativo); runBaixosTecnicosATests ("R16-23: …", com controle negativo) | 🟡 30/10: marca e nota ainda pendentes somem ao finalizar, depois de a tela dizer "Nota registrada" (AUD-CORE-APP-006, reproduzido) |
 | RS-FLX-05 | Iniciar e finalizar a gravação; ao finalizar, salvar e mostrar o resultado antes da lista | "resultado do exame: janela de media e melhores 5 minutos" | ✅ |
 | RS-FLX-06 | Abortar a gravação descarta o exame depois de uma confirmação: o primeiro toque abre a… | runFase1Tests (R8-02); runFase1R8Tests ("R-8: …", com controle negativo); toque real `--abortar` (07/10, com controle negativo) | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-07 | Um exame interrompido por falta de energia continua legível | "o exame sobrevive a interrupcao" | ✅ |
@@ -642,13 +652,13 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-04 | Estado estacionário: janela de 5 min cheia da gravação em curso e CV de VO2 e de VCO2… | "estado estacionario"; runAuditoriaTests ("RS-MED-04: …": o limiar de 10 % dos dois lados e as duas grandezas, com controle negativo); runFase2R5Tests ("R-5: janela cheia de zeros…") | ✅ número provisório |
 | RS-MED-05 | Amostra com motivo de invalidez (sinal, enlace, quadro recusado do sensor, FiO2 > 60… | "periodos invalidos"; runSemMedidaTests ("R16-01: …", com controle negativo) | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |
 | RS-MED-06 | Energia acumulada do exame, zerada a cada gravação nova, sem deriva por arredondamento | "FiO2 e energia acumulada", runFase1Tests (R4-03) | ✅ |
-| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo); runPreditoAdultoTests ("R16-26: …", "D-18: …", com controle negativo) | ✅ coeficientes não conferidos por profissional |
-| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo); runEstavelResultadoTests ("D-11: …", "R16-09: …", com controle negativo); runBaixosTecnicosATests ("R16-21: …", com controle negativo) | ✅ |
+| RS-MED-07 | Predito por seis equações selecionáveis; a tela diz o que falta para cada uma. No… | "equacoes de predito"; runLaudoTests ("R16-06: …", com controle negativo); runPreditoAdultoTests ("R16-26: …", "D-18: …", com controle negativo) | 🟡 coeficientes não conferidos por profissional. 30/10: painel Info sem o teto de 999 % e idade 0 tratada como desconhecida (AUD-CORE-APP-040, AUD-CORE-APP-037) |
+| RS-MED-08 | Resultado: média de um intervalo escolhido e busca automática dos melhores 5 min… | runAuditoriaTests ("RS-MED-08: …": um trecho estável entre dois instáveis, com controle negativo); "resultado do exame: janela de media e melhores 5 minutos"; runLaudoTests ("R16-04: …", "R16-12: …", com controle negativo); runEstavelResultadoTests ("D-11: …", "R16-09: …", com controle negativo); runBaixosTecnicosATests ("R16-21: …", com controle negativo) | 🟡 30/10: exame sem amostras abre mostrando o exame anterior (AUD-CORE-APP-007, reproduzido) |
 | RS-MED-09 | Resumo do exame por dia de calendário local: média do REE das amostras válidas… | runDailyTests | ✅ |
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
-| RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo) | ✅ no simulador, 16/10 |
-| RS-MED-12 | Composição da energia com a proteína: com o nitrogênio urinário de 24 h digitado pelo… | runProteinaTests ("D-20: …", com controle negativo) | ✅ no simulador, 27/10; constantes a conferir pela equipe clínica |
-| RS-ALM-01 | Três prioridades (alta, média, baixa), com sinal visual e padrão sonoro distintos | runAuditoriaTests ("RS-ALM-01: …": meio período do pisca e pulsos por rajada de cada prioridade, com controle negativo) | 🟡 o padrão está verificado no simulador; **não há som no firmware** |
+| RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo) | 🟡 no simulador, 16/10. 30/10: a tela inicial ainda pergunta só pelo enlace (AUD-CORE-APP-038) |
+| RS-MED-12 | Composição da energia com a proteína: com o nitrogênio urinário de 24 h digitado pelo… | runProteinaTests ("D-20: …", com controle negativo) | 🟡 no simulador, 27/10; constantes a conferir pela equipe clínica. 30/10: a conta está certa, mas o painel aberto sobrevive à saída da tela e leva o valor ao exame seguinte (AUD-CORE-APP-005, reproduzido) |
+| RS-ALM-01 | Três prioridades (alta, média, baixa), com sinal visual e padrão sonoro distintos | runAuditoriaTests ("RS-ALM-01: …": meio período do pisca e pulsos por rajada de cada prioridade, com controle negativo) | 🟡 o padrão está verificado no simulador; **não há som no firmware**. 30/10: com o tique de 100 ms do produto, o pisca de alta tem meio período de 300 ms, e não 250; a bateria mede com 10 ms (AUD-CORE-APP-019, reproduzido) |
 | RS-ALM-02 | Condições técnicas separadas das fisiológicas, com a prioridade da tabela do DOC-SW-05 §3 | "alarmsHighestTech() ignora o fisiologico" | ✅ prioridades a confirmar na análise de risco |
 | RS-ALM-03 | Pausa do som por no máximo 120 s, com retorno automático; alarme de prioridade maior… | "alarmes (FW03)" | ✅ |
 | RS-ALM-04 | Limites mínimo e máximo por variável, independentes, que não se cruzam, ajustáveis em tela | "limites de alarme (FW03)"; runAuditoriaTests ("RS-ALM-04: …": a trava pelo botão de passo, com controle negativo) | ✅ |
@@ -656,7 +666,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | runAlarmeVisivelTests ("RS-ALM-07: …", com controle negativo) | ✅ desde 13/10 nas 41 telas do roteiro, no simulador. O texto longo passa por baixo dos botões da própria barra: anomalia conhecida e aceita |
 | RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do… | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo); runD10Tests ("D-10: …", idem) | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
-| RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | "camada de sensores (FW06)" | ✅ |
+| RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | "camada de sensores (FW06)" | 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | "falha de armazenamento: os tres retornos que ninguem lia" | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStore.c:188`); a bateria fabrica a condição |
@@ -669,28 +679,28 @@ que achou quatro citadas errado (DOC-15).
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a… | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
 | RS-FLX-17 | O botão de gravar ignora toques no primeiro segundo depois de trocar de função… | runToqueDuploTests ("R16-22: …", "D-17: …", com controle negativo) | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
-| RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação; o… | "exame gravado no formato ANTIGO continua legivel"; runBaixosTecnicosBTests ("R16-28: …", "R16-29: …", com controle negativo); runProteinaTests ("D-20: …": o cabeçalho v3 lido cru do arquivo, e um v2 forjado) | ✅ |
+| RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação; o… | "exame gravado no formato ANTIGO continua legivel"; runBaixosTecnicosBTests ("R16-28: …", "R16-29: …", com controle negativo); runProteinaTests ("D-20: …": o cabeçalho v3 lido cru do arquivo, e um v2 forjado) | 🟡 30/10: a conferência de amostra não chega ao gráfico ampliado nem ao CSV (AUD-CORE-APP-013) |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …"); runBaixosTecnicosATests ("R16-25: …", com controle negativo); runProteinaTests ("D-20: …", com controle negativo) | ✅ |
 | RS-ARM-04 | Lista de exames com paginação e exclusão; a confirmação nomeia o exame; exame em… | "apagar exame", "paginacao" | ✅ |
-| RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo |
+| RS-ARM-05 | Ajustes, calibração e limites persistem entre reinícios, cada um com CRC; registro… | "REV-30: o caminho de LEITURA do calStore" (só a calibração). Ajustes e limites **sem caso na bateria**; runPersistenciaTests ("RS-ARM-05: …", com controle negativo) | 🟡 na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo. 30/10: a equação do predito não persiste (AUD-CORE-APP-012) |
 | RS-ARM-06 | Lista de pacientes derivada dos exames, por nome e data de nascimento; peso e altura… | "arquivo de pacientes", runPatientPersistTests | ✅ |
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | — | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | — | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
-| RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não… | runLaudoTests ("R16-08: …", com controle negativo) | ✅ no simulador, 16/10 |
-| RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na… | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) |
+| RS-ARM-09 | Exportação que falha no meio, na escrita ou na leitura, devolve falha, e a tela não… | runLaudoTests ("R16-08: …", com controle negativo) | 🟡 no simulador, 16/10. 30/10: falha de leitura de nota passa por "não há nota" (AUD-CORE-APP-031) |
+| RS-ARM-10 | Exame que um reinício interrompeu fica marcado no arquivo e sai "interrompido" na… | runInterrompidoTests ("R16-07: …", "D-14: …", com controle negativo) | 🟡 no simulador, 16/10. No alvo, só com memória não volátil (P-18). 30/10: **o aviso da tela inicial não funciona no arranque real**: o `SplashTask` chama `examFlowInit` depois da checagem. A marca na lista e no CSV funciona (AUD-CORE-APP-001, reproduzido) |
 | RS-IHM-01 | Cadastro por sessão com teclado virtual; data `dd/mm/aaaa` com máscara; antropometria… | "validacao do cadastro", "barra automatica na data", "a tela sobe para o teclado nao cobrir o campo"; runBaixosTecnicosBTests ("R16-36: …", com controle negativo) | ✅ |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | "voltar da calibracao para o cadastro" | 🟡 cenográfica |
 | RS-IHM-03 | Monitoração com o REE em destaque, tendências, arcos de variabilidade e composição de… | "painel de informacoes", "a vista larga (desenho 01)"; runSubstratosEnergiaTests ("R16-27: …", "D-19: …", com controle negativo); runProteinaTests ("D-20: …", com controle negativo) | ✅ |
-| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela); runBaixosTecnicosATests ("R16-24: …", com controle negativo) | ✅ |
-| RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | ✅ |
+| RS-IHM-04 | Tendências com cinco níveis de janela (10 min a exame inteiro) e arrasto no tempo… | "janela de dias: afastar a lente", "arrastar o grafico para ver o passado"; o arrasto pelo dedo: toque real `--arrasto` (08/10, com controle negativo); runEspelhoGraficosTests ("R16-15: …": o espelho do arquivo para ao sair da tela); runBaixosTecnicosATests ("R16-24: …", com controle negativo) | 🟡 30/10: gráficos abertos pela monitoração leem o exame anterior, e exame salvo espelha o buffer ao vivo (AUD-CORE-APP-002 e AUD-CORE-APP-003, reproduzidos) |
+| RS-IHM-05 | Navegação central com pilha de retorno | "voltar do cadastro para a inicial" | 🟡 30/10: "Voltar" da busca de paciente cai na tela inicial, com a máquina em SETUP (AUD-CORE-APP-018) |
 | RS-IHM-06 | Todo elemento tocável tem pelo menos 44 px e recebe o próprio toque | "todo clicavel das N telas recebe o proprio toque" e "todo comando tem alvo de 44 px", nas telas do roteiro que não são modais; nas três modais (27, 28 e 36), runTecladosTests ("RS-IHM-06: …"): cada tecla dos dois teclados, em todos os modos, pela área de clique que o LVGL usa; os controles do painel da nota com o teclado aberto; e o campo em edição do cadastro | ✅ desde 14/10, no simulador; a menor tecla tem 64×58 px de toque |
 | RS-IHM-07 | Textos em português, inglês e espanhol; a troca alcança todas as telas | "idiomas", "a troca de idioma alcanca TODAS as telas"; "plural: …" (a contagem de exames no singular, 14/10) | ✅ |
 | RS-IHM-08 | Três temas de cor com contraste mínimo medido como o painel mostra | runThemeTests | ✅ |
 | RS-IHM-09 | Ajuste de data, hora e formato de hora (12 ou 24 h), gravado no relógio. O fuso é fixo… | "ajustar o relogio muda o relogio", runCivilTimeTests; runRelogioSemHoraTests ("D-15: …": o seletor de ano) | ✅ |
 | RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca"; "RS-IHM-10: …" (4 casos, um deles confere na tela que a última linha aparece com a caixa rolada até o fim) | ✅ desde 14/10: as três que faltavam (`String` e `BQ24295`, LGPL; `BQ27441`, MIT) citadas com o aviso de cada uma. ⚠️ O texto completo da LGPL não está na tela; se basta é da análise jurídica (DOC-SW-06 §1.1) |
 | RS-IHM-11 | Tela de serviço: diagnóstico do enlace, identificação, teste do alto-falante… | "tela de servico (SW06)" | ✅ |
-| RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | "fatores de calibracao dos analisadores" | ✅ |
+| RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | "fatores de calibracao dos analisadores" | 🟡 30/10: tela e persistência sem produtor nem consumidor: nenhuma conta lê os fatores (AUD-CORE-APP-026) |
 | RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | — (só no alvo) | 🟡 compila; nunca ligada a um analisador |
 | RS-MAG-02 | Comandos `0xC1` (autocalibração), `0xCB` (inicia exame), `0xCF` (encerra), terminados… | runMagTests | ✅ no simulador |
 | RS-MAG-03 | Iniciar exame é recusado antes de 40 s de autocalibração | runMagTests ("a espera de 40 s e uma REGRA") | ✅ |
@@ -702,13 +712,13 @@ que achou quatro citadas errado (DOC-15).
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | — | ⛔ R-1, Fase 3 |
 | RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | a própria bateria | ✅ |
 | RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero… | runFase2R5Tests ("R-5: …", com controle negativo); runSubstratosTests ("P-12: …", idem) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
-| RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
+| RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria. 30/10: `powerOff` não tem chamador, e o desligamento não fecharia o exame (AUD-CORE-APP-025) |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | — | ⛔ pede autorização para mexer em `demo_backends.*` |
 | RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | —; runFase2R9Tests ("R-9: …", com controle negativo); runBaixosTecnicosBTests ("R16-30: …", com controle negativo) | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 81 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 3 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 81 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 16 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -721,7 +731,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MAG-05 | Interpretar os quadros de dados do analisador | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | Tratar a recusa do analisador a um comando | ⛔ as recusas são descartadas hoje |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | ⛔ R-1, Fase 3 |
-| RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria |
+| RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria. 30/10: `powerOff` não tem chamador, e o desligamento não fecharia o exame (AUD-CORE-APP-025) |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | ⛔ pede autorização para mexer em `demo_backends.*` |
 | RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
 
@@ -734,7 +744,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 |---|---|---|---|---|
 | P-01 | O build padrão (`DEMO=1`) mostra valores inventados pelo gerador… | RS-PLT-07 | RS-PLT-07: ⛔ pede autorização para mexer em `demo_backends.*` | 🔴 |
 | P-02 | Travamento em laço infinito com a última imagem congelada, números… | RS-PLT-03 | RS-PLT-03: ⛔ R-1, Fase 3 | 🔴 |
-| P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware** | 🔴 |
+| P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware**. 30/10: com o tique de 100 ms do produto, o pisca de alta tem meio período de 300 ms, e não 250; a bateria mede com 10 ms (AUD-CORE-APP-019, reproduzido) | 🔴 |
 | P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | ⚪ |
 | P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10); RS-FLX-13: ✅ | 🟢 simulador, 25/09 |
 | P-06 | A flag "estável" do exame novo vem da janela de 5 min do exame… | RS-MED-04, RS-FLX-11 | RS-MED-04: ✅ número provisório; RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 25/09 |
@@ -749,7 +759,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
 | P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
-| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: ✅ na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo; RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
+| P-18 | No firmware de demonstração, ajustes, limites e calibração ficam… | RS-ARM-05, RS-ARM-07 | RS-ARM-05: 🟡 na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo. 30/10: a equação do predito não persiste (AUD-CORE-APP-012); RS-ARM-07: ⛔ não há backend no firmware com `DEMO=0` | 🔴 |
 | P-19 | O relógio do kit nunca foi acertado (nasce em 2000) | RS-IHM-09, RS-ALM-15 | RS-IHM-09: ✅; RS-ALM-15: ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) | 🟡 simulador, 16/10: a regra (D-15); o fio do VBAT do DK2, na bancada |
 | P-20 | Pilha sem guarda; `_sbrk` sem limite; pool do LVGL que acaba cai… | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 | 🔴 |
 | P-21 | Drivers antigos `SensorSpo2` e `EtCO2` sobre a mesma UART4 | — (DOC-SW-06 §3) | — | 🟢 firmware pelo Makefile, 14/10 |
@@ -757,17 +767,23 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-23 | O teto de 24 h (D-4) finaliza o exame sozinho, sem aviso próprio… | RS-FLX-14 | RS-FLX-14: ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir | 🟡 simulador, 13/10: o aviso está feito; o recomeço segue em aberto |
 | P-24 | `examFlowEnterSetup` e `examFlowEnterCalibration` trocam o estado… | RS-FLX-15 | RS-FLX-15: ✅ desde 07/10 | 🟢 simulador, 07/10 |
 | P-25 | Em "Pronto", antes de gravar, a monitoração mostra as curvas do… | RS-FLX-11 | RS-FLX-11: ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador | 🟢 simulador, 12/10 |
-| P-26 | Sem medida de agora (enlace caído ou quadro recusado do sensor), o… | RS-MED-05, RS-MED-11 | RS-MED-05: ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12); RS-MED-11: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
-| P-27 | O resultado e o CSV podiam levar o número de outro trecho, de… | RS-MED-07, RS-MED-08, RS-ARM-03, RS-ARM-09 | RS-MED-07: ✅ coeficientes não conferidos por profissional; RS-MED-08: ✅; RS-ARM-03: ✅; RS-ARM-09: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
+| P-26 | Sem medida de agora (enlace caído ou quadro recusado do sensor), o… | RS-MED-05, RS-MED-11 | RS-MED-05: ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12); RS-MED-11: 🟡 no simulador, 16/10. 30/10: a tela inicial ainda pergunta só pelo enlace (AUD-CORE-APP-038) | 🟢 simulador, 16/10 |
+| P-27 | O resultado e o CSV podiam levar o número de outro trecho, de… | RS-MED-07, RS-MED-08, RS-ARM-03, RS-ARM-09 | RS-MED-07: 🟡 coeficientes não conferidos por profissional. 30/10: painel Info sem o teto de 999 % e idade 0 tratada como desconhecida (AUD-CORE-APP-040, AUD-CORE-APP-037); RS-MED-08: 🟡 30/10: exame sem amostras abre mostrando o exame anterior (AUD-CORE-APP-007, reproduzido); RS-ARM-03: ✅; RS-ARM-09: 🟡 no simulador, 16/10. 30/10: falha de leitura de nota passa por "não há nota" (AUD-CORE-APP-031) | 🟢 simulador, 16/10 |
 | P-28 | Depois do teto de 24 h (D-4), o exame encerrado sozinho levava ao… | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | 🟢 simulador, 16/10 |
 | P-29 | Gravação de limites, ajustes ou calibração que falhava passava… | RS-ALM-14 | RS-ALM-14: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
-| P-30 | Reinício no meio da gravação (energia, travamento, um watchdog no… | RS-ARM-10 | RS-ARM-10: ✅ no simulador, 16/10. No alvo, só com memória não volátil (P-18) | 🟢 simulador, 16/10 |
-| P-31 | A tela de resultado dizia "estável" de qualquer trecho com CV… | RS-MED-08 | RS-MED-08: ✅ | 🟢 simulador, 16/10 |
+| P-30 | Reinício no meio da gravação (energia, travamento, um watchdog no… | RS-ARM-10 | RS-ARM-10: 🟡 no simulador, 16/10. No alvo, só com memória não volátil (P-18). 30/10: **o aviso da tela inicial não funciona no arranque real**: o `SplashTask` chama `examFlowInit` depois da checagem. A marca na lista e no CSV funciona (AUD-CORE-APP-001, reproduzido) | 🟡 a marca funciona; o aviso não atua no arranque real (AUD-CORE-APP-001, reproduzido em 30/10) |
+| P-31 | A tela de resultado dizia "estável" de qualquer trecho com CV… | RS-MED-08 | RS-MED-08: 🟡 30/10: exame sem amostras abre mostrando o exame anterior (AUD-CORE-APP-007, reproduzido) | 🟢 simulador, 16/10 |
 | P-32 | "Retomar" um exame encerrado o levava a "Pronto": apagava o aviso… | RS-FLX-16 | RS-FLX-16: ✅ no simulador, 16/10 | 🟢 simulador, 16/10 |
 | P-33 | Com mais de uma condição de alarme ativa, a faixa mostrava só a… | RS-ALM-16 | RS-ALM-16: ✅ no simulador, 17/10 | 🟢 simulador, 17/10 |
 | P-34 | "Iniciar gravação" e "Finalizar" são o mesmo botão, sem trava: um… | RS-FLX-17 | RS-FLX-17: ✅ no simulador, 17/10. O toque real no painel não foi refeito | 🟢 simulador, 17/10 |
-| P-35 | As equações de predito eram aplicadas a criança, e cadastro… | RS-MED-07 | RS-MED-07: ✅ coeficientes não conferidos por profissional | 🟢 simulador, 17/10 |
+| P-35 | As equações de predito eram aplicadas a criança, e cadastro… | RS-MED-07 | RS-MED-07: 🟡 coeficientes não conferidos por profissional. 30/10: painel Info sem o teto de 999 % e idade 0 tratada como desconhecida (AUD-CORE-APP-040, AUD-CORE-APP-037) | 🟢 simulador, 17/10 |
 | P-36 | Os arcos GORD/CARB eram a fração do O2, lida como fração da… | RS-IHM-03 | RS-IHM-03: ✅ | 🟢 simulador, 17/10 |
 | P-37 | O CSV levava o nome do paciente cru e as notas sem tratar aspas… | RS-ARM-03 | RS-ARM-03: ✅ | 🟢 simulador, 17/10 |
-| P-38 | O que vinha do disco entrava sem conferência: nome e nascimento do… | RS-ARM-01 | RS-ARM-01: ✅ | 🟢 simulador, 17/10 |
-| P-39 | O nitrogênio urinário é digitado pelo operador (D-20): um número… | RS-MED-12 | RS-MED-12: ✅ no simulador, 27/10; constantes a conferir pela equipe clínica | 🟡 simulador, 27/10 |
+| P-38 | O que vinha do disco entrava sem conferência: nome e nascimento do… | RS-ARM-01 | RS-ARM-01: 🟡 30/10: a conferência de amostra não chega ao gráfico ampliado nem ao CSV (AUD-CORE-APP-013) | 🟡 média e curva do resultado sim; gráfico ampliado e CSV não (AUD-CORE-APP-013, 30/10) |
+| P-39 | O nitrogênio urinário é digitado pelo operador (D-20): um número… | RS-MED-12 | RS-MED-12: 🟡 no simulador, 27/10; constantes a conferir pela equipe clínica. 30/10: a conta está certa, mas o painel aberto sobrevive à saída da tela e leva o valor ao exame seguinte (AUD-CORE-APP-005, reproduzido) | 🟡 simulador, 27/10 |
+| P-40 | A tela de gráficos ampliados guarda o exame de que leu por último… | RS-IHM-04 | RS-IHM-04: 🟡 30/10: gráficos abertos pela monitoração leem o exame anterior, e exame salvo espelha o buffer ao vivo (AUD-CORE-APP-002 e AUD-CORE-APP-003, reproduzidos) | 🔴 reproduzido em 30/10 |
+| P-41 | Exame que não carrega abre o resultado com os números e o nome do… | RS-MED-08 | RS-MED-08: 🟡 30/10: exame sem amostras abre mostrando o exame anterior (AUD-CORE-APP-007, reproduzido) | 🔴 reproduzido em 30/10 |
+| P-42 | O cadastro de um exame novo abre com nascimento, sexo, peso e… | RS-IHM-01 | RS-IHM-01: ✅ | ⚪ decisão do RT |
+| P-43 | Limites de alarme ajustados para um paciente seguem para o… | RS-ALM-04 | RS-ALM-04: ✅ | ⚪ decisão do RT |
+| P-44 | Sem `sensorsTick` periódico não há alarme de enlace: em `DEMO=0`… | RS-ALM-09 | RS-ALM-09: 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) | 🔴 aberto; trazido ao registro em 30/10 |
+| P-45 | O relógio do sistema sai do MSI (R16-17): limite de pior caso de… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🔴 aberto; medir na bancada |

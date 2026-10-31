@@ -68,10 +68,10 @@ backend.
   `ALARM_TECH_SENSOR_LINK`; falha acusada pelo sensor levanta
   `ALARM_TECH_SENSOR_FAIL`.
 
-**Conhecido:** VO2 positivo e minúsculo passa pela guarda `> 0` e o RQ vira
-infinito; o sinal dos valores não é conferido (R-5). O tempo sem quadro só conta
-se `sensorsTick` rodar periodicamente, e sensor congelado (sequencial repetido)
-não é detectado.
+**Conhecido:** o sinal dos valores não é conferido na entrada, à espera do
+contrato do MAG4. O tempo sem quadro só conta se `sensorsTick` rodar
+periodicamente (N-7, P-44), e sensor congelado (sequencial repetido) não é
+detectado. Quadro com `fault` conta como medida de agora (AUD-CORE-APP-016).
 
 ---
 
@@ -114,7 +114,7 @@ não chega.
 **Conhecido:** sem histerese nem retenção; `CALIB_EXPIRED` não dispara em build
 nenhum (`calFactorsMarkDone` só é chamado ao restaurar o que foi salvo, e a
 bateria fabrica a condição); o relógio da pausa usa passo fixo; não há backend de áudio no
-firmware; a FR é julgada em qualquer modo (R2-02).
+firmware.
 
 ---
 
@@ -185,7 +185,8 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   desde 16/10 fica marcado: o cabeçalho é gravado com o bit alto de
   `formatVersion` (`EXAM_VERSION_OPEN`) e só o encerramento o desliga; no
   arranque a tela inicial avisa, e a lista e o CSV dizem "interrompido"; a
-  gravação não recomeça sozinha (D-14).
+  gravação não recomeça sozinha (D-14). **No arranque real o aviso não aparece**:
+  o `SplashTask` chama `examFlowInit` depois da checagem (AUD-CORE-APP-001).
 - **Formato antigo** continua abrindo.
 - **Nitrogênio urinário no cabeçalho** (v3, D-20): `urineN_dg`, em decigramas
   por 24 h, 0 = não informado. Os 100 primeiros bytes do cabeçalho são os
@@ -304,8 +305,8 @@ contra os artigos originais por profissional da área.**
 | Arquivo | Papel |
 |---|---|
 | `main.c` | arranque, `g_bootStep`, laço, `Error_Handler` |
-| `lvgl_port.c` | ligação do LVGL ao LTDC (flush, dois framebuffers) |
-| `board_shim.c` | o que o kit não tem: TIM3/TIM15 sem saída, pinos livres, RTC, GPU2D |
+| `lvgl_port.c` | reservado ao driver LTDC do LVGL; compila vazio (`LV_USE_ST_LTDC` 0). O flush mora em `main.c` |
+| `board_shim.c` | o que o kit não tem: TIM3/TIM15 sem saída, `PRH_EN` e `LTDC_EN` sem efeito, RTC, GPU2D |
 | `mag_uart.c` | UART4, ISR por byte, anel de 1.024 B, contadores `recebidos`, `perdidos`, `erros` |
 | `usbd_*` | porta serial virtual (CDC) na CN2 |
 | `demo_backends.c` | sensores sintéticos e armazenamento em RAM, só com `DEMO=1` |

@@ -67,6 +67,30 @@ quando o LVGL não tem nada a fazer.
 Se o build de hoje rodar pesado com o mesmo arranjo do fluido, a causa está no
 código que entrou depois de 02/09, e não na RAM.
 
+## O que a auditoria de 30/10 acrescenta
+
+Do `DOC-SW-14` e da `AUDITORIA-CORE-APP-2026-10-30.md` §13. Antes de ligar:
+
+- **Não compare curva do painel com a do simulador.** O comentário do
+  `demo_backends.c` diz que a conta é a mesma, e não é mais: o simulador reproduz
+  um exame real, e a demonstração é uma senoide. Diferença de curva não é defeito
+  de desenho.
+- **Não aperte o botão azul durante medida de relógio.** O kit é LQFP, e a
+  transição no PC13 pode perturbar o cristal do RTC (ES0595 §2.2.1).
+- **`PLL3CFGR`:** o valor de `PLL3RGE` lido será `11`, a faixa de 8 a 16 MHz, com
+  entrada de 4 MHz. Isso já está confirmado no RM0456 como errado. Medir antes e
+  depois de sobrescrever `MX_LTDC_ClockConfig`.
+
+Acrescentar às medidas:
+
+1. **Bus error no toque** (`AUD-CORE-APP-057`): contar `BERR` e `BUSY` no I2C2
+   com o dedo arrastando por minutos.
+2. **Recarga pendente do LTDC** (`AUD-CORE-APP-058`): contar `VBR` já ligado ao
+   entrar no `flush_cb`, alternando tela cheia e tela parada. É onde o rasgo e os
+   60 fps se encontram.
+3. **Quadros em `DEMO=0` também** (`AUD-CORE-APP-053`): o arranjo de RAM muda.
+4. **PLL1 do HSE:** decidir com o R16-17; a UART4 só tem 3,33 % de orçamento.
+
 ## Antes de o kit chegar (no PC, sem placa)
 
 Até 24/10 o firmware não contava quadros entregues: o `g_perf.frame_count` conta

@@ -147,7 +147,7 @@ coisas:
 | Ponto | Onde estamos em 23/10 | |
 |---|---|---|
 | Classe | não atribuída. O DOC-SW-02 propõe tratar como C até a análise de risco. Poderia levar a B a indicação de uso dizer que o alarme de FiO2 do M1 é secundário ao do ventilador | ⚠️ decisão do RT |
-| ISO 14971 | só a parte do software: 38 perigos com item, cadeia causal, controle e requisito (DOC-SW-07). Sem severidade, sem probabilidade, sem plano e sem arquivo de risco do produto | 🔴 |
+| ISO 14971 | só a parte do software: 45 perigos com item, cadeia causal, controle e requisito (DOC-SW-07). Sem severidade, sem probabilidade, sem plano e sem arquivo de risco do produto | 🔴 |
 | IEC 60601-1, cláusula 14 | desempenho essencial (4.3) e validação do PEMS (14.11) não escritos (§4) | 🔴 |
 | Arquitetura e segregação | arquitetura documentada e conferida no código (DOC-SW-04). Não há segregação: uma imagem só, sem RTOS e sem MPU, com alarme, cálculo e tela no mesmo laço do LVGL. Sem segregação, todo o firmware fica na classe da parte mais grave | 🔴 assumido |
 | Projeto detalhado (5.4) | o DOC-SW-05 descreve módulos, e não cada unidade | 🟡 |
@@ -156,7 +156,7 @@ coisas:
 | Recursão e pilha | não analisadas. Pilha de 8 KiB sem guarda: nem `MSPLIM`, nem MPU (P-20) | 🔴 |
 | SOUP (7.1) | 14 componentes conferidos no binário, com os requisitos de cada um, e as anomalias publicadas avaliadas para todos, em 14 e 23/10 (DOC-SW-06 §1.3). Abertos: a correção `40a64b3` da NemaGFX e três possíveis defeitos de tela, para a bancada; um defeito latente no driver do carregador; a licença da NemaGFX; a LGPL ligada estaticamente | 🟡 |
 | Teste de unidade com cobertura (5.5) | não há teste de unidade isolado nem medida de cobertura. Há a bateria de integração no simulador, com 1.262 verificações na última rodada oficial (17/10), e cada caso só é aceito se falhar com a correção desfeita | 🔴 |
-| Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 80 requisitos. Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
+| Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 81 requisitos. Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
 | Análise estática | nenhuma ferramenta | 🔴 |
 | Watchdog | não há: é o R-1, vetado pelo RT até a placa estar no depurador. Hoje uma falha grave pisca o LED com as interrupções desligadas (`Error_Handler`, `main.c:606`), e a tela segue mostrando a última imagem: congelada, mas parecendo viva (P-02) | 🔴 planejado |
 | Injeção de falhas | no simulador: enlace caído, quadro recusado, bloco gravado com um byte trocado (CRC), gravação que falha (R16-13), reinício no meio do exame (R16-07), cabeçalho e amostras forjados no disco (R16-28). Na placa, nada. Não há CRC da memória de programa nem detecção de estouro de pilha, e a gravação no firmware ainda é em RAM | 🟡 |

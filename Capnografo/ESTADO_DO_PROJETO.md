@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. **O pacote 1.0.14 foi refeito com ela, e é o que vai para o médico**: `C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `4beb541c`, conferido da cópia extraída pelo Explorador (bateria 1310 ok / 0 falhas, 41 capturas iguais, janela, toque real 6 de 6). Ver a seção da D-20 e a do pacote, logo abaixo.
+> Última atualização: **30/10/2026** — **AUDITORIA DE `Core` E `Application/App`: 58 ACHADOS, QUATRO ALTOS, NENHUM CORRIGIDO.** Leitura arquivo por arquivo de 105 arquivos sobre o `c856017`, com cinco revisores, sete achados reproduzidos em execução e conferência contra DS14102, UM3223, ES0595 e RM0456. **O que muda para quem retoma: o aviso de exame interrompido (D-14, R16-07) não funciona no arranque real, e a bateria o dava por verificado.** Código e firmware não mudaram; os documentos foram postos em dia. Relatório em `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`, verificações em `Documentacao-SW-FW/14-VERIFICACOES-DA-AUDITORIA.md`, detalhe logo abaixo.
+>
+> Antes, em **28/10/2026, madrugada** — **D-20: O PROT VOLTA, PELO NITROGÊNIO URINÁRIO DE 24 H DIGITADO NO PRÓPRIO ARCO.** Pedido do Thiago em 27/10, com as duas escolhas dele nas perguntas. Tocar no arco PROT abre um teclado de números; com o nitrogênio, a proteína sai do VO2 e do VCO2 antes, e GORD, CARB e PROT somam 100 % da energia; sem ele, o PROT fica "--" e o resto é a D-19 ponto por ponto. O valor vai no cabeçalho do exame (formato v3, 108 bytes), no resultado e no CSV, e pode ser digitado depois, no botão "Nitrogênio" do resultado. Bateria **1310 ok / 0 falhas** na plataforma normal, duas vezes; 31 sabotagens, todas pegas; firmware 515.708 B de código (+5.296 B), `.bss` 2.474.816 B, sem aviso novo. As constantes e a faixa pedem conferência clínica. **O pacote 1.0.14 foi refeito com ela, e é o que vai para o médico**: `C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `4beb541c`, conferido da cópia extraída pelo Explorador (bateria 1310 ok / 0 falhas, 41 capturas iguais, janela, toque real 6 de 6). Ver a seção da D-20 e a do pacote, logo abaixo.
 >
 > Antes, em **27/10/2026** — **PACOTE 1.0.14 DO SIMULADOR, PARA UM MÉDICO INTERESSADO NO APARELHO** (`C:/dev/MetabolixM1_simulador_v1.0.14.zip`, SHA-1 `54e505fc`). Build release do `ae5aede`, com uma folha simples (`LEIA-PRIMEIRO.txt`) no lugar do material da Advantech, e refeito na mesma noite a pedido do Thiago: imagem centralizada, título só com o nome e ampliação mais nítida (SHA-1 novo `54e505fc`). Da cópia extraída pelo Explorador, sem Qt no `PATH`: bateria 1262 ok / 0 falhas com os mesmos nomes, 41 capturas iguais fora a data, aberto com janela, e o toque real do Windows passando (6 de 6 em cada modo; saída 12 de 12). Ver a seção do pacote, logo abaixo.
 >
@@ -73,6 +75,72 @@
 > Antes, em **22/09/2026, noite** — **CICLO DO SIMULADOR FECHADO.** O pacote **1.0.13** (`C:/dev/MetabolixM1_simulador_v1.0.13.zip`, SHA-1 `795c239b…`) está **aprovado e congelado** para a apresentação na Advantech, com a tag **`v1.0.13`** no `1807cff`. Uma **auditoria externa independente** (agente sem o contexto da sessão) deu **GO com condições**: nenhum bloqueador; o alto risco é o alarme de FR baixa se alguém carregar os limites sugeridos (o exame novo tem FR = 0). As condições foram para a mensagem do grupo. **Próximo passo: a instalação pelo Ricardo ou pelo Vítor e o teste no painel físico.** **Comece por "ONDE ESTAMOS", logo abaixo.**
 > Ponto de partida para retomar o trabalho. Sessão nova lê daqui antes de mexer
 > em qualquer coisa, e atualiza isto ao sair.
+
+---
+
+## 🔎 AUDITORIA DE `Core` E `App` — 58 achados, nenhum corrigido (30/10/2026)
+
+**Pedido do Thiago, só leitura.** `HM_BL/Core` e `HM_BL/Application/App`, sobre o
+`c856017`: 103 arquivos lidos por inteiro, 2 em parte (`Logo.c` e `battery.c`).
+Cinco revisores, e as divergências entre eles foram
+resolvidas por execução ou por leitura. Depois, conferência contra os documentos
+da ST que o Thiago mandou. **A auditoria não autorizava correção: nenhum `.c`, `.h`
+ou `.cpp` mudou.**
+
+| | |
+|---|---|
+| Relatório | `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md` |
+| Verificações | `Documentacao-SW-FW/14-VERIFICACOES-DA-AUDITORIA.md` (DOC-SW-14) |
+| Evidência | `D:\arquivo-capnografo\trabalho\aud-2026-10-30\guardado\` |
+| Achados | 0 críticos, 4 altos, 25 médios, 22 baixos, 7 informativos |
+
+**Os quatro altos.**
+
+- **`AUD-CORE-APP-001`, o aviso de exame interrompido não aparece.** O `SplashTask`
+  chama `examFlowInit` depois da checagem e apaga o aviso. A tela diz "Equipamento
+  pronto". A marca na lista e no CSV funciona. É o defeito original do R16-07, de
+  volta, e vira mais sério com o R-1, em que o reinício no meio da gravação passa
+  a ser esperado.
+- **`AUD-CORE-APP-002` e `003`, gráficos de outro exame.** Aberta pela monitoração,
+  a tela de gráficos ampliados mostra o exame anterior (VO2 200 no lugar de 300);
+  num exame salvo, um toque na janela passa ao buffer ao vivo.
+- **`AUD-CORE-APP-004`, não há configuração de produção.** Já se sabia: `DEMO=0` é
+  a demonstração menos os dados, sem entrada de dado e sem alarme de enlace.
+
+**Reproduzidos em cópia do simulador, com controle:** 001, 002, 003, 005, 006, 007
+e 019. O 005 é da D-20: o painel do nitrogênio aberto sobrevive à saída da tela e
+grava o valor no cabeçalho do paciente seguinte (120 dg, reproduzido). **A conta
+do PROT está certa; o defeito é de tela.**
+
+**O padrão mais forte: bateria verde em caminho que o aparelho não percorre.** O
+`itReinicia()` usa a ordem de arranque invertida, os casos chamam
+`calChartsSetSource(0)` à mão e o alarme é medido com tique de 10 ms, quando o
+produto usa 100 (o pisca de alta sai com 300 ms, e não 250). **Os 1310 ok não
+cobrem nada disso.**
+
+**Da conferência com a ST, para o R-7 e a bancada.**
+
+- O MSI não tem margem garantida: −5,5 a +4,5 % de pior caso, contra **3,33 %** de
+  tolerância da UART4. Pesa a favor de resolver o R16-17 antes do R-7 (PLL1 do
+  HSE). Travar o MSI no LSE tem armadilha nova: errata 2.2.12.
+- **R16-33 confirmado:** a faixa do PLL3 está errada no BSP, e corrige-se
+  sobrescrevendo `MX_LTDC_ClockConfig`, que é fraca, sem mexer no BSP.
+- A errata não lista limitação de LTDC, GPU2D, cache, GPDMA nem OTG_HS: R16-05 e o
+  rasgo no `flush_cb` não têm explicação conhecida no silício. Não é prova de
+  ausência. A sombra do LTDC sem esperar `VBR` (058) e o bus error espúrio no
+  toque (057, hipótese) entraram no roteiro.
+- `PRH_EN` e `LTDC_EN` não são pinos livres: PD0 e PD1 são LCD_B4 e LCD_B5.
+
+**O que mudou nos documentos.** RS-ARM-10 e mais 12 requisitos saíram de ✅ para 🟡,
+com o motivo na linha (DOC-SW-03); P-30 e P-38 saíram do verde, e entraram P-40 a
+P-45 (DOC-SW-07), o P-44 trazendo o N-7, que estava fora do registro de risco.
+Nenhuma decisão clínica foi tomada aqui. **O pacote 1.0.14 tem estes defeitos:** o
+código do ZIP é o auditado. **A tag `v1.0.14` segue sem criar**, à espera de
+aprovação.
+
+**Próximo passo sugerido:** a prioridade 1 da §16 do relatório, toda verificável no
+simulador, marcando **antes** o caso que falha hoje. Falta o Thiago pedir; as
+perguntas da §14 estão no item 4 da lista abaixo.
 
 ---
 
@@ -335,10 +403,13 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
   - R16-14: a pausa do silêncio (120 s) dura de ~140 a ~200 s, a medir;
   - R16-16: os `assert()` do rasterizador continuam no firmware, e o `_exit`
     congela a tela (parte do R-1);
-  - R16-17: o relógio do exame sai do MSI, sem o LSE travando nem supervisão;
+  - R16-17: o relógio do exame sai do MSI, sem o LSE travando nem supervisão: −5,5
+    a +4,5 % de pior caso, contra 3,33 % da UART4 (DOC-SW-14 §4), e por isso
+    convém resolver antes do R-7;
   - R16-31: MemManage, BusFault e UsageFault desligadas, tudo vira HardFault;
   - R16-32: os retornos da configuração de tensão e de alimentação descartados;
-  - R16-33: a faixa de entrada da PLL3 do LTDC, a conferir no RM0456;
+  - R16-33: a faixa de entrada da PLL3 do LTDC, **errada: confirmado no RM0456**;
+    corrigir sobrescrevendo `MX_LTDC_ClockConfig`, e medir antes e depois;
   - R16-34: o HSE parado sem supervisão, com o painel congelando;
   - do R16-11, o fio do VBAT e o domínio de backup (a regra do relógio sem
     hora já está feita);
@@ -357,6 +428,9 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
   os 66 µs entre pacotes do BQ27441 (DOC-SW-06 §1.3).
 
 **4. Depende de decisão do Thiago ou da equipe clínica**
+- as 15 perguntas da auditoria de 30/10 (§14 do relatório). As que pesam em dado de
+  paciente: "Novo exame" abre vazio ou com o anterior; limites voltam ao padrão no
+  paciente novo; o marco que apaga o aviso da D-14; e se as curvas da D-9 ficam;
 - limiares clínicos de alarme (D-6; a planilha nunca chegou);
 - faixas de plausibilidade e limiar de estado estacionário (provisórios);
 - coeficientes das seis equações de predito (não conferidos por profissional);
@@ -407,7 +481,11 @@ medida por SWD (`tools/bancada-desempenho.py`). Falta compilar as variantes
 - ✅ visto em 13/10: arcos de substrato com "GORD 100 %" quando o RQ é zero (14/10: `--` nos arcos e no RQ);
 - ✅ correções da revisão de 16/10 que o simulador alcança (§7 do documento): 27
   dos 36 achados, em 16 e 17/10, com as decisões D-10 a D-19 (commits `613c9f5`
-  a `d6cbfd8`); os nove que faltam estão no item 2, e o R16-35, no item 4;
+  a `d6cbfd8`); os nove que faltam estão no item 2, e o R16-35, no item 4.
+  **Em 30/10: o R16-07 voltou a aberto, e R16-02, R16-08, R16-23, R16-26 e R16-28
+  ficaram parciais** (§12.2 da auditoria);
+- corrigir a prioridade 1 da auditoria de 30/10, verificável no simulador: 001,
+  002, 003, 005, 006, 007 e 013, marcando antes o caso que falha hoje;
 - ✅ anomalias conhecidas da NemaGFX e das bibliotecas Arduino (23/10,
   `2ca79eb`; DOC-SW-06 §1.3);
 - o que a análise das normas de 16/10 deixou (DOC-SW-01 §11.1): uma linha de
@@ -1018,6 +1096,9 @@ do pedido "vamos seguir oq ainda falta da r16?".
 - **Números:** bateria **1219 ok / 0 falhas**, referência em
   `D:/arquivo-capnografo/referencias/navtest-1219-lote2b.log`; as 41 capturas comparadas com as da tarde (`tiros-20261016-lote2a`): mudou só a 08, o seletor de ano, que agora começa em 2026 (sem o 2025 acima), olhada; a 22, o resultado, não mudou, porque a janela dela tem 30 amostras de 10 s e segue "estável"; referência nova em `D:/arquivo-capnografo/referencias/tiros-20261016-lote2b`;
   firmware 508.756 B, `.bss` 2.474.672 B.
+
+> **Nota de 30/10:** o R16-07 abaixo foi dado por corrigido, e não estava. Ver a
+> auditoria de 30/10, no alto deste arquivo.
 
 **16/10, tarde: R16-13 (D-13), R16-15 e R16-07 (D-14).** O Thiago pediu
 "vamos seguir oq ainda falta da r16?" e decidiu D-11 a D-15 nas perguntas.

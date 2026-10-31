@@ -32,17 +32,18 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 |---|---|---|---|
 | [01](01-PLANO-DE-DESENVOLVIMENTO.md) | Plano de desenvolvimento | §5.1, §4.1, §4.2 | descreve a prática; lista o que falta à norma |
 | [02](02-CLASSIFICACAO-DE-SEGURANCA.md) | Classificação de segurança | §4.3 | ⚠️ proposta: tratar como C; **não atribuída** |
-| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 80 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
+| [03](03-REQUISITOS.md) | Requisitos de software | §5.2 | 81 requisitos, com origem (inclusive o texto literal da proposta), código, verificação e o perigo que controlam |
 | [04](04-ARQUITETURA.md) | Arquitetura, com os esquemas | §5.3 | conferida no código |
 | [05](05-PROJETO-DETALHADO.md) | Projeto detalhado | §5.4 | por item de software; não por unidade |
 | [06](06-SOUP.md) | Software de terceiros (SOUP) | §5.3.3, §7.1.3, §8.1.2 | lista conferida no ELF, com o software legado da MDI; ⚠️ LGPL ligada estaticamente; anomalias conhecidas avaliadas em 14 e 23/10, para todos os SOUP do binário |
-| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 38 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
+| [07](07-RISCO-DE-SOFTWARE.md) | Risco de software | §7 | 45 perigos com item de software, cadeia causal e requisito; registro de mudanças; ⚠️ sem severidade |
 | [08](08-VERIFICACAO-E-RASTREABILIDADE.md) | Verificação e rastreabilidade | §5.5 a §5.7 | resultados de 24/09, a matriz requisito → teste e a cadeia perigo → requisito → teste |
 | [09](09-GERENCIA-DE-CONFIGURACAO.md) | Gerência de configuração | §8 | git, tags, pacotes, build reproduzível |
 | [10](10-PROBLEMAS-E-BACKLOG.md) | Problemas e backlog | §9 | backlog em três fases, com a situação de cada item |
 | [11](11-LIBERACAO-E-ANOMALIAS.md) | Liberação e anomalias | §5.8 | simulador 1.0.13 liberado; **firmware não liberado** |
 | [12](12-PLANO-DE-MANUTENCAO.md) | Manutenção | §6 | proposta |
 | [13](13-INTERFACE-HARDWARE.md) | Interface com o hardware | apoio ao §5.3.2 | periféricos, pinos, memória e depuração do kit |
+| [14](14-VERIFICACOES-DA-AUDITORIA.md) | Verificações da auditoria de 30/10 | apoio ao §5.7 | conferência contra DS14102, UM3223, ES0595 e RM0456; reproduções em cópia do simulador |
 
 ## O que falta a empresa decidir
 
@@ -75,6 +76,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | `Documentacao-SW-FW/AUDITORIA-2026-09-25.md` | auditoria independente **deste conjunto**, na íntegra: 18 achados, lacunas frente à IEC 62304 e o que foi conferido |
 | `Capnografo/RELATORIO_SW_FW.md` | o relatório de entrega da proposta, com os defeitos corrigidos (§5) e o histórico de verificação (§4.2) |
 | `Capnografo/ESTADO_DO_PROJETO.md` | estado atual, cada decisão e cada achado, com data e como foi verificado |
+| `Capnografo/HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md` | auditoria de `Core` e `Application/App`, arquivo por arquivo: 58 achados, cobertura dos 105 arquivos e prioridades |
 | `Capnografo/HM_BL/Docs/REVISAO-FIRMWARE-2026-09-23.md` | primeira revisão independente do firmware, na íntegra |
 | `Capnografo/HM_BL/Docs/REVISAO-FASE1-2026-09-24.md` | segunda revisão, só da Fase 1, na íntegra |
 | `Capnografo/ESPEC_INTERFACE_MAG4.md` | especificação da interface com o analisador |

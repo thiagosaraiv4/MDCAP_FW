@@ -49,10 +49,13 @@ anomalias residuais avaliadas):
 5. classe de segurança não atribuída e análise de risco sem severidades;
 6. decisões D-6 a D-8 pendentes (limiares clínicos de alarme; condição do gás e
    formato dos quadros do MAG4; validade da calibração). D-1 a D-5 e D-9 a D-20 estão
-   decididas e implementadas no simulador;
+   decididas e implementadas no simulador, com duas ressalvas: o aviso da D-14
+   não aparece no arranque real, e as curvas da D-9 não ficam (auditoria de 30/10);
 7. não existe a configuração de produção (`DEMO=0`) no build oficial, e com
    `DEMO=0` o firmware não tem sensor nem armazenamento;
-8. risco de conformidade legal das bibliotecas LGPL (DOC-SW-06 §1.1).
+8. risco de conformidade legal das bibliotecas LGPL (DOC-SW-06 §1.1);
+9. 58 achados abertos da auditoria de 30/10, quatro altos
+   (`HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`).
 
 ## 3. Modelo para as próximas liberações
 

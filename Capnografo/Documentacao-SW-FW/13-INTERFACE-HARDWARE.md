@@ -92,7 +92,11 @@ arranque (achado da revisão de 23/09).
 
 Medido em silício em 01/09/2026 por SWD: `g_bootStep` em 8, sem falta, sem erro
 de GPU; `HAL_GetTick` a 1 kHz (0,34 % de erro em 60 s); `SystemCoreClock` a
-160 MHz; D-cache e MPU desligados.
+160 MHz; D-cache e MPU desligados. Os 0,34 % são uma medida de uma placa, na
+bancada: o limite de pior caso do MSI é de −5,5 a +4,5 % (DOC-SW-14 §4).
+
+Pinos, clocks, memória e errata foram conferidos contra DS14102, UM3223, ES0595
+e RM0456 em 30/10/2026: ver o DOC-SW-14.
 
 ## 5. O que o produto tem e o kit não
 
@@ -101,7 +105,7 @@ produto. Cada um é uma **dívida anotada**, e não uma implementação:
 
 | Símbolo | No produto | No kit |
 |---|---|---|
-| `PRH_EN`, `LTDC_EN` | energizam os periféricos e o painel | pinos livres; escrever não faz nada |
+| `PRH_EN`, `LTDC_EN` | energizam os periféricos e o painel | **não são pinos livres:** PD0 e PD1 são LCD_B4 e LCD_B5 (UM3223 tabela 10). Escrever não faz nada porque o símbolo não chega ao pino |
 | `htim15` | brilho do painel | roda sem saída |
 | `htim3` | buzzer do alarme | é a luz do painel (BSP) |
 | `hi2c1`, `hi2c4` | carregador BQ24295 e medidor BQ27441 | iniciados vazios; não há esses chips |

@@ -29,8 +29,8 @@ SABOTAGENS = [
      'para': '    if(appNowEpoch() == 0u) alarmsSetCondition(ALARM_TECH_CLOCK_UNSET, true);'},
     {'id': 'C5', 'o_que': 'a idade do paciente volta a ser contada contra o ano 2000',
      'arquivo': PRE, 'espera': 'D-15:',
-     'de': '    if(tmv.tm_year + 1900 < APP_CLOCK_YEAR_MIN) return 0;\n',
-     'para': ''},
+     'de': '    return tmv->tm_year + 1900 >= APP_CLOCK_YEAR_MIN;\n',
+     'para': '    return true;\n'},
     {'id': 'C6', 'o_que': 'a lista volta a escrever 00/01/1900 no exame sem data',
      'arquivo': LIS, 'espera': 'D-15:',
      'de': '    if(!appLocalTimeFromEpoch(r->startEpoch, &tmv)) {\n'

@@ -74,12 +74,23 @@ static int      g_exportFalhaEm  = -1;
 static int      g_exportEscritas = 0;
 static uint32_t g_leituraFalhaId = 0;
 static uint32_t g_leituraFalhaDe = 0;
+static uint32_t g_leituraFalhaAte = 0xFFFFFFFFu;
 
 void examStoreSimFailExportAt(int n) { g_exportFalhaEm = n; g_exportEscritas = 0; }
 void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset)
 {
-    g_leituraFalhaId = id;
-    g_leituraFalhaDe = offset;
+    g_leituraFalhaId  = id;
+    g_leituraFalhaDe  = offset;
+    g_leituraFalhaAte = 0xFFFFFFFFu;
+}
+
+/* O setor ruim num trecho so (AUD-CORE-APP-031): as notas moram antes das
+ * amostras, e "daqui em diante" derrubaria as amostras junto. */
+void examStoreSimFailReadsBetween(uint32_t id, uint32_t de, uint32_t ate)
+{
+    g_leituraFalhaId  = id;
+    g_leituraFalhaDe  = de;
+    g_leituraFalhaAte = ate;
 }
 
 /* Caminho do arquivo de um exame, para o TESTE.
@@ -133,7 +144,8 @@ static bool simWrite(uint32_t id, uint32_t offset, const void * data, uint32_t l
 
 static bool simRead(uint32_t id, uint32_t offset, void * data, uint32_t len)
 {
-    if(g_leituraFalhaId != 0u && id == g_leituraFalhaId && offset >= g_leituraFalhaDe)
+    if(g_leituraFalhaId != 0u && id == g_leituraFalhaId &&
+       offset >= g_leituraFalhaDe && offset < g_leituraFalhaAte)
         return false;
 
     QFile file(examPath(id));

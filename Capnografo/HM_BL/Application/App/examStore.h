@@ -194,7 +194,7 @@ typedef struct
 {
     uint32_t magic;
     uint16_t formatVersion;
-    uint16_t headerSize;        /**< Permite crescer o cabecalho sem quebrar leitores. */
+    uint16_t headerSize;        /**< So informativo: quem diz o tamanho e a versao, e nenhum leitor consulta isto (AUD-CORE-APP-051). */
     uint32_t startEpoch;        /**< Inicio do exame, em segundos desde 1970. */
     uint32_t sampleIntervalMs;
     uint32_t sampleCount;       /**< Preenchido no fechamento. */

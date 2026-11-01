@@ -5,7 +5,7 @@
  * O design system Metabolix especifica o Lucide (lucide.dev): traco fino,
  * geometrico, sem preenchimento — o desenho que instrumentos hospitalares usam.
  *
- * Os SVGs de origem ficam em C:/dev/icons/ e sao convertidos por script. Ver o
+ * Os SVGs de origem ficam em tools/icons/ e sao convertidos por script. Ver o
  * cabecalho de lucide.c para por que sao bitmaps e nao vetor em execucao.
  *
  * A cor NAO esta no dado: A8 guarda so o alfa, e o tom vem por parametro. O

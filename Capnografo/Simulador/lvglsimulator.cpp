@@ -94,6 +94,7 @@ extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 extern void examStoreSimFailExportAt(int n);
 extern void examStoreSimFailReadsFrom(uint32_t id, uint32_t offset);
+extern void examStoreSimFailReadsBetween(uint32_t id, uint32_t de, uint32_t ate);
 extern void examStoreSimFailWritesKeepCreate(bool on);
 extern int  examStoreSimWriteAttempts(void);
 extern int  examStoreSimFileCount(void);
@@ -8423,6 +8424,319 @@ static void runAuditoriaMediosTests()
     lv_timer_handler();
 }
 
+/* ---- AUDITORIA DE 30/10/2026: BAIXOS SEM DECISAO, SEM PLACA E SEM ARQUIVO PROTEGIDO
+ *
+ * AUD-030 a AUD-034, AUD-037 a AUD-041 e AUD-043. Cada caso foi visto falhar no
+ * codigo de antes da correcao (tools/controles/auditoria-baixos.py).
+ * ------------------------------------------------------------------------ */
+static bool ab043Enlace;       /* a condicao logo depois do main_app(), como no alvo */
+
+static void abApagaTudo(void)
+{
+    examInfo_t resto[8];
+    for(int volta = 0; volta < 8; volta++) {
+        const uint32_t n = examStoreList(resto, 8, 0);
+        if(n == 0u) return;
+        for(uint32_t i = 0; i < n; i++) examStoreDelete(resto[i].id);
+    }
+}
+
+/* Pelo toque, como o operador: a linha, Apagar e a confirmacao. */
+static bool abApagaPelaLista(uint32_t id)
+{
+    loadExamListScreen();
+    for(uint32_t i = 0; i < examListRowCount(); i++) {
+        if(examListRowId(i) != id) continue;
+        lv_obj_send_event(examListRow(i), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+        return true;
+    }
+    return false;
+}
+
+/* Um exame curto do paciente que estiver no modelo, ate o instante de finalizar. */
+static void abGravando(void)
+{
+    examFlowEnterMonitoring();
+    smPaciente(250.0f);
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(40);
+}
+
+static void abCadastro(const char * dob, uint16_t kg, uint16_t cm)
+{
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "Baixos");
+    lv_snprintf(hmbl.patient.dateOfBirth, sizeof(hmbl.patient.dateOfBirth), "%s", dob);
+    hmbl.patient.gender   = MALE;
+    hmbl.patient.weightKg = kg;
+    hmbl.patient.heightCm = cm;
+}
+
+static void runAuditoriaBaixosTests()
+{
+    const auto modeloAntes     = hmbl.settings;
+    const auto pacienteAntes   = hmbl.patient;
+    const examType_t tipoAntes = hmbl.monitor.examType;
+    const predictedEq_t eqAntes = predictedSelected();
+    b1Prepara();
+    hmbl.monitor.urineN_dg = 0;
+    abApagaTudo();
+
+    /* --- AUD-043: a condicao inicial do enlace --- */
+    navCheck("AUD-043: o enlace nasce declarado caido, e o alarmsInit nao apaga isso", ab043Enlace);
+
+    /* --- AUD-030: a nota sem amostra, em arquivo que ja existe --- */
+    const bool abriu = examStoreBegin(1790000000u, 10000u);
+    const uint32_t idN = examStoreRecordingId();
+    examSample_t sn;
+    memset(&sn, 0, sizeof(sn));
+    sn.REE = 1500.0f; sn.RQ = 0.85f; sn.VO2 = 220.0f; sn.VCO2 = 187.0f; sn.FiO2 = 21.0f;
+    sn.t_s = 10u;
+    examStoreAppend(&sn);
+    examStoreNote(50u, "ORFA-030");
+    sn.flags = EXAM_FLAG_MARKER;
+    sn.t_s = 80u;
+    examStoreAppend(&sn);
+    examStoreNote(80u, "NOTA-80");
+    sn.t_s = 110u;
+    examStoreAppend(&sn);
+    examStoreNote(110u, "NOTA-110");
+    const bool fechou = examStoreEnd();
+    bool exportou = false;
+    QString csv = lauCsv(idN, &exportou);
+    navLog << QString("      AUD-030: abriu %1, fechou %2, exportou %3, NOTA-80 %4x, NOTA-110 %5x")
+                  .arg(abriu).arg(fechou).arg(exportou).arg(csv.count("NOTA-80")).arg(csv.count("NOTA-110"));
+    navCheck("AUD-030: nota cuja amostra nao esta no arquivo nao cala as seguintes, na lista e na tabela",
+             exportou && csv.count("NOTA-80") == 2 && csv.count("NOTA-110") == 2);
+
+    /* --- AUD-031: setor ruim so na area de notas --- */
+    examStoreSimFailReadsBetween(idN, (uint32_t)sizeof(examHeader_t),
+                                 (uint32_t)(sizeof(examHeader_t) + sizeof(examNote_t)));
+    lauCsv(idN, &exportou);
+    const bool comSetorRuim = exportou;
+    examStoreSimFailReadsBetween(0u, 0u, 0u);
+    lauCsv(idN, &exportou);
+    navCheck("AUD-031: leitura de nota que falha devolve falha, e nao 'Exportado' sem as notas",
+             !comSetorRuim && exportou);
+
+    /* --- AUD-030: a amostra recusada nao leva a marca --- */
+    abGravando();
+    examFlowMarker();
+    examFlowMarkerNote("NOTA-RECUSADA");
+    examStoreSimFailWrites(true);
+    smPasso(24);
+    examStoreSimFailWrites(false);
+    smPasso(24);
+    const uint32_t idR = examFlowFinish();
+    csv = lauCsv(idR);
+    navCheck("AUD-030: escrita recusada na amostra marcada: a marca e a nota vao na amostra seguinte",
+             idR != 0u && csv.contains(";sim;NOTA-RECUSADA;"));
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+
+    /* --- AUD-032: o id do exame fechado nao vem da lista --- */
+    abApagaTudo();
+    examFlowAbort();
+    abGravando();
+    const uint32_t idF = examStoreRecordingId();
+    examStoreSimFailReadsFrom(idF, 0u);
+    const uint32_t devolvido = examFlowFinish();
+    examStoreSimFailReadsFrom(0u, 0u);
+    navLog << QString("      AUD-032: gravando %1, devolvido %2").arg(idF).arg(devolvido);
+    navCheck("AUD-032: exame salvo com a leitura falhando depois: a tela nao diz 'falha ao salvar'",
+             idF != 0u && devolvido == idF && examFlowLastExamId() == idF &&
+             examFlowState() == EXAM_FINISHED);
+    abApagaTudo();
+    examFlowAbort();
+    abGravando();
+    const uint32_t idT = examStoreRecordingId();
+    examStoreSimFailReadsFrom(idT, 0u);
+    examFlowTick(EXAM_MAX_DURATION_MS);
+    examStoreSimFailReadsFrom(0u, 0u);
+    navCheck("AUD-032: no teto, com a leitura falhando, a D-10 continua valendo",
+             examFlowState() == EXAM_FINISHED && examFlowAutoFinished() && examFlowPatientConnected());
+
+    /* --- AUD-033: apagar o exame que a monitoracao mostra --- */
+    navCheck("AUD-033: o exame do teto esta na lista (o controle)",
+             examFlowMonitorExamId() == idT);
+    navCheck("AUD-033: apagado pela lista", abApagaPelaLista(idT));
+    navCheck("AUD-033: encerrado pelo teto, apagar nao tira a D-10 do paciente ligado, e o exame some do estado",
+             examFlowPatientConnected() && examFlowMonitorExamId() == 0u && examFlowLastExamId() == 0u);
+    navCheck("AUD-033: e o nitrogenio nao finge gravar num exame que nao existe",
+             !examFlowSetUrineN(100u));
+    examFlowAbort();
+    abGravando();
+    const uint32_t idD = examFlowFinish();
+    navCheck("AUD-033: apagado pela lista, de novo", abApagaPelaLista(idD));
+    navCheck("AUD-033: encerrado pelo operador, apagar leva a sem exame, e nao a 'Teste finalizado'",
+             examFlowState() == EXAM_IDLE && examFlowMonitorExamId() == 0u &&
+             examFlowLastExamId() == 0u);
+    ap1DeixaExameAberto();
+    examFlowCheckInterrupted();
+    const uint32_t idI = examFlowInterruptedId();
+    navCheck("AUD-033: ha um exame interrompido (o controle)", idI != 0u);
+    navCheck("AUD-033: apagado pela lista, o interrompido", abApagaPelaLista(idI));
+    navCheck("AUD-033: apagado o exame interrompido, o aviso nao aponta mais para ele",
+             examFlowInterruptedId() == 0u);
+
+    /* --- AUD-034: o painel Info aberto, e o enlace cai --- */
+    b1Prepara();
+    examDailyReset(0u, 10000u);
+    examFlowEnterMonitoring();
+    calorimeterSetMode(MODE_SPONTANEOUS);
+    smPasso(4);
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("AUD-034: com medida, o Info tem o numero de agora (o controle)",
+             !acTexto(calorimeterDailyEnergy()).contains("--") &&
+             !acTexto(calorimeterDailyStatus()).contains(QString::fromUtf8(TXT(STR_LINK_DOWN))));
+    smMudo = true;
+    for(int k = 0; k < 10 && sensorsLinkUp(); k++) sensorsTick(500);
+    smPasso(1);
+    navCheck("AUD-034: o enlace caiu com o Info aberto, e ele para de dizer 'agora' e diz 'Sem comunicacao'",
+             acTexto(calorimeterDailyEnergy()).contains("--") &&
+             acTexto(calorimeterDailyStatus()).contains(QString::fromUtf8(TXT(STR_LINK_DOWN))));
+    smMudo = false;
+    smPasso(2);
+    navCheck("AUD-034: com o enlace de volta, o numero volta, sem fechar o painel",
+             !lv_obj_has_flag(calorimeterInfoPanel(), LV_OBJ_FLAG_HIDDEN) &&
+             !acTexto(calorimeterDailyEnergy()).contains("--"));
+    loadCalorimeterScreen();
+
+    /* --- AUD-038: quadro recusado com a tela inicial a frente --- */
+    examFlowAbort();
+    smRecusa = true;
+    for(int k = 0; k < 4; k++) sensorsTick(500);
+    loadCalHomeScreen();
+    navCheck("AUD-038: o enlace esta de pe e o quadro foi recusado (o controle)",
+             sensorsLinkUp() && sensorsFrameRejected());
+    navCheck("AUD-038: a tela inicial nao mostra o ultimo aceito como leitura de agora",
+             acTexto(calHomeMetricLabel(0)) == "--" && acTexto(calHomeMetricLabel(1)) == "--" &&
+             acTexto(calHomeMetricLabel(2)) == "--");
+    smRecusa = false;
+    for(int k = 0; k < 4; k++) sensorsTick(500);
+    loadCalHomeScreen();
+    navCheck("AUD-038: e volta com o quadro bom", acTexto(calHomeMetricLabel(0)) != "--");
+
+    /* --- AUD-037: idade conhecida e abaixo de um ano --- */
+    struct tm hoje = {};
+    appGetDateTime(&hoje);
+    int mes = hoje.tm_mon - 6, ano = hoje.tm_year + 1900;
+    if(mes < 0) { mes += 12; ano--; }
+    char nasc[16];
+    lv_snprintf(nasc, sizeof(nasc), "%02d/%02d/%04d", hoje.tm_mday > 28 ? 28 : hoje.tm_mday, mes + 1, ano);
+    abCadastro(nasc, 8, 65);
+    predictedSelect(PRED_ESPEN);
+    const bool espen037 = predictedREE() == 0.0f;
+    predictedSelect(PRED_OWEN);
+    const bool owen037 = predictedREE() == 0.0f;
+    predictedSelect(PRED_ESPEN);
+    navCheck("AUD-037: nascido ha seis meses nao tem predito, tambem em ESPEN e Owen (D-18)",
+             espen037 && owen037);
+    abGravando();
+    const uint32_t id037 = examFlowFinish();
+    loadCalResultsScreenFor(id037);
+    navLog << QString("      AUD-037: resultado '%1'").arg(acTexto(calResultsPredLabel()));
+    navCheck("AUD-037: e o resultado do exame tambem nao",
+             acTexto(calResultsPredLabel()) == QString::fromUtf8(TXT(STR_PRED_NA)));
+    lv_snprintf(nasc, sizeof(nasc), "%02d/%02d/%04d", hoje.tm_mday > 28 ? 28 : hoje.tm_mday,
+                hoje.tm_mon + 1, hoje.tm_year + 1900 + 1);
+    abCadastro(nasc, 70, 170);
+    navCheck("AUD-037: nascimento no futuro segue idade desconhecida: ESPEN calcula",
+             predictedREE() > 0.0f);
+
+    /* --- AUD-040: o % do predito no painel Info --- */
+    examFlowAbort();
+    lv_snprintf(nasc, sizeof(nasc), "%02d/%02d/%04d", hoje.tm_mday > 28 ? 28 : hoje.tm_mday,
+                hoje.tm_mon + 1, hoje.tm_year + 1900 - 30);
+    abCadastro(nasc, 1, 33);
+    predictedSelect(PRED_MIFFLIN);
+    examDailyReset(0u, 10000u);
+    examFlowEnterMonitoring();
+    smPasso(4);
+    lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+    navLog << QString("      AUD-040: '%1'").arg(acTexto(calorimeterDailyEnergy()));
+    navCheck("AUD-040: acima do teto, o Info nao escreve percentual, como as outras telas",
+             predictedREE() > 0.0f && acTexto(calorimeterDailyEnergy()).contains("kcal/d") &&
+             !acTexto(calorimeterDailyEnergy()).contains("%"));
+    loadCalorimeterScreen();
+
+    /* --- AUD-041: cada teclado com o seu mapa --- */
+    ap1Toca(calorimeterProtCell());
+    navCheck("AUD-041: o painel do nitrogenio abriu (o controle)", nitroPanelIsOpen());
+    nitroPanelClose();
+    lv_timer_handler();
+    examFlowAbort();
+    loadCalHomeScreen();
+    examFlowStartSetup();
+    lv_obj_t * kb = patientKeyboard();
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    bool barra = false, virgula = false;
+    for(uint32_t i = 0; i < 15u; i++) {
+        const char * t = lv_buttonmatrix_get_button_text(kb, i);
+        if(t != NULL && strcmp(t, "/") == 0) barra = true;
+        if(t != NULL && strcmp(t, ",") == 0) virgula = true;
+    }
+    navCheck("AUD-041: depois do painel, o teclado da data segue com a barra, e nao a virgula",
+             barra && !virgula);
+    examFlowAbort();
+    loadCalHomeScreen();
+
+    /* --- AUD-039: restaurar padroes apaga a calibracao --- */
+    calFactorsMarkDone(1000000000u);
+    loadCalCalibScreen();
+    lv_obj_send_event(calCalibDefaultsButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("AUD-039: um toque em Restaurar padroes nao apaga a calibracao",
+             calFactorsLastEpoch() == 1000000000u);
+    navCheck("AUD-039: e pergunta, nomeando o que se perde",
+             !lv_obj_has_flag(calCalibConfirmPanel(), LV_OBJ_FLAG_HIDDEN) &&
+             acTexto(calCalibConfirmText()) == QString::fromUtf8(TXT(STR_CAL_DEFAULTS_CONFIRM)));
+    lv_obj_send_event(calCalibConfirmNo(), LV_EVENT_CLICKED, NULL);
+    navCheck("AUD-039: Cancelar nao apaga",
+             lv_obj_has_flag(calCalibConfirmPanel(), LV_OBJ_FLAG_HIDDEN) &&
+             calFactorsLastEpoch() == 1000000000u);
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+    bool cabe = true;
+    const decltype(hmbl.settings.general.idiom) idiomas[3] = { PORTUGUESE, ENGLISH, SPANISH };
+    lv_obj_remove_flag(calCalibConfirmPanel(), LV_OBJ_FLAG_HIDDEN);
+    for(int k = 0; k < 3; k++) {
+        hmbl.settings.general.idiom = idiomas[k];
+        calCalibTranslateWidgets();
+        lv_obj_update_layout(calCalibConfirmPanel());
+        lv_area_t tx, bt;
+        lv_obj_get_coords(calCalibConfirmText(), &tx);
+        lv_obj_get_coords(calCalibConfirmYes(), &bt);
+        navLog << QString("      AUD-039: idioma %1, texto %2 x %3 px, largura util %4")
+                      .arg(k).arg(lv_area_get_width(&tx)).arg(lv_area_get_height(&tx))
+                      .arg(lv_obj_get_content_width(calCalibConfirmPanel()));
+        if(lv_area_get_width(&tx) > lv_obj_get_content_width(calCalibConfirmPanel()) || tx.y2 >= bt.y1)
+            cabe = false;
+    }
+    hmbl.settings.general.idiom = idiomaAntes;
+    calCalibTranslateWidgets();
+    navCheck("AUD-039: o texto cabe no painel, acima dos botoes, nos tres idiomas", cabe);
+    loadCalCalibScreen();
+    lv_obj_send_event(calCalibDefaultsButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calCalibConfirmYes(), LV_EVENT_CLICKED, NULL);
+    navCheck("AUD-039: confirmado, apaga, e o painel fecha",
+             calFactorsLastEpoch() == 0u &&
+             lv_obj_has_flag(calCalibConfirmPanel(), LV_OBJ_FLAG_HIDDEN));
+    loadCalHomeScreen();
+
+    abApagaTudo();
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    hmbl.monitor.examType = tipoAntes;
+    hmbl.monitor.urineN_dg = 0;
+    predictedSelect(eqAntes);
+    lv_timer_handler();
+}
+
 /* Um ciclo de uso, pelas telas que criam e apagam objeto. */
 static void heapCiclo(void)
 {
@@ -12655,6 +12969,7 @@ static void runNavTest()
     calFactorsMarkDone(1000000000u);
     navCheck("marcar calibracao grava a data", calFactorsLastEpoch() != 0);
     lv_obj_send_event(calCalibDefaultsButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calCalibConfirmYes(), LV_EVENT_CLICKED, NULL);
     navCheck("restaurar padroes traz tudo para a faixa", calFactorsAllInRange());
     navCheck("restaurar padroes APAGA a data", calFactorsLastEpoch() == 0);
 
@@ -12770,6 +13085,8 @@ static void runNavTest()
     runAuditoriaP1Tests();
 
     runAuditoriaMediosTests();
+
+    runAuditoriaBaixosTests();
 
     runRoteiroTests();
 
@@ -12991,6 +13308,7 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     if(!qgetenv("HM_BL_NAVTEST").isEmpty()) ap1DeixaExameAberto();
 
     main_app();
+    ab043Enlace = alarmsTechActive(ALARM_TECH_SENSOR_LINK);
 
     /* Idioma pela linha de comando: HM_BL_LANG=en|es|pt.
      *

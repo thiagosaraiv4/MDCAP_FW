@@ -236,11 +236,10 @@ static const lv_color_t s_temas[THEME_COUNT][T_COUNT] = {
 
 #undef THEME_X_LINHA
 
-/* A matriz tem de estar CHEIA. Um papel ou tema faltando ja para a compilacao
- * acima, mas este assert e a rede contra alguem voltar a escrever a tabela a
- * mao — e custa zero em tempo de execucao. */
-_Static_assert(sizeof(s_temas) == (size_t)THEME_COUNT * T_COUNT * sizeof(lv_color_t),
-               "s_temas incompleta: faltou papel ou tema na geracao");
+/* A matriz tem de estar CHEIA, e quem garante e a X-macro acima: papel ou tema
+ * faltando para a compilacao. Nao ha assert aqui de proposito: a declaracao ja
+ * fixa as duas dimensoes, e um sizeof compararia o produto com ele mesmo, com a
+ * tabela cheia ou nao (AUD-CORE-APP-052). */
 
 static const char * const s_nomes[THEME_COUNT] = {
 #define THEME_X_NOME(n, s)  [THEME_##n] = s,

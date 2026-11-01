@@ -55,55 +55,75 @@ void predictedSelect(predictedEq_t eq)
     if(eq < PRED_COUNT) selected = eq;
 }
 
-uint16_t predictedAgeAt(const char * s, const struct tm * ref)
+/* A idade em anos completos; falso se nao ha como saber. */
+static bool idadeEm(const char * s, const struct tm * ref, uint16_t * out)
 {
-    if(!s || !ref || lv_strlen(s) < 10) return 0;
+    if(!s || !ref || lv_strlen(s) < 10) return false;
 
     int d = (s[0] - '0') * 10 + (s[1] - '0');
     int m = (s[3] - '0') * 10 + (s[4] - '0');
     int y = (s[6] - '0') * 1000 + (s[7] - '0') * 100 + (s[8] - '0') * 10 + (s[9] - '0');
-    if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return 0;
+    if(d < 1 || d > 31 || m < 1 || m > 12 || y < 1900) return false;
 
     /* RTC sem hora valida (dominio de backup perdido) devolve ano 1900. Idade
      * calculada disso sairia por volta de -126 e o guarda-chuva la embaixo a
      * rejeitaria, mas por acidente; recusar aqui diz o motivo. */
-    if(ref->tm_year + 1900 < 1970) return 0;
+    if(ref->tm_year + 1900 < 1970) return false;
 
     int age = (ref->tm_year + 1900) - y;
     /* Desconta o ano se o aniversario ainda nao chegou: sem isto, alguem que
      * faz anos em dezembro apareceria um ano mais velho durante onze meses. */
     if((ref->tm_mon + 1) < m || ((ref->tm_mon + 1) == m && ref->tm_mday < d)) age--;
 
-    if(age < 0 || age > 130) return 0;
-    return (uint16_t)age;
+    if(age < 0 || age > 130) return false;
+    *out = (uint16_t)age;
+    return true;
 }
 
-uint16_t patientAgeYears(void)
+uint16_t predictedAgeAt(const char * s, const struct tm * ref)
+{
+    uint16_t age = 0u;
+    return idadeEm(s, ref, &age) ? age : 0u;
+}
+
+uint16_t predictedSubjectAgeAt(const char * s, const struct tm * ref)
+{
+    uint16_t age = 0u;
+    if(!idadeEm(s, ref, &age)) return 0u;
+    return age == 0u ? PRED_AGE_INFANT : age;
+}
+
+static bool hojeValido(struct tm * tmv)
 {
     /* Aqui nao ha epoch nenhum: a data de nascimento e string "DD/MM/AAAA" e o
      * que falta e o DIA DE HOJE. Ler o RTC direto e mais curto e imune a fuso
      * por construcao — converter para epoch e de volta so introduziria duas
      * chances de errar o sinal do deslocamento. */
-    struct tm tmv;
-    appGetDateTime(&tmv);
+    appGetDateTime(tmv);
     /* Sem hora valida nao ha dia de hoje (R16-11, decisao D-15). O RTC que
      * voltou a 01/01/2000 passava pelo guarda de 1970 de predictedAgeAt(), e a
      * idade saia 26 ou 27 anos menor: na conta da revisao de 16/10, +153 kcal
      * de predito pela Harris-Benedict num homem de 66 anos. A regra fica aqui,
      * e nao em predictedAgeAt(), que tambem calcula a idade na data de um exame
      * gravado. */
-    if(tmv.tm_year + 1900 < APP_CLOCK_YEAR_MIN) return 0;
-    return predictedAgeAt(hmbl.patient.dateOfBirth, &tmv);
+    return tmv->tm_year + 1900 >= APP_CLOCK_YEAR_MIN;
+}
+
+uint16_t patientAgeYears(void)
+{
+    struct tm tmv;
+    return hojeValido(&tmv) ? predictedAgeAt(hmbl.patient.dateOfBirth, &tmv) : 0u;
 }
 
 /* O paciente cadastrado agora, com a idade de hoje: o que a monitoracao usa. */
 static predictedSubject_t pacienteDeAgora(void)
 {
     predictedSubject_t s;
+    struct tm tmv;
     s.weightKg = (uint16_t)hmbl.patient.weightKg;
     s.heightCm = (uint16_t)hmbl.patient.heightCm;
     s.gender   = (uint8_t)hmbl.patient.gender;
-    s.ageYears = patientAgeYears();
+    s.ageYears = hojeValido(&tmv) ? predictedSubjectAgeAt(hmbl.patient.dateOfBirth, &tmv) : 0u;
     return s;
 }
 
@@ -153,6 +173,7 @@ float predictedREEFor(const predictedSubject_t * s)
     /* So adultos (R16-26, decisao D-18): ver PRED_AGE_MIN. Schofield e OMS ja
      * recusavam abaixo de 18 por conta propria; as outras quatro calculavam
      * para crianca. */
+    if(s->ageYears == PRED_AGE_INFANT) return 0.0f;
     if(s->ageYears > 0u && s->ageYears < PRED_AGE_MIN) return 0.0f;
 
     float    w   = (float)s->weightKg;

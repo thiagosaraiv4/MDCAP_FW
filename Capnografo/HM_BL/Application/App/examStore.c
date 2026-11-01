@@ -628,6 +628,31 @@ static bool leAmostraExport(uint32_t id, uint32_t off, examSample_t * s)
     return exportOk;
 }
 
+/* A proxima nota da exportacao. O fim das notas e falso e nao e falha; a leitura
+ * que falha e as duas coisas (AUD-CORE-APP-031): sem isto, um setor ruim saia
+ * como "Exportado", sem as notas daquele ponto em diante. */
+static bool leNotaExport(uint32_t id, const examHeader_t * h, uint16_t i, examNote_t * out)
+{
+    if(i >= h->noteCount) return false;
+    if(!exportOk) return false;
+    if(!readNote(id, h, i, out)) exportOk = false;
+    return exportOk;
+}
+
+/* Anda o cursor ate a nota do instante `t_s`, deixando para tras a que nao tem
+ * amostra (AUD-CORE-APP-030). O cursor so andava ao casar: a nota de uma amostra
+ * recusada segurava todas as seguintes fora do CSV. Vale tambem para os arquivos
+ * ja gravados, e por isso aqui, e nao so na gravacao. */
+static bool notaAte(uint32_t id, const examHeader_t * h, uint16_t * i, examNote_t * nt,
+                    bool tem, uint32_t t_s)
+{
+    while(tem && nt->t_s < t_s) {
+        (*i)++;
+        tem = leNotaExport(id, h, *i, nt);
+    }
+    return tem;
+}
+
 bool examStoreExportCsv(uint32_t id, const char * destPath,
                         const examCsvSummary_t * sum)
 {
@@ -816,7 +841,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
         uint16_t ni    = 0;   /* proxima nota ainda nao consumida */
         uint32_t nEv   = 0;   /* marcadores encontrados ate aqui */
         examNote_t nt;
-        bool temNota = readNote(id, &h, ni, &nt);
+        bool temNota = leNotaExport(id, &h, ni, &nt);
 
         emit("Numero;Tempo (s);Tempo (h:mm:ss);Nota\r\n");
 
@@ -838,6 +863,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
              * a mesma nota repetida em dois eventos. */
             const char * texto = "";
             char notaCsv[2u * EXAM_NOTE_LEN + 4u];
+            temNota = notaAte(id, &h, &ni, &nt, temNota, sv.t_s);
             bool consumir = (temNota && nt.t_s == sv.t_s);
             if(consumir) {
                 csvTexto(notaCsv, sizeof(notaCsv), nt.text);   /* R16-25 */
@@ -851,7 +877,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
 
             if(consumir) {
                 ni++;
-                temNota = readNote(id, &h, ni, &nt);
+                temNota = leNotaExport(id, &h, ni, &nt);
             }
         }
 
@@ -871,7 +897,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
      * duas passadas percorrem o mesmo bloco e nao podem compartilhar posicao. */
     uint16_t   nrow = 0;
     examNote_t ntrow;
-    bool       temNotaRow = readNote(id, &h, nrow, &ntrow);
+    bool       temNotaRow = leNotaExport(id, &h, nrow, &ntrow);
 
     uint32_t off = samplesOffset(&h);
     for(uint32_t i = 0; i < h.sampleCount; i++) {
@@ -888,6 +914,8 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
 
         const char * notaRow = "";
         char notaRowCsv[2u * EXAM_NOTE_LEN + 4u];
+        if(s.flags & EXAM_FLAG_MARKER)
+            temNotaRow = notaAte(id, &h, &nrow, &ntrow, temNotaRow, s.t_s);
         bool consumirRow = (s.flags & EXAM_FLAG_MARKER) && temNotaRow
                         && ntrow.t_s == s.t_s;
         if(consumirRow) {
@@ -915,7 +943,7 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
 
         if(consumirRow) {
             nrow++;
-            temNotaRow = readNote(id, &h, nrow, &ntrow);
+            temNotaRow = leNotaExport(id, &h, nrow, &ntrow);
         }
     }
 

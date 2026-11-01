@@ -116,6 +116,15 @@ uint8_t predictedMissingFor(const predictedSubject_t * s);
  */
 #define PRED_AGE_MIN 18u
 
+/** ageYears do sujeito com idade CONHECIDA e abaixo de um ano. Zero segue sendo
+ *  "nao informado": era a mesma coisa, e quem tinha seis meses saia com predito
+ *  de adulto em ESPEN e Owen (AUD-CORE-APP-037). */
+#define PRED_AGE_INFANT 0xFFFFu
+
+/** predictedAgeAt() para preencher um predictedSubject_t: distingue o menor de um
+ *  ano (PRED_AGE_INFANT) de quem nao tem idade conhecida (0). */
+uint16_t predictedSubjectAgeAt(const char * dob, const struct tm * ref);
+
 /** Maior "% do predito" que a tela escreve (D-18). Com cadastro absurdo dentro
  *  das faixas aceitas (1 kg, 33 cm), o predito sai de poucas kcal/dia e o
  *  percentual passava de 800000 %. */

@@ -109,7 +109,7 @@ Primeira rodada do AUD-CORE-APP-002 saiu sem valor de prova: as duas aberturas d
 
 O Revisor 2 mediu AUD-CORE-APP-014, AUD-CORE-APP-015, AUD-CORE-APP-013 (parte do CSV) e AUD-CORE-APP-030 em arnês com cópias de `examStore.c` e `crc32.c`, gcc do PC, backend em RAM e `app.h` de mentira: isso não é o simulador nem a placa.
 
-**Em 31/10 estes casos viraram bateria:** "AUD-001: …" a "AUD-019: …", em `runArranqueRealTests`, `runAuditoriaP1Tests` e `runAuditoriaMediosTests` (`Simulador/lvglsimulator.cpp`). Foram vistos falhar antes da correção; o registro está em `D:\arquivo-capnografo\referencias\navtest-p1-vermelho.log`.
+**Em 31/10 estes casos viraram bateria:** "AUD-001: …" a "AUD-043: …", em `runArranqueRealTests`, `runAuditoriaP1Tests`, `runAuditoriaMediosTests` e `runAuditoriaBaixosTests` (`Simulador/lvglsimulator.cpp`). Foram vistos falhar antes da correção; o registro está em `D:\arquivo-capnografo\referencias\navtest-p1-vermelho.log`.
 
 **Como refazer, para cada um** (a sequência que deu origem aos casos):
 

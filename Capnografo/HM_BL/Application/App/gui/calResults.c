@@ -257,7 +257,7 @@ static float preditoDoExame(void)
     s.gender   = h.gender;
     struct tm quando;
     s.ageYears = appLocalTimeFromEpoch(h.startEpoch, &quando)
-               ? predictedAgeAt(dob, &quando) : 0u;
+               ? predictedSubjectAgeAt(dob, &quando) : 0u;
     return predictedREEFor(&s);
 }
 

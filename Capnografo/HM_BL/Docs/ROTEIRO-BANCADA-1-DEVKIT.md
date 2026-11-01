@@ -67,6 +67,10 @@ quando o LVGL não tem nada a fazer.
 Se o build de hoje rodar pesado com o mesmo arranjo do fluido, a causa está no
 código que entrou depois de 02/09, e não na RAM.
 
+## Painel × simulador não vale para curvas
+
+O comentário de `demo_backends.c` diz que a conta é a mesma do simulador: é falso desde 17/09 (AUD-CORE-APP-027). O simulador reproduz um exame real de 56 amostras e, sem exame, entrega o ar. A demonstração do firmware é uma senoide em VO2 250 o tempo todo, inclusive na tela inicial. Curva diferente na placa não aponta defeito de desenho nem de LTDC. O comentário só muda com autorização, porque o arquivo é protegido.
+
 ## O que a auditoria de 30/10 acrescenta
 
 Do `DOC-SW-14` e da `AUDITORIA-CORE-APP-2026-10-30.md` §13. Antes de ligar:

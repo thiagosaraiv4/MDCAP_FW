@@ -1042,8 +1042,8 @@
      *
      * Agora um flag so faz as duas coisas:  make LV_NEMA=0
      *
-     * Existe para isolar o NeoChrom numa gravacao: ele nunca rodou em silicio, e
-     * se a tela acender sem ele e nao com ele, a causa esta cercada. */
+     * Existe para isolar o NeoChrom numa gravacao: se a tela acender sem ele e
+     * nao com ele, a causa esta cercada. Ele ja rodou em silicio (DOC-SW-13 §4). */
     #define LV_USE_NEMA_GFX 0
 #else
     #define LV_USE_NEMA_GFX 1

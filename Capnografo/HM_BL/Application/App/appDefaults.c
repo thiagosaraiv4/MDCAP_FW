@@ -37,10 +37,9 @@ void resetSettings(void)
     hmbl.settings.general.sampleIntervalS    = DEFAULT_SAMPLE_INTERVAL_S;
     hmbl.settings.general.averageIntervalMin = DEFAULT_AVERAGE_INTERVAL_M;
 
-    /* Os blocos sensorSpO2 e sensorCO2 continuam sendo inicializados mesmo com
-     * as telas de sensor removidas: os campos seguem no modelo e ler lixo deles
-     * seria pior que manter quatro atribuicoes mortas. Saem quando sair a
-     * struct, junto com a decisao sobre o enum de alarmes. */
+    /* Ninguem le os blocos sensorSpO2 e sensorCO2. Saem com a struct, junto com
+     * a decisao sobre o enum de alarmes: sensor_t indexa Alarms[], e o FR maximo
+     * ligado de fabrica depende da ordem dele (AUD-CORE-APP-046). */
     hmbl.settings.sensorSpO2.SpO2Range  = DEFAULT_SPO2_RANGE;
     hmbl.settings.sensorSpO2.SpO2Tend   = DEFAULT_SPO2_TEND;
     hmbl.settings.sensorSpO2.prRange    = DEFAULT_PR_RANGE;

@@ -23,9 +23,9 @@ SABOTAGENS = [
      'para': '    float pred = predictedREE(); (void)preditoDoExame;'},
     {'id': 'L4', 'o_que': 'a idade volta a ser contada ate hoje, e nao ate a data pedida',
      'arquivo': PRE, 'espera': 'R16-06:',
-     'de': '    if(ref->tm_year + 1900 < 1970) return 0;',
+     'de': '    if(ref->tm_year + 1900 < 1970) return false;',
      'para': '    struct tm hoje;\n    appGetDateTime(&hoje);\n    ref = &hoje;\n'
-             '    if(ref->tm_year + 1900 < 1970) return 0;'},
+             '    if(ref->tm_year + 1900 < 1970) return false;'},
     {'id': 'L5', 'o_que': 'a tela de resultado deixa de dizer de quem e o exame',
      'arquivo': TEL, 'espera': 'R16-06:',
      'de': '    refreshBestLabel();\n    refreshWho();',

@@ -745,9 +745,12 @@ static void dailyShow(uint32_t k)
                         a);
     if(pred > 0.0f) {
         formatBR(b, sizeof(b), pred, 0);
-        if(temMed)
+        /* predictedPercent, como as outras telas (AUD-CORE-APP-040): acima do
+         * teto nao ha percentual, e a conta crua nem cabe num int. */
+        const int pct = temMed ? predictedPercent(med, pred) : -1;
+        if(pct >= 0)
             lv_snprintf(tmp + n, sizeof(tmp) - n, "%s %s kcal/d (%d%%)",
-                        TXT(STR_INFO_PREDICTED), b, (int)(med / pred * 100.0f + 0.5f));
+                        TXT(STR_INFO_PREDICTED), b, pct);
         else
             lv_snprintf(tmp + n, sizeof(tmp) - n, "%s %s kcal/d", TXT(STR_INFO_PREDICTED), b);
     }
@@ -2896,6 +2899,12 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
             lv_label_set_text(cell[CELL_REE].lb_sub, TXT(STR_PRED_NA));
     }
     }   /* if(tela) */
+
+    /* O painel Info aberto acompanha a medida (AUD-CORE-APP-034): so a abertura
+     * o escrevia, e esquecido por cima da monitoracao ele seguia dizendo
+     * "agora" e "Estavel" com o enlace caido. Sem refazer a escolha do dia. */
+    if(tela && !lv_obj_has_flag(wd_info, LV_OBJ_FLAG_HIDDEN))
+        dailyShow(lv_dropdown_get_selected(dd_infoDay));
 
     /* ----- energia acumulada ----- */
     {

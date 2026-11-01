@@ -1,6 +1,6 @@
 # Auditoria técnica read-only: Core e Application/App do HM_BL
 
-> **Documento de auditoria.** Nenhum arquivo de implementação foi alterado pela auditoria. Os documentos do projeto foram postos em dia depois, a pedido do Thiago, sem mudar código; as conferências estão no DOC-SW-14. **Em 31/10 foram corrigidos 001, 002, 003, 005, 006, 007, 012, 013, 017 e 018, e 019 em parte, além do N-3; em 024 e 026 só os comentários. Os outros achados seguem abertos, e as decisões da prioridade 2 estão no DOC-SW-15.** O texto abaixo é o de 30/10. Os achados são preliminares de engenharia: não são classificação de risco clínico, nem declaração de conformidade.
+> **Documento de auditoria.** Nenhum arquivo de implementação foi alterado pela auditoria. Os documentos do projeto foram postos em dia depois, a pedido do Thiago, sem mudar código; as conferências estão no DOC-SW-14. **Em 31/10 foram corrigidos 001, 002, 003, 005, 006, 007, 012, 013, 017 e 018, e 019 em parte, além do N-3; à noite, 030 a 034, 037 a 041, 043, 046, 048, 049, 051, 052 e 055. Em 024, 026 e 056 só os comentários, e 027 só no roteiro da bancada. Os outros achados seguem abertos, e as decisões da prioridade 2 estão no DOC-SW-15.** O texto abaixo é o de 30/10. Os achados são preliminares de engenharia: não são classificação de risco clínico, nem declaração de conformidade.
 
 ## 1. Identificação da auditoria
 

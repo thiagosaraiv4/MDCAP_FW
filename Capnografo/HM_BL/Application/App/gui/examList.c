@@ -8,6 +8,7 @@
 #include "mdiTheme.h"
 #include "guiNav.h"
 #include "examStore.h"
+#include "examFlow.h"
 #include "calorimeter.h"
 #include "calHome.h"
 #include "i18n.h"
@@ -406,6 +407,7 @@ static void deleteDoEvent(lv_event_t * e)
                                                : STR_DELETE_FAIL, COL_ALARM);
         return;
     }
+    examFlowNotifyDeleted(id);
 
     /* Recarrega do armazenamento em vez de so esconder a linha: a tela passa a
      * mostrar o que existe, nao o que se supoe que exista. fillPage e nao

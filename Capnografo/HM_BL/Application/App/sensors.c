@@ -82,8 +82,9 @@ static void derive(void)
     if(vo2 >= DERIVE_VO2_MIN && vco2 >= 0.0f) {
         hmbl.sensorData.RQ = vco2 / vo2;
         /* Weir abreviada, sem o termo de nitrogenio urinario: o erro fica
-         * abaixo de 2% e a coleta de urina de 24 h nao acontece a beira do
-         * leito. O 1,44 converte mL/min em L/dia. */
+         * abaixo de 2%. O nitrogenio digitado (D-20) entra so nos substratos;
+         * usa-lo aqui e decisao aberta (DOC-SW-10). O 1,44 converte mL/min em
+         * L/dia. */
         hmbl.sensorData.REE = (3.941f * vo2 + 1.106f * vco2) * 1.44f;
     }
     else {

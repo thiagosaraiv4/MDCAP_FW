@@ -3,7 +3,7 @@
  * @brief Icones Lucide rasterizados em A8.
  *
  * O design system especifica o Lucide (lucide.dev). Os SVGs originais estao em
- * C:/dev/icons/ (arquivos .svg) e foram rasterizados por script para bitmaps
+ * tools/icons/ (arquivos .svg) e foram rasterizados por script para bitmaps
  * de alfa. O caminho vai sem curinga: barra seguida de asterisco dentro de um
  * comentario dispara -Wcomment no GCC.
  *

@@ -570,10 +570,11 @@ static void refreshState(void)
         }
     }
 
-    /* As leituras. Sem enlace as tres de gas ficam em "--": o quadro que esta
-     * em hmbl.sensorData e o ULTIMO que chegou, e exibi-lo como leitura
-     * corrente seria mostrar um valor velho como se fosse de agora. */
-    bool up = sensorsLinkUp();
+    /* As leituras. Sem medida de agora as tres de gas ficam em "--": o quadro
+     * que esta em hmbl.sensorData e o ULTIMO aceito, e exibi-lo como leitura
+     * corrente seria mostrar um valor velho como se fosse de agora. Quadro
+     * recusado com o enlace de pe conta igual (AUD-CORE-APP-038). */
+    bool up = sensorsReadingCurrent();
     setMetric(0, up, hmbl.sensorData.FiO2,  1);
     /* CO2 com DUAS casas desde 22/09/2026: sem paciente o sensor le o CO2 do
      * ar, na casa dos centesimos (0,03 %), e com uma casa isso viraria "0,0",

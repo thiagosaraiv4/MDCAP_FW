@@ -533,7 +533,9 @@ void event_handler(lv_event_t *e)
 
         new_time.tm_isdst = -1;   /* deixa a biblioteca decidir */
 
-        hmbl.time = mktime(&new_time);
+        /* O mktime fica: ele preenche o tm_wday, que o RTC grava como dia da
+         * semana (AUD-CORE-APP-046). Sem ele, grava-se dia 0. */
+        (void)mktime(&new_time);
         updateDateTime(&new_time);
     }
 }

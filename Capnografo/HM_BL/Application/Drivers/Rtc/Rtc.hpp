@@ -28,8 +28,9 @@ public:
      * a HAL leria o registrador de qualquer jeito, e com o clock RTCAPB
      * desligado. Quem tem de barrar a leitura e este `if`, aqui.
      *
-     * Sem hora valida, get_time() devolve a struct ZERADA -- ano 1900 --, que
-     * e exatamente o que o RTC entrega quando perde o dominio de backup.
+     * Sem hora valida, get_time() devolve a struct ZERADA -- ano 1900 --, como
+     * o RTC com o LSE em falha. (Com o dominio de backup perdido ele recomeca
+     * de 01/01/2000, e quem recusa isso e o appNowEpoch, R16-11.)
      * civilToEpoch() recusa, appNowEpoch() devolve 0 e a aplicacao ja sabe
      * lidar com isso: e o caminho que o Rtc::failing() do simulador exercita.
      * Nao inventamos um estado novo; reusamos um que ja tem teste. */

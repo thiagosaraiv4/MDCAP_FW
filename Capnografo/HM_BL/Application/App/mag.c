@@ -40,7 +40,8 @@ static bool enviaCmd(uint8_t cmd)
      *
      * A maquina de estado modela a NOSSA intencao, nao o fio. "Pedi
      * calibracao" continua verdade mesmo que ninguem tenha ouvido. Quem quiser
-     * saber se alguem ouviu le magFalhasEnvio().
+     * saber se alguem ouviu le magFalhasEnvio(): hoje so por SWD. Ligar o
+     * contador a tela de servico e do R-7 (AUD-CORE-APP-056).
      *
      * Achado por revisao independente. */
     if(s_tx && !s_tx(msg, sizeof(msg))) s_falhasEnvio++;

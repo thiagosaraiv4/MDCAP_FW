@@ -54,7 +54,7 @@ anomalias residuais avaliadas):
 7. não existe a configuração de produção (`DEMO=0`) no build oficial, e com
    `DEMO=0` o firmware não tem sensor nem armazenamento;
 8. risco de conformidade legal das bibliotecas LGPL (DOC-SW-06 §1.1);
-9. os achados abertos da auditoria de 30/10: dez dos 58 corrigidos em 31/10,
+9. os achados abertos da auditoria de 30/10: 27 dos 58 corrigidos em 31/10,
    e o AUD-CORE-APP-004, alto, segue aberto
    (`HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`).
 

@@ -276,7 +276,7 @@ INCLUDES += -I$(APP)/Devices -I$(APP)/Drivers
 # de biblioteca trocada.
 #
 # Para comparar tamanho e desempenho sem o NeoChrom:  make LV_NEMA=0
-# (e trocar LV_USE_NEMA_GFX para 0 no lv_conf.h -- sao os dois lados).
+# (um flag so: ver a nota logo abaixo).
 #
 # VARIAVEL PROPRIA, e nao `LIBS +=` aqui. Este bloco vem ANTES da linha que
 # define `LIBS =`, e aquele `=` apaga o que tiver sido acrescentado antes: o

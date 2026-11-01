@@ -240,8 +240,10 @@ void nitroPanelOpen(lv_obj_t * page, lv_coord_t pageH, uint16_t atual_dg,
     lv_obj_set_style_text_color(kb, COL_TEXT, LV_PART_ITEMS);
     lv_obj_set_style_border_color(kb, COL_BORDER, LV_PART_ITEMS);
     lv_obj_set_style_border_width(kb, 1, LV_PART_ITEMS);
-    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_1, nitroKbMap, nitroKbCtrl);
-    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_1);
+    /* USER_2, e nao o USER_1 do teclado da data: o mapa fica numa tabela global
+     * por modo, e nao por teclado (AUD-CORE-APP-041). */
+    lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_USER_2, nitroKbMap, nitroKbCtrl);
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_USER_2);
     /* O ✓ salva, como na nota do marcador: o teclado manda LV_EVENT_READY a
      * si mesmo, e sem ninguem escutando o ✓ nao faria nada. */
     lv_obj_add_event_cb(kb, saveEvent, LV_EVENT_READY, NULL);

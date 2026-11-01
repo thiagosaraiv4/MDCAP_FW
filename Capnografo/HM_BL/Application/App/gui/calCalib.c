@@ -52,6 +52,12 @@ static lv_obj_t * lb_result;
 static lv_obj_t * lb_last;
 static lv_obj_t * lb_defaults;
 static lv_obj_t * bt_defaults;
+static lv_obj_t * wd_confirm;
+static lv_obj_t * lb_cText;
+static lv_obj_t * bt_cNo;
+static lv_obj_t * bt_cYes;
+static lv_obj_t * lb_cNo;
+static lv_obj_t * lb_cYes;
 static lv_obj_t * lb_refs;
 static lv_obj_t * lb_refHint;
 static lv_obj_t * lb_refO2;
@@ -224,9 +230,25 @@ static void refEvent(lv_event_t * e)
     refreshHeader();
 }
 
+/* Confirmacao explicita, como a restauracao de fabrica na tela de servico
+ * (AUD-CORE-APP-039): aqui um toque apagava a calibracao, em disco, na hora. */
+static void defaultsAskEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_confirm);
+}
+
+static void confirmCloseEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void defaultsEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
     calFactorsRestoreDefaults();
 
     /* Grava JA, e nao ao sair da tela. Restaurar padroes apaga a calibracao;
@@ -237,6 +259,25 @@ static void defaultsEvent(lv_event_t * e)
 
     refreshRows();
     refreshHeader();
+}
+
+/* Um botao do painel de confirmacao. */
+static lv_obj_t * confirmButton(lv_coord_t x, lv_color_t border, lv_color_t fg,
+                                lv_event_cb_t cb, lv_obj_t ** lb)
+{
+    lv_obj_t * b = lv_button_create(wd_confirm);
+    lv_obj_set_size(b, 180, TOUCH_MIN);
+    lv_obj_set_pos(b, x, 96);
+    lv_obj_set_style_radius(b, 6, 0);
+    lv_obj_set_style_bg_color(b, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(b, border, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    *lb = lv_label_create(b);
+    lv_obj_set_style_text_font(*lb, &lv_font_tt_20, 0);
+    lv_obj_set_style_text_color(*lb, fg, 0);
+    lv_obj_center(*lb);
+    lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, NULL);
+    return b;
 }
 
 /* ---------------------------------------------------------------------------
@@ -401,7 +442,27 @@ void calCalibInit(void)
     lb_defaults = lv_label_create(bt_defaults);
     lv_obj_set_style_text_font(lb_defaults, &lv_font_tt_20, 0);
     lv_obj_center(lb_defaults);
-    lv_obj_add_event_cb(bt_defaults, defaultsEvent, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(bt_defaults, defaultsAskEvent, LV_EVENT_CLICKED, NULL);
+
+    /* ----- confirmacao de "Restaurar padroes" ----- */
+    wd_confirm = lv_obj_create(wd_calCalibPage);
+    lv_obj_set_size(wd_confirm, 460, 180);
+    lv_obj_center(wd_confirm);
+    lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(wd_confirm, COL_BG_SURFACE, 0);
+    lv_obj_set_style_border_color(wd_confirm, COL_ALARM, 0);
+    lv_obj_set_style_border_width(wd_confirm, 2, 0);
+    lv_obj_set_style_radius(wd_confirm, 8, 0);
+    lv_obj_set_style_pad_all(wd_confirm, 16, 0);
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+
+    lb_cText = lv_label_create(wd_confirm);
+    lv_obj_set_style_text_font(lb_cText, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb_cText, COL_TEXT, 0);
+    lv_obj_align(lb_cText, LV_ALIGN_TOP_LEFT, 0, 0);
+
+    bt_cNo = confirmButton(0, COL_BORDER, COL_TEXT, confirmCloseEvent, &lb_cNo);
+    bt_cYes = confirmButton(240, COL_ALARM, COL_ALARM, defaultsEvent, &lb_cYes);
 
     calCalibTranslateWidgets();
 }
@@ -411,6 +472,9 @@ void calCalibTranslateWidgets(void)
     lv_label_set_text(lb_title,    TXT(STR_CAL_TITLE));
     lv_label_set_text(lb_back,     TXT(STR_BACK));
     lv_label_set_text(lb_defaults, TXT(STR_CAL_DEFAULTS));
+    lv_label_set_text(lb_cText,    TXT(STR_CAL_DEFAULTS_CONFIRM));
+    lv_label_set_text(lb_cNo,      TXT(STR_CANCEL));
+    lv_label_set_text(lb_cYes,     TXT(STR_RESTORE));
     lv_label_set_text(lb_refs,     TXT(STR_CAL_REFS));
     /* As duas dicas cabem: aquecimento no cabecalho, certificado junto das
      * referencias. A do certificado estava definida e sem uso — string que
@@ -424,6 +488,7 @@ void calCalibTranslateWidgets(void)
 
 void loadCalCalibScreen(void)
 {
+    lv_obj_add_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
     refreshRows();
     refreshHeader();
     lv_obj_scroll_to_y(wd_list, 0, LV_ANIM_OFF);
@@ -435,6 +500,10 @@ void loadCalCalibScreen(void)
 lv_obj_t * calCalibResultLabel(void)   { return lb_result; }
 lv_obj_t * calCalibLastLabel(void)     { return lb_last; }
 lv_obj_t * calCalibDefaultsButton(void) { return bt_defaults; }
+lv_obj_t * calCalibConfirmPanel(void)   { return wd_confirm; }
+lv_obj_t * calCalibConfirmText(void)    { return lb_cText; }
+lv_obj_t * calCalibConfirmNo(void)      { return bt_cNo; }
+lv_obj_t * calCalibConfirmYes(void)     { return bt_cYes; }
 lv_obj_t * calCalibRowValue(uint32_t i) { return i < CAL_F_COUNT ? rowValue[i] : NULL; }
 lv_obj_t * calCalibRefO2Minus(void)     { return btRefO2Minus; }
 lv_obj_t * calCalibRefO2Plus(void)      { return btRefO2Plus; }

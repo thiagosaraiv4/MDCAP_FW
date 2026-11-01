@@ -15,9 +15,9 @@
  * aplicacao precise de #ifdef espalhado. Cada simbolo aqui e uma DIVIDA
  * anotada, nao uma implementacao:
  *
- *   PRH_EN / LTDC_EN  pinos livres do kit. Escrever neles nao faz nada e nao
- *                     faz mal. No produto, energizam o painel e os
- *                     perifericos.
+ *   PRH_EN / LTDC_EN  no kit caem em PD0 e PD1, que sao LCD_B4 e LCD_B5, e nao
+ *                     pinos livres: ver BoardShim_GpioInit. No produto,
+ *                     energizam o painel e os perifericos.
  *
  *   htim15            brilho do painel. NO KIT o brilho e do BSP
  *                     (BSP_LCD_SetBrightness). O timer aqui e real e roda,
@@ -27,11 +27,13 @@
  *                     e isto importa: o alarme visual funciona e o audivel
  *                     nao, o que num teste de alarme parece defeito e nao e.
  *
- *   hi2c1 / hi2c4     I2C dos sensores e da carga. Inicializados vazios: nao
- *                     ha BQ24295 nem BQ27441 no kit.
+ *   hi2c1 / hi2c4     I2C dos sensores e da carga. Ninguem os inicializa, e o
+ *                     hi2c1 nem chega ao ELF: nao ha BQ24295 nem BQ27441 no
+ *                     kit.
  *
- *   huart4 / huart7   sensores de gas. O protocolo do MAG4 ainda nao chegou;
- *                     a aplicacao gera dado simulado (App/sensors.c).
+ *   huart4 / huart7   sobra do H7: o linker descarta os dois. O MAG usa o
+ *                     handle proprio de mag_uart.c, e o dado simulado da
+ *                     demonstracao vem de demo_backends.c.
  *
  *   hrtc              ESTE E DE VERDADE e e inicializado. Sem ele todo exame
  *                     gravado nasce datado de 2106 -- ver 6-quater no
@@ -190,9 +192,9 @@ void BoardShim_GpioInit(void)
 }
 
 /**
- * TIM15 e TIM3 em PWM, sem saida fisica.
+ * TIM15 em PWM, sem saida fisica; o TIM3 so fora do kit (ver abaixo).
  *
- * Rodam de verdade porque a aplicacao chama HAL_TIM_PWM_Start e le/escreve
+ * Roda de verdade porque a aplicacao chama HAL_TIM_PWM_Start e le/escreve
  * CCR; se os handles estivessem zerados, a HAL devolveria erro a cada quadro e
  * o log encheria de falha que nao e falha.
  */
@@ -232,8 +234,9 @@ void BoardShim_TimersInit(void)
      * ⚠ E NAO DA PARA APAGAR OS DOIS. O htim15 e usado de verdade: o
      * main_app() chama HAL_TIM_PWM_Start(&htim15, TIM_CHANNEL_1) fora do
      * simulador, e com o handle sem Instance isso e desreferencia de ponteiro
-     * nulo -- HardFault. Ja o htim3, no kit, nao e tocado por ninguem: o
-     * beep() e no-op sob HM_BL_BOARD_DK2, porque a placa nao tem buzzer.
+     * nulo -- HardFault. Ja o htim3, no kit, nao e usado: o beep() e no-op
+     * sob HM_BL_BOARD_DK2, porque a placa nao tem buzzer, e o TIM3->CCR2 do
+     * main_app() escreve num canal que ninguem habilitou.
      *
      * ⚠ GUARDA POR PLACA, NAO POR MICROCONTROLADOR. A placa do produto tambem
      * sera U5, e la o TIM3 E o buzzer e PRECISA desta configuracao.
@@ -279,7 +282,7 @@ void BoardShim_TimersInit(void)
  * mexer numa sem a outra troca uma tela apagada por uma queda de barramento.
  *
  * A degradacao ja e exercitada: o stub do simulador tem Rtc::failing(), que
- * reproduz o dominio de backup perdido e faz appNowEpoch() devolver 0.
+ * reproduz o RTC sem hora e faz appNowEpoch() devolver 0.
  *
  * Achado por revisao independente em 28/08/2026. */
 void BoardShim_RtcInit(void)

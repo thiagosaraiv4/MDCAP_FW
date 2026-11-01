@@ -127,6 +127,8 @@ bool examFlowSetUrineN(uint16_t dg)
     /* Em Pronto ainda nao ha arquivo: fica em hmbl.monitor, e o
      * examStoreBegin o leva ao cabecalho quando a gravacao comeca. */
     const uint32_t id = examFlowMonitorExamId();
+    /* Encerrado sem arquivo: o exame foi apagado (examFlowNotifyDeleted). */
+    if(id == 0u && state == EXAM_FINISHED) return false;
     if(id != 0u && !examStoreSetUrineN(id, dg)) return false;
     hmbl.monitor.urineN_dg = dg;
     return true;
@@ -453,6 +455,11 @@ uint32_t examFlowFinish(void)
      * alarme de gravacao diz. */
     if(markerPending) gravaAmostra();
 
+    /* O id vem daqui, e nao da lista depois de fechar (AUD-CORE-APP-032): a
+     * lista pula cabecalho ilegivel, e com a leitura falhando devolvia 0, que e
+     * "falha ao salvar", ou o id de outro exame. */
+    const uint32_t id = examStoreRecordingId();
+
     /* Falhar aqui e pior do que parece: e nesta escrita que o cabecalho recebe
      * a contagem de amostras. Sem ela o arquivo fica com sampleCount = 0 e o
      * exame inteiro se torna ilegivel, ainda que as amostras estejam la. O
@@ -462,11 +469,25 @@ uint32_t examFlowFinish(void)
         return 0;
     }
 
-    examInfo_t info[1];
-    lastExamId = (examStoreList(info, 1, 0) > 0) ? info[0].id : 0;
-
+    lastExamId = id;
     state = EXAM_FINISHED;
     return lastExamId;
+}
+
+void examFlowNotifyDeleted(uint32_t id)
+{
+    if(id == 0u) return;
+    if(id == interruptedId) interruptedId = 0;
+    if(id != lastExamId) return;
+
+    lastExamId = 0;
+    /* Encerrado pelo teto, o paciente segue ligado: a D-10 mantem os alarmes
+     * fisiologicos, e apagar o arquivo nao muda isso. O estado fica, sem exame. */
+    if(state != EXAM_FINISHED || autoFinished) return;
+
+    state = EXAM_IDLE;
+    elapsedMs = 0;
+    forgetPreviousExam();
 }
 
 /**
@@ -603,8 +624,32 @@ static void gravaAmostra(void)
      * vale. Manter os dois independentes deixaria existir amostra "suspeita sem
      * motivo" e "com motivo mas boa", e ninguem saberia qual acreditar. */
     if(s.invalidWhy != 0u) s.flags |= EXAM_FLAG_SUSPECT;
+    if(markerPending) s.flags |= EXAM_FLAG_MARKER;
+
+    /* Gravacao que falha VIRA ALARME, e nao um retorno descartado.
+     *
+     * Antes o retorno era ignorado: a amostra sumia, sampleCount nao andava, e
+     * a tela seguia com o cronometro correndo e os graficos desenhando. Dava
+     * exame de quarenta minutos que exportava tres amostras, descoberto no
+     * Excel, depois que o paciente ja tinha ido.
+     *
+     * A condicao FICA ligada ate a proxima gravacao comecar. Limpar na
+     * primeira escrita que voltasse a funcionar apagaria o aviso de um buraco
+     * que continua no arquivo — o operador precisa saber que aquele exame tem
+     * falha, mesmo que a memoria tenha voltado a aceitar.
+     *
+     * A marca e a nota ficam esperando a amostra seguinte (AUD-CORE-APP-030):
+     * a nota entrava antes, com o t_s de uma amostra que podia nao chegar ao
+     * arquivo. */
+    if(!examStoreAppend(&s)) {
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        return;
+    }
+    /* So o que FOI gravado entra no resumo diario: o painel e o CSV contam a
+     * mesma historia, inclusive quando a memoria falha no meio. */
+    examDailyAdd(&s);
+
     if(markerPending) {
-        s.flags |= EXAM_FLAG_MARKER;
         markerPending = false;
         markerCount++;
         /* Guarda o instante para que uma nota digitada DEPOIS desta amostra
@@ -618,20 +663,4 @@ static void gravaAmostra(void)
             pendingNote[0] = 0;
         }
     }
-
-    /* Gravacao que falha VIRA ALARME, e nao um retorno descartado.
-     *
-     * Antes o retorno era ignorado: a amostra sumia, sampleCount nao andava, e
-     * a tela seguia com o cronometro correndo e os graficos desenhando. Dava
-     * exame de quarenta minutos que exportava tres amostras, descoberto no
-     * Excel, depois que o paciente ja tinha ido.
-     *
-     * A condicao FICA ligada ate a proxima gravacao comecar. Limpar na
-     * primeira escrita que voltasse a funcionar apagaria o aviso de um buraco
-     * que continua no arquivo — o operador precisa saber que aquele exame tem
-     * falha, mesmo que a memoria tenha voltado a aceitar. */
-    if(!examStoreAppend(&s)) alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
-    /* So o que FOI gravado entra no resumo diario: o painel e o CSV contam a
-     * mesma historia, inclusive quando a memoria falha no meio. */
-    else                     examDailyAdd(&s);
 }

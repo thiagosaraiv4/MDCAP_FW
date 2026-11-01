@@ -16,6 +16,7 @@
 #include "gui/mdiTheme.h"
 #include "settingsStore.h"
 #include "alarms.h"
+#include "sensors.h"
 #include "examFlow.h"
 #include <stdio.h>
 #include <main.h>
@@ -176,7 +177,6 @@ void appTask(lv_timer_t * timer)
     static_assert(sizeof(dateFormat) / sizeof(dateFormat[0]) == __NUM_DATA_F__,
                   "a tabela de formatos e o enum dateFormat_t divergiram");
 
-    //hmbl.time++;
 
     localTime = rtc.get_time();
 
@@ -424,6 +424,10 @@ void appInit()
     lv_obj_add_event_cb(ic_silent, silenceEvent, LV_EVENT_CLICKED, NULL);
 
     alarmsInit();
+    /* No alvo o sensorsInit vem antes daqui, e o alarmsInit acaba de apagar a
+     * condicao que ele levantou. Antes do primeiro quadro nao ha nada que
+     * sustente dizer que o sensor responde (AUD-CORE-APP-043). */
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, !sensorsLinkUp());
     /* O pisca da prioridade alta tem meio periodo de 250 ms e o pulso sonoro dura
      * 150 ms, e o appTimer de 1 s nao serve para conduzir nenhum dos dois. Com
      * este tique cada fase oscila um tique em torno do valor do projeto, e a
@@ -443,7 +447,7 @@ void appInit()
  * reintroduzia o silencio perpetuo que a IEC 60601-1-8 nao permite.
  *
  * O sino continua onde estava. Quem manda nele e a maquina canonica, e o icone
- * ja le alarmsAudioPaused() -- ver app.cpp:96 e :331. */
+ * ja le alarmsAudioPaused(). */
 
 
 void PowerDown()
@@ -544,7 +548,7 @@ uint32_t appNowEpoch(void)
     struct tm t = rtc.get_time();
 
     uint32_t local;
-    /* Dominio de backup perdido deixa a struct zerada (ano 1900) e civilToEpoch
+    /* O LSE em falha deixa a struct zerada (ano 1900) e civilToEpoch
      * recusa. Devolver 0 e dizer "sem hora valida"; devolver um numero aqui
      * seria o mesmo 0xFFFFFFFF de antes, por outra porta. */
     if(!civilToEpoch(&t, &local)) return 0;

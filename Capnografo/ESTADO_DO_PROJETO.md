@@ -1,6 +1,8 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **31/10/2026** — **PRIORIDADE 1 DA AUDITORIA E ACHADOS MÉDIOS SEM DECISÃO CORRIGIDOS NO SIMULADOR: 001, 002, 003, 005, 006, 007, 012, 013, 017, 018 E N-3, E 019 EM PARTE.** O aviso de exame interrompido funciona no arranque real; os gráficos mostram sempre o exame certo e dizem de quem é; o painel do nitrogênio não atravessa paciente; a marca final vai ao arquivo; exame sem amostras não mostra o anterior; amostra corrompida fica fora do gráfico e do CSV; o exame começa inteiro ou nada muda; a busca volta ao cadastro com o digitado; a equação do predito persiste. Bateria: 1371 ok / 0 falhas na plataforma normal, 0 sumiram e 61 novos (`navtest-1371-aud-medios-oficial.log`), com 37 sabotagens novas pegas (23 em `auditoria-p1.py`, 14 em `auditoria-medios.py`), mais 13 antigas refeitas. **Heap do LVGL com folga curta, sem vazamento: ver abaixo.** **Sem commit e sem placa.** Detalhe logo abaixo.
+> Última atualização: **31/10/2026, noite** — **ACHADOS SEM TRAVA DA AUDITORIA: 030 A 034, 037 A 041, 043, 046, 048, 049, 051, 052 E 055.** Commit da prioridade 1 é o `f7534d6`, e o trabalho da noite veio no commit seguinte, os dois enviados ao GitHub em 01/11, a pedido do Thiago: 1403 ok / 0 falhas na rodada oficial. 30 controles negativos, sem janela, todos pegos pelo caso esperado: os 19 novos (B1 a B19), L4 e C5, com âncora nova, e os antigos dos caminhos alterados (P10, P11, P12, P19, P20, L3, L6, L7, L8); os demais controles antigos não foram repetidos, e as âncoras de todos conferem. **Sem placa.** Detalhe logo abaixo.
+>
+> Antes, em **31/10/2026** — **PRIORIDADE 1 DA AUDITORIA E ACHADOS MÉDIOS SEM DECISÃO CORRIGIDOS NO SIMULADOR: 001, 002, 003, 005, 006, 007, 012, 013, 017, 018 E N-3, E 019 EM PARTE.** O aviso de exame interrompido funciona no arranque real; os gráficos mostram sempre o exame certo e dizem de quem é; o painel do nitrogênio não atravessa paciente; a marca final vai ao arquivo; exame sem amostras não mostra o anterior; amostra corrompida fica fora do gráfico e do CSV; o exame começa inteiro ou nada muda; a busca volta ao cadastro com o digitado; a equação do predito persiste. Bateria: 1371 ok / 0 falhas na plataforma normal, 0 sumiram e 61 novos (`navtest-1371-aud-medios-oficial.log`), com 37 sabotagens novas pegas (23 em `auditoria-p1.py`, 14 em `auditoria-medios.py`), mais 13 antigas refeitas. **Heap do LVGL com folga curta, sem vazamento: ver abaixo.** **Commit `f7534d6`, sem placa.** Detalhe logo abaixo.
 >
 > Antes, em **30/10/2026** — **AUDITORIA DE `Core` E `Application/App`: 58 ACHADOS, QUATRO ALTOS, NENHUM CORRIGIDO.** Leitura arquivo por arquivo de 105 arquivos sobre o `c856017`, com cinco revisores, sete achados reproduzidos em execução e conferência contra DS14102, UM3223, ES0595 e RM0456. **O que muda para quem retoma: o aviso de exame interrompido (D-14, R16-07) não funciona no arranque real, e a bateria o dava por verificado.** Código e firmware não mudaram; os documentos foram postos em dia. Relatório em `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`, verificações em `Documentacao-SW-FW/14-VERIFICACOES-DA-AUDITORIA.md`, detalhe logo abaixo.
 >
@@ -80,14 +82,71 @@
 
 ---
 
+## 🧹 ACHADOS SEM TRAVA DA AUDITORIA (31/10/2026, noite)
+
+**Pedido do Thiago:** *"pode fazer o commit do que foi feito e seguir com os que podem
+ser feitos"*. O commit do que estava feito é o `f7534d6`, conferido numa cópia
+limpa: firmware com 516.604 B de código e 7 avisos, igual à árvore. O trabalho abaixo
+veio no commit seguinte, com o push dos dois, quando ele pediu em 01/11: *"pode fazer o
+commit e o push"*.
+
+| Achado | O que mudou | Onde |
+|---|---|---|
+| 030 | A marca e a nota só saem da fila quando a amostra entra no arquivo: recusada a amostra, vão na seguinte. No CSV, nota sem amostra não segura mais as seguintes, inclusive em arquivo já gravado | `examFlow.c`, `examStore.c` |
+| 031 | Leitura de nota que falha faz a exportação devolver falha | `examStore.c` |
+| 032 | O id do exame fechado é guardado antes de fechar, e não relido da lista: a leitura que falha depois não vira "falha ao salvar", nem derruba a D-10 no teto | `examFlow.c` |
+| 033 | `examFlowNotifyDeleted`: apagar o exame da monitoração leva a sem exame; apagar o interrompido tira o aviso | `examFlow.c`, `gui/examList.c` |
+| 034 | O painel Info aberto acompanha a medida, sem refazer a escolha do dia | `gui/calorimeter.c` |
+| 037 | `PRED_AGE_INFANT`: idade conhecida abaixo de um ano não é "desconhecida". Sem predito nas seis equações, na monitoração e no resultado | `predicted.c`, `gui/calResults.c` |
+| 038 | A tela inicial pergunta por `sensorsReadingCurrent()`: quadro recusado sai `--` | `gui/calHome.c` |
+| 039 | Restaurar padrões pede confirmação, nomeando o que se perde, nos três idiomas | `gui/calCalib.c`, `i18n.*` |
+| 040 | O Info usa `predictedPercent()`: acima do teto, sem percentual | `gui/calorimeter.c` |
+| 041 | O painel do nitrogênio passou a `USER_2` | `gui/nitroPanel.c` |
+| 043 | Depois do `alarmsInit`, o enlace volta a ser declarado caído, se ele não subiu | `app.cpp` |
+| 046 | Saíram `recording`, `showAverage`, `iginore*`, `EtCo2`, `Spo2`, `*Wave`, `PR`, `time` e `STR_PATIENT_NAME_SIZE`. O `mktime` ficou: ele preenche o `tm_wday` | `app.h`, `gui/general.c` |
+| 048, 051, 052, 056 | Comentários; o `_Static_assert` tautológico saiu | `board_shim.c`, `main.h`, `lv_conf.h`, `Rtc.hpp`, `app.*`, `Makefile`, `sensors.c`, `examStore.h`, `mdiTheme.c`, `mag.c` |
+| 049 | DOC-SW-05 cita função, e não número de linha | `05-PROJETO-DETALHADO.md` |
+| 055 | SVGs e gerador em `tools/icons/`, com caminho relativo | `tools/icons/`, `gui/lucide.*` |
+| 027, parte | O aviso no roteiro da bancada. O comentário de `demo_backends.c` continua falso: arquivo protegido | `ROTEIRO-BANCADA-1-DEVKIT.md` |
+
+**Escolhas minhas, que o Thiago pode mudar:**
+
+- **Apagar o exame encerrado pelo teto não leva a sem exame:** o paciente segue ligado, e a
+  D-10 manda manter os alarmes. O exame sai do estado, e o nitrogênio recusa gravar nele.
+- **A marca de uma amostra recusada vai no instante da amostra seguinte,** e não no pedido.
+- **`DEMO=0` agora arranca com o alarme de enlace aceso, e ele fica:** ninguém roda
+  `sensorsTick` nesse build (N-7). É o que o `sensors.c` promete, mas muda a tela.
+- **Nascimento no futuro segue idade desconhecida,** e não menor de um ano: ESPEN e Owen calculam.
+- **Do 046 não saíram `sensorSpO2`, `sensorCO2` nem o enum:** o enum indexa `Alarms[]`, e a
+  ordem dele decide o FR máximo ligado de fábrica, que é decisão do RT.
+
+**Como foi verificado.** Cada caso entrou ANTES da correção: 17 falhas
+(`D:\arquivo-capnografo\referencias\navtest-baixos-vermelho.log`). Depois, 1403 ok / 0
+falhas na **rodada oficial** (Thiago liberou a tela), 0 sumiram e 32 novos contra os 1371;
+log em `navtest-1403-aud-baixos-oficial.log`. 30 controles negativos, sem janela, todos pegos pelo caso esperado: os 19 novos (B1 a B19), L4 e C5, com âncora nova, e os antigos dos caminhos alterados (P10, P11, P12, P19, P20, L3, L6, L7, L8); os demais controles antigos não foram repetidos, e as âncoras de todos conferem. Capturas na plataforma normal: 41,
+7 diferenças contra `tiros-20261031-aud-p1`, as mesmas da rodada sem janela. Abri a 14 e a
+32: nos gráficos só a hora do rodapé, e na 14 a variação em `0%`, e não `--`, porque o Info
+agora acompanha a medida. Nova referência: `tiros-20261031-aud-baixos`. Firmware pelo
+Makefile: 518.076 B de código, `DEMO=0` 515.908 B, os 7 avisos de sempre. Sem placa.
+
+**O que ficou de fora, e por quê:** 029, 035 e 045 são decisões (§14); 036 pede lugar de
+mensagem na tela geral, e a recusa do RTC só existe na placa; 042, 044, 053 e 058 pedem
+placa; 047 é jurídico; 050 quebraria os atalhos da bateria, e o desenho depende da
+decisão do 010; 054 fica porque a remoção em lote depende do Anexo A, que não entrou no
+documento, e o `FT5xx6` pode ser da placa do produto.
+
+**O que falta:** as decisões do DOC-SW-15, e a placa.
+
+---
+
 ## 🛠️ PRIORIDADE 1 DA AUDITORIA E ACHADOS MÉDIOS SEM DECISÃO (31/10/2026)
 
 **Pedidos do Thiago.** Em 30/10, a prioridade 1 da §16. Em 31/10, ao desligar o
 monitor: *"pode seguir ate terminar faz a de maior e media prioridade amanha reviso"*.
 Li assim: a prioridade 2 da §16 são decisões do RT, que não entram em delegação, e
 por isso viraram o DOC-SW-15, com proposta; dos achados de severidade alta e média,
-corrigi os que não dependem de decisão, de bancada nem de arquivo protegido. **Nada
-foi commitado:** ele não pediu, e disse que revisa amanhã. Cada caso entrou ANTES da
+corrigi os que não dependem de decisão, de bancada nem de arquivo protegido. O commit
+veio depois, a pedido dele: `f7534d6`. Cada caso entrou ANTES da
 correção e foi visto falhar: 28 falhas na primeira leva
 (`D:\arquivo-capnografo\referencias\navtest-p1-vermelho.log`). Na segunda, 14
 (`navtest-p2-vermelho.log`), das quais 9 sumiram com a correção. As outras 5 eram
@@ -151,7 +210,7 @@ ou decisão; 008, 009, 010, 011 e 016 são decisões (DOC-SW-15); 014, 015, 020 
 pedem backend ou placa; 022 mexe em periférico sem bancada; 023 e 027 mexem em
 arquivo protegido. Na prioridade 3, seguem 043 e N-7.
 
-**O que falta:** a revisão do Thiago e o commit, que ele não pediu; e a placa. O pacote
+**O que falta:** a placa. O pacote
 1.0.14 entregue continua com os defeitos antigos, e a tag `v1.0.14` segue sem criar.
 
 ---

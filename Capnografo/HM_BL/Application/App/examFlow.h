@@ -164,6 +164,10 @@ void examFlowAbort(void);
 /** Fecha e salva o exame. Devolve o id gravado, ou 0 em falha. */
 uint32_t examFlowFinish(void);
 
+/** O exame `id` foi apagado da memoria: esquece-o, se for o da monitoracao ou o
+ *  do aviso de interrompido (AUD-CORE-APP-033). */
+void examFlowNotifyDeleted(uint32_t id);
+
 /** Teto de uma sessao de exame (decisao D-4 de 25/09/2026): 24 h continuas.
  *  Ao chegar nele o exame e finalizado e salvo sozinho. Mantem o tempo do exame,
  *  em ms num uint32_t, a 49 dias de distancia do estouro. */

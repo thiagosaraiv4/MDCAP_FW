@@ -122,8 +122,8 @@ extern GPU2D_HandleTypeDef hgpu2d;
 void BoardShim_Gpu2dInit(void);
 #endif
 
-/* Linhas de habilitacao do produto. No kit apontam para pinos livres: ver
- * board_shim.c. */
+/* Linhas de habilitacao do produto. No kit apontam para PD0 e PD1: ver abaixo e
+ * o board_shim.c. */
 #define PRH_EN_GPIO_Port   GPIOD
 /* ⚠ PD0 e PD1 NAO sao pinos livres: o UM3223 diz que sao LCD_B4 e LCD_B5,
  * bits do canal azul do painel. Os defines ficam porque a aplicacao os usa,

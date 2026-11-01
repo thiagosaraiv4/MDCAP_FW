@@ -643,6 +643,15 @@ static const strLang_t str[STR_COUNT] = {
     [STR_CAL_RANGE]  = {"faixa", "range", "rango"},
     [STR_CAL_DEFAULTS] = {"Restaurar padrões", "Restore defaults",
                           "Restaurar valores"},
+    [STR_CAL_DEFAULTS_CONFIRM] = {"Restaurar os padrões?\n\n"
+                                  "A calibração é apagada: fatores, data e referências.\n"
+                                  "Só um técnico com cilindro de gás a refaz.",
+                                  "Restore defaults?\n\n"
+                                  "The calibration is erased: factors, date and references.\n"
+                                  "Only a technician with a gas cylinder can redo it.",
+                                  "¿Restaurar los valores?\n\n"
+                                  "Se borra la calibración: factores, fecha y referencias.\n"
+                                  "Solo un técnico con cilindro de gas la rehace."},
     [STR_CAL_REFS]   = {"Gás de referência do cilindro", "Cylinder reference gas",
                         "Gas de referencia del cilindro"},
     /* Por que digitar em vez de assumir a mistura nominal. */

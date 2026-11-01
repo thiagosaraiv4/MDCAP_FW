@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-05, Projeto detalhado |
 | **Cláusula** | IEC 62304 §5.4 (detalhamento em unidades), §5.4.2 a §5.4.4 (interfaces e verificação do projeto) |
-| **Base** | código no commit `c556901` |
+| **Base** | código no commit `c556901`, com as correções registradas até 31/10/2026; cita função, e não número de linha |
 | **Situação** | rascunho técnico |
 
 Para cada item: o que ele garante, a interface que os outros usam, as constantes
@@ -17,7 +17,7 @@ achá-las sem ler o código.
 ## 1. Fluxo do exame — `examFlow.c/.h`
 
 **Garante:** uma fonte de verdade só para o estado do exame; as telas não
-guardam estado próprio (`examFlow.h:5-13`).
+guardam estado próprio (cabeçalho de `examFlow.h`).
 
 | Função | Transição | Chamada por |
 |---|---|---|
@@ -59,10 +59,10 @@ backend.
 
 - `sensorBackend_t` com `init`, `poll` e `deinit`. O driver do MAG4 implementará
   essas três, e nada acima muda.
-- **Leitura não finita é recusada na entrada** (`leituraFinita`, `sensors.c:106-126`; o predicado recusa também módulo acima de 10⁶),
+- **Leitura não finita é recusada na entrada** (`leituraFinita`, em `sensors.c`; o predicado recusa também módulo acima de 10⁶),
   com guarda de compilação contra `-ffast-math`.
 - **Deriva** RQ = VCO2/VO2 e REE por Weir abreviado, num lugar só
-  (`derive`, `sensors.c:64-93`), e só com consumo medido: abaixo de 1 mL/min de
+  (`derive`, em `sensors.c`), e só com consumo medido: abaixo de 1 mL/min de
   VO2, ou com VCO2 negativo, os dois valem zero (R-5).
 - **Enlace:** sem quadro por 3 s (`SENSOR_TIMEOUT_MS`) levanta
   `ALARM_TECH_SENSOR_LINK`; falha acusada pelo sensor levanta
@@ -102,12 +102,12 @@ faixa mostra a mais grave e "+N" (D-16, 17/10).
 **Quando vale:** as regras fisiológicas só são julgadas com o paciente ligado,
 pelo `examFlowPatientConnected()`: exame ao vivo (READY ou RECORDING), ou
 encerrado pelo teto de 24 h (D-10, 16/10). SETUP e CALIBRATING ficam de fora
-de propósito (`alarms.c:248-254`), e o encerrado pelo operador desde 25/09
+de propósito (`alarms.c`, antes de `evaluate`), e o encerrado pelo operador desde 25/09
 (D-1). **A FR só é julgada no modo Ventilador** (D-2).
 
 **Limites:** de fábrica, os de calorimetria nascem desligados. O **máximo de FR
-nasce ligado em 35 irpm**, por causa da ordem do enum (`appDefaults.c:22`). Os
-valores sugeridos (`alarms.c:87-94`) **não são limiares clínicos validados**:
+nasce ligado em 35 irpm**, por causa da ordem do enum (`resetSettings`, em `appDefaults.c`). Os
+valores sugeridos (`alarmsSuggestions`, em `alarms.c`) **não são limiares clínicos validados**:
 derivam das faixas de plausibilidade, enquanto a planilha de requisitos clínicos
 não chega.
 
@@ -203,7 +203,7 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
   suspeita na média e vira buraco na curva. Arquivo criado sem cabeçalho é
   removido (R16-29).
 
-**Conhecido:** abortar a gravação **apaga** o arquivo (`examStore.c:223-229`),
+**Conhecido:** abortar a gravação **apaga** o arquivo (`examStoreAbort`),
 depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como
 "interrompido" fica como débito (D-5). `readHeader` recusa versão mais nova:
 um exame v3 não abre num firmware anterior a 27/10/2026.
@@ -251,9 +251,9 @@ Comandos de dois bytes terminados em CR (`0x0D`): `0xC1` autocalibração, `0xCB
 inicia exame, `0xCF` encerra. **A espera de 40 s é regra do `mag.c`:** antes dela,
 `magIniciaExame()` recusa e nada é enviado. **Mas o exame não bloqueia pela
 recusa:** `examFlowStartRecording` faz `(void)magIniciaExame();`
-(`examFlow.c:208-212`, "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
+(comentário "emite, não bloqueia"), e grava mesmo com o MAG recusando. A
 barreira efetiva hoje é a duração da tela de calibração: no aparelho, 6 passos de
-6.667 ms, que não terminam antes dos 40 s (`testFlow.c:930-940`); no simulador,
+6.667 ms, que não terminam antes dos 40 s (comentário dos passos de 6667 ms, em `testFlow.c`); no simulador,
 3 s.
 
 O transporte é trocável (`magSetTransport`). No firmware é a UART4 a 115200 8N1:

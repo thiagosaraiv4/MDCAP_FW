@@ -73,8 +73,6 @@ extern "C" {
 #define ICON_BLUETOOTH			"į"
 #define ICON_ADDRESS_CARD		"İ"
 
-#define STR_PATIENT_NAME_SIZE   64
-
 /**
  * @brief Weak attribute definition.
  *
@@ -191,8 +189,7 @@ typedef enum
  * Estas variáveis ficam com o alarme DESATIVADO de fábrica. O limiar genérico de 120 do
  * DEFAULT_MAX_THRESHOLD não faz sentido nas suas unidades — REE normal ronda os
  * 1800 Kcal/d e VO2 os 250 mL/min, ou seja, um paciente saudável dispararia alarme
- * permanente. Além disso o ecrã de ajuste de alarmes (setAlarms.c) ainda só expõe
- * EtCO2/SpO2/FR/PR, portanto não haveria forma de os desligar pela interface.
+ * permanente. Quem liga cada limite é o operador, na tela de limites (gui/calAlarms.c).
  */
 #define DEFAULT_CAL_MIN_ENABLE false
 #define DEFAULT_CAL_MAX_ENABLE false
@@ -229,18 +226,11 @@ typedef struct
      */
     struct
     {
-    	uint16_t EtCo2; /**< End-tidal CO2 concentration. */
-    	uint16_t Spo2;  /**< Oxygen saturation (SpO2). */
-    	uint16_t EtCo2Wave; /**< End-tidal CO2 wave data. */
-    	uint16_t Spo2Wave;  /**< Oxygen saturation (SpO2) wave data. */
     	uint16_t FR;    /**< Respiratory rate. */
-    	uint16_t PR;    /**< Pulse rate (Heart rate). */
     	float REE;      /**< Resting Energy Expenditure (Kcal/d). */
     	float RQ;       /**< Respiratory Quotient (dimensionless). */
     	float VO2;      /**< O2 consumption (mL/min). */
     	float VCO2;     /**< CO2 production (mL/min). */
-    	uint16_t VO2Wave;  /**< VO2 wave data, for dual-series chart. */
-    	uint16_t VCO2Wave; /**< VCO2 wave data, for dual-series chart. */
     	float FiO2;     /**< Fraction of inspired O2 (%). */
     	float FeO2;     /**< Fraction of expired O2 (%). */
     	float FeCO2;    /**< Fraction of expired CO2 (%). */
@@ -303,18 +293,8 @@ typedef struct
 
     struct
     {
-        bool iginoreOnlyThis;
-        bool iginoreNextOccurrence;
-        bool iginore5Minutes;
-        bool iginore30Minutes;
-
-        uint32_t iginore5MinutesTimeOut;
-        uint32_t iginore30MinutesTimeOut;
-
         testMode_t testMode;   /**< Ventilador ou Espontaneo (ERU-M01/M02). */
         examType_t examType;   /**< Pontual ou continuo. Escolhido no cadastro. */
-        bool showAverage;      /**< Alternancia Atual/Medio da barra inferior (ERU-R02). */
-        bool recording;        /**< Gravacao em curso (ERU-R04). */
         /** Nitrogenio urinario de 24 h do exame da monitoracao, em decigramas;
          *  0 = nao informado (D-20, 27/10/2026). Zera com exame novo. */
         uint16_t urineN_dg;
@@ -371,7 +351,6 @@ typedef struct
 
     bool powerOn;
 
-    time_t time;                 /**< Current system time. */
 } system_t;
 
 

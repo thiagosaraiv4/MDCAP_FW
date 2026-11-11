@@ -22,6 +22,10 @@
 #include <main.h>
 #include <Drivers.hpp>
 
+/* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
+ * desenho. Ver guiSame.h (bancada 2, 11/11/2026). */
+#include "gui/guiSame.h"
+
 system_t hmbl;
 lv_obj_t * StatusBar;
 lv_obj_t * lb_patient_data;
@@ -152,6 +156,10 @@ static void alarmTask(lv_timer_t * timer)
     lv_obj_set_style_text_color(ic_silent, c, 0);
 }
 
+
+/* Um disparo do timer do alarme, como o LVGL o faria: para a bateria conferir o
+ * que a barra pede para desenhar a cada 100 ms (bancada 2, 11/11/2026). */
+void appAlarmTaskForTest(void) { alarmTask(NULL); }
 
 void appTask(lv_timer_t * timer)
 {

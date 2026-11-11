@@ -191,6 +191,9 @@ void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart);
 /** Os TREND_POINTS pontos, 1 onde ha marcador. Indice 0 = o mais antigo. */
 const uint8_t * calorimeterTrendMarks(void);
 
+/** As marcas de evento da curva de energia acumulada, no eixo dela. */
+const uint8_t * calorimeterEnergyMarks(void);
+
 /** Idem, 1 onde a amostra daquele instante nao valia para media. */
 const uint8_t * calorimeterTrendBad(void);
 

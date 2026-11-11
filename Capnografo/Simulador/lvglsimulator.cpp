@@ -65,6 +65,10 @@
 /* A matriz de botoes guarda a area calculada de cada tecla. O caso do alvo das
  * teclas (RS-IHM-06, 14/10/2026) le dali, em vez de refazer a conta do layout. */
 #include "widgets/buttonmatrix/lv_buttonmatrix_private.h"
+/* LV_INV_BUF_SIZE: quantas areas cabem num quadro (casos da bancada 2). */
+#include "display/lv_display_private.h"
+#include <vector>
+#include <algorithm>
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
@@ -8899,6 +8903,602 @@ static void runCacheDeGlifoTests()
     ttFontCacheReset();
 }
 
+/* ---- BANCADA 2 (11/11/2026): O QUE A TELA PEDE PARA DESENHAR ---------------
+ *
+ * A bancada 1 (10/11) deixou a monitoracao e os graficos com quadros de 91 a
+ * 93 ms. A leitura do codigo em 11/11 achou tres causas do lado do aplicativo:
+ * o grafico ampliado era mandado redesenhar inteiro a cada 500 ms sem dado
+ * novo; texto e cor iguais eram regravados a cada tique (o LVGL nao compara, e
+ * regravar invalida); e mais areas que LV_INV_BUF_SIZE num quadro viram tela
+ * inteira. Estes casos olham o que CHEGA AO DISPLAY: g_perf.inv_calls conta
+ * cada invalidacao aceita, pelo mesmo evento que o firmware usa
+ * (perfDisplayAttach, perf_measure.c). "Nao pede desenho" e contagem zero.
+ * Nada aqui roda lv_timer_handler() entre a contagem e a conferencia: os
+ * disparos sao os ganchos, um por vez.
+ * Controles negativos em tools/controles/bancada-2.py.
+ * ------------------------------------------------------------------------ */
+static lv_point_t b2Alvo = { -1, -1 };
+static uint32_t   b2NoAlvo;
+
+static void b2InvalCb(lv_event_t * e)
+{
+    const lv_area_t * a = (const lv_area_t *)lv_event_get_param(e);
+    if(a && b2Alvo.x >= a->x1 && b2Alvo.x <= a->x2 && b2Alvo.y >= a->y1 && b2Alvo.y <= a->y2)
+        b2NoAlvo++;
+}
+
+/* Passa a contar as invalidacoes que cobrem o centro deste objeto. */
+static void b2Mira(lv_obj_t * o)
+{
+    static bool ligado = false;
+    if(!ligado) {
+        lv_display_add_event_cb(lv_display_get_default(), b2InvalCb, LV_EVENT_INVALIDATE_AREA, NULL);
+        ligado = true;
+    }
+    lv_area_t c;
+    lv_obj_get_coords(o, &c);
+    b2Alvo.x = (c.x1 + c.x2) / 2;
+    b2Alvo.y = (c.y1 + c.y2) / 2;
+    b2NoAlvo = 0;
+}
+
+/* n areas de 4x4 px, separadas: nao se juntam nem cabem uma na outra. */
+static void b2Quadradinhos(uint32_t n)
+{
+    lv_obj_t * scr = lv_screen_active();
+    for(uint32_t i = 0; i < n; i++) {
+        lv_area_t a;
+        a.x1 = 8 + (int32_t)(i % 16u) * 48;
+        a.y1 = 8 + (int32_t)(i / 16u) * 40;
+        a.x2 = a.x1 + 3;
+        a.y2 = a.y1 + 3;
+        lv_obj_invalidate_area(scr, &a);
+    }
+}
+
+static void runContadoresTests()
+{
+    navLog << "== bancada 2: os contadores de quadro ==";
+    const uint32_t SEM = 0xFFFFFFFFu;
+    const uint32_t N = LV_INV_BUF_SIZE;
+    loadCalHomeScreen();
+    settleAnims();
+    lv_refr_now(NULL);
+
+    uint32_t est0 = g_perf.inv_overflow, int0 = g_perf.full_frames;
+    const uint32_t px0 = g_perf.draw_px_sum, ped0 = g_perf.inv_calls;
+    g_perf.pre_us = SEM;
+    g_perf.layout_us = SEM;
+    b2Quadradinhos(N);
+    lv_refr_now(NULL);
+    navLog << QString("      contadores: %1 areas pedidas, %2 pedidos contados, %3 areas no quadro, %4 px")
+                  .arg(N).arg(g_perf.inv_calls - ped0).arg(g_perf.inv_areas).arg(g_perf.draw_px_sum - px0);
+    navCheck("contadores: as areas separadas de um quadro sao contadas uma a uma, nos pedidos e no quadro",
+             g_perf.inv_calls - ped0 == N && g_perf.inv_areas == N);
+    navCheck("contadores: cabendo todas, nao ha estouro nem quadro de tela inteira",
+             g_perf.inv_overflow == est0 && g_perf.full_frames == int0);
+    navCheck("contadores: o quadro soma os pixels das areas desenhadas",
+             g_perf.draw_px_sum - px0 == N * 16u);
+    navCheck("contadores: o quadro desenhado anota o tempo ate o desenho comecar e o do leiaute",
+             g_perf.pre_us != SEM && g_perf.layout_us != SEM);
+
+    est0 = g_perf.inv_overflow;
+    int0 = g_perf.full_frames;
+    b2Quadradinhos(N + 1u);
+    const uint32_t estDepois = g_perf.inv_overflow;
+    lv_refr_now(NULL);
+    navCheck("contadores: uma area alem das que cabem conta um estouro", estDepois == est0 + 1u);
+    navCheck("contadores: e o quadro do estouro e de tela inteira, com uma area so",
+             g_perf.full_frames == int0 + 1u && g_perf.inv_areas == 1u);
+
+    est0 = g_perf.inv_overflow;
+    b2Quadradinhos(N);
+    b2Quadradinhos(1u);                 /* a primeira de novo: ja esta guardada */
+    navCheck("contadores: com tudo ocupado, area que ja esta guardada nao conta como estouro",
+             g_perf.inv_overflow == est0);
+    lv_refr_now(NULL);
+
+    g_perf.cal_us = SEM;
+    calorimeterTaskForTest();
+    navCheck("contadores: o tique da monitoracao anota a duracao", g_perf.cal_us != SEM);
+    g_perf.best_us = SEM;
+    (void)examResultsFindBestWindow(5);
+    navCheck("contadores: a busca dos melhores minutos anota a duracao", g_perf.best_us != SEM);
+    g_perf.charts_us = SEM;
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    calChartsMirrorTickForTest();
+    navCheck("contadores: o espelho dos graficos ampliados anota a duracao", g_perf.charts_us != SEM);
+    loadCalHomeScreen();
+    settleAnims();
+}
+
+static QString b2Numeros(void)
+{
+    QString s;
+    for(uint32_t i = 0; i < 7u; i++)
+        if(calorimeterValueLabel(i)) s += QString::fromUtf8(lv_label_get_text(calorimeterValueLabel(i))) + "|";
+    return s;
+}
+
+static QString b2Inicial(void)
+{
+    QString s;
+    for(uint32_t i = 0; i < 4u; i++)
+        if(calHomeMetricLabel(i)) s += QString::fromUtf8(lv_label_get_text(calHomeMetricLabel(i))) + "|";
+    return s;
+}
+
+static void b2OutroPaciente(void)
+{
+    smPaciente(310.0f);
+    smLeitura.FiO2 = 30.0f;  smLeitura.FeO2 = 25.5f;  smLeitura.FeCO2 = 4.1f;
+    smLeitura.VE   = 9.5f;   smLeitura.VT   = 520;    smLeitura.FR    = 18;
+}
+
+static void runTelaParadaTests()
+{
+    navLog << "== bancada 2: tela parada nao pede desenho ==";
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    sensorsTick(500);
+    sensorsTick(500);
+
+    /* --- a tela inicial --- */
+    loadCalHomeScreen();
+    settleAnims();
+    appAlarmTaskForTest();
+    calHomeStateTaskForTest();
+    calHomeStateTaskForTest();
+    lv_refr_now(NULL);
+    uint32_t c0 = g_perf.inv_calls;
+    for(int i = 0; i < 4; i++) calHomeStateTaskForTest();
+    navLog << QString("      tela inicial parada: %1 pedidos de desenho em 4 disparos de 500 ms")
+                  .arg(g_perf.inv_calls - c0);
+    navCheck("bancada 2: a tela inicial parada nao pede desenho a cada 500 ms", g_perf.inv_calls == c0);
+
+    const QString iniAntes = b2Inicial();
+    b2OutroPaciente();
+    sensorsTick(500);
+    c0 = g_perf.inv_calls;
+    calHomeStateTaskForTest();
+    navLog << QString("      tela inicial: '%1' -> '%2'").arg(iniAntes, b2Inicial());
+    navCheck("bancada 2: e a leitura que muda pede desenho, e o numero da tela inicial muda",
+             g_perf.inv_calls > c0 && b2Inicial() != iniAntes);
+    smPaciente(250.0f);
+    sensorsTick(500);
+    calHomeStateTaskForTest();
+
+    /* --- o sino da barra, a cada 100 ms --- */
+    appAlarmTaskForTest();
+    appAlarmTaskForTest();
+    lv_refr_now(NULL);
+    const bool semAlarme = (alarmsHighest() == ALARM_PRIO_NONE);
+    c0 = g_perf.inv_calls;
+    for(int i = 0; i < 10; i++) appAlarmTaskForTest();
+    navLog << QString("      barra sem alarme: %1 pedidos de desenho em 10 tiques de 100 ms")
+                  .arg(g_perf.inv_calls - c0);
+    navCheck("bancada 2: sem alarme, o tique de 100 ms da barra nao pede desenho",
+             semAlarme && g_perf.inv_calls == c0);
+    const lv_color_t corAntes = lv_obj_get_style_text_color(calHomeStateIcon(), LV_PART_MAIN);
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+    for(int i = 0; i < 20 && alarmsHighest() == ALARM_PRIO_NONE; i++) appAlarmTaskForTest();
+    appAlarmTaskForTest();
+    navCheck("bancada 2: e o alarme que aparece pede desenho (a faixa entra)",
+             alarmsHighest() != ALARM_PRIO_NONE && g_perf.inv_calls > c0);
+    /* A cor que muda tem de ser gravada. O icone de estado da tela inicial
+     * deixa o verde quando ha alarme tecnico. */
+    calHomeStateTaskForTest();
+    const lv_color_t corDepois = lv_obj_get_style_text_color(calHomeStateIcon(), LV_PART_MAIN);
+    navCheck("bancada 2: e a cor que muda e gravada: o icone de estado da tela inicial muda com o alarme tecnico",
+             lv_color_eq(corAntes, COL_OK) && !lv_color_eq(corDepois, corAntes));
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    alarmsInit();
+    sensorsTick(500);
+    sensorsTick(500);
+    appAlarmTaskForTest();
+
+    /* --- a monitoracao ---
+     * Dois lotes de 4 leituras seguidas: a cada 10 s (20 leituras) entra um
+     * ponto na tendencia, e esse redesenho e devido. So um dos lotes pode
+     * pega-lo; o outro tem de sair zerado. */
+    examFlowEnterMonitoring();
+    loadCalorimeterScreen();
+    settleAnims();
+    smPasso(6);
+    lv_refr_now(NULL);
+    uint32_t lote[2];
+    for(int b = 0; b < 2; b++) {
+        c0 = g_perf.inv_calls;
+        smPasso(4);
+        lote[b] = g_perf.inv_calls - c0;
+        lv_refr_now(NULL);
+    }
+    navLog << QString("      monitoracao, mesmos valores: %1 e %2 pedidos de desenho em dois lotes de 4 leituras")
+                  .arg(lote[0]).arg(lote[1]);
+    navCheck("bancada 2: na monitoracao, leitura nova com os mesmos valores nao pede desenho",
+             qMin(lote[0], lote[1]) == 0u);
+
+    const QString numAntes = b2Numeros();
+    b2OutroPaciente();
+    c0 = g_perf.inv_calls;
+    const uint32_t est0 = g_perf.inv_overflow;
+    smPasso(1);
+    const uint32_t pedidos = g_perf.inv_calls - c0;
+    lv_refr_now(NULL);
+    navLog << QString("      monitoracao, todos os numeros mudando: %1 pedidos, %2 areas no quadro (cabem %3), estouros %4")
+                  .arg(pedidos).arg(g_perf.inv_areas).arg(LV_INV_BUF_SIZE).arg(g_perf.inv_overflow - est0);
+    navCheck("bancada 2: e a leitura com outros valores pede desenho, e os numeros mudam",
+             pedidos > 0u && b2Numeros() != numAntes);
+    navCheck("bancada 2: a leitura que muda todos os numeros da monitoracao nao estoura as areas do quadro",
+             g_perf.inv_overflow == est0);
+
+    /* --- os graficos ampliados, ao vivo --- */
+    smPaciente(250.0f);
+    smPasso(2);
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    calChartsMirrorTickForTest();
+    lv_refr_now(NULL);
+    const uint32_t pts = calorimeterTrendPoints();
+    c0 = g_perf.inv_calls;
+    for(int i = 0; i < 4; i++) calChartsMirrorTickForTest();
+    navLog << QString("      grafico ampliado parado: %1 pedidos de desenho em 4 disparos de 500 ms")
+                  .arg(g_perf.inv_calls - c0);
+    navCheck("bancada 2: com o grafico ampliado parado, o espelho de 500 ms nao pede desenho",
+             calChartsMirrorRunning() && g_perf.inv_calls == c0);
+
+    const int32_t ultimoAntes = calChartsGasesArray()[pts - 1u];
+    smPaciente(310.0f);
+    smPasso(22);                              /* mais de 10 s: entra ponto na tendencia */
+    lv_refr_now(NULL);
+    b2Mira(calChartsGasesChart());
+    calChartsMirrorTickForTest();
+    navLog << QString("      grafico ampliado, ponto novo: ultimo %1 -> %2, %3 pedidos sobre o grafico")
+                  .arg(ultimoAntes).arg(calChartsGasesArray()[pts - 1u]).arg(b2NoAlvo);
+    navCheck("bancada 2: com ponto novo na tendencia, o espelho manda redesenhar o grafico, e o ponto e o novo",
+             b2NoAlvo > 0u && calChartsGasesArray()[pts - 1u] != ultimoAntes);
+
+    /* --- os graficos ampliados, lendo do arquivo e arrastados no tempo --- */
+    examFlowStartRecording();
+    smPasso(1500, true);                      /* 12,5 min gravados, com o VO2 variando */
+    const uint32_t gravando = examStoreRecordingId();
+    calChartsSetSource(gravando);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);   /* 1 h: do arquivo */
+    calChartsMirrorTickForTest();
+    lv_refr_now(NULL);
+    c0 = g_perf.inv_calls;
+    for(int i = 0; i < 4; i++) calChartsMirrorTickForTest();
+    navLog << QString("      grafico afastado, do arquivo: %1 pedidos de desenho em 4 disparos (%2 amostras gravadas)")
+                  .arg(g_perf.inv_calls - c0).arg(examStoreSampleCount(gravando));
+    navCheck("bancada 2: afastado, lendo do arquivo e parado, o espelho nao pede desenho",
+             examStoreSampleCount(gravando) > 70u && g_perf.inv_calls == c0);
+
+    calChartsSetSource(gravando);             /* de volta aos 10 min, no agora */
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    calChartsMirrorTickForTest();
+    lv_refr_now(NULL);
+    const std::vector<int32_t> original(calChartsGasesArray(), calChartsGasesArray() + pts);
+    const int32_t larg = lv_obj_get_content_width(calChartsGasesChart());
+    b2Mira(calChartsGasesChart());
+    calChartsPanForTest(larg / 4);
+    const bool andou = calChartsViewBack() > 0u;
+    const bool outra = !std::equal(original.begin(), original.end(), calChartsGasesArray());
+    const uint32_t ida = b2NoAlvo;
+    lv_refr_now(NULL);
+    c0 = g_perf.inv_calls;
+    for(int i = 0; i < 3; i++) calChartsMirrorTickForTest();
+    const bool paradoNoPassado = (g_perf.inv_calls == c0);
+    b2NoAlvo = 0;
+    lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+    const uint32_t volta = b2NoAlvo;
+    const bool igual = std::equal(original.begin(), original.end(), calChartsGasesArray());
+    navLog << QString("      arrasto: andou %1 amostras, curva outra %2, pedidos sobre o grafico na ida %3 e na volta %4, igual a de antes %5")
+                  .arg(andou ? "sim" : "nao").arg(outra).arg(ida).arg(volta).arg(igual);
+    navCheck("bancada 2: arrastar no tempo manda redesenhar o grafico, com outra curva", andou && outra && ida > 0u);
+    navCheck("bancada 2: parado no passado, o espelho nao pede desenho", andou && paradoNoPassado);
+    navCheck("bancada 2: voltar ao agora manda redesenhar o grafico, e a curva e a de antes",
+             volta > 0u && igual && calChartsViewBack() == 0u);
+
+    b2Alvo.x = -1;
+    loadCalorimeterScreen();
+    calChartsMirrorTickForTest();
+    const uint32_t id = examFlowFinish();
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+    settleAnims();
+}
+
+/* ---- BANCADA 2: A MARCA DE EVENTO NA CURVA RETA (11/11/2026) ---------------
+ *
+ * O espelho so manda redesenhar o grafico ampliado quando o que ele mostra
+ * mudou. Paciente estavel da curva reta: o ponto novo e igual aos outros, o
+ * vetor depois de rolar e o mesmo, e de fato nao ha o que redesenhar. Mas a
+ * marca de evento rola junto, e ai SO a marca muda. Se a comparacao olhasse so
+ * as series, a barra verde da marca ficaria parada no lugar errado.
+ * ------------------------------------------------------------------------ */
+static void runEspelhoMarcaTests()
+{
+    navLog << "== bancada 2: a marca de evento na curva reta ==";
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    loadCalorimeterScreen();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(1300);                            /* 65 pontos: a tendencia inteira no mesmo valor */
+
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    calChartsMirrorTickForTest();
+    lv_refr_now(NULL);
+    const uint32_t pts = calorimeterTrendPoints();
+    const std::vector<int32_t> reta(calChartsGasesArray(), calChartsGasesArray() + pts);
+    bool tudoIgual = (reta[0] != LV_CHART_POINT_NONE);
+    for(uint32_t i = 1; i < pts; i++) if(reta[i] != reta[0]) tudoIgual = false;
+    auto segueReta = [&]() { return std::equal(reta.begin(), reta.end(), calChartsGasesArray()); };
+
+    b2Mira(calChartsGasesChart());
+    smPasso(20);                              /* entra um ponto, igual aos outros */
+    b2NoAlvo = 0;
+    calChartsMirrorTickForTest();
+    navLog << QString("      curva reta em %1: ponto novo igual, %2 pedidos sobre o grafico").arg(reta[0]).arg(b2NoAlvo);
+    navCheck("bancada 2: curva reta, o ponto novo e igual aos outros: a tela ja mostra isso, e o espelho nao pede desenho",
+             tudoIgual && segueReta() && b2NoAlvo == 0u);
+
+    /* A marca entra na tendencia com o ponto seguinte ao da amostra que a
+     * levou, e nao necessariamente no primeiro: anda de ponto em ponto ate ela
+     * chegar ao fim da curva, e confere o disparo em que chegou. */
+    examFlowMarker();
+    uint32_t comMarca = 0;
+    bool marcaNoFim = false;
+    for(int k = 0; k < 3 && !marcaNoFim; k++) {
+        smPasso(20);
+        b2NoAlvo = 0;
+        calChartsMirrorTickForTest();
+        comMarca = b2NoAlvo;
+        marcaNoFim = calorimeterTrendMarks()[pts - 1u] != 0u;
+    }
+    navCheck("bancada 2: entra a marca de evento na curva reta: so a marca mudou, e o espelho manda redesenhar",
+             tudoIgual && segueReta() && marcaNoFim && comMarca > 0u);
+
+    smPasso(20);                              /* a marca anda uma casa */
+    b2NoAlvo = 0;
+    calChartsMirrorTickForTest();
+    const bool marcaAndou = calorimeterTrendMarks()[pts - 2u] != 0u && calorimeterTrendMarks()[pts - 1u] == 0u;
+    navLog << QString("      marca: no fim %1 (%2 pedidos); andou %3 (%4 pedidos)")
+                  .arg(marcaNoFim).arg(comMarca).arg(marcaAndou).arg(b2NoAlvo);
+    navCheck("bancada 2: e quando a marca anda uma casa, tambem manda", segueReta() && marcaAndou && b2NoAlvo > 0u);
+
+    /* A faixa cinza do trecho que nao vale, do mesmo jeito: FiO2 acima do
+     * limite de confiabilidade marca a amostra, e o VO2 e o VCO2 seguem os
+     * mesmos. No grafico dos gases, so a faixa muda.
+     *
+     * ANTES, A MARCA TEM DE SAIR DA TELA. Ela anda uma casa por ponto, e
+     * enquanto anda e a comparacao das MARCAS que pede o desenho: em 11/11 a
+     * sabotagem G4 (esquecer as faixas) passou verde por isso. Uma janela
+     * inteira de pontos iguais a leva embora, e o disparo de controle tem de
+     * dar zero pedidos antes de a faixa entrar. */
+    smPasso(20u * pts);
+    calChartsMirrorTickForTest();
+    bool semMarca = true;
+    for(uint32_t i = 0; i < pts; i++) if(calorimeterTrendMarks()[i] != 0u) semMarca = false;
+    smPasso(20);
+    b2NoAlvo = 0;
+    calChartsMirrorTickForTest();
+    const uint32_t semNada = b2NoAlvo;
+    navLog << QString("      marca fora da tela %1; ponto igual sem marca nem faixa: %2 pedidos").arg(semMarca).arg(semNada);
+    navCheck("bancada 2: com a marca fora da tela, a curva reta volta a nao pedir desenho",
+             segueReta() && semMarca && semNada == 0u);
+
+    smLeitura.FiO2 = 70.0f;
+    uint32_t comFaixa = 0;
+    bool faixaNoFim = false;
+    for(int k = 0; k < 3 && !faixaNoFim; k++) {
+        smPasso(20);
+        b2NoAlvo = 0;
+        calChartsMirrorTickForTest();
+        comFaixa = b2NoAlvo;
+        faixaNoFim = calorimeterTrendBad()[pts - 1u] != 0u;
+    }
+    navLog << QString("      faixa: no fim %1 (%2 pedidos), curva ainda reta %3").arg(faixaNoFim).arg(comFaixa).arg(segueReta());
+    navCheck("bancada 2: entra a faixa do trecho invalido na curva reta: so a faixa mudou, e o espelho manda redesenhar",
+             segueReta() && semMarca && semNada == 0u && faixaNoFim && comFaixa > 0u);
+    smPaciente(250.0f);
+
+    b2Alvo.x = -1;
+    loadCalorimeterScreen();
+    calChartsMirrorTickForTest();
+    const uint32_t id = examFlowFinish();
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+    settleAnims();
+}
+
+/* ---- BANCADA 2: OS MELHORES MINUTOS, RAPIDO E IGUAL (11/11/2026) -----------
+ *
+ * A busca dos melhores minutos passou a ler cada amostra uma vez e guardar os
+ * termos num anel (examResults.c, bestScan). Ela escolhe o trecho do laudo:
+ * tem de dar a MESMA nota que a conta antiga em cada posicao, bit a bit, para
+ * a escolha nao poder mudar nem num empate. Aqui as duas rodam sobre o mesmo
+ * exame e as notas sao comparadas com memcmp, posicao por posicao.
+ *
+ * Os exames sao escritos direto no armazenamento, com valores fixos (gerador
+ * congruente, mesma semente): com sorteio de verdade o caso mudaria de um dia
+ * para o outro. tipo 0 = comum; 1 = com trecho suspeito, suspeitas soltas e
+ * amostra que nao e medida (NaN); 2 = tudo igual (empate em toda posicao);
+ * 3 = tudo suspeito.
+ * ------------------------------------------------------------------------ */
+static uint32_t mmExame(uint32_t n, uint32_t intervaloMs, int tipo)
+{
+    if(!examStoreBegin(1790000000u, intervaloMs)) return 0u;
+    const uint32_t id = examStoreRecordingId();
+    uint32_t r = 12345u + (uint32_t)tipo * 7919u;
+    auto sorteio = [&]() { r = r * 1664525u + 1013904223u; return (float)((r >> 8) & 0xFFFFu) / 65535.0f; };
+    for(uint32_t i = 0; i < n; i++) {
+        examSample_t s;
+        memset(&s, 0, sizeof(s));
+        s.t_s  = (i + 1u) * (intervaloMs / 1000u);
+        s.FiO2 = 21.0f;  s.FeO2 = 17.0f;  s.FeCO2 = 3.5f;
+        s.VE   = 8.0f;   s.VT   = 500;    s.FR    = 16;
+        float vo2  = 200.0f + 100.0f * sorteio();
+        float vco2 = vo2 * (0.75f + 0.15f * sorteio());
+        if(tipo == 2) { vo2 = 250.0f; vco2 = 200.0f; }
+        s.VO2 = vo2;  s.VCO2 = vco2;  s.RQ = vco2 / vo2;  s.REE = vo2 * 6.9f;
+        if(tipo == 1) {
+            if((i >= 20u && i < 36u) || i % 17u == 3u) {
+                s.flags |= EXAM_FLAG_SUSPECT;
+                s.invalidWhy = EXAM_WHY_NO_FLOW;
+            }
+            if(i % 23u == 5u) s.VO2 = NAN;
+        }
+        if(tipo == 3) { s.flags |= EXAM_FLAG_SUSPECT; s.invalidWhy = EXAM_WHY_NO_FLOW; }
+        examStoreAppend(&s);
+    }
+    examStoreEnd();
+    return id;
+}
+
+struct mmResultado {
+    bool     igual;        /* resultado, posicao escolhida e todas as notas */
+    uint32_t comNota;      /* posicoes com amostra valida */
+    uint32_t diferentes;
+    uint32_t inicio;
+    examBestResult_t res;
+};
+
+static mmResultado mmCompara(uint32_t id, uint32_t minutos, const char * rotulo)
+{
+    mmResultado m = { false, 0u, 0u, 0xFFFFFFFFu, EXAM_BEST_TOO_SHORT };
+    if(id == 0u || !examResultsLoad(id)) return m;
+    const uint32_t n = examResultsSampleCount();
+    std::vector<double> lenta(n, -7.0), rapida(n, -7.0);
+    uint32_t aL = 0xFFFFFFFFu, aR = 0xFFFFFFFFu;
+    const examBestResult_t rL = examResultsBestScanForTest(minutos, true,  lenta.data(),  n, &aL);
+    const examBestResult_t rR = examResultsBestScanForTest(minutos, false, rapida.data(), n, &aR);
+    for(uint32_t i = 0; i < n; i++) {
+        if(memcmp(&lenta[i], &rapida[i], sizeof(double)) != 0) m.diferentes++;
+        if(lenta[i] >= 0.0) m.comNota++;
+    }
+    m.igual  = (rL == rR && aL == aR && m.diferentes == 0u);
+    m.inicio = aL;
+    m.res    = rL;
+    navLog << QString("      melhores minutos, %1, %2 min: %3 amostras, %4 posicoes com nota, %5 notas diferentes, resultado %6/%7, inicio %8/%9")
+                  .arg(rotulo).arg(minutos).arg(n).arg(m.comNota).arg(m.diferentes)
+                  .arg((int)rL).arg((int)rR).arg((int)aL).arg((int)aR);
+    return m;
+}
+
+static void runMelhoresMinutosTests()
+{
+    navLog << "== bancada 2: melhores minutos, rapido e igual ==";
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+
+    const uint32_t comum   = mmExame(150u, 10000u, 0);
+    const uint32_t ruim    = mmExame(150u, 10000u, 1);
+    const uint32_t reto    = mmExame(150u, 10000u, 2);
+    const uint32_t tudoSus = mmExame(150u, 10000u, 3);
+    const uint32_t curto   = mmExame(20u,  10000u, 0);
+    const uint32_t denso   = mmExame(700u, 1000u,  1);
+    navCheck("melhores minutos: os seis exames de ensaio foram gravados (a preparacao)",
+             comum && ruim && reto && tudoSus && curto && denso &&
+             examStoreSampleCount(comum) == 150u && examStoreSampleCount(denso) == 700u);
+
+    bool ok = true;
+    uint32_t notas = 0;
+    for(uint32_t min : { 1u, 5u, 10u }) {
+        const mmResultado m = mmCompara(comum, min, "comum");
+        ok = ok && m.igual && m.res == EXAM_BEST_OK;
+        notas += m.comNota;
+    }
+    navCheck("melhores minutos: no exame comum, a nota de cada posicao e a da conta antiga, bit a bit, em 1, 5 e 10 min",
+             ok && notas > 300u);
+
+    ok = true;
+    notas = 0;
+    uint32_t inicioRuim5 = 0xFFFFFFFFu;
+    for(uint32_t min : { 1u, 5u, 10u }) {
+        const mmResultado m = mmCompara(ruim, min, "com suspeitas e NaN");
+        ok = ok && m.igual && m.res == EXAM_BEST_OK;
+        notas += m.comNota;
+        if(min == 5u) inicioRuim5 = m.inicio;
+    }
+    navCheck("melhores minutos: com trecho suspeito, suspeitas soltas e amostra que nao e medida, tambem",
+             ok && notas > 300u);
+
+    {
+        const mmResultado m = mmCompara(reto, 5u, "tudo igual");
+        navCheck("melhores minutos: com empate em toda posicao, os dois ficam com a primeira",
+                 m.igual && m.res == EXAM_BEST_OK && m.inicio == 0u && m.comNota == 121u);
+    }
+    {
+        const mmResultado m = mmCompara(tudoSus, 5u, "tudo suspeito");
+        navCheck("melhores minutos: com tudo suspeito, os dois dizem que nao ha trecho valido",
+                 m.igual && m.res == EXAM_BEST_NO_VALID);
+    }
+    {
+        const mmResultado m = mmCompara(curto, 5u, "curto");
+        navCheck("melhores minutos: exame mais curto que a janela, os dois dizem curto",
+                 m.igual && m.res == EXAM_BEST_TOO_SHORT && m.comNota == 0u);
+    }
+    {
+        const mmResultado m = mmCompara(denso, 10u, "1 s por amostra");
+        navCheck("melhores minutos: 10 min a 1 s por amostra, a janela do tamanho do anel (600), igual a conta antiga",
+                 m.igual && m.res == EXAM_BEST_OK && m.comNota == 101u);
+        const mmResultado g = mmCompara(denso, 11u, "1 s por amostra, janela maior que o anel");
+        navCheck("melhores minutos: janela maior que o anel cai na conta antiga, e acha o trecho",
+                 g.igual && g.res == EXAM_BEST_OK && g.comNota == 41u);
+    }
+
+    /* O caminho da tela: seleciona o trecho que a referencia escolheu. */
+    const bool carregou = examResultsLoad(ruim);
+    const examBestResult_t rt = examResultsFindBestWindow(5u);
+    navLog << QString("      melhores minutos, pela tela: resultado %1, janela %2 a %3 (referencia: inicio %4)")
+                  .arg((int)rt).arg(examResultsWindowStart()).arg(examResultsWindowEnd()).arg((int)inicioRuim5);
+    navCheck("melhores minutos: a busca da tela seleciona o trecho que a conta antiga escolhe",
+             carregou && rt == EXAM_BEST_OK && inicioRuim5 != 0xFFFFFFFFu &&
+             examResultsWindowStart() == inicioRuim5 && examResultsWindowEnd() == inicioRuim5 + 29u);
+
+    for(uint32_t id : { comum, ruim, reto, tudoSus, curto, denso }) if(id) examStoreDelete(id);
+    examFlowAbort();
+    loadCalHomeScreen();
+}
+
 static void runHeapTests()
 {
     const auto modeloAntes   = hmbl.settings;
@@ -13208,6 +13808,10 @@ static void runNavTest()
 
     runAuditoriaBaixosTests();
     runCacheDeGlifoTests();
+    runContadoresTests();
+    runTelaParadaTests();
+    runEspelhoMarcaTests();
+    runMelhoresMinutosTests();
 
     runRoteiroTests();
 
@@ -13349,6 +13953,9 @@ LvglSimulator::LvglSimulator(int32_t resHor, int32_t resVer, QWidget *parent)
     lv_display_set_flush_cb(m_display, flush_cb);
     lv_display_set_buffers(m_display, m_fb1, m_fb2, (uint32_t)fbBytes,
                            LV_DISPLAY_RENDER_MODE_DIRECT);
+    /* Os contadores de quadro da bancada 2, os mesmos do firmware: a bateria
+     * confere por eles o que cada tela pede para desenhar. */
+    perfDisplayAttach(m_display);
 
     lv_indev_t * indev_pointer = lv_indev_create();
     lv_indev_set_type(indev_pointer, LV_INDEV_TYPE_POINTER);

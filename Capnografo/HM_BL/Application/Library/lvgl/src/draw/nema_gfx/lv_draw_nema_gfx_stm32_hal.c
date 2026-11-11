@@ -25,6 +25,7 @@
 #include <string.h>
 
 #include LV_NEMA_STM32_HAL_INCLUDE
+#include "perf_measure.h"   /* HM_BL: a espera da GPU, para a bancada 2 */
 
 extern GPU2D_HandleTypeDef hgpu2d;
 
@@ -141,10 +142,17 @@ int nema_wait_irq(void)
 
 int nema_wait_irq_cl(int cl_id)
 {
+    /* HM_BL, bancada 2 (11/11/2026): quanto a CPU fica aqui. Sem sistema
+     * operacional (LV_USE_OS LV_OS_NONE) o nema_wait_irq() nao dorme, e este
+     * laco e a CPU girando ate a GPU acabar a lista. So mede; nao muda a
+     * espera. Ver perf_measure.h (gpu_waits, gpu_wait_us_sum). */
+    const uint32_t hmblInicio = perf_start();
+
     while(last_cl_id < cl_id) {
         (void)nema_wait_irq();
     }
 
+    perfGpuWait(DWT->CYCCNT - hmblInicio);
     return 0;
 }
 

@@ -37,8 +37,8 @@ SABOTAGENS = [
      'para': '    const bool doExame = true;'},
     {'id': 'P6', 'o_que': 'a energia para de andar com a janela afastada',
      'arquivo': GRA, 'espera': 'AUD-003: afastado, o total',
-     'de': '    refreshEnergy();\n',
-     'para': '    if(!usingFile()) refreshEnergy();\n'},
+     'de': '    refreshEnergy(forca);\n',
+     'para': '    if(!usingFile()) refreshEnergy(forca);\n'},
     # ----- AUD-005 -----
     {'id': 'P7', 'o_que': 'voltar a monitoracao nao fecha o painel do nitrogenio',
      'arquivo': CAL, 'espera': 'AUD-005: voltar a monitoracao',

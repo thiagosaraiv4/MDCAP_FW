@@ -69,12 +69,63 @@ typedef struct {
     uint32_t touch_us;       /**< A ultima leitura do GT911 */
     uint32_t touch_max_us;   /**< A pior */
     volatile uint32_t stress; /**< Escrito por SWD: com 1, a tela inteira e invalidada a cada volta (so no build de demonstracao) */
+
+    /* PARA A BANCADA 2 (11/11/2026).
+     *
+     * A bancada 1 deixou tres perguntas que os contadores de cima nao
+     * respondem: (1) na monitoracao o pior quadro foi 91-93 ms e o pior
+     * desenho 49-50 ms -- o que ha entre os dois? (2) quantas areas a tela
+     * invalida por quadro, e alguma vez passa de LV_INV_BUF_SIZE e vira tela
+     * inteira? (3) quanto do quadro a CPU passa parada esperando a GPU?
+     * E, do lado do aplicativo, quanto dura cada tarefa pesada das telas.
+     *
+     * Tambem NO FIM, pelo mesmo motivo. Quem escreve: perfDisplayAttach()
+     * (perf_measure.c, vale no firmware e no simulador), perfGpuWait() e as
+     * tarefas das telas, por perf_note(). */
+    uint32_t layout_us;      /**< REFR_START ao fim do leiaute da tela ativa, no ultimo quadro desenhado */
+    uint32_t layout_max_us;  /**< O pior */
+    uint32_t pre_us;         /**< REFR_START a RENDER_START: leiaute, juncao de areas e copia entre os buffers */
+    uint32_t pre_max_us;     /**< O pior */
+    uint32_t sync_px;        /**< Pixels a copiar do outro buffer no ultimo quadro desenhado */
+    uint32_t sync_px_max;    /**< O maior */
+    uint32_t inv_calls;      /**< Invalidacoes pedidas (soma): cada lv_obj_invalidate que chega ao display */
+    uint32_t inv_areas;      /**< Areas guardadas no ultimo quadro desenhado, antes da juncao */
+    uint32_t inv_areas_max;  /**< O maior numero delas */
+    uint32_t inv_overflow;   /**< Vezes em que nao coube mais area e o LVGL trocou tudo pela tela inteira (soma) */
+    uint32_t full_frames;    /**< Quadros com uma area do tamanho da tela (soma) */
+    uint32_t draw_px_sum;    /**< Pixels das areas desenhadas (soma; da a volta, o script desconta) */
+    uint32_t gpu_waits;      /**< Esperas pela GPU: chamadas de nema_wait_irq_cl (soma) */
+    uint32_t gpu_wait_us_sum; /**< Tempo somado dessas esperas */
+    uint32_t gpu_wait_max_us; /**< A pior */
+    uint32_t charts_max_us;  /**< O pior espelho dos graficos ampliados (o ultimo fica em charts_us) */
+    uint32_t cal_us;         /**< O ultimo tique da tela de monitoracao */
+    uint32_t cal_max_us;     /**< O pior */
+    uint32_t best_us;        /**< A ultima busca dos melhores minutos */
+    uint32_t best_max_us;    /**< A pior */
 } perf_metrics_t;
 
 /** Quantos campos de 32 bits tem perf_metrics_t; o script da bancada confere. */
-#define PERF_METRICS_WORDS 17u
+#define PERF_METRICS_WORDS 37u
 
 extern perf_metrics_t g_perf;
+
+/** Anota uma duracao e guarda a pior. */
+static inline void perf_note(uint32_t * ultimo, uint32_t * pior, uint32_t us)
+{
+    *ultimo = us;
+    if(us > *pior) *pior = us;
+}
+
+/**
+ * Liga os contadores de quadro da bancada 2 a um display. Chamado depois de
+ * lv_display_create(), no firmware e no simulador: e por estar nos dois que a
+ * bateria consegue conferir o que a tela pede para desenhar.
+ */
+struct _lv_display_t;
+void perfDisplayAttach(struct _lv_display_t * disp);
+
+/** Uma espera pela GPU que durou `ciclos` do contador do nucleo (so no firmware). */
+void perfGpuWait(uint32_t ciclos);
 
 #ifndef QT_SIM
 

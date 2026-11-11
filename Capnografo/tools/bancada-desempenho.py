@@ -25,6 +25,14 @@ DE ONDE SAEM OS ENDERECOS. Do `.elf`, pelo `arm-none-eabi-gdb` (`ptype /o` e
 plausivel e errado. O `.elf` tem de ser o do binario gravado. Para pegar o
 engano, toda medida le antes o `SystemCoreClock` e para se ele nao der 160 MHz.
 
+BANCADA 2 (11/11/2026). O firmware ganhou contadores no fim do `g_perf`: o
+tempo ate o desenho comecar (leiaute e copia entre os buffers), as areas
+invalidadas por quadro e os estouros para tela inteira, a espera da GPU e a
+duracao das tarefas pesadas das telas. O script os mostra quando o `.elf` os
+tem, e segue lendo um `.elf` de antes deles (a base A0, que e a B13). Le tambem
+os tres contadores do cache de glifo (`g_ttCacheHits` e companhia), que ja
+existiam no binario e nao eram lidos.
+
 COMO LE. `STM32_Programmer_CLI -c port=SWD mode=hotplug -u <end> <bytes> <arq>`:
 hotplug, para o processador NAO parar (com `under reset` os contadores
 congelam); e o despejo em arquivo binario, e nao o texto do `-r32`, que teria de
@@ -48,7 +56,7 @@ import time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ELF_PADRAO = os.path.join(RAIZ, 'HM_BL', 'build', 'HM_BL.elf')
-CSV_PADRAO = 'D:/arquivo-capnografo/bancada-1/medidas.csv'
+CSV_PADRAO = 'D:/arquivo-capnografo/bancada-2/medidas.csv'
 
 LTDC_L1CFBAR = 0x400168AC        # endereco do framebuffer que o LTDC esta varrendo
 LARGURA, ALTURA = 800, 480
@@ -61,6 +69,17 @@ CAMPOS = ['render_us', 'max_render_us', 'frame_count', 'tick_ms', 'frames',
           'draw_us', 'draw_max_us', 'refr_us', 'refr_max_us', 'glyphs',
           'font_us_sum', 'touch_us', 'touch_max_us', 'stress']
 MAXIMOS = ['max_render_us', 'draw_max_us', 'refr_max_us', 'touch_max_us']
+
+# Os da bancada 2. Opcionais: um .elf de antes deles (a base A0) continua
+# servindo, e a medida sai sem estas linhas.
+CAMPOS_B2 = ['layout_us', 'layout_max_us', 'pre_us', 'pre_max_us', 'sync_px',
+             'sync_px_max', 'inv_calls', 'inv_areas', 'inv_areas_max',
+             'inv_overflow', 'full_frames', 'draw_px_sum', 'gpu_waits',
+             'gpu_wait_us_sum', 'gpu_wait_max_us', 'charts_us', 'charts_max_us',
+             'cal_us', 'cal_max_us', 'best_us', 'best_max_us']
+MAXIMOS_B2 = ['layout_max_us', 'pre_max_us', 'sync_px_max', 'inv_areas_max',
+              'gpu_wait_max_us', 'charts_max_us', 'cal_max_us', 'best_max_us']
+CACHE_GLIFO = ['g_ttCacheHits', 'g_ttCacheMisses', 'g_ttCacheFlushes']
 
 # Criterio do roteiro: em movimento, pelo menos 55 quadros por segundo, e
 # nenhum quadro acima de 33 ms.
@@ -100,7 +119,7 @@ def layout(elf):
     if not os.path.isfile(elf):
         falha('nao achei o .elf: ' + elf)
     simbolos = ['g_perf', 'last_cl_id', 'SystemCoreClock', 'g_bootStep',
-                'g_falta', 'g_gpu2dErro', 'FB1', 'FB2']
+                'g_falta', 'g_gpu2dErro', 'FB1', 'FB2'] + CACHE_GLIFO
     cmd = [gdb(), '-batch', '-nx', '-ex', 'ptype /o perf_metrics_t',
            '-ex', 'print sizeof(perf_metrics_t)']
     for s in simbolos:
@@ -175,6 +194,9 @@ def amostra(placa, campos, tamanho, enderecos):
     if 'last_cl_id' in enderecos:
         a['cl_id'] = struct.unpack('<i', placa.le(enderecos['last_cl_id'], 4))[0]
         a['pc_s'] = time.time()
+    for s in CACHE_GLIFO:
+        if s in enderecos:
+            a[s] = placa.le32(enderecos[s])
     return a
 
 
@@ -204,6 +226,44 @@ def contas(a0, a1):
         dpc = a1['pc_s'] - a0['pc_s']
         r['gpu_s'] = dcl / dpc if dpc > 0 else 0.0
         r['gpu_volta_h'] = (ID_GPU_MODULO / r['gpu_s'] / 3600.0) if r['gpu_s'] > 0 else None
+
+    # --- bancada 2: so com o .elf que tem os campos ---
+    quadros = d('frames')
+    if all(c in a1 for c in CAMPOS_B2):
+        r['pre_ms'] = a1['pre_us'] / 1000.0
+        r['pre_pior_ms'] = a1['pre_max_us'] / 1000.0
+        r['leiaute_ms'] = a1['layout_us'] / 1000.0
+        r['leiaute_pior_ms'] = a1['layout_max_us'] / 1000.0
+        r['copia_px'] = a1['sync_px']
+        r['copia_px_pior'] = a1['sync_px_max']
+        r['inval_s'] = d('inv_calls') * 1000.0 / dt_ms
+        r['areas'] = a1['inv_areas']
+        r['areas_pior'] = a1['inv_areas_max']
+        r['estouros'] = d('inv_overflow')
+        r['tela_inteira'] = d('full_frames')
+        # A soma de pixels da a volta em minutos a 60 quadros de tela cheia; a
+        # diferenca sem sinal aguenta UMA volta, e o intervalo de medida e curto.
+        r['px_quadro'] = (d('draw_px_sum') / quadros) if quadros else 0.0
+        r['tela_pct'] = r['px_quadro'] / float(LARGURA * ALTURA) * 100.0
+        esperas = d('gpu_waits')
+        r['gpu_esperas_s'] = esperas * 1000.0 / dt_ms
+        r['gpu_espera_pct'] = d('gpu_wait_us_sum') / (dt_ms * 1000.0) * 100.0
+        r['gpu_espera_us'] = (d('gpu_wait_us_sum') / esperas) if esperas else 0.0
+        r['gpu_espera_pior_ms'] = a1['gpu_wait_max_us'] / 1000.0
+        r['gpu_esperas_quadro'] = (esperas / quadros) if quadros else 0.0
+        r['graficos_ms'] = a1['charts_us'] / 1000.0
+        r['graficos_pior_ms'] = a1['charts_max_us'] / 1000.0
+        r['monit_ms'] = a1['cal_us'] / 1000.0
+        r['monit_pior_ms'] = a1['cal_max_us'] / 1000.0
+        r['melhores_ms'] = a1['best_us'] / 1000.0
+        r['melhores_pior_ms'] = a1['best_max_us'] / 1000.0
+    if all(s in a0 and s in a1 for s in CACHE_GLIFO):
+        dg = lambda s: (a1[s] - a0[s]) & 0xFFFFFFFF
+        pedidas = dg('g_ttCacheHits') + dg('g_ttCacheMisses')
+        r['letras_pedidas_s'] = pedidas * 1000.0 / dt_ms
+        r['letras_quadro'] = (pedidas / quadros) if quadros else 0.0
+        r['cache_acerto_pct'] = (dg('g_ttCacheHits') * 100.0 / pedidas) if pedidas else 0.0
+        r['cache_esvaziou'] = dg('g_ttCacheFlushes')
     return r
 
 
@@ -220,6 +280,25 @@ def relatorio(r, rotulo):
         volta = ('%.1f h' % r['gpu_volta_h']) if r['gpu_volta_h'] else 'nunca, nesta taxa'
         print('  GPU: submissoes por s   %6.0f   (a numeracao de 24 bits volta em %s;'
               ' relogio do PC)' % (r['gpu_s'], volta))
+    if 'letras_pedidas_s' in r:
+        print('  letras pedidas por s    %6.0f   (%.0f por quadro; %.1f %% vieram do cache; o cache esvaziou %d vez(es))'
+              % (r['letras_pedidas_s'], r['letras_quadro'], r['cache_acerto_pct'], r['cache_esvaziou']))
+    if 'pre_ms' in r:
+        print('  antes do desenho        %6.1f / %.1f ms   (ultimo / pior: leiaute, juncao e copia)' % (r['pre_ms'], r['pre_pior_ms']))
+        print('    so o leiaute          %6.1f / %.1f ms' % (r['leiaute_ms'], r['leiaute_pior_ms']))
+        print('    pixels a copiar       %6d / %d' % (r['copia_px'], r['copia_px_pior']))
+        print('  invalidacoes por s      %6.0f   (areas no quadro: ultimo %d, maior %d)'
+              % (r['inval_s'], r['areas'], r['areas_pior']))
+        print('  estouros de areas       %6d   (quadros de tela inteira: %d; media desenhada: %.0f px, %.1f %% da tela)'
+              % (r['estouros'], r['tela_inteira'], r['px_quadro'], r['tela_pct']))
+        print('  GPU: esperas por s      %6.0f   (%.0f por quadro; %.1f %% do tempo parado nelas; media %.0f us, pior %.1f ms)'
+              % (r['gpu_esperas_s'], r['gpu_esperas_quadro'], r['gpu_espera_pct'],
+                 r['gpu_espera_us'], r['gpu_espera_pior_ms']))
+        print('  tarefas: ultimo / pior  graficos %.1f / %.1f ms; monitoracao %.1f / %.1f ms; melhores minutos %.1f / %.1f ms'
+              % (r['graficos_ms'], r['graficos_pior_ms'], r['monit_ms'], r['monit_pior_ms'],
+                 r['melhores_ms'], r['melhores_pior_ms']))
+    else:
+        print('  (.elf de antes da bancada 2: sem leiaute, areas, espera da GPU e tarefas)')
     if r['estresse']:
         print('  ESTRESSE LIGADO: os quadros por segundo medem a capacidade da tela aberta.')
     if r['quadros_s'] < 1.0 and not r['estresse']:
@@ -236,7 +315,14 @@ def anota_csv(caminho, rotulo, elf, r):
     novo = not os.path.exists(caminho)
     colunas = ['quando', 'rotulo', 'elf_sha1', 'intervalo_s', 'quadros_s', 'quadro_ms',
                'quadro_pior_ms', 'desenho_ms', 'desenho_pior_ms', 'letras_s', 'fonte_pct',
-               'toque_pior_ms', 'voltas_s', 'laco_pior_ms', 'gpu_s', 'gpu_volta_h', 'estresse']
+               'toque_pior_ms', 'voltas_s', 'laco_pior_ms', 'gpu_s', 'gpu_volta_h', 'estresse',
+               # bancada 2 (vazias com o .elf de antes)
+               'letras_pedidas_s', 'letras_quadro', 'cache_acerto_pct', 'cache_esvaziou',
+               'pre_ms', 'pre_pior_ms', 'leiaute_ms', 'leiaute_pior_ms', 'copia_px',
+               'copia_px_pior', 'inval_s', 'areas', 'areas_pior', 'estouros', 'tela_inteira',
+               'px_quadro', 'tela_pct', 'gpu_esperas_s', 'gpu_esperas_quadro', 'gpu_espera_pct',
+               'gpu_espera_us', 'gpu_espera_pior_ms', 'graficos_ms', 'graficos_pior_ms',
+               'monit_ms', 'monit_pior_ms', 'melhores_ms', 'melhores_pior_ms']
     with open(caminho, 'a', newline='', encoding='utf-8') as f:
         w = csv.writer(f, delimiter=';')
         if novo:
@@ -280,6 +366,15 @@ def confere(elf):
     """O que da para conferir sem a placa: o .elf, as ferramentas e as contas."""
     campos, tamanho, enderecos = layout(elf)
     print('elf %s (sha1 %s): perf_metrics_t com %d bytes, %d campos' % (elf, sha1_curto(elf), tamanho, len(campos)))
+    tem_b2 = [c for c in CAMPOS_B2 if c in campos]
+    if len(tem_b2) == len(CAMPOS_B2):
+        print('  contadores da bancada 2: todos')
+    elif len(tem_b2) <= 1:        # o charts_us ja existia, sem ninguem escrever
+        print('  contadores da bancada 2: nenhum (e um .elf de antes deles)')
+    else:
+        print('ERRO contadores da bancada 2 pela metade: faltam %s'
+              % ', '.join(c for c in CAMPOS_B2 if c not in campos))
+        return 1
     for s in sorted(enderecos):
         print('  %-16s 0x%08X' % (s, enderecos[s]))
     print('gravador: ' + gravador(None))
@@ -294,6 +389,35 @@ def confere(elf):
     esperado = {'quadros_s': 60.0, 'voltas_s': 160.0, 'letras_s': 300.0, 'fonte_pct': 25.0,
                 'quadro_pior_ms': 31.0, 'gpu_s': 200.0}
     erros = ['%s: %r, esperado %r' % (k, r[k], v) for k, v in esperado.items() if abs(r[k] - v) > 1e-6]
+    # Bancada 2, com as somas dando a volta.
+    b0 = dict(a0, g_ttCacheHits=0xFFFFFF00, g_ttCacheMisses=10, g_ttCacheFlushes=3)
+    b1 = dict(a1, g_ttCacheHits=(0xFFFFFF00 + 5400) & 0xFFFFFFFF, g_ttCacheMisses=610,
+              g_ttCacheFlushes=4)
+    for c in CAMPOS_B2:
+        b0[c] = 0
+        b1[c] = 0
+    b0.update(inv_calls=0xFFFFFFF0, draw_px_sum=0xFFFF0000, gpu_waits=1000,
+              gpu_wait_us_sum=0xFFFFF000, inv_overflow=7, full_frames=2)
+    b1.update(inv_calls=(0xFFFFFFF0 + 12000) & 0xFFFFFFFF,
+              draw_px_sum=(0xFFFF0000 + 600 * 38400) & 0xFFFFFFFF, gpu_waits=1000 + 60000,
+              gpu_wait_us_sum=(0xFFFFF000 + 3000000) & 0xFFFFFFFF, inv_overflow=10,
+              full_frames=8, pre_us=4000, pre_max_us=41000, layout_us=3000,
+              layout_max_us=30000, inv_areas=20, inv_areas_max=33, charts_us=1500,
+              charts_max_us=30000, cal_us=800, cal_max_us=2500, best_us=0, best_max_us=246000)
+    rb = contas(b0, b1)
+    esperado_b2 = {'inval_s': 1200.0, 'estouros': 3, 'tela_inteira': 6, 'px_quadro': 38400.0,
+                   'tela_pct': 10.0, 'gpu_esperas_s': 6000.0, 'gpu_esperas_quadro': 100.0,
+                   'gpu_espera_pct': 30.0, 'gpu_espera_us': 50.0, 'pre_pior_ms': 41.0,
+                   'leiaute_pior_ms': 30.0, 'melhores_pior_ms': 246.0, 'areas_pior': 33,
+                   'letras_pedidas_s': 600.0, 'letras_quadro': 10.0, 'cache_acerto_pct': 90.0,
+                   'cache_esvaziou': 1}
+    erros += ['%s: %r, esperado %r' % (k, rb.get(k), v) for k, v in esperado_b2.items()
+              if rb.get(k) is None or abs(rb[k] - v) > 1e-6]
+    # Um .elf de antes (so o charts_us dos novos): a medida sai, sem as linhas novas.
+    velho = lambda x: {k: v for k, v in x.items() if k == 'charts_us' or k not in CAMPOS_B2}
+    rv = contas(velho(a0), velho(a1))
+    if 'pre_ms' in rv or abs(rv['quadros_s'] - 60.0) > 1e-6:
+        erros.append('a medida de um .elf antigo: %r' % rv)
     volta_h = ID_GPU_MODULO / 200.0 / 3600.0
     if r.get('gpu_volta_h') is None or abs(r['gpu_volta_h'] - volta_h) > 1e-6:
         erros.append('gpu_volta_h: %r' % r['gpu_volta_h'])
@@ -347,7 +471,7 @@ def main():
         return
 
     if a.zera:
-        for c in MAXIMOS:
+        for c in MAXIMOS + [m for m in MAXIMOS_B2 if m in campos]:
             placa.escreve32(enderecos['g_perf'] + campos[c], 0)
     a0 = amostra(placa, campos, tamanho, enderecos)
     time.sleep(a.segundos)

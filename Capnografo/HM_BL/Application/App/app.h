@@ -448,6 +448,8 @@ void initTTfont(void);
  * and preparing the system for execution.
  */
 void appInit();
+/** Um disparo do timer do alarme (100 ms), para a bateria. */
+void appAlarmTaskForTest(void);
 
 /**
  * Grava data e hora no RTC.

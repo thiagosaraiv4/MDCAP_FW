@@ -41,6 +41,11 @@
 #include "substrates.h"    /* a composicao da energia, com e sem nitrogenio (D-20) */
 #include "nitroPanel.h"    /* o painel do nitrogenio urinario (D-20) */
 #include <string.h>
+#include "perf_measure.h"   /* a duracao do tique, para a bancada 2 */
+
+/* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
+ * desenho. Ver guiSame.h (bancada 2, 11/11/2026). */
+#include "guiSame.h"
 
 /* Geometria. A StatusBar ocupa os 40px do topo; sobram 440.
  *
@@ -2712,7 +2717,9 @@ static void calorimeterTask(lv_timer_t * timer)
     LV_UNUSED(timer);
     /* O timer da tela so REDESENHA (R-4, 06/10/2026). O exame anda por
      * examTimerTick(), chamado do laco principal com o tempo real. */
+    const uint32_t perfInicio = perf_start();
     calorimeterStep(0u, true);
+    perf_note(&g_perf.cal_us, &g_perf.cal_max_us, perf_stop_us(perfInicio));
 }
 
 /**
@@ -3389,6 +3396,10 @@ void calorimeterAttachEnergyMarkerBars(lv_obj_t * chart)
     calorimeterAttachMarkerBarsFrom(chart, energyMarksGet);
 }
 
+/* As marcas da curva de energia, para quem espelha o grafico saber se o que
+ * ele desenha mudou (calCharts.c, bancada 2). */
+const uint8_t * calorimeterEnergyMarks(void) { return energyMark; }
+
 const uint8_t * calorimeterTrendMarks(void)
 {
     return trendMark;
@@ -3431,7 +3442,9 @@ lv_obj_t * calorimeterRecordLabel(void)
 void calorimeterTaskForTest(void)
 {
     examTimerTick(CAL_TASK_MS);
+    const uint32_t perfInicio = perf_start();
     calorimeterStep(0u, true);
+    perf_note(&g_perf.cal_us, &g_perf.cal_max_us, perf_stop_us(perfInicio));
 }
 
 void calorimeterModelTick(uint32_t dtMs) { calorimeterStep(dtMs, false); }

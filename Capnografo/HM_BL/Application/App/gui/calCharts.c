@@ -27,6 +27,12 @@
 #include "guiNav.h"
 #include "calorimeter.h"
 #include "i18n.h"
+#include "perf_measure.h"   /* a duracao do espelho, para a bancada 2 */
+#include <string.h>
+
+/* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
+ * desenho. Ver guiSame.h (bancada 2, 11/11/2026). */
+#include "guiSame.h"
 
 lv_obj_t * wd_calChartsPage;
 
@@ -207,6 +213,81 @@ static lv_obj_t * legend(lv_obj_t * tile, const char * txt, lv_color_t c, lv_coo
 /* ---------------------------------------------------------------------------
  * Espelhamento e estado
  * ------------------------------------------------------------------------- */
+
+/* ----- so manda redesenhar o que mudou (bancada 2, 11/11/2026) -----
+ *
+ * O espelho roda a cada 500 ms e chamava lv_chart_refresh nos graficos em todo
+ * disparo. lv_chart_refresh e invalidar o grafico inteiro: uns 722 x 370 px,
+ * 70 % da tela, com grade, duas linhas e 60 marcadores redondos por serie,
+ * duas vezes por segundo -- e o dado so muda quando entra ponto na tendencia
+ * (10 s por padrao) ou quando a vista anda. Era o redesenho mais caro da tela
+ * mais pesada, pedido sem haver nada novo para mostrar.
+ *
+ * Aqui fica guardado o que cada grafico mostrava na ultima vez em que foi
+ * mandado redesenhar: as duas series, as marcas e as faixas -- tudo o que o
+ * desenho le (as series pelo lv_chart; as marcas e faixas pelos eventos de
+ * desenho de calorimeter.c). O disparo compara e so manda redesenhar se algo
+ * diferir. Compara o RESULTADO, e nao quem o escreveu: nao ha lista de
+ * "lugares que mudam a curva" para alguem esquecer de atualizar.
+ *
+ * TODO PEDIDO DE DESENHO DOS GRAFICOS PASSA POR AQUI, o arrasto inclusive. Um
+ * lv_chart_refresh por fora deixaria o guardado diferente do que esta na tela,
+ * e uma volta ao valor guardado sairia sem desenho. Abrir a tela, trocar a
+ * escala e voltar ao agora (mirrorTick(NULL)) forcam, por garantia.
+ *
+ * A copia ocupa 4 x 640 bytes. Comparar e byte a byte, e nao por resumo: um
+ * resumo que coincidisse deixaria uma curva velha na tela de um aparelho
+ * medico, e nada o acusaria.
+ */
+typedef struct {
+    int32_t  y1[CAL_TREND_POINTS_MAX];
+    int32_t  y2[CAL_TREND_POINTS_MAX];
+    uint8_t  mark[CAL_TREND_POINTS_MAX];
+    uint8_t  bad[CAL_TREND_POINTS_MAX];
+    uint32_t n;                     /**< 0 = nada guardado: o proximo desenha */
+} chartShown_t;
+
+static chartShown_t shownGases, shownMetab, shownFio2, shownEnergy;
+
+static void showIfChanged(bigChart_t * b, chartShown_t * s, const uint8_t * mk,
+                          const uint8_t * bd, bool forca)
+{
+    static const uint8_t nenhuma[CAL_TREND_POINTS_MAX];
+    if(mk == NULL) mk = nenhuma;
+    if(bd == NULL) bd = nenhuma;
+
+    uint32_t n = calorimeterTrendPoints();
+    if(n > CAL_TREND_POINTS_MAX) n = CAL_TREND_POINTS_MAX;
+    const int32_t * y1 = lv_chart_get_y_array(b->chart, b->s1);
+    const int32_t * y2 = lv_chart_get_y_array(b->chart, b->s2);
+
+    const bool igual = !forca && s->n == n &&
+                       memcmp(s->y1, y1, n * sizeof(int32_t)) == 0 &&
+                       memcmp(s->y2, y2, n * sizeof(int32_t)) == 0 &&
+                       memcmp(s->mark, mk, n) == 0 &&
+                       memcmp(s->bad, bd, n) == 0;
+    if(igual) return;
+
+    memcpy(s->y1, y1, n * sizeof(int32_t));
+    memcpy(s->y2, y2, n * sizeof(int32_t));
+    memcpy(s->mark, mk, n);
+    memcpy(s->bad, bd, n);
+    s->n = n;
+    lv_chart_refresh(b->chart);
+}
+
+static const uint8_t * viewMarksGet(void);
+static const uint8_t * viewBadGet(void);
+
+/** Os tres graficos de janela, que dividem marcas e faixas. */
+static void showWindowCharts(bool forca)
+{
+    const uint8_t * mk = viewMarksGet();
+    const uint8_t * bd = viewBadGet();
+    showIfChanged(&gases, &shownGases, mk, bd, forca);
+    showIfChanged(&metab, &shownMetab, mk, bd, forca);
+    showIfChanged(&fio2,  &shownFio2,  mk, bd, forca);
+}
 
 static void copySeries(lv_obj_t * chart, lv_chart_series_t * dst, calTrendId_t id)
 {
@@ -688,7 +769,7 @@ static void refreshLive(void)
  * (AUD-CORE-APP-003): mostrava o total do ultimo exame visto ao vivo, e quem
  * prescreve dieta le esse numero.
  */
-static void refreshEnergy(void)
+static void refreshEnergy(bool forca)
 {
     const bool doExame = (viewExamId == 0u || viewExamId == examFlowMonitorExamId());
     if(!doExame) {
@@ -722,7 +803,7 @@ static void refreshEnergy(void)
     }
     lv_label_set_text_fmt(lb_energyNow, "%d kcal %s",
                           (int)(k + 0.5f), TXT(STR_ACCUMULATED));
-    lv_chart_refresh(energy.chart);
+    showIfChanged(&energy, &shownEnergy, calorimeterEnergyMarks(), NULL, forca);
 }
 
 static void mirrorTick(lv_timer_t * t)
@@ -738,7 +819,15 @@ static void mirrorTick(lv_timer_t * t)
         return;
     }
 
-    refreshEnergy();
+    /* Quanto dura um espelho (g_perf.charts_us, bancada 2): com a vista no
+     * arquivo ele rele e soma a janela inteira. */
+    const uint32_t perfInicio = perf_start();
+
+    /* Chamado direto (abrir a tela, trocar a escala, voltar ao agora), desenha
+     * sempre; pelo timer, so o que mudou. Ver showIfChanged(). */
+    const bool forca = (t == NULL);
+
+    refreshEnergy(forca);
 
     /* Do arquivo quando se esta no passado OU afastado — ver usingFile().
      *
@@ -751,9 +840,8 @@ static void mirrorTick(lv_timer_t * t)
          * sai vazio mesmo: o buffer e de outro. */
         if(viewTotal() > 0u || !viewIsLive()) fillFromFile();
         else                                  fillFromLive();
-        lv_chart_refresh(gases.chart);
-        lv_chart_refresh(metab.chart);
-        lv_chart_refresh(fio2.chart);
+        showWindowCharts(forca);
+        perf_note(&g_perf.charts_us, &g_perf.charts_max_us, perf_stop_us(perfInicio));
         return;
     }
 
@@ -763,9 +851,8 @@ static void mirrorTick(lv_timer_t * t)
     copySeries(metab.chart, metab.s2, CAL_TREND_REE);
     copySeries(fio2.chart,  fio2.s1,  CAL_TREND_FIO2);
 
-    lv_chart_refresh(gases.chart);
-    lv_chart_refresh(metab.chart);
-    lv_chart_refresh(fio2.chart);
+    showWindowCharts(forca);
+    perf_note(&g_perf.charts_us, &g_perf.charts_max_us, perf_stop_us(perfInicio));
 }
 
 static void refreshDots(void)
@@ -831,9 +918,7 @@ static void panBy(int32_t dx, int32_t w)
     viewBack = (uint32_t)nova;
 
     fillFromFile();
-    lv_chart_refresh(gases.chart);
-    lv_chart_refresh(metab.chart);
-    lv_chart_refresh(fio2.chart);
+    showWindowCharts(false);   /* a janela andou: a curva e outra, e o guardado acompanha */
     refreshLive();
 }
 

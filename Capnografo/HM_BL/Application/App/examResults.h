@@ -113,6 +113,18 @@ examBestResult_t examResultsFindBestWindow(uint32_t minutes);
 void examResultsDefaultWindow(void);
 
 /**
+ * A busca dos melhores minutos sem mexer na janela, para a bateria comparar o
+ * jeito rapido com o de referencia (bancada 2, 11/11/2026).
+ *
+ * @param lento    true = a conta antiga, janela por janela (a referencia)
+ * @param notas    recebe a nota de cada posicao, ou -1 sem amostra valida
+ * @param nNotas   quantas cabem em `notas`
+ * @param outStart recebe a primeira amostra do trecho escolhido
+ */
+examBestResult_t examResultsBestScanForTest(uint32_t minutes, bool lento, double * notas,
+                                            uint32_t nNotas, uint32_t * outStart);
+
+/**
  * Janela de media escolhida nos Ajustes, em minutos.
  *
  * Fonte unica para as tres chamadas de examResultsBestWindow() e para os

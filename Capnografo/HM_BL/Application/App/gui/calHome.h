@@ -17,6 +17,8 @@ extern lv_obj_t * wd_calHomePage;
 void calHomeInit(void);
 void loadCalHomeScreen(void);
 void calHomeTranslateWidgets(void);
+/** Um disparo do timer de 500 ms da tela inicial, para a bateria. */
+void calHomeStateTaskForTest(void);
 
 /** A faixa de estado do rodape, para o teste. Ler o rotulo de verdade e o que
  *  cobre "o cartao afirma aptidao que ninguem conferiu" — comparar um enum

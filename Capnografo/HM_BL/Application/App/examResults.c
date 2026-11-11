@@ -6,6 +6,7 @@
 #include "app.h"
 #include "examResults.h"
 #include "calibration.h"   /* calFactorsIsMeasurable: o predicado de nao-finito do projeto */
+#include "perf_measure.h"  /* a duracao da busca, para a bancada 2 */
 
 #include <math.h>
 
@@ -320,7 +321,124 @@ void examResultsDefaultWindow(void)
         examResultsSetWindow(0, nSamples - 1);
 }
 
+static examBestResult_t bestScan(uint32_t minutes, bool lento, double * notas,
+                                 uint32_t nNotas, uint32_t * outStart);
+
 examBestResult_t examResultsFindBestWindow(uint32_t minutes)
+{
+    /* A busca roda no toque, na tarefa da interface: o tempo dela e tempo de
+     * tela parada. Medido para a bancada 2 (g_perf.best_us). */
+    const uint32_t perfInicio = perf_start();
+    const examBestResult_t r = bestScan(minutes, false, NULL, 0u, NULL);
+    perf_note(&g_perf.best_us, &g_perf.best_max_us, perf_stop_us(perfInicio));
+    return r;
+}
+
+/* ----- a busca rapida (bancada 2, 11/11/2026) -----
+ *
+ * A busca roda no toque: ao abrir o resultado de um exame pontual e no botao
+ * dos melhores minutos. Do jeito lento ela e O(n x janela): cada posicao rele
+ * as `need` amostras, copia 44 bytes de cada uma, pergunta de novo se ela e
+ * medida e refaz as conversoes para double -- e o Cortex-M33 so tem ponto
+ * flutuante de precisao simples, entao cada conta em double e uma chamada de
+ * biblioteca. O comentario que morava aqui dizia "no MCU sao alguns
+ * milissegundos"; a bancada de 10/11 mediu 246 ms de laco parado ao abrir
+ * exame, com a tela e a aquisicao esperando (AUD-020).
+ *
+ * O que muda: cada amostra e lida e convertida UMA vez, e os termos dela
+ * (VO2, VO2 ao quadrado, VCO2, VCO2 ao quadrado, ja em double, e se entra na
+ * soma) ficam num anel do tamanho da janela. A nota de cada posicao soma os
+ * termos do anel NA MESMA ORDEM em que o computeRange() soma as amostras, e
+ * termina com a mesma conta: o resultado e identico bit a bit, e a bateria
+ * confere isso posicao por posicao ("melhores minutos: ...").
+ *
+ * NAO e soma deslizante (tirar o termo que sai, por o que entra): ela seria
+ * mais rapida ainda, mas arredonda diferente, e num empate poderia escolher
+ * outro trecho para o laudo. Mudar o trecho escolhido e decisao clinica; isto
+ * aqui so deixa de refazer trabalho.
+ *
+ * O anel cobre 10 min a 1 s por amostra, a maior janela que os ajustes
+ * permitem. Janela maior que ele cai no jeito lento, que continua valendo.
+ */
+#define BEST_RING 600u
+
+typedef struct {
+    double  v, qv;      /**< VO2 e VO2 ao quadrado */
+    double  c, qc;      /**< VCO2 e VCO2 ao quadrado */
+    uint8_t st;         /**< BEST_SOMA, BEST_SUSPEITA ou BEST_ILEGIVEL */
+} bestTerm_t;
+
+enum { BEST_SOMA = 0, BEST_SUSPEITA = 1, BEST_ILEGIVEL = 2 };
+
+static bestTerm_t bestRing[BEST_RING];
+
+/* Os termos da amostra i, com os mesmos tres destinos que o computeRange() da
+ * a ela: nao leu (fica de fora), suspeita ou nao-medida (conta como suspeita),
+ * ou entra na soma. */
+static void bestTermOf(uint32_t i, bestTerm_t * t)
+{
+    examSample_t s;
+    if(!sampleAt(i, &s)) { t->st = BEST_ILEGIVEL; return; }
+    if((s.flags & EXAM_FLAG_SUSPECT) || !examSampleMeasurable(&s)) { t->st = BEST_SUSPEITA; return; }
+
+    t->st = BEST_SOMA;
+    t->v  = s.VO2;
+    t->qv = (double)s.VO2 * s.VO2;
+    t->c  = s.VCO2;
+    t->qc = (double)s.VCO2 * s.VCO2;
+}
+
+/* A nota da janela que comeca na casa `first` do anel. TEM DE SER A MESMA CONTA
+ * do computeRange() seguida da nota do laco de bestScan(): mesmas somas, na
+ * mesma ordem, mesmas expressoes. Quem mexer la mexe aqui; a bateria acusa a
+ * diferenca no ultimo bit.
+ * @return false se a janela nao tem amostra que entre na soma. */
+static bool bestWindowScore(uint32_t first, uint32_t need, double * score)
+{
+    double sVO2 = 0, sVCO2 = 0;
+    double qVO2 = 0, qVCO2 = 0;
+    uint32_t n = 0, susp = 0;
+
+    uint32_t idx = first;
+    for(uint32_t k = 0; k < need; k++) {
+        const bestTerm_t * t = &bestRing[idx];
+        if(++idx == need) idx = 0;
+
+        if(t->st == BEST_ILEGIVEL) continue;
+        if(t->st == BEST_SUSPEITA) { susp++; continue; }
+
+        sVO2  += t->v;   qVO2  += t->qv;
+        sVCO2 += t->c;   qVCO2 += t->qc;
+        n++;
+    }
+    if(n == 0) return false;
+
+    float cvVO2 = EXAM_CV_NO_DATA, cvVCO2 = EXAM_CV_NO_DATA;
+    if(n >= 2) {
+        double mVO2  = sVO2  / n;
+        double mVCO2 = sVCO2 / n;
+        double vVO2  = (qVO2  - n * mVO2  * mVO2)  / (n - 1);
+        double vVCO2 = (qVCO2 - n * mVCO2 * mVCO2) / (n - 1);
+        if(vVO2  < 0.0) vVO2  = 0.0;
+        if(vVCO2 < 0.0) vVCO2 = 0.0;
+
+        cvVO2  = (mVO2  > 0.0) ? (float)(100.0 * sqrt(vVO2)  / mVO2)  : EXAM_CV_NO_DATA;
+        cvVCO2 = (mVCO2 > 0.0) ? (float)(100.0 * sqrt(vVCO2) / mVCO2) : EXAM_CV_NO_DATA;
+    }
+
+    *score = (double)(cvVO2  > 0.0f ? cvVO2  : 0.0f)
+           + (double)(cvVCO2 > 0.0f ? cvVCO2 : 0.0f)
+           + 10.0 * (double)susp;
+    return true;
+}
+
+/**
+ * A busca. `lento` forca o jeito antigo; `notas`, se dado, recebe a nota de
+ * cada posicao (-1 onde nao ha amostra valida); `outStart`, se dado, recebe a
+ * posicao escolhida e a janela NAO e mexida.
+ */
+static examBestResult_t bestScan(uint32_t minutes, bool lento, double * notas,
+                                 uint32_t nNotas, uint32_t * outStart)
 {
     if(nSamples == 0 || intervalSec == 0) return EXAM_BEST_TOO_SHORT;
 
@@ -333,27 +451,45 @@ examBestResult_t examResultsFindBestWindow(uint32_t minutes)
     uint32_t bestA = 0;
     double   bestScore = -1.0;
 
-    /* Varredura simples, sem janela deslizante incremental.
+    /* DOIS JEITOS DE DAR NOTA A UMA POSICAO, e um laco so para escolher.
      *
-     * Um exame de uma hora a 10 s tem 360 amostras; com janela de 30, sao 331
-     * posicoes vezes 30 leituras = ~10 mil leituras de 44 bytes. No PC e
-     * instantaneo e no MCU sao alguns milissegundos de flash — nao vale a
-     * complexidade de somas incrementais, que precisariam de cuidado extra com
-     * precisao ao subtrair termos quadraticos. */
-    for(uint32_t a = 0; a + need <= nSamples; a++) {
-        examAverage_t t;
-        computeRange(a, a + need - 1, &t);
-        if(t.samples == 0) continue;
+     * O lento e o de sempre: computeRange() na janela, que rele e resoma as
+     * `need` amostras a cada posicao. O rapido soma os termos guardados no
+     * anel (ver bestTerm_t, acima). A escolha -- menor nota, a primeira no
+     * empate -- e uma so, aqui embaixo, para os dois nao poderem divergir
+     * nela. O lento fica para a janela que nao cabe no anel e como referencia
+     * da bateria, que compara as duas notas posicao a posicao. */
+    const bool rapido = !lento && need <= BEST_RING;
+    if(rapido)
+        for(uint32_t i = 0; i < need; i++) bestTermOf(i, &bestRing[i]);
 
-        /* Menor soma dos dois CVs vence. Amostra marcada como suspeita pesa
-         * contra: sinal comprometido nao entra num laudo so porque estava
-         * estavelmente errado. */
-        /* "Sem dado" conta como zero AQUI, como sempre contou: a busca nao
-         * muda com o R-5. Trecho sem dado e trecho de amostras suspeitas, e o
-         * peso delas, logo abaixo, e que o tira da disputa. */
-        double score = (double)(t.cvVO2  > 0.0f ? t.cvVO2  : 0.0f)
-                     + (double)(t.cvVCO2 > 0.0f ? t.cvVCO2 : 0.0f)
-                     + 10.0 * (double)t.suspect;
+    for(uint32_t a = 0; a + need <= nSamples; a++) {
+        double score = 0.0;
+        bool   tem;
+
+        if(rapido) {
+            /* Sai a amostra a-1 e entra a a+need-1, na MESMA casa do anel: a
+             * amostra j mora em j % need. */
+            if(a > 0u) bestTermOf(a + need - 1u, &bestRing[(a - 1u) % need]);
+            tem = bestWindowScore(a % need, need, &score);
+        }
+        else {
+            examAverage_t t;
+            computeRange(a, a + need - 1, &t);
+            tem = (t.samples != 0);
+            /* Menor soma dos dois CVs vence. Amostra marcada como suspeita pesa
+             * contra: sinal comprometido nao entra num laudo so porque estava
+             * estavelmente errado. */
+            /* "Sem dado" conta como zero AQUI, como sempre contou: a busca nao
+             * muda com o R-5. Trecho sem dado e trecho de amostras suspeitas, e o
+             * peso delas, logo abaixo, e que o tira da disputa. */
+            if(tem) score = (double)(t.cvVO2  > 0.0f ? t.cvVO2  : 0.0f)
+                          + (double)(t.cvVCO2 > 0.0f ? t.cvVCO2 : 0.0f)
+                          + 10.0 * (double)t.suspect;
+        }
+
+        if(notas != NULL && a < nNotas) notas[a] = tem ? score : -1.0;
+        if(!tem) continue;
 
         if(bestScore < 0.0 || score < bestScore) {
             bestScore = score;
@@ -366,6 +502,14 @@ examBestResult_t examResultsFindBestWindow(uint32_t minutes)
      * tela dizia "Exame curto demais" sobre um exame de horas (R16-12). */
     if(bestScore < 0.0) return EXAM_BEST_NO_VALID;
 
-    examResultsSetWindow(bestA, bestA + need - 1);
+    if(outStart != NULL) *outStart = bestA;
+    else                 examResultsSetWindow(bestA, bestA + need - 1);
     return EXAM_BEST_OK;
+}
+
+examBestResult_t examResultsBestScanForTest(uint32_t minutes, bool lento, double * notas,
+                                            uint32_t nNotas, uint32_t * outStart)
+{
+    uint32_t descarta = 0;
+    return bestScan(minutes, lento, notas, nNotas, outStart ? outStart : &descarta);
 }

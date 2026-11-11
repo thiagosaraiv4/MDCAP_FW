@@ -43,6 +43,10 @@
 #include "alarms.h"
 #include "i18n.h"
 
+/* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
+ * desenho. Ver guiSame.h (bancada 2, 11/11/2026). */
+#include "guiSame.h"
+
 lv_obj_t * wd_calHomePage;
 
 static lv_obj_t * bt_newExam;
@@ -615,6 +619,9 @@ static void stateTask(lv_timer_t * t)
     if(lv_obj_has_flag(wd_calHomePage, LV_OBJ_FLAG_HIDDEN)) return;
     refreshState();
 }
+
+/* Um disparo do timer de 500 ms, como o LVGL o faria (bancada 2, 11/11/2026). */
+void calHomeStateTaskForTest(void) { stateTask(NULL); }
 
 lv_obj_t * calHomeStateLabel(void) { return lb_state; }
 lv_obj_t * calHomeStateHint(void)    { return lb_stateHint; }

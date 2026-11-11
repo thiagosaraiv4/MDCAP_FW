@@ -309,6 +309,8 @@ int main(void)
     lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_RENDER_START, NULL);
     lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_RENDER_READY, NULL);
     lv_display_add_event_cb(lv_display_driver, perf_disp_event_cb, LV_EVENT_REFR_READY, NULL);
+    /* Os da bancada 2 (areas invalidadas, leiaute, copia): os mesmos do simulador. */
+    perfDisplayAttach(lv_display_driver);
 
     {
         lv_indev_t * indev_touch = lv_indev_create();

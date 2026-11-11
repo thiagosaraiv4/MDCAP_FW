@@ -8779,6 +8779,126 @@ static void heapCiclo(void)
  * O simulador tem ponteiro de 8 bytes e a placa, de 4: o numero aqui serve para
  * comparar rodadas, e nao e o do aparelho.
  */
+/* CACHE DE GLIFO E DE METRICA (bancada de 10/11/2026, Fonts/tt_font.c).
+ * A propriedade e uma so: com cache, a letra e a metrica saem IGUAIS as
+ * rasterizadas de novo, em qualquer tamanho e depois de o cache esvaziar. */
+extern "C" {
+void ttFontCacheReset(void);
+extern uint32_t g_ttCacheHits, g_ttCacheMisses, g_ttCacheFlushes;
+LV_FONT_DECLARE(lv_font_tt_14)
+LV_FONT_DECLARE(lv_font_tt_20)
+LV_FONT_DECLARE(lv_font_tt_28)
+LV_FONT_DECLARE(lv_font_tt_44)
+}
+
+struct cgLetra { QByteArray px; int w, h, ox, oy, adv; bool ok; };
+
+static cgLetra cgPede(const lv_font_t * f, uint32_t cp)
+{
+    cgLetra r; r.w = r.h = r.ox = r.oy = r.adv = 0; r.ok = false;
+    lv_font_glyph_dsc_t g;
+    memset(&g, 0, sizeof(g));
+    if(!lv_font_get_glyph_dsc(f, &g, cp, 0) || g.resolved_font != f) return r;
+    r.w = g.box_w; r.h = g.box_h; r.ox = g.ofs_x; r.oy = g.ofs_y; r.adv = g.adv_w;
+    if(g.box_w == 0 || g.box_h == 0) return r;
+    lv_draw_buf_t * db = lv_draw_buf_create(g.box_w, g.box_h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+    if(db == NULL) return r;
+    if(f->get_glyph_bitmap(&g, db) != NULL) {
+        r.px = QByteArray((const char *)db->data, (int)(db->header.stride * (uint32_t)g.box_h));
+        r.ok = true;
+    }
+    lv_draw_buf_destroy(db);
+    return r;
+}
+
+static bool cgIgual(const cgLetra & a, const cgLetra & b)
+{
+    return a.ok && b.ok && a.px == b.px && a.w == b.w && a.h == b.h &&
+           a.ox == b.ox && a.oy == b.oy && a.adv == b.adv;
+}
+
+static void runCacheDeGlifoTests()
+{
+    navLog << "== cache de glifo da fonte TrueType ==";
+    const lv_font_t * tam[4] = { &lv_font_tt_14, &lv_font_tt_20, &lv_font_tt_28, &lv_font_tt_44 };
+    const uint32_t letras[] = { 'A', 'g', '8', '%', 0xE7u /* c cedilha */, 0xC3u /* A til */, 'W', 'i' };
+    const int nLetras = (int)(sizeof(letras) / sizeof(letras[0]));
+
+    /* A referencia: cada letra rasterizada com o cache vazio. */
+    cgLetra ref[4][8];
+    bool refOk = true, temTinta = true;
+    for(int t = 0; t < 4; t++) for(int i = 0; i < nLetras; i++) {
+        ttFontCacheReset();
+        ref[t][i] = cgPede(tam[t], letras[i]);
+        if(!ref[t][i].ok) refOk = false;
+        else if(ref[t][i].px.count('\0') == ref[t][i].px.size()) temTinta = false;
+    }
+    navCheck("cache de glifo: a referencia existe e tem tinta, nos quatro corpos", refOk && temTinta);
+
+    /* Repetida, a letra vem do cache (conta acerto) e sai igual. */
+    ttFontCacheReset();
+    bool igual = true;
+    for(int t = 0; t < 4; t++) for(int i = 0; i < nLetras; i++) (void)cgPede(tam[t], letras[i]);
+    const uint32_t acertosAntes = g_ttCacheHits, falhasAntes = g_ttCacheMisses;
+    for(int t = 0; t < 4; t++) for(int i = 0; i < nLetras; i++)
+        if(!cgIgual(cgPede(tam[t], letras[i]), ref[t][i])) igual = false;
+    navLog << QString("      cache de glifo: %1 acertos e %2 rasterizacoes na segunda passada")
+                  .arg(g_ttCacheHits - acertosAntes).arg(g_ttCacheMisses - falhasAntes);
+    navCheck("cache de glifo: a letra repetida vem do cache, e nao e rasterizada de novo",
+             g_ttCacheHits - acertosAntes == (uint32_t)(4 * nLetras) && g_ttCacheMisses == falhasAntes);
+    navCheck("cache de glifo: a letra repetida sai igual a rasterizada de novo, pixel e metrica", igual);
+
+    /* A mesma letra em outro corpo e outra letra: so o corpo 14 no cache, e
+     * os outros tem de sair como a referencia deles, e diferentes do 14. */
+    ttFontCacheReset();
+    bool outroCorpo = true, difere = true;
+    for(int i = 0; i < nLetras; i++) (void)cgPede(tam[0], letras[i]);
+    for(int t = 1; t < 4; t++) for(int i = 0; i < nLetras; i++) {
+        const cgLetra l = cgPede(tam[t], letras[i]);
+        if(!cgIgual(l, ref[t][i])) outroCorpo = false;
+        if(l.w == ref[0][i].w && l.h == ref[0][i].h && l.px == ref[0][i].px) difere = false;
+    }
+    navCheck("cache de glifo: a mesma letra em outro corpo nao recebe o bitmap nem a metrica do corpo 14",
+             outroCorpo && difere);
+
+    /* Enche ate esvaziar pelo menos uma vez, e confere as de referencia. */
+    ttFontCacheReset();
+    const uint32_t esvaziouAntes = g_ttCacheFlushes;
+    for(int i = 0; i < nLetras; i++) (void)cgPede(tam[0], letras[i]);
+    for(int volta = 0; volta < 6 && g_ttCacheFlushes == esvaziouAntes; volta++)
+        for(int t = 0; t < 4; t++)
+            for(uint32_t cp = 0x21u; cp < 0x180u; cp++) (void)cgPede(tam[t], cp);
+    const bool esvaziou = g_ttCacheFlushes > esvaziouAntes;
+    bool depois = true;
+    for(int passada = 0; passada < 2; passada++)
+        for(int t = 0; t < 4; t++) for(int i = 0; i < nLetras; i++)
+            if(!cgIgual(cgPede(tam[t], letras[i]), ref[t][i])) depois = false;
+    navLog << QString("      cache de glifo: esvaziou %1 vez(es)").arg(g_ttCacheFlushes - esvaziouAntes);
+    navCheck("cache de glifo: cheio, ele esvazia (o controle)", esvaziou);
+    navCheck("cache de glifo: depois de esvaziar, as letras seguem iguais a referencia", esvaziou && depois);
+
+    /* Caixa que nao e a da letra: nada e desenhado. O buffer e o da caixa
+     * CERTA, para a contra-prova nao escrever fora dele. */
+    ttFontCacheReset();
+    {
+        lv_font_glyph_dsc_t g;
+        memset(&g, 0, sizeof(g));
+        bool recusou = false, aceitaCerta = false;
+        if(lv_font_get_glyph_dsc(&lv_font_tt_44, &g, 'W', 0) && g.box_w > 4 && g.box_h > 4) {
+            lv_draw_buf_t * db = lv_draw_buf_create(g.box_w, g.box_h, LV_COLOR_FORMAT_A8, LV_STRIDE_AUTO);
+            if(db != NULL) {
+                aceitaCerta = lv_font_tt_44.get_glyph_bitmap(&g, db) != NULL;
+                g.box_w = (uint16_t)(g.box_w - 2);
+                recusou = lv_font_tt_44.get_glyph_bitmap(&g, db) == NULL;
+                lv_draw_buf_destroy(db);
+            }
+        }
+        navCheck("cache de glifo: caixa diferente da pedida nao e desenhada, e a certa e", recusou && aceitaCerta);
+    }
+
+    ttFontCacheReset();
+}
+
 static void runHeapTests()
 {
     const auto modeloAntes   = hmbl.settings;
@@ -13087,6 +13207,7 @@ static void runNavTest()
     runAuditoriaMediosTests();
 
     runAuditoriaBaixosTests();
+    runCacheDeGlifoTests();
 
     runRoteiroTests();
 

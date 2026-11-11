@@ -62,6 +62,29 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 31/10/2026
 
+**10/11: primeira sessão no kit (STM32U5G9J-DK2 ligado ao PC de desenvolvimento), com o
+RT na frente dele.** Medido por SWD com `tools/bancada-desempenho.py`, sem parar o
+processador; medidas em `D:\arquivo-capnografo\bancada-1\medidas.csv`, com os binários,
+os `.elf` e as telas baixadas. No `0813f7b` (B0), 77 % do quadro cheio era o
+`stb_truetype` rasterizando letra: 200 ms para redesenhar a tela inicial. Sem GPU
+(`LV_NEMA=0`) e com `-O2` o número não mudou, e sem o esmaecimento o pior quadro não
+caiu. Com cache de bitmap e de métrica em `Application/Fonts/tt_font.c` (B12, `.bin`
+SHA-1 `b6658560`; o gravado ao fim é o B13, `16e42e69`, com a recusa de caixa diferente e os mesmos números): quadro cheio em 24,9 ms; tela inicial parada com pior quadro de
+28 ms; troca de página com pior quadro de 63 a 92 ms (eram 283 a 350). **O critério do
+roteiro (55 quadros/s, nenhum quadro acima de 33 ms) não foi atingido:** sobram a
+monitoração com os gráficos (91 a 93 ms) e a abertura de exame com os melhores minutos,
+em que o laço fica 246 ms sem desenhar (AUD-CORE-APP-020). Impressão do RT: "um pouco
+mais fluida que a primeira". R16-05 medido: de 730 a 4.800 submissões da GPU por
+segundo, a numeração de 24 bits volta entre 1 e 6,4 h. Defeito visto só no kit e
+corrigido: símbolos do teclado como retângulos pretos (DOC-SW-06, S-01). No simulador:
+sete casos novos, "cache de glifo: …" (`runCacheDeGlifoTests`); rodada oficial 1409 ok
+/ 0 falhas, 0 sumiram e 6 novos (`navtest-1409-cache-glifo-oficial.log`), feita ANTES do
+sétimo caso e da recusa de caixa diferente; depois deles, 1410 ok / 0 falhas só sem janela; 41 capturas,
+iguais às do build sem cache tiradas no mesmo dia sem janela, e 13 diferentes da
+referência de 31/10 só pela data (abertas a 08 e a 23; nova referência
+`tiros-20261110-cache-glifo`). Seis controles negativos do cache (`tools/controles/cache-glifo.py`, G1 a G6), sem janela, todos pegos pelo caso esperado; no primeiro ensaio G1 e G3 derrubavam o simulador em vez de falhar num caso, e por isso a função passou a recusar caixa diferente da pedida. Os controles antigos não foram repetidos; as âncoras de todos conferem. Firmware com os 7 avisos de sempre; o `.bss`
+cresceu 131 KB pelos caches. Não medidos: painel e teclado, lista e digitação (C4 a C6).
+
 **31/10, noite: achados baixos sem decisão.** AUD-030 a AUD-034, AUD-037 a AUD-041
 e AUD-043. Os casos entraram ANTES das correções: 17 falhas (`navtest-baixos-vermelho.log`),
 das quais 16 da regra e 1 controle que dependia do 032. Uma expectativa minha estava

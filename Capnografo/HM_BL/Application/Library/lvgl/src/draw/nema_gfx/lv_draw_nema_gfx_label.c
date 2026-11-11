@@ -815,14 +815,19 @@ static void _draw_letter(lv_draw_task_t * t, lv_draw_glyph_dsc_t * dsc,  const l
         /* Performance Optimization for lv_font_fmt_txt_dsc_t fonts, always request raw bitmaps */
         /*Exception for w*h >= NEMA_COORD_LIMIT due to HW limitation on data handling*/
         is_raw_bitmap = false;
+        /* HM_BL, 10/11/2026: a pergunta e sobre a fonte que RESOLVEU a letra, e
+         * nao sobre a pedida. Com a TrueType pedida e a Montserrat de reserva
+         * respondendo (os LV_SYMBOL_* do teclado), o original pedia o bitmap
+         * cru (req_raw_bitmap) e depois o lia como lv_draw_buf_t: retangulos
+         * pretos no kit. E o cru so se pede quando vai ser lido como cru. */
         if(g.box_h * g.box_w <= NEMA_COORD_LIMIT) {
-            g.req_raw_bitmap = 1;
-            if(font->get_glyph_bitmap == lv_font_get_bitmap_fmt_txt) {
-                lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)font->dsc;
+            if(g.resolved_font->get_glyph_bitmap == lv_font_get_bitmap_fmt_txt) {
+                lv_font_fmt_txt_dsc_t * fdsc = (lv_font_fmt_txt_dsc_t *)g.resolved_font->dsc;
                 if(fdsc->bitmap_format == LV_FONT_FMT_TXT_PLAIN) {
                     is_raw_bitmap = true;
                 }
             }
+            g.req_raw_bitmap = is_raw_bitmap ? 1 : 0;
         }
 
         dsc->glyph_data = g.resolved_font->get_glyph_bitmap(&g, draw_buf);

@@ -24,6 +24,19 @@ LOG="${TMPDIR:-/tmp}/hmbl_build.txt"
 export PATH="/c/Qt/Tools/mingw1310_64/bin:$PATH"
 cd "$B"
 
+# LIMITE DE 260 CARACTERES DO WINDOWS (LVGL 9.6, 11/11/2026). Os cabecalhos da
+# 9.6 se incluem por caminho relativo atraves de src/ e include/, e o GCC nao
+# encurta os "..": o caminho mais fundo visto soma 153 caracteres ALEM desta
+# pasta de build. Passando de 259, o compilador diz "lv_conf_internal.h: No
+# such file or directory" de um arquivo que esta la. Foi assim numa copia
+# limpa em D:\arquivo-capnografo\trabalho\limpo\6fd8366 (261); em C:\dev da 234.
+BASE=$(pwd -W 2>/dev/null || pwd)
+if [ $(( ${#BASE} + 153 )) -gt 259 ]; then
+    echo "pasta funda demais para o LVGL 9.6: $BASE"
+    echo "(${#BASE} + 153 > 259 caracteres). Use uma copia num caminho mais curto."
+    exit 1
+fi
+
 # O make erra no fim (na ligacao); os objetos, que e o que interessa, saem.
 mingw32-make -f Makefile.Debug -j8 >"$LOG" 2>&1 || true
 # head devolve 0 sempre, entao quem decide e o grep: guardar a saida primeiro.

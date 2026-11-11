@@ -65,6 +65,7 @@
 /* A matriz de botoes guarda a area calculada de cada tecla. O caso do alvo das
  * teclas (RS-IHM-06, 14/10/2026) le dali, em vez de refazer a conta do layout. */
 #include "widgets/buttonmatrix/lv_buttonmatrix_private.h"
+#include "widgets/textarea/lv_textarea_private.h"
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
  * e nao um numero repetido aqui. */
 #include <gui/mdiTheme.h>
@@ -8899,6 +8900,33 @@ static void runCacheDeGlifoTests()
     ttFontCacheReset();
 }
 
+/* LVGL 9.6 (11/11/2026). Na troca de versao, a captura 28 saiu sem o cursor
+ * do campo, de forma reproduzivel, onde o 9.5 o mostrava. O codigo do cursor e
+ * o mesmo nas duas; o que muda e a fase do pisca no instante da foto. Este caso
+ * fixa a propriedade, e nao a fase: com foco, o cursor aparece e some. */
+static void runLvglVersaoTests()
+{
+    navLog << "== LVGL: comportamentos que a troca de versao poderia mudar ==";
+    lv_obj_t * ta = lv_textarea_create(lv_layer_top());
+    lv_textarea_set_one_line(ta, true);
+    lv_textarea_set_text(ta, "abc");
+    lv_obj_add_state(ta, LV_STATE_FOCUSED);
+    lv_obj_send_event(ta, LV_EVENT_FOCUSED, NULL);
+
+    const lv_textarea_t * t = (const lv_textarea_t *)ta;
+    bool viuAceso = false, viuApagado = false;
+    QElapsedTimer w; w.start();
+    while(w.elapsed() < 3000 && !(viuAceso && viuApagado)) {
+        lv_timer_handler();
+        if(t->cursor.show) viuAceso = true; else viuApagado = true;
+        QThread::msleep(10);
+    }
+    navLog << QString("      LVGL: cursor aceso %1, apagado %2, em %3 ms")
+                  .arg(viuAceso).arg(viuApagado).arg(w.elapsed());
+    navCheck("LVGL: com foco, o cursor do campo aparece e pisca", viuAceso && viuApagado);
+    lv_obj_delete(ta);
+}
+
 static void runHeapTests()
 {
     const auto modeloAntes   = hmbl.settings;
@@ -8908,12 +8936,16 @@ static void runHeapTests()
 
     lv_mem_monitor_t a, b;
     lv_memzero(&a, sizeof(a));
-    for(int c = 0; c < 10; c++) {
+    /* A referencia e o ciclo 5, e nao o 3: com o LVGL 9.6 (11/11/2026) o heap
+     * so assenta no quarto ciclo (6947, 6926, 6917, 6901 blocos, e dali em
+     * diante 6898 ou 6899 por 20 ciclos). Medido do 3, a acomodacao parecia
+     * memoria devolvida demais. Seguem sete ciclos medidos, como antes. */
+    for(int c = 0; c < 12; c++) {
         heapCiclo();
-        if(c == 2) lv_mem_monitor(&a);     /* depois de as telas nascerem */
+        if(c == 4) lv_mem_monitor(&a);     /* depois de as telas assentarem */
     }
     lv_mem_monitor(&b);
-    navLog << QString("      heap: ciclo 3 com %1 blocos e %2 B livres; ciclo 10 com %3 blocos e %4 B livres; "
+    navLog << QString("      heap: ciclo 5 com %1 blocos e %2 B livres; ciclo 12 com %3 blocos e %4 B livres; "
                       "maior bloco %5 B; pico %6 de %7 B")
                   .arg(a.used_cnt).arg(a.free_size).arg(b.used_cnt).arg(b.free_size)
                   .arg(b.free_biggest_size).arg(b.max_used).arg(b.total_size);
@@ -13208,6 +13240,7 @@ static void runNavTest()
 
     runAuditoriaBaixosTests();
     runCacheDeGlifoTests();
+    runLvglVersaoTests();
 
     runRoteiroTests();
 

@@ -27,7 +27,9 @@
  *====================*/
 
 /*Color depth: 8 (A8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888)*/
-#define LV_COLOR_DEPTH 16
+/* LVGL 9.6: LV_COLOR_DEPTH virou derivado deste, e defini-lo direto da um
+ * aviso por arquivo. RGB565 e o mesmo 16 de antes. */
+#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 
 /*=========================
    STDLIB WRAPPER SETTINGS
@@ -123,8 +125,7 @@
      * heap.csv da captura faz parte de acrescentar tela, nao e passo extra. */
     #define LV_MEM_SIZE (512 * 1024U)              /*[bytes]*/
 
-    /*Size of the memory expand for `lv_malloc()` in bytes*/
-    #define LV_MEM_POOL_EXPAND_SIZE 0
+    /* LV_MEM_POOL_EXPAND_SIZE saiu no LVGL 9.6 (era 0 aqui). */
 
     /*Set an address for the memory pool instead of allocating it as a normal array. Can be in external SRAM too.*/
     #define LV_MEM_ADR 0     /*0: unused*/
@@ -341,14 +342,32 @@
  * heap se disfarcou de lentidao e custou uma investigacao inteira. Aqui o
  * handler grava arquivo e linha em lv_assert.txt e aborta, para o proximo
  * travamento se explicar sozinho. */
+/* LVGL 9.6 (11/11/2026): o LV_ASSERT e o LV_ASSERT_MSG passaram a depender de
+ * LV_USE_ASSERT, que nasce 0; no 9.5 rodavam sempre. Ligado, para nada mudar.
+ * E o LV_ASSERT_HANDLER_INCLUDE virou LV_ASSERT_CUSTOM_INCLUDE. */
+#define LV_USE_ASSERT 1
+
+/* LVGL 9.6 trocou boa parte dos LV_ASSERT_NULL dos argumentos por LV_CHECK_ARG,
+ * que por padrao so registra e retorna. No 9.5, com LV_USE_ASSERT_NULL 1,
+ * argumento nulo parava o processo (e, no simulador, gravava lv_assert.txt).
+ * Mantido: erro de uso do LVGL para, e nao segue calado. */
+#define LV_CHECK_ARG_ASSERT_ON_FAIL 1
+
+/* LVGL 9.6 marcou como obsoletas lv_obj_add_flag, lv_obj_remove_flag e
+ * lv_obj_has_flag, entre outras, que a aplicacao usa em centenas de lugares:
+ * cada uso virava um aviso, e os "7 avisos de sempre" sumiam no meio deles.
+ * Elas continuam funcionando no 9.6. Esvaziar o marcador so do LVGL mantem o
+ * -Wdeprecated para o resto do codigo. A migracao para os setters novos fica
+ * no DOC-SW-10, para antes da 9.7, que pode remove-las. */
+#define LV_DEPRECATED(msg)
 #ifdef QT_SIM
-    #define LV_ASSERT_HANDLER_INCLUDE <stdio.h>
+    #define LV_ASSERT_USE_CUSTOM_INCLUDE 1
+    #define LV_ASSERT_CUSTOM_INCLUDE <stdio.h>
     /* Numa linha fisica so, de proposito: a barra de continuacao ja se
      * perdeu uma vez na edicao e o macro colou tudo junto, quebrando a
      * string literal no meio. */
     #define LV_ASSERT_HANDLER do { FILE * af = fopen("lv_assert.txt", "a"); if(af) { fprintf(af, "LV_ASSERT em %s:%d\n", __FILE__, __LINE__); fclose(af); } abort(); } while(0);
 #else
-    #define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
     #define LV_ASSERT_HANDLER while(1);   /*Halt by default*/
 #endif
 
@@ -598,13 +617,9 @@
 #define LV_USE_CALENDAR   1
 #if LV_USE_CALENDAR
     #define LV_CALENDAR_WEEK_STARTS_MONDAY 0
-    #if LV_CALENDAR_WEEK_STARTS_MONDAY
-        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"}
-    #else
-        #define LV_CALENDAR_DEFAULT_DAY_NAMES {"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
-    #endif
+    /* LVGL 9.6: os nomes de dia e mes sairam daqui (LV_MONDAY_STR...); o
+     * calendario nao e usado pela aplicacao, e fica com os do LVGL. */
 
-    #define LV_CALENDAR_DEFAULT_MONTH_NAMES {"January", "February", "March",  "April", "May",  "June", "July", "August", "September", "October", "November", "December"}
     #define LV_USE_CALENDAR_HEADER_ARROW 1
     #define LV_USE_CALENDAR_HEADER_DROPDOWN 1
 #endif  /*LV_USE_CALENDAR*/
@@ -1054,6 +1069,15 @@
      * (_M33_REVC) e para o silicio sem a unidade vetorial. */
     #define LV_USE_NEMA_LIB LV_NEMA_LIB_M33_NEMAPVG
     #define LV_USE_NEMA_HAL LV_NEMA_HAL_STM32
+
+    /* LVGL 9.6 (11/11/2026): o lv_conf_internal passou a definir SEMPRE
+     * LV_NEMA_GFX_MAX_RESX/Y (800 e 600), e a cola da ST dimensiona o pool da
+     * GPU por "#if defined(...)": sem vetorial, o pool foi de 10 KB para 490 KB
+     * e o link estourou a RAM. As duas so servem ao nema_vg_init, que so roda
+     * com LV_USE_NEMA_VG; zeradas, o pool volta aos 10 KB do 9.5. Se o
+     * vetorial for ligado um dia, elas tem de virar 800 e 480. */
+    #define LV_NEMA_GFX_MAX_RESX 0
+    #define LV_NEMA_GFX_MAX_RESY 0
 
     /* A cola da ST inclui a HAL por este define, e usa `extern
      * GPU2D_HandleTypeDef hgpu2d` -- quem declara e inicializa esse handle e o

@@ -63,7 +63,7 @@ esquemas elétricos pertencem ao arquivo de projeto de hardware.
 | Aceleração gráfica | GPU2D NeoChrom, pela biblioteca NemaGFX | `board_shim.c`, `lv_draw_nema_gfx_*` |
 | Cache | ICACHE ligada; a SRAM fica fora da DCACHE; DCACHE2 desligada | `main.c` |
 | Sistema operacional | **nenhum** (`LV_OS_NONE`) | `lv_conf.h:154` |
-| Biblioteca gráfica | LVGL 9.5.0, pool TLSF estático de 512 KiB, redesenho a cada 16 ms | `lv_conf.h:116`, `:137` |
+| Biblioteca gráfica | LVGL 9.6.0, pool TLSF estático de 512 KiB, redesenho a cada 16 ms | `lv_conf.h:116`, `:137` |
 | Biblioteca C | newlib-nano com `nosys` | `Makefile:343-356` |
 | **Build oficial** | build gerenciado do STM32CubeIDE (`.cproject`). Hoje tem **uma configuração, "Debug", com `DEMO=1`**; a de produção (`DEMO=0`) não existe ainda. O `Makefile` é conferência independente, sem prova de que gera o mesmo binário | `HM_BL/.cproject`, decisão do RT de 25/09 |
 
@@ -98,7 +98,7 @@ flowchart TB
     end
     subgraph SOUP["Terceiros — SOUP, DOC-SW-06"]
         direction TB
-        LV[LVGL 9.5]
+        LV[LVGL 9.6]
         NEMA[NemaGFX]
         HAL[HAL U5, CMSIS,<br/>BSP DK2]
         USBL[USB Device<br/>Library]

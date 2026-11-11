@@ -62,6 +62,17 @@ hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
 ## 3. Resultados de 24/09 a 31/10/2026
 
+**11/11: troca para o LVGL 9.6.0, no ramo `lvgl-9.6`.** Só no simulador e no
+compilador: o kit estava desligado. Firmware pelo Makefile, `DEMO=1` e `DEMO=0`, com os
+7 avisos de sempre; código +19 KB. Bateria oficial com janela 1411 ok / 0 falhas, 0
+sumiram e 2 novos (`navtest-1411-lvgl96-oficial.log`), um deles "LVGL: com foco, o
+cursor do campo aparece e pisca". Capturas contra o `main` tiradas no mesmo dia, sem
+janela, e as do 9.6 repetidas para separar o que é fase: iguais fora a versão na tela
+de serviço, 1 px nas setas da Montserrat, a barra de rolagem do campo de busca mais
+clara e o cursor fora de fase na 28; referência `tiros-20261111-lvgl96`. O caso do
+heap passou a medir do ciclo 5: com o 9.6, o número de blocos só assenta no quarto
+ciclo (medido por 20 ciclos, estável em 6898 ou 6899). 28 controles negativos sem janela, todos pegos pelo caso esperado: o novo do cursor (`tools/controles/lvgl-96.py`), os seis do cache de glifo, os dois do heap (M15, M16) e os 19 dos achados baixos (B1 a B19); o PC desligou no meio do B14 e deixou a sabotagem no `calCalib.c`, desfeita e o B14 refeito. Os demais controles antigos não foram repetidos; as âncoras de todos conferem.
+
 **10/11: primeira sessão no kit (STM32U5G9J-DK2 ligado ao PC de desenvolvimento), com o
 RT na frente dele.** Medido por SWD com `tools/bancada-desempenho.py`, sem parar o
 processador; medidas em `D:\arquivo-capnografo\bancada-1\medidas.csv`, com os binários,

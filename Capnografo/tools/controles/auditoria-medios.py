@@ -80,6 +80,6 @@ SABOTAGENS = [
     # porque o pico ja deixa so 17 KB livres.
     {'id': 'M16', 'o_que': 'sobra menos heap do que o piso',
      'arquivo': 'Simulador/lvglsimulator.cpp', 'espera': 'heap: com todas as telas',
-     'de': '    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 3',
-     'para': '    (void)lv_malloc(12u * 1024u);\n    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 3'},
+     'de': '    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 5',
+     'para': '    (void)lv_malloc(12u * 1024u);\n    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 5'},
 ]

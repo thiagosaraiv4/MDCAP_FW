@@ -105,8 +105,10 @@ zeros: ligar com outro nome e copiar.
    (regra vigente desde 25/09/2026).
 3. Commit na `main` só com a bateria verde e, para correção, com o controle
    negativo feito.
-4. **Arquivos protegidos:** `mag_uart.*` e `demo_backends.*` só mudam com
-   autorização expressa do RT.
+4. **Arquivos protegidos: não há mais.** `mag_uart.*` e `demo_backends.*`
+   eram protegidos até 13/11/2026, quando o RT liberou ("pode anotar que não
+   tem mais arquivos protegidos"). Mudam como qualquer outro arquivo, pelas
+   regras acima.
 5. Conferir a branch antes de cada commit: sessões paralelas já trocaram a branch
    da árvore compartilhada sem avisar.
 6. Pacote para terceiros sai de build com a árvore limpa, é auditado a partir da

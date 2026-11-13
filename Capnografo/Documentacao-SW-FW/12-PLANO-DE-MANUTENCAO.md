@@ -24,7 +24,8 @@
 3. **Avaliar o risco:** mexe em alarme, cálculo ou formato gravado? Se sim,
    passa pelo DOC-SW-07 §3 antes de ser implementada.
 4. **Avaliar o alcance:** firmware, simulador ou os dois (a aplicação é a mesma
-   árvore); se exige a placa; se toca arquivo protegido.
+   árvore); se exige a placa. (Não há mais arquivo protegido desde
+   13/11/2026; ver DOC-SW-09.)
 5. **Decidir:** o RT aprova a mudança e a ordem.
 
 ## 3. Como uma mudança é implementada (§6.3)

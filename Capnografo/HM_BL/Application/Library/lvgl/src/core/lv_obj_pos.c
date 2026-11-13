@@ -1018,6 +1018,11 @@ static lv_obj_tree_walk_res_t blur_walk_cb(lv_obj_t * obj, void * user_data)
 {
     blur_walk_data_t * blur_data = user_data;
     if(obj == blur_data->requester_obj) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
+    /* HM_BL (12/11/2026): objeto escondido nao e desenhado, nem os filhos, entao
+     * nenhum deles precisa ser invalidado por causa de blur. Sem isto, cada
+     * invalidacao descia nas paginas escondidas: 817 dos 865 objetos da tela,
+     * ~460 visitas por invalidacao na troca de vista (sonda no simulador). */
+    if(lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN)) return LV_OBJ_TREE_WALK_SKIP_CHILDREN;
 
     /*Truncate the area to the object*/
     lv_area_t obj_coords;

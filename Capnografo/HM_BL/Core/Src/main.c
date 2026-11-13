@@ -160,6 +160,8 @@ static void diagLcdPuro(void)
 }
 #endif /* HM_BL_DIAG_LCD */
 
+#include "src/draw/lv_draw_private.h"   /* lv_draw_unit_t, wait_for_finish_cb */
+#include "src/core/lv_global.h"          /* a lista das unidades de desenho */
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
 static void flushWaitCb(lv_display_t * disp);
 static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
@@ -506,6 +508,18 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
          *
          * Achado por revisao independente em 26/08/2026, lendo o BSP em vez de
          * supor o que a API faz. */
+        /* A GPU TERMINA ANTES DA ENTREGA (bancada 3, 12/11/2026).
+         *
+         * Preenchimento, borda, linha e imagem vao para a GPU sem espera, e o
+         * LVGL so espera a GPU acabar em lv_draw_wait_for_finish(), que so age
+         * com sistema operacional (lv_draw.c); este firmware nao tem. Sem isto,
+         * o quadro podia ser entregue, e a copia de sincronia ler este buffer,
+         * com a GPU ainda escrevendo nele. Medido no kit: raro (a maior espera
+         * foi 1,9 ms, numa entrega so); com a GPU livre custa 1 us. */
+        for(lv_draw_unit_t * u = LV_GLOBAL_DEFAULT()->draw_info.unit_head; u != NULL; u = u->next) {
+            if(u->wait_for_finish_cb) u->wait_for_finish_cb(u);
+        }
+
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_NONE);
         BSP_LCD_SetLayerAddress(0, 0, (uint32_t)px_map);
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);

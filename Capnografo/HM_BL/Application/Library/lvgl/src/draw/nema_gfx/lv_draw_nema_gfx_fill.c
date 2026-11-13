@@ -89,7 +89,14 @@ void lv_draw_nema_gfx_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, c
             nema_set_blend_fill(NEMA_BL_SRC);
         }
 
-        if(radius > 0.f)
+        /* HM_BL (12/11/2026): circulo inteiro vai para o circulo de hardware.
+         * nema_fill_rounded_rect_aa tessela os cantos na CPU (32 a 96 passos
+         * por canto, visto na desmontagem da biblioteca), mesmo num marcador
+         * de 5 px; nema_fill_circle_aa e uma primitiva so da GPU. */
+        if(radius > 0.f && coords_bg_w == coords_bg_h && radius == (short_side >> 1))
+            nema_fill_circle_aa(rel_coords.x1 + coords_bg_w * 0.5f, rel_coords.y1 + coords_bg_h * 0.5f,
+                                coords_bg_w * 0.5f, bg_color);
+        else if(radius > 0.f)
             nema_fill_rounded_rect_aa(rel_coords.x1, rel_coords.y1, coords_bg_w, coords_bg_h, radius, bg_color);
         else
             nema_fill_rect(rel_coords.x1, rel_coords.y1, coords_bg_w, coords_bg_h, bg_color);

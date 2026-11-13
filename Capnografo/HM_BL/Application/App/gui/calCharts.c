@@ -192,7 +192,7 @@ static void buildBig(bigChart_t * b, lv_obj_t * tile, int32_t lo, int32_t hi,
     /* Marcador por ponto, ao contrario da tela pequena: "ver de perto os
      * pontos" e o motivo desta tela existir. Em 780px de largura os 60 pontos
      * ficam a 13px um do outro e o marcador nao vira mancha. */
-    lv_obj_set_style_size(b->chart, 5, 5, LV_PART_INDICATOR);
+    lv_obj_set_style_size(b->chart, 5, 5, LV_PART_INDICATOR);   /* = MARCADOR_PX */
 
     b->s1 = lv_chart_add_series(b->chart, c1, LV_CHART_AXIS_PRIMARY_Y);
     b->s2 = lv_chart_add_series(b->chart, c2,
@@ -871,6 +871,53 @@ static void refreshDots(void)
     if(tileTitle[idx]) lv_label_set_text(lb_title, tileTitle[idx]);
 }
 
+/* ----- os marcadores somem enquanto o grafico desliza (13/11/2026) -----
+ *
+ * POR QUE. Cada marcador de ponto e uma tarefa de desenho; com a tendencia
+ * cheia sao 120 por grafico, e na troca de grafico aparecem dois: 240 por
+ * quadro. Medido no kit com a tendencia cheia: alternando os graficos, o pior
+ * quadro caiu de 48,8 para 35,0 ms e o deslize passou a andar a 31 quadros por
+ * segundo estaveis. O marcador serve para ler o ponto com o grafico PARADO, que
+ * e quando ele esta na tela.
+ *
+ * COMO. O tileview manda LV_EVENT_SCROLL a cada passo da rolagem, tanto do
+ * arraste quanto da animacao de encaixe. SCROLL_BEGIN/END nao servem: o fim
+ * chega ao soltar o dedo, com a animacao ainda andando (a primeira tentativa
+ * usava os dois e os marcadores nunca sumiam, visto pelo Thiago). Os marcadores
+ * somem no primeiro passo e voltam MARCADOR_VOLTA_MS depois do ultimo. */
+#define MARCADOR_VOLTA_MS 150
+#define MARCADOR_PX       5      /* o tamanho de buildBig() */
+static lv_timer_t * marcadorTimer;
+static bool marcadorEscondido;
+
+static void marcadorTamanho(int32_t t)
+{
+    bigChart_t * todos[] = { &gases, &metab, &fio2, &energy };
+    for(uint32_t i = 0; i < sizeof(todos) / sizeof(todos[0]); i++) {
+        if(todos[i]->chart) lv_obj_set_style_size(todos[i]->chart, t, t, LV_PART_INDICATOR);
+    }
+}
+
+static void marcadorVolta(lv_timer_t * t)
+{
+    lv_timer_pause(t);
+    if(marcadorEscondido) {
+        marcadorEscondido = false;
+        marcadorTamanho(MARCADOR_PX);
+    }
+}
+
+static void rolagemEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    if(!marcadorEscondido) {
+        marcadorEscondido = true;
+        marcadorTamanho(0);
+    }
+    lv_timer_reset(marcadorTimer);
+    lv_timer_resume(marcadorTimer);
+}
+
 static void tileEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -1060,6 +1107,9 @@ void calChartsInit(void)
     /* Sem barra de rolagem: quem indica que ha outra tela sao os pontinhos. */
     lv_obj_set_scrollbar_mode(tileview, LV_SCROLLBAR_MODE_OFF);
     lv_obj_add_event_cb(tileview, tileEvent, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(tileview, rolagemEvent, LV_EVENT_SCROLL, NULL);
+    marcadorTimer = lv_timer_create(marcadorVolta, MARCADOR_VOLTA_MS, NULL);
+    lv_timer_pause(marcadorTimer);
 
     /* EM COLUNA, e nao em linha — mudou em 18/08/2026.
      *

@@ -161,6 +161,7 @@ static void diagLcdPuro(void)
 #endif /* HM_BL_DIAG_LCD */
 
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map);
+static void flushWaitCb(lv_display_t * disp);
 static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
 static void perf_disp_event_cb(lv_event_t * e);
@@ -302,6 +303,7 @@ int main(void)
                            FB_PIXELS * (LV_COLOR_DEPTH / 8),
                            LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(lv_display_driver, flush_cb);
+    lv_display_set_flush_wait_cb(lv_display_driver, flushWaitCb);
     /* Tempos de quadro para a bancada (g_perf.draw_us, refr_us). Um registro
      * por evento, e nao LV_EVENT_ALL: este chegaria tambem a cada
      * invalidacao, que acontece dezenas de vezes por quadro. */
@@ -474,6 +476,9 @@ int main(void)
  * chama isto uma vez por atualizacao, com `px_map` apontando para o buffer que
  * acabou de ser desenhado. Trocamos o endereco da camada e mandamos recarregar
  * no proximo apagamento vertical -- IMMEDIATE rasgaria a imagem no meio.
+ *
+ * NAO chama lv_display_flush_ready(). Quem libera o LVGL e o flushWaitCb,
+ * logo abaixo, e so depois de o LTDC trocar de buffer.
  */
 static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_map)
 {
@@ -506,7 +511,39 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
         BSP_LCD_Reload(0, BSP_LCD_RELOAD_VERTICAL_BLANKING);
         g_perf.frames++;
     }
-    lv_display_flush_ready(disp);
+}
+
+/**
+ * O LVGL chama isto antes de copiar ou desenhar no outro buffer.
+ *
+ * POR QUE EXISTE (bancada 3, 12/11/2026). Ate aqui o flush_cb chamava
+ * lv_display_flush_ready() logo depois de PEDIR a troca, e a troca so acontece
+ * no apagamento vertical seguinte, ate 16 ms depois. Em modo DIRECT com dois
+ * buffers o LVGL usa exatamente esse aviso para saber que o outro buffer esta
+ * livre (lv_refr.c, wait_for_flushing), e entao copiava e desenhava no buffer
+ * que o LTDC ainda estava varrendo. Medido no kit: com quadros seguidos, 95 %
+ * deles comecavam no buffer da tela; trocando de tela, 55 %. O Thiago via
+ * rasgo (tearing) nas trocas, e o rasgo sumiu com esta espera. O driver de
+ * referencia do proprio LVGL para o LTDC (lv_st_ltdc.c) tambem espera.
+ *
+ * COMO SABE que trocou: o bit VBR do LTDC_SRCR e posto pelo software e so o
+ * hardware o limpa, depois da recarga (RM0456, LTDC_SRCR). Sem interrupcao: o
+ * firmware nao tem sistema operacional, e a espera e de no maximo um quadro.
+ *
+ * CUSTO: so quando ha quadros seguidos; com a tela inteira redesenhada, 38
+ * para 31 quadros por segundo no kit (6 ms de espera media). Com a tela
+ * parada nao ha o que esperar.
+ *
+ * O LIMITE de 40 ms (dois quadros e meio) so existe para o laco nao travar se
+ * o LTDC parar; nunca estourou nas medidas.
+ */
+static void flushWaitCb(lv_display_t * disp)
+{
+    LV_UNUSED(disp);
+    const uint32_t ini = HAL_GetTick();
+    while((LTDC->SRCR & LTDC_SRCR_VBR) != 0u) {
+        if((HAL_GetTick() - ini) > 40u) break;
+    }
 }
 
 /**

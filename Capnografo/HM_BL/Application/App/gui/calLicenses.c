@@ -408,6 +408,15 @@ void calLicensesInit(void)
     lv_obj_set_style_bg_color(box, COL_ACCENT, LV_PART_SCROLLBAR);
     lv_obj_set_style_bg_opa(box, LV_OPA_60, LV_PART_SCROLLBAR);
     lv_obj_set_style_width(box, 6, LV_PART_SCROLLBAR);
+    /* SEM o estilo do tema para a barra "rolando" (bancada de 13/11/2026).
+     * Ele so muda a opacidade da barra, mas no LVGL 9.5 qualquer mudanca
+     * visual de estado chama lv_obj_refresh_style(obj, LV_PART_ANY,
+     * LV_STYLE_PROP_ANY) (lv_obj.c, update_obj_state), que refaz o estilo de
+     * TODOS os filhos: o rotulo de 17 mil caracteres era medido de novo duas
+     * vezes ao comecar o arraste e duas ao soltar, 119 ms cada medida no kit.
+     * Sem estilo nesse estado, a troca de estado nao muda nada e nao dispara
+     * nada. A barra fica com a cor e a opacidade definidas acima. */
+    lv_obj_remove_style(box, NULL, LV_PART_SCROLLBAR | LV_STATE_SCROLLED);
 
     /* Empilha introducao e corpo. Sem layout os dois cairiam em (0,0), um por
      * cima do outro; o flex tambem faz o vao entre eles nao depender de uma

@@ -20,8 +20,10 @@ SABOTAGENS = [
      'arquivo': LIC, 'espera': 'RS-IHM-10:',
      'de': '    "MIT License. Copyright (c) 2016 SparkFun Electronics, Inc.\\n"',
      'para': ''},
-    {'id': 'S5', 'o_que': 'o rotulo do texto ganha altura fixa e o fim fica cortado',
+    # Desde 13/11/2026 o texto e dividido em blocos (montaBlocos); a sabotagem
+    # passou para o ULTIMO bloco, que e onde fica a ultima linha.
+    {'id': 'S5', 'o_que': 'o ultimo bloco do texto ganha altura fixa e o fim fica cortado',
      'arquivo': LIC, 'espera': 'RS-IHM-10:',
-     'de': '    lv_obj_set_width(lb_body, 716);',
-     'para': '    lv_obj_set_width(lb_body, 716);\n    lv_obj_set_height(lb_body, 2000);'},
+     'de': '    lv_label_set_text_static(lb, ini);\n}',
+     'para': '    lv_label_set_text_static(lb, ini);\n    lv_obj_set_height(lb, 40);\n}'},
 ]

@@ -10,12 +10,14 @@
 #include "guiNav.h"
 #include "calService.h"
 #include "i18n.h"
+#include <string.h>
 
 lv_obj_t * wd_calLicensesPage;
 
 static lv_obj_t * lb_title;
 static lv_obj_t * lb_back;
-static lv_obj_t * lb_body;
+static lv_obj_t * wd_box;     /**< o container que rola */
+static lv_obj_t * wd_body;    /**< a coluna dos blocos de texto */
 static lv_obj_t * lb_intro;
 
 /* O texto NAO passa pela tabela de traducao, e e deliberado.
@@ -59,7 +61,7 @@ static lv_obj_t * lb_intro;
 /* Comeca direto no primeiro separador: a frase de abertura saiu daqui e virou
  * rotulo proprio (STR_LIC_INTRO), porque ela e nossa e traduz, enquanto tudo
  * que vem abaixo fica na forma original. */
-static const char * const licencas =
+static const char licencas[] =
     "===========================================================\n"
     "LVGL 9.5.0 - Light and Versatile Graphics Library\n"
     "https://lvgl.io\n"
@@ -369,6 +371,60 @@ static const char * const licencas =
     "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n"
     "SOFTWARE.\n";
 
+/* O TEXTO EM BLOCOS (13/11/2026), e nao num rotulo so.
+ *
+ * Com as 301 linhas num rotulo, cada quadro do arraste refazia as quebras de
+ * linha de ate 1024 px de texto acima do que estava visivel: o "hint" do LVGL
+ * so guarda posicao a cada 1024 px (lv_draw_label.c, LV_LABEL_HINT_UPDATE_TH).
+ * Medido no kit: o desenho do rotulo levava 88 ms por quadro, 20 deles nas
+ * letras e o resto nas quebras. Em blocos de ate LIC_LINHAS linhas, cada
+ * rotulo fica bem abaixo dos 1024 px, e o que esta fora da caixa nem e
+ * visitado no desenho.
+ *
+ * O TEXTO NAO MUDA. A constante `licencas` continua inteira; ela e copiada
+ * uma vez para licRam, e os blocos sao cortados ali, sempre numa linha em
+ * branco: o "\n\n" do corte vira o fim do bloco e o vao entre os rotulos, que
+ * tem a altura de uma linha. A bateria confere que os blocos, juntados de
+ * volta por "\n\n", dao a constante caractere a caractere (RS-IHM-10).
+ *
+ * Fora do heap do LVGL de proposito: copiar 15 KB para la estourou o heap do
+ * simulador na primeira tentativa (a bateria caiu sem escrever o registro). */
+#define LIC_LINHAS 30
+static char licRam[sizeof(licencas)];
+
+static void montaBlocos(lv_obj_t * coluna)
+{
+    lv_memcpy(licRam, licencas, sizeof(licencas));
+    char * ini = licRam;
+    char * p = licRam;
+    uint32_t linhas = 0;
+    while(*p) {
+        if(p[0] == '\n' && p[1] == '\n' && linhas >= LIC_LINHAS) {
+            *p = '\0';
+            lv_obj_t * lb = lv_label_create(coluna);
+            lv_obj_set_width(lb, 716);
+            lv_label_set_long_mode(lb, LV_LABEL_LONG_WRAP);
+            lv_obj_set_style_text_font(lb, &lv_font_tt_16, 0);
+            lv_obj_set_style_text_color(lb, COL_TEXT_SEC, 0);
+            lv_obj_remove_flag(lb, LV_OBJ_FLAG_SCROLLABLE);
+            lv_label_set_text_static(lb, ini);
+            p += 2;
+            ini = p;
+            linhas = 0;
+            continue;
+        }
+        if(*p == '\n') linhas++;
+        p++;
+    }
+    lv_obj_t * lb = lv_label_create(coluna);
+    lv_obj_set_width(lb, 716);
+    lv_label_set_long_mode(lb, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_font(lb, &lv_font_tt_16, 0);
+    lv_obj_set_style_text_color(lb, COL_TEXT_SEC, 0);
+    lv_obj_remove_flag(lb, LV_OBJ_FLAG_SCROLLABLE);
+    lv_label_set_text_static(lb, ini);
+}
+
 static void backEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
@@ -397,6 +453,7 @@ void calLicensesInit(void)
      * para 20. Rolagem por pixel e nao por linha — texto juridico nao tem
      * unidade natural de salto. */
     lv_obj_t * box = lv_obj_create(wd_calLicensesPage);
+    wd_box = box;
     lv_obj_set_size(box, 752, SCR_H - 120);
     lv_obj_set_pos(box, 24, 56);
     lv_obj_set_style_bg_color(box, COL_BG_PANEL, 0);
@@ -430,14 +487,16 @@ void calLicensesInit(void)
     lv_obj_set_style_text_font(lb_intro, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_intro, COL_TEXT, 0);
 
-    lb_body = lv_label_create(box);
-    lv_obj_set_width(lb_body, 716);
-    lv_label_set_long_mode(lb_body, LV_LABEL_LONG_WRAP);
-    lv_obj_set_style_text_font(lb_body, &lv_font_tt_16, 0);
-    lv_obj_set_style_text_color(lb_body, COL_TEXT_SEC, 0);
-    /* _static de proposito: o texto das licencas e longo e constante, entao
-     * nao vale copia-lo para a RAM. */
-    lv_label_set_text_static(lb_body, licencas);
+    /* Os blocos de texto numa coluna propria, transparente, com o vao de uma
+     * linha entre eles; ver montaBlocos(). */
+    wd_body = lv_obj_create(box);
+    lv_obj_remove_style_all(wd_body);
+    lv_obj_set_size(wd_body, 716, LV_SIZE_CONTENT);
+    lv_obj_remove_flag(wd_body, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(wd_body, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_flex_flow(wd_body, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(wd_body, lv_font_get_line_height(&lv_font_tt_16), 0);
+    montaBlocos(wd_body);
 
     lv_obj_t * bt_back = lv_button_create(wd_calLicensesPage);
     lv_obj_set_size(bt_back, 160, TOUCH_MIN);
@@ -468,4 +527,7 @@ void loadCalLicensesScreen(void)
     guiShowPage(wd_calLicensesPage);
 }
 
-lv_obj_t * calLicensesText(void) { return lb_body; }
+lv_obj_t * calLicensesBox(void) { return wd_box; }
+uint32_t calLicensesParagraphCount(void) { return lv_obj_get_child_count(wd_body); }
+lv_obj_t * calLicensesParagraph(uint32_t i) { return lv_obj_get_child(wd_body, (int32_t)i); }
+const char * calLicensesSource(void) { return licencas; }

@@ -285,7 +285,7 @@ static void loadDeleteConfirmDemo(void)
 static void loadCalLicensesEndDemo(void)
 {
     loadCalLicensesScreen();
-    lv_obj_t * caixa = lv_obj_get_parent(calLicensesText());
+    lv_obj_t * caixa = calLicensesBox();
     lv_obj_update_layout(caixa);
     lv_obj_scroll_to_y(caixa, lv_obj_get_scroll_bottom(caixa), LV_ANIM_OFF);
 }
@@ -13106,7 +13106,27 @@ static void runNavTest()
              whoGetsTouchAt(lv_obj_get_parent(calServiceLicensesLabel()))
                  == lv_obj_get_parent(calServiceLicensesLabel()));
     {
-        QString txt = QString(lv_label_get_text(calLicensesText()));
+        /* Desde 13/11/2026 o texto e dividido em blocos de paragrafos, um
+         * rotulo por bloco. O que a tela MOSTRA e a soma dos rotulos; juntados
+         * de volta pela linha em branco onde foram cortados, tem de dar a
+         * constante caractere a caractere: nada perdido nem alterado (RS-IHM-10). */
+        QByteArray junto;
+        for(uint32_t i = 0; i < calLicensesParagraphCount(); i++) {
+            if(i) junto += "\n\n";
+            junto += lv_label_get_text(calLicensesParagraph(i));
+        }
+        navCheck("RS-IHM-10: os blocos das licencas, juntados, sao o texto legal inteiro, caractere a caractere",
+                 calLicensesParagraphCount() > 1 && junto == QByteArray(calLicensesSource()));
+        /* E o que faz o arraste ser leve: nenhum rotulo chega a 1024 px, a
+         * faixa em que o LVGL refaz as quebras de linha a cada quadro. */
+        lv_obj_update_layout(calLicensesBox());
+        int32_t maior = 0;
+        for(uint32_t i = 0; i < calLicensesParagraphCount(); i++)
+            maior = LV_MAX(maior, lv_obj_get_height(calLicensesParagraph(i)));
+        navLog << QString("      licencas: %1 blocos, o mais alto com %2 px").arg(calLicensesParagraphCount()).arg(maior);
+        navCheck("licencas: o texto e dividido em blocos e nenhum chega a 1024 px de altura (arraste leve)",
+                 calLicensesParagraphCount() > 1 && maior > 0 && maior < 1024);
+        QString txt = QString::fromUtf8(junto);
         navCheck("o aviso do LVGL esta presente", txt.contains("LVGL Kft"));
         navCheck("o aviso do stb_truetype esta presente", txt.contains("Sean Barrett"));
         navCheck("o aviso da ST esta presente", txt.contains("STMicroelectronics"));
@@ -13153,18 +13173,19 @@ static void runNavTest()
      * tem de cair dentro da area visivel dela. */
     {
         loadCalLicensesEndDemo();
-        lv_obj_t * caixa = lv_obj_get_parent(calLicensesText());
+        lv_obj_t * caixa = calLicensesBox();
         lv_obj_update_layout(caixa);
-        const char * t = lv_label_get_text(calLicensesText());
+        lv_obj_t * ultimo = calLicensesParagraph(calLicensesParagraphCount() - 1u);
+        const char * t = lv_label_get_text(ultimo);
         const uint32_t n = (uint32_t)lv_strlen(t);
         lv_point_t p = {0, 0};
-        lv_label_get_letter_pos(calLicensesText(), n >= 2 ? n - 2 : 0, &p);
+        lv_label_get_letter_pos(ultimo, n >= 2 ? n - 2 : 0, &p);
         lv_area_t lb, cx;
-        lv_obj_get_content_coords(calLicensesText(), &lb);
+        lv_obj_get_content_coords(ultimo, &lb);
         lv_obj_get_content_coords(caixa, &cx);
         const int32_t topo = lb.y1 + p.y;
         const int32_t pe   = topo + lv_font_get_line_height(
-                                 lv_obj_get_style_text_font(calLicensesText(), LV_PART_MAIN));
+                                 lv_obj_get_style_text_font(ultimo, LV_PART_MAIN));
         navCheck("RS-IHM-10: rolada ate o fim, a ultima linha das licencas aparece dentro da caixa",
                  n > 2 && topo >= cx.y1 && pe <= cx.y2 + 1);
     }

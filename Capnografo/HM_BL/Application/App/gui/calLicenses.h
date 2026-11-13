@@ -32,8 +32,12 @@ void calLicensesInit(void);
 void calLicensesTranslateWidgets(void);
 void loadCalLicensesScreen(void);
 
-/* Para o teste de navegacao. */
-lv_obj_t * calLicensesText(void);
+/* Para o teste de navegacao. Desde 13/11/2026 o texto e dividido em blocos
+ * de paragrafos, um rotulo por bloco, numa coluna dentro da caixa que rola. */
+lv_obj_t * calLicensesBox(void);
+uint32_t calLicensesParagraphCount(void);
+lv_obj_t * calLicensesParagraph(uint32_t i);
+const char * calLicensesSource(void);   /**< a constante com o texto legal inteiro */
 
 #ifdef __cplusplus
 }

@@ -122,6 +122,9 @@ static void brightEvent(lv_event_t * e)
     LV_UNUSED(e);
     int32_t v = lv_slider_get_value(sl_bright);
     hmbl.settings.general.backLigth = (uint8_t)v;
+    /* Ao vivo, a cada passo do arraste: e so escrever um registrador. Gravar
+     * na memoria continua sendo so ao sair (backEvent). */
+    backlightApply((uint8_t)v);
     lv_label_set_text_fmt(lb_bright, "%s  %d%%", TXT(STR_BRIGHTNESS), (int)v);
 }
 
@@ -347,6 +350,7 @@ lv_obj_t * calSettingsDateButton(void)  { return bt_dt; }
 lv_obj_t * calSettingsCalibButton(void) { return bt_cal; }
 lv_obj_t * calSettingsSvcButton(void)   { return bt_svc; }
 lv_obj_t * calSettingsPredDropdown(void) { return dd_pred; }
+lv_obj_t * calSettingsBrightSlider(void) { return sl_bright; }
 
 void calSettingsTranslateWidgets(void)
 {

@@ -276,6 +276,9 @@ void SplashRestoreSaved(void)
      * nasce com o texto do idioma corrente. Sem backend instalado (o caso do
      * MCU hoje) isto nao faz nada. */
     settingsStoreLoad();
+    /* O brilho gravado vai ao painel ja no arranque (antes de 13/11/2026 o
+     * slider guardava o numero e ninguem o aplicava). */
+    backlightApply(hmbl.settings.general.backLigth);
 
     /* Limites de alarme. Vem depois do resetSettings() pela mesma razao, e
      * antes das telas porque a de limites desenha os valores na criacao.

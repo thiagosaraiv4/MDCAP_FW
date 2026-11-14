@@ -206,6 +206,8 @@ static void confirmResetEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     resetSettings();
+    /* O brilho de fabrica vai ao painel na hora, e nao so no proximo arranque. */
+    backlightApply(hmbl.settings.general.backLigth);
     /* Persiste os padroes na hora: sem isto, restaurar fabrica e reiniciar
      * traria de volta o que o operador acabou de mandar apagar. */
     settingsStoreSaveIfChanged();
@@ -446,3 +448,5 @@ void loadCalServiceScreen(void)
     guiEnter(loadCalServiceScreen);
     guiShowPage(wd_calServicePage);
 }
+
+lv_obj_t * calServiceRestoreButton(void) { return lb_btRestore ? lv_obj_get_parent(lb_btRestore) : NULL; }

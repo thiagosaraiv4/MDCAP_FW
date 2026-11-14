@@ -20,6 +20,8 @@ void loadCalServiceScreen(void);
 
 /** Rotulo do botao de licencas, para o teste. */
 lv_obj_t * calServiceLicensesLabel(void);
+/** O botao "restaurar" da confirmacao de fabrica, para a bateria. */
+lv_obj_t * calServiceRestoreButton(void);
 
 #ifdef __cplusplus
 }

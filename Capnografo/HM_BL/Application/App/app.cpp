@@ -672,6 +672,30 @@ void main_app(void)
 }
 
 
+static uint8_t s_backlight;
+
+#if !defined(QT_SIM) && defined(HM_BL_BOARD_DK2)
+/* Do BSP do kit (stm32u5g9j_discovery_lcd.h), declarado aqui para o app.cpp nao
+ * depender do include path do BSP. */
+extern "C" int32_t BSP_LCD_SetBrightness(uint32_t Instance, uint32_t Brightness);
+#endif
+
+void backlightApply(uint8_t pct)
+{
+    if(pct < BACKLIGHT_MIN) pct = BACKLIGHT_MIN;
+    if(pct > 100u)          pct = 100u;
+    s_backlight = pct;
+#if defined(QT_SIM)
+    /* nao ha painel: o valor fica para a bateria */
+#elif defined(HM_BL_BOARD_DK2)
+    (void)BSP_LCD_SetBrightness(0, pct);
+#else
+    TIM15->CCR1 = (uint32_t)pct * 10u;   /* periodo de 1000 (board_shim.c) */
+#endif
+}
+
+uint8_t backlightApplied(void) { return s_backlight; }
+
 void beep(bool en)
 {
 #if defined(QT_SIM)

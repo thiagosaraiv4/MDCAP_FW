@@ -6242,6 +6242,54 @@ static void runEscalaImagemTests()
     settleAnims();
 }
 
+/* ---- O BRILHO CHEGA AO PAINEL (13/11/2026) ----
+ *
+ * Ate aqui o slider de brilho so guardava o numero: no kit o painel ficava nos
+ * 100 % do arranque, e na placa do produto nos 80 % do main_app(). O simulador
+ * nao tem painel; backlightApplied() diz o que teria ido ao hardware. */
+static void runBrilhoTests()
+{
+    const auto ajustesAntes = hmbl.settings;
+    const predictedEq_t equacaoAntes = predictedSelected();   /* restaurar a fabrica mexe nela */
+
+    navCheck("brilho: o arranque aplica ao painel o brilho gravado nos ajustes",
+             backlightApplied() == hmbl.settings.general.backLigth);
+
+    loadCalSettingsScreen();
+    settleAnims();
+    lv_obj_t * sl = calSettingsBrightSlider();
+    const uint8_t antes = backlightApplied();
+    const int32_t alvo = (antes == 35) ? 55 : 35;
+    lv_slider_set_value(sl, alvo, LV_ANIM_OFF);
+    lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, NULL);
+    navLog << QString("      brilho: %1 -> slider em %2 -> painel em %3").arg(antes).arg(alvo).arg(backlightApplied());
+    navCheck("brilho: mexer no slider muda o painel na hora, para o valor do slider",
+             backlightApplied() == alvo && hmbl.settings.general.backLigth == alvo);
+
+    backlightApply(0);
+    const uint8_t piso = backlightApplied();
+    backlightApply(250);
+    const uint8_t teto = backlightApplied();
+    navCheck("brilho: abaixo do minimo o painel fica no minimo (nunca apaga), e acima de 100 fica em 100",
+             piso == BACKLIGHT_MIN && teto == 100u);
+
+    lv_slider_set_value(sl, 90, LV_ANIM_OFF);
+    lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, NULL);
+    loadCalServiceScreen();
+    settleAnims();
+    lv_obj_send_event(calServiceRestoreButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("brilho: restaurar a fabrica devolve o painel ao brilho de fabrica na hora",
+             backlightApplied() == DEFAULT_BACKLIGHT && hmbl.settings.general.backLigth == DEFAULT_BACKLIGHT);
+
+    hmbl.settings = ajustesAntes;
+    predictedSelect(equacaoAntes);
+    backlightApply(hmbl.settings.general.backLigth);
+    settingsStoreSaveIfChanged();
+    alarmStoreSaveIfChanged();
+    loadCalHomeScreen();
+    settleAnims();
+}
+
 /* ---- R16-07, DECISAO D-14: O EXAME QUE O REINICIO INTERROMPEU (16/10/2026) ---
  *
  * Um reinicio no meio da gravacao (energia, travamento, um watchdog no futuro)
@@ -13917,6 +13965,7 @@ static void runNavTest()
 
     runEspelhoGraficosTests();
     runEscalaImagemTests();
+    runBrilhoTests();
 
     runInterrompidoTests();
 

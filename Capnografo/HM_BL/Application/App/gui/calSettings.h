@@ -27,6 +27,8 @@ lv_obj_t * calSettingsDateButton(void);
 lv_obj_t * calSettingsCalibButton(void);
 lv_obj_t * calSettingsSvcButton(void);
 lv_obj_t * calSettingsPredDropdown(void);
+/** O slider de brilho, para a bateria conferir que ele chega ao painel. */
+lv_obj_t * calSettingsBrightSlider(void);
 void calSettingsTranslateWidgets(void);
 
 #ifdef __cplusplus

@@ -579,6 +579,29 @@ void powerOff();
 
 void beep(bool en);
 
+/** O menor brilho que se aplica ao painel, em %. E o comeco da faixa do slider
+ *  de ajustes (calSettings.c): com o painel apagado o operador nao acharia o
+ *  slider para acender de novo. */
+#define BACKLIGHT_MIN 10
+
+/**
+ * Aplica o brilho ao painel, em % (BACKLIGHT_MIN a 100; fora disso, satura).
+ *
+ * Ate 13/11/2026 o slider de brilho so guardava o numero em
+ * hmbl.settings.general.backLigth, e ninguem o levava ao hardware: no kit o
+ * brilho ficava nos 100 % do arranque (main.c), e na placa do produto nos 80 %
+ * do TIM15->CCR1 escrito em main_app(). Chamar no arranque, depois de carregar
+ * os ajustes, e a cada mudanca do slider.
+ *
+ * No kit vai pelo BSP (TIM3 canal 4, o retroiluminador); na placa do produto,
+ * pelo TIM15 canal 1 (periodo de 1000); no simulador so guarda o valor, para a
+ * bateria conferir com backlightApplied().
+ */
+void backlightApply(uint8_t pct);
+
+/** O ultimo brilho aplicado, em %, ja saturado. 0 antes da primeira vez. */
+uint8_t backlightApplied(void);
+
 /** Carrega os valores de fabrica em hmbl. Chamada uma vez pelo splash, antes
  *  de qualquer tela existir. Definida em appDefaults.c. */
 void resetSettings(void);

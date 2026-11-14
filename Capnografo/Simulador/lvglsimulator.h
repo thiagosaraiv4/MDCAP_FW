@@ -28,6 +28,10 @@ public:
     /** Copia o framebuffer RGB565 recem-renderizado para o QLabel. */
     void update_frame(lv_display_t *disp, uint8_t *px_map);
 
+    /** O ultimo quadro entregue, em RGB565, como a tela o mostra. Para a
+     *  bateria comparar PIXELS, e nao o modelo (ver as escalas como imagem). */
+    const QImage * screenImage() const { return m_screenBuffer; }
+
     void setLeft_button_down(bool click, int32_t x, int32_t y);
 
     /**

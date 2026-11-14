@@ -306,6 +306,23 @@ int main(void)
                            LV_DISPLAY_RENDER_MODE_DIRECT);
     lv_display_set_flush_cb(lv_display_driver, flush_cb);
     lv_display_set_flush_wait_cb(lv_display_driver, flushWaitCb);
+    /* O RITMO E O DO PAINEL, E NAO O DO TEMPORIZADOR (bancada 4, 13/11/2026).
+     *
+     * Desde a espera da troca (flushWaitCb), um quadro so aparece numa varredura
+     * do painel, a cada 15,98 ms. O temporizador de atualizacao do LVGL vinha
+     * com LV_DEF_REFR_PERIOD, 16 ms, e o laco ainda dorme com HAL_Delay, que soma
+     * um tique: com quadro leve, o pedido saia a 16 ou 17 ms e perdia uma
+     * varredura de tempos em tempos. Com 8 ms, o LVGL ja esta pronto quando a
+     * varredura chega, e quem marca o ritmo e a espera da troca.
+     *
+     * Medido no kit, deslizando entre os graficos ampliados: 81 para 85 % dos
+     * quadros a 62,6 q/s. O Thiago escolheu esta combinacao com as escalas como
+     * imagem (calCharts.c), a mais fluida que viu.
+     *
+     * So o temporizador do display: o da leitura do toque continua no periodo
+     * de fabrica (mudar LV_DEF_REFR_PERIOD mexeria nos dois). Com a tela parada
+     * nao custa nada: sem area invalida, o temporizador volta sem desenhar. */
+    lv_timer_set_period(lv_display_get_refr_timer(lv_display_driver), 8);
     /* Tempos de quadro para a bancada (g_perf.draw_us, refr_us). Um registro
      * por evento, e nao LV_EVENT_ALL: este chegaria tambem a cada
      * invalidacao, que acontece dezenas de vezes por quadro. */

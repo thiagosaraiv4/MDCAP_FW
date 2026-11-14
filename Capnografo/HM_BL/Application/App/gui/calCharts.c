@@ -28,6 +28,13 @@
 #include "calorimeter.h"
 #include "i18n.h"
 #include "perf_measure.h"   /* a duracao do espelho, para a bancada 2 */
+/* Internos do LVGL, para desenhar a escala num buffer proprio (ver "Escalas
+ * como imagem"). Conferir ao atualizar o LVGL: lv_layer_t, layer_head do
+ * display, lv_refr_set_disp_refreshing e a lista das unidades de desenho. */
+#include "src/draw/lv_draw_private.h"
+#include "src/core/lv_refr_private.h"
+#include "src/display/lv_display_private.h"
+#include "src/core/lv_global.h"
 #include <string.h>
 
 /* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
@@ -129,6 +136,148 @@ static lv_obj_t * lb_span;
 static void refreshLive(void);
 static void mirrorTick(lv_timer_t * t);
 static void attachPan(lv_obj_t * chart);
+
+/* ---------------------------------------------------------------------------
+ * Escalas como imagem
+ *
+ * POR QUE (bancada 4, 13/11/2026, medido no kit com o Thiago no painel). As
+ * duas escalas do RQ/EE prendiam a troca de graficos em 31,3 quadros/s: todo
+ * deslize que passava pelo tile do RQ ficava 76-90 % dos quadros em 2 varreduras
+ * do painel, e o par FiO2/Energia, com uma escala de cada lado, 75 % em 1. Uma
+ * lv_scale se redesenha inteira a cada quadro do deslize: os tracos, os 5
+ * rotulos medidos e escritos de novo, cada letra uma ida e volta a GPU.
+ *
+ * As escalas destes quatro graficos nao mudam: faixa fixa, numeros, e o tema so
+ * muda no arranque (ver themeSet). Entao cada uma e desenhada UMA vez, na
+ * primeira abertura da tela, num buffer RGB565 sobre o fundo da pagina, e uma
+ * lv_image com esse buffer toma o lugar dela. A escala fica escondida.
+ *
+ * Medido no kit, deslizando pelos quatro: 34 % dos quadros a 62,6 q/s e 57 % a
+ * 31,3 com as escalas desenhadas; 83 % e 8 % com as imagens. A tela baixada por
+ * SWD saiu IGUAL pixel a pixel nas quatro escalas (RQ, EE, VO2, FiO2).
+ *
+ * A escala da ENERGIA fica de fora: o topo dela muda com o exame
+ * (refreshEnergy), e a imagem teria de ser refeita.
+ *
+ * A MEMORIA E UM VETOR FIXO, e nao o pool do LVGL. Sao 177 KB; o pool do
+ * simulador, de ponteiros de 8 bytes, tem 43 KB livres com todas as telas
+ * criadas (lv_conf.h), e no aparelho o pool subiria de ~230 para ~400 KB dos
+ * 512. Num vetor proprio nao ha alocacao que possa falhar com a tela em uso. Se
+ * a conta do tamanho estiver errada, a escala que nao couber continua sendo
+ * desenhada como antes: mais lenta, nunca errada.
+ *
+ * Tres detalhes que a tela baixada do kit mostrou:
+ *  - lv_snapshot_take nao serve: lv_scale declara 100 px de margem de desenho
+ *    para cada lado (lv_scale.c, LV_EVENT_REFR_EXT_DRAW_SIZE), e a captura teria
+ *    242 x 570 px. Aqui a area e a da escala com folga so onde os rotulos passam:
+ *    16 px em cima e embaixo, 24 px para fora na escala da direita ("4000"), 8
+ *    para fora na da esquerda, e 1 px para dentro (metade da linha vertical);
+ *  - a imagem e FLUTUANTE: com 16 px a mais em cima e embaixo ela passava da
+ *    altura do tile, que virava rolavel -- barra de rolagem na borda e o risco de
+ *    o tile roubar o deslize vertical do tileview;
+ *  - sem sistema operacional o LVGL nao espera a GPU terminar (ver flush_cb, em
+ *    main.c); a espera aqui e a mesma de la. */
+#define ESC_IMG_MAX   4u
+#define ESC_IMG_H     (PLOT_H + 32)
+#define ESC_IMG_W_ESQ ((SCALE_W2 - 4) + 8 + 1)
+#define ESC_IMG_W_DIR ((SCALE_W2 - 4) + 24 + 1)
+/* tres escalas a esquerda (VO2, RQ, FiO2) e uma a direita (EE), em RGB565 */
+#define ESC_IMG_BYTES (2u * (uint32_t)ESC_IMG_H * (3u * ESC_IMG_W_ESQ + 1u * ESC_IMG_W_DIR))
+
+static uint8_t       escMem[ESC_IMG_BYTES] __attribute__((aligned(4)));
+static uint32_t      escMemUsado;
+static lv_obj_t *    escObj[ESC_IMG_MAX];
+static lv_obj_t *    escImg[ESC_IMG_MAX];
+static lv_draw_buf_t escBuf[ESC_IMG_MAX];
+static uint32_t      escN;
+static bool          escFeitas;
+
+static lv_obj_t * escGuarda(lv_obj_t * sc)
+{
+    if(escN < ESC_IMG_MAX) escObj[escN++] = sc;
+    return sc;
+}
+
+/** Desenha a escala, sobre o fundo da pagina, em `b`. Devolve a area na tela. */
+static bool escDesenha(lv_obj_t * sc, lv_draw_buf_t * b, lv_area_t * area)
+{
+    lv_obj_update_layout(sc);
+    lv_area_t ar;
+    lv_obj_get_coords(sc, &ar);
+    if(lv_scale_get_mode(sc) == LV_SCALE_MODE_VERTICAL_RIGHT) { ar.x2 += 24; ar.x1 -= 1; }
+    else                                                      { ar.x1 -= 8;  ar.x2 += 1; }
+    ar.y1 -= 16;
+    ar.y2 += 16;
+
+    const uint32_t w = (uint32_t)lv_area_get_width(&ar);
+    const uint32_t h = (uint32_t)lv_area_get_height(&ar);
+    const uint32_t stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_RGB565);
+    const uint32_t tam = stride * h;
+    if(escMemUsado + tam > sizeof(escMem)) return false;
+    if(lv_draw_buf_init(b, w, h, LV_COLOR_FORMAT_RGB565, stride, &escMem[escMemUsado], tam) != LV_RESULT_OK) {
+        return false;
+    }
+    escMemUsado += tam;
+
+    lv_layer_t layer;
+    lv_layer_init(&layer);
+    layer.draw_buf = b;
+    layer.buf_area = ar;
+    layer.color_format = LV_COLOR_FORMAT_RGB565;
+    layer._clip_area = ar;
+    layer.phy_clip_area = ar;
+    lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_CREATED, &layer);
+
+    lv_display_t * dAntes = lv_refr_get_disp_refreshing();
+    lv_display_t * d = lv_obj_get_display(sc);
+    lv_layer_t * lAntes = d->layer_head;
+    d->layer_head = &layer;
+    lv_refr_set_disp_refreshing(d);
+
+    lv_draw_rect_dsc_t fundo;
+    lv_draw_rect_dsc_init(&fundo);
+    fundo.bg_color = COL_BG_APP;   /* o que esta atras da escala: a pagina */
+    fundo.bg_opa = LV_OPA_COVER;
+    lv_draw_rect(&layer, &fundo, &ar);
+    lv_obj_redraw(&layer, sc);
+
+    layer.all_tasks_added = true;
+    while(layer.draw_task_head) {
+        lv_draw_dispatch_wait_for_request();
+        lv_draw_dispatch();
+    }
+    for(lv_draw_unit_t * u = LV_GLOBAL_DEFAULT()->draw_info.unit_head; u != NULL; u = u->next) {
+        if(u->wait_for_finish_cb) u->wait_for_finish_cb(u);
+    }
+
+    d->layer_head = lAntes;
+    lv_refr_set_disp_refreshing(dAntes);
+    lv_draw_unit_send_event(NULL, LV_EVENT_SCREEN_LOAD_START, &layer);
+    lv_draw_unit_send_event(NULL, LV_EVENT_CHILD_DELETED, &layer);
+    *area = ar;
+    return true;
+}
+
+/** Troca as escalas fixas por imagens. Uma vez so: na primeira abertura. */
+static void escFazImagens(void)
+{
+    if(escFeitas) return;
+    escFeitas = true;
+    for(uint32_t i = 0; i < escN; i++) {
+        lv_obj_t * sc = escObj[i];
+        lv_area_t ar;
+        if(!escDesenha(sc, &escBuf[i], &ar)) continue;   /* nao coube: fica a escala */
+        lv_area_t sca;
+        lv_obj_get_coords(sc, &sca);
+        escImg[i] = lv_image_create(lv_obj_get_parent(sc));
+        lv_obj_remove_flag(escImg[i], LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_flag(escImg[i], LV_OBJ_FLAG_FLOATING);
+        lv_image_set_src(escImg[i], &escBuf[i]);
+        lv_obj_set_pos(escImg[i], lv_obj_get_x(sc) + (ar.x1 - sca.x1),
+                                  lv_obj_get_y(sc) + (ar.y1 - sca.y1));
+        lv_obj_add_flag(sc, LV_OBJ_FLAG_HIDDEN);
+    }
+}
 
 /* ---------------------------------------------------------------------------
  * Construcao
@@ -1155,7 +1304,7 @@ void calChartsInit(void)
     calorimeterAttachBadBandsFrom(gases.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(gases.chart, viewMarksGet);
     attachPan(gases.chart);
-    makeScale(t0, 100, 500, false, NULL);
+    escGuarda(makeScale(t0, 100, 500, false, NULL));
     legend(t0, "VO2",    COL_ACCENT,   SCALE_W2 + 8);
     legend(t0, "/",      COL_TEXT_TER, SCALE_W2 + 44);
     legend(t0, "VCO2",   COL_ACCENT_2, SCALE_W2 + 56);
@@ -1187,7 +1336,7 @@ void calChartsInit(void)
      * casa decimal, entao os rotulos sao texto. Sao 5 (9 tracos, major a cada
      * 2) e precisam cobrir 0,6..1,4 em passos de 0,2. */
     static const char * rqBigTicks[] = {"0,6", "0,8", "1,0", "1,2", "1,4", NULL};
-    makeScale(t1, 60, 140, false, rqBigTicks);
+    escGuarda(makeScale(t1, 60, 140, false, rqBigTicks));
 
     /* Encostada no grafico e nao na borda da tela: alinhada a direita do tile
      * sobrava um vao de ~28px entre a moldura e os numeros, e escala longe da
@@ -1195,6 +1344,7 @@ void calChartsInit(void)
      * linha. align_to usa a geometria real, sem repetir a conta da largura. */
     lv_obj_t * scEE = makeScale(t1, 1000, 4000, true, NULL);
     lv_obj_align_to(scEE, metab.chart, LV_ALIGN_OUT_RIGHT_MID, 2, 0);
+    escGuarda(scEE);
     legend(t1, "RQ",       COL_CURVE_RQ, SCALE_W2 + 8);
     legend(t1, "/",        COL_TEXT_TER, SCALE_W2 + 36);
     legend(t1, "EE",       COL_CURVE_EE, SCALE_W2 + 48);
@@ -1209,7 +1359,7 @@ void calChartsInit(void)
     calorimeterAttachBadBandsFrom(fio2.chart, viewBadGet);
     calorimeterAttachMarkerBarsFrom(fio2.chart, viewMarksGet);
     attachPan(fio2.chart);
-    makeScale(t2, 20, 100, false, NULL);
+    escGuarda(makeScale(t2, 20, 100, false, NULL));
     lv_chart_set_all_value(fio2.chart, fio2.s2, 60);
     legend(t2, "FiO2", COL_ACCENT,   SCALE_W2 + 8);
     legend(t2, "%",    COL_TEXT_TER, SCALE_W2 + 52);
@@ -1380,6 +1530,7 @@ void loadCalChartsScreen(calChartTile_t tile)
 
     mirrorTick(NULL);          /* ja abre com o historico, nao em branco */
     lv_timer_resume(mirrorTimer);
+    escFazImagens();           /* na primeira abertura; ver "Escalas como imagem" */
     refreshWho();
     refreshDots();
     refreshSpan();
@@ -1402,3 +1553,9 @@ void loadCalChartsGases(void)  { loadCalChartsScreen(CAL_CHART_GASES);  }
 void loadCalChartsMetab(void)  { loadCalChartsScreen(CAL_CHART_METAB);  }
 void loadCalChartsFiO2(void)   { loadCalChartsScreen(CAL_CHART_FIO2);   }
 void loadCalChartsEnergy(void) { loadCalChartsScreen(CAL_CHART_ENERGY); }
+
+/* Para a bateria: as escalas que viram imagem, e a imagem de cada uma. */
+uint32_t   calChartsScaleCount(void)         { return escN; }
+lv_obj_t * calChartsScale(uint32_t i)        { return (i < escN) ? escObj[i] : NULL; }
+lv_obj_t * calChartsScaleImage(uint32_t i)   { return (i < escN) ? escImg[i] : NULL; }
+lv_obj_t * calChartsTileview(void)           { return tileview; }

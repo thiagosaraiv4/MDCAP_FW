@@ -6126,6 +6126,122 @@ static void runEspelhoGraficosTests()
     loadCalHomeScreen();
 }
 
+/* ---- AS ESCALAS COMO IMAGEM (bancada 4, 13/11/2026) ----
+ *
+ * As quatro escalas fixas dos graficos ampliados sao desenhadas uma vez numa
+ * imagem (calCharts.c, "Escalas como imagem"). O caso que vale e o da TELA: com
+ * a imagem e com a escala no lugar, o quadro inteiro sai igual, pixel a pixel.
+ * Os outros guardam os tropecos vistos no kit: o tile que virava rolavel com a
+ * imagem mais alta que ele, e a escala da energia, que muda e nao pode congelar. */
+static QImage eiTela()
+{
+    lv_obj_invalidate(lv_screen_active());
+    lv_refr_now(NULL);
+    return _lvglSimulator->screenImage()->copy();
+}
+
+static void eiEscalaNoLugar(bool escala)
+{
+    for(uint32_t i = 0; i < calChartsScaleCount(); i++) {
+        lv_obj_t * sc = calChartsScale(i);
+        lv_obj_t * im = calChartsScaleImage(i);
+        if(sc == NULL || im == NULL) continue;
+        if(escala) { lv_obj_remove_flag(sc, LV_OBJ_FLAG_HIDDEN); lv_obj_add_flag(im, LV_OBJ_FLAG_HIDDEN); }
+        else       { lv_obj_add_flag(sc, LV_OBJ_FLAG_HIDDEN);    lv_obj_remove_flag(im, LV_OBJ_FLAG_HIDDEN); }
+    }
+}
+
+static void runEscalaImagemTests()
+{
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+
+    uint32_t feitas = 0, escondidas = 0, flutuantes = 0, clicaveis = 0;
+    for(uint32_t i = 0; i < calChartsScaleCount(); i++) {
+        lv_obj_t * sc = calChartsScale(i);
+        lv_obj_t * im = calChartsScaleImage(i);
+        if(im != NULL && !lv_obj_has_flag(im, LV_OBJ_FLAG_HIDDEN)) feitas++;
+        if(sc != NULL && lv_obj_has_flag(sc, LV_OBJ_FLAG_HIDDEN)) escondidas++;
+        if(im != NULL && lv_obj_has_flag(im, LV_OBJ_FLAG_FLOATING)) flutuantes++;
+        if(im != NULL && lv_obj_has_flag(im, LV_OBJ_FLAG_CLICKABLE)) clicaveis++;
+    }
+    navLog << QString("      escalas como imagem: %1 escalas, %2 imagens a mostra, %3 escalas escondidas, %4 flutuantes, %5 clicaveis")
+                  .arg(calChartsScaleCount()).arg(feitas).arg(escondidas).arg(flutuantes).arg(clicaveis);
+    navCheck("escalas como imagem: ao abrir os graficos, as quatro escalas fixas viram imagem e saem do desenho",
+             calChartsScaleCount() == 4u && feitas == 4u && escondidas == 4u);
+    navCheck("escalas como imagem: a imagem e flutuante e nao pega o toque (o arrasto no tempo atravessa)",
+             flutuantes == 4u && clicaveis == 0u);
+
+    /* A escala da energia muda com o exame: nao pode ser uma delas. */
+    bool energiaFora = true;
+    for(uint32_t i = 0; i < calChartsScaleCount(); i++) {
+        if(lv_obj_get_parent(calChartsScale(i)) == lv_obj_get_parent(calChartsEnergyLabel())) energiaFora = false;
+    }
+    navCheck("escalas como imagem: a escala da energia, que muda de faixa, continua sendo desenhada",
+             energiaFora);
+
+    /* A tela, pixel a pixel, em cada grafico que tem escala virada imagem. */
+    static const calChartTile_t comEscala[] = { CAL_CHART_GASES, CAL_CHART_METAB, CAL_CHART_FIO2 };
+    int iguais = 0, conferidos = 0;
+    long diferentes = 0;
+    for(calChartTile_t tile : comEscala) {
+        loadCalChartsScreen(tile);
+        settleAnims();
+        const QImage comImagem = eiTela();
+        eiEscalaNoLugar(true);
+        const QImage comEscalaDesenhada = eiTela();
+        eiEscalaNoLugar(false);
+        conferidos++;
+        long d = 0;
+        for(int y = 0; y < comImagem.height(); y++) {
+            const uint16_t * a = (const uint16_t *)comImagem.constScanLine(y);
+            const uint16_t * c = (const uint16_t *)comEscalaDesenhada.constScanLine(y);
+            for(int x = 0; x < comImagem.width(); x++) if(a[x] != c[x]) d++;
+        }
+        diferentes += d;
+        if(d == 0) iguais++;
+        navLog << QString("      escalas como imagem, grafico %1: %2 pixels diferentes entre a imagem e a escala desenhada")
+                      .arg((int)tile).arg(d);
+    }
+    navCheck("escalas como imagem: com a imagem ou com a escala desenhada, a tela sai igual pixel a pixel (VO2, RQ/EE, FiO2)",
+             conferidos == 3 && iguais == 3 && diferentes == 0);
+
+    /* O tropeco do kit: imagem mais alta que o tile fazia o tile rolavel. */
+    int rolaveis = 0;
+    for(uint32_t i = 0; i < calChartsScaleCount(); i++) {
+        lv_obj_t * tile = lv_obj_get_parent(calChartsScale(i));
+        if(lv_obj_get_scroll_top(tile) > 0 || lv_obj_get_scroll_bottom(tile) > 0 ||
+           lv_obj_get_scroll_left(tile) > 0 || lv_obj_get_scroll_right(tile) > 0) rolaveis++;
+    }
+    navCheck("escalas como imagem: nenhum tile fica com conteudo para rolar (nao rouba o deslize do tileview)",
+             rolaveis == 0);
+
+    /* Sair e voltar nao refaz nem perde: a mesma imagem, no mesmo lugar, e uma
+     * imagem so por escala em cada tile (refazer deixaria as velhas por baixo,
+     * e a bateria abre os graficos dezenas de vezes antes daqui). */
+    lv_obj_t * antes = calChartsScaleImage(1);
+    loadCalorimeterScreen();
+    settleAnims();
+    loadCalChartsScreen(CAL_CHART_METAB);
+    settleAnims();
+    uint32_t imagensNosTiles = 0;
+    lv_obj_t * tv = calChartsTileview();
+    for(uint32_t t = 0; t < lv_obj_get_child_count(tv); t++) {
+        lv_obj_t * tile = lv_obj_get_child(tv, (int32_t)t);
+        for(uint32_t c = 0; c < lv_obj_get_child_count(tile); c++) {
+            if(lv_obj_check_type(lv_obj_get_child(tile, (int32_t)c), &lv_image_class)) imagensNosTiles++;
+        }
+    }
+    navLog << QString("      escalas como imagem: %1 imagens nos tiles depois de sair e voltar").arg(imagensNosTiles);
+    navCheck("escalas como imagem: sair e voltar aos graficos mantem as mesmas imagens, sem refazer",
+             antes != NULL && calChartsScaleImage(1) == antes && !lv_obj_has_flag(antes, LV_OBJ_FLAG_HIDDEN) &&
+             imagensNosTiles == calChartsScaleCount());
+
+    loadCalHomeScreen();
+    settleAnims();
+}
+
 /* ---- R16-07, DECISAO D-14: O EXAME QUE O REINICIO INTERROMPEU (16/10/2026) ---
  *
  * Um reinicio no meio da gravacao (energia, travamento, um watchdog no futuro)
@@ -13800,6 +13916,7 @@ static void runNavTest()
     runGravacaoConfigTests();
 
     runEspelhoGraficosTests();
+    runEscalaImagemTests();
 
     runInterrompidoTests();
 

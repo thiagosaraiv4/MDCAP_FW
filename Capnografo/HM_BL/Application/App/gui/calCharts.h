@@ -62,6 +62,15 @@ const uint8_t * calChartsViewBadForTest(void);
 bool calChartsMirrorRunning(void);
 void calChartsMirrorTickForTest(void);
 
+/** As escalas fixas que, na primeira abertura da tela, viram imagem (VO2, RQ,
+ *  EE e FiO2; a da energia fica de fora), e a imagem de cada uma, ou NULL se
+ *  ainda nao foi feita ou nao coube. O tileview, para conferir que nao rola na
+ *  horizontal nem os tiles viram rolaveis. Para a bateria. */
+uint32_t   calChartsScaleCount(void);
+lv_obj_t * calChartsScale(uint32_t i);
+lv_obj_t * calChartsScaleImage(uint32_t i);
+lv_obj_t * calChartsTileview(void);
+
 void loadCalChartsScreen(calChartTile_t tile);
 
 /* Atalhos com assinatura void(void), que e o que o tour e a pilha de

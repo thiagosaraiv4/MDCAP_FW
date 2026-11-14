@@ -313,8 +313,9 @@ contra os artigos originais por profissional da área.**
 | `demo_backends.c` | sensores sintéticos e armazenamento em RAM, só com `DEMO=1` |
 | `stm32u5xx_it.c` | vetores; `FaltaFatal` para as falhas do núcleo |
 
-`mag_uart.*` e `demo_backends.*` são **protegidos**: só mudam com autorização
-expressa do responsável técnico (DOC-SW-09).
+`mag_uart.*` e `demo_backends.*` foram **protegidos** até 13/11/2026: desde então
+mudam como qualquer outro arquivo (DOC-SW-09, regra 4). As condições de bancada
+do R-1 e do R-7 continuam (DOC-SW-10).
 
 **Conhecido:** todo caminho de falha (`Error_Handler`, `FaltaFatal`,
 `LV_ASSERT_HANDLER`, `assert` da newlib, espera da GPU sem teto) termina em laço

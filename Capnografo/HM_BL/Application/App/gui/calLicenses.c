@@ -10,7 +10,6 @@
 #include "guiNav.h"
 #include "calService.h"
 #include "i18n.h"
-#include <string.h>
 
 lv_obj_t * wd_calLicensesPage;
 
@@ -469,7 +468,7 @@ void calLicensesInit(void)
      * Ele so muda a opacidade da barra, mas no LVGL 9.5 qualquer mudanca
      * visual de estado chama lv_obj_refresh_style(obj, LV_PART_ANY,
      * LV_STYLE_PROP_ANY) (lv_obj.c, update_obj_state), que refaz o estilo de
-     * TODOS os filhos: o rotulo de 17 mil caracteres era medido de novo duas
+     * TODOS os filhos: o rotulo de 14,7 mil caracteres era medido de novo duas
      * vezes ao comecar o arraste e duas ao soltar, 119 ms cada medida no kit.
      * Sem estilo nesse estado, a troca de estado nao muda nada e nao dispara
      * nada. A barra fica com a cor e a opacidade definidas acima. */

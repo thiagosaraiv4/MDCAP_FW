@@ -6157,6 +6157,25 @@ static void runEscalaImagemTests()
     loadCalChartsScreen(CAL_CHART_GASES);
     settleAnims();
 
+    /* ABRIR NUM GRAFICO DIFERENTE NAO E DESLIZAR (revisao independente de
+     * 13/11/2026). O posicionamento do tileview na abertura tambem gera
+     * LV_EVENT_SCROLL, e escondia os marcadores por 150 ms sem ninguem ter
+     * deslizado. E o vizinho: uma rolagem de verdade continua escondendo. */
+    loadCalorimeterScreen();
+    settleAnims();
+    loadCalChartsScreen(CAL_CHART_FIO2);
+    const int32_t aoAbrir = lv_obj_get_style_width(calChartsGasesChart(), LV_PART_INDICATOR);
+    lv_obj_t * tvm = calChartsTileview();
+    lv_obj_scroll_by(tvm, 0, 40, LV_ANIM_OFF);
+    const int32_t rolando = lv_obj_get_style_width(calChartsGasesChart(), LV_PART_INDICATOR);
+    navLog << QString("      marcadores: %1 px ao abrir em outro grafico, %2 px rolando").arg(aoAbrir).arg(rolando);
+    navCheck("marcadores: abrir os graficos em outro grafico nao os esconde (so o deslize esconde)",
+             aoAbrir == 5 && rolando == 0);
+    lv_obj_scroll_by(tvm, 0, -40, LV_ANIM_OFF);
+    for(int i = 0; i < 30; i++) { lv_timer_handler(); QThread::msleep(10); }   /* os 150 ms da volta */
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+
     uint32_t feitas = 0, escondidas = 0, flutuantes = 0, clicaveis = 0;
     for(uint32_t i = 0; i < calChartsScaleCount(); i++) {
         lv_obj_t * sc = calChartsScale(i);
@@ -9672,10 +9691,19 @@ static void runHeapTests()
 
     lv_mem_monitor_t a, b;
     lv_memzero(&a, sizeof(a));
+    /* AS ANIMACOES DA ULTIMA TROCA DE TELA TERMINAM ANTES DE MEDIR (14/11/2026).
+     * A bateria roda no relogio real, e a medida podia cair com o esmaecimento
+     * da pagina ainda andando: 6 animacoes a mais, 18 blocos, e o caso falhava
+     * por memoria que o ciclo seguinte devolve -- sem vazamento nenhum. Achado
+     * com uma sonda (D:\arquivo-capnografo\bancada-4\sonda6-bateria-*.log): em
+     * toda rodada com 6987 blocos no ciclo 3 havia 16 animacoes contra 10, e a
+     * arvore de objetos era a mesma. Esperar ate 1 s (as que nunca acabam, como
+     * as de espera, fazem o laco ir ate o teto). */
     for(int c = 0; c < 10; c++) {
         heapCiclo();
-        if(c == 2) lv_mem_monitor(&a);     /* depois de as telas nascerem */
+        if(c == 2) { settleAnims(1000); lv_mem_monitor(&a); }    /* depois de as telas nascerem */
     }
+    settleAnims(1000);
     lv_mem_monitor(&b);
     navLog << QString("      heap: ciclo 3 com %1 blocos e %2 B livres; ciclo 10 com %3 blocos e %4 B livres; "
                       "maior bloco %5 B; pico %6 de %7 B")
@@ -13290,6 +13318,37 @@ static void runNavTest()
         navLog << QString("      licencas: %1 blocos, o mais alto com %2 px").arg(calLicensesParagraphCount()).arg(maior);
         navCheck("licencas: o texto e dividido em blocos e nenhum chega a 1024 px de altura (arraste leve)",
                  calLicensesParagraphCount() > 1 && maior > 0 && maior < 1024);
+
+        /* A TELA, e nao o modelo (revisao independente de 13/11/2026). O caso
+         * acima junta o texto dos rotulos; esconder um bloco, achatar a altura
+         * dele ou inverter a coluna passariam verdes ali. Aqui: cada bloco
+         * visivel, com a altura do proprio texto (nada cortado), um embaixo do
+         * outro, e entre dois blocos exatamente uma linha em branco -- a linha
+         * em branco onde o texto foi cortado. */
+        const int32_t linha = lv_font_get_line_height(&lv_font_tt_16);
+        bool visiveis = true, inteiros = true, emOrdem = true, vaoCerto = true;
+        int32_t fimAnterior = 0;
+        for(uint32_t i = 0; i < calLicensesParagraphCount(); i++) {
+            lv_obj_t * lb = calLicensesParagraph(i);
+            if(lv_obj_has_flag(lb, LV_OBJ_FLAG_HIDDEN)) visiveis = false;
+            lv_point_t sz;
+            lv_text_get_size(&sz, lv_label_get_text(lb), &lv_font_tt_16,
+                             lv_obj_get_style_text_letter_space(lb, LV_PART_MAIN),
+                             lv_obj_get_style_text_line_space(lb, LV_PART_MAIN),
+                             lv_obj_get_content_width(lb), LV_TEXT_FLAG_NONE);
+            lv_area_t a;
+            lv_obj_get_coords(lb, &a);
+            if(lv_area_get_height(&a) != sz.y) inteiros = false;
+            if(i > 0) {
+                if(a.y1 <= fimAnterior) emOrdem = false;
+                if(a.y1 - fimAnterior != linha) vaoCerto = false;
+            }
+            fimAnterior = a.y2 + 1;
+        }
+        navLog << QString("      licencas na tela: visiveis %1, inteiros %2, em ordem %3, vao de uma linha (%4 px) %5")
+                      .arg(visiveis).arg(inteiros).arg(emOrdem).arg(linha).arg(vaoCerto);
+        navCheck("RS-IHM-10: na tela, cada bloco das licencas aparece inteiro, na ordem, com uma linha em branco entre eles",
+                 calLicensesParagraphCount() > 1 && visiveis && inteiros && emOrdem && vaoCerto);
         QString txt = QString::fromUtf8(junto);
         navCheck("o aviso do LVGL esta presente", txt.contains("LVGL Kft"));
         navCheck("o aviso do stb_truetype esta presente", txt.contains("Sean Barrett"));

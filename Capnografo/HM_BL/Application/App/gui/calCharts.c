@@ -1056,9 +1056,16 @@ static void marcadorVolta(lv_timer_t * t)
     }
 }
 
+/* A abertura da tela posiciona o tileview no grafico pedido, e isso tambem e
+ * uma rolagem: sem esta trava, abrir num grafico diferente do ultimo escondia
+ * os marcadores por 150 ms sem ninguem ter deslizado, com um redesenho a mais
+ * no meio do esmaecimento da pagina (revisao independente de 13/11/2026). */
+static bool rolagemDaAbertura;
+
 static void rolagemEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    if(rolagemDaAbertura) return;
     if(!marcadorEscondido) {
         marcadorEscondido = true;
         marcadorTamanho(0);
@@ -1526,7 +1533,9 @@ void loadCalChartsScreen(calChartTile_t tile)
     /* ANIM_OFF: a tela ja entra com o fade do guiShowPage, e deslizar por cima
      * disso da a impressao de que o toque errou de destino. */
     /* (coluna 0, linha = grafico): os tiles viraram coluna. */
+    rolagemDaAbertura = true;
     lv_tileview_set_tile_by_index(tileview, 0, (uint32_t)tile, LV_ANIM_OFF);
+    rolagemDaAbertura = false;
 
     mirrorTick(NULL);          /* ja abre com o historico, nao em branco */
     lv_timer_resume(mirrorTimer);

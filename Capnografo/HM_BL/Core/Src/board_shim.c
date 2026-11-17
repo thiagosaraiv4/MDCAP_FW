@@ -154,6 +154,25 @@ void HAL_GPU2D_ErrorCallback(GPU2D_HandleTypeDef * hgpu2d_)
     g_gpu2dErro++;
     HAL_NVIC_DisableIRQ(GPU2D_ER_IRQn);
 }
+
+/**
+ * A GPU nao terminou a lista dentro do teto (nema_wait_irq_cl, na cola do LVGL).
+ *
+ * Ate 16/11/2026 a espera nao tinha teto: GPU presa era laco eterno em modo
+ * thread, com a tela congelada no ultimo quadro e nenhum sinal. Agora para de
+ * proposito, e da para ver: o bit 31 de g_gpu2dErro diz que foi a espera (os
+ * bits de baixo seguem contando as interrupcoes de erro), e o Error_Handler
+ * pisca o vermelho.
+ *
+ * Parar, e nao seguir: com a lista pela metade o quadro seguinte sairia
+ * incompleto, e numero incompleto na tela e pior que tela parada. Recuperar a
+ * GPU (reiniciar o bloco e a NemaGFX) so com a bancada.
+ */
+void HmblGpuNaoRespondeu(void)
+{
+    g_gpu2dErro |= 0x80000000u;
+    Error_Handler();
+}
 #endif /* LV_USE_NEMA_GFX */
 
 /**

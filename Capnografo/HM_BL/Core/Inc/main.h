@@ -80,7 +80,8 @@ typedef enum {
     FALTA_BARRAMENTO = 3,   /**< BusFault -- periferico sem clock, endereco morto */
     FALTA_USO        = 4,   /**< UsageFault -- instrucao/alinhamento */
     FALTA_SEGURA     = 5,   /**< SecureFault -- TrustZone */
-    FALTA_NMI        = 6    /**< NMI */
+    FALTA_NMI        = 6,   /**< NMI */
+    FALTA_ASSERT     = 7    /**< LV_ASSERT do LVGL: heap esgotado ou ponteiro nulo */
 } falta_t;
 
 extern volatile uint32_t g_falta;

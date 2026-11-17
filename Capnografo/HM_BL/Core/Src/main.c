@@ -568,12 +568,20 @@ static void flush_cb(lv_display_t * disp, const lv_area_t * area, uint8_t * px_m
  * O LIMITE de 40 ms (dois quadros e meio) so existe para o laco nao travar se
  * o LTDC parar; nunca estourou nas medidas.
  */
+/* Quantas vezes a espera do VBR estourou os 40 ms. Zero e o esperado; diferente
+ * de zero quer dizer que o LTDC nao recarregou e o quadro seguinte foi
+ * desenhado no buffer da tela. Satura, nao da a volta (auditoria de 16/11/2026). */
+volatile uint32_t g_vbrEstouros;
+
 static void flushWaitCb(lv_display_t * disp)
 {
     LV_UNUSED(disp);
     const uint32_t ini = HAL_GetTick();
     while((LTDC->SRCR & LTDC_SRCR_VBR) != 0u) {
-        if((HAL_GetTick() - ini) > 40u) break;
+        if((HAL_GetTick() - ini) > 40u) {
+            if(g_vbrEstouros != UINT32_MAX) g_vbrEstouros++;
+            break;
+        }
     }
 }
 
@@ -737,9 +745,15 @@ void SystemClock_Config(void)
  * secao 6-bis do ESTADO_DO_PROJETO.md. Enquanto nao houver watchdog, o LED
  * aceso ao menos diz que foi por aqui.
  */
+void HmblPainelDeFalta(void);   /* stm32u5xx_it.c */
+
 void Error_Handler(void)
 {
     __disable_irq();
+
+    /* O ultimo quadro sai da tela: parado aqui, o LTDC seguiria mostrando
+     * numero velho como se fosse medida. Ver HmblPainelDeFalta. */
+    HmblPainelDeFalta();
 
     /* PISCA, nao acende fixo.
      *

@@ -108,19 +108,28 @@ int examStoreSimFileCount(void)
 }
 
 /** Id sequencial a partir do maior existente: sobrevive a reinicios sem manter
- *  contador em lugar nenhum. */
+ *  contador em lugar nenhum.
+ *
+ *  E a partir do maior JA CRIADO nesta execucao (achado D6, 17/11/2026): so o
+ *  maior existente devolvia ao exame seguinte o id do mais novo, quando ele
+ *  era apagado ou descartado. Entre reinicios do simulador a repeticao ainda e
+ *  possivel; o contrato em examStore.h pede o contador gravado ao backend do
+ *  produto. */
+static uint32_t s_maiorIdCriado = 0;
+
 static uint32_t simCreate(void)
 {
     if(g_failWrites) return 0;
 
     QDir d(examDir());
-    uint32_t maxId = 0;
+    uint32_t maxId = s_maiorIdCriado;
     for(const QString & f : d.entryList(QStringList() << "exame-*.bin", QDir::Files)) {
         uint32_t id = f.mid(6, 6).toUInt();
         if(id > maxId) maxId = id;
     }
 
     uint32_t id = maxId + 1;
+    s_maiorIdCriado = id;
     QFile file(examPath(id));
     if(!file.open(QIODevice::WriteOnly)) return 0;
     file.close();

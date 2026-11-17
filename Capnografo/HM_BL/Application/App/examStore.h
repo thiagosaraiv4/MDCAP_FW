@@ -306,7 +306,14 @@ typedef struct
 typedef struct
 {
     bool     (*init)(void);
-    /** Abre um exame para escrita e devolve seu id, ou 0 em falha. */
+    /** Abre um exame para escrita e devolve seu id, ou 0 em falha.
+     *
+     *  O ID NAO SE REPETE, nem depois de apagar o exame que o usava (achado
+     *  D6, 17/11/2026). A aplicacao guarda ids fora do armazenamento
+     *  (lastExamId, interruptedId, a vista dos graficos e a do resultado); um
+     *  id reaproveitado faria qualquer um deles apontar para o exame de outro
+     *  paciente. "Maior existente + 1" NAO serve: apagar o mais novo devolve
+     *  o id dele. */
     uint32_t (*create)(void);
     bool     (*write)(uint32_t id, uint32_t offset, const void * data, uint32_t len);
     bool     (*read)(uint32_t id, uint32_t offset, void * data, uint32_t len);

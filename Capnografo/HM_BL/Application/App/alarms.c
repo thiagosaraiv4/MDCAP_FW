@@ -414,7 +414,17 @@ static void evaluate(void)
      * Sem isto, silenciar um alarme medio calaria tambem o alarme alto que
      * surgisse nos dois minutos seguintes — o operador teria pausado uma coisa
      * e, sem saber, pausado outra mais grave. */
-    if(best > topPrio) silenceLeftMs = 0;
+    if(best > topPrio) {
+        silenceLeftMs = 0;
+        /* E A RAJADA RECOMECA DO PRIMEIRO PULSO (achado D5, 17/11/2026).
+         * tonePulse vinha da prioridade de antes: a alta que subia de uma
+         * baixa saia com 9 pulsos, e de uma media com a rajada terminada, com
+         * 7. Pulso aceso da prioridade velha e apagado aqui, para nao contar
+         * como o primeiro da nova. */
+        if(toneOn) { audioPulseOff(); toneOn = false; }
+        toneAccMs = 0;
+        tonePulse = 0;
+    }
 
     topPrio     = best;
     topMsg      = msg;

@@ -183,6 +183,16 @@ static void forgetPreviousExam(void)
     /* O nitrogenio e do exame, e nao do paciente (D-20): o de ontem nao
      * vale para hoje. */
     hmbl.monitor.urineN_dg = 0;
+    /* A FALHA DE GRAVACAO SAI COM O EXAME (achado D1, 17/11/2026).
+     *
+     * Ela fica acesa ate a proxima gravacao para avisar do buraco que ficou no
+     * arquivo (ver gravaAmostra). Mas daqui o exame sai de cena: foi apagado,
+     * ou o cadastro e de outro paciente. Ate aqui a faixa seguia dizendo
+     * "dados do exame estao sendo perdidos" sem exame nenhum gravando, e por
+     * ser media e tecnica vencia o empate com VO2, VCO2, REE, RQ e FR do
+     * paciente seguinte; pausada, calava os medios novos dele. Se o
+     * armazenamento continuar recusando, a proxima gravacao levanta de novo. */
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
     /* E A HISTORIA DA MONITORACAO (P-25, decisao de 12/10/2026).
      *
      * A gravacao ja a zerava ao comecar (R-3). Faltava o intervalo ANTES dela:

@@ -3887,6 +3887,38 @@ static void runFase1R8Tests()
         examFlowAbort();
     }
 
+    /* --- D1 (17/11/2026): a falha de gravacao sai com o exame descartado ---
+     * Controle negativo: sem a linha em forgetPreviousExam(), o alarme fica
+     * aceso depois do abortar e o caso falha. */
+    {
+        const uint32_t idF = r8Gravando();
+        examStoreSimFailWrites(true);
+        examFlowTick(20000);                 /* forca amostra recusada */
+        examStoreSimFailWrites(false);
+        const bool subiu = alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+        examFlowAbort();
+        navCheck("D1: amostra recusada levanta a falha de gravacao (o controle)",
+                 idF != 0u && subiu);
+        navCheck("D1: exame descartado leva junto a falha de gravacao dele",
+                 examStoreRecordingId() == 0u && !alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    }
+
+    /* --- D6 (17/11/2026): id de exame apagado nao volta ---
+     * O descartado e o mais novo do disco: com "maior existente + 1" o exame
+     * seguinte recebia o mesmo id. */
+    {
+        examFlowAbort();
+        const bool b1 = examStoreBegin(1u, 10000u);
+        const uint32_t idA = examStoreRecordingId();
+        examStoreAbort();
+        const bool b2 = examStoreBegin(1u, 10000u);
+        const uint32_t idB = examStoreRecordingId();
+        examStoreAbort();
+        navCheck("D6: o exame seguinte nao recebe o id do exame descartado",
+                 b1 && b2 && idA != 0u && idB != 0u && idB != idA);
+    }
+
     /* --- P-24: cadastro e calibracao nao se alcancam gravando --- */
     {
         const uint32_t id = r8Gravando();
@@ -10043,6 +10075,21 @@ static void runNavTest()
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
     alarmsTick(100);
     navCheck("condicao resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
+
+    /* D5 (17/11/2026): a alta que sobe de uma baixa da a rajada inteira. A
+     * baixa da um pulso e cala; sem zerar o contador na subida, a alta saia
+     * com 9. 40 tiques = 4 s: a rajada (~2,7 s) cabe e a seguinte (4 s de
+     * intervalo) nao. */
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+    for(int i = 0; i < 10; i++) alarmsTick(100);
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+    audioResetStats();
+    for(int i = 0; i < 40; i++) alarmsTick(100);
+    navCheck("D5: alta que sobe de uma baixa da os 10 pulsos da rajada",
+             alarmsHighest() == ALARM_PRIO_HIGH && audioPulseCount() == 10u);
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+    alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+    alarmsTick(100);
 
     /* --- os dados do simulador: o exame real em loop ---
      *

@@ -6358,6 +6358,47 @@ static void runArrastoDirecaoTests()
     navCheck("gesto: depois de um arraste no tempo, o deslize vertical volta a trocar de grafico",
              adTileAtivo() == 1 && lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE));
 
+    /* 2b. Diagonal nao e intencao horizontal: 12 px de lado com 9 de subida
+     *     (menos que o dobro) e depois so subida. O tempo nao anda, e o grafico
+     *     troca. */
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);   /* de volta ao vivo */
+    QVector<QPoint> diagonal;
+    diagonal << QPoint(12, -9);
+    for(int i = 1; i <= 8; i++) diagonal << QPoint(12 + i, -9 - 20 * i);
+    adArrasta(cx, cy, diagonal, [] {});
+    navLog << QString("      gesto: diagonal que vira subida -> grafico %1, viewBack %2").arg(adTileAtivo()).arg(calChartsViewBack());
+    navCheck("gesto: um comeco na diagonal nao prende o gesto no tempo; a subida troca de grafico",
+             adTileAtivo() == 1 && calChartsViewBack() == 0u);
+
+    /* 4. Exame CURTO (cabe na janela): nao ha passado, e a trava nao entra. O
+     *    mesmo arraste do caso 2, que la prendia o gesto no tempo, aqui deixa o
+     *    tileview rolar: comeca de lado, sobe, e o grafico troca. */
+    {
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        loadCalorimeterScreen();
+        calChartsMirrorTickForTest();
+        const uint32_t longo = examFlowFinish();
+        if(longo) examStoreDelete(longo);
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        smPasso(2);
+        examFlowStartRecording();
+        smPasso(120, true);                   /* 1 min: cabe na janela de 10 */
+        calChartsSetSource(0);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        settleAnims();
+        QVector<QPoint> sobe;
+        sobe << QPoint(12, 2) << QPoint(14, -30) << QPoint(16, -60);
+        for(int i = 1; i <= 6; i++) sobe << QPoint(16, -60 - 20 * i);
+        adArrasta(cx, cy, sobe, [] {});
+        navLog << QString("      gesto: exame curto, arraste de lado que sobe -> grafico %1, viewBack %2")
+                      .arg(adTileAtivo()).arg(calChartsViewBack());
+        navCheck("gesto: com exame que cabe na janela nao ha trava; o deslize meio torto troca de grafico",
+                 adTileAtivo() == 1 && calChartsViewBack() == 0u && lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE));
+    }
+
     lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);   /* volta ao vivo */
     loadCalorimeterScreen();
     calChartsMirrorTickForTest();

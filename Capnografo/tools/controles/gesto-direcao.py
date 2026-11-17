@@ -19,4 +19,13 @@ SABOTAGENS = [
      'arquivo': CC, 'espera': 'gesto: depois de um arraste no tempo',
      'de': '    if(gesto == GESTO_TEMPO) lv_obj_add_flag(tileview, LV_OBJ_FLAG_SCROLLABLE);\n',
      'para': '\n'},
+    # 16/11/2026: os dois cuidados da trava.
+    {'id': 'T4', 'o_que': 'qualquer deslocamento de lado de 10 px prende o gesto no tempo (sem exigir o dobro)',
+     'arquivo': CC, 'espera': 'gesto: um comeco na diagonal',
+     'de': '        else if(ax >= GESTO_LIMIAR && ax >= 2 * ay) {',
+     'para': '        else if(ax >= GESTO_LIMIAR) {'},
+    {'id': 'T5', 'o_que': 'a trava entra mesmo sem passado para ver (exame curto)',
+     'arquivo': CC, 'espera': 'gesto: com exame que cabe na janela',
+     'de': '    if(!dragHaPassado) return;   /* nada a mostrar: o gesto e todo do tileview */\n',
+     'para': '\n'},
 ]

@@ -1140,12 +1140,25 @@ static void panBy(int32_t dx, int32_t w)
  *    tremor vertical de 20 px no meio do arraste nao troca mais de grafico);
  *  - vertical, ou o tileview ja rolando: troca de grafico, e o tempo nao anda.
  * O limiar e metade do TOUCH_SCROLL_LIMIT (20 px, em que o tileview comeca a
- * rolar), para a intencao horizontal se decidir antes de a vertical rolar. */
+ * rolar), para a intencao horizontal se decidir antes de a vertical rolar.
+ *
+ * DOIS CUIDADOS (revisao de 16/11/2026), para a trava nao atrapalhar a troca
+ * de grafico, que e o gesto de todo dia:
+ *  - o tempo so fica com o gesto quando a intencao horizontal e CLARA: o
+ *    deslocamento de lado e pelo menos o dobro do de cima/baixo. Gesto na
+ *    diagonal fica livre ate um dos dois se decidir; no empate ganha a troca
+ *    de grafico, que se ve e se desfaz, e nao a saida do "ao vivo";
+ *  - e so quando HA PASSADO PARA VER (exame maior que a janela, ou a vista ja
+ *    no passado). Com exame curto o arraste nao anda para lugar nenhum, e
+ *    tirar a rolagem do tileview so faria um deslize meio torto nao trocar de
+ *    grafico. Conferido uma vez, no aperto: ler o cabecalho do exame a cada
+ *    passo do dedo era parte do defeito. */
 #define GESTO_LIMIAR (TOUCH_SCROLL_LIMIT / 2)
 typedef enum { GESTO_LIVRE, GESTO_TEMPO, GESTO_GRAFICO } gesto_t;
 static gesto_t gesto;
 static int32_t dragStartY;
 static int32_t dragUltimoDx;
+static bool    dragHaPassado;
 
 static void gestoTermina(void)
 {
@@ -1174,9 +1187,11 @@ static void panEvent(lv_event_t * e)
         dragStartY    = p.y;
         dragStartBack = viewBack;
         dragUltimoDx  = 0;
+        dragHaPassado = (viewBack > 0u) || (viewTotal() > viewSpanSamples());
         return;
     }
     if(code != LV_EVENT_PRESSING) return;
+    if(!dragHaPassado) return;   /* nada a mostrar: o gesto e todo do tileview */
 
     const int32_t dx = p.x - dragStartX;
     const int32_t dy = p.y - dragStartY;
@@ -1185,7 +1200,7 @@ static void panEvent(lv_event_t * e)
         if(lv_indev_get_scroll_obj(indev) != NULL || (ay >= GESTO_LIMIAR && ay >= ax)) {
             gesto = GESTO_GRAFICO;
         }
-        else if(ax >= GESTO_LIMIAR) {
+        else if(ax >= GESTO_LIMIAR && ax >= 2 * ay) {
             gesto = GESTO_TEMPO;
             lv_obj_remove_flag(tileview, LV_OBJ_FLAG_SCROLLABLE);
         }

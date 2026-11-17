@@ -155,7 +155,10 @@ static void computeRange(uint32_t a, uint32_t b, examAverage_t * out)
      * menos amostras que o operador escolheu, sem dizer quantas sairam, seria
      * trocar um erro visivel por um invisivel. */
     for(uint32_t i = a; i <= b && i < nSamples; i++) {
-        if(!sampleAt(i, &s)) continue;
+        /* A que nao foi lida conta como descartada (auditoria de 16/11/2026):
+         * fora da media e fora da contagem, o laudo dizia "0 descartadas"
+         * sobre um trecho com buraco de leitura. */
+        if(!sampleAt(i, &s)) { susp++; continue; }
 
         if(s.flags & EXAM_FLAG_SUSPECT) { susp++; continue; }
 
@@ -404,7 +407,8 @@ static bool bestWindowScore(uint32_t first, uint32_t need, double * score)
         const bestTerm_t * t = &bestRing[idx];
         if(++idx == need) idx = 0;
 
-        if(t->st == BEST_ILEGIVEL) continue;
+        /* Ilegivel pesa como suspeita, igual ao computeRange(). */
+        if(t->st == BEST_ILEGIVEL) { susp++; continue; }
         if(t->st == BEST_SUSPEITA) { susp++; continue; }
 
         sVO2  += t->v;   qVO2  += t->qv;
@@ -443,7 +447,14 @@ static examBestResult_t bestScan(uint32_t minutes, bool lento, double * notas,
     if(nSamples == 0 || intervalSec == 0) return EXAM_BEST_TOO_SHORT;
 
     uint32_t need = (minutes * 60u) / intervalSec;
-    if(need == 0) need = 1;
+    /* NO MINIMO DUAS AMOSTRAS (auditoria de 16/11/2026). A 60 s por amostra,
+     * "1 min" dava need = 1: com uma amostra nao ha CV, o "sem dado" conta
+     * zero na nota, toda posicao empatava em zero e vencia a primeira, que e
+     * a amostra de t = 0, gravada no toque em "Iniciar". O laudo saia com o
+     * REE de um instante, o do comeco, chamado de melhor minuto. Com duas, a
+     * busca compara de verdade: duas leituras a um minuto uma da outra, como
+     * ja era a 30 s por amostra. */
+    if(need < 2u) need = 2u;
     /* Exame mais curto que a janela pedida: nao ha "melhores 5 minutos" nele.
      * Devolver um trecho menor chamando-o de 5 minutos seria mentir no laudo. */
     if(need > nSamples) return EXAM_BEST_TOO_SHORT;

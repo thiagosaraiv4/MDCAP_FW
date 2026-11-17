@@ -9668,6 +9668,45 @@ static void runMelhoresMinutosTests()
                  g.igual && g.res == EXAM_BEST_OK && g.comNota == 41u);
     }
 
+    {
+        /* A 60 s por amostra, 1 min era UMA amostra: sem CV, toda posicao
+         * empatava em zero e a busca ficava com a primeira do exame. */
+        const uint32_t lento60 = mmExame(40u, 60000u, 0);
+        const bool abriu60 = lento60 != 0u && examResultsLoad(lento60);
+        const examBestResult_t r60 = examResultsFindBestWindow(1u);
+        navLog << QString("      melhores minutos, 60 s por amostra, 1 min: resultado %1, janela %2 a %3")
+                      .arg((int)r60).arg(examResultsWindowStart()).arg(examResultsWindowEnd());
+        navCheck("melhores minutos: a 60 s por amostra, 1 min sao duas amostras, e nao a primeira do exame",
+                 abriu60 && r60 == EXAM_BEST_OK &&
+                 examResultsWindowEnd() == examResultsWindowStart() + 1u &&
+                 examResultsAverage()->samples == 2u);
+        if(lento60) examStoreDelete(lento60);
+    }
+    {
+        /* AMOSTRA QUE O ARMAZENAMENTO NAO DEVOLVE CONTA COMO DESCARTADA
+         * (auditoria de 16/11/2026). Fora da media e fora da contagem, o laudo
+         * dizia "0 descartadas" sobre um trecho com buraco de leitura, e a
+         * janela que fecha (validas + descartadas = tamanho) deixava de fechar. */
+        const uint32_t idL = mmExame(40u, 10000u, 2);
+        /* A falha vem ANTES de abrir: o examResultsLoad ja le as amostras e as
+         * guarda no cache dele, e uma falha ligada depois nao seria vista. E o
+         * buraco fica nas 5 PRIMEIRAS: a falha do simulador olha o INICIO de
+         * cada leitura, e o resultado le em blocos a partir da amostra pedida;
+         * um buraco no meio seria lido de carona pelo bloco que comeca antes. */
+        const uint32_t base = (uint32_t)sizeof(examHeader_t) + (uint32_t)EXAM_NOTE_MAX * (uint32_t)sizeof(examNote_t);
+        examStoreSimFailReadsBetween(idL, base, base + 5u * (uint32_t)sizeof(examSample_t));
+        const bool abriuL = idL != 0u && examResultsLoad(idL);
+        examResultsSetWindow(0u, 39u);
+        const examAverage_t * av = examResultsAverage();
+        const uint32_t validas = av->samples, descartadas = av->suspect;
+        examStoreSimFailReadsBetween(0u, 0u, 0u);
+        navLog << QString("      melhores minutos, 5 amostras ilegiveis em 40: %1 validas, %2 descartadas")
+                      .arg(validas).arg(descartadas);
+        navCheck("resultado: amostra que nao foi lida conta como descartada, e a janela fecha (validas + descartadas = 40)",
+                 abriuL && validas + descartadas == 40u && descartadas >= 5u && validas < 40u);
+        if(idL) examStoreDelete(idL);
+    }
+
     /* O caminho da tela: seleciona o trecho que a referencia escolheu. */
     const bool carregou = examResultsLoad(ruim);
     const examBestResult_t rt = examResultsFindBestWindow(5u);

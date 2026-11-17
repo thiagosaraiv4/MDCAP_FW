@@ -730,7 +730,13 @@ static void fillFromFile(void)
         double d = (double)(soInvalidas ? bN[i] : aN[i]);
         vo2[i]  = (int32_t)(sV[i] / d);
         vco2[i] = (int32_t)(sC[i] / d);
-        rq[i]   = (int32_t)((sR[i] / d) * 100.0);
+        /* RAZAO DAS SOMAS, e nao media das razoes (auditoria de 16/11/2026):
+         * e a conta do resultado e do CSV (computeRange, em examResults.c).
+         * Duas amostras, 100/100 e 300/210 mL/min: a media das razoes da
+         * 0,85 e o RQ do trecho e 310/400 = 0,775. Sem VO2 somado (amostra
+         * antiga, ou grupo no ar), fica a media do RQ gravado, como antes. */
+        rq[i]   = (sV[i] > 0.0) ? (int32_t)((sC[i] / sV[i]) * 100.0)
+                                : (int32_t)((sR[i] / d) * 100.0);
         ree[i]  = (int32_t)(sE[i] / d);
         fi[i]   = (int32_t)((sF[i] / d) + 0.5);
     }

@@ -773,7 +773,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MAG-06 | Tratar a recusa do analisador a um comando | — | ⛔ as recusas são descartadas hoje |
 | RS-PLT-01 | Execução sem RTOS, em laço único cooperativo | inspeção de código (`lv_conf.h:154`, `main.c`) | ✅ por inspeção |
 | RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | leitura por SWD na placa, em 01/09/2026 (`g_bootStep` = 8) | ✅ no alvo, na versão de 01/09 |
-| RS-PLT-03 | Detectar travamento e reagir (watchdog) | — | ⛔ R-1, Fase 3 |
+| RS-PLT-03 | Detectar travamento e reagir (watchdog) | **sem caso na bateria** (o simulador não tem falta do núcleo nem GPU); no kit, por SWD, em 17/11/2026 (bancada 6): `g_falta` 1 e 7 e o bit 31 de `g_gpu2dErro`, tela vermelha e LEDs | 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT |
 | RS-PLT-04 | O simulador compila a mesma árvore de aplicação do firmware | a própria bateria | ✅ |
 | RS-PLT-05 | Proteções numéricas: com VO2 abaixo de 1 mL/min, ou VCO2 negativo, RQ e REE valem zero… | runFase2R5Tests ("R-5: …", com controle negativo); runSubstratosTests ("P-12: …", idem) | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | — | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria. 30/10: `powerOff` não tem chamador, e o desligamento não fecharia o exame (AUD-CORE-APP-025) |
@@ -794,7 +794,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | 🟡 compila; nunca ligada a um analisador |
 | RS-MAG-05 | Interpretar os quadros de dados do analisador | ⛔ formato não informado; R-7, Fase 3 |
 | RS-MAG-06 | Tratar a recusa do analisador a um comando | ⛔ as recusas são descartadas hoje |
-| RS-PLT-03 | Detectar travamento e reagir (watchdog) | ⛔ R-1, Fase 3 |
+| RS-PLT-03 | Detectar travamento e reagir (watchdog) | 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria. 30/10: `powerOff` não tem chamador, e o desligamento não fecharia o exame (AUD-CORE-APP-025) |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | ⛔ não implementado. Até 13/11/2026 esperava autorização para mexer em `demo_backends.*`; desde então o arquivo não é mais protegido (DOC-SW-09, regra 4) e o item depende só de ser priorizado |
 | RS-PLT-08 | Memória protegida: pilha com guarda, heap com limite, nenhum vetor escrito fora do… | 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda, `MSPLIM` e limite do `_sbrk` seguem na Fase 3 |
@@ -807,7 +807,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | Perigo | Falha | Requisito | Situação do requisito | Situação do perigo |
 |---|---|---|---|---|
 | P-01 | O build padrão (`DEMO=1`) mostra valores inventados pelo gerador… | RS-PLT-07 | RS-PLT-07: ⛔ não implementado. Até 13/11/2026 esperava autorização para mexer em `demo_backends.*`; desde então o arquivo não é mais protegido (DOC-SW-09, regra 4) e o item depende só de ser priorizado | 🔴 |
-| P-02 | Travamento em laço infinito com a última imagem congelada, números… | RS-PLT-03 | RS-PLT-03: ⛔ R-1, Fase 3 | 🔴 |
+| P-02 | Travamento em laço infinito com a última imagem congelada, números… | RS-PLT-03 | RS-PLT-03: 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT | 🔴 |
 | P-03 | Não há som de alarme no firmware (sem backend de áudio) | RS-ALM-01 | RS-ALM-01: 🟡 o padrão está verificado no simulador; **não há som no firmware**. 31/10: com o tique de 100 ms do produto, a média é a do projeto, e cada fase oscila um tique (AUD-CORE-APP-019); valores contra a IEC 60601-1-8 seguem com o RT | 🔴 |
 | P-04 | Nenhum alarme fisiológico em SETUP e CALIBRATING, nem o de FiO2 | RS-ALM-08 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) | ⚪ |
 | P-05 | Em FINISHED, o alarme fisiológico vale e o técnico de… | RS-ALM-08, RS-FLX-13 | RS-ALM-08: ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10); RS-FLX-13: ✅ | 🟢 simulador, 25/09 |

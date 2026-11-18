@@ -15,4 +15,8 @@ SABOTAGENS = [
      'arquivo': ER, 'espera': 'resultado: amostra que nao foi lida',
      'de': '        if(!sampleAt(i, &s)) { susp++; continue; }\n',
      'para': '        if(!sampleAt(i, &s)) continue;\n'},
+    {'id': 'J3', 'o_que': 'no caminho rapido, a amostra ilegivel volta a ficar de fora sem contar (achado A-M2 da revisao de 18/11)',
+     'arquivo': ER, 'espera': 'melhores minutos: amostra ilegivel pesa como suspeita tambem no caminho rapido',
+     'de': '        if(t->st == BEST_ILEGIVEL) { susp++; continue; }\n',
+     'para': '        if(t->st == BEST_ILEGIVEL) continue;\n'},
 ]

@@ -361,7 +361,8 @@ bool examFlowStartRecording(void)
 
     examDailyReset(inicio, intervalMs);
 
-    /* So aqui a condicao se apaga: exame novo, arquivo novo. */
+    /* Exame novo, arquivo novo: a condicao se apaga. O outro lugar e o
+     * forgetPreviousExam(), quando o exame sai de cena (achado D1, 17/11). */
     alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
 
     state = EXAM_RECORDING;
@@ -666,7 +667,9 @@ static void gravaAmostra(void)
      * exame de quarenta minutos que exportava tres amostras, descoberto no
      * Excel, depois que o paciente ja tinha ido.
      *
-     * A condicao FICA ligada ate a proxima gravacao comecar. Limpar na
+     * A condicao FICA ligada ate a proxima gravacao comecar, ou ate o exame
+     * sair de cena (descartado, apagado, cadastro novo: forgetPreviousExam,
+     * desde 17/11/2026; o RS-ALM-10 ainda nao diz isso, espera o RT). Limpar na
      * primeira escrita que voltasse a funcionar apagaria o aviso de um buraco
      * que continua no arquivo — o operador precisa saber que aquele exame tem
      * falha, mesmo que a memoria tenha voltado a aceitar.

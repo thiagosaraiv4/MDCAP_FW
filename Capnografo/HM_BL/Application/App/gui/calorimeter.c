@@ -1592,8 +1592,11 @@ static void buildAbortPanel(void)
     lv_obj_set_style_text_font(lb_abortAsk, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_abortAsk, COL_TEXT, 0);
     lv_obj_set_pos(lb_abortAsk, 72, 30);
-    /* Largura fixa: a pergunta do "Repetir" leva o nome do paciente. */
-    lv_obj_set_width(lb_abortAsk, 500);
+    /* Largura E ALTURA fixas: a pergunta do "Repetir" leva o nome do paciente.
+     * Com a altura automatica o LONG_DOT nao corta (o label cresce), e um nome
+     * longo quebrava em duas linhas, a segunda sob a faixa ambar (revisao de
+     * 18/11/2026, E-M2). Numa linha, o nome longo termina em reticencias. */
+    lv_obj_set_size(lb_abortAsk, 500, lv_font_get_line_height(&lv_font_tt_20));
     lv_label_set_long_mode(lb_abortAsk, LV_LABEL_LONG_DOT);
 
     /* A faixa de irreversibilidade: ambar escuro solido com tinta branca, a
@@ -3137,10 +3140,14 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
         static examState_t estadoNaTela = EXAM_IDLE;
         const examState_t agora = examFlowState();
         if(agora != estadoNaTela) { estadoNaTela = agora; calorimeterTranslateWidgets(); }
-        /* A pergunta de abortar so existe GRAVANDO: se o exame acabou com ela
-         * aberta, ela sai. Senao ficaria na tela um "Descartar Exame" sobre um
-         * exame que ja esta salvo. */
-        if(agora != EXAM_RECORDING && wd_abort &&
+        /* Cada pergunta so existe no seu estado: a de abortar, GRAVANDO; a do
+         * "Repetir" (decisao 3), ENCERRADO. Se o estado mudou com ela aberta,
+         * ela sai: senao ficaria na tela um "Descartar Exame" sobre um exame
+         * que ja esta salvo. Ate 18/11/2026 o teste era so "fora de GRAVANDO",
+         * e a pergunta do Repetir fechava sozinha no tique seguinte (achado ao
+         * capturar o E-M2 da revisao de 18/11). */
+        const examState_t estadoDaPergunta = dlgRepetir ? EXAM_FINISHED : EXAM_RECORDING;
+        if(agora != estadoDaPergunta && wd_abort &&
            !lv_obj_has_flag(wd_abort, LV_OBJ_FLAG_HIDDEN)) abortDlgClose();
         /* O painel da nota tambem, e diz o que aconteceu (AUD-CORE-APP-006):
          * o exame acabou no teto com o texto ainda sendo digitado, e nao ha mais

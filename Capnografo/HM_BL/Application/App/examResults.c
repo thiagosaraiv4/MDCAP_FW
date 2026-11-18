@@ -375,9 +375,11 @@ enum { BEST_SOMA = 0, BEST_SUSPEITA = 1, BEST_ILEGIVEL = 2 };
 
 static bestTerm_t bestRing[BEST_RING];
 
-/* Os termos da amostra i, com os mesmos tres destinos que o computeRange() da
- * a ela: nao leu (fica de fora), suspeita ou nao-medida (conta como suspeita),
- * ou entra na soma. */
+/* Os termos da amostra i, com os mesmos destinos que o computeRange() da a
+ * ela: nao leu, suspeita ou nao-medida (as tres contam como suspeita, fora da
+ * soma -- a ilegivel desde a auditoria de 16/11/2026), ou entra na soma.
+ * BEST_ILEGIVEL fica separado de BEST_SUSPEITA so para quem depurar ver o
+ * motivo; o peso e o mesmo. */
 static void bestTermOf(uint32_t i, bestTerm_t * t)
 {
     examSample_t s;

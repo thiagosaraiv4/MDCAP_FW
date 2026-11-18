@@ -207,7 +207,12 @@ void sensorsTick(uint32_t dtMs)
 
 bool     sensorsLinkUp(void)       { return linkUp; }
 bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraAceita; }
-bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraAceita; }
+/* So o nao-finito (R16-01). O quadro com fault tambem nao e medida, mas
+ * nao e "sinal ruim": tem alarme proprio (ALARM_TECH_SENSOR_FAIL) e motivo
+ * proprio na amostra (EXAM_WHY_SENSOR). Com o Aceita aqui, a monitoracao o
+ * julgava sinal comprometido, a amostra saia "implausivel" e o SIGNAL_BAD
+ * acendia junto (revisao de 18/11/2026, achado M1 do E-decisoes-rt). */
+bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }
 uint32_t sensorsFrameCount(void)   { return frameCount; }
 uint32_t sensorsLostCount(void)    { return lostCount; }
 uint32_t sensorsMsSinceFrame(void) { return sinceFrameMs; }

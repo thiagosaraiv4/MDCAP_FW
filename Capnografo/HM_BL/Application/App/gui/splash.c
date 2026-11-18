@@ -96,8 +96,10 @@ static lv_obj_t * mdcapLogo;
  * com a opacidade de cada faixa seguindo uma envoltoria que atravessa a marca.
  * Onde nao ha glifo nao ha o que acender.
  *
- * Roda em software, entao o simulador mostra o efeito de verdade; quando o
- * NemaGFX entrar, ele acelera isto sem alteracao nenhuma.
+ * ATE 18/11/2026. Com a GPU no kit esse metodo custava 14 a 19 ms por quadro
+ * e o brilho engasgava; hoje a marca e uma imagem composta pela CPU, e o que
+ * vale e o bloco "A MARCA E UMA IMAGEM", abaixo. Este fica como a historia
+ * das tres tentativas que nao serviram (revisao de 18/11/2026, D-5).
  *
  * Sem inclinacao de 45 graus, de proposito: numa marca de uma linha o corte
  * inclinado difere do vertical por poucos pixels e nao se percebe. Nao vale o

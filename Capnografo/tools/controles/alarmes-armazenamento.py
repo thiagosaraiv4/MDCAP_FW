@@ -15,9 +15,13 @@ SABOTAGENS = [
      'para': '    /* E A HISTORIA DA MONITORACAO'},
     {'id': 'K2', 'o_que': 'a rajada da alta continua de onde a prioridade de antes parou',
      'arquivo': ALARMES, 'espera': 'D5: alta que sobe de uma baixa',
-     # com o comentario do D5 na ancora: o par toneAccMs/tonePulse aparece duas vezes em alarms.c
-     'de': '         * como o primeiro da nova. */\n        if(toneOn) { audioPulseOff(); toneOn = false; }\n        toneAccMs = 0;\n        tonePulse = 0;\n',
-     'para': '         * como o primeiro da nova. */\n        if(toneOn) { audioPulseOff(); toneOn = false; }\n'},
+     # com o fim do comentario na ancora: o par toneAccMs/tonePulse aparece duas vezes em alarms.c
+     'de': '     * SUBIDA rearma o audio pausado (acima). */\n    if(best != topPrio) {\n        if(toneOn) { audioPulseOff(); toneOn = false; }\n        toneAccMs = 0;\n        tonePulse = 0;\n',
+     'para': '     * SUBIDA rearma o audio pausado (acima). */\n    if(best != topPrio) {\n        if(toneOn) { audioPulseOff(); toneOn = false; }\n'},
+    {'id': 'K4', 'o_que': 'a queda de prioridade volta a nao reiniciar a rajada (achado A-M1 da revisao de 18/11)',
+     'arquivo': ALARMES, 'espera': 'A-M1: alta apagada no meio da rajada',
+     'de': '    if(best != topPrio) {\n',
+     'para': '    if(best > topPrio) {\n'},
     {'id': 'K3', 'o_que': 'o exame novo volta a receber o id do descartado',
      'arquivo': SIMSTORE, 'espera': 'D6: o exame seguinte nao recebe',
      'de': '    uint32_t maxId = s_maiorIdCriado;\n',

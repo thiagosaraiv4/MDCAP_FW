@@ -698,6 +698,30 @@ static void loadAbortConfirmDemo(void)
     lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
 }
 
+/* A pergunta do "Repetir exame" com um nome que nao cabe numa linha (revisao
+ * de 18/11/2026, E-M2): a bateria mede que nao invade a faixa; a captura e
+ * para OLHAR as reticencias. */
+static void passaTempoDaTela(int ms);   /* depois do relogio virtual */
+
+static void loadRepeatLongNameDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s",
+             "Maria Aparecida dos Santos Oliveira Albuquerque");
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    avancaExameReal(10);
+    examFlowFinish();
+    loadCalorimeterScreen();
+    /* O botao acabou de virar "Repetir exame" e ignora o toque por 1 s (D-17):
+     * deixa o tempo da tela andar, no relogio que estiver valendo. */
+    passaTempoDaTela(1200);
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+}
+
 /* O exame que o teto de 24 h encerrou (P-23), na monitoracao e na tela inicial.
  *
  * Dois ESTADOS que so existem depois de um dia inteiro de gravacao: sem captura,
@@ -779,6 +803,7 @@ static const struct {
     {"39-abortar-confirmacao",     loadAbortConfirmDemo, false},
     {"40-encerrado-24h",           loadAutoFinishedDemo, false},
     {"41-inicial-encerrado-24h",   loadHomeAutoFinishedDemo, false},
+    {"42-repetir-nome-longo",      loadRepeatLongNameDemo, false},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 
@@ -877,6 +902,17 @@ static void settleAnims(int limiteMs = 2000)
         QThread::msleep(10);
     }
     lv_timer_handler();
+}
+
+/* Faz o tempo da tela andar `ms`: no relogio virtual (a captura) anda ele; no
+ * real, espera de verdade. Para o que tem trava por tempo, como o D-17. */
+static void passaTempoDaTela(int ms)
+{
+    for(int t = 0; t < ms; t += 10) {
+        if(s_tickVirtual) s_tickVirtualMs += 10;
+        else QThread::msleep(10);
+        lv_timer_handler();
+    }
 }
 
 static void navCheck(const char * what, bool ok)
@@ -9895,6 +9931,25 @@ static void runMelhoresMinutosTests()
                  abriuL && validas + descartadas == 40u && descartadas >= 5u && validas < 40u);
         if(idL) examStoreDelete(idL);
     }
+    {
+        /* O MESMO BURACO NO CAMINHO RAPIDO (revisao de 18/11/2026, A-M2). O
+         * caso de cima so passa pelo computeRange; a busca dos melhores minutos
+         * do produto (need <= 600) usa o anel, que tem a propria regra. Aqui o
+         * buraco de leitura fica nas 5 primeiras amostras de um exame comum, e
+         * as duas buscas tem de dar a mesma nota em toda posicao -- inclusive
+         * nas janelas que contem o buraco. */
+        const uint32_t idR = mmExame(150u, 10000u, 0);
+        const uint32_t base = (uint32_t)sizeof(examHeader_t) + (uint32_t)EXAM_NOTE_MAX * (uint32_t)sizeof(examNote_t);
+        examStoreSimFailReadsBetween(idR, base, base + 5u * (uint32_t)sizeof(examSample_t));
+        const mmResultado m = mmCompara(idR, 5u, "5 ilegiveis no inicio");
+        examResultsSetWindow(0u, 29u);
+        const uint32_t susp = examResultsAverage()->suspect;
+        examStoreSimFailReadsBetween(0u, 0u, 0u);
+        navLog << QString("      melhores minutos, 5 ilegiveis no inicio: %1 descartadas nos 30 primeiros").arg(susp);
+        navCheck("melhores minutos: amostra ilegivel pesa como suspeita tambem no caminho rapido (nota igual a conta antiga em toda posicao)",
+                 idR != 0u && susp >= 5u && m.igual && m.res == EXAM_BEST_OK && m.comNota > 100u);
+        if(idR) examStoreDelete(idR);
+    }
 
     /* O caminho da tela: seleciona o trecho que a referencia escolheu. */
     const bool carregou = examResultsLoad(ruim);
@@ -10079,9 +10134,37 @@ static void runDecisoesRtTests()
              idA != 0u && examFlowState() == EXAM_FINISHED && r8Aberto() &&
              QString::fromUtf8(lv_label_get_text(calorimeterAbortAsk())).contains("Paciente R") &&
              r8Rotulo(calorimeterAbortDiscard()) == "Repetir exame");
+    /* E A PERGUNTA FICA ABERTA com o tempo passando (18/11/2026, achado ao
+     * capturar o E-M2): o temporizador da monitoracao fechava toda pergunta
+     * fora de GRAVANDO, e esta so existe ENCERRADO -- sumia no tique seguinte,
+     * antes de o operador ler. O caso de cima confere logo depois do toque. */
+    passaTempoDaTela(1500);
+    navCheck("decisao 3: a pergunta do Repetir continua aberta com o temporizador da tela rodando",
+             r8Aberto() && examFlowState() == EXAM_FINISHED &&
+             r8Rotulo(calorimeterAbortDiscard()) == "Repetir exame");
     lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
     navCheck("decisao 3: Cancelar fecha a pergunta e o exame continua encerrado",
              !r8Aberto() && examFlowState() == EXAM_FINISHED);
+    {
+        /* NOME LONGO (revisao de 18/11/2026, E-M2): a pergunta quebrava em duas
+         * linhas, e a segunda ficava sob a faixa ambar (y = 76 no painel). A
+         * conta e nas coordenadas do pai, as mesmas do lv_obj_set_pos. */
+        char guarda[sizeof(hmbl.patient.name)];
+        memcpy(guarda, hmbl.patient.name, sizeof(guarda));
+        snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s",
+                 "Maria Aparecida dos Santos Oliveira Albuquerque");
+        lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_update_layout(calorimeterAbortPanel());
+        lv_obj_t * ask = calorimeterAbortAsk();
+        const int32_t fundo = lv_obj_get_y(ask) + lv_obj_get_height(ask);
+        navLog << QString("      decisao 3, nome longo: a pergunta vai de y %1 a %2 (faixa em 76)")
+                      .arg(lv_obj_get_y(ask)).arg(fundo);
+        navCheck("decisao 3: com nome longo, a pergunta fica numa linha e nao entra na faixa ambar",
+                 r8Aberto() && fundo <= 76 &&
+                 lv_obj_get_height(ask) == lv_font_get_line_height(&lv_font_tt_20));
+        lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+        memcpy(hmbl.patient.name, guarda, sizeof(guarda));
+    }
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
     lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
     const uint32_t idB = examStoreRecordingId();
@@ -10142,11 +10225,19 @@ static void runDecisoesRtTests()
     drLeitura.VO2 = 300.0f;
     drFault = true;
     sensorsTick(500);
+    /* O caminho inteiro, e nao so o sensors.c: a monitoracao julga o sinal
+     * (calorimeterModelTick) e o quadro seguinte acende ou nao o sinal ruim a
+     * partir desse julgamento. Sem estas duas chamadas o caso passava verde
+     * com o fault virando "sinal comprometido" (revisao de 18/11/2026, M1). */
+    calorimeterModelTick(500);
+    sensorsTick(500);
+    calorimeterModelTick(500);
     alarmsTick(100);
     navCheck("decisao 6: quadro com fault nao e aplicado nem conta como medida de agora",
              antesMedia && !sensorsReadingCurrent() && hmbl.sensorData.VO2 == 250.0f);
     navCheck("decisao 6: e o alarme e o de falha do sensor, e nao o de sinal ruim",
-             alarmsTechActive(ALARM_TECH_SENSOR_FAIL) && !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+             alarmsTechActive(ALARM_TECH_SENSOR_FAIL) && !alarmsTechActive(ALARM_TECH_SIGNAL_BAD) &&
+             calorimeterSignalOk());
     drFault = false;
     sensorsTick(500);
     navCheck("decisao 6: o quadro seguinte sem fault volta a ser medida",
@@ -10485,6 +10576,47 @@ static void runNavTest()
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
     alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
     alarmsTick(100);
+
+    /* A-M1 (revisao de 18/11/2026): a DESCIDA tambem recomeca a rajada. A alta
+     * e apagada no meio da rajada, com o pulso aceso; antes, restando uma
+     * baixa, o pulso ficava aceso para sempre (tom continuo num buzzer de
+     * verdade), e restando uma media, a primeira rajada dela era pulada. */
+    {
+        auto altaNoMeio = []() {
+            alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+            bool aceso = false;
+            for(int i = 0; i < 30 && !aceso; i++) {
+                alarmsTick(100);
+                aceso = audioPulseIsOn() && audioPulseCount() >= 3u;
+            }
+            alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+            return aceso;
+        };
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, true);
+        for(int i = 0; i < 10; i++) alarmsTick(100);
+        audioResetStats();
+        const bool meioB = altaNoMeio();
+        audioResetStats();
+        for(int i = 0; i < 20; i++) alarmsTick(100);
+        navLog << QString("      A-M1: baixa restante: %1 pulso(s), pulso aceso no fim %2")
+                      .arg(audioPulseCount()).arg(audioPulseIsOn());
+        navCheck("A-M1: alta apagada no meio da rajada, restando uma baixa: um pulso, e o tom nao fica aceso",
+                 meioB && alarmsHighest() == ALARM_PRIO_LOW && audioPulseCount() == 1u && !audioPulseIsOn());
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+        alarmsTick(100);
+
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        for(int i = 0; i < 10; i++) alarmsTick(100);
+        audioResetStats();
+        const bool meioM = altaNoMeio();
+        audioResetStats();
+        for(int i = 0; i < 20; i++) alarmsTick(100);
+        navLog << QString("      A-M1: media restante: %1 pulso(s) em 2 s").arg(audioPulseCount());
+        navCheck("A-M1: alta apagada no meio da rajada, restando uma media: a rajada dela vem logo, com 3 pulsos",
+                 meioM && alarmsHighest() == ALARM_PRIO_MEDIUM && audioPulseCount() == 3u && !audioPulseIsOn());
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+        alarmsTick(100);
+    }
 
     /* --- os dados do simulador: o exame real em loop ---
      *

@@ -93,7 +93,9 @@ bool sensorsReadingCurrent(void);
 
 /** O ultimo quadro chegou e foi RECUSADO (nao-finito ou fora de modulo), com o
  *  enlace de pe. E o caso de sensorsReadingCurrent() falso que o enlace caido
- *  nao explica. */
+ *  nao explica -- menos o quadro com fault (decisao 6), que tambem deixa
+ *  sensorsReadingCurrent() falso mas nao e recusa por valor: tem alarme
+ *  proprio, o de falha do sensor, e nao conta como sinal ruim. */
 bool sensorsFrameRejected(void);
 
 /* Estatisticas do enlace. Existem para a tela de servico (SW06) poder mostrar

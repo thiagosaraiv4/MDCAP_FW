@@ -395,9 +395,10 @@ int main(void)
      *   em calorimeterInit(), chamada pelo splash. Nulo, portanto.
      *
      *   lv_timer_resume(NULL) cai em LV_ASSERT_NULL, e o LV_ASSERT_HANDLER
-     *   deste projeto e `while(1);`. Trava sem falta, sem log e SEM PISCAR O
-     *   LED -- a tela fica PRETA com o retroiluminador ACESO, indistinguivel de
-     *   "nao arrancou".
+     *   deste projeto ERA `while(1);` (ate 17/11/2026). Travava sem falta, sem
+     *   log e SEM PISCAR O LED -- a tela ficava PRETA com o retroiluminador
+     *   ACESO, indistinguivel de "nao arrancou". Desde 17/11 o assert carimba
+     *   g_falta = 7, pinta a tela de vermelho e pisca os LEDs (FaltaFatal).
      *
      * Achado por revisao independente em 27/08/2026, conferido ate o opcode:
      * `cbnz r0` seguido de `b.n` para si mesmo, dentro de lv_timer_resume.
@@ -738,12 +739,11 @@ void SystemClock_Config(void)
 /**
  * Parada dura.
  *
- * ⚠ Copia o vicio do H743 DE PROPOSITO, para nao esconder a divida: desabilita
- * a interrupcao e trava. Num equipamento que fica dias ligado isso e o pior
- * modo de falha -- a tela congela com dado velho na tela e nada avisa. A
- * correcao (watchdog + tela de falha) esta na lista da revisao de firmware,
- * secao 6-bis do ESTADO_DO_PROJETO.md. Enquanto nao houver watchdog, o LED
- * aceso ao menos diz que foi por aqui.
+ * Ate 17/11/2026 copiava o vicio do H743 de proposito: desabilitava a
+ * interrupcao e travava, e a tela congelava com dado velho e nada avisava.
+ * Desde entao tira o quadro da tela (HmblPainelDeFalta: tela vermelha) antes
+ * de travar, e o LED aceso diz que foi por aqui. Continua sem reinicio: o
+ * watchdog (R-1) so com a placa no depurador.
  */
 void HmblPainelDeFalta(void);   /* stm32u5xx_it.c */
 

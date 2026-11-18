@@ -8,13 +8,23 @@ FLO = 'HM_BL/Application/App/examFlow.c'
 CAL = 'HM_BL/Application/App/gui/calorimeter.c'
 GRA = 'HM_BL/Application/App/gui/calCharts.c'
 
+COMENTARIO_M1 = (
+    '/* So o nao-finito (R16-01). O quadro com fault tambem nao e medida, mas\n'
+    ' * nao e "sinal ruim": tem alarme proprio (ALARM_TECH_SENSOR_FAIL) e motivo\n'
+    ' * proprio na amostra (EXAM_WHY_SENSOR). Com o Aceita aqui, a monitoracao o\n'
+    ' * julgava sinal comprometido, a amostra saia "implausivel" e o SIGNAL_BAD\n'
+    ' * acendia junto (revisao de 18/11/2026, achado M1 do E-decisoes-rt). */\n')
+
 SABOTAGENS = [
     {'id': 'S1', 'o_que': 'o sensors.c esquece o quadro recusado: so o enlace conta',
      'arquivo': SEN, 'espera': 'R16-01:',
      # ultimaLeituraAceita desde a decisao 6 do RT (18/11/2026): finita e sem fault
+     # o comentario do achado E-M1 (18/11/2026) fica entre as duas linhas
      'de': 'bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraAceita; }\n'
-           'bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraAceita; }',
+           + COMENTARIO_M1 +
+           'bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }',
      'para': 'bool     sensorsReadingCurrent(void) { return linkUp; }\n'
+             + COMENTARIO_M1 +
              'bool     sensorsFrameRejected(void)  { return false; }'},
     {'id': 'S2', 'o_que': 'a amostra volta a nao perguntar ao sensor (so ao alarme de enlace)',
      'arquivo': FLO, 'espera': 'R16-01:',

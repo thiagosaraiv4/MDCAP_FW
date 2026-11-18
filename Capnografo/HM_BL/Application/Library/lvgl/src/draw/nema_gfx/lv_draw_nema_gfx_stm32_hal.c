@@ -76,7 +76,8 @@ static volatile int last_cl_id = -1;
  * a lista 0 nao pede interrupcao (nema_rb_submit_cl_id: numero <= 0 retorna).
  * Com o teste antigo, while(last_cl_id < cl_id), as esperas das listas 0 e 1
  * depois da volta retornavam sem esperar: a CPU seguia com a GPU ainda lendo ou
- * escrevendo (~45 min de animacao a 6160 envios/s). Provado no kit em
+ * escrevendo (~45 min de animacao a 6160 envios/s; com o envio por lista,
+ * ~3,1 mil/s, perto de 1,5 h). Provado no kit em
  * 18/11/2026 forcando o contador a 0x00FFFFF0: g_clVoltas 1, tela identica. */
 #define HMBL_CL_ID_MASCARA  0x00FFFFFFu
 #define HMBL_CL_ID_MARCA    0x00800000    /* numero da marca da lista 0 */

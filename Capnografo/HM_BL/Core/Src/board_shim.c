@@ -141,9 +141,10 @@ void BoardShim_Gpu2dInit(void)
  * legivel por SWD.
  *
  * ⚠ ISTO NAO CONSERTA A GPU. Se a lista de comandos nao terminar, o
- * nema_wait_irq_cl continua girando sem teto -- mas agora em modo thread, com
- * g_gpu2dErro != 0 dizendo por que. Trocamos travamento mudo dentro de ISR por
- * travamento diagnosticavel fora dela.
+ * nema_wait_irq_cl girava sem teto (ate 17/11/2026) -- mas em modo thread, com
+ * g_gpu2dErro != 0 dizendo por que. Desde 17/11 a espera tem teto de 2 s:
+ * estourando, liga o bit 31 de g_gpu2dErro e chama o Error_Handler (tela
+ * vermelha). A espera por breakpoint (nema_wait_irq_brk) segue sem teto.
  *
  * Achado por revisao independente em 28/08/2026, conferido no opcode:
  * HAL_GPU2D_ErrorCallback compilava para `e7fe` -- desvio para si mesmo.

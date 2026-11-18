@@ -58,6 +58,8 @@ uint32_t audioPulseCount(void);
 uint16_t audioLastFreq(void);
 uint8_t  audioLastVolume(void);
 void     audioResetStats(void);
+/** O pulso esta aceso agora? Para a bateria ver pulso esquecido aceso. */
+bool     audioPulseIsOn(void);
 
 #ifdef __cplusplus
 }

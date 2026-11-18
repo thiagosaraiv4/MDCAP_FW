@@ -1131,28 +1131,95 @@ static void panBy(int32_t dx, int32_t w)
     refreshLive();
 }
 
+/* UM GESTO, UM SENTIDO (14/11/2026, revisoes independentes de 13/11).
+ *
+ * O LVGL manda PRESSING ao objeto tocado mesmo com o tileview rolando
+ * (lv_indev.c, antes do tratamento da rolagem). Sem trava, todo tremor
+ * horizontal de um deslize VERTICAL (trocar de grafico) andava no tempo: com
+ * exame maior que a janela, uns 12 a 14 px bastavam na janela de 10 min, e 1 ou
+ * 2 px na de 24 h. O grafico saia do "ao vivo" sem o operador pedir, e
+ * continuava fora ao soltar (viewBack nao volta sozinho). E cada PRESSING lia o
+ * cabecalho do exame ate tres vezes, com o dedo parado ou nao.
+ *
+ * Agora quem passa primeiro de GESTO_LIMIAR fica com o gesto ate soltar:
+ *  - horizontal: anda no tempo, e o tileview perde a rolagem ate soltar (um
+ *    tremor vertical de 20 px no meio do arraste nao troca mais de grafico);
+ *  - vertical, ou o tileview ja rolando: troca de grafico, e o tempo nao anda.
+ * O limiar e metade do TOUCH_SCROLL_LIMIT (20 px, em que o tileview comeca a
+ * rolar), para a intencao horizontal se decidir antes de a vertical rolar.
+ *
+ * DOIS CUIDADOS (revisao de 16/11/2026), para a trava nao atrapalhar a troca
+ * de grafico, que e o gesto de todo dia:
+ *  - o tempo so fica com o gesto quando a intencao horizontal e CLARA: o
+ *    deslocamento de lado e pelo menos o dobro do de cima/baixo. Gesto na
+ *    diagonal fica livre ate um dos dois se decidir; no empate ganha a troca
+ *    de grafico, que se ve e se desfaz, e nao a saida do "ao vivo";
+ *  - e so quando HA PASSADO PARA VER (exame maior que a janela, ou a vista ja
+ *    no passado). Com exame curto o arraste nao anda para lugar nenhum, e
+ *    tirar a rolagem do tileview so faria um deslize meio torto nao trocar de
+ *    grafico. Conferido uma vez, no aperto: ler o cabecalho do exame a cada
+ *    passo do dedo era parte do defeito. */
+#define GESTO_LIMIAR (TOUCH_SCROLL_LIMIT / 2)
+typedef enum { GESTO_LIVRE, GESTO_TEMPO, GESTO_GRAFICO } gesto_t;
+static gesto_t gesto;
+static int32_t dragStartY;
+static int32_t dragUltimoDx;
+static bool    dragHaPassado;
+
+static void gestoTermina(void)
+{
+    if(gesto == GESTO_TEMPO) lv_obj_add_flag(tileview, LV_OBJ_FLAG_SCROLLABLE);
+    gesto = GESTO_LIVRE;
+}
+
 static void panEvent(lv_event_t * e)
 {
     lv_event_code_t code = lv_event_get_code(e);
     lv_obj_t * ch = (lv_obj_t *)lv_event_get_target(e);
     lv_indev_t * indev = lv_indev_active();
+
+    if(code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+        gestoTermina();
+        return;
+    }
     if(!indev) return;
 
     lv_point_t p;
     lv_indev_get_point(indev, &p);
 
     if(code == LV_EVENT_PRESSED) {
+        gestoTermina();
         dragStartX    = p.x;
+        dragStartY    = p.y;
         dragStartBack = viewBack;
+        dragUltimoDx  = 0;
+        dragHaPassado = (viewBack > 0u) || (viewTotal() > viewSpanSamples());
         return;
     }
     if(code != LV_EVENT_PRESSING) return;
+    if(!dragHaPassado) return;   /* nada a mostrar: o gesto e todo do tileview */
+
+    const int32_t dx = p.x - dragStartX;
+    const int32_t dy = p.y - dragStartY;
+    if(gesto == GESTO_LIVRE) {
+        const int32_t ax = LV_ABS(dx), ay = LV_ABS(dy);
+        if(lv_indev_get_scroll_obj(indev) != NULL || (ay >= GESTO_LIMIAR && ay >= ax)) {
+            gesto = GESTO_GRAFICO;
+        }
+        else if(ax >= GESTO_LIMIAR && ax >= 2 * ay) {
+            gesto = GESTO_TEMPO;
+            lv_obj_remove_flag(tileview, LV_OBJ_FLAG_SCROLLABLE);
+        }
+    }
+    if(gesto != GESTO_TEMPO) return;
+    if(dx == dragUltimoDx) return;   /* dedo parado: nada a reler */
+    dragUltimoDx = dx;
 
     uint32_t pts = calorimeterTrendPoints();
     int32_t  w   = lv_obj_get_content_width(ch);
     if(w <= 0 || pts < 2u) return;
 
-    panBy(p.x - dragStartX, w);
+    panBy(dx, w);
 }
 
 static void liveEvent(lv_event_t * e)
@@ -1171,6 +1238,9 @@ static void attachPan(lv_obj_t * chart)
     lv_obj_add_flag(chart, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESSED,  NULL);
     lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESSING, NULL);
+    /* para devolver a rolagem ao tileview ao fim de um arraste no tempo */
+    lv_obj_add_event_cb(chart, panEvent, LV_EVENT_RELEASED,   NULL);
+    lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESS_LOST, NULL);
 }
 
 static void backEvent(lv_event_t * e)
@@ -1539,6 +1609,7 @@ void loadCalChartsScreen(calChartTile_t tile)
     /* ANIM_OFF: a tela ja entra com o fade do guiShowPage, e deslizar por cima
      * disso da a impressao de que o toque errou de destino. */
     /* (coluna 0, linha = grafico): os tiles viraram coluna. */
+    gestoTermina();            /* um arraste que nao soltou nao leva a trava junto */
     rolagemDaAbertura = true;
     lv_tileview_set_tile_by_index(tileview, 0, (uint32_t)tile, LV_ANIM_OFF);
     rolagemDaAbertura = false;

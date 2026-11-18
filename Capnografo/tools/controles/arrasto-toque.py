@@ -29,7 +29,8 @@ SABOTAGENS = [
     {'id': 'A1', 'o_que': 'arrastar o grafico nao anda no tempo',
      'arquivo': GRAF, 'onde': 'mouse e dedo',
      'espera': 'arrastar o grafico para a direita mostra o passado',
-     'de': '    panBy(p.x - dragStartX, w);',
+     # 14/11/2026: com a trava de direcao, o deslocamento ja vem calculado (dx)
+     'de': '    panBy(dx, w);',
      'para': '    panBy(0, w);'},
     {'id': 'A2', 'o_que': 'a faixa da escala fica muda ao arrasto, como era ate 17/09',
      'arquivo': GRAF, 'onde': 'mouse e dedo',

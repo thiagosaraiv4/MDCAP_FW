@@ -6293,6 +6293,158 @@ static void runEscalaImagemTests()
     settleAnims();
 }
 
+/* ---- UM GESTO, UM SENTIDO: arrasto no tempo x troca de grafico (14/11/2026) ----
+ *
+ * Pelo caminho do dedo (setLeft_button_down e o indev do LVGL), e nao por
+ * calChartsPanForTest: o defeito estava justamente em o LVGL mandar PRESSING ao
+ * grafico com o tileview rolando. Exame maior que a janela, ao vivo. */
+static int adTileAtivo(void)
+{
+    lv_obj_t * tv = calChartsTileview();
+    return (int)lv_obj_get_index(lv_tileview_get_tile_active(tv));
+}
+
+/* Aperta em (x0, y0), passa pelos pontos (relativos), e solta no ultimo.
+ * `meio` roda com o dedo ainda apertado, depois do ultimo passo. */
+template<typename F> static void adArrasta(int32_t x0, int32_t y0, const QVector<QPoint> & passos, F meio)
+{
+    lv_indev_reset(NULL, NULL);
+    _lvglSimulator->setLeft_button_down(false, 0, 0);
+    bombeiaIndev(25);
+    _lvglSimulator->setLeft_button_down(true, x0, y0);
+    bombeiaIndev(40);
+    for(const QPoint & p : passos) {
+        _lvglSimulator->setLeft_button_down(true, x0 + p.x(), y0 + p.y());
+        bombeiaIndev(30);
+    }
+    meio();
+    const QPoint u = passos.isEmpty() ? QPoint(0, 0) : passos.last();
+    _lvglSimulator->setLeft_button_down(false, x0 + u.x(), y0 + u.y());
+    bombeiaIndev(40);
+    settleAnims();
+}
+
+static void runArrastoDirecaoTests()
+{
+    const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    smPasso(2);
+    examFlowStartRecording();
+    smPasso(1500, true);                      /* 12,5 min: maior que a janela de 10 min */
+
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    lv_obj_t * ch = calChartsGasesChart();
+    lv_obj_update_layout(ch);
+    lv_area_t a;
+    lv_obj_get_coords(ch, &a);
+    const int32_t cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+
+    /* 1. O defeito: deslize vertical para cima (proximo grafico), escorregando
+     *    16 px para a direita. Troca de grafico, e o tempo nao anda. */
+    QVector<QPoint> vertical;
+    for(int i = 1; i <= 8; i++) vertical << QPoint(2 * i, -20 * i);
+    adArrasta(cx, cy, vertical, [] {});
+    const int tileDepois = adTileAtivo();
+    const uint32_t backDepois = calChartsViewBack();
+    navLog << QString("      gesto: deslize vertical com 16 px de escorregao -> grafico %1, viewBack %2")
+                  .arg(tileDepois).arg(backDepois);
+    navCheck("gesto: o deslize vertical troca de grafico e nao anda no tempo, mesmo com o dedo escorregando de lado",
+             tileDepois == 1 && backDepois == 0u);
+
+    /* 2. O vizinho: arraste no tempo que comeca de lado (12 px) e depois SOBE
+     *    30 px e continua de lado, com o dedo ainda la em cima. Sem a trava, a
+     *    subida faria o LVGL rolar o tileview (no instante em que a soma passa
+     *    de 20 px, a vertical domina: 30 contra 14). Com a trava, anda no tempo
+     *    e o tileview nao se mexe nem no meio do gesto. (Um tremor que vai e
+     *    volta nao serve: com a horizontal dominando, o LVGL nunca rolaria um
+     *    tileview vertical, com ou sem trava -- foi o que o T2 mostrou.) */
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    lv_obj_t * tv = calChartsTileview();
+    const int32_t yAntes = lv_obj_get_scroll_y(tv);
+    QVector<QPoint> horizontal;
+    horizontal << QPoint(12, 2) << QPoint(14, -30) << QPoint(16, -35);
+    for(int i = 1; i <= 8; i++) horizontal << QPoint(16 + 25 * i, -30);
+    int32_t yNoMeio = 0;
+    adArrasta(cx - 100, cy, horizontal, [&] { yNoMeio = lv_obj_get_scroll_y(tv); });
+    const uint32_t backTempo = calChartsViewBack();
+    navLog << QString("      gesto: arraste de lado que sobe 30 px -> viewBack %1, tileview de %2 para %3 no meio, grafico %4")
+                  .arg(backTempo).arg(yAntes).arg(yNoMeio).arg(adTileAtivo());
+    navCheck("gesto: o arraste horizontal anda no tempo, e subir o dedo no meio nao rola o tileview (nem durante o gesto)",
+             backTempo > 0u && yNoMeio == yAntes && adTileAtivo() == 0);
+
+    /* 3. A trava acaba ao soltar: o deslize seguinte troca de grafico. */
+    adArrasta(cx, cy, vertical, [] {});
+    navCheck("gesto: depois de um arraste no tempo, o deslize vertical volta a trocar de grafico",
+             adTileAtivo() == 1 && lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE));
+
+    /* 2b. Diagonal nao e intencao horizontal: 12 px de lado com 9 de subida
+     *     (menos que o dobro) e depois so subida. O tempo nao anda, e o grafico
+     *     troca. */
+    loadCalChartsScreen(CAL_CHART_GASES);
+    settleAnims();
+    lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);   /* de volta ao vivo */
+    QVector<QPoint> diagonal;
+    diagonal << QPoint(12, -9);
+    for(int i = 1; i <= 8; i++) diagonal << QPoint(12 + i, -9 - 20 * i);
+    adArrasta(cx, cy, diagonal, [] {});
+    navLog << QString("      gesto: diagonal que vira subida -> grafico %1, viewBack %2").arg(adTileAtivo()).arg(calChartsViewBack());
+    navCheck("gesto: um comeco na diagonal nao prende o gesto no tempo; a subida troca de grafico",
+             adTileAtivo() == 1 && calChartsViewBack() == 0u);
+
+    /* 4. Exame CURTO (cabe na janela): nao ha passado, e a trava nao entra. O
+     *    mesmo arraste do caso 2, que la prendia o gesto no tempo, aqui deixa o
+     *    tileview rolar: comeca de lado, sobe, e o grafico troca. */
+    {
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        loadCalorimeterScreen();
+        calChartsMirrorTickForTest();
+        const uint32_t longo = examFlowFinish();
+        if(longo) examStoreDelete(longo);
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        smPasso(2);
+        examFlowStartRecording();
+        smPasso(120, true);                   /* 1 min: cabe na janela de 10 */
+        calChartsSetSource(0);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        settleAnims();
+        QVector<QPoint> sobe;
+        sobe << QPoint(12, 2) << QPoint(14, -30) << QPoint(16, -60);
+        for(int i = 1; i <= 6; i++) sobe << QPoint(16, -60 - 20 * i);
+        adArrasta(cx, cy, sobe, [] {});
+        navLog << QString("      gesto: exame curto, arraste de lado que sobe -> grafico %1, viewBack %2")
+                      .arg(adTileAtivo()).arg(calChartsViewBack());
+        navCheck("gesto: com exame que cabe na janela nao ha trava; o deslize meio torto troca de grafico",
+                 adTileAtivo() == 1 && calChartsViewBack() == 0u && lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE));
+    }
+
+    lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);   /* volta ao vivo */
+    loadCalorimeterScreen();
+    calChartsMirrorTickForTest();
+    const uint32_t id = examFlowFinish();
+    if(id) examStoreDelete(id);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings.general.sampleIntervalS = intervaloAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+    settleAnims();
+}
+
 /* ---- O BRILHO CHEGA AO PAINEL (13/11/2026) ----
  *
  * Ate aqui o slider de brilho so guardava o numero: no kit o painel ficava nos
@@ -14111,6 +14263,7 @@ static void runNavTest()
     runEspelhoGraficosTests();
     runEscalaImagemTests();
     runBrilhoTests();
+    runArrastoDirecaoTests();
 
     runInterrompidoTests();
 

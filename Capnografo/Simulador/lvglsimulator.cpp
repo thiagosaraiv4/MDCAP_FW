@@ -5742,8 +5742,10 @@ static void runLaudoTests()
         int idade = (quando.tm_year + 1900) - 1980;
         if(quando.tm_mon + 1 < 3 || (quando.tm_mon + 1 == 3 && quando.tm_mday < 10)) idade--;
         const float predA = 88.362f + 13.397f * 80.0f + 4.799f * 175.0f - 5.677f * (float)idade;
-        const QString esperado = QString("%1% %2").arg((int)((m->REE / predA) * 100.0f + 0.5f))
-                                                  .arg(QString::fromUtf8(TXT(STR_PRED_PCT)));
+        /* Com a sigla da equacao desde a decisao 5 do RT (18/11/2026). */
+        const QString esperado = QString("%1% %2 (%3)").arg((int)((m->REE / predA) * 100.0f + 0.5f))
+                                                  .arg(QString::fromUtf8(TXT(STR_PRED_PCT_RES)))
+                                                  .arg(QString::fromUtf8(predictedShortName(predictedSelected())));
         const QString na = QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
         navLog << QString("      R16-06: REE %1, predito de A %2 (%3 anos): '%4', na tela '%5'")
                       .arg(m->REE, 0, 'f', 0).arg(predA, 0, 'f', 0).arg(idade).arg(esperado).arg(na);
@@ -6962,9 +6964,11 @@ static void runRetomarEncerradoTests()
     smPaciente(250.0f);
     smPasso(2);
 
-    /* --- o exame novo, pelo botao --- */
+    /* --- o exame novo, pelo botao: desde a decisao 3 do RT (18/11/2026) ele
+     * se chama "Repetir exame" e pergunta antes; a confirmacao grava. --- */
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
-    navCheck("D-12: 'Novo exame' na monitoracao comeca a gravar outro exame",
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+    navCheck("D-12: 'Repetir exame' na monitoracao, confirmado, comeca a gravar outro exame",
              examFlowState() == EXAM_RECORDING && examStoreRecordingId() != 0u &&
              examStoreRecordingId() != id2);
 
@@ -7147,6 +7151,7 @@ static void runToqueDuploTests()
     /* --- vindo do encerrado: o duplo nao grava um exame vazio --- */
     reRetoma();
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);   /* decisao 3: confirma */
     const uint32_t gravando = examStoreRecordingId();
     lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
     navCheck("R16-22: vindo do encerrado, o duplo toque nao grava um exame vazio",
@@ -9947,6 +9952,244 @@ static void runHeapTests()
     hmbl.patient  = pacienteAntes;
     hmbl.monitor.examType = tipoAntes;
     hmbl.monitor.urineN_dg = 0;
+}
+
+/* ---- DECISOES 1 A 7 DO DOC-SW-15, ACEITAS PELO RT EM 18/11/2026 ----------
+ *
+ * As decisoes pedidas pela auditoria de 30/10 (AUD-CORE-APP-008, 011, 009,
+ * 010, 012, 016 e 029). Cada uma com o caso que a regra pede e um vizinho que
+ * nao pode mudar junto. Cada caso visto falhar com a regra desfeita
+ * (tools/controles/decisoes-rt.py).
+ * ------------------------------------------------------------------------ */
+static sensorReading_t drLeitura;
+static uint32_t        drSeq;
+static bool            drFault;
+static void drInit(void) {}
+static bool drPoll(sensorReading_t * o)
+{
+    *o = drLeitura;
+    o->seq = ++drSeq;
+    o->fault = drFault;
+    return true;
+}
+static const sensorBackend_t drBackend = { drInit, drPoll, nullptr };
+
+static void drPaciente(void)
+{
+    drLeitura = sensorReading_t{};
+    drLeitura.VO2  = 250.0f; drLeitura.VCO2 = 200.0f;
+    drLeitura.FiO2 = 21.0f;  drLeitura.FeO2 = 17.0f;  drLeitura.FeCO2 = 3.5f;
+    drLeitura.VE   = 8.0f;   drLeitura.VT   = 500;    drLeitura.FR    = 16;
+    drFault = false;
+}
+
+static void runDecisoesRtTests()
+{
+    const auto ajustesAntes  = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    const predictedEq_t equacaoAntes = predictedSelected();
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    /* Os limites gravam num armazenamento em memoria, o do caso de
+     * persistencia: a bateria roda sem o backend do simulador, e sem ele a
+     * gravacao do cadastro nao teria onde chegar. */
+    persLen[0] = persLen[1] = 0u;
+    persFalha[0] = persFalha[1] = false;
+    alarmStoreInstall(&persLimites);
+
+    /* Os limites de fabrica, pelo caminho do arranque, para comparar. */
+    resetSettings();
+    decltype(hmbl.settings.Alarms) fabrica;    /* struct anonima em app.h */
+    memcpy(fabrica, hmbl.settings.Alarms, sizeof(fabrica));
+    hmbl.settings = ajustesAntes;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    hmbl.settings.general.sampleIntervalS = 10;
+    predictedSelect(equacaoAntes);
+
+    /* --- 1. "Novo exame" abre o cadastro vazio --- */
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Paciente Anterior");
+    setPatientModel("02/03/1955", 88, 181, MALE);
+    /* os limites do anterior, abertos de proposito */
+    hmbl.settings.Alarms[FiO2].minEnable = true;
+    hmbl.settings.Alarms[FiO2].min = 33;
+    hmbl.settings.Alarms[VO2].maxEnable = true;
+    hmbl.settings.Alarms[VO2].max = 777;
+    alarmStoreSaveIfChanged();
+    loadCalHomeScreen();
+    examFlowStartSetup();                       /* o que o cartao "Novo exame" chama */
+    navCheck("decisao 1: 'Novo exame' abre o cadastro sem o nome, o nascimento, o sexo, o peso e a altura do paciente anterior",
+             visiblePageIs("paciente") && hmbl.patient.name[0] == '\0' &&
+             hmbl.patient.dateOfBirth[0] == '\0' && hmbl.patient.gender == UNKNOW &&
+             hmbl.patient.weightKg == 0 && hmbl.patient.heightCm == 0 &&
+             QString(lv_textarea_get_text(patientWeightField())).isEmpty() &&
+             QString(lv_textarea_get_text(patientHeightField())).isEmpty());
+
+    /* --- 2. e os limites voltam ao padrao --- */
+    navCheck("decisao 2: o cadastro novo volta os limites de alarme ao padrao de fabrica",
+             memcmp(hmbl.settings.Alarms, fabrica, sizeof(fabrica)) == 0);
+    hmbl.settings.Alarms[FiO2].min = 44;        /* so na RAM: o reinicio le o gravado */
+    alarmStoreLoad();
+    navCheck("decisao 2: e ja gravados: o reinicio no meio do cadastro nao traz de volta os do anterior",
+             hmbl.settings.Alarms[FiO2].min == fabrica[FiO2].min &&
+             hmbl.settings.Alarms[VO2].max == fabrica[VO2].max);
+
+    /* O vizinho: voltar ao cadastro do MESMO exame (EnterSetup) nao apaga nada. */
+    lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", "Paciente R");
+    setPatientModel("10/05/1970", 70, 172, FEMALE);
+    hmbl.settings.Alarms[FiO2].min = 35;
+    examFlowEnterSetup();
+    navCheck("decisao 1 e 2: reabrir o cadastro do mesmo exame nao apaga o paciente nem os limites",
+             QString(hmbl.patient.name) == "Paciente R" && hmbl.patient.weightKg == 70 &&
+             hmbl.settings.Alarms[FiO2].min == 35);
+
+    /* E o limite ajustado depois do cadastro vale para o exame: gravar nao o volta. */
+    calFactorsMarkDone(appNowEpoch());
+    drPaciente();
+    sensorsSetBackend(&drBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    sensorsTick(500);
+    examFlowStartRecording();
+    navCheck("decisao 2: o limite ajustado depois do cadastro continua valendo ao gravar",
+             examFlowState() == EXAM_RECORDING && hmbl.settings.Alarms[FiO2].min == 35);
+
+    /* --- 4. gravando, os limites a partir da monitoracao --- */
+    loadCalorimeterScreen();
+    settleAnims();
+    const uint32_t idRec = examStoreRecordingId();
+    lv_obj_send_event(calorimeterLimitsButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("decisao 4: gravando, 'Limites' na monitoracao abre a tela de limites",
+             visiblePageIs("limites") && examFlowState() == EXAM_RECORDING);
+    for(int i = 0; i < 3; i++) { sensorsTick(500); examFlowTick(10000); }
+    lv_obj_send_event(calAlarmsBackButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("decisao 4: e o Voltar devolve a monitoracao, com o mesmo exame gravando",
+             visiblePageIs("calorimetro") && examFlowState() == EXAM_RECORDING &&
+             examStoreRecordingId() == idRec && idRec != 0u);
+
+    /* --- 3. do encerrado, "Repetir exame" pergunta com o nome --- */
+    const uint32_t idA = examFlowFinish();
+    loadCalorimeterScreen();                    /* abrir a tela nao trava o botao (D-17) */
+    navCheck("decisao 3: no exame encerrado o botao diz 'Repetir exame'",
+             QString::fromUtf8(lv_label_get_text(calorimeterRecordLabel())) == "Repetir exame");
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("decisao 3: o primeiro toque so pergunta, com o nome do paciente, e nao grava",
+             idA != 0u && examFlowState() == EXAM_FINISHED && r8Aberto() &&
+             QString::fromUtf8(lv_label_get_text(calorimeterAbortAsk())).contains("Paciente R") &&
+             r8Rotulo(calorimeterAbortDiscard()) == "Repetir exame");
+    lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+    navCheck("decisao 3: Cancelar fecha a pergunta e o exame continua encerrado",
+             !r8Aberto() && examFlowState() == EXAM_FINISHED);
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+    const uint32_t idB = examStoreRecordingId();
+    navCheck("decisao 3: confirmado, grava um exame novo",
+             examFlowState() == EXAM_RECORDING && idB != 0u && idB != idA);
+    /* O vizinho: a pergunta de descartar a gravacao continua a dela. */
+    lv_obj_send_event(calorimeterHomeButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("decisao 3: gravando, o abortar continua perguntando 'cancelar este exame', com 'Descartar Exame'",
+             r8Aberto() &&
+             QString::fromUtf8(lv_label_get_text(calorimeterAbortAsk())) == QString::fromUtf8(TXT(STR_ABORT_ASK)) &&
+             r8Rotulo(calorimeterAbortDiscard()) == "Descartar Exame");
+    lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+
+    /* --- 5. o resultado diz a equacao --- */
+    for(int i = 0; i < 4; i++) { sensorsTick(500); examFlowTick(10000); }
+    const uint32_t idC = examFlowFinish();
+    predictedSelect(PRED_MIFFLIN);
+    loadCalResultsScreenFor(idC);
+    const QString comMifflin = QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
+    predictedSelect(PRED_HARRIS_BENEDICT);
+    loadCalResultsScreenFor(idC);
+    const QString comHB = QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
+    navLog << QString("      decisao 5: '%1' e '%2'").arg(comMifflin, comHB);
+    navCheck("decisao 5: o '% do predito' do resultado diz qual equacao usou",
+             idC != 0u && comMifflin.contains(TXT(STR_PRED_PCT_RES)) && comMifflin.endsWith("(Mifflin)") &&
+             comHB.endsWith("(HB)"));
+    /* A linha do predito divide a altura com a composicao do RQ (x = 214):
+     * a sigla mais longa, nos tres idiomas, tem de acabar antes dela. */
+    {
+        const auto idiomaAntes = hmbl.settings.general.idiom;
+        predictedSelect(PRED_SCHOFIELD);
+        QStringList largos;
+        for(auto idi : {PORTUGUESE, ENGLISH, SPANISH}) {
+            hmbl.settings.general.idiom = idi;
+            loadCalResultsScreenFor(idC);
+            lv_obj_update_layout(lv_screen_active());
+            const int32_t fim = lv_obj_get_x2(calResultsPredLabel());
+            const int32_t comp = lv_obj_get_x(calResultsCompLabel());
+            navLog << QString("      decisao 5: '%1' vai ate x=%2; a composicao comeca em x=%3")
+                          .arg(QString::fromUtf8(lv_label_get_text(calResultsPredLabel()))).arg(fim).arg(comp);
+            if(fim >= comp - 4) largos << QString::fromUtf8(lv_label_get_text(calResultsPredLabel()));
+        }
+        hmbl.settings.general.idiom = idiomaAntes;
+        i18nRetranslateAll();
+        predictedSelect(PRED_HARRIS_BENEDICT);
+        navCheck("decisao 5: a linha do predito com a sigla mais longa nao invade a composicao do RQ (pt, en, es)",
+                 largos.isEmpty());
+    }
+
+    /* --- 6. quadro com fault nao e medida --- */
+    examFlowAbort();
+    alarmsInit();
+    drPaciente();
+    sensorsInit();
+    examFlowEnterMonitoring();
+    sensorsTick(500);
+    const bool antesMedia = sensorsReadingCurrent() && hmbl.sensorData.VO2 == 250.0f;
+    drLeitura.VO2 = 300.0f;
+    drFault = true;
+    sensorsTick(500);
+    alarmsTick(100);
+    navCheck("decisao 6: quadro com fault nao e aplicado nem conta como medida de agora",
+             antesMedia && !sensorsReadingCurrent() && hmbl.sensorData.VO2 == 250.0f);
+    navCheck("decisao 6: e o alarme e o de falha do sensor, e nao o de sinal ruim",
+             alarmsTechActive(ALARM_TECH_SENSOR_FAIL) && !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+    drFault = false;
+    sensorsTick(500);
+    navCheck("decisao 6: o quadro seguinte sem fault volta a ser medida",
+             sensorsReadingCurrent() && hmbl.sensorData.VO2 == 300.0f);
+
+    /* --- 7. sem medida de agora, a tecnica vai a frente da faixa --- */
+    alarmsInit();
+    hmbl.settings.Alarms[FiO2].maxEnable = true;
+    hmbl.settings.Alarms[FiO2].max = 15;          /* 21 % passa do maximo: alarme de FiO2 */
+    sensorsTick(500);
+    alarmsTick(100);
+    const QString comMedida = QString::fromUtf8(alarmsTopMessage());
+    const alarmPriority_t prioFiO2 = alarmsHighest();
+    drLeitura.VO2 = NAN;                          /* o quadro chega, e e recusado */
+    sensorsTick(500);
+    alarmsTick(100);
+    const QString semMedida = QString::fromUtf8(alarmsTopMessage());
+    navLog << QString("      decisao 7: com medida '%1'; sem medida '%2'").arg(comMedida, semMedida);
+    navCheck("decisao 7: com medida, a faixa e a do fisiologico (FiO2)",
+             !comMedida.isEmpty() && comMedida != QString::fromUtf8(TXT(STR_AL_SIGNAL_BAD)));
+    navCheck("decisao 7: sem medida, a faixa diz o sinal ruim, com a prioridade do alarme de FiO2 mantida",
+             semMedida == QString::fromUtf8(TXT(STR_AL_SIGNAL_BAD)) && alarmsHighest() == prioFiO2 &&
+             prioFiO2 != ALARM_PRIO_NONE);
+    drLeitura.VO2 = 250.0f;
+    drFault = true;
+    sensorsTick(500);
+    alarmsTick(100);
+    navCheck("decisao 7: com fault, a faixa diz a falha do sensor",
+             QString::fromUtf8(alarmsTopMessage()) == QString::fromUtf8(TXT(STR_AL_SENSOR_FAIL)));
+
+    /* de volta como estava */
+    examFlowAbort();
+    hmbl.settings = ajustesAntes;
+    hmbl.patient  = pacienteAntes;
+    predictedSelect(equacaoAntes);
+    settingsStoreSaveIfChanged();
+    alarmStoreSaveIfChanged();
+    alarmStoreInstall(NULL);
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+    settleAnims();
 }
 
 static void runNavTest()
@@ -14264,6 +14507,7 @@ static void runNavTest()
     runEscalaImagemTests();
     runBrilhoTests();
     runArrastoDirecaoTests();
+    runDecisoesRtTests();
 
     runInterrompidoTests();
 

@@ -48,6 +48,10 @@ typedef enum {
 /** Nome curto para a tela. Nomes proprios nao se traduzem. */
 const char * predictedName(predictedEq_t eq);
 
+/** Sigla para a linha do "% do predito" no resultado (decisao 5 do RT): o nome
+ *  inteiro nao cabe ao lado da composicao. */
+const char * predictedShortName(predictedEq_t eq);
+
 /** Opcoes separadas por \n, para o dropdown. */
 const char * predictedOptions(void);
 

@@ -14,7 +14,10 @@
 #include "predicted.h"
 #include "alarms.h"
 
-void resetSettings(void)
+/* Os limites de alarme de fabrica. Separado de resetSettings() em 18/11/2026
+ * porque o cadastro de paciente novo tambem os repoe (decisao 2 do RT,
+ * DOC-SW-15, AUD-CORE-APP-011): o ajuste de limite vale para um paciente. */
+void resetAlarmLimits(void)
 {
     for(int i = 0; i < _VAR_NUM_; i++) {
         /* So EtCO2, SpO2, FR e PR tem limiar de fabrica. As variaveis de
@@ -27,6 +30,18 @@ void resetSettings(void)
         hmbl.settings.Alarms[i].min       = DEFAULT_MIN_THRESHOLD;
         hmbl.settings.Alarms[i].max       = DEFAULT_MAX_THRESHOLD;
     }
+
+    /* Por cima do laco acima, que deu 0 e 120 a TODAS as variaveis. Em
+     * kcal/dia e mL/min esses numeros nao significam nada — um maximo de 120
+     * para VO2 dispararia alarme com qualquer paciente vivo. Os limites de
+     * calorimetria continuam desabilitados, mas ja com valor plausivel para
+     * quando forem ligados. */
+    alarmsApplySuggestions(false);
+}
+
+void resetSettings(void)
+{
+    resetAlarmLimits();
 
     hmbl.settings.general.idiom              = DEFAULT_IDIOM;
     hmbl.settings.general.dateFormat         = DEFAULT_DATE_FORMAT;
@@ -49,11 +64,4 @@ void resetSettings(void)
     hmbl.settings.sensorCO2.CO2Tend    = DEFAULT_CO2_TEND;
     hmbl.settings.sensorCO2.frRange    = DEFAULT_FR_RANGE;
     hmbl.settings.sensorCO2.chartSpeed = DEFAULT_CO2_CHART_SPEED;
-
-    /* Por cima do laco acima, que deu 0 e 120 a TODAS as variaveis. Em
-     * kcal/dia e mL/min esses numeros nao significam nada — um maximo de 120
-     * para VO2 dispararia alarme com qualquer paciente vivo. Os limites de
-     * calorimetria continuam desabilitados, mas ja com valor plausivel para
-     * quando forem ligados. */
-    alarmsApplySuggestions(false);
 }

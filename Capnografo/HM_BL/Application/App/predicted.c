@@ -33,6 +33,21 @@ const char * predictedName(predictedEq_t eq)
     return (eq < PRED_COUNT) ? name[eq] : "?";
 }
 
+/* Na ordem de `name`. As siglas que o clinico usa; "WHO" como no nome inteiro. */
+static const char * const shortName[PRED_COUNT] = {
+    "HB",
+    "ESPEN",
+    "Mifflin",
+    "Owen",
+    "Schofield",
+    "WHO",
+};
+
+const char * predictedShortName(predictedEq_t eq)
+{
+    return (eq < PRED_COUNT) ? shortName[eq] : "?";
+}
+
 const char * predictedOptions(void)
 {
     /* Montada uma vez e guardada: lv_dropdown_set_options copia a string, mas

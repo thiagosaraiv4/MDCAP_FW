@@ -9,6 +9,7 @@
 #include "examFlow.h"
 #include "calibration.h"
 #include "i18n.h"
+#include "sensors.h"
 
 /* ---------------------------------------------------------------------------
  * Tabela de condicoes fisiologicas
@@ -406,6 +407,32 @@ static void evaluate(void)
            v > (float)hmbl.settings.Alarms[r->var].max) {
             n++;
             if(r->prio > best) { best = r->prio; msg = r->highMsg; valid = true; }
+        }
+    }
+
+    /* SEM MEDIDA DE AGORA, A TECNICA VAI A FRENTE DA FAIXA (decisao 7 do RT,
+     * 18/11/2026, DOC-SW-15, AUD-CORE-APP-029, P-05).
+     *
+     * Sem leitura de agora, hmbl.sensorData guarda o ultimo valor ACEITO, e o
+     * fisiologico segue comparando o limite com ele: a faixa dizia "FiO2 ..."
+     * de um valor que nao existe mais, e o sinal ruim (medio) ficava atras
+     * da FiO2 (alta). O operador reagia ao parametro, e nao ao sinal.
+     *
+     * O fisiologico continua ligado e contado, para nenhum alarme sumir; a
+     * prioridade (cor e som) continua a mais alta de todas. Muda o TEXTO da
+     * faixa: a condicao tecnica que diz por que nao ha medida. */
+    if(!sensorsReadingCurrent()) {
+        static const uint8_t semMedida[] = {
+            ALARM_TECH_SENSOR_LINK, ALARM_TECH_SENSOR_FAIL, ALARM_TECH_SIGNAL_BAD,
+        };
+        alarmPriority_t pTec = ALARM_PRIO_NONE;
+        for(uint32_t k = 0; k < sizeof(semMedida); k++) {
+            const uint8_t id = semMedida[k];
+            if(techActive[id] && techRule[id].prio > pTec) {
+                pTec = techRule[id].prio;
+                msg = techRule[id].msg;
+                valid = true;
+            }
         }
     }
 

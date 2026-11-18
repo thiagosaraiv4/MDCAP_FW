@@ -359,12 +359,17 @@ static void refreshValues(void)
     float pred = preditoDoExame();
     /* Percentual absurdo vira "--", como sem media (R16-26, decisao D-18). */
     const int pct = predictedPercent(m->REE, pred);
+    /* COM A EQUACAO (decisao 5 do RT, 18/11/2026, AUD-CORE-APP-012): o
+     * percentual de uma equacao e outro numero que o de outra, e a escolha
+     * e dos ajustes, nao do exame. Levar a equacao ao cabecalho do exame
+     * fica para a proxima mudanca de formato do arquivo. */
+    const char * eq = predictedShortName(predictedSelected());
     if(pred > 0.0f && (semMedia || pct < 0)) {
-        lv_snprintf(buf, sizeof(buf), "--%% %s", TXT(STR_PRED_PCT));
+        lv_snprintf(buf, sizeof(buf), "--%% %s (%s)", TXT(STR_PRED_PCT_RES), eq);
         lv_label_set_text(lb_reeSub, buf);
     }
     else if(pred > 0.0f) {
-        lv_snprintf(buf, sizeof(buf), "%d%% %s", pct, TXT(STR_PRED_PCT));
+        lv_snprintf(buf, sizeof(buf), "%d%% %s (%s)", pct, TXT(STR_PRED_PCT_RES), eq);
         lv_label_set_text(lb_reeSub, buf);
     }
     else {

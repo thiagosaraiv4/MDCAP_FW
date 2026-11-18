@@ -606,6 +606,11 @@ uint8_t backlightApplied(void);
  *  de qualquer tela existir. Definida em appDefaults.c. */
 void resetSettings(void);
 
+/** So os limites de alarme de fabrica (com as sugestoes de calorimetria
+ *  desligadas). Parte de resetSettings(), e chamada tambem a cada cadastro de
+ *  paciente novo (decisao 2 do RT, DOC-SW-15). Definida em appDefaults.c. */
+void resetAlarmLimits(void);
+
 #ifdef __cplusplus
 }
 #endif

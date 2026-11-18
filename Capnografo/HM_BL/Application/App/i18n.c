@@ -232,6 +232,17 @@ static const strLang_t str[STR_COUNT] = {
                             "La grabación en curso se borrará y no quedará guardada."},
     [STR_ABORT_KEEP]     = {"Manter Exame", "Keep Exam", "Mantener Examen"},
     [STR_ABORT_DISCARD]  = {"Descartar Exame", "Discard Exam", "Descartar Examen"},
+    /* A confirmacao do "Repetir exame" (decisao 3): o nome vai na pergunta. */
+    [STR_REPEAT_ASK]      = {"Repetir o exame de %s?", "Repeat the exam for %s?",
+                             "¿Repetir el examen de %s?"},
+    [STR_REPEAT_WARN]     = {"Confira o paciente antes de repetir.",
+                             "Check the patient before repeating.",
+                             "Verifique el paciente antes de repetir."},
+    [STR_REPEAT_WARN_SUB] = {"O exame novo é gravado com este cadastro e sem nova calibração.",
+                             "The new exam uses this registration, with no new calibration.",
+                             "El examen nuevo usa este registro, sin nueva calibración."},
+    /* O acesso aos limites com o exame gravando (decisao 4). */
+    [STR_LIMITS_BTN]      = {"Limites", "Limits", "Límites"},
     [STR_NOTE_SAVED] = {"Nota registrada", "Note recorded", "Nota registrada"},
     [STR_NOTE_FULL]  = {"Limite de notas do exame atingido",
                         "Exam note limit reached",
@@ -268,7 +279,10 @@ static const strLang_t str[STR_COUNT] = {
      * teste JA salva — a barra dupla anunciava duas acoes onde ha uma. */
     [STR_SAVE_FINISH]  = {"Finalizar teste", "Finish test",
                           "Finalizar prueba"},
-    [STR_NEW_EXAM_BTN] = {"Novo exame", "New exam", "Nuevo examen"},
+    /* "Repetir", e nao "Novo" (decisao 3 do RT, 18/11/2026, AUD-CORE-APP-009):
+     * o da tela inicial leva ao cadastro; este grava de novo o mesmo paciente,
+     * sem cadastro nem calibracao, e agora so depois de confirmar o nome. */
+    [STR_NEW_EXAM_BTN] = {"Repetir exame", "Repeat exam", "Repetir examen"},
     [STR_SUBSTRATES]   = {"SUBSTRATOS", "SUBSTRATES", "SUSTRATOS"},
     [STR_FAT]  = {"GORD", "FAT", "GRASA"},
     [STR_CARB] = {"CARB", "CARB", "CARB"},
@@ -302,6 +316,11 @@ static const strLang_t str[STR_COUNT] = {
     [STR_PRED_NA]  = {"predito indisponível", "predicted unavailable",
                       "predicho no disponible"},
     [STR_PRED_PCT] = {"do predito", "of predicted", "de lo predicho"},
+    /* No resultado vem com a sigla da equacao (decisao 5, 18/11/2026) e divide
+     * a linha com a composicao do RQ, que comeca em x = 214: por extenso, em
+     * ingles e espanhol, invadia ("de lo predicho (Schofield)" ia a x = 228).
+     * O caso "decisao 5: a linha do predito ... nao invade" mede. */
+    [STR_PRED_PCT_RES] = {"do predito", "of pred.", "del pred."},
     [STR_RQ_NORMAL] = {"normal 0,70-1,00", "normal 0.70-1.00", "normal 0,70-1,00"},
 
     /* ----- painel de informacoes ----- */

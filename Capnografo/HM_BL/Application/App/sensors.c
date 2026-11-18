@@ -19,6 +19,8 @@ static bool     linkUp;
  * acusar, e nascer false somaria um alarme de sinal ruim ao de enlace caido,
  * que ja diz o que houve. O ALARM_TECH_SIGNAL_BAD so e avaliado com linkUp. */
 static bool     ultimaLeituraFinita = true;
+/* Finita E sem fault: o que conta como medida (decisao 6 do RT). */
+static bool     ultimaLeituraAceita = true;
 
 static uint32_t sinceFrameMs;
 static uint32_t frameCount;
@@ -43,6 +45,7 @@ void sensorsInit(void)
     /* Volta a true junto com o resto: reiniciar o modulo nao pode herdar a
      * acusacao de uma leitura ruim de antes do reinicio. */
     ultimaLeituraFinita = true;
+    ultimaLeituraAceita = true;
 
     if(be && be->init) be->init();
 
@@ -167,7 +170,16 @@ void sensorsTick(uint32_t dtMs)
          * congelados, que sao plausiveis. Quem pergunta agora e
          * sensorsReadingCurrent(). */
         ultimaLeituraFinita = leituraFinita(&r);
-        if(ultimaLeituraFinita) apply(&r);
+        /* QUADRO COM FAULT NAO E MEDIDA (decisao 6 do RT, 18/11/2026,
+         * DOC-SW-15, AUD-CORE-APP-016, RS-MED-11). O sensor dizendo que nao
+         * confia no que mediu so acendia ALARM_TECH_SENSOR_FAIL: os numeros
+         * seguiam em cor normal, a energia somava, e a amostra saia "estavel"
+         * com o motivo "sensor". Agora vale a regra do quadro recusado: nao e
+         * aplicado, e sensorsReadingCurrent() fica falso. O alarme continua o
+         * de falha do sensor, e nao o de sinal ruim, que diria outra causa.
+         * A confirmar com o contrato do MAG4. */
+        ultimaLeituraAceita = ultimaLeituraFinita && !r.fault;
+        if(ultimaLeituraAceita) apply(&r);
 
         alarmsSetCondition(ALARM_TECH_SENSOR_FAIL, r.fault);
     }
@@ -194,8 +206,8 @@ void sensorsTick(uint32_t dtMs)
 }
 
 bool     sensorsLinkUp(void)       { return linkUp; }
-bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraFinita; }
-bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }
+bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraAceita; }
+bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraAceita; }
 uint32_t sensorsFrameCount(void)   { return frameCount; }
 uint32_t sensorsLostCount(void)    { return lostCount; }
 uint32_t sensorsMsSinceFrame(void) { return sinceFrameMs; }

@@ -13,6 +13,7 @@
 #include "gui/testFlow.h"
 #include "alarms.h"
 #include "sensors.h"
+#include "alarmStore.h"
 
 #include <time.h>
 #include <string.h>
@@ -226,6 +227,28 @@ void examFlowStartSetup(void)
      * de exame para outro paciente, nao podem aparecer aqui. */
     patientSetupForgetTyped();
     patientArchiveForgetRestored();
+
+    /* CADASTRO NOVO E VAZIO (decisao 1 do RT, 18/11/2026, DOC-SW-15,
+     * AUD-CORE-APP-008, RS-FLX-11). Ate aqui nome, nascimento, sexo, peso e
+     * altura do paciente anterior preenchiam o formulario: trocando so o nome,
+     * o exame do paciente seguinte era gravado com a antropometria do anterior
+     * (cabecalho, CSV, arquivo de pacientes e "% do predito"). Repetir o mesmo
+     * paciente continua facil pela busca, que traz o cadastro com conferencia
+     * (RS-ARM-06). */
+    memset(&hmbl.patient, 0, sizeof(hmbl.patient));
+
+    /* OS LIMITES DE ALARME VOLTAM AO PADRAO (decisao 2 do RT, 18/11/2026,
+     * DOC-SW-15, AUD-CORE-APP-011, RS-ALM-04). O ajuste vale para um paciente:
+     * ate aqui os limites abertos para A passavam a B, inclusive depois de
+     * reiniciar, sem aviso nenhum. Gravados ja, para o reinicio no meio do
+     * cadastro nao trazer de volta os do anterior. O aviso de limites perdidos
+     * (registro recusado no arranque) perde o objeto: os limites agora sao os
+     * de fabrica de proposito. Fica so se a gravacao falhar. */
+    resetAlarmLimits();
+    (void)alarmStoreSaveIfChanged();
+    if(alarmStoreLastSaveResult() != ALARM_SAVE_FAILED)
+        alarmsSetCondition(ALARM_TECH_LIMITS_LOST, false);
+
     loadPatientSetupScreen();
 }
 

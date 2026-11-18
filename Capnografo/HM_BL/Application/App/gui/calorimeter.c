@@ -40,6 +40,7 @@
 #include "sensors.h"       /* sensorsReadingCurrent: ha medida de agora? (R16-02) */
 #include "substrates.h"    /* a composicao da energia, com e sem nitrogenio (D-20) */
 #include "nitroPanel.h"    /* o painel do nitrogenio urinario (D-20) */
+#include "calAlarms.h"     /* os limites, alcancaveis gravando (decisao 4) */
 #include <string.h>
 #include "perf_measure.h"   /* a duracao do tique, para a bancada 2 */
 
@@ -1151,6 +1152,13 @@ static lv_obj_t * bt_abortKeep;
 static lv_obj_t * lb_abortKeep;
 static lv_obj_t * bt_abortDiscard;
 static lv_obj_t * lb_abortDiscard;
+static lv_obj_t * wd_abortBand;
+/* O mesmo painel faz a pergunta do "Repetir exame" (decisao 3). */
+static bool       dlgRepetir;
+static void       repeatDlgOpen(void);
+/* O acesso aos limites de alarme (decisao 4). */
+static lv_obj_t * bt_limits;
+static lv_obj_t * lb_limits;
 
 /** Posiciona o painel e o que ha dentro dele para um dos dois estados. */
 static void noteLayout(bool teclado)
@@ -1387,6 +1395,16 @@ static void recordEvent(lv_event_t * e)
     if(recordTravado && lv_tick_elaps(recordMudouEm) < RECORD_LOCK_MS) return;
     recordTravado = false;
 
+    /* DO ENCERRADO, PRIMEIRO PERGUNTA (decisao 3 do RT, 18/11/2026,
+     * AUD-CORE-APP-009). Um toque gravava na hora um exame novo em nome do
+     * paciente anterior, sem cadastro nem calibracao: com o paciente seguinte
+     * ja ligado, o exame dele ia para o historico do outro. O botao mantem a
+     * funcao da D-12, mas diz "Repetir exame" e confirma com o nome. */
+    if(examFlowState() == EXAM_FINISHED) {
+        repeatDlgOpen();
+        return;
+    }
+
     if(examFlowState() == EXAM_RECORDING) {
         /* O retorno E lido. Zero quer dizer que a escrita do cabecalho falhou,
          * e e nela que a contagem de amostras entra: sem ela o arquivo fica
@@ -1456,8 +1474,50 @@ static void abortDlgClose(void)
     lv_obj_add_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
 }
 
+/* O PAINEL FAZ DUAS PERGUNTAS (18/11/2026): a de descartar a gravacao (R-8)
+ * e a de repetir o exame encerrado (decisao 3). Mesmo leiaute, mesma faixa
+ * ambar de cuidado; muda o texto e a cor do botao da direita: vermelho para
+ * apagar, acento para gravar. */
+static void dlgTexts(void)
+{
+    if(lb_abortAsk == NULL) return;
+    if(dlgRepetir) {
+        char ask[96];
+        lv_snprintf(ask, sizeof(ask), TXT(STR_REPEAT_ASK),
+                    hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_UNIDENTIFIED));
+        lv_label_set_text(lb_abortAsk,     ask);
+        lv_label_set_text(lb_abortWarn,    TXT(STR_REPEAT_WARN));
+        lv_label_set_text(lb_abortWarnSub, TXT(STR_REPEAT_WARN_SUB));
+        lv_label_set_text(lb_abortKeep,    TXT(STR_CANCEL));
+        lv_label_set_text(lb_abortDiscard, TXT(STR_NEW_EXAM_BTN));
+        lv_obj_set_style_bg_color(bt_abortDiscard, COL_ACCENT, 0);
+        lv_obj_set_style_text_color(lb_abortDiscard, COL_ON_ACCENT, 0);
+    }
+    else {
+        lv_label_set_text(lb_abortAsk,     TXT(STR_ABORT_ASK));
+        lv_label_set_text(lb_abortWarn,    TXT(STR_DELETE_WARN));
+        lv_label_set_text(lb_abortWarnSub, TXT(STR_ABORT_WARN_SUB));
+        lv_label_set_text(lb_abortKeep,    TXT(STR_ABORT_KEEP));
+        lv_label_set_text(lb_abortDiscard, TXT(STR_ABORT_DISCARD));
+        lv_obj_set_style_bg_color(bt_abortDiscard, COL_ALARM, 0);
+        lv_obj_set_style_text_color(lb_abortDiscard, COL_ON_ALARM, 0);
+    }
+}
+
+static void repeatDlgOpen(void)
+{
+    dlgRepetir = true;
+    dlgTexts();
+    lv_obj_remove_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_remove_flag(wd_abort, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_move_foreground(wd_abortScrim);
+    lv_obj_move_foreground(wd_abort);
+}
+
 static void abortDlgOpen(void)
 {
+    dlgRepetir = false;
+    dlgTexts();
     lv_obj_remove_flag(wd_abortScrim, LV_OBJ_FLAG_HIDDEN);
     lv_obj_remove_flag(wd_abort, LV_OBJ_FLAG_HIDDEN);
     lv_obj_move_foreground(wd_abortScrim);
@@ -1474,6 +1534,14 @@ static void abortDiscardEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
     abortDlgClose();
+    if(dlgRepetir) {
+        /* So do encerrado: com a pergunta aberta nada muda o estado, mas a
+         * guarda custa uma linha e a funcao do botao e gravar. */
+        if(examFlowState() != EXAM_FINISHED) return;
+        if(!examFlowStartRecording()) headerMsg(STR_REC_FAIL, COL_ALARM, FAIL_MSG_MS);
+        calorimeterTranslateWidgets();
+        return;
+    }
     /* SO GRAVANDO. O exame pode ter terminado com a pergunta aberta (o teto de
      * 24 h o finaliza e salva): ali nao ha mais o que descartar, e sair para a
      * tela inicial como se houvesse esconderia do operador que o exame ficou
@@ -1524,10 +1592,14 @@ static void buildAbortPanel(void)
     lv_obj_set_style_text_font(lb_abortAsk, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_abortAsk, COL_TEXT, 0);
     lv_obj_set_pos(lb_abortAsk, 72, 30);
+    /* Largura fixa: a pergunta do "Repetir" leva o nome do paciente. */
+    lv_obj_set_width(lb_abortAsk, 500);
+    lv_label_set_long_mode(lb_abortAsk, LV_LABEL_LONG_DOT);
 
     /* A faixa de irreversibilidade: ambar escuro solido com tinta branca, a
      * mesma do painel de apagar (ver examList.c e mdiTheme.c). */
     lv_obj_t * band = lv_obj_create(wd_abort);
+    wd_abortBand = band;
     lv_obj_remove_flag(band, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_size(band, 550, 48);
     lv_obj_set_pos(band, 25, 76);
@@ -1593,6 +1665,7 @@ static void abortEvent(lv_event_t * e)
         abortDlgOpen();
         return;
     }
+    abortDlgClose();   /* a pergunta do "Repetir" nao fica aberta para a volta */
     guiEnterRoot(loadCalHomeScreen);
     loadCalHomeScreen();
 }
@@ -1618,6 +1691,18 @@ static void markerEvent(lv_event_t * e)
          * aperta. */
         headerMsg(STR_MARKER_NEED_REC, COL_WARN, MARKER_MSG_MS);
     }
+}
+
+/* OS LIMITES DE ALARME A PARTIR DA MONITORACAO (decisao 4 do RT, 18/11/2026,
+ * AUD-CORE-APP-010, RS-ALM-04). Com o exame gravando a tela inicial e
+ * inalcancavel, e com ela os ajustes: mudar um limite exigia finalizar ou
+ * descartar o exame. Abre so a tela de limites, sem Service e sem apagar
+ * exame; o Voltar dela volta para ca, e a gravacao segue por tras. */
+static void limitsEvent(lv_event_t * e)
+{
+    LV_UNUSED(e);
+    nitroPanelClose();
+    loadCalAlarmsScreen();
 }
 
 /** Botao do rodape: icone a esquerda do rotulo, o par centralizado no botao.
@@ -2182,6 +2267,21 @@ void calorimeterInit(void)
      * faixa tem 50: os botoes sao TOUCH_MIN e sobram 3px de respiro. */
     lv_obj_t * row5 = buildRow(panelCol, PROW5_H);
 
+    /* Os limites (decisao 4): estreito e sem icone, para "Marcar evento" e o
+     * botao de gravar continuarem cabendo inteiros. */
+    bt_limits = lv_button_create(row5);
+    lv_obj_set_height(bt_limits, TOUCH_MIN);
+    lv_obj_set_width(bt_limits, 72);
+    lv_obj_set_style_bg_color(bt_limits, COL_BG_PANEL, 0);
+    lv_obj_set_style_border_color(bt_limits, COL_BORDER, 0);
+    lv_obj_set_style_border_width(bt_limits, 1, 0);
+    lv_obj_set_style_radius(bt_limits, 6, 0);
+    lv_obj_set_style_pad_hor(bt_limits, 4, 0);
+    lb_limits = lv_label_create(bt_limits);
+    lv_obj_set_style_text_font(lb_limits, &lv_font_tt_16, 0);
+    lv_obj_center(lb_limits);
+    lv_obj_add_event_cb(bt_limits, limitsEvent, LV_EVENT_CLICKED, NULL);
+
     bt_marker = lv_button_create(row5);
     lv_obj_set_height(bt_marker, TOUCH_MIN);
     lv_obj_set_flex_grow(bt_marker, 1);
@@ -2443,14 +2543,9 @@ void calorimeterTranslateWidgets(void)
     lv_obj_set_style_image_recolor(ic_avgToggle, abortCol, 0);
 
     lv_label_set_text(lb_marker, TXT(STR_MARKER));
+    lv_label_set_text(lb_limits, TXT(STR_LIMITS_BTN));
 
-    if(lb_abortAsk) {
-        lv_label_set_text(lb_abortAsk,     TXT(STR_ABORT_ASK));
-        lv_label_set_text(lb_abortWarn,    TXT(STR_DELETE_WARN));
-        lv_label_set_text(lb_abortWarnSub, TXT(STR_ABORT_WARN_SUB));
-        lv_label_set_text(lb_abortKeep,    TXT(STR_ABORT_KEEP));
-        lv_label_set_text(lb_abortDiscard, TXT(STR_ABORT_DISCARD));
-    }
+    dlgTexts();
 
     /* Os dois arcos de substrato levam rotulo traduzido; os de variabilidade
      * sao siglas de grandeza e nao mudam de idioma. */
@@ -3497,6 +3592,7 @@ lv_obj_t * calorimeterPillREEValue(void) { return lb_pillREE; }
 uint16_t calorimeterVarWindow(void) { return VAR_WINDOW; }
 
 lv_obj_t * calorimeterMarkerButton(void) { return bt_marker; }
+lv_obj_t * calorimeterLimitsButton(void) { return bt_limits; }
 lv_obj_t * calorimeterInfoButton(void) { return bt_info; }
 lv_obj_t * calorimeterHomeButton(void) { return bt_avgToggle; }
 lv_obj_t * calorimeterDailyDropdown(void) { return dd_infoDay; }

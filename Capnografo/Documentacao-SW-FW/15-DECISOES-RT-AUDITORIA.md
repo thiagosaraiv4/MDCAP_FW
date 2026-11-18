@@ -1,6 +1,6 @@
 # DOC-SW-15: decisões do RT pedidas pela auditoria de 30/10/2026
 
-**Situação:** aberto, para o RT decidir. Nada aqui foi implementado.
+**Situação:** **decidido em 18/11/2026: o RT aceitou as sete propostas** ("1 a 7 aceito"). Implementadas no mesmo dia, cada uma com caso de bateria e controle negativo (`tools/controles/decisoes-rt.py`); ver a coluna "Feito" abaixo e os requisitos RS-FLX-18, RS-FLX-19, RS-ALM-17 a 19, RS-MED-13 e 14 do DOC-SW-03. A versão anterior desta linha dizia: aberto, para o RT decidir.
 
 Esta folha é a prioridade 2 da §16 do `HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`: os itens 1 a 7 da §14. São decisões de produto ou clínicas, baratas agora e caras depois que houver exames reais. A coluna "Proposta" é a sugestão de engenharia, para ser aceita ou trocada; não é decisão.
 
@@ -21,3 +21,17 @@ Basta o número e "aceito", ou a alternativa. Cada item aceito entra pelo fluxo 
 ## O que não está nesta folha
 
 Os itens 8 a 15 da §14 continuam abertos na auditoria. O item 11 (marco que apaga o aviso da D-14) foi implementado pelo texto da decisão: o aviso some ao começar a gravar, e não ao tocar em "Novo exame". Se o RT preferir o outro marco, é uma linha.
+
+## Feito em 18/11/2026
+
+| # | Decisão | O que mudou | Requisito |
+|---|---|---|---|
+| 1 | aceita | `examFlowStartSetup` zera `hmbl.patient`; reabrir o cadastro do mesmo exame (`examFlowEnterSetup`) não zera | RS-FLX-18 |
+| 2 | aceita | o cadastro novo chama `resetAlarmLimits()` (separada de `resetSettings()`) e grava; o aviso de limites perdidos sai se a gravação não falhar | RS-ALM-17 |
+| 3 | aceita | o botão diz "Repetir exame"; o primeiro toque abre o painel do abortar com a pergunta "Repetir o exame de <nome>?", faixa âmbar de conferência e botão de acento | RS-FLX-19 |
+| 4 | aceita | botão "Limites" no rodapé da monitoração, em qualquer estado; abre só a tela de limites | RS-ALM-18 |
+| 5 | aceita | "% do predito (sigla)" no resultado; o cabeçalho do exame fica para a próxima mudança de formato | RS-MED-14 |
+| 6 | aceita | `sensorsReadingCurrent()` exige quadro sem `fault`; a confirmar com o contrato do MAG4 | RS-MED-13 |
+| 7 | aceita | sem medida de agora, a faixa mostra a técnica (enlace, falha do sensor, sinal ruim) com a prioridade mais alta das ativas | RS-ALM-19 |
+
+**Não verificado:** nada disto foi visto no kit (desconectado nesta rodada). A largura do botão "Limites" foi conferida só nas capturas do simulador. A da linha do predito é medida pela bateria; o caso achou o texto inglês e o espanhol invadindo a composição do RQ, e eles foram encurtados só nessa linha ("of pred.", "del pred."). O português ficou como estava.

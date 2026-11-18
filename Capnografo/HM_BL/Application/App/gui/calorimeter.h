@@ -92,6 +92,8 @@ lv_obj_t * calorimeterValueLabel(uint32_t i);
 lv_obj_t * calorimeterPillREEValue(void);
 
 lv_obj_t * calorimeterMarkerButton(void);
+/** O botao "Limites" do rodape (decisao 4 do RT), para a bateria. */
+lv_obj_t * calorimeterLimitsButton(void);
 lv_obj_t * calorimeterInfoButton(void);
 /** O botao de sair/abortar, que mora na barra de status e nao na pagina. */
 lv_obj_t * calorimeterHomeButton(void);

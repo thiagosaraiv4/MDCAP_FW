@@ -80,6 +80,8 @@ typedef enum {
     STR_NOTE_SAVED, STR_NOTE_FULL, STR_NOTE_FAILED,
     /* confirmacao de abortar a gravacao (R-8) */
     STR_ABORT_ASK, STR_ABORT_WARN_SUB, STR_ABORT_KEEP, STR_ABORT_DISCARD,
+    /* repetir exame do encerrado (decisao 3) e o acesso aos limites (4) */
+    STR_REPEAT_ASK, STR_REPEAT_WARN, STR_REPEAT_WARN_SUB, STR_LIMITS_BTN,
     STR_TRENDS,
     STR_SPAN_ALL,
     /* tipo de exame: pontual ou continuo */
@@ -90,7 +92,7 @@ typedef enum {
     STR_UREN_SAVE, STR_UREN_REMOVE, STR_UREN_OLD, STR_UREN_FAIL, STR_UREN_BTN,
     /* rotulos da linha de identificacao da monitoracao */
     STR_HDR_PATIENT, STR_HDR_AGE, STR_HDR_HEIGHT, STR_HDR_WEIGHT,
-    STR_PRED_NA, STR_PRED_PCT, STR_RQ_NORMAL,
+    STR_PRED_NA, STR_PRED_PCT, STR_PRED_PCT_RES, STR_RQ_NORMAL,
 
     /* ----- painel de informacoes ----- */
     STR_INFO_PATIENT, STR_INFO_NOT_ID, STR_INFO_AGE, STR_INFO_NO_AGE,

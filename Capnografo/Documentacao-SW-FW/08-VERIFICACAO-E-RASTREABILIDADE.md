@@ -715,6 +715,8 @@ que achou quatro citadas errado (DOC-15).
 | RS-MED-10 | Conferir o VO2 recebido contra FiO2, FeO2, FeCO2 e VE (Haldane) | — | ⛔ R-6, Fase 3 |
 | RS-MED-11 | Sem medida de agora (enlace caído ou último quadro recusado), o último valor aceito… | runSemMedidaTests ("R16-02: …", com controle negativo); runAuditoriaBaixosTests ("AUD-034: …", "AUD-038: …", com controle negativo) | 🟡 no simulador, 16/10 e 31/10 |
 | RS-MED-12 | Composição da energia com a proteína: com o nitrogênio urinário de 24 h digitado pelo… | runProteinaTests ("D-20: …", com controle negativo) | ✅ no simulador, 27/10; constantes a conferir pela equipe clínica. 31/10: o painel fecha ao sair da tela (AUD-CORE-APP-005) |
+| RS-MED-13 | Quadro em que o sensor acusa falha propria (`fault`) não é medida: vale a regra do… | runDecisoesRtTests ("decisao 6: …", com controle negativo) | ✅ no simulador; **a confirmar com o contrato do MAG4** o que o `fault` dele quer dizer |
+| RS-MED-14 | O "% do predito" do resultado diz qual equação usou, pela sigla (HB, ESPEN, Mifflin… | runDecisoesRtTests ("decisao 5: …", com controle negativo) | ✅ no simulador, com a largura medida: a sigla mais longa (Schofield) acaba antes da composição do RQ nos três idiomas; por isso, só nesta linha, "of pred." e "del pred." em vez de "of predicted" e "de lo predicho" (por extenso iam a x = 217 e 228, e a composição começa em x = 214). A equação no cabeçalho do exame fica para a próxima mudança de formato do arquivo |
 | RS-ALM-01 | Três prioridades (alta, média, baixa), com sinal visual e padrão sonoro distintos | runAuditoriaTests ("RS-ALM-01: …": meio período do pisca e pulsos por rajada de cada prioridade, com controle negativo) | 🟡 o padrão está verificado no simulador; **não há som no firmware**. 31/10: com o tique de 100 ms do produto, a média é a do projeto, e cada fase oscila um tique (AUD-CORE-APP-019); valores contra a IEC 60601-1-8 seguem com o RT |
 | RS-ALM-02 | Condições técnicas separadas das fisiológicas, com a prioridade da tabela do DOC-SW-05 §3 | "alarmsHighestTech() ignora o fisiologico" | ✅ prioridades a confirmar na análise de risco |
 | RS-ALM-03 | Pausa do som por no máximo 120 s, com retorno automático; alarme de prioridade maior… | "alarmes (FW03)" | ✅ |
@@ -731,11 +733,16 @@ que achou quatro citadas errado (DOC-15).
 | RS-ALM-14 | Gravação de limites, ajustes ou calibração que falha é alarme técnico de prioridade… | runGravacaoConfigTests ("D-13: …", "R16-13: …", com controle negativo) | ✅ no simulador, 16/10 |
 | RS-ALM-15 | Relógio sem hora válida (domínio de backup perdido, ou ano antes de 2026) é alarme… | runRelogioSemHoraTests ("R16-11: …", "D-15: …", com controle negativo) | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
 | RS-ALM-16 | Com mais de uma condição de alarme ativa, a faixa mostra a mais grave seguida de "+N"… | runAlarmeContagemTests ("R16-19: …", "D-16: …", com controle negativo) | ✅ no simulador, 17/10 |
+| RS-ALM-17 | Os limites de alarme são do paciente: o cadastro de paciente novo ("Novo exame") os… | runDecisoesRtTests ("decisao 2: …", com controle negativo) | ✅ no simulador |
+| RS-ALM-18 | A tela de limites é alcançável da monitoração em qualquer estado, inclusive gravando… | runDecisoesRtTests ("decisao 4: …", com controle negativo) | ✅ no simulador; **não visto no kit** |
+| RS-ALM-19 | Sem medida de agora (enlace caído, quadro recusado ou com `fault`), a faixa de alarme… | runDecisoesRtTests ("decisao 7: …", com controle negativo) | ✅ no simulador |
 | RS-FLX-13 | Um contexto único de exame (`examFlowContext`: sem exame, preparação, ao vivo… | runFase1R2R3Tests ("R-2: …", com controle negativo) | ✅ |
 | RS-FLX-14 | Uma sessão de exame tem teto de 24 h: ao chegar nele o exame é finalizado e salvo… | runFase1R4Tests ("R-4: …", com controle negativo); runP23Tests ("P-23: …", com controle negativo); runBaixosTecnicosATests ("R16-20: …", com controle negativo) | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | Com gravação em curso, o cadastro e a calibração não são alcançados… | runFase1R8Tests ("P-24: …", com controle negativo) | ✅ desde 07/10 |
 | RS-FLX-16 | "Retomar" um exame encerrado abre a monitoração no exame encerrado: não volta a… | runRetomarEncerradoTests ("R16-18: …", "D-12: …", com controle negativo); runAuditoriaTests ("RS-FLX-01: retomar mantem FINISHED (D-12)") | ✅ no simulador, 16/10 |
 | RS-FLX-17 | O botão de gravar ignora toques no primeiro segundo depois de trocar de função… | runToqueDuploTests ("R16-22: …", "D-17: …", com controle negativo) | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
+| RS-FLX-18 | O cadastro de exame novo ("Novo exame") abre vazio: nada do paciente anterior (nome… | runDecisoesRtTests ("decisao 1: …", com controle negativo) | ✅ no simulador |
+| RS-FLX-19 | No exame encerrado, o botão de gravar da monitoração diz "Repetir exame" e o primeiro… | runDecisoesRtTests ("decisao 3: …", "D-12: …", "R16-22: …", com controle negativo) | ✅ no simulador; **não visto no kit** |
 | RS-ARM-01 | Formato binário versionado, com número mágico e travas de layout em compilação; o… | "exame gravado no formato ANTIGO continua legivel"; runBaixosTecnicosBTests ("R16-28: …", "R16-29: …", com controle negativo); runProteinaTests ("D-20: …": o cabeçalho v3 lido cru do arquivo, e um v2 forjado) | ✅ 31/10: a conferência de amostra vale para resultado, gráfico ampliado e CSV (AUD-CORE-APP-013) |
 | RS-ARM-02 | Formato antigo continua legível | idem | ✅ |
 | RS-ARM-03 | CSV em pt-BR (`;`, vírgula decimal, CRLF), com dados do paciente, data e hora do… | "marcador de evento" (CSV), "periodos invalidos" (coluna Motivo); runLaudoTests ("R16-10: …", "R16-12: …"); runBaixosTecnicosATests ("R16-25: …", com controle negativo); runProteinaTests ("D-20: …", com controle negativo) | ✅ |
@@ -775,7 +782,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 81 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 9 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+12 dos 88 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 9 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|

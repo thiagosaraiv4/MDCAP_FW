@@ -11,8 +11,9 @@ GRA = 'HM_BL/Application/App/gui/calCharts.c'
 SABOTAGENS = [
     {'id': 'S1', 'o_que': 'o sensors.c esquece o quadro recusado: so o enlace conta',
      'arquivo': SEN, 'espera': 'R16-01:',
-     'de': 'bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraFinita; }\n'
-           'bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }',
+     # ultimaLeituraAceita desde a decisao 6 do RT (18/11/2026): finita e sem fault
+     'de': 'bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraAceita; }\n'
+           'bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraAceita; }',
      'para': 'bool     sensorsReadingCurrent(void) { return linkUp; }\n'
              'bool     sensorsFrameRejected(void)  { return false; }'},
     {'id': 'S2', 'o_que': 'a amostra volta a nao perguntar ao sensor (so ao alarme de enlace)',

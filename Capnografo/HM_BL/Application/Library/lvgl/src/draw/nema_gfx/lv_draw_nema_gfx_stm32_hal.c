@@ -27,6 +27,11 @@
 #include LV_NEMA_STM32_HAL_INCLUDE
 #include "perf_measure.h"   /* HM_BL: a espera da GPU, para a bancada 2 */
 
+/* HM_BL (16/11/2026): teto da espera da GPU. A maior espera medida no kit foi
+ * de 1,9 ms; 2 s nao estoura em uso normal. Ver board_shim.c. */
+#define HMBL_GPU_TETO_MS 2000u
+void HmblGpuNaoRespondeu(void);
+
 extern GPU2D_HandleTypeDef hgpu2d;
 
 /*********************
@@ -148,8 +153,14 @@ int nema_wait_irq_cl(int cl_id)
      * espera. Ver perf_measure.h (gpu_waits, gpu_wait_us_sum). */
     const uint32_t hmblInicio = perf_start();
 
+    /* HM_BL (16/11/2026): com teto. Pelo HAL_GetTick, e nao pelo DWT: o tique
+     * nao depende de o contador de ciclos estar ligado, e isto roda sempre em
+     * modo thread, com o SysTick vivo. Estourando, nao volta. */
+    const uint32_t hmblTique = HAL_GetTick();
+
     while(last_cl_id < cl_id) {
         (void)nema_wait_irq();
+        if((HAL_GetTick() - hmblTique) > HMBL_GPU_TETO_MS) HmblGpuNaoRespondeu();
     }
 
     perfGpuWait(DWT->CYCCNT - hmblInicio);

@@ -349,7 +349,18 @@
     #define LV_ASSERT_HANDLER do { FILE * af = fopen("lv_assert.txt", "a"); if(af) { fprintf(af, "LV_ASSERT em %s:%d\n", __FILE__, __LINE__); fclose(af); } abort(); } while(0);
 #else
     #define LV_ASSERT_HANDLER_INCLUDE <stdint.h>
-    #define LV_ASSERT_HANDLER while(1);   /*Halt by default*/
+    /* No MCU o assert carimba g_falta (FALTA_ASSERT) e pisca os LEDs, em
+     * vez de `while(1);` mudo: ver HmblLvAssertFalhou em stm32u5xx_it.c
+     * (auditoria de 16/11/2026). A declaracao fica aqui porque este arquivo
+     * entra em toda unidade do LVGL; fora do montador, e com ligacao C. */
+    #ifndef __ASSEMBLER__
+        #ifdef __cplusplus
+            extern "C" void HmblLvAssertFalhou(void);
+        #else
+            void HmblLvAssertFalhou(void);
+        #endif
+    #endif
+    #define LV_ASSERT_HANDLER HmblLvAssertFalhou();
 #endif
 
 /*-------------

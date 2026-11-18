@@ -40,10 +40,37 @@
  * Laco contado e nao HAL_Delay, pelo mesmo motivo do Error_Handler: as
  * interrupcoes estao desligadas e o SysTick nao vai chegar.
  */
+/**
+ * Tira da tela o ultimo quadro (auditoria de 16/11/2026).
+ *
+ * Parado o laco, o LTDC continua varrendo o framebuffer sozinho: os numeros do
+ * ultimo quadro ficam na tela com cara de medida, e nada diz que pararam. E o
+ * pior modo de falha deste aparelho, e nao precisa de watchdog para sair dele:
+ * desligada a camada, o LTDC mostra so a cor de fundo, e a tela inteira
+ * vermelha nao se confunde com medida nem com aparelho desligado.
+ *
+ * Tres escritas de registrador, sem tocar em memoria: o framebuffer fica como
+ * estava, e ainda pode ser baixado por SWD para ver o que havia na tela.
+ *
+ * O teste do clock e para as chamadas do Error_Handler de antes do painel
+ * (clock, LSE): ali o LTDC ainda nao tem clock e nao ha o que escrever.
+ *
+ * A COR e decisao do Thiago; vermelho e a proposta.
+ */
+void HmblPainelDeFalta(void)
+{
+    if(__HAL_RCC_LTDC_IS_CLK_ENABLED()) {
+        LTDC_Layer1->CR &= ~LTDC_LxCR_LEN;   /* camada fora: sobra o fundo  */
+        LTDC->BCCR = 0x00FF0000u;            /* fundo vermelho (RGB888)     */
+        LTDC->SRCR = LTDC_SRCR_IMR;          /* vale ja, sem esperar o VBR  */
+    }
+}
+
 static void FaltaFatal(uint32_t codigo)
 {
     g_falta = codigo;
     __disable_irq();
+    HmblPainelDeFalta();
 
     /* Contagem derivada do clock pelo mesmo motivo do Error_Handler: constante
      * fixa dava ~5 s por meia-onda se a queda acontecesse antes de o clock
@@ -68,6 +95,19 @@ void MemManage_Handler(void)   { FaltaFatal(FALTA_MEM); }
 void BusFault_Handler(void)    { FaltaFatal(FALTA_BARRAMENTO); }
 void UsageFault_Handler(void)  { FaltaFatal(FALTA_USO); }
 void SecureFault_Handler(void) { FaltaFatal(FALTA_SEGURA); }
+
+/**
+ * O LV_ASSERT do LVGL chega aqui (lv_conf.h, LV_ASSERT_HANDLER).
+ *
+ * Era `while(1);` no lugar: heap do LVGL esgotado ou ponteiro nulo paravam o
+ * laco sem LED e com g_falta em zero, a linha "nada" da tabela de triagem. E a
+ * parada mais provavel deste firmware (a folga do heap e curta, DOC-SW-10).
+ * Agora carimba e pisca como as outras quedas.
+ *
+ * Sem `noreturn`, de proposito: a chamada fica um `bl`, e o depurador ainda
+ * mostra na pilha o ponto do LVGL que chamou (auditoria de 16/11/2026).
+ */
+void HmblLvAssertFalhou(void) { FaltaFatal(FALTA_ASSERT); }
 void DebugMon_Handler(void)    { }
 void SVC_Handler(void)         { }
 void PendSV_Handler(void)      { }

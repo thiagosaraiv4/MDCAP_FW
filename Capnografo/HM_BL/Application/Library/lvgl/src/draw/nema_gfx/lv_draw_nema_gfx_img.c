@@ -193,6 +193,11 @@ static void _draw_nema_gfx_img(lv_draw_task_t * t, const lv_draw_image_dsc_t * d
     }
 
     nema_cl_submit(&(draw_nema_gfx_unit->cl));
+    /* HM_BL, 18/11/2026: ao voltar daqui o decodificador e fechado
+     * (lv_draw_image.c) e, com cache de imagem 0, o buffer decodificado e
+     * liberado; na decodificacao por faixas o mesmo buffer e reescrito. A GPU
+     * tem de ter lido a fonte antes. */
+    lv_draw_nema_gfx_barreira();
 
 }
 

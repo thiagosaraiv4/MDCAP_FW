@@ -183,7 +183,10 @@ void lv_draw_nema_gfx_fill(lv_draw_task_t * t, const lv_draw_fill_dsc_t * dsc, c
     }
 #endif
 
-    nema_cl_submit(&(draw_nema_gfx_unit->cl));
+    /* HM_BL, 18/11/2026: envio por lista cheia (lv_draw_nema_gfx.c). Os
+     * comandos citam so o destino e valores. */
+    LV_UNUSED(draw_nema_gfx_unit);
+    lv_draw_nema_gfx_adia_envio();
 
 }
 #endif

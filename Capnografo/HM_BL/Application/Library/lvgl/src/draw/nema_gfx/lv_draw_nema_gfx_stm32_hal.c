@@ -70,6 +70,30 @@ static uint8_t nemagfx_pool_mem[NEMAGFX_MEM_POOL_SIZE] LV_NEMA_STM32_HAL_ATTRIBU
 
 static nema_ringbuffer_t ring_buffer_str;
 static volatile int last_cl_id = -1;
+
+/* HM_BL, 18/11/2026 (R16-05): VOLTA DO CONTADOR DE ENVIOS.
+ * O numero do envio vai de 1 a 0xFFFFFF e volta a 0 (nema_rb_submit_cmdlist2);
+ * a lista 0 nao pede interrupcao (nema_rb_submit_cl_id: numero <= 0 retorna).
+ * Com o teste antigo, while(last_cl_id < cl_id), as esperas das listas 0 e 1
+ * depois da volta retornavam sem esperar: a CPU seguia com a GPU ainda lendo ou
+ * escrevendo (~45 min de animacao a 6160 envios/s). Provado no kit em
+ * 18/11/2026 forcando o contador a 0x00FFFFF0: g_clVoltas 1, tela identica. */
+#define HMBL_CL_ID_MASCARA  0x00FFFFFFu
+#define HMBL_CL_ID_MARCA    0x00800000    /* numero da marca da lista 0 */
+/* Funcao da biblioteca (libnemagfx), sem prototipo em header publico: poe na
+ * fila da GPU "grava o numero no registro 0x148 e pede interrupcao". E a que
+ * nema_cl_submit chama depois de cada envio. */
+void nema_rb_submit_cl_id(int cl_id);
+uint32_t g_clVoltas;    /* esperas da lista 0 feitas pela marca (SWD) */
+
+/* A lista cl_id ainda nao acabou? Comparacao circular em 24 bits: a distancia
+ * entre o pedido e o ultimo acabado e sempre pequena (cada envio espera o
+ * anterior), entao metade do circulo separa "falta" de "ja passou". */
+static bool hmblClFalta(int cl_id)
+{
+    const uint32_t d = ((uint32_t)cl_id - (uint32_t)last_cl_id) & HMBL_CL_ID_MASCARA;
+    return (d != 0u) && (d < 0x00800000u);
+}
 static lv_thread_sync_t sync;
 
 /**********************
@@ -158,9 +182,25 @@ int nema_wait_irq_cl(int cl_id)
      * modo thread, com o SysTick vivo. Estourando, nao volta. */
     const uint32_t hmblTique = HAL_GetTick();
 
-    while(last_cl_id < cl_id) {
-        (void)nema_wait_irq();
-        if((HAL_GetTick() - hmblTique) > HMBL_GPU_TETO_MS) HmblGpuNaoRespondeu();
+    if(cl_id == 0) {
+        /* HM_BL (R16-05): a lista 0 nao avisa quando acaba. A marca entra na
+         * fila DEPOIS dela; a GPU executa em ordem, entao a interrupcao da
+         * marca diz que a lista 0 acabou. Nenhuma outra lista esta na fila
+         * (cada envio espera o anterior, e quem espera e esta funcao), entao
+         * zerar last_cl_id aqui nao corre com a interrupcao. */
+        g_clVoltas++;
+        nema_rb_submit_cl_id(HMBL_CL_ID_MARCA);
+        while(last_cl_id != HMBL_CL_ID_MARCA) {
+            (void)nema_wait_irq();
+            if((HAL_GetTick() - hmblTique) > HMBL_GPU_TETO_MS) HmblGpuNaoRespondeu();
+        }
+        last_cl_id = 0;
+    }
+    else {
+        while(hmblClFalta(cl_id)) {
+            (void)nema_wait_irq();
+            if((HAL_GetTick() - hmblTique) > HMBL_GPU_TETO_MS) HmblGpuNaoRespondeu();
+        }
     }
 
     perfGpuWait(DWT->CYCCNT - hmblInicio);

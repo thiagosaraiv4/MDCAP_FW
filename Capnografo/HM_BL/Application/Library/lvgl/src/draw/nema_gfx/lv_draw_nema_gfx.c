@@ -82,6 +82,29 @@ static int32_t nema_gfx_wait_for_finish(lv_draw_unit_t * draw_unit);
  *  STATIC VARIABLES
  **********************/
 
+/* ENVIO POR LISTA CHEIA (HM_BL, 18/11/2026; DOC-SW-06 S-01).
+ *
+ * Na NemaGFX original preenchimento, borda, linha e imagem terminavam com
+ * nema_cl_submit. Na lista circular todo submit espera a GPU acabar o envio
+ * anterior: a CPU parava a cada tarefa. Aqui essas tarefas so acrescentam
+ * comandos, e a lista vai para a GPU quando uma metade enche (a biblioteca
+ * envia sozinha) ou numa BARREIRA. Os comandos guardam valores e o ENDERECO do
+ * destino; a GPU executa na ordem. O risco e outro dono ler ou escrever a
+ * memoria citada antes da GPU passar por ela. As barreiras (envio + espera):
+ *  - toda tarefa desenhada por software (lv_draw_sw.c, antes de desenhar);
+ *  - fim de imagem e de camada (depois vem a liberacao da fonte e do buffer);
+ *  - rotulo, flush_cb (main.c) e escDesenha (calCharts.c): ja esperavam.
+ * As barreiras tambem fecham tres corridas que a versao original ja tinha:
+ * buffer de camada liberado e imagem decodificada liberada com a GPU ainda
+ * lendo, e tarefa de software atras de uma camada escrevendo junto com a GPU.
+ * Provado no kit em 17 e 18/11/2026 (bancada 5): tela identica pixel a pixel
+ * em quatro telas, esperas da GPU por quadro de 188 para 93.
+ * Analise: D:\arquivo-capnografo\trabalho\fable-16-11\E\prova-envio.md */
+uint32_t g_envioAdiados;                /* tarefas que nao enviaram (SWD) */
+uint32_t g_envioBarreiras;              /* barreiras com comando pendente (SWD) */
+static lv_draw_nema_gfx_unit_t * hmblUnidade;   /* a unica unidade NemaGFX */
+static bool hmblPendente;               /* comando na lista sem envio */
+
 /**********************
  *      MACROS
  **********************/
@@ -116,6 +139,7 @@ void lv_draw_nema_gfx_init(void)
     draw_nema_gfx_unit->cl = nema_cl_create();
     /*Bind Command List*/
     nema_cl_bind_circular(&(draw_nema_gfx_unit->cl));
+    hmblUnidade = draw_nema_gfx_unit;   /* HM_BL: para a barreira */
 
 
 #if LV_USE_OS
@@ -138,7 +162,27 @@ static int32_t nema_gfx_wait_for_finish(lv_draw_unit_t * draw_unit)
     lv_draw_nema_gfx_unit_t * draw_nema_gfx_unit = (lv_draw_nema_gfx_unit_t *)draw_unit;
     nema_cl_submit(&(draw_nema_gfx_unit->cl));
     nema_cl_wait(&(draw_nema_gfx_unit->cl));
+    hmblPendente = false;   /* HM_BL: tudo enviado e executado */
     return 1;
+}
+
+/* HM_BL, 18/11/2026: ver "ENVIO POR LISTA CHEIA", no alto. */
+void lv_draw_nema_gfx_adia_envio(void)
+{
+    hmblPendente = true;
+    g_envioAdiados++;
+}
+
+/* Envia o que estiver na lista e espera a GPU acabar. Espera sempre, tambem o
+ * ultimo envio sem espera (triangulo, metade cheia): custo ~1 us com a GPU
+ * livre (nema_cl_submit volta na entrada com a lista vazia). */
+void lv_draw_nema_gfx_barreira(void)
+{
+    if(hmblUnidade == NULL) return;
+    if(hmblPendente) g_envioBarreiras++;
+    nema_cl_submit(&(hmblUnidade->cl));
+    nema_cl_wait(&(hmblUnidade->cl));
+    hmblPendente = false;
 }
 
 static int32_t nema_gfx_evaluate(lv_draw_unit_t * draw_unit, lv_draw_task_t * task)
@@ -322,9 +366,17 @@ static void nema_gfx_execute_drawing(lv_draw_nema_gfx_unit_t * u)
             break;
         case LV_DRAW_TASK_TYPE_LAYER:
             lv_draw_nema_gfx_layer(t, t->draw_dsc, &t->area);
+            /* HM_BL, 18/11/2026: o buffer da camada e liberado logo depois
+             * (lv_draw.c, cleanup_task). Os comandos que o citam (os que
+             * desenharam nele e a copia) tem de ter acabado, inclusive quando
+             * a copia volta cedo sem enviar (opa minima, nada a desenhar). */
+            lv_draw_nema_gfx_barreira();
             break;
         case LV_DRAW_TASK_TYPE_LINE:
             lv_draw_line_iterate(t, t->draw_dsc, lv_draw_nema_gfx_line);
+            /* HM_BL, 18/11/2026: os segmentos so acrescentam comandos; o
+             * envio fica para a lista cheia ou a proxima barreira. */
+            lv_draw_nema_gfx_adia_envio();
             break;
 #if LV_USE_NEMA_VG
         case LV_DRAW_TASK_TYPE_ARC:

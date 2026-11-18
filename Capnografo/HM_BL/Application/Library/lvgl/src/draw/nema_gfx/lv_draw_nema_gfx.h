@@ -88,6 +88,12 @@ void lv_draw_nema_gfx_init(void);
 
 void lv_draw_nema_gfx_deinit(void);
 
+/* HM_BL, 18/11/2026: envio por lista cheia (lv_draw_nema_gfx.c).
+ * adia_envio: a tarefa que so escreve no destino deixa o envio para depois.
+ * barreira: envia o que houver e espera a GPU. */
+void lv_draw_nema_gfx_adia_envio(void);
+void lv_draw_nema_gfx_barreira(void);
+
 void lv_draw_nema_gfx_fill(lv_draw_task_t * t,
                            const lv_draw_fill_dsc_t * dsc, const lv_area_t * coords);
 

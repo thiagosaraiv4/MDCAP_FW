@@ -16,6 +16,11 @@
 #include "../../core/lv_global.h"
 #include "../../misc/lv_area_private.h"
 
+#if LV_USE_NEMA_GFX
+/* HM_BL, 18/11/2026: lv_draw_nema_gfx.c (envio por lista cheia). */
+void lv_draw_nema_gfx_barreira(void);
+#endif
+
 #if LV_USE_VECTOR_GRAPHIC && LV_USE_THORVG
     #if LV_USE_THORVG_EXTERNAL
         #include <thorvg_capi.h>
@@ -329,6 +334,14 @@ static int32_t dispatch(lv_draw_unit_t * draw_unit, lv_layer_t * layer)
     t->state = LV_DRAW_TASK_STATE_IN_PROGRESS;
     draw_sw_unit->task_act = t;
 
+#if LV_USE_NEMA_GFX
+    /* HM_BL, 18/11/2026: a unidade NemaGFX da a tarefa por pronta quando so
+     * pos os comandos na lista. Antes da CPU ler ou escrever o destino, a GPU
+     * tem de ter passado por tudo o que veio antes. E aqui, e nao no
+     * evaluate_cb, porque a tarefa pode rodar bem depois de criada (atras de
+     * uma camada bloqueada). */
+    lv_draw_nema_gfx_barreira();
+#endif
     execute_drawing(t);
     draw_sw_unit->task_act->state = LV_DRAW_TASK_STATE_FINISHED;
     draw_sw_unit->task_act = NULL;

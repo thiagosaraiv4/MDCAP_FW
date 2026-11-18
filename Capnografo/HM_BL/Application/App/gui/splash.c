@@ -110,22 +110,50 @@ static lv_obj_t * mdcapLogo;
 #define SHINE_SLICES    24
 #define SHINE_W         (LOGO_W / SHINE_SLICES)
 
-/** Duracao da varredura, e portanto do arranque percebido: a inicializacao das
- *  telas termina em ~220 ms e o resto e animacao.
+/** Duracao da varredura. Ela comeca DEPOIS de montadas as telas (ver
+ *  SplashTask): no kit a montagem leva ~1,3 s e trava o laco a cada tela, e o
+ *  brilho correndo junto andava 7 vezes em 1,4 s, com 760 ms parado (medido em
+ *  18/11/2026; no simulador a montagem leva ~220 ms e nao se via). Durante a
+ *  montagem a marca fica parada e a barra anda.
  *
  *  Isto NAO adia a capacidade de alarmar: alarmsInit() e o temporizador de
  *  alarme sao criados em main_app() antes de SplashInit(), entao o sistema de
  *  alarmes ja esta no ar enquanto a marca brilha. */
 #define SHINE_MS        1400
-#define SHINE_HOLD_MS   300   /**< Marca parada antes de comecar a varrer. */
 
 /** Largura da envoltoria, em faixas. Estreita demais vira um risco; larga
  *  demais acende a marca inteira de uma vez e deixa de parecer reflexo. */
 #define SHINE_SPREAD    4.5f
 
-static lv_obj_t * shineClip[SHINE_SLICES];
-static bool       shineDone;
-static bool       initDone;
+/* A MARCA E UMA IMAGEM COMPOSTA PELA CPU (18/11/2026).
+ *
+ * O brilho era o rotulo base mais 24 faixas, cada uma com a marca INTEIRA em
+ * branco, recortada numa coluna e com a opacidade da envoltoria. Funcionava,
+ * mas no kit cada faixa acesa redesenhava as 12 letras pela GPU (com espera
+ * por letra): no meio do brilho, 14 a 19 ms por quadro, acima dos 16 ms de uma
+ * varredura do painel, e o brilho caia para 31 quadros/s.
+ *
+ * Agora a marca e desenhada UMA vez, em branco sobre preto, so para tirar a
+ * mascara das letras (logoMask). A cada passo a CPU recompoe so as faixas cuja
+ * luz mudou: fundo, cinza e branco misturados pela mascara e pela envoltoria.
+ * A tela recebe uma imagem RGB565 opaca, e so a parte que mudou e redesenhada.
+ * O efeito e o mesmo de antes: o brilho so aparece onde ha letra, porque a
+ * mascara e a propria letra.
+ *
+ * Fora do pool do LVGL (92 KB em .bss): o pool do simulador tem pouca folga e
+ * isto vive a abertura inteira. */
+/* O vetor e uint16_t ALINHADO, e nao o LV_DRAW_BUF_DEFINE_STATIC: neste
+ * lv_conf.h o LV_ATTRIBUTE_MEM_ALIGN e vazio, o vetor de bytes da macro caiu
+ * num endereco impar (0x20205A6B) e a GPU, que le alinhado, pegou cada pixel
+ * com os bytes trocados: fundo marrom e letras coloridas no kit (18/11/2026).
+ * A CPU escrevia certo, porque aceita acesso desalinhado. */
+static uint16_t logoPx[LOGO_H * LOGO_W] __attribute__((aligned(16)));
+static lv_draw_buf_t logoBuf;
+static uint8_t  logoMask[LOGO_H][LOGO_W];
+static lv_opa_t sliceAtual[SHINE_SLICES];
+static bool     logoBufIniciado;
+static bool     shineDone;
+static bool     initDone;
 
 /** Envoltoria triangular centrada em `centre`, ambos em unidades de faixa. */
 static lv_opa_t sliceOpa(float centre, int i)
@@ -140,6 +168,76 @@ static lv_opa_t sliceOpa(float centre, int i)
     return (lv_opa_t)(LV_OPA_COVER * k * k);
 }
 
+/** Recompoe a faixa i da imagem com o brilho `o`: a letra vai do cinza da
+ *  marca (o = 0) ao branco (o = 255), e a mascara a mistura com o fundo.
+ *  A mascara tem 64 niveis: as 64 cores da faixa saem numa tabela, e cada
+ *  pixel e uma consulta (a mistura por pixel custava ate 6,8 ms por passo). */
+static void composeSlice(int i, lv_opa_t o)
+{
+    const lv_color_t bg = COL_BG_APP;
+    const lv_color_t fg = lv_color_mix(lv_color_white(), COL_TEXT_TER, o);
+    uint16_t cor[64];
+    for(uint32_t k = 0; k < 64u; k++) {
+        cor[k] = lv_color_to_u16(lv_color_mix(fg, bg, (uint8_t)((k * 255u + 31u) / 63u)));
+    }
+
+    uint16_t * px = (uint16_t *)logoBuf.data;
+    const uint32_t passo = logoBuf.header.stride / 2u;
+    const int x0 = i * SHINE_W;
+
+    for(int y = 0; y < LOGO_H; y++) {
+        uint16_t * linha = &px[(uint32_t)y * passo];
+        const uint8_t * m = logoMask[y];
+        for(int x = x0; x < x0 + SHINE_W; x++) {
+            linha[x] = cor[m[x]];
+        }
+    }
+}
+
+/** Desenha a marca em branco sobre preto, com a fonte e o alinhamento do
+ *  rotulo de antes, tira dela a mascara e compoe a imagem sem brilho. */
+static void renderLogo(void)
+{
+    if(!logoBufIniciado) {
+        lv_draw_buf_init(&logoBuf, LOGO_W, LOGO_H, LV_COLOR_FORMAT_RGB565,
+                         LOGO_W * 2u, logoPx, sizeof(logoPx));
+        lv_draw_buf_set_flag(&logoBuf, LV_IMAGE_FLAGS_MODIFIABLE);
+        logoBufIniciado = true;
+    }
+
+    lv_obj_t * canvas = lv_canvas_create(lv_layer_top());
+    lv_canvas_set_draw_buf(canvas, &logoBuf);
+    lv_canvas_fill_bg(canvas, lv_color_black(), LV_OPA_COVER);
+
+    lv_layer_t layer;
+    lv_canvas_init_layer(canvas, &layer);
+    lv_draw_label_dsc_t dsc;
+    lv_draw_label_dsc_init(&dsc);
+    dsc.font  = &lv_font_tt_44;
+    dsc.color = lv_color_white();
+    dsc.align = LV_TEXT_ALIGN_CENTER;
+    dsc.text  = LOGO_TEXT;
+    lv_area_t area = { 0, 0, LOGO_W - 1, LOGO_H - 1 };
+    lv_draw_label(&layer, &dsc, &area);
+    lv_canvas_finish_layer(canvas, &layer);
+    lv_obj_delete(canvas);
+
+    /* Branco sobre preto: o verde (6 bits, o mais fino do RGB565) e a
+     * cobertura da letra, de 0 a 63. */
+    const uint16_t * px = (const uint16_t *)logoBuf.data;
+    const uint32_t passo = logoBuf.header.stride / 2u;
+    for(int y = 0; y < LOGO_H; y++) {
+        for(int x = 0; x < LOGO_W; x++) {
+            logoMask[y][x] = (uint8_t)((px[(uint32_t)y * passo + (uint32_t)x] >> 5) & 0x3Fu);
+        }
+    }
+
+    for(int i = 0; i < SHINE_SLICES; i++) {
+        sliceAtual[i] = LV_OPA_TRANSP;
+        composeSlice(i, LV_OPA_TRANSP);
+    }
+}
+
 static void shineExec(void * var, int32_t v)
 {
     LV_UNUSED(var);
@@ -149,20 +247,30 @@ static void shineExec(void * var, int32_t v)
     float centre = ((float)v / 1000.0f) * (SHINE_SLICES + 2 * SHINE_SPREAD)
                    - SHINE_SPREAD;
 
+    /* So as faixas cuja luz mudou: com a envoltoria estreita sao ~9 de 24. */
+    int primeira = SHINE_SLICES, ultima = -1;
     for(int i = 0; i < SHINE_SLICES; i++) {
         lv_opa_t o = sliceOpa(centre, i);
-        /* Escondido de fato quando invisivel: LVGL nao desenha objeto oculto, e
-         * sao 24 copias do mesmo texto. Com a envoltoria estreita, apenas ~7
-         * ficam visiveis por quadro. */
-        if(o == LV_OPA_TRANSP) lv_obj_add_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
-        else                   lv_obj_remove_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_set_style_opa(shineClip[i], o, 0);
+        if(o == sliceAtual[i]) continue;
+        sliceAtual[i] = o;
+        composeSlice(i, o);
+        if(i < primeira) primeira = i;
+        ultima = i;
     }
+    if(ultima < 0 || mdcapLogo == NULL) return;
+
+    lv_area_t a;
+    lv_obj_get_coords(mdcapLogo, &a);
+    a.x2 = a.x1 + (ultima + 1) * SHINE_W - 1;
+    a.x1 = a.x1 + primeira * SHINE_W;
+    lv_obj_invalidate_area(mdcapLogo, &a);
 }
 
 static void shineDoneCb(lv_anim_t * a)
 {
     LV_UNUSED(a);
+    /* De volta ao periodo de sempre (ver startShine). */
+    lv_timer_set_period(lv_anim_get_timer(), LV_DEF_REFR_PERIOD);
     shineDone = true;
 }
 
@@ -202,16 +310,11 @@ static void buildSplashVisual(void)
     lv_obj_set_style_radius(wd_splashPage, 0, 0);
     lv_obj_remove_flag(wd_splashPage, LV_OBJ_FLAG_SCROLLABLE);
 
-    /* ----- a marca, em texto por enquanto ----- */
-    mdcapLogo = lv_label_create(wd_splashPage);
-    lv_label_set_text(mdcapLogo, LOGO_TEXT);
-    lv_obj_set_style_text_font(mdcapLogo, &lv_font_tt_44, 0);
-    /* Base no cinza mais apagado da paleta, e nao em branco: o brilho precisa
-     * de amplitude para subir. Com COL_TEXT_SEC a diferenca ate o branco era
-     * pequena demais e a varredura mal se via. */
-    lv_obj_set_style_text_color(mdcapLogo, COL_TEXT_TER, 0);
+    /* ----- a marca: uma imagem composta (ver "A MARCA E UMA IMAGEM") ----- */
+    renderLogo();
+    mdcapLogo = lv_image_create(wd_splashPage);
+    lv_image_set_src(mdcapLogo, &logoBuf);
     lv_obj_set_size(mdcapLogo, LOGO_W, LOGO_H);
-    lv_obj_set_style_text_align(mdcapLogo, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_align(mdcapLogo, LV_ALIGN_CENTER, 0, -30);
 
     lv_obj_t * sub = lv_label_create(wd_splashPage);
@@ -219,37 +322,6 @@ static void buildSplashVisual(void)
     lv_obj_set_style_text_font(sub, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(sub, COL_TEXT_TER, 0);
     lv_obj_align(sub, LV_ALIGN_CENTER, 0, 20);
-
-    /* ----- faixas do brilho -----
-     *
-     * Cada faixa recorta uma coluna estreita e contem a marca INTEIRA,
-     * deslocada para a esquerda pelo tanto que a faixa esta a direita. As
-     * letras coincidem com as da base e cada faixa mostra so o pedaco que lhe
-     * cabe. */
-    for(int i = 0; i < SHINE_SLICES; i++) {
-        shineClip[i] = lv_obj_create(wd_splashPage);
-        lv_obj_set_size(shineClip[i], SHINE_W, LOGO_H);
-        lv_obj_remove_flag(shineClip[i], LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_bg_opa(shineClip[i], LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(shineClip[i], 0, 0);
-        lv_obj_set_style_pad_all(shineClip[i], 0, 0);
-        lv_obj_align(shineClip[i], LV_ALIGN_CENTER,
-                     -LOGO_W / 2 + i * SHINE_W + SHINE_W / 2, -30);
-
-        lv_obj_t * t = lv_label_create(shineClip[i]);
-        lv_label_set_text(t, LOGO_TEXT);
-        lv_obj_set_style_text_font(t, &lv_font_tt_44, 0);
-        lv_obj_set_style_text_color(t, lv_color_white(), 0);
-        lv_obj_set_size(t, LOGO_W, LOGO_H);
-        lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
-        /* A faixa i comeca em (-LOGO_W/2 + i*SHINE_W) a partir do centro, e a
-         * base comeca em -LOGO_W/2. Para as letras coincidirem, a copia recua
-         * exatamente o quanto a faixa avancou. Qualquer outra conta joga a
-         * janela nas margens vazias do rotulo e nao se ve brilho nenhum. */
-        lv_obj_set_pos(t, -i * SHINE_W, 0);
-
-        lv_obj_add_flag(shineClip[i], LV_OBJ_FLAG_HIDDEN);
-    }
 
     /* Barra fina no rodape. Continua sendo diagnostico e nao enfeite: parando
      * antes do fim, diz qual init travou. */
@@ -302,20 +374,37 @@ void SplashRestoreSaved(void)
     examFlowCheckInterrupted();
 }
 
-void SplashInit()
+/** O brilho. Chamado por SplashTask quando a ultima tela fica montada, para
+ *  correr com o laco livre. */
+static void startShine(void)
 {
-    buildSplashVisual();
-
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, wd_splashPage);
     lv_anim_set_values(&a, 0, 1000);
     lv_anim_set_duration(&a, SHINE_MS);
-    lv_anim_set_delay(&a, SHINE_HOLD_MS);
+    /* Logo depois da montagem as telas novas rodam as suas tarefas pela
+     * primeira vez e o laco fica ~55 ms ocupado (medido no kit em 18/11/2026).
+     * O brilho espera isso passar com a marca parada, em vez de nascer com um
+     * tranco. */
+    lv_anim_set_delay(&a, 150);
     lv_anim_set_exec_cb(&a, shineExec);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
     lv_anim_set_completed_cb(&a, shineDoneCb);
     lv_anim_start(&a);
+
+    /* Durante o brilho, o temporizador das animacoes a 8 ms. Ele conta o
+     * periodo a partir de quando de fato rodou: a 16 ms, com o laco chegando
+     * 1 a 3 ms atrasado, os passos saiam a cada 17-19 ms, mais devagar que a
+     * varredura do painel (15,98 ms), e de vez em quando uma varredura ficava
+     * sem passo novo (o tranco). A posicao sai do tempo decorrido, entao rodar
+     * mais vezes so garante um passo por varredura. Volta a 16 ms no fim. */
+    lv_timer_set_period(lv_anim_get_timer(), 8);
+}
+
+void SplashInit()
+{
+    buildSplashVisual();
 
     lv_timer_create(SplashTask, 20, NULL);
 
@@ -401,15 +490,17 @@ void SplashTask(lv_timer_t * timer)
         if(initScreen > CAL_ALARMS_INIT) {
             initDone = true;
             lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
+            /* O leiaute das telas recem-montadas antes do brilho: o LVGL o
+             * calcula no quadro seguinte, e esse quadro seria o primeiro do
+             * brilho (85 ms parado no kit, 18/11/2026). */
+            lv_obj_update_layout(lv_screen_active());
+            startShine();
         }
     }
 
-    /* Espera as DUAS coisas: as telas construidas e o brilho terminado.
-     *
-     * A inicializacao acaba em ~220 ms e a animacao dura 1,7 s, entao na
-     * pratica quem manda e o brilho. A condicao dupla existe para o caso
-     * inverso: numa placa mais lenta, ou com uma tela nova custando mais, o
-     * splash espera a inicializacao em vez de entregar tela pela metade. */
+    /* Espera as DUAS coisas: as telas construidas e o brilho terminado. O
+     * brilho so comeca quando a montagem acaba, entao quem fecha e ele; a
+     * condicao dupla fica para o brilho nunca ser dado por terminado antes. */
     if(initDone && shineDone)
     {
         lv_timer_pause(timer);

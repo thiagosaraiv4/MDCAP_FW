@@ -6592,17 +6592,19 @@ static void runBrilhoTests()
      * o "restaurar" da pergunta restaura. Um limite ligado de proposito para
      * o apagamento ser visivel. */
     hmbl.settings.Alarms[VO2].maxEnable = true;
-    const auto limitesAntes = hmbl.settings.Alarms;
+    /* A struct inteira: `auto` de um vetor C copiaria so o ponteiro, e o
+     * memcmp compararia o vetor com ele mesmo (foi assim ate a correcao). */
+    const auto copiaDosAjustes = hmbl.settings;
     lv_obj_t * pergunta = lv_obj_get_parent(calServiceRestoreButton());
     lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
     navCheck("RS-IHM-11: restaurar a fabrica pergunta antes e o primeiro toque nao apaga nada",
              !lv_obj_has_flag(pergunta, LV_OBJ_FLAG_HIDDEN) &&
-             memcmp(hmbl.settings.Alarms, limitesAntes, sizeof(limitesAntes)) == 0 &&
+             memcmp(hmbl.settings.Alarms, copiaDosAjustes.Alarms, sizeof(hmbl.settings.Alarms)) == 0 &&
              hmbl.settings.general.backLigth == 90 && backlightApplied() == 90);
     lv_obj_send_event(calServiceCancelResetButton(), LV_EVENT_CLICKED, NULL);
     navCheck("RS-IHM-11: cancelar fecha a pergunta e nao apaga nada",
              lv_obj_has_flag(pergunta, LV_OBJ_FLAG_HIDDEN) &&
-             memcmp(hmbl.settings.Alarms, limitesAntes, sizeof(limitesAntes)) == 0 &&
+             memcmp(hmbl.settings.Alarms, copiaDosAjustes.Alarms, sizeof(hmbl.settings.Alarms)) == 0 &&
              hmbl.settings.general.backLigth == 90);
     lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
     lv_obj_send_event(calServiceRestoreButton(), LV_EVENT_CLICKED, NULL);
@@ -7274,6 +7276,110 @@ static void acRedesenha(void)
 static QString acTexto(lv_obj_t * o)
 {
     return QString::fromUtf8(lv_label_get_text(o));
+}
+
+/* ---- C-M4: A SINALIZACAO DE ALARME, CONFERIDA PELO QUE A BARRA DESENHA (revisao de 24/11/2026)
+ *
+ * A cor da faixa por prioridade, o sino com a pausa armada e a prioridade dos
+ * fisiologicos nao tinham caso: trocar o vermelho da alta pelo ambar, fixar o
+ * sino, ou rebaixar a FiO2 passava verde. Pelo appAlarmTaskForTest(), que e o
+ * tique da barra do produto. A pausa diante de condicao nova de mesma
+ * prioridade e decisao do RT e fica sem caso de proposito.
+ * Controles: tools/controles/alarme-sinalizacao.py.
+ * ------------------------------------------------------------------------ */
+static bool sgCorDaFaixa(alarmTech_t t, lv_color_t esperada)
+{
+    alarmsInit();
+    alarmsSetCondition(t, true);
+    lv_obj_t * faixa = appStatusAlarmLabel();
+    bool acesa = false, outra = false;
+    for(int i = 0; i < 24; i++) {
+        appAlarmTaskForTest();
+        const lv_color_t c = lv_obj_get_style_text_color(faixa, LV_PART_MAIN);
+        if(lv_color_eq(c, esperada))          acesa = true;
+        else if(!lv_color_eq(c, COL_TEXT_TER)) outra = true;
+    }
+    const bool sino = lv_color_eq(lv_obj_get_style_text_color(appStatusBellIcon(), LV_PART_MAIN), esperada);
+    alarmsSetCondition(t, false);
+    alarmsInit();
+    return acesa && !outra && sino;
+}
+
+static void runAlarmeSinalizacaoTests()
+{
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+    /* A struct inteira, e nao o vetor: `auto` de um vetor C copia so o ponteiro. */
+    const auto ajustesAntes = hmbl.settings;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    loadCalHomeScreen();
+
+    navCheck("C-M4: alarme de prioridade alta pinta a faixa e o sino de vermelho",
+             sgCorDaFaixa(ALARM_TECH_SENSOR_LINK, COL_ALARM));
+    navCheck("C-M4: alarme de prioridade media pinta a faixa e o sino de ambar",
+             sgCorDaFaixa(ALARM_TECH_STORAGE_FAIL, COL_WARN));
+    navCheck("C-M4: alarme de prioridade baixa pinta a faixa e o sino da cor da baixa",
+             sgCorDaFaixa(ALARM_TECH_LIMITS_LOST, COL_ACCENT_2));
+
+    /* O sino: o de sempre com o som ativo, o de pausa com a pausa armada. */
+    alarmsInit();
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+    appAlarmTaskForTest();
+    const QString semPausa = QString::fromUtf8(lv_label_get_text(appStatusBellIcon()));
+    alarmsSilence();
+    appAlarmTaskForTest();
+    const QString comPausa = QString::fromUtf8(lv_label_get_text(appStatusBellIcon()));
+    navCheck("C-M4: com a pausa armada o sino muda para o de pausa, e sem ela e o sino de sempre",
+             alarmsAudioPaused() && semPausa == QString::fromUtf8(ICON_BELL) &&
+             comPausa == QString::fromUtf8(ICON_BLOCK));
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    alarmsInit();
+
+    /* A prioridade dos fisiologicos, com o paciente ao vivo. */
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    smLeitura.FiO2 = 18.0f;
+    smLeitura.FeO2 = 14.0f;
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    for(int v = 0; v < (int)(sizeof(hmbl.settings.Alarms) / sizeof(hmbl.settings.Alarms[0])); v++) {
+        hmbl.settings.Alarms[v].minEnable = false;
+        hmbl.settings.Alarms[v].maxEnable = false;
+    }
+    hmbl.settings.Alarms[FiO2].min       = 21;
+    hmbl.settings.Alarms[FiO2].minEnable = true;
+    examFlowEnterMonitoring();
+    smPasso(4);
+    for(int i = 0; i < 30; i++) appAlarmTaskForTest();
+    navLog << QString("      C-M4: FiO2 18 com minimo 21: prioridade %1, '%2'")
+                  .arg((int)alarmsHighest())
+                  .arg(QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : "(nenhuma)"));
+    navCheck("C-M4: FiO2 abaixo do minimo e alarme de prioridade ALTA, com a mensagem da FiO2",
+             alarmsHighest() == ALARM_PRIO_HIGH &&
+             QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : "") == QString::fromUtf8(TXT(STR_AL_FIO2_LOW)));
+
+    hmbl.settings.Alarms[FiO2].minEnable = false;
+    hmbl.settings.Alarms[VO2].min        = 300;
+    hmbl.settings.Alarms[VO2].minEnable  = true;
+    smLeitura.FiO2 = 21.0f;
+    smLeitura.FeO2 = 17.0f;
+    smPasso(4);
+    for(int i = 0; i < 30; i++) appAlarmTaskForTest();
+    navCheck("C-M4: VO2 abaixo do minimo e alarme de prioridade MEDIA, com a mensagem do VO2",
+             alarmsHighest() == ALARM_PRIO_MEDIUM &&
+             QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : "") == QString::fromUtf8(TXT(STR_AL_VO2_LOW)));
+
+    memcpy(hmbl.settings.Alarms, ajustesAntes.Alarms, sizeof(hmbl.settings.Alarms));
+    examFlowAbort();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    hmbl.settings.general.idiom = idiomaAntes;
+    appAlarmTaskForTest();
+    loadCalHomeScreen();
 }
 
 static void runAlarmeContagemTests()
@@ -14887,6 +14993,8 @@ static void runNavTest()
     runRetomarEncerradoTests();
 
     runAlarmeContagemTests();
+
+    runAlarmeSinalizacaoTests();
 
     runToqueDuploTests();
 

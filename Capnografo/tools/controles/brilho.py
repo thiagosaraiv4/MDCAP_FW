@@ -26,4 +26,13 @@ SABOTAGENS = [
      'arquivo': SVC, 'espera': 'brilho: restaurar a fabrica',
      'de': '    resetSettings();\n    /* O brilho de fabrica vai ao painel na hora, e nao so no proximo arranque. */\n    backlightApply(hmbl.settings.general.backLigth);\n',
      'para': '    resetSettings();\n'},
+    # Revisao de 24/11/2026, D-05: a pergunta antes de apagar os limites.
+    {'id': 'L5', 'o_que': 'o botao do rodape restaura direto, sem perguntar (RS-IHM-11)',
+     'arquivo': SVC, 'espera': 'RS-IHM-11: restaurar a fabrica pergunta antes',
+     'de': '           SCR_H - 68, 364, COL_ALARM, COL_ALARM, askResetEvent), 0);\n',
+     'para': '           SCR_H - 68, 364, COL_ALARM, COL_ALARM, confirmResetEvent), 0);\n'},
+    {'id': 'L6', 'o_que': 'o cancelar da pergunta restaura em vez de fechar',
+     'arquivo': SVC, 'espera': 'RS-IHM-11: cancelar fecha a pergunta',
+     'de': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);\n',
+     'para': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmResetEvent), 0);\n'},
 ]

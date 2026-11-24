@@ -3940,6 +3940,37 @@ static void runFase1R8Tests()
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
     }
 
+    /* --- RS-ALM-10 (revisao de 24/11/2026, D-04): a falha FICA depois que a
+     * escrita volta a funcionar, e ate depois de finalizar; so a gravacao
+     * seguinte a apaga. Sem este caso, apagar o aviso na primeira amostra boa
+     * passava verde -- e o buraco continua no arquivo. */
+    {
+        const uint32_t idF = r8Gravando();
+        examStoreSimFailWrites(true);
+        examFlowTick(20000);                 /* amostra recusada */
+        examStoreSimFailWrites(false);
+        const bool subiu = alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+        examFlowTick(20000);                 /* a seguinte grava */
+        const bool aindaGravando = alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+        const uint32_t idFim = examFlowFinish();
+        examInfo_t inf[1];
+        examSample_t ult;
+        const bool listou = examStoreList(inf, 1, 0) == 1u && inf[0].id == idF &&
+                            inf[0].sampleCount > 0u &&
+                            examStoreReadSample(idF, inf[0].sampleCount - 1u, &ult);
+        navLog << QString("      RS-ALM-10: id %1, %2 amostras, a ultima em t = %3 s")
+                      .arg(idF).arg(listou ? inf[0].sampleCount : 0u).arg(listou ? ult.t_s : 0u);
+        navCheck("RS-ALM-10: a amostra depois da recusa foi gravada (o controle do caso)",
+                 idF != 0u && idFim == idF && subiu && listou && ult.t_s >= 50u);
+        navCheck("RS-ALM-10: a falha de gravacao fica acesa depois que a escrita volta e depois de finalizar",
+                 aindaGravando && alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        examFlowStartRecording();
+        navCheck("RS-ALM-10: a gravacao seguinte apaga a falha de gravacao",
+                 examFlowState() == EXAM_RECORDING && !alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        examFlowAbort();
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    }
+
     /* --- D6 (17/11/2026): id de exame apagado nao volta ---
      * O descartado e o mais novo do disco: com "maior existente + 1" o exame
      * seguinte recebia o mesmo id. */
@@ -6518,7 +6549,31 @@ static void runBrilhoTests()
     lv_obj_send_event(sl, LV_EVENT_VALUE_CHANGED, NULL);
     loadCalServiceScreen();
     settleAnims();
+
+    /* RS-IHM-11 PELO CAMINHO DO OPERADOR (revisao de 24/11/2026, D-05). Ate
+     * aqui o caso mandava o clique direto ao "restaurar" de DENTRO da pergunta,
+     * que o operador so ve depois do primeiro toque: ligar o botao do rodape
+     * direto a restauracao, apagando os limites de alarme sem perguntar,
+     * passava verde. Agora: o rodape so pergunta, o cancelar nao apaga, e so
+     * o "restaurar" da pergunta restaura. Um limite ligado de proposito para
+     * o apagamento ser visivel. */
+    hmbl.settings.Alarms[VO2].maxEnable = true;
+    const auto limitesAntes = hmbl.settings.Alarms;
+    lv_obj_t * pergunta = lv_obj_get_parent(calServiceRestoreButton());
+    lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("RS-IHM-11: restaurar a fabrica pergunta antes e o primeiro toque nao apaga nada",
+             !lv_obj_has_flag(pergunta, LV_OBJ_FLAG_HIDDEN) &&
+             memcmp(hmbl.settings.Alarms, limitesAntes, sizeof(limitesAntes)) == 0 &&
+             hmbl.settings.general.backLigth == 90 && backlightApplied() == 90);
+    lv_obj_send_event(calServiceCancelResetButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("RS-IHM-11: cancelar fecha a pergunta e nao apaga nada",
+             lv_obj_has_flag(pergunta, LV_OBJ_FLAG_HIDDEN) &&
+             memcmp(hmbl.settings.Alarms, limitesAntes, sizeof(limitesAntes)) == 0 &&
+             hmbl.settings.general.backLigth == 90);
+    lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
     lv_obj_send_event(calServiceRestoreButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("RS-IHM-11: confirmado, os limites de alarme voltam aos de fabrica e a pergunta fecha",
+             !hmbl.settings.Alarms[VO2].maxEnable && lv_obj_has_flag(pergunta, LV_OBJ_FLAG_HIDDEN));
     navCheck("brilho: restaurar a fabrica devolve o painel ao brilho de fabrica na hora",
              backlightApplied() == DEFAULT_BACKLIGHT && hmbl.settings.general.backLigth == DEFAULT_BACKLIGHT);
 

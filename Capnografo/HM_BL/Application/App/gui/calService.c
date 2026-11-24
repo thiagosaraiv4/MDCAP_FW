@@ -450,3 +450,5 @@ void loadCalServiceScreen(void)
 }
 
 lv_obj_t * calServiceRestoreButton(void) { return lb_btRestore ? lv_obj_get_parent(lb_btRestore) : NULL; }
+lv_obj_t * calServiceAskResetButton(void) { return lb_btReset ? lv_obj_get_parent(lb_btReset) : NULL; }
+lv_obj_t * calServiceCancelResetButton(void) { return lb_btCancel ? lv_obj_get_parent(lb_btCancel) : NULL; }

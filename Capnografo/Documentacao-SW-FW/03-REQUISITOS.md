@@ -234,6 +234,9 @@ verificação, está no DOC-SW-08 §7.
 | RS-ALM-14 | P-29 | ✅ no simulador, 16/10 |
 | RS-ALM-15 | P-19 | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |
 | RS-ALM-16 | P-33 | ✅ no simulador, 17/10 |
+| RS-ALM-17 | P-43 | ✅ no simulador |
+| RS-ALM-18 | P-47 | ✅ no simulador; **não visto no kit** |
+| RS-ALM-19 | P-05 | ✅ no simulador |
 | RS-ARM-01 | P-38 | ✅ 31/10: a conferência de amostra vale para resultado, gráfico ampliado e CSV (AUD-CORE-APP-013) |
 | RS-ARM-03 | P-27, P-37 | ✅ |
 | RS-ARM-05 | P-18 | 🟡 na aplicação desde 13/10: gravar, reler, recusar bloco corrompido e não dar por gravado o que falhou, para ajustes e para limites, no simulador com backend em RAM. 🟡 No firmware de demonstração os backends continuam em RAM: nada persiste no alvo. 31/10: a equação do predito persiste com os ajustes (AUD-CORE-APP-012) |
@@ -249,6 +252,8 @@ verificação, está no DOC-SW-08 §7.
 | RS-FLX-15 | P-24 | ✅ desde 07/10 |
 | RS-FLX-16 | P-32 | ✅ no simulador, 16/10 |
 | RS-FLX-17 | P-34 | ✅ no simulador, 17/10. O toque real no painel não foi refeito |
+| RS-FLX-18 | P-42 | ✅ no simulador |
+| RS-FLX-19 | P-46 | ✅ no simulador; **não visto no kit** |
 | RS-IHM-01 | P-42 | ✅ |
 | RS-IHM-03 | P-36 | ✅ |
 | RS-IHM-04 | P-40 | ✅ 31/10: toda abertura diz de quem é o gráfico, exame salvo lê sempre o arquivo, e o rodapé mostra paciente e data (AUD-CORE-APP-002 e AUD-CORE-APP-003). O total de energia de exame salvo fica "--" |
@@ -264,6 +269,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-MED-10 | P-15 | ⛔ R-6, Fase 3 |
 | RS-MED-11 | P-26 | 🟡 no simulador, 16/10 e 31/10 |
 | RS-MED-12 | P-39 | ✅ no simulador, 27/10; constantes a conferir pela equipe clínica. 31/10: o painel fecha ao sair da tela (AUD-CORE-APP-005) |
+| RS-MED-13 | P-26 | ✅ no simulador; **a confirmar com o contrato do MAG4** o que o `fault` dele quer dizer |
 | RS-PLT-03 | P-02 | 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT |
 | RS-PLT-05 | P-12 | ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade |
 | RS-PLT-07 | P-01 | ⛔ não implementado. Até 13/11/2026 esperava autorização para mexer em `demo_backends.*`; desde então o arquivo não é mais protegido (DOC-SW-09, regra 4) e o item depende só de ser priorizado |

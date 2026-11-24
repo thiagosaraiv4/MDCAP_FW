@@ -418,20 +418,43 @@ C) O ANEL INTEIRO POR SWD - para pegar os primeiros bytes
 10. QUANDO SOUBEREM O FORMATO: ONDE PLUGAR O PARSER
 ----------------------------------------------------------------
 
-O ponto de entrada e um so, e esta preparado.
+O ponto de entrada e um so: magUartDrena(), em
+HM_BL/Core/Src/mag_uart.c. Mas ele PRECISA MUDAR antes de
+receber o parser - nao basta acrescentar uma linha.
 
-Em HM_BL/Core/Src/mag_uart.c, a funcao magUartDrena() tira os
-bytes do anel e manda para a CN2. E ali que entra a chamada para
-o parser - depois de espelhar, para nao perder a observabilidade
-que ja existe:
+!! CORRIGIDO EM 24/11/2026 (revisao A1). Ate esta data este item
+mandava por a chamada do parser DEPOIS do usbCdcEnvia(), dentro
+da funcao como ela esta. Isso falha dos dois jeitos, e foi
+provado por programa:
+
+  - SEM a CN2 (o caso do PRODUTO), magUartDrena() sai na
+    primeira linha (!usbCdcPronto()) e o parser nao recebe NADA;
+  - COM a CN2, quando ela recusa um envio o indice nao anda, e o
+    mesmo lote volta na volta seguinte: o parser recebe bytes
+    REPETIDOS (com 70 % de aceite, 1,33 vez o que entrou).
+
+O jeito certo: o PARSER passa a ser o dono do indice de leitura,
+e a CN2 vira espelho do que o parser ja consumiu, sem poder
+segurar o indice:
 
     void magUartDrena(void)
     {
-        ...
-        if(usbCdcEnvia(lote, n)) s_le = le;
+        if(!s_pronta) return;           /* sem depender da CN2 */
+        ... tira ate 64 bytes para 'lote', ate s_escreve ...
+        if(n == 0u) return;
+        s_le = le;                      /* consumido, SEMPRE */
 
-        /* AQUI: entregar 'lote' com 'n' bytes ao interpretador */
+        magRecebe(lote, n);             /* o parser, em mag.c */
+
+        if(usbCdcPronto())              /* espelho best-effort: */
+            (void)usbCdcEnvia(lote, n); /* recusou, perdeu so a copia */
     }
+
+O que se perde com isso: a captura dos PRIMEIROS 1024 bytes que
+ficava no anel sem a CN2 (item 9). Enquanto o formato ainda for
+descoberta, mantenha a funcao como esta e use a CN2; quando o
+parser entrar, faca a troca acima e confira na bancada que o
+contador de perdidos (magUartPerdidos) fica em zero sem a CN2.
 
 Recomendacao de onde por a logica: em mag.c, nao aqui. O
 mag_uart.c e cola de placa - ele sabe de pino, clock e
@@ -441,8 +464,8 @@ para o parser sem placa nenhuma. Ha 654 casos rodando hoje por
 esse caminho.
 
 O molde ja existe do lado do envio: magSetTransport() registra
-quem transmite. O simetrico seria algo como magRecebe(dados, n)
-em mag.c, chamado do ponto acima.
+quem transmite. O simetrico e o magRecebe(dados, n) do esboco acima, em
+mag.c.
 
 Duas coisas que a gente aprendeu aqui e que valem para o parser:
 

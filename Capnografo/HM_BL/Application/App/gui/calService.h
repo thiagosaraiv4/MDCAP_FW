@@ -22,6 +22,10 @@ void loadCalServiceScreen(void);
 lv_obj_t * calServiceLicensesLabel(void);
 /** O botao "restaurar" da confirmacao de fabrica, para a bateria. */
 lv_obj_t * calServiceRestoreButton(void);
+/** O botao do rodape que PERGUNTA antes de restaurar, e o "cancelar" da
+ *  pergunta, para a bateria (revisao de 24/11/2026, D-05). */
+lv_obj_t * calServiceAskResetButton(void);
+lv_obj_t * calServiceCancelResetButton(void);
 
 #ifdef __cplusplus
 }

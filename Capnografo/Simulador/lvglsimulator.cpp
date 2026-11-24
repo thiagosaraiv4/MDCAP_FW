@@ -6648,6 +6648,58 @@ static int itLinhaDaLista(uint32_t id)
     return -1;
 }
 
+/* ---- RS-MED-03: CADA LIMITE DE PLAUSIBILIDADE, DOS DOIS LADOS (revisao de 24/11/2026, D-06)
+ *
+ * So o ar (VO2 0, que tambem poe o RQ fora) tinha caso: afrouxar o RQ maximo
+ * para 3,00, ou tirar a FiO2 do predicado, passava verde. Aqui, com o exame ao
+ * vivo, um valor logo fora e outro logo dentro de cada limite; o resto da
+ * leitura e o paciente normal. Os numeros sao do RT (provisorios, DOC-SW-03
+ * §2) e nao mudam aqui. Controles: tools/controles/plausibilidade.py.
+ * ------------------------------------------------------------------------ */
+static bool plJulga(float vo2, float vco2, float fio2)
+{
+    smPaciente(vo2);
+    smLeitura.VCO2 = vco2;
+    smLeitura.FiO2 = fio2;
+    smLeitura.FeO2 = fio2 - 4.0f;
+    smPasso(2);
+    alarmsTick(100);
+    return alarmsTechActive(ALARM_TECH_SIGNAL_BAD);
+}
+
+static void runPlausibilidadeTests()
+{
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    examFlowEnterMonitoring();
+    smPasso(2);
+
+    navCheck("RS-MED-03: o paciente normal, ao vivo, nao acende sinal implausivel (o controle)",
+             examFlowPatientConnected() && !plJulga(250.0f, 200.0f, 21.0f));
+    navCheck("RS-MED-03: RQ 1,40 ao vivo acende sinal implausivel",   plJulga(250.0f, 350.0f, 21.0f));
+    navCheck("RS-MED-03: RQ 1,28 nao acende",                         !plJulga(250.0f, 320.0f, 21.0f));
+    navCheck("RS-MED-03: RQ 0,55 ao vivo acende sinal implausivel",   plJulga(250.0f, 137.5f, 21.0f));
+    navCheck("RS-MED-03: RQ 0,62 nao acende",                         !plJulga(250.0f, 155.0f, 21.0f));
+    navCheck("RS-MED-03: VO2 1300 ao vivo acende sinal implausivel",  plJulga(1300.0f, 1040.0f, 21.0f));
+    navCheck("RS-MED-03: VO2 1190 nao acende",                        !plJulga(1190.0f, 952.0f, 21.0f));
+    navCheck("RS-MED-03: VO2 25 ao vivo acende sinal implausivel",    plJulga(25.0f, 20.0f, 21.0f));
+    navCheck("RS-MED-03: VO2 35 nao acende",                          !plJulga(35.0f, 28.0f, 21.0f));
+    navCheck("RS-MED-03: FiO2 12 % ao vivo acende sinal implausivel", plJulga(250.0f, 200.0f, 12.0f));
+    navCheck("RS-MED-03: FiO2 16 % nao acende",                       !plJulga(250.0f, 200.0f, 16.0f));
+
+    examFlowAbort();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 static void runInterrompidoTests()
 {
     const uint16_t intervaloAntes = hmbl.settings.general.sampleIntervalS;
@@ -14789,6 +14841,8 @@ static void runNavTest()
     runFase1R4Tests();
 
     runFase1R8Tests();
+
+    runPlausibilidadeTests();
 
     runFase2R5Tests();
 

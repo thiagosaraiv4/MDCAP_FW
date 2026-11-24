@@ -1,6 +1,6 @@
 ﻿METABOLIX M1 — SIMULADOR DA INTERFACE
 Calorímetro indireto de beira de leito
-Versão 1.0.14 — 28/10/2026
+Versão 1.0.15 — 24/11/2026
 
 
 O QUE É
@@ -49,9 +49,11 @@ UM PERCURSO DE 10 MINUTOS
 
 1. Na tela inicial, toque em "Novo exame".
 
-2. Em "Paciente e modo de teste" já vem um paciente de demonstração
-   (masculino, 42 anos, 170 cm, 80 kg), no modo Espontâneo. Pode trocar os
-   dados: tocando num campo, o teclado sobe. Toque em "Continuar".
+2. Em "Paciente e modo de teste" o cadastro começa vazio: preencha nome,
+   sexo, nascimento, altura e peso (tocando num campo, o teclado sobe) e
+   escolha o modo, por exemplo Espontâneo. Um paciente que já fez exame
+   volta pelo "Buscar paciente", que traz o cadastro para conferir. Toque em
+   "Continuar".
 
 3. Em "Calibração e conexão" os três sensores se aprovam sozinhos em poucos
    segundos. Toque em "Iniciar teste".
@@ -63,23 +65,31 @@ UM PERCURSO DE 10 MINUTOS
      baixo troca a grandeza, e para os lados anda no tempo;
    - "Marcar evento", para marcar um momento (aspiração, troca de posição)
      com uma nota;
+   - "Limites", no rodapé, que leva direto aos limites de alarme deste
+     paciente;
    - o "i", no alto, que abre o resumo do dia;
    - tocar no arco PROT, que abre um teclado para o nitrogênio urinário
      de 24 h (em g/24 h). Com ele, a composição da energia separa a
      proteína da gordura e do carboidrato; sem ele, o PROT fica "--".
 
 5. Toque em "Finalizar teste". Abre o Resultado do exame, já nos melhores
-   5 minutos. Dá para mudar o início e o fim do trecho. O nitrogênio
-   urinário também pode ser digitado depois, no botão "Nitrogênio".
+   5 minutos. Dá para mudar o início e o fim do trecho. A porcentagem do
+   predito vem com a sigla da equação usada. O nitrogênio urinário também
+   pode ser digitado depois, no botão "Nitrogênio".
 
-6. Na tela inicial, "Exames" guarda os exames gravados: abrir, apagar ou
+6. De volta à monitoração com o exame encerrado, o botão vira "Repetir
+   exame": ele pergunta antes, com o nome do paciente, e só então começa
+   uma gravação nova para o mesmo paciente.
+
+7. Na tela inicial, "Exames" guarda os exames gravados: abrir, apagar ou
    exportar em CSV, que abre no Excel. O arquivo exportado vai para a pasta
    %LOCALAPPDATA%\MetabolixM1\hmbl-exames\export
    (cole esse caminho na barra de endereço do Explorador de Arquivos).
 
-7. Em "Ajustes": a equação de predito, o intervalo de média e os limites de
-   alarme; em "Abrir ajustes gerais", o idioma (português, inglês e
-   espanhol), o tema da tela, a data e a hora.
+8. Em "Ajustes": a equação de predito, o intervalo de média, o brilho e os
+   limites de alarme; em "Abrir ajustes gerais", o idioma (português, inglês
+   e espanhol), o tema da tela, a data e a hora. A cada paciente novo os
+   limites de alarme voltam aos valores de fábrica.
 
 
 O QUE GOSTARÍAMOS DE SABER

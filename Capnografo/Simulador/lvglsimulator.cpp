@@ -94,6 +94,8 @@ extern void examStoreInstallSimBackend();
 extern void settingsStoreInstallSimBackend();
 extern void calStoreInstallSimBackend();
 extern void alarmStoreInstallSimBackend();
+extern void alarmStoreSimFailSwap(bool on);
+extern QString alarmStoreSimPath(void);
 extern void examStoreSimFailWrites(bool on);
 extern void examStoreSimFailRemove(bool on);
 extern void examStoreSimFailExportAt(int n);
@@ -4858,6 +4860,38 @@ static void runPersistenciaTests()
     navCheck("RS-ALM-11: de prioridade baixa, com a mensagem propria",
              alarmsHighestTech() == ALARM_PRIO_LOW &&
              QString::fromUtf8(alarmsTopMessage()) == QString::fromUtf8(TXT(STR_AL_LIMITS_LOST)));
+
+    /* ===== B-4 (revisao de 24/11/2026): a troca do bloco no disco e atomica =====
+     * Pelo backend de ARQUIVO do simulador, e nao pelo de RAM acima. Ele gravava
+     * por "apaga e renomeia": uma queda entre os dois passos, ou o renomear que
+     * falha, deixava nenhum alarms.bin, e o arranque seguinte via EMPTY: os
+     * limites de fabrica, sem LIMITS_LOST. Agora a troca e um passo so, e a que
+     * falha deixa o bloco anterior. Controle: tools/controles/gravacao-atomica.py. */
+    {
+        QFile::remove(alarmStoreSimPath());
+        alarmStoreInstallSimBackend();
+        hmbl.settings.Alarms[VO2].max       = 487;
+        hmbl.settings.Alarms[VO2].maxEnable = true;
+        const bool gravou = alarmStoreSaveIfChanged();
+        hmbl.settings.Alarms[VO2].max = 473;
+        alarmStoreSimFailSwap(true);
+        const bool falhou = !alarmStoreSaveIfChanged() &&
+                            alarmStoreLastSaveResult() == ALARM_SAVE_FAILED;
+        alarmStoreSimFailSwap(false);
+        hmbl.settings.Alarms[VO2].max = 0;
+        const alarmStoreResult_t r = alarmStoreLoad();
+        navLog << QString("      B-4: gravou %1, a troca falhou %2; relido: desfecho %3, VO2 max %4")
+                      .arg(gravou).arg(falhou).arg((int)r).arg(hmbl.settings.Alarms[VO2].max);
+        navCheck("B-4: a troca do bloco de limites que falha deixa o bloco anterior inteiro no disco",
+                 gravou && falhou && r == ALARM_STORE_OK && hmbl.settings.Alarms[VO2].max == 487);
+        hmbl.settings.Alarms[VO2].max = 473;
+        const bool gravouDepois = alarmStoreSaveIfChanged();
+        hmbl.settings.Alarms[VO2].max = 0;
+        navCheck("B-4: e a gravacao seguinte troca o bloco (o controle)",
+                 gravouDepois && alarmStoreLoad() == ALARM_STORE_OK &&
+                 hmbl.settings.Alarms[VO2].max == 473);
+        QFile::remove(alarmStoreSimPath());
+    }
 
     /* ===== o aparelho volta a ser o da bateria ===== */
     settingsStoreInstall(NULL);

@@ -6,7 +6,9 @@
  * (ou em HM_BL_EXAMS, se definida). No equipamento entra outro backend — flash
  * ou FRAM — e nada acima de settingsBackend_t muda.
  *
- * Grava por arquivo temporario e renomeia. Escrever por cima do original e
+ * Grava por QSaveFile: escreve ao lado e troca o arquivo num passo so (ate
+ * 24/11/2026 era "temporario, apaga, renomeia", que deixava uma janela sem
+ * arquivo nenhum: revisao B-4). Escrever por cima do original e
  * perder a configuracao inteira se faltar energia no meio da escrita, e trocar
  * "volta ao padrao no reboot" por "volta ao padrao as vezes" seria piorar: o
  * segundo nao se reproduz.
@@ -16,6 +18,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 static QString settingsPath()
@@ -43,17 +46,20 @@ static bool simLoad(void * buf, uint32_t size)
 static bool simSave(const void * buf, uint32_t size)
 {
     const QString path = settingsPath();
-    const QString tmp  = path + ".tmp";
 
-    {
-        QFile f(tmp);
-        if(!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
-        if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) return false;
-        f.flush();
+    /* TROCA NUM PASSO SO (revisao de 24/11/2026, B-4). Ate esta data: escrevia
+     * um .tmp, APAGAVA o bloco e so entao renomeava. Uma queda entre os dois
+     * passos, ou o renomear que falha, deixava bloco nenhum, e o arranque
+     * seguinte lia "nunca gravado" em vez de "perdido". O QSaveFile escreve
+     * ao lado e, no commit(), substitui o arquivo de uma vez (MoveFileEx no
+     * Windows): ou fica o bloco velho inteiro, ou o novo. */
+    QSaveFile f(path);
+    if(!f.open(QIODevice::WriteOnly)) return false;
+    if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) {
+        f.cancelWriting();
+        return false;
     }
-
-    QFile::remove(path);            /* QFile::rename nao sobrescreve no Windows */
-    return QFile::rename(tmp, path);
+    return f.commit();
 }
 
 static const settingsBackend_t simBackend = { simLoad, simSave };

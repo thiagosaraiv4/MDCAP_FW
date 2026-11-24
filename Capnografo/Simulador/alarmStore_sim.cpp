@@ -7,13 +7,15 @@
  * a regra de recusa e "recusa tudo em vez de aplicar metade", e num arquivo
  * unico um brilho invalido deixaria o aparelho sem os limites configurados.
  *
- * Grava por temporario e renomeia, como os outros dois.
+ * Grava por QSaveFile, como os outros dois: a troca do arquivo e um passo so
+ * (revisao de 24/11/2026, B-4).
  */
 
 #include <alarmStore.h>
 
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 static QString alarmPath()
@@ -26,6 +28,12 @@ static QString alarmPath()
     return d + "/alarms.bin";
 }
 
+/* Para a bateria: o caminho do bloco, e a troca que falha depois de o bloco
+ * novo estar escrito ao lado -- a queda no pior instante do jeito antigo. */
+static bool g_falhaTroca = false;
+void alarmStoreSimFailSwap(bool on) { g_falhaTroca = on; }
+QString alarmStoreSimPath(void) { return alarmPath(); }
+
 static bool simLoad(void * buf, uint32_t size)
 {
     QFile f(alarmPath());
@@ -37,17 +45,24 @@ static bool simLoad(void * buf, uint32_t size)
 static bool simSave(const void * buf, uint32_t size)
 {
     const QString path = alarmPath();
-    const QString tmp  = path + ".tmp";
 
-    {
-        QFile f(tmp);
-        if(!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
-        if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) return false;
-        f.flush();
+    /* TROCA NUM PASSO SO (revisao de 24/11/2026, B-4). Ate esta data: escrevia
+     * um .tmp, APAGAVA o bloco e so entao renomeava. Uma queda entre os dois
+     * passos, ou o renomear que falha, deixava bloco nenhum, e o arranque
+     * seguinte lia "nunca gravado" em vez de "perdido". O QSaveFile escreve
+     * ao lado e, no commit(), substitui o arquivo de uma vez (MoveFileEx no
+     * Windows): ou fica o bloco velho inteiro, ou o novo. */
+    QSaveFile f(path);
+    if(!f.open(QIODevice::WriteOnly)) return false;
+    if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) {
+        f.cancelWriting();
+        return false;
     }
-
-    QFile::remove(path);            /* QFile::rename nao sobrescreve no Windows */
-    return QFile::rename(tmp, path);
+    if(g_falhaTroca) {
+        f.cancelWriting();
+        return false;
+    }
+    return f.commit();
 }
 
 static const alarmBackend_t simBackend = { simLoad, simSave };

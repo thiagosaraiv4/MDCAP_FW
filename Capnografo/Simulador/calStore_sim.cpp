@@ -12,7 +12,8 @@
  * invalido em aparelho descalibrado. No MCU a separacao importa ainda mais: a
  * calibracao precisa de meio que sobreviva ao que o conforto nao precisa.
  *
- * Grava por temporario e renomeia, como o settings_sim: perder a calibracao
+ * Grava por QSaveFile, como o settings_sim (troca num passo so desde
+ * 24/11/2026, revisao B-4): perder a calibracao
  * inteira por falta de energia no meio de uma escrita seria trocar um problema
  * reproduzivel por um que so acontece as vezes.
  */
@@ -21,6 +22,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QSaveFile>
 #include <QStandardPaths>
 
 static QString calPath()
@@ -49,17 +51,20 @@ static bool simLoad(void * buf, uint32_t size)
 static bool simSave(const void * buf, uint32_t size)
 {
     const QString path = calPath();
-    const QString tmp  = path + ".tmp";
 
-    {
-        QFile f(tmp);
-        if(!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return false;
-        if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) return false;
-        f.flush();
+    /* TROCA NUM PASSO SO (revisao de 24/11/2026, B-4). Ate esta data: escrevia
+     * um .tmp, APAGAVA o bloco e so entao renomeava. Uma queda entre os dois
+     * passos, ou o renomear que falha, deixava bloco nenhum, e o arranque
+     * seguinte lia "nunca gravado" em vez de "perdido". O QSaveFile escreve
+     * ao lado e, no commit(), substitui o arquivo de uma vez (MoveFileEx no
+     * Windows): ou fica o bloco velho inteiro, ou o novo. */
+    QSaveFile f(path);
+    if(!f.open(QIODevice::WriteOnly)) return false;
+    if(f.write(reinterpret_cast<const char *>(buf), size) != (qint64)size) {
+        f.cancelWriting();
+        return false;
     }
-
-    QFile::remove(path);            /* QFile::rename nao sobrescreve no Windows */
-    return QFile::rename(tmp, path);
+    return f.commit();
 }
 
 static const calBackend_t simBackend = { simLoad, simSave };

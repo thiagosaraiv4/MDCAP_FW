@@ -347,7 +347,7 @@ A mesma árvore `Application/` compila nos dois. O que muda:
 | Relógio do exame | `examTimerTick(agora − antes)`, com `HAL_GetTick` | o mesmo `examTimerTick`, com o tique do LVGL; a bateria injeta o delta |
 | Sensor | gerador sintético | exame real em loop; ar sem exame |
 | Armazenamento | RAM | arquivo |
-| Falha de `assert` | laço infinito, tela congelada | grava `lv_assert.txt` e aborta |
+| Falha de `assert` | `LV_ASSERT`: tela vermelha, LEDs e `g_falta` 7, desde 17/11/2026; o `assert()` da newlib ainda termina em laço com a tela congelada (R16-16) | grava `lv_assert.txt` e aborta |
 | Calibração | 6.667 ms por passo (40 s no total) | 500 ms por passo |
 | Modo inicial | Ventilador | Espontâneo |
 | Entrada | toque | toque, mouse e atalhos de teclado do tour |

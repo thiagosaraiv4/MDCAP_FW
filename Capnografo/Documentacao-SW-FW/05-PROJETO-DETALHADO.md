@@ -21,7 +21,7 @@ guardam estado próprio (cabeçalho de `examFlow.h`).
 
 | Função | Transição | Chamada por |
 |---|---|---|
-| `examFlowStartSetup` | → SETUP; se gravava, descarta; esquece resumo e marcadores do exame anterior | cartão "Novo exame" (`calHome.c`) |
+| `examFlowStartSetup` | → SETUP; se gravava, encerra o MAG e descarta; esquece resumo, marcadores e a falha de gravação do exame anterior; zera o cadastro (`hmbl.patient`, decisão 1 de 18/11); volta os limites de alarme aos de fábrica e os grava (decisão 2, RS-ALM-17) | cartão "Novo exame" (`calHome.c`) |
 | `examFlowSetupDone` | SETUP → CALIBRATING | tela de cadastro |
 | `examFlowCalibrationPassed` | CALIBRATING → READY, zera o tempo | tela de calibração |
 | `examFlowEnterMonitoring` | IDLE, SETUP, CALIBRATING ou READY → READY; RECORDING e FINISHED ficam (D-12, 16/10) | "Retomar", semeadura de demonstração |
@@ -71,7 +71,9 @@ backend.
 **Conhecido:** o sinal dos valores não é conferido na entrada, à espera do
 contrato do MAG4. O tempo sem quadro só conta se `sensorsTick` rodar
 periodicamente (N-7, P-44), e sensor congelado (sequencial repetido) não é
-detectado. Quadro com `fault` conta como medida de agora (AUD-CORE-APP-016).
+detectado. Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
+confirmar com o contrato do MAG4): `sensors.c` só o aceita como leitura de agora se
+for finito e sem `fault`. Até 18/11 contava como medida (AUD-CORE-APP-016).
 
 ---
 
@@ -81,7 +83,10 @@ detectado. Quadro com `fault` conta como medida de agora (AUD-CORE-APP-016).
 técnico separado de fisiológico; pausa de áudio limitada a 120 s
 (`ALARM_SILENCE_MS`); elevação de prioridade rearma o som; sinalizador na barra
 de status, que a navegação nunca esconde. Com mais de uma condição ativa, a
-faixa mostra a mais grave e "+N" (D-16, 17/10).
+faixa mostra a mais grave e "+N" (D-16, 17/10). **Exceção desde 18/11 (decisão 7,
+RS-ALM-19):** sem medida de agora, a faixa mostra a causa técnica (enlace, falha
+ou sinal), mesmo que haja fisiológico de prioridade maior ativo, que é de um
+número que já não se mede.
 
 | Condição técnica | Prioridade |
 |---|---|
@@ -105,7 +110,9 @@ encerrado pelo teto de 24 h (D-10, 16/10). SETUP e CALIBRATING ficam de fora
 de propósito (`alarms.c`, antes de `evaluate`), e o encerrado pelo operador desde 25/09
 (D-1). **A FR só é julgada no modo Ventilador** (D-2).
 
-**Limites:** de fábrica, os de calorimetria nascem desligados. O **máximo de FR
+**Limites:** de fábrica, os de calorimetria nascem desligados (sem indicação na
+tela: achado C-A1 de 24/11, decisão do RT). Voltam aos de fábrica, e são
+gravados, a cada "Novo exame" (decisão 2 de 18/11, RS-ALM-17). O **máximo de FR
 nasce ligado em 35 irpm**, por causa da ordem do enum (`resetSettings`, em `appDefaults.c`). Os
 valores sugeridos (`alarmsSuggestions`, em `alarms.c`) **não são limiares clínicos validados**:
 derivam das faixas de plausibilidade, enquanto a planilha de requisitos clínicos
@@ -140,6 +147,9 @@ aparece aqui.
   `wd_abort`, sobre um véu clicável que cobre a página; o exame segue andando.
   `abortDiscardEvent` só descarta se o estado ainda é `RECORDING`. O painel
   fecha sozinho se o exame acaba com ele aberto, e ao reentrar na tela.
+  **No exame encerrado o mesmo painel é a pergunta do "Repetir exame"**
+  (decisão 3 de 18/11, RS-FLX-19): com `dlgRepetir`, o botão grava um exame
+  novo, e só se o estado ainda é `FINISHED`; a pergunta não fecha sozinha.
 - **Plausibilidade só com o paciente ligado**: exame ao vivo (READY ou
   RECORDING), ou encerrado pelo teto de 24 h (D-10). Sem exame, o sensor lê o
   ar, e isso é o esperado.
@@ -178,7 +188,9 @@ de compilação (`EXAM_STATIC_ASSERT`). Mudar um campo sem subir a versão torna
 ilegíveis os exames gravados, sem erro visível; a trava impede.
 
 - **Toda falha de escrita é reportada** e vira `ALARM_TECH_STORAGE_FAIL`, que
-  fica até a gravação seguinte começar.
+  fica até a gravação seguinte começar, ou até o exame sair de cena
+  (`forgetPreviousExam`, achado D1 de 17/11; o texto do RS-ALM-10 ainda não diz
+  isso: A-M3 de 18/11, espera o RT).
 - **Encerrar reescreve o cabeçalho** com a contagem de amostras. Se falhar, o
   encerramento não é dado por concluído, e a tela permite repetir.
 - **Exame interrompido** (queda de energia, travamento) continua legível, e
@@ -307,7 +319,7 @@ contra os artigos originais por profissional da área.**
 |---|---|
 | `main.c` | arranque, `g_bootStep`, laço, `Error_Handler` |
 | `lvgl_port.c` | reservado ao driver LTDC do LVGL; compila vazio (`LV_USE_ST_LTDC` 0). O flush mora em `main.c` |
-| `board_shim.c` | o que o kit não tem: TIM3/TIM15 sem saída, `PRH_EN` e `LTDC_EN` sem efeito, RTC, GPU2D |
+| `board_shim.c` | o que o kit não tem: TIM15 sem saída (no kit o **TIM3 é a luz do painel**, canal 4, PE6; o produto usa o TIM3 canal 2 no buzzer), `PRH_EN` e `LTDC_EN` sem efeito, RTC, GPU2D, com o teto de 2 s na espera da GPU |
 | `mag_uart.c` | UART4, ISR por byte, anel de 1.024 B, contadores `recebidos`, `perdidos`, `erros` |
 | `usbd_*` | porta serial virtual (CDC) na CN2 |
 | `demo_backends.c` | sensores sintéticos e armazenamento em RAM, só com `DEMO=1` |
@@ -317,6 +329,9 @@ contra os artigos originais por profissional da área.**
 mudam como qualquer outro arquivo (DOC-SW-09, regra 4). As condições de bancada
 do R-1 e do R-7 continuam (DOC-SW-10).
 
-**Conhecido:** todo caminho de falha (`Error_Handler`, `FaltaFatal`,
-`LV_ASSERT_HANDLER`, `assert` da newlib, espera da GPU sem teto) termina em laço
-infinito com a tela congelada, e não há watchdog (R-1).
+**Conhecido:** desde 17/11 (`aa4c7a4`, provado no kit na bancada 6), `Error_Handler`,
+`FaltaFatal` e `LV_ASSERT_HANDLER` desligam a camada do LTDC e deixam o fundo
+vermelho, com os LEDs piscando e `g_falta` dizendo qual (7 = assert); a espera da
+GPU tem teto de 2 s (bit 31 de `g_gpu2dErro`). **Ainda congelam sem tela de
+falha:** IRQ sem tratador (`Default_Handler`), a espera `nema_wait_irq_brk` da
+GPU e o laço vivo. Não há watchdog (R-1).

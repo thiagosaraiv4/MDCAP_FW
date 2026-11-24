@@ -60,7 +60,25 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 31/10/2026
+## 3. Resultados de 24/09 a 24/11/2026
+
+**De 11 a 24/11: o que mudou de registro.** Até a revisão de 24/11 (D-10) este
+parágrafo parava em 10/11, e o resto vivia só no ESTADO e nas pastas de bancada.
+Cada rodada abaixo é a oficial do dia, com os nomes conferidos contra a anterior.
+
+| Data | Bateria | Controles negativos pegos | No kit |
+|---|---|---|---|
+| 11/11 | 1448/0 | `bancada-2.py` | bancada 2: perfil por função (50 a 59 ms por página inteira) |
+| 12/11 | — | — | bancada 3: invalidação das páginas escondidas (`d2f2380`) e rasgo nas trocas (`2a3e333`, `9686731`), vistos e medidos |
+| 13/11 | 1450/0 e 1456/0 | `licencas-blocos.py` (B1, B2); `escalas-imagem.py` | bancada 4: ritmo do painel; as escalas como imagem levam a troca de gráficos de 31 para ~62 quadros/s |
+| 14/11 | 1460/0 e 1465/0 | `brilho.py` (L1 a L4); `gesto-direcao.py` (T1 a T3) | brilho visto no painel |
+| 17/11 | 1468/0 e 1473/0 | J1, J2 e K1 a K3; T1 a T5 | bancada 6: falta do núcleo, assert e GPU presa provocados por SWD, tela vermelha e LEDs; trava do gesto com o dedo do RT |
+| 18/11 | 1473/0, 1493/0 e 1498/0 | `decisoes-rt.py` (11), `sem-medida.py` (14), `alarmes-armazenamento.py`, `resultado-janela.py` | bancadas 5 e 7: envio por lista da GPU e volta do contador (`9c4291e`); bancada 8: abertura vista fluida no build da sonda |
+| 24/11 | 1504/0 (`a039fdc`) e 1512/0 (exame ilegível, B-1 e B-2) | `brilho.py` (L5, L6), `alarmes-armazenamento.py` (K5, K6), `exame-ilegivel.py` (I1 a I6); âncoras dos 43 arquivos, 0 com problema | nenhum: kit fora do PC |
+
+O `arrasto-toque.py` é do arnês de toque real e ainda não rodou pelo
+`controle-negativo-toque.py`. Os detalhes de cada dia estão no ESTADO e em
+`D:\arquivo-capnografo\bancada-1` a `bancada-8`.
 
 **10/11: primeira sessão no kit (STM32U5G9J-DK2 ligado ao PC de desenvolvimento), com o
 RT na frente dele.** Medido por SWD com `tools/bancada-desempenho.py`, sem parar o
@@ -644,6 +662,12 @@ não vale para as telas com exame.** O terceiro defeito expôs um ponto do
 produto, registrado como P-24 (DOC-SW-10 §3).
 
 **25/09, R-2 e R-3:** bateria 988 ok / 0 falhas; cinco sabotagens.
+**Nota de 24/11/2026 (revisão D-03):** estas cinco sabotagens, as oito do
+parágrafo seguinte, as cinco da Fase 1 de 24/09 e o controle do REV-35 de 06/09
+foram feitos fora de `tools/controles/` e **não existem mais**: não se refazem.
+Os requisitos de controle de risco que ficaram sem controle reproduzível
+(RS-ALM-01, RS-ALM-04, RS-ALM-13, RS-FLX-13, RS-MED-06 e o limiar de 10 % do
+RS-MED-04) estão no relatório D, `revisoes-2026-11-24\D-rastreabilidade-62304.md`.
 
 **25/09, depois da auditoria da documentação:** bateria **966 ok / 0 falhas**.
 São os 932 de antes, conferidos pelo nome, e 34 casos novos em
@@ -671,15 +695,18 @@ O histórico de resultados por emissão está no `RELATORIO_SW_FW.md` §4.2.
 | **Qualquer medida real** | não há analisador ligado nem gás |
 | Recepção da UART4 | nunca ligada a um analisador |
 | Alarme sonoro | não há som no firmware nem buzzer no kit |
-| Comportamento em falha no alvo | sem watchdog; nunca provocado na placa |
-| Desempenho no alvo com as telas atuais | o firmware com as telas novas não foi gravado |
+| Comportamento em falha no alvo | sem watchdog. Provocado na placa em 17/11 (bancada 6): falta do núcleo, assert e GPU presa deixam a tela vermelha e os LEDs. IRQ sem tratador, `nema_wait_irq_brk` e laço vivo não têm tela de falha |
+| Desempenho no alvo com as telas atuais | medido nas bancadas 1 a 8 (10 a 18/11). As decisões de 18/11 e as correções de 24/11 não foram gravadas |
 | Persistência no alvo | backends em RAM no firmware de demonstração |
 | Persistência de ajustes e limites, **no alvo** | verificada na aplicação em 13/10, com backend em RAM; no firmware não há meio não volátil |
 | Relógio do exame em tempo real, **no alvo** | no simulador o delta é injetado (06/10); na placa ele vem de `HAL_GetTick`, e só lá se mede |
 
 Provado em silício até hoje: tela e toque (28/08), GPU NeoChrom (29/08), porta
 serial virtual USB (29/08), leitura do estado por SWD com o framebuffer baixado
-em PNG (01/09), `HAL_GetTick` a 1 kHz e `SystemCoreClock` a 160 MHz.
+em PNG (01/09), `HAL_GetTick` a 1 kHz e `SystemCoreClock` a 160 MHz. Desde 10/11,
+no kit: desempenho e cache de glifo (10/11), invalidação e rasgo (12/11), ritmo
+do painel (13/11), brilho (14/11), paradas visíveis e trava do gesto (17/11),
+envio por lista da GPU e volta do contador (18/11).
 
 ## 5. Matriz de rastreabilidade
 

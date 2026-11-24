@@ -25,6 +25,8 @@ void loadExamListScreen(void);
  * exercitado — pedir, cancelar, confirmar, e a recusa com exame em gravacao. */
 lv_obj_t * examListRow(uint32_t i);
 lv_obj_t * examListDeleteButton(void);
+lv_obj_t * examListOpenButton(void);
+lv_obj_t * examListExportButton(void);
 lv_obj_t * examListConfirmPanel(void);
 lv_obj_t * examListConfirmYes(void);
 lv_obj_t * examListConfirmNo(void);

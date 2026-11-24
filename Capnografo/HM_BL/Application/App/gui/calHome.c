@@ -536,8 +536,14 @@ static void refreshState(void)
             appFormatClock(&tmv, hora, sizeof(hora), false);
             lv_snprintf(quando, sizeof(quando), " %02d/%02d %s", tmv.tm_mday, tmv.tm_mon + 1, hora);
         }
-        lv_label_set_text_fmt(lb_stateHint, "%s%s. %s", TXT(STR_INTERRUPTED_LAST), quando,
-                              TXT(STR_INTERRUPTED_NOTE));
+        /* Sem a hora da ultima amostra (relogio sem hora, ou o cabecalho
+         * ilegivel do B-1 de 24/11/2026), so a nota: "Ultima amostra." sem
+         * data nao diz nada. */
+        if(quando[0])
+            lv_label_set_text_fmt(lb_stateHint, "%s%s. %s", TXT(STR_INTERRUPTED_LAST), quando,
+                                  TXT(STR_INTERRUPTED_NOTE));
+        else
+            lv_label_set_text(lb_stateHint, TXT(STR_INTERRUPTED_NOTE));
     }
     else {
         /* SO AS TECNICAS. Fisiologico diz que o PACIENTE saiu da faixa, nao que

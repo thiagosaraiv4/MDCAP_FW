@@ -418,6 +418,24 @@ uint32_t examStoreCount(void)
     return (be && be->count) ? be->count() : 0;
 }
 
+/* POR QUE o cabecalho nao se le (revisao de 24/11/2026, B-2). Magico certo e
+ * versao maior que a deste firmware e exame de firmware mais novo, integro,
+ * que este nao sabe ler (depois de um downgrade). Qualquer outra recusa e dano:
+ * CRC, magico, leitura que falha. */
+static uint8_t unreadableWhy(uint32_t id)
+{
+    uint8_t  b[offsetof(examHeader_t, formatVersion) + sizeof(uint16_t)];
+    uint32_t magic;
+    uint16_t ver;
+    if(be->read(id, 0, b, sizeof(b))) {
+        memcpy(&magic, b + offsetof(examHeader_t, magic), sizeof(magic));
+        memcpy(&ver,   b + offsetof(examHeader_t, formatVersion), sizeof(ver));
+        if(magic == EXAM_MAGIC && EXAM_VERSION_OF(ver) > EXAM_FORMAT_VERSION)
+            return (uint8_t)EXAM_UNREADABLE_NEWER;
+    }
+    return (uint8_t)EXAM_UNREADABLE_DAMAGED;
+}
+
 uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
 {
     if(!be || !out || max == 0) return 0;
@@ -433,7 +451,20 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
 
     for(uint32_t i = 0; i < n && k < max; i++) {
         examHeader_t h;
-        if(!readHeader(ids[i], &h)) continue;   /* corrompido ou incompativel: pula */
+        if(!readHeader(ids[i], &h)) {
+            /* Corrompido ou incompativel. Ate 24/11/2026 era pulado (B-1 e B-2
+             * da revisao daquele dia): contava no total e na paginacao, mas
+             * nao aparecia nem se apagava, e o cabecalho rasgado por uma queda
+             * no meio da reescrita escondia horas de amostras intactas. Agora
+             * vem com o motivo e o resto zerado; a lista o mostra para apagar,
+             * e quem abre exame (resultado, arquivo de pacientes) rele o
+             * cabecalho e o pula. */
+            memset(&out[k], 0, sizeof(out[k]));
+            out[k].id         = ids[i];
+            out[k].unreadable = unreadableWhy(ids[i]);
+            k++;
+            continue;
+        }
 
         out[k].id               = ids[i];
         out[k].startEpoch       = h.startEpoch;
@@ -441,6 +472,9 @@ uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip)
         out[k].sampleIntervalMs = h.sampleIntervalMs;
         out[k].testMode         = h.testMode;
         out[k].examType         = h.examType;
+        /* Zerado AQUI tambem: quem chama reusa o vetor (a lista o tem
+         * estatico), e o legivel herdava o "ilegivel" da listagem anterior. */
+        out[k].unreadable       = 0u;
         out[k].interrupted      = (uint8_t)(((h.formatVersion & EXAM_VERSION_OPEN) != 0u) &&
                                             !(recording && ids[i] == curId));
         memcpy(out[k].patientName, h.patientName, EXAM_NAME_LEN);

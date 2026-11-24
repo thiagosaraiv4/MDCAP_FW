@@ -98,6 +98,14 @@ static const strLang_t str[STR_COUNT] = {
     /* Exame comecado com o relogio sem hora (D-15): no lugar da data, que
      * sairia 00/01/1900. */
     [STR_NO_DATE]          = {"sem data", "no date", "sin fecha"},
+    /* Exame cujo cabecalho nao se le (revisao de 24/11/2026, B-1 e B-2): na
+     * lista, no lugar da data e do nome, que nao se sabem. */
+    [STR_EXAM_DAMAGED]     = {"Exame ilegível (danificado)", "Unreadable exam (damaged)",
+                              "Examen ilegible (dañado)"},
+    [STR_EXAM_NEWER]       = {"Exame de versão mais nova", "Exam from a newer version",
+                              "Examen de versión más nueva"},
+    [STR_ONLY_DELETE]      = {"só pode ser apagado", "can only be deleted",
+                              "solo se puede borrar"},
     [STR_EXAM_FINISHED] = {"Teste finalizado", "Test finished",
                            "Prueba finalizada"},
     [STR_RESUME_HINT] = {"Toque para voltar a monitoração.",

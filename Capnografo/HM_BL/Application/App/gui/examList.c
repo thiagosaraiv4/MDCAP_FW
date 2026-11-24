@@ -130,15 +130,18 @@ static void refreshSelection(void)
     /* Exportar so faz sentido com exame escolhido. Desabilitado de verdade e
      * nao apenas apagado, pela mesma razao do "Iniciar teste" da calibracao. */
     bool on = (selected >= 0);
-    if(on) lv_obj_remove_state(bt_export, LV_STATE_DISABLED);
-    else   lv_obj_add_state(bt_export, LV_STATE_DISABLED);
-    lv_obj_set_style_bg_color(bt_export, on ? COL_ACCENT : COL_BG_PANEL, 0);
-    lv_obj_set_style_text_color(lb_export, on ? COL_ON_ACCENT : COL_TEXT_TER, 0);
+    /* Exame ilegivel (revisao de 24/11/2026, B-2): nao ha o que abrir nem
+     * exportar, so apagar. */
+    bool abre = on && rows[selected].unreadable == 0u;
+    if(abre) lv_obj_remove_state(bt_export, LV_STATE_DISABLED);
+    else     lv_obj_add_state(bt_export, LV_STATE_DISABLED);
+    lv_obj_set_style_bg_color(bt_export, abre ? COL_ACCENT : COL_BG_PANEL, 0);
+    lv_obj_set_style_text_color(lb_export, abre ? COL_ON_ACCENT : COL_TEXT_TER, 0);
 
-    if(on) lv_obj_remove_state(bt_open, LV_STATE_DISABLED);
-    else   lv_obj_add_state(bt_open, LV_STATE_DISABLED);
-    lv_obj_set_style_text_color(lb_open, on ? COL_TEXT : COL_TEXT_TER, 0);
-    lv_obj_set_style_border_color(bt_open, on ? COL_BORDER : COL_BG_PANEL, 0);
+    if(abre) lv_obj_remove_state(bt_open, LV_STATE_DISABLED);
+    else     lv_obj_add_state(bt_open, LV_STATE_DISABLED);
+    lv_obj_set_style_text_color(lb_open, abre ? COL_TEXT : COL_TEXT_TER, 0);
+    lv_obj_set_style_border_color(bt_open, abre ? COL_BORDER : COL_BG_PANEL, 0);
 
     /* Apagar segue a mesma regra, mas nunca ganha a cor de acao principal: o
      * botao mais chamativo da tela nao pode ser o destrutivo. */
@@ -230,14 +233,14 @@ static void backEvent(lv_event_t * e)
 static void openEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    if(selected < 0) return;
+    if(selected < 0 || rows[selected].unreadable) return;
     loadCalResultsScreenFor(rows[selected].id);
 }
 
 static void exportEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
-    if(selected < 0) return;
+    if(selected < 0 || rows[selected].unreadable) return;
 
     /* Nome com o id do exame: dois exames do mesmo paciente no mesmo dia nao
      * podem se sobrescrever no pendrive. */
@@ -321,6 +324,12 @@ static void formatMain(const examInfo_t * r, char * buf, uint32_t len)
     struct tm tmv;
     char hora[16];
     const char * nome = r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED);
+    /* Cabecalho ilegivel (B-2, 24/11/2026): nao se sabe data nem nome. */
+    if(r->unreadable) {
+        lv_snprintf(buf, len, "%s", TXT(r->unreadable == EXAM_UNREADABLE_NEWER ? STR_EXAM_NEWER
+                                                                               : STR_EXAM_DAMAGED));
+        return;
+    }
     /* Exame comecado com o relogio sem hora (R16-11, decisao D-15) tem inicio 0,
      * e a conversao recusa e zera a struct: a linha saia "00/01/1900 00:00". */
     if(!appLocalTimeFromEpoch(r->startEpoch, &tmv)) {
@@ -335,6 +344,10 @@ static void formatMain(const examInfo_t * r, char * buf, uint32_t len)
 static void formatMeta(const examInfo_t * r, char * buf, uint32_t len)
 {
     char dur[24];
+    if(r->unreadable) {
+        lv_snprintf(buf, len, "%s", TXT(STR_ONLY_DELETE));
+        return;
+    }
     examListFormatDuration(examSeconds(r), dur, sizeof(dur));
     /* O interrompido diz que e (R16-07, decisao D-14): o arquivo de um exame que
      * o reinicio cortou era igual ao de um completo. Mesma cor da linha: a
@@ -358,6 +371,16 @@ static void deleteAskEvent(lv_event_t * e)
      * e confirmar "apagar Maria Apareci..." e pior do que nao repetir nada.
      * O nome aqui quebra linha em vez de cortar, entao cabe inteiro. */
     const examInfo_t * r = &rows[selected];
+    if(r->unreadable) {
+        /* B-2 (24/11/2026): do ilegivel nao ha nome, data nem duracao para
+         * repetir; a confirmacao diz o que ele e. */
+        lv_label_set_text(lb_confirmName, TXT(r->unreadable == EXAM_UNREADABLE_NEWER ? STR_EXAM_NEWER
+                                                                                     : STR_EXAM_DAMAGED));
+        for(int i = 0; i < CF_FIELDS; i++) lv_label_set_text(lb_cfVal[i], "-");
+        lv_obj_remove_flag(wd_scrim,   LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
     lv_label_set_text(lb_confirmName,
                       r->patientName[0] ? r->patientName : TXT(STR_UNIDENTIFIED));
 
@@ -567,6 +590,8 @@ static void buildConfirmPanel(void)
 
 lv_obj_t * examListRow(uint32_t i)      { return i < MAX_ROWS ? rowBtn[i] : NULL; }
 lv_obj_t * examListDeleteButton(void)   { return bt_delete; }
+lv_obj_t * examListOpenButton(void)     { return bt_open; }
+lv_obj_t * examListExportButton(void)   { return bt_export; }
 lv_obj_t * examListConfirmPanel(void)   { return wd_confirm; }
 lv_obj_t * examListConfirmYes(void)     { return lb_confirmYes; }
 lv_obj_t * examListConfirmNo(void)      { return lb_confirmNo; }

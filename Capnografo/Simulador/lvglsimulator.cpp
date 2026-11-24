@@ -6710,6 +6710,100 @@ static void runInterrompidoTests()
              examFlowInterruptedId() == 0u &&
              QString::fromUtf8(lv_label_get_text(calHomeStateLabel())) != QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)));
 
+    /* --- B-1 e B-2 (revisao de 24/11/2026): o cabecalho rasgado pela queda ---
+     * O cabecalho e reescrito no lugar durante a gravacao, e a queda no meio
+     * dessa escrita deixa parte nova e parte velha: o CRC nao confere. Aqui o
+     * rasgo e feito no arquivo, 20 bytes trocados no meio do nome, como no
+     * relatorio B; as amostras ficam intactas. Antes o exame sumia da lista,
+     * nao se apagava, e a tela inicial nao avisava. Cada caso visto falhar com
+     * a regra desfeita (tools/controles/exame-ilegivel.py). */
+    {
+        examFlowEnterMonitoring();
+        smPasso(2);
+        examFlowStartRecording();
+        smPasso(130);
+        const uint32_t idR = examStoreRecordingId();
+        bool rasgou = false;
+        if(idR != 0u) {
+            QFile f(examStoreSimPath(idR));
+            char lixo[20];
+            memset(lixo, 0x5A, sizeof(lixo));
+            if(f.open(QIODevice::ReadWrite)) {
+                rasgou = f.seek((qint64)offsetof(examHeader_t, patientName)) &&
+                         f.write(lixo, sizeof(lixo)) == (qint64)sizeof(lixo);
+                f.close();
+            }
+        }
+        itReinicia();
+        examHeader_t hR;
+        navCheck("B-1: o exame gravando teve o cabecalho rasgado e o aparelho reiniciou (a preparacao)",
+                 idR != 0u && rasgou && !examStoreReadHeader(idR, &hR));
+        examInfo_t inf[1];
+        const uint32_t nl = examStoreList(inf, 1, 0);
+        navLog << QString("      B-1: id %1; lista %2, id %3, ilegivel %4; aviso id %5, '%6'")
+                      .arg(idR).arg(nl).arg(nl ? inf[0].id : 0u).arg(nl ? (int)inf[0].unreadable : -1)
+                      .arg(examFlowInterruptedId())
+                      .arg(QString::fromUtf8(lv_label_get_text(calHomeStateHint())));
+        navCheck("B-2: o exame de cabecalho ilegivel aparece na lista, marcado como danificado",
+                 nl == 1u && inf[0].id == idR && inf[0].unreadable == EXAM_UNREADABLE_DAMAGED);
+        navCheck("B-1: e a tela inicial avisa a interrupcao, com o id dele e sem inventar a hora",
+                 examFlowInterruptedId() == idR &&
+                 QString::fromUtf8(lv_label_get_text(calHomeStateLabel())) == QString::fromUtf8(TXT(STR_INTERRUPTED_HOME)) &&
+                 QString::fromUtf8(lv_label_get_text(calHomeStateHint())) == QString::fromUtf8(TXT(STR_INTERRUPTED_NOTE)));
+        const int lr = itLinhaDaLista(idR);
+        if(lr >= 0) lv_obj_send_event(examListRow((uint32_t)lr), LV_EVENT_CLICKED, NULL);
+        navCheck("B-2: na tela de exames, a linha diz que o exame esta danificado e so o apagar fica disponivel",
+                 lr >= 0 &&
+                 QString::fromUtf8(lv_label_get_text(examListRowLabel((uint32_t)lr))) == QString::fromUtf8(TXT(STR_EXAM_DAMAGED)) &&
+                 QString::fromUtf8(lv_label_get_text(examListRowMeta((uint32_t)lr))) == QString::fromUtf8(TXT(STR_ONLY_DELETE)) &&
+                 lv_obj_has_state(examListOpenButton(), LV_STATE_DISABLED) &&
+                 lv_obj_has_state(examListExportButton(), LV_STATE_DISABLED) &&
+                 !lv_obj_has_state(examListDeleteButton(), LV_STATE_DISABLED));
+        const uint32_t totalAntes = examStoreCount();
+        lv_obj_send_event(examListDeleteButton(), LV_EVENT_CLICKED, NULL);
+        const bool perguntou = !lv_obj_has_flag(examListConfirmPanel(), LV_OBJ_FLAG_HIDDEN);
+        lv_obj_send_event(lv_obj_get_parent(examListConfirmYes()), LV_EVENT_CLICKED, NULL);
+        navCheck("B-2: e apagar, com a pergunta, tira o exame do armazenamento e o aviso da tela inicial",
+                 perguntou && examStoreCount() + 1u == totalAntes && itLinhaDaLista(idR) < 0 &&
+                 examFlowInterruptedId() == 0u);
+
+        /* O vizinho: exame de firmware MAIS NOVO (depois de um downgrade).
+         * Integro, so que este firmware nao o le: aparece como tal, e nao e
+         * interrupcao. */
+        examFlowEnterMonitoring();
+        smPasso(2);
+        examFlowStartRecording();
+        smPasso(40);
+        const uint32_t idN = examFlowFinish();
+        bool forjou = false;
+        if(idN != 0u) {
+            QFile f(examStoreSimPath(idN));
+            const uint16_t v = (uint16_t)(EXAM_FORMAT_VERSION + 1);
+            if(f.open(QIODevice::ReadWrite)) {
+                forjou = f.seek((qint64)offsetof(examHeader_t, formatVersion)) &&
+                         f.write((const char *)&v, sizeof(v)) == (qint64)sizeof(v);
+                f.close();
+            }
+        }
+        itReinicia();
+        const uint32_t nn = examStoreList(inf, 1, 0);
+        navCheck("B-2: o exame de versao mais nova aparece na lista como tal, e nao como interrompido",
+                 idN != 0u && forjou && nn == 1u && inf[0].id == idN &&
+                 inf[0].unreadable == EXAM_UNREADABLE_NEWER && examFlowInterruptedId() == 0u);
+        const int ln = itLinhaDaLista(idN);
+        navCheck("B-2: e a linha dele diz que e de versao mais nova",
+                 ln >= 0 &&
+                 QString::fromUtf8(lv_label_get_text(examListRowLabel((uint32_t)ln))) == QString::fromUtf8(TXT(STR_EXAM_NEWER)));
+        if(idN) examStoreDelete(idN);
+        /* A lista guarda as linhas num vetor estatico: o legivel que cai na
+         * linha onde estava o ilegivel nao pode herdar a marca dele. */
+        const int l2 = itLinhaDaLista(id2);
+        navCheck("B-2: o exame legivel listado no lugar de um ilegivel nao herda a marca",
+                 l2 >= 0 &&
+                 QString::fromUtf8(lv_label_get_text(examListRowLabel((uint32_t)l2))) != QString::fromUtf8(TXT(STR_EXAM_NEWER)) &&
+                 QString::fromUtf8(lv_label_get_text(examListRowMeta((uint32_t)l2))) != QString::fromUtf8(TXT(STR_ONLY_DELETE)));
+    }
+
     if(id)  examStoreDelete(id);
     if(id2) examStoreDelete(id2);
     examFlowAbort();

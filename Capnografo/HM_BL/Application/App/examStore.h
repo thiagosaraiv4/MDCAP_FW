@@ -296,6 +296,12 @@ typedef struct
     uint16_t examType;
     /** Ficou aberto por um reinicio no meio da gravacao (R16-07). */
     uint8_t  interrupted;
+    /** O cabecalho nao se le: EXAM_UNREADABLE_*, 0 quando se le (revisao de
+     *  24/11/2026, B-1 e B-2). Com ele, so o id vale; o resto vem zerado. Ate
+     *  esta data o exame ilegivel era pulado: contava no total, mas nao
+     *  aparecia, nao se apagava, e o rasgado por uma queda sumia com horas de
+     *  amostras intactas e sem aviso. Nao e campo do arquivo. */
+    uint8_t  unreadable;
     char     patientName[EXAM_NAME_LEN];
 } examInfo_t;
 
@@ -389,7 +395,13 @@ uint32_t examStoreRecordingId(void);
  *  pedem acoes diferentes do operador. */
 uint32_t examStoreRecordingId(void);
 
-/** Lista exames, do mais recente para o mais antigo. Devolve quantos coube. */
+/** Por que o cabecalho de um exame da lista nao se le (examInfo_t.unreadable). */
+#define EXAM_UNREADABLE_DAMAGED 1u  /**< CRC, magico ou leitura: dano no disco. */
+#define EXAM_UNREADABLE_NEWER   2u  /**< Formato de firmware mais novo que este. */
+
+/** Lista exames, do mais recente para o mais antigo. Devolve quantos coube.
+ *  O de cabecalho ilegivel VEM, com `unreadable` dizendo por que: quem abre o
+ *  exame tem de olhar o campo (ou reler o cabecalho, que falha). */
 /** @param skip quantos pular a partir do mais recente (paginacao). */
 uint32_t examStoreList(examInfo_t * out, uint32_t max, uint32_t skip);
 

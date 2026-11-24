@@ -81,7 +81,18 @@ void examFlowCheckInterrupted(void)
      * mais antigo aberto e de uma queda anterior, ja avisada naquele arranque,
      * e a marca dele segue na lista e no CSV. */
     examInfo_t info[1];
-    if(examStoreList(info, 1, 0) == 0u || !info[0].interrupted) return;
+    if(examStoreList(info, 1, 0) == 0u) return;
+    /* O MAIS RECENTE COM O CABECALHO ILEGIVEL (revisao de 24/11/2026, B-1). O
+     * cabecalho e reescrito no lugar durante a gravacao (a cada 60 amostras, a
+     * cada nota, no nitrogenio), e a queda no meio dessa escrita deixa o CRC
+     * errado: o bit de aberto nao se le mais, e o aviso nao saia. Danificado e
+     * o mais novo: e interrupcao, sem a hora da ultima amostra, que nao se
+     * sabe. O de firmware MAIS NOVO nao entra aqui: integro, nao foi queda. */
+    if(info[0].unreadable == EXAM_UNREADABLE_DAMAGED) {
+        interruptedId = info[0].id;
+        return;
+    }
+    if(info[0].unreadable != 0u || !info[0].interrupted) return;
 
     interruptedId = info[0].id;
     interruptedLastEpoch = info[0].startEpoch;

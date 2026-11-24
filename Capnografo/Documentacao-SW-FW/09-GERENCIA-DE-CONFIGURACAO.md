@@ -64,7 +64,7 @@ ferramenta de verificação, e não produto.
 | Build | O que é | Situação em 25/09 |
 |---|---|---|
 | **CubeIDE** (`.cproject`) | **oficial** | uma configuração só, **"Debug", com `HM_BL_DEMO=1` e `HM_BL_BOARD_DK2`**. **A configuração de produção (`DEMO=0`) não existe ainda** |
-| `Makefile` | conferência independente | é dele que saem os tamanhos citados na documentação (500.172 B de código no `c556901`) |
+| `Makefile` | conferência independente | é dele que saem os tamanhos citados na documentação (530.964 B de código no `a039fdc`, `DEMO=1`, 24/11/2026) |
 
 ⚠️ **Que os dois geram o mesmo binário não foi provado.** Até ser, um resultado
 medido no binário do Makefile vale para o Makefile.

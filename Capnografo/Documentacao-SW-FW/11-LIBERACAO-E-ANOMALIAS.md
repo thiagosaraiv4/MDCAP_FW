@@ -4,7 +4,7 @@
 |---|---|
 | **Documento** | DOC-SW-11, Registro de liberação de software |
 | **Cláusula** | IEC 62304 §5.8 (liberação: verificação completa, anomalias residuais, versão documentada, como foi construído, arquivamento) |
-| **Situação** | o simulador tem uma liberação registrada. **O firmware não tem liberação** |
+| **Situação** | o simulador tem uma liberação para apresentação (1.0.13) e dois pacotes para médicos (1.0.14 e 1.0.15). **O firmware não tem liberação** |
 
 ## 1. Simulador 1.0.13 (liberado para apresentação)
 
@@ -30,19 +30,57 @@
 | O app não reabre se cair | reabrir pelo `iniciar_quiosque.bat` e mandar o `lv_assert.txt` |
 | Texto de alarme por baixo do "i" e do sino | cosmético, aceito |
 
+## 1.2 Simulador 1.0.14 (para um médico, 27 e 28/10/2026)
+
+| Campo | Valor |
+|---|---|
+| Uso pretendido | um médico interessado no aparelho de beira de leito experimenta a interface no próprio computador. **Não é dispositivo médico e não mede nada**; a folha pede para não digitar nome de paciente real |
+| Pacote | `MetabolixM1_simulador_v1.0.14.zip`, 16.010.512 bytes, 22 arquivos (refeito em 28/10 com a D-20) |
+| SHA-1 do pacote | `4beb541c36634605001363da95c5626da42451a2` (o de 27/10, sem o PROT, `54e505fc…`, ficou em `D:\arquivo-capnografo\pacotes`) |
+| Executável | `MetabolixM1.exe`, 1.793.024 bytes, SHA-1 `ef984d56…` |
+| Construído de | cópia da árvore igual ao commit `0765b93` (conferida com `diff -r`), build release; **sem tag** (`v1.0.14` espera o OK do RT) |
+| Aprovado por | pedido do RT em 27/10/2026; enviado por ele |
+| Verificação | na cópia extraída pelo Explorador, `PATH` só do Windows: bateria 1310/0 com os nomes da referência; 41 capturas iguais fora o relógio; toque real 6 de 6 em cada modo; `--saida` INVÁLIDO (sem mouse ligado), 12 de 12 no ZIP de 27/10 |
+| Arquivado em | `C:\dev\` |
+
+**Anomalias conhecidas:** as da 1.0.13 que seguiam no código, e as constantes do
+PROT ainda não conferidas (escritas na folha). Os achados das auditorias de
+30/10 em diante não estavam avaliados quando o pacote saiu.
+
+## 1.3 Simulador 1.0.15 (para um médico, 24/11/2026)
+
+| Campo | Valor |
+|---|---|
+| Uso pretendido | o mesmo da 1.0.14. **Não é dispositivo médico e não mede nada** |
+| Pacote | `MetabolixM1_simulador_v1.0.15.zip`, 16.074.305 bytes, 22 arquivos |
+| SHA-1 do pacote | `7f75c9ff83a9331956bd81146a7eb540c7b7aa6a` (o com o texto curto, `f30a5777…`, ficou em `D:\arquivo-capnografo\pacotes`) |
+| Executável | `MetabolixM1.exe`, 1.942.528 bytes, SHA-1 `347670e5…` |
+| Construído de | `git archive` do `main` `1ea84e7`, build release; folha `LEIA-PRIMEIRO.txt` do `a6463bc`; **sem tag** |
+| Aprovado por | pedido do RT em 24/11/2026 |
+| Verificação | na cópia extraída pelo Explorador, `PATH` só do Windows e pasta de exames vazia: bateria 1498/0 com os nomes da revisão de 18/11; 42 capturas, 13 mudadas e olhadas (só data e relógio); sem `lv_assert.txt`. **Não testado com janela nem com toque real** |
+| Arquivado em | `C:\dev\` |
+
+**Anomalias conhecidas:** os achados abertos das revisões de 24/11/2026
+(`D:\arquivo-capnografo\revisoes-2026-11-24`) valem para este pacote. Os que o
+médico pode ver: os limites de VO2, VCO2, RQ e EE vêm desligados de fábrica e
+nada na tela diz isso (C-A1, decisão do RT); sem histerese, um valor no limite
+liga e desliga o alarme (C-M2); um exame com o cabeçalho danificado sumia da
+lista (B-1 e B-2, corrigido depois, no `main`, fora deste pacote).
+
 ## 2. Firmware HM_BL (não liberado)
 
 | Campo | Valor |
 |---|---|
 | Estado | **não liberado**. É um demonstrador de interface |
 | Build oficial | CubeIDE (`.cproject`), configuração Debug com `DEMO=1`; a configuração de produção (`DEMO=0`) não existe ainda |
-| Último build verificado | árvore de 14/10/2026, tarde (commit seguinte ao `8cec9c6`), **pelo Makefile**: 505.708 B de código, `DEMO=1`. O build do CubeIDE não foi refeito |
+| Último build verificado | `a039fdc`, 24/11/2026, **pelo Makefile**: 530.964 B de código com `DEMO=1` e 528.764 B com `DEMO=0`, os 7 avisos de sempre. O build do CubeIDE não foi refeito |
 | Constante de versão | `HM_BL_VERSION "1.0.0"`, nunca mudada |
-| Gravado na placa | não, desde as telas novas e as correções de 24/09 |
+| Gravado na placa | sim, no kit, várias vezes desde 10/11/2026 (bancadas 1 a 8, `D:\arquivo-capnografo\bancada-*`). O último `main` gravado é o do `9c4291e` (18/11, bancada 7: o `main` daquele dia compila byte a byte o que ficou no kit); a abertura `0696043` foi vista só no build da sonda (bancada 8). Do `87bc6e0` em diante, nada foi gravado |
 
 **O que impede uma liberação do firmware** (§5.8.1 pede verificação completa e
 anomalias residuais avaliadas):
-1. nenhuma verificação no alvo com as telas atuais;
+1. no alvo, só desempenho, paradas visíveis, brilho e gesto foram vistos (bancadas de 10 a 18/11);
+   nenhuma das decisões de 18/11 nem das correções de 24/11 foi gravada;
 2. nenhuma medida real (sem parser do MAG);
 3. sem watchdog nem alarme sonoro;
 4. armazenamento só em RAM;
@@ -55,7 +93,8 @@ anomalias residuais avaliadas):
    `DEMO=0` o firmware não tem sensor nem armazenamento;
 8. risco de conformidade legal das bibliotecas LGPL (DOC-SW-06 §1.1);
 9. os achados abertos da auditoria de 30/10: 27 dos 58 corrigidos em 31/10,
-   e o AUD-CORE-APP-004, alto, segue aberto
+   e as decisões do RT de 18/11 fecharam, no simulador, os itens 008 a 012, 016
+   e 029; o AUD-CORE-APP-004, alto, segue aberto
    (`HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md`).
 
 ## 3. Modelo para as próximas liberações

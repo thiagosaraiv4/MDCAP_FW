@@ -73,9 +73,9 @@ no kit**, e num teste de alarme isso parece defeito e não é.
 
 | Região | Endereço | Tamanho | Conteúdo |
 |---|---|---|---|
-| Flash | `0x08000000` | 4 MB | código e constantes (500.172 B hoje) |
-| RAM | `0x20000000` | 3.008 KB contíguos | framebuffers `FB1` e `FB2` (800×480×2 B cada), pool do LVGL de 512 KiB, `.bss` total de 2.474.928 B |
-| Pilha | fim da RAM | reserva de 8 KiB conferida no link | **sem guarda**; ~598 KiB realmente livres |
+| Flash | `0x08000000` | 4 MB | código e constantes: 530.964 B com `DEMO=1` e 528.764 B com `DEMO=0` (`a039fdc`, 24/11/2026, pelo Makefile) |
+| RAM | `0x20000000` | 3.008 KB contíguos | framebuffers `FB1` e `FB2` (800×480×2 B cada), pool do LVGL de 512 KiB, `.bss` total de 2.916.552 B com `DEMO=1` e 2.588.024 B com `DEMO=0` (`a039fdc`); desde setembro entraram os caches da fonte (10/11) e o vetor de 177 KB das escalas (13/11) |
+| Pilha | fim da RAM | reserva de 8 KiB conferida no link | **sem guarda**; **~150 KiB realmente livres com `DEMO=1`** (153.724 B: 3.080.192 menos `.data`, `.bss` e os 9 KiB mínimos de heap e pilha do `.ld`) e ~471 KiB com `DEMO=0`. Eram ~598 KiB em 25/09 (revisão de 24/11/2026, D-08). O pico da pilha no kit não foi medido |
 
 A RAM contígua depende de a ECC da SRAM3 estar desligada, e nada confere isso no
 arranque (achado da revisão de 23/09).

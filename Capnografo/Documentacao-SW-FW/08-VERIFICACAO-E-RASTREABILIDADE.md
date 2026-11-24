@@ -74,7 +74,7 @@ Cada rodada abaixo é a oficial do dia, com os nomes conferidos contra a anterio
 | 14/11 | 1460/0 e 1465/0 | `brilho.py` (L1 a L4); `gesto-direcao.py` (T1 a T3) | brilho visto no painel |
 | 17/11 | 1468/0 e 1473/0 | J1, J2 e K1 a K3; T1 a T5 | bancada 6: falta do núcleo, assert e GPU presa provocados por SWD, tela vermelha e LEDs; trava do gesto com o dedo do RT |
 | 18/11 | 1473/0, 1493/0 e 1498/0 | `decisoes-rt.py` (11), `sem-medida.py` (14), `alarmes-armazenamento.py`, `resultado-janela.py` | bancadas 5 e 7: envio por lista da GPU e volta do contador (`9c4291e`); bancada 8: abertura vista fluida no build da sonda |
-| 24/11 | 1504/0 (`a039fdc`) e 1512/0 (exame ilegível, B-1 e B-2) | `brilho.py` (L5, L6), `alarmes-armazenamento.py` (K5, K6), `exame-ilegivel.py` (I1 a I6); âncoras dos 43 arquivos, 0 com problema | nenhum: kit fora do PC |
+| 24/11 | 1504/0 (`a039fdc`), 1512/0 (exame ilegível, B-1 e B-2, `026564c`), 1514/0 (gravação atômica no simulador, B-4, `ae17463`), 1525/0 (plausibilidade, D-06, `d6d75b1`) e 1531/0 (sinalização de alarme, C-M4, `458ce35`) | `brilho.py` (L5, L6; L7 novo em `458ce35`), `alarmes-armazenamento.py` (K5, K6), `exame-ilegivel.py` (I1 a I6), `gravacao-atomica.py` (A1), `plausibilidade.py` (P1 a P10), `alarme-sinalizacao.py` (S1 a S6), todos pegos; âncoras dos 46 arquivos, 0 com problema. O caso de D-05 de `a039fdc` comparava o vetor de limites consigo mesmo (`auto` de vetor C copia o ponteiro) e passava sempre; corrigido em `458ce35`, com o L7 para essa checagem | nenhum: kit fora do PC |
 
 O `arrasto-toque.py` é do arnês de toque real e ainda não rodou pelo
 `controle-negativo-toque.py`. Os detalhes de cada dia estão no ESTADO e em

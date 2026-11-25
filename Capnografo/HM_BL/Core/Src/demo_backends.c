@@ -362,11 +362,11 @@ void demoSeedExams(void)
      * Sem isto a semeadura grava 870 amostras de ZERO, porque hmbl.sensorData
      * so e preenchido pelo sensorsTick -- e nenhum rodou ainda.
      *
-     * (A versao anterior deste comentario dizia que "sensorsInit ja declarou
-     * ALARM_TECH_SENSOR_LINK". E falso NESTA PLACA: o sensorsInit nao chega a
-     * ser chamado -- conferido no ELF, o simbolo nem existe --, e quem liga e
-     * desliga aquele alarme e o proprio sensorsTick. A conclusao continua
-     * valendo; a razao escrita nao valia.) Todas as amostras sairiam marcadas como suspeitas
+     * (O sensorsInit E chamado, em demoInstallBackends(), desde 28/08: ele
+     * declara o enlace caido, e quem apaga ALARM_TECH_SENSOR_LINK e o
+     * sensorsTick ao receber quadro. Ate a revisao de 24/11/2026, A9, este
+     * paragrafo dizia que ele nem existia no ELF, o que deixou de ser verdade
+     * quando a chamada entrou. A conclusao vale: sem tique, nao ha dado.) Todas as amostras sairiam marcadas como suspeitas
      * (VE < 1.0 => EXAM_WHY_NO_FLOW), e a lista teria duas linhas -- passando
      * no roteiro -- com o resultado e os graficos VAZIOS ao abrir. Quem
      * avaliasse reportaria "exame corrompido" e cacaria no examStore.

@@ -13,9 +13,12 @@
  * quadros; quem escreve em hmbl.sensorData, conta quadro perdido e decide que
  * o enlace caiu e esta camada.
  *
- * O MAG4 faz a leitura da parte de gases e conversa por RS-232. O backend do
- * dispositivo vai ser o parser desse quadro serial — e o resto do firmware nao
- * fica sabendo.
+ * O MAG4 faz a leitura da parte de gases e conversa por serial assincrona no
+ * nivel logico do microcontrolador (UART4, 115200, 3,3 V; ESPEC_INTERFACE_MAG4
+ * §6.1). NAO e RS-232: +-5 a +-15 V num pino destes o mata (ver mag_uart.c).
+ * O backend do dispositivo vai ser o parser desse quadro serial — e o resto do
+ * firmware nao fica sabendo. (Ate a revisao de 24/11/2026, A9, este texto dizia
+ * "RS-232", o que induz a ligacao errada.)
  */
 
 #ifndef APPLICATION_APP_SENSORS_H_
@@ -45,9 +48,11 @@ typedef struct {
     uint16_t VT;     /**< mL     */
     uint16_t FR;     /**< irpm   */
 
-    /** Sequencial do quadro, como veio do sensor. Serve para detectar perda:
-     *  enlace que entrega o mesmo numero repetido esta vivo mas parado, o que
-     *  e diferente de enlace mudo e diferente de enlace saudavel. */
+    /** Sequencial do quadro, como veio do sensor. Serve para contar quadro
+     *  PERDIDO (buraco no sequencial, sensors.c). O sequencial REPETIDO --
+     *  sensor vivo mas congelado -- NAO e detectado hoje (DOC-SW-05,
+     *  conhecido); quem usar este campo nao conte com essa protecao. (Ate a
+     *  revisao de 24/11/2026, A9, este texto a prometia.) */
     uint32_t seq;
 
     /** O proprio sensor acusou falha interna. Nao e a mesma coisa que valor

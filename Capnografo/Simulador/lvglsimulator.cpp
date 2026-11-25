@@ -7433,6 +7433,80 @@ static void runAlarmeSinalizacaoTests()
              alarmsHighest() == ALARM_PRIO_MEDIUM &&
              QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : "") == QString::fromUtf8(TXT(STR_AL_VO2_LOW)));
 
+    /* C-B3 (revisao de 24/11/2026): o maximo, o valor IGUAL ao limite e o RQ
+     * em centesimos. A comparacao e estrita dos dois lados: no limite exato
+     * nao alarma. hmbl.sensorData posto direto e so alarmsTick depois, sem
+     * tique de sensor no meio; a leitura de agora segue valida do smPasso
+     * acima. Conta-se contra a base, que pode ter alarme tecnico. */
+    {
+        for(int v = 0; v < (int)(sizeof(hmbl.settings.Alarms) / sizeof(hmbl.settings.Alarms[0])); v++) {
+            hmbl.settings.Alarms[v].minEnable = false;
+            hmbl.settings.Alarms[v].maxEnable = false;
+        }
+        const auto dadoAntes = hmbl.sensorData;
+        for(int i = 0; i < 3; i++) alarmsTick(100);
+        const uint32_t base = alarmsActiveCount();
+        auto mede = [&](float vo2, float rq, float fio2) -> uint32_t {
+            hmbl.sensorData      = dadoAntes;
+            hmbl.sensorData.VO2  = vo2;
+            hmbl.sensorData.RQ   = rq;
+            hmbl.sensorData.FiO2 = fio2;
+            for(int i = 0; i < 3; i++) alarmsTick(100);
+            return alarmsActiveCount() - base;
+        };
+        auto topo = []() { return QString::fromUtf8(alarmsTopMessage() ? alarmsTopMessage() : ""); };
+        const float vo2 = 250.0f, rq = 0.85f, fio2 = 21.0f;
+
+        hmbl.settings.Alarms[VO2].max = 300;
+        hmbl.settings.Alarms[VO2].maxEnable = true;
+        const uint32_t vAcima = mede(301.0f, rq, fio2);
+        const QString  mAcima = topo();
+        const alarmPriority_t pAcima = alarmsHighest();
+        const uint32_t vIgual = mede(300.0f, rq, fio2);
+        navCheck("C-B3: VO2 acima do maximo alarma (media, mensagem de VO2 alto) e VO2 igual ao maximo nao",
+                 vAcima == 1u && pAcima == ALARM_PRIO_MEDIUM &&
+                 mAcima == QString::fromUtf8(TXT(STR_AL_VO2_HIGH)) && vIgual == 0u);
+        hmbl.settings.Alarms[VO2].maxEnable = false;
+
+        hmbl.settings.Alarms[VO2].min = 200;
+        hmbl.settings.Alarms[VO2].minEnable = true;
+        const uint32_t vBaixo = mede(199.0f, rq, fio2);
+        const uint32_t vNoMin = mede(200.0f, rq, fio2);
+        navCheck("C-B3: VO2 igual ao minimo nao alarma, e um abaixo alarma", vBaixo == 1u && vNoMin == 0u);
+        hmbl.settings.Alarms[VO2].minEnable = false;
+
+        hmbl.settings.Alarms[RQ].min = 70;
+        hmbl.settings.Alarms[RQ].max = 100;
+        hmbl.settings.Alarms[RQ].minEnable = true;
+        hmbl.settings.Alarms[RQ].maxEnable = true;
+        const uint32_t rAlto = mede(vo2, 1.01f, fio2);
+        const QString  mAlto = topo();
+        const uint32_t rNoMax = mede(vo2, 1.00f, fio2);
+        const uint32_t rDentro = mede(vo2, 0.80f, fio2);
+        const uint32_t rBaixo = mede(vo2, 0.69f, fio2);
+        const QString  mBaixo = topo();
+        navLog << QString("      C-B3: RQ limites 0,70 a 1,00: 1,01 -> %1, 1,00 -> %2, 0,80 -> %3, 0,69 -> %4")
+                      .arg(rAlto).arg(rNoMax).arg(rDentro).arg(rBaixo);
+        navCheck("C-B3: o limite do RQ e em centesimos: 1,01 e 0,69 alarmam com a mensagem certa, 1,00 e 0,80 nao",
+                 rAlto == 1u && mAlto == QString::fromUtf8(TXT(STR_AL_RQ_HIGH)) &&
+                 rNoMax == 0u && rDentro == 0u &&
+                 rBaixo == 1u && mBaixo == QString::fromUtf8(TXT(STR_AL_RQ_LOW)));
+        hmbl.settings.Alarms[RQ].minEnable = false;
+        hmbl.settings.Alarms[RQ].maxEnable = false;
+
+        hmbl.settings.Alarms[FiO2].max = 30;
+        hmbl.settings.Alarms[FiO2].maxEnable = true;
+        const uint32_t fAlta = mede(vo2, rq, 40.0f);
+        const QString  mFAlta = topo();
+        const alarmPriority_t pFAlta = alarmsHighest();
+        const uint32_t fNoMax = mede(vo2, rq, 30.0f);
+        navCheck("C-B3: FiO2 acima do maximo e alarme ALTO com a mensagem de FiO2 alta, e no maximo exato nao",
+                 fAlta == 1u && pFAlta == ALARM_PRIO_HIGH &&
+                 mFAlta == QString::fromUtf8(TXT(STR_AL_FIO2_HIGH)) && fNoMax == 0u);
+        hmbl.settings.Alarms[FiO2].maxEnable = false;
+        hmbl.sensorData = dadoAntes;
+    }
+
     memcpy(hmbl.settings.Alarms, ajustesAntes.Alarms, sizeof(hmbl.settings.Alarms));
     examFlowAbort();
     alarmsInit();

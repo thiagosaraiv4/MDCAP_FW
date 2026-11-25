@@ -24,8 +24,8 @@ SABOTAGENS = [
      'para': '\n'},
     {'id': 'L4', 'o_que': 'restaurar a fabrica so aplica o brilho no proximo arranque',
      'arquivo': SVC, 'espera': 'brilho: restaurar a fabrica',
-     'de': '    resetSettings();\n    /* O brilho de fabrica vai ao painel na hora, e nao so no proximo arranque. */\n    backlightApply(hmbl.settings.general.backLigth);\n',
-     'para': '    resetSettings();\n'},
+     'de': '    /* O brilho de fabrica vai ao painel na hora, e nao so no proximo arranque. */\n    backlightApply(hmbl.settings.general.backLigth);\n',
+     'para': ''},
     # Revisao de 24/11/2026, D-05: a pergunta antes de apagar os limites.
     {'id': 'L5', 'o_que': 'o botao do rodape restaura direto, sem perguntar (RS-IHM-11)',
      'arquivo': SVC, 'espera': 'RS-IHM-11: restaurar a fabrica pergunta antes',
@@ -37,6 +37,6 @@ SABOTAGENS = [
      'para': '     * destrutiva da tela. */\n    hmbl.settings.Alarms[0].maxEnable = !hmbl.settings.Alarms[0].maxEnable;\n    lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_HIDDEN);\n'},
     {'id': 'L6', 'o_que': 'o cancelar da pergunta restaura em vez de fechar',
      'arquivo': SVC, 'espera': 'RS-IHM-11: cancelar fecha a pergunta',
-     'de': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);\n',
-     'para': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmResetEvent), 0);\n'},
+     'de': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 104, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);\n',
+     'para': '    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 104, 180, COL_BORDER, COL_TEXT, confirmResetEvent), 0);\n'},
 ]

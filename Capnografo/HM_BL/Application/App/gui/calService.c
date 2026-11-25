@@ -205,7 +205,13 @@ static void confirmCloseEvent(lv_event_t * e)
 static void confirmResetEvent(lv_event_t * e)
 {
     LV_UNUSED(e);
+    const systemLang_t idiomaAntes = hmbl.settings.general.idiom;
     resetSettings();
+    /* resetSettings() volta o idioma ao de fabrica, e sem isto as telas ja
+     * montadas seguiam no idioma anterior ate reiniciar: metade em espanhol,
+     * metade em portugues (achado na bancada 9, 24/11/2026). A mesma chamada
+     * da troca de idioma nos ajustes gerais. */
+    if(hmbl.settings.general.idiom != idiomaAntes) i18nRetranslateAll();
     /* O brilho de fabrica vai ao painel na hora, e nao so no proximo arranque. */
     backlightApply(hmbl.settings.general.backLigth);
     /* Persiste os padroes na hora: sem isto, restaurar fabrica e reiniciar
@@ -355,7 +361,13 @@ void calServiceInit(void)
     lb_calib  = row(pId, 130, &lb_rCal);
 
     /* ----- manutencao ----- */
-    lv_obj_t * pMaint = panel(COL_L, 232, 108, &lb_pMaint);
+    /* 126 e nao 108 (bancada 9, 24/11/2026): com 108 o conteudo tinha 82 px
+     * (108 - 2 x 12 de padding - 2 de borda) e os botoes, em y 56 com
+     * TOUCH_MIN de altura, terminavam em 100. O LVGL recorta na borda do
+     * painel: sumiam ~5 px de baixo, e o alvo tocavel ficava com ~39 px. A
+     * bateria nao via porque media a area de clique sem o recorte. Termina
+     * em 358, antes do rodape em 372. */
+    lv_obj_t * pMaint = panel(COL_L, 232, 126, &lb_pMaint);
     lb_testState = lv_label_create(pMaint);
     lv_obj_set_style_text_font(lb_testState, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_testState, COL_TEXT_TER, 0);
@@ -381,7 +393,9 @@ void calServiceInit(void)
 
     /* ----- dialogo de confirmacao ----- */
     wd_confirm = lv_obj_create(wd_calServicePage);
-    lv_obj_set_size(wd_confirm, 460, 180);
+    /* 200 e botoes em y 104: o texto diz tudo o que volta a fabrica e ocupa
+     * ate tres linhas depois do titulo (bancada 9, 24/11/2026). */
+    lv_obj_set_size(wd_confirm, 460, 200);
     lv_obj_center(wd_confirm);
     lv_obj_remove_flag(wd_confirm, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(wd_confirm, COL_BG_SURFACE, 0);
@@ -398,8 +412,8 @@ void calServiceInit(void)
     lv_obj_set_style_text_color(lb_cText, COL_TEXT, 0);
     lv_obj_align(lb_cText, LV_ALIGN_TOP_LEFT, 0, 0);
 
-    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 84, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);
-    lb_btRestore = lv_obj_get_child(button(wd_confirm, "", 240, 84, 180, COL_ALARM, COL_ALARM, confirmResetEvent), 0);
+    lb_btCancel = lv_obj_get_child(button(wd_confirm, "", 0, 104, 180, COL_BORDER, COL_TEXT, confirmCloseEvent), 0);
+    lb_btRestore = lv_obj_get_child(button(wd_confirm, "", 240, 104, 180, COL_ALARM, COL_ALARM, confirmResetEvent), 0);
 
     testTimer = lv_timer_create(testTick, 180, NULL);
     lv_timer_pause(testTimer);

@@ -497,15 +497,21 @@ static const strLang_t str[STR_COUNT] = {
                             "Reiniciar contadores"},
     [STR_FACTORY_RESET] = {"Restaurar padrão de fábrica", "Restore factory defaults",
                            "Restaurar valores de fábrica"},
+    /* Diz tudo o que resetSettings() devolve a fabrica, e o que fica. Ate a
+     * bancada 9 (24/11/2026) falava so dos limiares, e o brilho, o volume e o
+     * idioma voltavam sem aviso. */
     [STR_FACTORY_CONFIRM] = {"Restaurar padrão de fábrica?\n\n"
-                             "Os limiares de alarme ajustados para este paciente\n"
-                             "voltam ao padrão. Os exames gravados não são apagados.",
+                             "Limiares de alarme, brilho, volume, idioma e demais\n"
+                             "ajustes voltam ao padrão. A calibração e os exames\n"
+                             "gravados não são apagados.",
                              "Restore factory defaults?\n\n"
-                             "Alarm limits adjusted for this patient return to default.\n"
-                             "Recorded exams are not erased.",
+                             "Alarm limits, brightness, volume, language and other\n"
+                             "settings return to default. The calibration and\n"
+                             "recorded exams are not erased.",
                              "Restaurar valores de fábrica?\n\n"
-                             "Los límites de alarma ajustados para este paciente\n"
-                             "vuelven al valor por defecto. Los exámenes no se borran."},
+                             "Límites de alarma, brillo, volumen, idioma y demás\n"
+                             "ajustes vuelven al valor de fábrica. La calibración\n"
+                             "y los exámenes no se borran."},
     [STR_RESTORE] = {"Restaurar", "Restore", "Restaurar"},
 
     /* ----- alarmes ----- */

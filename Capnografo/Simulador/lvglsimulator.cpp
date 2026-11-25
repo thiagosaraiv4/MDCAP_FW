@@ -1145,6 +1145,20 @@ static int sweepTouchSize(lv_obj_t * node, lv_obj_t * page, const char * screen)
 
     lv_area_t click;
     lv_obj_get_click_area(node, &click);
+    /* SO A PARTE QUE O DEDO ALCANCA (bancada 9, 24/11/2026). O LVGL recorta o
+     * filho na borda do pai e so procura o toque dentro do pai: um botao de
+     * 44 px que passava 5 px da borda do painel Manutencao, no Servico,
+     * contava 44 aqui e tinha 39 no kit. Pai ROLAVEL fica de fora: item de
+     * lista meio rolado e um estado de passagem, e o operador rola. */
+    for(lv_obj_t * anc = lv_obj_get_parent(node); anc && anc != page; anc = lv_obj_get_parent(anc)) {
+        if(lv_obj_has_flag(anc, LV_OBJ_FLAG_SCROLLABLE)) continue;
+        if(lv_obj_has_flag(anc, LV_OBJ_FLAG_OVERFLOW_VISIBLE)) continue;
+        lv_area_t c;
+        lv_obj_get_coords(anc, &c);
+        click.x1 = LV_MAX(click.x1, c.x1); click.y1 = LV_MAX(click.y1, c.y1);
+        click.x2 = LV_MIN(click.x2, c.x2); click.y2 = LV_MIN(click.y2, c.y2);
+        if(click.x2 < click.x1 || click.y2 < click.y1) { click.x2 = click.x1; click.y2 = click.y1; break; }
+    }
     int32_t w = click.x2 - click.x1 + 1;
     int32_t h = click.y2 - click.y1 + 1;
 
@@ -6613,8 +6627,55 @@ static void runBrilhoTests()
     navCheck("brilho: restaurar a fabrica devolve o painel ao brilho de fabrica na hora",
              backlightApplied() == DEFAULT_BACKLIGHT && hmbl.settings.general.backLigth == DEFAULT_BACKLIGHT);
 
+    /* A PERGUNTA DIZ O QUE VOLTA, E CABE (bancada 9, 24/11/2026). Falava so
+     * dos limiares; o brilho, o volume e o idioma voltavam sem aviso. Nos
+     * tres idiomas: o texto dentro da caixa e acima dos botoes. */
+    {
+        bool cabe = true, diz = false;
+        const systemLang_t lgs[] = { PORTUGUESE, ENGLISH, SPANISH };
+        for(systemLang_t lg : lgs) {
+            hmbl.settings.general.idiom = lg;
+            i18nRetranslateAll();
+            lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
+            lv_obj_update_layout(pergunta);
+            lv_obj_t * texto = lv_obj_get_child(pergunta, 0);
+            lv_area_t t, bt, cx;
+            lv_obj_get_coords(texto, &t);
+            lv_obj_get_coords(calServiceRestoreButton(), &bt);
+            lv_obj_get_content_coords(pergunta, &cx);
+            const bool ok = t.x1 >= cx.x1 && t.x2 <= cx.x2 && t.y2 < bt.y1 && bt.y2 <= cx.y2;
+            if(!ok) navLog << QString("      pergunta do restaurar no idioma %1: texto (%2,%3)-(%4,%5), "
+                                      "conteudo ate x %6, botoes de y %7 a %8")
+                                  .arg((int)lg).arg(t.x1).arg(t.y1).arg(t.x2).arg(t.y2)
+                                  .arg(cx.x2).arg(bt.y1).arg(bt.y2);
+            cabe = cabe && ok;
+            if(lg == PORTUGUESE) {
+                const QString s = QString::fromUtf8(lv_label_get_text(texto));
+                diz = s.contains("limiares", Qt::CaseInsensitive) && s.contains("brilho") &&
+                      s.contains("idioma") && s.contains(QString::fromUtf8("calibração"));
+            }
+            lv_obj_send_event(calServiceCancelResetButton(), LV_EVENT_CLICKED, NULL);
+        }
+        navCheck("RS-IHM-11: a pergunta do restaurar diz que limiares, brilho e idioma voltam e que a calibracao fica", diz);
+        navCheck("RS-IHM-11: a pergunta do restaurar cabe na caixa e acima dos botoes nos tres idiomas", cabe);
+
+        /* Restaurar volta o idioma ao portugues e as telas ja montadas vao
+         * junto, sem reiniciar (achado na bancada 9). */
+        hmbl.settings.general.idiom = SPANISH;
+        i18nRetranslateAll();
+        const QString rodapeEs = QString::fromUtf8(lv_label_get_text(lv_obj_get_child(calServiceAskResetButton(), 0)));
+        lv_obj_send_event(calServiceAskResetButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_send_event(calServiceRestoreButton(), LV_EVENT_CLICKED, NULL);
+        const QString rodapePt = QString::fromUtf8(lv_label_get_text(lv_obj_get_child(calServiceAskResetButton(), 0)));
+        navCheck("RS-IHM-11: restaurar em espanhol volta o idioma e a tela ja aparece em portugues, sem reiniciar",
+                 hmbl.settings.general.idiom == PORTUGUESE &&
+                 rodapeEs == QString::fromUtf8("Restaurar valores de fábrica") &&
+                 rodapePt == QString::fromUtf8("Restaurar padrão de fábrica"));
+    }
+
     hmbl.settings = ajustesAntes;
     predictedSelect(equacaoAntes);
+    i18nRetranslateAll();   /* o caso do idioma deixou as telas em portugues */
     backlightApply(hmbl.settings.general.backLigth);
     settingsStoreSaveIfChanged();
     alarmStoreSaveIfChanged();

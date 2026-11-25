@@ -1,0 +1,68 @@
+# Pior caso da pilha — análise estática de 25/11/2026
+
+Pedida pela IEC 62304 (DOC-SW-01 §11.1: "análise de pilha, com o pior caso e a
+procura de recursão"). Feita sobre o `main` em `7c63f77`, firmware `DEMO=1`.
+
+## Como foi feita
+
+O GCC escreve, para cada função compilada, o tamanho do próprio quadro de pilha
+e as chamadas que ela faz (`-fcallgraph-info=su`). `tools/pilha-pior-caso.py`
+lê esses arquivos e soma o caminho de maior custo.
+
+```
+cd HM_BL
+make -j8 DEMO=1 BUILD=build/pilha OPT="-Os -g3 -fcallgraph-info=su"
+python ../tools/pilha-pior-caso.py build/pilha
+```
+
+**A opção não muda o código gerado:** o `.bin` saiu idêntico byte a byte ao do
+build normal (`cmp`), com os mesmos 531.716 B de código.
+
+## Resultado
+
+| Medida | Valor |
+|---|---|
+| Funções com quadro conhecido | 6.561, **todos de tamanho fixo** (nenhum vetor de tamanho variável nem `alloca`) |
+| Maior quadro isolado | 2.912 B, `fillFromFile` (`gui/calCharts.c`), um vetor local |
+| (a) `main`, só chamadas diretas | 1.344 B |
+| (a) pior tratador de interrupção ligado | 96 B, `OTG_HS_IRQHandler` |
+| (b) pior função que entra por ponteiro (evento do LVGL) | 3.668 B, `chartTapEvent` → `loadCalChartsScreen` → `mirrorTick` → `fillFromFile` → leitura do exame |
+| (c) limite composto, 2 níveis de chamada por ponteiro | 1.344 + 2 × 3.668 + 96 + 104 (quadro de exceção com ponto flutuante) = **8.880 B** |
+| Pilha disponível no `.elf` | `_estack` 0x202F0000 − `end` 0x202C5F88 − heap 1 KB = **~171 KB** |
+
+**Folga: a pilha disponível é cerca de 19 vezes o limite composto.** Por esta
+análise, estouro de pilha não é um risco provável no kit.
+
+## O que o número não cobre
+
+- **Chamada por ponteiro.** São 422 sítios em 247 funções (eventos do LVGL,
+  unidades de desenho, tabelas de backend). A análise não sabe o destino deles.
+  O limite composto supõe até dois níveis empilhados, cada um do pior callback.
+  É uma estimativa razoável, não uma prova.
+- **Recursão.** 29 funções estão em ciclos do grafo direto, quase todas do
+  LVGL (percorrer a árvore de objetos, redesenhar, aplicar tema, `lv_vsnprintf`)
+  e do rasterizador TrueType (`stbtt__tesselate_*`, ordenação das arestas). A
+  análise corta cada ciclo na primeira volta. A profundidade real depende da
+  profundidade da árvore de objetos das telas, que não foi contada aqui.
+- **Código sem informação de pilha.** A NemaGFX vem pré-compilada, e a newlib e
+  a libgcc vêm da toolchain: 63 funções entram com custo zero (lista na saída do
+  script). O número real é um pouco maior.
+- **Interrupções aninhadas.** O limite soma só o pior tratador. Com prioridades
+  diferentes, um tratador pode interromper outro; os tratadores ligados são
+  pequenos (até 96 B), então isso não muda a conclusão.
+
+## A prova é a medida no alvo
+
+O K7 da bancada 9 ficou com a pilha pendente: pintar a região livre no arranque
+e ler, por SWD, até onde ela foi usada depois de um percurso completo (todas as
+telas, exame gravando, gráficos, exportação). A análise diz o que esperar: algo
+entre ~2 e ~9 KB. Se a medida passar disso, alguma das premissas acima está
+errada.
+
+## Recomendação, sem mudança feita
+
+O linker script reserva `_Min_Stack_Size = 0x2000` (8 KB) só como conferência
+na ligação. Esse valor está **abaixo** do limite composto (8,9 KB). Não é defeito,
+porque a pilha usa toda a RAM livre (~171 KB), mas a conferência não protege nada.
+Subir para 16 KB (`0x4000`) faria a ligação falhar se um dia a `.bss` crescer
+até sobrar menos que o limite. O binário não muda; fica para decisão.

@@ -110,15 +110,16 @@ uint8_t BQ24295_IC::getRegister(uint8_t address)
 	uint8_t pValue = 0;
 	if (gpI2c != NULL)
 	{
-		// Move the address pointer
-		uint8_t d = 1;
-		if (HAL_I2C_Mem_Write(gpI2c, (uint16_t)gAddress, (uint16_t)address, 1, &d, 1, 100) == HAL_OK)
-		{
-			// Read from the address
-			if (HAL_I2C_Mem_Read(gpI2c, (uint16_t)gAddress, (uint16_t)address, 1, &pValue, 1, 100) != HAL_OK)
-				pValue = 0;
-
-		}
+		/* MODIFICADO em 25/11/2026 (projeto Metabolix M1; DOC-SW-06 §1.3).
+		 * O original "movia o ponteiro" com HAL_I2C_Mem_Write de 1 byte de
+		 * valor 0x01, o que GRAVA 0x01 no registrador antes de le-lo: cada
+		 * leitura de um registrador de configuracao (0x00 a 0x07) o
+		 * corromperia. O HAL_I2C_Mem_Read ja envia o endereco do registrador
+		 * (escrita sem dado + inicio repetido), que e a leitura que a folha de
+		 * dados do BQ24295 descreve. Sem placa do produto, nao foi exercitado
+		 * em hardware. */
+		if (HAL_I2C_Mem_Read(gpI2c, (uint16_t)gAddress, (uint16_t)address, 1, &pValue, 1, 100) != HAL_OK)
+			pValue = 0;
 	}
 	return pValue;
 }

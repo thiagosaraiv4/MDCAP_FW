@@ -750,6 +750,26 @@ static void loadHomeAutoFinishedDemo(void)
     loadCalHomeScreen();
 }
 
+/* O teclado do nitrogenio urinario aberto pelo toque no arco PROT (25/11/2026).
+ * Entrou para o manual do usuario mostrar como se digita a proteina: e um
+ * estado que so existe depois de um toque, e sem captura ninguem o ve. A
+ * loadCalorimeterScreen() fecha o painel, entao ele nao vaza para a tela
+ * seguinte. */
+static void loadNitroPanelDemo(void)
+{
+    alarmsSetCondition(ALARM_TECH_CALIB_EXPIRED, false);
+    calFactorsMarkDone(appNowEpoch());
+    examFlowAbort();
+    examStoreInstallSimBackend();
+    examFlowEnterMonitoring();
+    examFlowStartRecording();
+    avancaExameReal(10);
+    calorimeterSetWide(false);
+    loadCalorimeterScreen();
+    lv_obj_send_event(calorimeterProtCell(), LV_EVENT_CLICKED, NULL);
+    if(nitroPanelTextarea()) lv_textarea_set_text(nitroPanelTextarea(), "12,5");
+}
+
 static const struct {
     const char * name;
     void (*load)(void);
@@ -806,6 +826,7 @@ static const struct {
     {"40-encerrado-24h",           loadAutoFinishedDemo, false},
     {"41-inicial-encerrado-24h",   loadHomeAutoFinishedDemo, false},
     {"42-repetir-nome-longo",      loadRepeatLongNameDemo, false},
+    {"43-nitrogenio-teclado",      loadNitroPanelDemo, true},
 };
 static const int S_TOUR_N = (int)(sizeof(s_tour) / sizeof(s_tour[0]));
 

@@ -496,9 +496,19 @@ void exameUsbSeletorAbrir(const QString & raiz)
     lv_obj_set_style_border_width(lista, 0, 0);
 
     s_linhas.clear();
+    /* A duracao sai do PROPRIO arquivo embutido, pelo mesmo leitor. Escrita a
+     * mao, ficou "106 amostras, 17 min 40 s" depois de o exame ser cortado
+     * para 56 amostras em 22/09/2026, ate 25/11/2026. */
+    QString detEmbutido = QStringLiteral("respiração espontânea");
+    {
+        QFile f(QStringLiteral(":/dados/simulador_loop.csv"));
+        if(f.open(QIODevice::ReadOnly)) {
+            const ExameCsv e = exameCsvLer(f.readAll(), QStringLiteral("simulador_loop.csv"));
+            if(e.ok) detEmbutido += QStringLiteral(", ") + duracao(e);
+        }
+    }
     s_linhas << linha(lista, 0, QStringLiteral("Exame de demonstração (embutido)"),
-                      QStringLiteral("respiração espontânea, 106 amostras de 10 s, 17 min 40 s"),
-                      true, simLoopEhEmbutido());
+                      detEmbutido, true, simLoopEhEmbutido());
 
     for(int i = 0; i < s_cand.size(); i++) {
         const ExameCsv & c = s_cand[i];

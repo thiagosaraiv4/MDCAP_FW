@@ -11484,6 +11484,28 @@ static void runNavTest()
         exameUsbSeletorAbrir(QString());
         navCheck("usb seletor: sem pendrive abre so com o embutido",
                  exameUsbSeletorAberto() && exameUsbSeletorLinhas() == 1);
+        /* A linha do embutido diz a duracao DELE (25/11/2026): escrita a mao,
+         * dizia "106 amostras, 17 min 40 s" de um exame com 56. A conta do
+         * esperado e independente da do seletor: linhas do arquivo e passo. */
+        {
+            QFile fe(QStringLiteral(":/dados/simulador_loop.csv"));
+            const ExameCsv emb = fe.open(QIODevice::ReadOnly)
+                ? exameCsvLer(fe.readAll(), QStringLiteral("simulador_loop.csv")) : ExameCsv();
+            const quint64 seg = emb.ok ? (quint64)emb.linhas.size() * emb.passoMs / 1000u : 0u;
+            const QString espera = QStringLiteral("%1 amostras de 10 s, %2 min %3 s")
+                                       .arg(emb.linhas.size()).arg(seg / 60u)
+                                       .arg(seg % 60u, 2, 10, QLatin1Char('0'));
+            bool achou = false;
+            lv_obj_t * l0 = exameUsbSeletorLinha(0);
+            for(uint32_t k = 0; l0 && k < lv_obj_get_child_count(l0); k++) {
+                lv_obj_t * f = lv_obj_get_child(l0, (int32_t)k);
+                if(lv_obj_check_type(f, &lv_label_class) &&
+                   QString::fromUtf8(lv_label_get_text(f)).contains(espera)) achou = true;
+            }
+            navLog << QString("      embutido: %1").arg(espera);
+            navCheck("usb seletor: a linha do embutido diz a duracao do arquivo embutido",
+                     emb.ok && emb.passoMs == 10000u && emb.linhas.size() > 0 && achou);
+        }
         if(exameUsbSeletorLinha(0)) lv_obj_send_event(exameUsbSeletorLinha(0), LV_EVENT_CLICKED, NULL);
         navCheck("usb seletor: e tocar nele volta ao embutido", !exameUsbSeletorAberto() && simLoopEhEmbutido());
 

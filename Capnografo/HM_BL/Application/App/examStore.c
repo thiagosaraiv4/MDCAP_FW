@@ -310,8 +310,14 @@ static bool readHeader(uint32_t id, examHeader_t * h)
      * So vale para a v2: no layout v1 as notas vinham DEPOIS das amostras, e o
      * tamanho do arquivo mistura as duas coisas — deduzir dali daria uma
      * contagem inflada pelas notas. Arquivo v1 interrompido nao tem conserto,
-     * e e melhor le-lo como esta do que inventar amostras. */
-    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size) {
+     * e e melhor le-lo como esta do que inventar amostras.
+     *
+     * E SO O EXAME ABERTO (revisao de 24/11/2026, B-3). O encerrado teve a
+     * contagem escrita no fechamento, e ela e a verdade: um backend com
+     * vaga pre-alocada, ou que devolve tamanho maior que o gravado, somava
+     * amostras de lixo a um exame completo. Ver o contrato em examStore.h. */
+    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size &&
+       (h->formatVersion & EXAM_VERSION_OPEN) != 0u) {
         uint32_t tam   = be->size(id);
         uint32_t inicio = samplesOffset(h);
         if(tam > inicio) {

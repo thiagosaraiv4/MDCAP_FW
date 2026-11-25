@@ -12060,6 +12060,24 @@ static void runNavTest()
         navCheck("o exame interrompido fecha normalmente", fim == id);
         navCheck("e a contagem final bate",
                  examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+
+        /* B-3 (revisao de 24/11/2026): o ENCERRADO nao se recupera pelo
+         * tamanho. Um backend com vaga pre-alocada devolve tamanho maior que
+         * o gravado; aqui o arquivo cresce 40 registros de lixo depois do
+         * fechamento, e a contagem do cabecalho tem de continuar 66. O
+         * aberto continua se recuperando (o caso "antes do primeiro flush",
+         * acima). Controle: tools/controles/recupera-tamanho.py. */
+        bool cresceu = false;
+        {
+            QFile f(examStoreSimPath(id));
+            if(f.open(QIODevice::Append)) {
+                const QByteArray lixo((int)(40 * sizeof(examSample_t)), '\x5A');
+                cresceu = f.write(lixo) == lixo.size();
+                f.close();
+            }
+        }
+        navCheck("B-3: o exame encerrado mantem a contagem do cabecalho com o arquivo maior que o gravado",
+                 cresceu && examStoreReadHeader(id, &h) && h.sampleCount == 66u);
     }
 
     /* --- periodos invalidos ---

@@ -308,6 +308,18 @@ typedef struct
 /**
  * Backend de armazenamento. Trocar isto e tudo que separa o simulador do
  * equipamento — nada acima desta struct sabe se ha FatFS, pendrive ou disco.
+ *
+ * O CONTRATO que a recuperacao de exame interrompido (RS-FLX-07) supoe, e que
+ * todo backend tem de cumprir (revisao de 24/11/2026, B-3):
+ *  - write so devolve true com o dado DURAVEL: depois de true, uma queda de
+ *    energia nao o perde (no FatFS, f_sync antes de devolver);
+ *  - size e o MAIOR deslocamento efetivamente escrito, e nao o tamanho de
+ *    uma vaga pre-alocada (f_expand, arquivo pre-dimensionado, flash com
+ *    vaga fixa);
+ *  - read de regiao nunca escrita falha, em vez de devolver o que houver la.
+ * O examStore so usa o tamanho para recuperar exame ABERTO; o encerrado
+ * confia na contagem do cabecalho. Mesmo assim, um aberto num backend fora
+ * do contrato soma amostras de lixo.
  */
 typedef struct
 {

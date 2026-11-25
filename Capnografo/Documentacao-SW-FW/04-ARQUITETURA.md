@@ -67,6 +67,35 @@ esquemas elétricos pertencem ao arquivo de projeto de hardware.
 | Biblioteca C | newlib-nano com `nosys` | `Makefile:343-356` |
 | **Build oficial** | build gerenciado do STM32CubeIDE (`.cproject`). Hoje tem **uma configuração, "Debug", com `DEMO=1`**; a de produção (`DEMO=0`) não existe ainda. O `Makefile` é conferência independente, sem prova de que gera o mesmo binário | `HM_BL/.cproject`, decisão do RT de 25/09 |
 
+### 2.1 Memória dinâmica: o pool do LVGL (justificativa, 25/11/2026)
+
+O aparelho não usa `malloc` da biblioteca C depois do arranque: desde
+25/11/2026 a `String` e o `malloc` da newlib nem estão no binário (DOC-SW-06
+§1.3). A única memória dinâmica é o **pool do LVGL**, um vetor estático de
+512 KiB (`LV_MEM_SIZE`, `lv_conf.h`), gerido pelo alocador TLSF do próprio
+LVGL. Ele aloca a cada tela criada e a cada troca de texto.
+
+| | Valor | Fonte |
+|---|---|---|
+| Pico no kit (ponteiros de 4 bytes) | ~264 KB de 512, ~52 % | bancada 9, K7 (25/11/2026), lido por SWD |
+| Pico no simulador (ponteiros de 8 bytes) | 448 KB de 465 utilizáveis; maior bloco livre de 15 KB | `lv_conf.h`, medido em 31/10/2026 |
+| Vazamento | nenhum em sete ciclos de uso (caso "heap: sete ciclos...") e em vinte ciclos (31/10) | bateria do simulador |
+
+**Por que 512 KiB.** Com 256 KiB o pool chegou a 86 % de ocupação e 83 % de
+fragmentação, e a interface travava em tela diferente a cada execução
+(histórico em `lv_conf.h`). No kit a folga é de quase metade do pool.
+
+**O que acontece quando acaba.** O LVGL chama `LV_ASSERT_HANDLER`, que desde
+17/11/2026 grava `g_falta = 7`, desliga a camada do LTDC e deixa a tela
+vermelha, com o LED piscando (provado no kit, bancada 6). Não há recuperação:
+o aparelho para de forma visível, e não congelado com aparência normal. Um
+caminho do LVGL usa o retorno de `lv_malloc_zeroed` sem conferir nulo
+(`update_obj_state`); o efeito disso no alvo não foi provocado no kit.
+
+**O que falta.** O pico no kit foi medido uma vez, como marca d'água depois de
+abrir todas as telas; o caso de folga da bateria oscila por fragmentação
+(DOC-SW-10). Sem watchdog (R-1), a parada visível depende do próprio núcleo.
+
 ---
 
 ## 3. Camadas

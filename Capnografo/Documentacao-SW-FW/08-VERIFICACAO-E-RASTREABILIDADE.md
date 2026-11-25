@@ -60,7 +60,7 @@ A tabela dos modos em que casos passaram sem testar o que pretendiam está no
 Os registros de teste ainda não dizem **quem executou** cada rodada (§5.7.5):
 hoje as rodadas são feitas pelo desenvolvimento assistido, sob o RT.
 
-## 3. Resultados de 24/09 a 24/11/2026
+## 3. Resultados de 24/09 a 25/11/2026
 
 **De 11 a 24/11: o que mudou de registro.** Até a revisão de 24/11 (D-10) este
 parágrafo parava em 10/11, e o resto vivia só no ESTADO e nas pastas de bancada.
@@ -75,6 +75,7 @@ Cada rodada abaixo é a oficial do dia, com os nomes conferidos contra a anterio
 | 17/11 | 1468/0 e 1473/0 | J1, J2 e K1 a K3; T1 a T5 | bancada 6: falta do núcleo, assert e GPU presa provocados por SWD, tela vermelha e LEDs; trava do gesto com o dedo do RT |
 | 18/11 | 1473/0, 1493/0 e 1498/0 | `decisoes-rt.py` (11), `sem-medida.py` (14), `alarmes-armazenamento.py`, `resultado-janela.py` | bancadas 5 e 7: envio por lista da GPU e volta do contador (`9c4291e`); bancada 8: abertura vista fluida no build da sonda |
 | 24/11 | 1504/0 (`a039fdc`), 1512/0 (exame ilegível, B-1 e B-2, `026564c`), 1514/0 (gravação atômica no simulador, B-4, `ae17463`), 1525/0 (plausibilidade, D-06, `d6d75b1`) e 1531/0 (sinalização de alarme, C-M4, `458ce35`) | `brilho.py` (L5, L6; L7 novo em `458ce35`), `alarmes-armazenamento.py` (K5, K6), `exame-ilegivel.py` (I1 a I6), `gravacao-atomica.py` (A1), `plausibilidade.py` (P1 a P10), `alarme-sinalizacao.py` (S1 a S6), todos pegos; âncoras dos 46 arquivos, 0 com problema. O caso de D-05 de `a039fdc` comparava o vetor de limites consigo mesmo (`auto` de vetor C copia o ponteiro) e passava sempre; corrigido em `458ce35`, com o L7 para essa checagem | nenhum: kit fora do PC |
+| 25/11 | 1534/0 (Serviço, `e9434ae`), 1538/0 (C-B3, `154f2fc`), 1539/0 (B-3, `edf58e8`) e 1541/0 (B-7, `7e997e6`); numa rodada intermediária do B-7, 1540/1 com "heap: sete ciclos de uso nao perdem memoria", e a seguinte na mesma árvore 1541/0 (intermitente) | `servico-bancada9.py` V1 a V5 (o primeiro V2 passou verde e foi trocado), `brilho.py` L1 a L7 com âncoras novas, `disparo-fisiologico.py` X1 a X4, `recupera-tamanho.py` T1 e T2, `limites-repetidos.py` W1 (a primeira versão do caso passou verde pela checagem de faixa e foi refeita), todos pegos; âncoras dos 50 arquivos, 0 com problema | **bancada 9 no kit** (`D:\arquivo-capnografo\bancada-9\ROTEIRO.md`), em `458ce35` e `e9434ae`: passaram E1 a E6, K1, K2, K3, K6, K7 (pool), K9, K10 e K12; **K5 falhou** (relógio +0,954 %, P-45); K8 confirma o resíduo do P-02 (IRQ sem tratador congela sem tela vermelha); E7 não feito |
 
 O `arrasto-toque.py` é do arnês de toque real e ainda não rodou pelo
 `controle-negativo-toque.py`. Os detalhes de cada dia estão no ESTADO e em

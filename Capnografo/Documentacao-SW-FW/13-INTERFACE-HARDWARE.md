@@ -85,8 +85,12 @@ arranque (achado da revisão de 23/09).
 | Recurso | O que dá |
 |---|---|
 | **SWD pelo CN8** | com o cabo do ST-LINK basta: ler variáveis, baixar o framebuffer como PNG (`HM_BL/Docs/framebuffer-para-png.py`) |
-| `g_bootStep` | a última etapa de arranque alcançada: `BOOT_CLOCK`, `BOOT_CACHE`, `BOOT_SHIM`, `BOOT_LCD`, `BOOT_DIAG`, `BOOT_TOUCH`, `BOOT_LVGL`, `BOOT_APP`, `BOOT_RODANDO` |
-| `g_falta`, `g_gpu2dErro` | falha do núcleo e erros da GPU |
+| `g_bootStep` | a última etapa de arranque alcançada: 1 `BOOT_CLOCK`, 2 `BOOT_CACHE`, 3 `BOOT_SHIM`, 4 `BOOT_LCD`, 5 `BOOT_TOUCH`, 6 `BOOT_LVGL`, 7 `BOOT_APP`, 8 `BOOT_RODANDO` (o normal). O 9, `BOOT_DIAG`, só existe no firmware de LCD puro (`make DIAG=1`) e nunca sai dali (`main.h`) |
+| `g_falta` | a parada fatal: 0 nenhuma, 1 HardFault, 2 MemManage, 3 BusFault, 4 UsageFault, 5 SecureFault, 6 NMI, 7 `LV_ASSERT` do LVGL (heap esgotado ou ponteiro nulo) (`main.h`) |
+| **tela vermelha** | toda parada que passa pelo `HmblPainelDeFalta` (`main.c`) desliga a camada 1 do LTDC (`L1CR` = 0) e pinta o fundo de vermelho (`BCCR` = `0x00FF0000`); os LEDs alternam. Lida por SWD nesses dois registros, sem câmera. **Não cobre** IRQ sem tratador (`Default_Handler`): ali a tela fica congelada com aparência normal (P-02, bancada 9) |
+| `g_gpu2dErro` | erros da GPU; o **bit 31** liga quando a espera da GPU passa do teto de 2 s, e então vem o `Error_Handler` |
+| `g_vbrEstouros` | quantas vezes a espera do recarregamento do LTDC (VBR) passou de 40 ms; zero é o esperado. Satura (`main.c`) |
+| `g_clVoltas` | esperas da lista 0 da GPU feitas pela marca, depois da volta do contador de listas (`lv_draw_nema_gfx_stm32_hal.c`) |
 | `g_perf` | tempo de desenho por volta do laço |
 | contadores da UART4 | `recebidos`, `perdidos`, `erros` |
 | CN2 | porta serial virtual com o espelho do tráfego do MAG |
@@ -95,6 +99,14 @@ Medido em silício em 01/09/2026 por SWD: `g_bootStep` em 8, sem falta, sem erro
 de GPU; `HAL_GetTick` a 1 kHz (0,34 % de erro em 60 s); `SystemCoreClock` a
 160 MHz; D-cache e MPU desligados. Os 0,34 % são uma medida de uma placa, na
 bancada: o limite de pior caso do MSI é de −5,5 a +4,5 % (DOC-SW-14 §4).
+
+**Bancada 9, 24 e 25/11/2026** (`e9434ae`, `DEMO=1`, roteiro em
+`D:\arquivo-capnografo\bancada-9`): `g_bootStep` 8 e `g_falta`, `g_gpu2dErro`,
+`g_vbrEstouros` e `g_clVoltas` em 0 depois de passar por todas as telas. O
+**relógio adianta +0,954 %** contra o do PC em 15 min (`uwTick`, à temperatura
+ambiente): fora dos 0,5 % do roteiro e diferente dos 0,34 % de 01/09, ambos
+dentro do limite do MSI (P-45). O pool do LVGL chegou a ~264 de 512 KiB. As três
+paradas da bancada 6 dão tela vermelha; a IRQ sem tratador não (P-02).
 
 Pinos, clocks, memória e errata foram conferidos contra DS14102, UM3223, ES0595
 e RM0456 em 30/10/2026: ver o DOC-SW-14.

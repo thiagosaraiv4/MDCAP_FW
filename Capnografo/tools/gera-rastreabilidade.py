@@ -109,6 +109,11 @@ def gera():
     cab = ver[a:ver.find('| Requisito | Resumo | Verificação | Situação |', a)]
     mat = ['| Requisito | Resumo | Verificação | Situação |', '|---|---|---|---|']
     mat += ['| %s | %s | %s | %s |' % (r[0], resumo(r[1]), r[4], r[5]) for r in reqs]
+    # "idem" nao e verificacao: a matriz mostrava o requisito sem referencia
+    # nenhuma e ele contava como verificado (revisao de 24/11/2026, D-16).
+    idem = [r[0] for r in reqs if r[4].strip().lower().startswith('idem')]
+    if idem:
+        sys.exit('celula de verificacao com "idem" no DOC-SW-03: %s. Escreva os casos.' % ', '.join(idem))
     sem = [r for r in reqs if r[4].startswith('—') or r[4].startswith('**sem caso')]
     parc = [r for r in reqs if r[5].startswith('🟡') and r not in sem]
     s6 = ['| Requisito | Resumo | Situação |', '|---|---|---|']

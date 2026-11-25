@@ -240,7 +240,7 @@ void examFlowStartSetup(void)
     patientArchiveForgetRestored();
 
     /* CADASTRO NOVO E VAZIO (decisao 1 do RT, 18/11/2026, DOC-SW-15,
-     * AUD-CORE-APP-008, RS-FLX-11). Ate aqui nome, nascimento, sexo, peso e
+     * AUD-CORE-APP-008, RS-FLX-18). Ate aqui nome, nascimento, sexo, peso e
      * altura do paciente anterior preenchiam o formulario: trocando so o nome,
      * o exame do paciente seguinte era gravado com a antropometria do anterior
      * (cabecalho, CSV, arquivo de pacientes e "% do predito"). Repetir o mesmo
@@ -249,7 +249,7 @@ void examFlowStartSetup(void)
     memset(&hmbl.patient, 0, sizeof(hmbl.patient));
 
     /* OS LIMITES DE ALARME VOLTAM AO PADRAO (decisao 2 do RT, 18/11/2026,
-     * DOC-SW-15, AUD-CORE-APP-011, RS-ALM-04). O ajuste vale para um paciente:
+     * DOC-SW-15, AUD-CORE-APP-011, RS-ALM-17). O ajuste vale para um paciente:
      * ate aqui os limites abertos para A passavam a B, inclusive depois de
      * reiniciar, sem aviso nenhum. Gravados ja, para o reinicio no meio do
      * cadastro nao trazer de volta os do anterior. O aviso de limites perdidos

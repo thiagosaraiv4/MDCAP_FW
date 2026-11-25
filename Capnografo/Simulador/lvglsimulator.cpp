@@ -4875,6 +4875,36 @@ static void runPersistenciaTests()
              alarmsHighestTech() == ALARM_PRIO_LOW &&
              QString::fromUtf8(alarmsTopMessage()) == QString::fromUtf8(TXT(STR_AL_LIMITS_LOST)));
 
+    /* B-7 (revisao de 24/11/2026): VARIAVEL REPETIDA NO BLOCO. Duas entradas
+     * com o mesmo `var` e CRC valido deixavam outra variavel sem restaurar.
+     * O bloco e forjado aqui: a entrada 1 vira copia INTEIRA da entrada 0
+     * (var, flags e limites, 6 bytes), e o CRC e refeito (os 60 primeiros
+     * bytes, guardado no fim). Copiar so o `var` deixava os limites da entrada
+     * 1 fora da faixa da variavel 0, e a recusa vinha da checagem de faixa: o
+     * controle W1 passou verde assim na primeira versao. A preparacao
+     * confere que refazer o CRC sem mudar nada ainda carrega, senao o caso
+     * passaria pela razao errada. Controle: tools/controles/limites-repetidos.py. */
+    {
+        hmbl.settings.Alarms[VO2].max       = 470;
+        hmbl.settings.Alarms[VO2].maxEnable = true;
+        const bool gravou = alarmStoreSaveIfChanged() && persLen[1] == 64u;
+        auto refazCrc = []() {
+            const uint32_t c = crc32(persRam[1], 60u);
+            memcpy(persRam[1] + 60, &c, sizeof(c));
+        };
+        refazCrc();
+        persReinicia();
+        const bool crcCerto = alarmStoreLastResult() == ALARM_STORE_OK &&
+                              hmbl.settings.Alarms[VO2].max == 470;
+        navCheck("B-7: o bloco com o CRC refeito sem mudanca ainda carrega (a preparacao)", gravou && crcCerto);
+        memcpy(persRam[1] + 12 + 6, persRam[1] + 12, 6);
+        refazCrc();
+        persReinicia();
+        navCheck("B-7: bloco de limites com variavel repetida e recusado, com o alarme de limites perdidos",
+                 alarmStoreLastResult() == ALARM_STORE_REJECTED &&
+                 alarmsTechActive(ALARM_TECH_LIMITS_LOST));
+    }
+
     /* ===== B-4 (revisao de 24/11/2026): a troca do bloco no disco e atomica =====
      * Pelo backend de ARQUIVO do simulador, e nao pelo de RAM acima. Ele gravava
      * por "apaga e renomeia": uma queda entre os dois passos, ou o renomear que

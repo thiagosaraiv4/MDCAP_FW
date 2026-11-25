@@ -19,8 +19,15 @@
  * Teto de entradas gravadas.
  *
  * Folga deliberada sobre as seis de hoje: o bloco tem tamanho fixo, entao
- * acrescentar uma variavel ajustavel nao muda o formato — muda o campo count.
+ * acrescentar uma variavel ajustavel nao muda o LAYOUT — muda o campo count.
  * Chegar a nove exige subir a versao, e o static assert avisa antes.
+ *
+ * Mas nao e migracao gratis (revisao de 24/11/2026, B-7): isPlausible()
+ * recusa count diferente das variaveis que a tela ajusta HOJE. Um firmware
+ * com uma variavel a mais recusa o bloco inteiro do anterior: os limites
+ * voltam aos de fabrica e LIMITS_LOST acende no arranque. Aceitar bloco
+ * menor, aplicando as entradas presentes, e decisao pendente do RT. Ate la,
+ * acrescentar variavel ajustavel e mudanca de versao com essa consequencia.
  */
 #define ALARM_STORE_MAX 8
 
@@ -138,6 +145,12 @@ static bool isPlausible(const alarmRecord_t * r)
         /* Variavel que a tela nao ajusta mais: bloco de outra versao do
          * firmware, com significado que este nao sabe reproduzir. */
         if(!rangeOf(r->e[i].var, &lo, &hi)) return false;
+
+        /* Variavel repetida (B-7): a segunda entrada sobrescreveria a primeira
+         * e outra variavel ficaria sem restaurar, com o CRC valido. Nao sai
+         * da tela, que grava cada variavel uma vez. */
+        for(uint32_t j = 0; j < i; j++)
+            if(r->e[j].var == r->e[i].var) return false;
 
         if(r->e[i].flags & ~(FLAG_MIN | FLAG_MAX)) return false;
 

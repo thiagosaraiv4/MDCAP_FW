@@ -18,7 +18,12 @@ void initPowerManager()
 	batteryGauge.begin();
 }
 
-String batt;
+/* Aqui havia `String batt;`, montada a cada segundo por
+ * `batt = bq24295.getStatus()` e nunca lida: seis pedacos alocados no heap
+ * da newlib por segundo, com o _sbrk sem limite, e uma alocacao global antes
+ * do main() em todo build (AUD-CORE-APP-044, DOC-SW-06 1.3). Tirada em
+ * 25/11/2026. O estado do carregador volta quando houver quem o leia, como
+ * campo numerico e nao como texto. */
 
 void BatteryStats()
 {
@@ -54,8 +59,6 @@ void BatteryStats()
 	hmbl.batt.capacity = batteryGauge.capacity(REMAIN); // Read remaining capacity (mAh)
 	hmbl.batt.power = batteryGauge.power(); // Read average power draw (mW)
 	hmbl.batt.health = batteryGauge.soh(); // Read state-of-health (%)
-
-	batt = bq24295.getStatus();
 
 	return;
 }

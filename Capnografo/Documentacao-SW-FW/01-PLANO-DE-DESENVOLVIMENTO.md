@@ -152,8 +152,8 @@ coisas:
 | Arquitetura e segregação | arquitetura documentada e conferida no código (DOC-SW-04). Não há segregação: uma imagem só, sem RTOS e sem MPU, com alarme, cálculo e tela no mesmo laço do LVGL. Sem segregação, todo o firmware fica na classe da parte mais grave | 🔴 assumido |
 | Projeto detalhado (5.4) | o DOC-SW-05 descreve módulos, e não cada unidade | 🟡 |
 | Padrão de codificação (5.1.4) | nenhum adotado. Só `-Wall -Wextra` no Makefile; o build do CubeIDE só tem `-Wall` | 🔴 |
-| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` usa o `malloc` da newlib, com o `_sbrk` sem limite, só no driver do carregador, que o kit não roda (DOC-SW-06 §1.3) | 🔴 |
-| Recursão e pilha | não analisadas. Pilha de 8 KiB sem guarda: nem `MSPLIM`, nem MPU (P-20) | 🔴 |
+| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` e o `malloc` da newlib saíram do binário em 25/11/2026 (DOC-SW-06 §1.3); o `_sbrk` sem limite continua, sem chamador | 🔴 |
+| Recursão e pilha | **analisadas em 25/11/2026** (`tools/pilha-pior-caso.py`, `HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`): limite composto de ~8,9 KB contra ~171 KB livres; 29 funções em recursão, do LVGL e do rasterizador; 422 chamadas por ponteiro sem destino conhecido. Falta a medida no alvo (K7) e a guarda: nem `MSPLIM`, nem MPU (P-20) | 🟡 |
 | SOUP (7.1) | 14 componentes conferidos no binário, com os requisitos de cada um, e as anomalias publicadas avaliadas para todos, em 14 e 23/10 (DOC-SW-06 §1.3). Abertos: a correção `40a64b3` da NemaGFX e três possíveis defeitos de tela, para a bancada; um defeito latente no driver do carregador; a licença da NemaGFX; a LGPL ligada estaticamente | 🟡 |
 | Teste de unidade com cobertura (5.5) | não há teste de unidade isolado nem medida de cobertura. Há a bateria de integração no simulador, com 1.262 verificações na última rodada oficial (17/10), e cada caso só é aceito se falhar com a correção desfeita | 🔴 |
 | Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 81 requisitos. Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
@@ -206,11 +206,13 @@ coisas:
    MISRA (gratuito, cobre parte das regras) ou uma ferramenta paga; dela sai o
    plano de desvios;
 3. teste de unidade com cobertura nos arquivos acima;
-4. análise de pilha, para ter o pior caso e achar recursão;
-5. memória dinâmica: tirar a `String` do driver do carregador, que é montada a
-   cada segundo e nunca lida (DOC-SW-06 §1.3), e escrever a justificativa do
-   pool do LVGL: pico medido, folga e o que acontece quando acaba, ligado ao
-   R-1.
+4. ~~análise de pilha, para ter o pior caso e achar recursão~~: feita em
+   25/11/2026 (`HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`); falta medir no
+   alvo;
+5. memória dinâmica: ~~tirar a `String` do driver do carregador~~ (feito em
+   25/11/2026, junto com o `malloc` da newlib), e escrever a justificativa do
+   pool do LVGL: pico medido (~264 de 512 KB no kit, bancada 9), folga e o que
+   acontece quando acaba, ligado ao R-1.
 
 Ficam para a bancada o R-1, o `MSPLIM`, o limite do `_sbrk`, o CRC da imagem no
 arranque e a gravação em memória não volátil. O desempenho essencial só se

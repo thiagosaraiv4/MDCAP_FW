@@ -33,10 +33,10 @@ e ficam na seção 4.
 | S-07 | **CMSIS** (núcleo e dispositivo) | CMSIS-Core 6.1 (`cmsis_version.h:33-34`), do pacote CubeU5 1.9.0 | Arm e ST, Apache-2.0 e BSD-3-Clause | `Drivers/CMSIS/` | acesso ao núcleo, vetores, `SystemInit` | não |
 | S-08 | **BSP STM32U5G9J-DK2** | o do pacote CubeU5 1.9.0 | ST, BSD-3-Clause | `Drivers/BSP/` | painel RK050HR18, toque GT911, LEDs. **O driver da Octo-SPI não entra no binário** | não |
 | S-09 | **STM32 USB Device Library** | a do pacote CubeU5 | ST, licença do pacote | `Middlewares/ST/STM32_USB_Device_Library/` | porta serial virtual (CDC) | não |
-| S-10 | **newlib-nano** | a da GNU Arm 14.3 do STM32CubeIDE 2.2.0 | licenças da newlib (BSD e similares) | ligada pelo `-specs=nano.specs` | `snprintf`, `malloc` pela classe `String`, `assert` do rasterizador | não. O `_sbrk` do `nosys` não tem limite |
+| S-10 | **newlib-nano** | a da GNU Arm 14.3 do STM32CubeIDE 2.2.0 | licenças da newlib (BSD e similares) | ligada pelo `-specs=nano.specs` | `snprintf` e `assert` do rasterizador; o `malloc` saiu do binário em 25/11/2026, com a `String` | não. O `_sbrk` do `nosys` não tem limite |
 | S-11 | **Fonte Ubuntu** | Regular 0.83 (Canonical), **modificada** | Ubuntu Font Licence 1.0 | `gl_system_font.c` | quase todo o texto da tela | **sim**: subconjunto com 50 glifos trocados por ícones. A licença pede renomear versão modificada, e ela ainda se chama `Ubuntu Regular` |
 | S-12 | **Ícones Lucide** | rasterizados em A8 | ISC | `gui/lucide.h` e dados | ícones das telas | rasterizados para o formato do LVGL |
-| S-13 | **String** (Wiring/Arduino, Paul Stoffregen) | sem versão declarada | **LGPL 2.1** (`String.hpp:1-20`) | `Application/Library/String/` | classe de texto usada pelo driver do carregador | desconhecido. **No ELF: 12 símbolos** |
+| S-13 | **String** (Wiring/Arduino, Paul Stoffregen) | sem versão declarada | **LGPL 2.1** (`String.hpp:1-20`) | `Application/Library/String/` | classe de texto do driver do carregador | desconhecido. **No ELF: nenhum símbolo desde 25/11/2026** (eram 12): a única String montada, `batt` no `powerManager.cpp`, foi tirada. O código continua no repositório, para os getters de texto do BQ24295, que nada chama |
 | S-14 | **BQ24295** (daumemo.com, VIDI-X) | sem versão declarada | **LGPL**, com a v3 recomendada (`BQ24295.cpp:34-40`) | `Application/Devices/BQ24295/` | driver do carregador de bateria da placa do produto | desconhecido. **No ELF: 4 símbolos** |
 | S-15 | **BQ27441** (SparkFun) | sem versão declarada | **MIT**, pelo `LICENSE.md` do repositório de origem, lido em 14/10/2026 (cópia em `D:/arquivo-capnografo/referencias`); o arquivo não traz licença (`BQ27441.cpp:1-5`) | `Application/Devices/BQ27441/` | driver do medidor de bateria da placa do produto | desconhecido. **No ELF: 14 símbolos** |
 
@@ -48,8 +48,9 @@ bateria de testes não as exercita. S-14 e S-15 servem a chips que o kit não te
 ⚠️ **Registrado em 25/09/2026 como risco de conformidade legal de SOUP**, por
 decisão do responsável técnico.
 
-- `String` (LGPL 2.1) e `BQ24295` (LGPL) estão **ligadas estaticamente** no
-  firmware.
+- `BQ24295` (LGPL) está **ligada estaticamente** no firmware. A `String`
+  (LGPL 2.1) esteve até 25/11/2026, quando a única instância foi tirada; o
+  código dela continua no repositório.
 - Até 14/10/2026 a tela de Licenças não citava nenhuma das duas, nem a
   `BQ27441`. **Desde então cita as três**, com o aviso que cada arquivo traz.
   Não traz o texto completo da LGPL: se isso basta é parte da análise jurídica.
@@ -131,7 +132,7 @@ Anomalias que o projeto achou **por conta própria** nos SOUP:
 | LVGL | `CLICKED` chega também depois de toque longo | R-8. **Contornado em 07/10**: o toque em abortar só abre uma pergunta, e descartar pede um segundo toque |
 | newlib (nosys) | `_sbrk` sem limite | R-1/R-5, a decidir |
 | BQ24295, na porta para a HAL | `getRegister()` **grava 0x01 no registrador antes de ler**: usa `HAL_I2C_Mem_Write` com um byte de dado onde o original só apontava o endereço. Os registradores 00 a 07 são de leitura e escrita (SLUSBC1B, §8.6.1), e 0x01 neles desligaria, no REG05, a terminação, o watchdog e o temporizador de segurança da carga; no REG01, a própria carga; e baixaria, no REG00, a corrente de entrada para 150 mA. E o construtor global roda antes do `main()`, com o `hi2c4` zerado: a HAL responde ocupado, a detecção do chip (`gReady`) nunca dá verdadeiro, e ninguém a lê | **A leitura foi corrigida em 25/11/2026** (`getRegister()` passa a usar só o `HAL_I2C_Mem_Read`, que já aponta o registrador; comentário no arquivo), sem hardware para exercitar. **O construtor global continua** rodando antes do `main()` com o `hi2c4` zerado. Antes da correção: latente. Hoje só entram no binário as leituras do 0x0A (no construtor) e do 0x08 (`getStatus`), que são só de leitura. Mas o arquivo tem 36 chamadas sobre 00 a 07, nos getters e nos setters que leem antes de gravar. **Corrigir antes de ligar qualquer uma**, com o módulo de energia |
-| String, no `powerManager.cpp` | `batt = bq24295.getStatus()` monta uma String de seis pedaços por segundo, e `batt` nunca é lida | a construção global de `batt` aloca antes do `main` em todo build (AUD-CORE-APP-044); a repetição, só na placa do produto, com o medidor respondendo: alocações a cada segundo no heap da newlib, com o `_sbrk` sem limite (linha acima). Tirar com o módulo de energia |
+| String, no `powerManager.cpp` | `batt = bq24295.getStatus()` monta uma String de seis pedaços por segundo, e `batt` nunca é lida | a construção global de `batt` aloca antes do `main` em todo build (AUD-CORE-APP-044); a repetição, só na placa do produto, com o medidor respondendo: alocações a cada segundo no heap da newlib, com o `_sbrk` sem limite (linha acima). **Tirada em 25/11/2026**: a `String` e o `malloc` da newlib não estão mais no binário |
 
 ---
 

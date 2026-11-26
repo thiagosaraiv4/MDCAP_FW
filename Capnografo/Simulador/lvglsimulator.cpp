@@ -6272,6 +6272,85 @@ static void runGravacaoConfigTests()
     loadCalHomeScreen();
 }
 
+/* ---- AJUSTES GERAIS GRAVAM AO ESCOLHER, SEM O VOLTAR (25/11/2026) ----------
+ *
+ * Idioma, formatos e tema so iam a disco no Voltar da tela de ajustes gerais.
+ * Quem escolhia o tema e fechava o programa sem voltar reabria no tema antigo,
+ * e a tela dizia "vale no proximo arranque". Aqui cada seletor e acionado pelo
+ * proprio widget, o Voltar NUNCA e tocado, e o "reinicio" e o da bateria
+ * (persReinicia, que rele o bloco gravado).
+ * ------------------------------------------------------------------------ */
+static void runGravaAoEscolherTests()
+{
+    const auto      modeloAntes   = hmbl.settings;
+    const themeId_t ativoAntes    = themeActive();
+    const themeId_t pendenteAntes = themePending();
+    persLen[0] = 0u;
+    persFalha[0] = false;
+    settingsStoreInstall(&persAjustes);
+    persReinicia();
+    themeSet(ativoAntes);
+    settingsStoreSaveIfChanged();          /* o disco parte do que esta em uso */
+
+    loadGeneralScreen();
+
+    /* --- tema --- */
+    const themeId_t outroTema = (ativoAntes == THEME_CLARO) ? THEME_CONTRASTE : THEME_CLARO;
+    uint8_t noDisco = 0xFFu;
+    const bool antes = settingsStorePeekTheme(&noDisco) && noDisco == (uint8_t)ativoAntes;
+    lv_obj_t * ddTema = generalThemeDropdown();
+    lv_dropdown_set_selected(ddTema, (uint32_t)outroTema);
+    lv_obj_send_event(ddTema, LV_EVENT_VALUE_CHANGED, NULL);
+    noDisco = 0xFFu;
+    navCheck("ajustes gerais: o tema escolhido vai ao disco na hora, sem tocar em Voltar",
+             antes && settingsStorePeekTheme(&noDisco) && noDisco == (uint8_t)outroTema);
+    navCheck("ajustes gerais: e a tela segue no tema de antes (vale no proximo arranque)",
+             themeActive() == ativoAntes);
+
+    /* Fechar sem Voltar: o modelo em RAM se perde, e o arranque le o disco.
+     *
+     * UM REINICIO POR SELETOR. Na primeira versao os tres eram escolhidos e
+     * so entao se reiniciava: como cada gravacao leva o registro INTEIRO, a do
+     * idioma levava junto a hora e o tema, e tirar a gravacao da hora passava
+     * verde (controle G4, tools/controles/grava-ao-escolher.py). */
+    persReinicia();
+    navCheck("ajustes gerais: reiniciado sem Voltar, volta o tema escolhido",
+             themeActive() == outroTema && themePending() == outroTema);
+
+    /* --- formato de hora --- */
+    lv_obj_t * ddHora = generalHourFormatDropdown();
+    const hourFormat_t outraHora =
+        (hmbl.settings.general.hourFormat == HH_24) ? HH_12 : HH_24;
+    lv_dropdown_set_selected(ddHora, (uint32_t)outraHora);
+    lv_obj_send_event(ddHora, LV_EVENT_VALUE_CHANGED, NULL);
+    persReinicia();
+    navCheck("ajustes gerais: e o formato de hora escolhido",
+             hmbl.settings.general.hourFormat == outraHora);
+
+    /* --- idioma, por ultimo: retraduz a tela, e o teste so le numeros --- */
+    lv_obj_t * ddIdioma = generalIdiomDropdown();
+    const uint32_t outroIdioma = (hmbl.settings.general.idiom == SPANISH) ? (uint32_t)ENGLISH
+                                                                          : (uint32_t)SPANISH;
+    lv_dropdown_set_selected(ddIdioma, outroIdioma);
+    lv_obj_send_event(ddIdioma, LV_EVENT_VALUE_CHANGED, NULL);
+    persReinicia();
+    navCheck("ajustes gerais: e o idioma escolhido",
+             (uint32_t)hmbl.settings.general.idiom == outroIdioma);
+
+    /* o aparelho volta a ser o da bateria */
+    settingsStoreInstall(NULL);
+    persLen[0] = 0u;
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    themeSet(ativoAntes);
+    themeSetPending(pendenteAntes);
+    i18nRetranslateAll();
+    lv_dropdown_set_selected(ddTema, (uint32_t)pendenteAntes);
+    lv_dropdown_set_selected(ddHora, (uint32_t)hmbl.settings.general.hourFormat);
+    lv_dropdown_set_selected(ddIdioma, (uint32_t)hmbl.settings.general.idiom);
+    loadCalHomeScreen();
+}
+
 /* ---- R16-15: O ESPELHO DOS GRAFICOS PARA AO SAIR DA TELA (16/10/2026) -------
  *
  * O timer de 500 ms dos graficos ampliados e retomado ao abrir a tela e nunca
@@ -15203,6 +15282,8 @@ static void runNavTest()
     runD10Tests();
 
     runGravacaoConfigTests();
+
+    runGravaAoEscolherTests();
 
     runEspelhoGraficosTests();
     runEscalaImagemTests();

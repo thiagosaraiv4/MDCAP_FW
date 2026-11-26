@@ -46,6 +46,8 @@ lv_obj_t * generalTitleLabel(void);
 lv_obj_t * generalHourFormatDropdown(void);
 /** O seletor de tema, para a bateria exercitar o caminho real do widget. */
 lv_obj_t * generalThemeDropdown(void);
+/** O seletor de idioma: a bateria confere que escolher ja grava (25/11/2026). */
+lv_obj_t * generalIdiomDropdown(void);
 
 void generaltranslateWidgets();
 

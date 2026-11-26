@@ -450,7 +450,9 @@ void event_handler(lv_event_t *e)
 
     if (obj == bt_back)
     {
-        settingsStoreSaveIfChanged();   /* idioma e formatos, ao sair */
+        /* Os quatro seletores ja gravaram ao mudar (ver o fim desta funcao);
+         * aqui fica como rede, e sem nada mudado ela nao escreve. */
+        settingsStoreSaveIfChanged();
         lv_obj_add_flag(wd_general, LV_OBJ_FLAG_HIDDEN);
         if(guiCanGoBack()) guiBack();
         else               loadCalSettingsScreen();
@@ -480,7 +482,7 @@ void event_handler(lv_event_t *e)
     else if (obj == cb_theme)
     {
         /* themeSetPending, NAO themeSet: a escolha vale no proximo arranque.
-         * O settingsStoreSaveIfChanged() do botao Voltar leva isto a disco. */
+         * Vai a disco logo abaixo, no fim desta funcao. */
         themeSetPending((themeId_t)lv_dropdown_get_selected(cb_theme));
     }
     else if (obj == cb_dateFormat)
@@ -538,6 +540,18 @@ void event_handler(lv_event_t *e)
         (void)mktime(&new_time);
         updateDateTime(&new_time);
     }
+
+    /* GRAVA NA HORA (25/11/2026). Ate aqui idioma, formatos e tema so iam a
+     * disco no Voltar: quem escolhia o tema e fechava o programa (ou desligava
+     * o aparelho) sem voltar, reabria com o tema antigo -- e o aviso da tela
+     * dizia "vale no proximo arranque". Os quatro sao seletores, que disparam
+     * uma vez por escolha; o motivo do calSettings.c para gravar so ao sair
+     * (o slider de brilho dispara a cada passo) nao vale aqui. Os rollers de
+     * hora ficam de fora: vao para o RTC, nao para o registro de ajustes. */
+    if(obj == cb_idiom || obj == cb_dateFormat || obj == cb_HourFormat || obj == cb_theme)
+    {
+        settingsStoreSaveIfChanged();
+    }
 }
 
 /**
@@ -585,6 +599,7 @@ lv_obj_t * generalRollerDay(void)   { return rl_day; }
 lv_obj_t * generalRollerYear(void)  { return rl_year; }
 lv_obj_t * generalHourFormatDropdown(void) { return cb_HourFormat; }
 lv_obj_t * generalThemeDropdown(void)      { return cb_theme; }
+lv_obj_t * generalIdiomDropdown(void)      { return cb_idiom; }
 
 lv_obj_t * generalTitleLabel(void)  { return lb_title; }
 

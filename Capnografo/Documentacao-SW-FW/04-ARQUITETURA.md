@@ -69,9 +69,10 @@ esquemas elétricos pertencem ao arquivo de projeto de hardware.
 
 ### 2.1 Memória dinâmica: o pool do LVGL (justificativa, 25/11/2026)
 
-O aparelho não usa `malloc` da biblioteca C depois do arranque: desde
-25/11/2026 a `String` e o `malloc` da newlib nem estão no binário (DOC-SW-06
-§1.3). A única memória dinâmica é o **pool do LVGL**, um vetor estático de
+O aparelho não usa `malloc` da biblioteca C: desde 25/11/2026 a `String`
+não está no binário, e o `malloc` da newlib, que continua lá referenciado pelo
+`snprintf` e pelo `mktime`, não foi chamado no percurso completo medido no kit
+em 26/11/2026 (heap da newlib em 0 B; DOC-SW-06 §1.3). A única memória dinâmica é o **pool do LVGL**, um vetor estático de
 512 KiB (`LV_MEM_SIZE`, `lv_conf.h`), gerido pelo alocador TLSF do próprio
 LVGL. Ele aloca a cada tela criada e a cada troca de texto.
 

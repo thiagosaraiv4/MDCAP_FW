@@ -59,10 +59,30 @@ telas, exame gravando, gráficos, exportação). A análise diz o que esperar: a
 entre ~2 e ~9 KB. Se a medida passar disso, alguma das premissas acima está
 errada.
 
+## Medido no kit em 26/11/2026 (bancada 10, K7)
+
+Build do `main` `a5e5b80` com a região de `end` a `SP - 256` pintada com
+`0xA5A5A5A5` no começo do `main()` (só na cópia de bancada,
+`D:\arquivo-capnografo\bancada-10\pinta_pilha.py`), lida por SWD sem parar o
+processador (`le_pilha.py`).
+
+| Momento | Pilha usada |
+|---|---|
+| Logo depois do arranque | 5.476 B |
+| Depois do percurso completo (cadastro, exame, os quatro gráficos ampliados, resultado com nitrogênio, Exames e melhores minutos, Limites, Serviço, Licenças) | **5.480 B** |
+
+O ponto mais fundo é a montagem das telas no arranque, e não o caminho dos
+gráficos que a análise apontou. A estimativa de 8.880 B é conservadora porque
+soma o pior callback ao pior caminho do `main` como se viessem juntos. Folga
+medida até os 8 KiB: 2.712 B. Fora da medida: alarme técnico, USB e o caminho
+de falta. O heap da newlib ficou em 0 B (o `_sbrk` não foi chamado).
+
 ## Recomendação, sem mudança feita
 
 O linker script reserva `_Min_Stack_Size = 0x2000` (8 KB) só como conferência
 na ligação. Esse valor está **abaixo** do limite composto (8,9 KB). Não é defeito,
 porque a pilha usa toda a RAM livre (~171 KB), mas a conferência não protege nada.
 Subir para 16 KB (`0x4000`) faria a ligação falhar se um dia a `.bss` crescer
-até sobrar menos que o limite. O binário não muda; fica para decisão.
+até sobrar menos que o limite. O binário não muda; fica para decisão. Com a
+medida de 26/11 (5.480 B), os 8 KB atuais cobrem o uso medido com 2,7 KB de
+folga; os 16 KB cobririam também o limite estático.

@@ -1530,8 +1530,9 @@ na tela de Serviço (fixa em 1.0.0); "Tempo ligado" sem relógio; tecla de
 desligar; aceitar o bloco de limites de um firmware com menos variáveis; tags
 `v1.0.14` e `v1.0.15`.
 
-**A bancada com o kit:** gravar o `main` atual; K11, K14, K15, B1, B3 e a pilha
-do K7; o bloco 3 da bancada 9 (fio no CN1).
+**A bancada com o kit:** K11, K14, B1 e B3; o bloco 3 da bancada 9 (fio no
+CN1). Em 26/11/2026 (bancada 10) passaram a pilha do K7 (5.480 B) e o K15
+(pelo olho), com o `main` `a5e5b80` pintado no kit.
 
 **Software, sem bancada nem terceiros:** o que a IEC 62304 pede e o projeto
 ainda não declarou nem fez: padrão de codificação, análise estática, teste de
@@ -1601,7 +1602,7 @@ declara isso ao operador em vez de deixá-lo supor.
 |---|---|---|
 | LVGL | 9.5.0 | Biblioteca gráfica |
 | stb_truetype | — (**modificado**, em `HM_BL/Application/Fonts/gl_true_type.c`) | Motor de fontes TrueType. A cópia modificada tem um defeito latente no alocador, achado na revisão de 23/09/2026 (§7.4, R-9) |
-| newlib-nano | a da GNU Arm 14.3 do STM32CubeIDE 2.2.0 | Biblioteca C do firmware (`-specs=nano.specs`, `nosys`). Entra no binário: `malloc` pela classe `String` do carregador de bateria, `assert` do rasterizador de fontes, `printf`/`snprintf`. O `_sbrk` do `nosys` não tem limite |
+| newlib-nano | a da GNU Arm 14.3 do STM32CubeIDE 2.2.0 | Biblioteca C do firmware (`-specs=nano.specs`, `nosys`). Entra no binário: `assert` do rasterizador de fontes, `printf`/`snprintf`, e o `malloc`, referenciado pelo `snprintf` e pelo `mktime` (a `String` do carregador saiu em 25/11/2026; o `malloc` não foi chamado no percurso medido no kit em 26/11/2026). O `_sbrk` do `nosys` não tem limite |
 | STM32U5 HAL + CMSIS | HAL 1.6.3 e CMSIS-Core 6.1, do pacote CubeU5 1.9.0 | Camada do fabricante para o U5, no projeto `HM_BL` |
 | STM32 USB Device Library | a do pacote CubeU5 | Porta serial virtual (CDC) da bancada |
 | BSP STM32U5G9J-DK2 | ST | Painel `RK050HR18`, toque `GT911` e LEDs. O driver da Octo-SPI existe no BSP e não entra no binário |

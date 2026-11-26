@@ -152,8 +152,8 @@ coisas:
 | Arquitetura e segregação | arquitetura documentada e conferida no código (DOC-SW-04). Não há segregação: uma imagem só, sem RTOS e sem MPU, com alarme, cálculo e tela no mesmo laço do LVGL. Sem segregação, todo o firmware fica na classe da parte mais grave | 🔴 assumido |
 | Projeto detalhado (5.4) | o DOC-SW-05 descreve módulos, e não cada unidade | 🟡 |
 | Padrão de codificação (5.1.4) | nenhum adotado. Só `-Wall -Wextra` no Makefile; o build do CubeIDE só tem `-Wall` | 🔴 |
-| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` e o `malloc` da newlib saíram do binário em 25/11/2026 (DOC-SW-06 §1.3); o `_sbrk` sem limite continua, sem chamador | 🔴 |
-| Recursão e pilha | **analisadas em 25/11/2026** (`tools/pilha-pior-caso.py`, `HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`): limite composto de ~8,9 KB contra ~171 KB livres; 29 funções em recursão, do LVGL e do rasterizador; 422 chamadas por ponteiro sem destino conhecido. Falta a medida no alvo (K7) e a guarda: nem `MSPLIM`, nem MPU (P-20) | 🟡 |
+| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` saiu do binário em 25/11/2026; o `malloc` da newlib continua no binário, referenciado pelo `snprintf` (`__ssputs_r`, `__submore`) e pelo `mktime` (`_tzset_unlocked_r`), conforme o mapa de ligação; medido no kit em 26/11/2026 (bancada 10), o `_sbrk` não foi chamado depois do percurso completo (DOC-SW-06 §1.3); o `_sbrk` sem limite continua | 🔴 |
+| Recursão e pilha | **analisadas em 25/11/2026** (`tools/pilha-pior-caso.py`, `HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`): limite composto de ~8,9 KB contra ~171 KB livres; 29 funções em recursão, do LVGL e do rasterizador; 422 chamadas por ponteiro sem destino conhecido. **Medida no kit em 26/11/2026** (bancada 10, K7, build pintado): 5.480 B no pior momento de um percurso completo, que é a montagem das telas no arranque. Falta a guarda: nem `MSPLIM`, nem MPU (P-20) | 🟡 |
 | SOUP (7.1) | 14 componentes conferidos no binário, com os requisitos de cada um, e as anomalias publicadas avaliadas para todos, em 14 e 23/10 (DOC-SW-06 §1.3). Abertos: a correção `40a64b3` da NemaGFX e três possíveis defeitos de tela, para a bancada; um defeito latente no driver do carregador; a licença da NemaGFX; a LGPL ligada estaticamente | 🟡 |
 | Teste de unidade com cobertura (5.5) | não há teste de unidade isolado. Há a bateria de integração no simulador (1.542 verificações em 25/11/2026), e cada caso só é aceito se falhar com a correção desfeita. **Desde 25/11/2026 a cobertura dela é medida** (`tools/sim-cobertura.sh`, `HM_BL/Docs/COBERTURA-BATERIA-2026-11-25.md`): 96,9 % das linhas e 79,2 % dos desvios de `Application/App` | 🟡 |
 | Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 81 requisitos. Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
@@ -208,10 +208,10 @@ coisas:
 3. teste de unidade com cobertura nos arquivos acima (a cobertura da bateria
    de integração já é medida desde 25/11/2026: é a linha de base);
 4. ~~análise de pilha, para ter o pior caso e achar recursão~~: feita em
-   25/11/2026 (`HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`); falta medir no
-   alvo;
+   25/11/2026 (`HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`) e medida no
+   kit em 26/11/2026 (5.480 B);
 5. memória dinâmica: ~~tirar a `String` do driver do carregador~~ (feito em
-   25/11/2026, junto com o `malloc` da newlib), e escrever a justificativa do
+   25/11/2026; o `malloc` da newlib ficou, puxado pelo `snprintf` e pelo `mktime`), e escrever a justificativa do
    pool do LVGL: pico medido (~264 de 512 KB no kit, bancada 9), folga e o que
    acontece quando acaba, ligado ao R-1.
 

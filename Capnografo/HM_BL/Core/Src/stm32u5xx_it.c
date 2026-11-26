@@ -30,7 +30,7 @@
  * O padrao e ALTERNADO, vermelho e verde revezando, e isso e proposital: o
  * Error_Handler pisca SO O VERMELHO. Quem olha a placa distingue
  * "parou numa checagem de inicializacao" de "caiu por falha de memoria" sem
- * ferramenta nenhuma. E g_falta diz qual dos seis foi.
+ * ferramenta nenhuma. E g_falta diz qual foi (os codigos estao em main.h).
  *
  * Para o detalhe, nao precisa de firmware: os registradores de falha do
  * Cortex-M ficam em endereco FIXO de arquitetura e o ST-LINK le direto --
@@ -108,6 +108,14 @@ void SecureFault_Handler(void) { FaltaFatal(FALTA_SEGURA); }
  * mostra na pilha o ponto do LVGL que chamou (auditoria de 16/11/2026).
  */
 void HmblLvAssertFalhou(void) { FaltaFatal(FALTA_ASSERT); }
+
+/**
+ * O _sbrk de syscalls.c chega aqui (26/11/2026): alguem pediu memoria ao
+ * `malloc` da newlib, que este firmware nao usa. Mesmo carimbo visivel das
+ * outras quedas, com codigo proprio (8). Sem `noreturn` pelo mesmo motivo do
+ * assert: o depurador mostra quem chamou.
+ */
+void HmblSbrkRecusado(void)  { FaltaFatal(FALTA_HEAP_LIBC); }
 void DebugMon_Handler(void)    { }
 void SVC_Handler(void)         { }
 void PendSV_Handler(void)      { }

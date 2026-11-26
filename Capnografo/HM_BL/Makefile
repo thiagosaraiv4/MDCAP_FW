@@ -362,6 +362,8 @@ ASFLAGS  = $(MCUOPTS) $(OPT) -Wall -fdata-sections -ffunction-sections
 LDSCRIPT = STM32U5G9ZJTXQ_FLASH.ld
 LIBS     = -lc -lm -lnosys $(NEMA_LDLIBS)
 # nosys.specs alem de nano.specs: sem ele o link falha em _read, _write, _sbrk
+# (hoje os stubs, _sbrk inclusive, estao em Core/Src/syscalls.c; da libnosys
+# so entra o _exit)
 # e companhia -- e o ld nao diz "falta stub de sistema", diz "dangerous
 # relocation: unsupported relocation", que manda procurar no lugar errado.
 LDFLAGS  = $(MCUOPTS) -specs=nano.specs -specs=nosys.specs -T$(LDSCRIPT) $(LIBS) \

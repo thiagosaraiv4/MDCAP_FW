@@ -262,7 +262,7 @@ lv_color_t themeCol(themeColorId_t id)
      * defeito mais caro de achar. Em cor legivel ele aparece errado, que e o
      * que se quer. Comparacao sem sinal, entao id negativo tambem cai aqui. */
     /* E o tema ativo tambem e conferido (A-10, 14/10/2026). themeSet() ja so
-     * aceita tema valido, mas com o _sbrk sem limite (REV-34) um .bss
+     * aceita tema valido, mas com a pilha sem guarda (REV-34) um .bss
      * corrompido leria fora de s_temas: em flash, cor lixo e sem falha. */
     const themeId_t t = ((unsigned)s_ativo < (unsigned)THEME_COUNT) ? s_ativo : THEME_ARDOSIA;
     if((unsigned)id >= (unsigned)T_COUNT) return s_temas[t][T_TEXT];

@@ -86,7 +86,7 @@ arranque (achado da revisão de 23/09).
 |---|---|
 | **SWD pelo CN8** | com o cabo do ST-LINK basta: ler variáveis, baixar o framebuffer como PNG (`HM_BL/Docs/framebuffer-para-png.py`) |
 | `g_bootStep` | a última etapa de arranque alcançada: 1 `BOOT_CLOCK`, 2 `BOOT_CACHE`, 3 `BOOT_SHIM`, 4 `BOOT_LCD`, 5 `BOOT_TOUCH`, 6 `BOOT_LVGL`, 7 `BOOT_APP`, 8 `BOOT_RODANDO` (o normal). O 9, `BOOT_DIAG`, só existe no firmware de LCD puro (`make DIAG=1`) e nunca sai dali (`main.h`) |
-| `g_falta` | a parada fatal: 0 nenhuma, 1 HardFault, 2 MemManage, 3 BusFault, 4 UsageFault, 5 SecureFault, 6 NMI, 7 `LV_ASSERT` do LVGL (heap esgotado ou ponteiro nulo) (`main.h`) |
+| `g_falta` | a parada fatal: 0 nenhuma, 1 HardFault, 2 MemManage, 3 BusFault, 4 UsageFault, 5 SecureFault, 6 NMI, 7 `LV_ASSERT` do LVGL (heap esgotado ou ponteiro nulo), 8 pedido de memória ao `malloc` da newlib (`_sbrk` de `syscalls.c`, desde 26/11/2026; antes do `BSP_LED_Init` a placa para sem tela vermelha nem LED, e o código só se lê por SWD) (`main.h`) |
 | **tela vermelha** | toda parada que passa pelo `HmblPainelDeFalta` (`main.c`) desliga a camada 1 do LTDC (`L1CR` = 0) e pinta o fundo de vermelho (`BCCR` = `0x00FF0000`); os LEDs alternam. Lida por SWD nesses dois registros, sem câmera. **Não cobre** IRQ sem tratador (`Default_Handler`): ali a tela fica congelada com aparência normal (P-02, bancada 9) |
 | `g_gpu2dErro` | erros da GPU; o **bit 31** liga quando a espera da GPU passa do teto de 2 s, e então vem o `Error_Handler` |
 | `g_vbrEstouros` | quantas vezes a espera do recarregamento do LTDC (VBR) passou de 40 ms; zero é o esperado. Satura (`main.c`) |

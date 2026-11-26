@@ -20,7 +20,8 @@ void initPowerManager()
 
 /* Aqui havia `String batt;`, montada a cada segundo por
  * `batt = bq24295.getStatus()` e nunca lida: seis pedacos alocados no heap
- * da newlib por segundo, com o _sbrk sem limite, e uma alocacao global antes
+ * da newlib por segundo, com o _sbrk da libnosys sem limite (desde 26/11 o
+ * _sbrk e o de syscalls.c, que recusa e para), e uma alocacao global antes
  * do main() em todo build (AUD-CORE-APP-044, DOC-SW-06 1.3). Tirada em
  * 25/11/2026. O estado do carregador volta quando houver quem o leia, como
  * campo numerico e nao como texto. */

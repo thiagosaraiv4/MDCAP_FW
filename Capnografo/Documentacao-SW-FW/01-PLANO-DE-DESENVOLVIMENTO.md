@@ -215,6 +215,6 @@ coisas:
    pool do LVGL: pico medido (~264 de 512 KB no kit, bancada 9), folga e o que
    acontece quando acaba, ligado ao R-1.
 
-Ficam para a bancada o R-1, o `MSPLIM`, o limite do `_sbrk`, o CRC da imagem no
-arranque e a gravação em memória não volátil. O desempenho essencial só se
+Ficam para a bancada o R-1, o `MSPLIM`, o CRC da imagem no arranque (o limite
+do `_sbrk` foi feito em 26/11/2026: recusa todo pedido) e a gravação em memória não volátil. O desempenho essencial só se
 verifica quando o MAG4 mandar dados.

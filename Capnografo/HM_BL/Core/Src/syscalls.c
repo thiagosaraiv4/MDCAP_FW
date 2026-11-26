@@ -29,17 +29,39 @@
  * defeito onde nao ha, possivelmente por horas. Definir os stubs aqui e o
  * arranjo que os proprios projetos gerados pelo CubeIDE usam.
  *
- * ⚠ NAO acrescente _sbrk aqui. O do linker script ja e usado, e sobrepo-lo
- * mexeria no heap -- que neste firmware carrega o pool de 512 KB do LVGL.
- * Os oito abaixo sao os que a libnosys reclamava, e so eles.
+ * Os oito abaixo sao os que a libnosys reclamava. O comportamento deles nao
+ * muda: continuam devolvendo erro, como antes. O que muda e o silencio.
  *
- * O comportamento nao muda: continuam devolvendo erro, como antes. O que
- * muda e o silencio.
+ * ─── e o _sbrk, desde 26/11/2026 ───────────────────────────────────────────
+ *
+ * Aqui havia um aviso "NAO acrescente _sbrk", dizendo que o do linker script
+ * ja era usado e que o heap carregava o pool do LVGL. As duas coisas estavam
+ * erradas (auditoria de 30/10/2026): o linker script nao define _sbrk -- ele
+ * vinha da libnosys, SEM LIMITE, subindo de `end` em direcao a pilha (P-20) --
+ * e o pool do LVGL e um vetor estatico na .bss, que nao passa pelo _sbrk.
+ *
+ * O firmware nao usa o `malloc` da newlib. Ele so continua no binario porque
+ * o snprintf e o mktime o referenciam em caminhos que este codigo nao toma
+ * (buffer que cresce, variavel TZ); medido no kit em 26/11, o heap ficou em
+ * 0 B. O _sbrk abaixo transforma essa constatacao em regra: QUALQUER pedido
+ * cai em falta (g_falta = 8), em vez de crescer calado ate a pilha. Depois
+ * do BSP_LED_Init e do LCD no main(), a falta e visivel: tela vermelha e LEDs
+ * alternando. Antes deles (construtores globais, comeco do main) a placa so
+ * para, e o 8 se le por SWD -- igual a um HardFault no mesmo ponto. Um
+ * `malloc` acidental vindo no futuro aparece na primeira chamada, na
+ * bancada, e nao como corrupcao rara.
+ *
+ * Efeito no mapa: sem o _sbrk da libnosys, ninguem mais referencia `end`,
+ * e o PROVIDE do linker script deixa de defini-lo. Para achar o fim da .bss
+ * use `__bss_end__` (ou `_ebss`).
  */
 
 #include <errno.h>
+#include <stddef.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+
+#include "main.h"   /* HmblSbrkRecusado */
 
 int _close(int arquivo)
 {
@@ -105,4 +127,22 @@ int _write(int arquivo, char * origem, int tamanho)
      * printf esquecido em codigo de depuracao trave o aparelho num laco de
      * repeticao. O byte nao vai a lugar nenhum, e e o esperado. */
     return tamanho;
+}
+
+/* Prototipo proprio: o <unistd.h> da newlib so o declara sob guardas que este
+ * build nao liga, e o GCC 14 do ARM recusa funcao sem prototipo. */
+void * _sbrk(ptrdiff_t incremento);
+
+void * _sbrk(ptrdiff_t incremento)
+{
+    (void)incremento;
+    /* Ate o _sbrk(0) do primeiro malloc (o nano-malloc o usa para achar o
+     * comeco do heap) ja e um pedido: nao ha chamada inocente aqui. */
+    HmblSbrkRecusado();
+
+    /* Nao chega aqui (FaltaFatal nao volta). Fica a resposta que a newlib
+     * espera de um _sbrk sem memoria, para o caso de alguem um dia trocar a
+     * queda por um registro. */
+    errno = ENOMEM;
+    return (void *)-1;
 }

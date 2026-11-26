@@ -81,10 +81,18 @@ typedef enum {
     FALTA_USO        = 4,   /**< UsageFault -- instrucao/alinhamento */
     FALTA_SEGURA     = 5,   /**< SecureFault -- TrustZone */
     FALTA_NMI        = 6,   /**< NMI */
-    FALTA_ASSERT     = 7    /**< LV_ASSERT do LVGL: heap esgotado ou ponteiro nulo */
+    FALTA_ASSERT     = 7,   /**< LV_ASSERT do LVGL: heap esgotado ou ponteiro nulo */
+    FALTA_HEAP_LIBC  = 8    /**< alguem pediu memoria ao malloc da newlib (_sbrk, syscalls.c) */
+    /* O 8 estava proposto para o assert() da newlib (R16-16, revisao de
+     * 23/09/2026, ainda aberto). Desde 26/11 ele e do _sbrk: o assert, quando
+     * vier, fica com o proximo livre. */
 } falta_t;
 
 extern volatile uint32_t g_falta;
+
+/* O _sbrk de syscalls.c chega aqui: carimba FALTA_HEAP_LIBC e para como as
+ * outras quedas (tela vermelha, LEDs alternando). Em stm32u5xx_it.c. */
+void HmblSbrkRecusado(void);
 
 /* Quantas vezes a GPU2D reclamou de erro.
  *

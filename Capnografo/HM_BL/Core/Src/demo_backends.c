@@ -32,18 +32,32 @@
  *                  e pre-requisito de nada -- sem limpar, nada recompila e
  *                  voce grava o binario anterior, com a cenografia dentro)
  *
+ * O QUE O DEMO=0 TAMBEM USA (26/11/2026). A memoria volatil (ajustes,
+ * calibracao, alarmes e exames em RAM) e o tique dos sensores deixaram de ser
+ * so da demonstracao: sem eles o build do produto nao gravava exame nenhum
+ * (examStoreBegin recusa sem backend) e nunca rodava o sensorsTick, entao com
+ * o MAG ligado a tela ficaria em "Sem comunicacao" com dado chegando. No
+ * DEMO=0 o sensor e o MAG de verdade (magSensor.c); a cenografia e a semeadura
+ * continuam so no DEMO=1. A RAM continua sendo RAM: some no reinicio, e o
+ * armazenamento nao volatil segue em aberto.
+ *
+ * ⚠ E A PISCINA FOI DIMENSIONADA PARA A CENOGRAFIA (revisao de 26/11/2026).
+ * No DEMO=0, com o MAG real: um exame continuo a 10 s PARA DE GRAVAR em ~4,1 h
+ * (1.487 amostras), com ALARM_TECH_STORAGE_FAIL, contra o teto de 24 h do
+ * produto; e o QUINTO exame apaga o mais antigo sem perguntar. Serve para a
+ * bancada com o MAG, nao para uso clinico.
+ *
  * E o que ele NAO resolve, porque nao da: alarme sonoro (o kit nao tem buzzer),
  * bateria, carga, brilho por PWM e exportacao para pendrive.
  */
 
 #include "main.h"
 
-#if HM_BL_DEMO
-
 #include <string.h>
 
 #include <app.h>
 #include <sensors.h>
+#include <magSensor.h>
 #include <examStore.h>
 #include <examFlow.h>
 #include <settingsStore.h>
@@ -51,6 +65,8 @@
 #include <alarmStore.h>
 #include <gui/guiNav.h>
 #include <gui/calHome.h>
+
+#if HM_BL_DEMO
 
 /* ==========================================================================
  * Sensores sinteticos
@@ -96,6 +112,8 @@ static bool demoSensorPoll(sensorReading_t * out)
 static const sensorBackend_t demoSensorBackend = {
     demoSensorInit, demoSensorPoll, NULL,
 };
+
+#endif /* HM_BL_DEMO: cenografia dos sensores */
 
 /* ==========================================================================
  * Ajustes, calibracao e limites de alarme: um bloco de RAM cada
@@ -306,16 +324,9 @@ static const examBackend_t demoExamBackend = {
  * Instalacao e bombeamento
  * ========================================================================== */
 
-void demoInstallBackends(void)
+/* Ajustes, calibracao, alarmes e exames em RAM. Nos dois builds. */
+void ramStoreInstall(void)
 {
-    sensorsSetBackend(&demoSensorBackend);
-    /* sensorsInit() nao era chamada em lugar nenhum do firmware -- so o
-     * simulador a chamava, e no ELF o simbolo nem existia. Hoje e inofensivo (o
-     * que ela zera ja esta zerado no .bss), mas ela e quem chama be->init(), e
-     * no dia em que o backend for o MAG4 de verdade e ai que a porta serial vai
-     * ser aberta. Melhor a chamada existir antes de passar a importar.
-     * Achado por revisao independente em 28/08/2026. */
-    sensorsInit();
     settingsStoreInstall(&demoSettingsBackend);
     calStoreInstall(&demoCalBackend);
     alarmStoreInstall(&demoAlarmBackend);
@@ -323,13 +334,38 @@ void demoInstallBackends(void)
     examStoreInit();
 }
 
-/* Bomba a camada de sensores.
+/* sensorsInit() nao era chamada em lugar nenhum do firmware -- so o simulador a
+ * chamava, e no ELF o simbolo nem existia. Ela e quem chama be->init(): no
+ * backend do MAG, e ela que zera o leitor do protocolo (magSensor.c).
+ * Achado por revisao independente em 28/08/2026. */
+#if HM_BL_DEMO
+void demoInstallBackends(void)
+{
+    sensorsSetBackend(&demoSensorBackend);
+    sensorsInit();
+    ramStoreInstall();
+}
+#else
+void produtoInstallBackends(void)
+{
+    sensorsSetBackend(magSensorBackend());
+    sensorsInit();
+    ramStoreInstall();
+}
+#endif
+
+/* Bomba a camada de sensores, nos dois builds.
  *
- * No produto quem chama sensorsTick() e a chegada de quadro da serial do MAG4.
- * Aqui e o laco principal, a cada 500 ms medidos pelo HAL_GetTick -- e nao a
- * cada volta, que dependeria da velocidade do desenho e faria a "frequencia
- * respiratoria" mudar conforme a tela aberta. */
-void demoPumpSensors(void)
+ * A CADA 500 ms DE RELOGIO, e nao na chegada de quadro (26/11/2026). Aqui o
+ * comentario dizia "no produto quem chama sensorsTick() e a chegada de quadro
+ * da serial do MAG4", e quem o seguisse desligaria a deteccao de cabo caido: o
+ * silencio so e contado no tique SEM quadro (sensors.c), entao com o MAG mudo
+ * o tique nunca viria, o enlace nunca cairia e a tela mostraria o ultimo
+ * valor como se fosse de agora (P-44/N-7).
+ *
+ * E nao a cada volta do laco, que dependeria da velocidade do desenho e faria
+ * a "frequencia respiratoria" da cenografia mudar conforme a tela aberta. */
+void sensoresBomba(void)
 {
     static uint32_t ultimo;
     uint32_t agora = HAL_GetTick();
@@ -340,6 +376,8 @@ void demoPumpSensors(void)
     ultimo += 500u;
     sensorsTick(500u);
 }
+
+#if HM_BL_DEMO
 
 /* Grava dois exames antes de mostrar a tela.
  *
@@ -426,4 +464,4 @@ void demoSeedExams(void)
     loadCalHomeScreen();
 }
 
-#endif /* HM_BL_DEMO */
+#endif /* HM_BL_DEMO: semeadura */

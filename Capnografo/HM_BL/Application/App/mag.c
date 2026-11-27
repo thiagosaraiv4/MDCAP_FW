@@ -2,9 +2,8 @@
  * @file mag.c
  * @brief Protocolo do MAG I -- montagem das mensagens e maquina de estado.
  *
- * Ver mag.h para os grupos do protocolo e para o aviso sobre os valores dos
- * comandos, que estao em conflito entre o documento e o que foi dito por
- * mensagem.
+ * Ver mag.h para as faixas do protocolo B01.40 (26/11/2026) e para o aviso de
+ * nunca mandar texto pelo fio.
  *
  * Este arquivo nao toca em periferico nenhum, de proposito: quem entrega os
  * bytes e o transporte registrado. Isso e o que permite ao simulador conferir
@@ -12,11 +11,17 @@
  */
 
 #include "mag.h"
+#include "magProto.h"
 
 static magTransporte_t s_tx;
 static magEstado_t     s_estado;
 static uint32_t        s_faltaMs;
 static uint32_t        s_falhasEnvio;
+
+static uint32_t        s_recusas;
+static uint32_t        s_livres;
+static uint32_t        s_desconhecidos;
+static int32_t         s_estadoRemoto = -1;
 
 /**
  * Uma mensagem e um byte de comando mais o CR.
@@ -56,9 +61,13 @@ void magSetTransport(magTransporte_t tx)
 
 void magReset(void)
 {
-    s_estado      = MAG_OCIOSO;
-    s_faltaMs     = 0;
-    s_falhasEnvio = 0;
+    s_estado        = MAG_OCIOSO;
+    s_faltaMs       = 0;
+    s_falhasEnvio   = 0;
+    s_recusas       = 0;
+    s_livres        = 0;
+    s_desconhecidos = 0;
+    s_estadoRemoto  = -1;
 }
 
 uint32_t magFalhasEnvio(void) { return s_falhasEnvio; }
@@ -112,14 +121,56 @@ bool magEncerraExame(void)
     return true;
 }
 
-bool magPedeAmostra(void)
+/* As mudancas de estado cuja resposta "1" quer dizer "recusado, ocupado"
+ * (secao 5). O 0xD2 fica de fora: ali "1" e "Gascal fase 1 concluida". */
+static bool ehRecusa(uint8_t codigo, const char * txt, uint8_t n)
 {
-    if(s_estado != MAG_EM_EXAME) return false;
-    return enviaCmd(MAG_CMD_SAMPLE);
+    if(n != 1u || txt[0] != '1') return false;
+    return codigo == MAG_ECO(MAG_CMD_AQUECE)     ||   /* 0xD0 */
+           codigo == MAG_ECO(MAG_CMD_AUTOCAL)    ||   /* 0xD1 */
+           codigo == MAG_ECO(0xCAu)              ||   /* VVM */
+           codigo == MAG_ECO(MAG_CMD_EXAM_START) ||   /* 0xDB */
+           codigo == MAG_ECO(0xCCu)              ||   /* afericao */
+           codigo == MAG_ECO(0xCDu)              ||   /* exame alternativo */
+           codigo == MAG_EVT_LIVRE;                   /* 0xCF sem nada em curso */
 }
+
+void magProcessaRespostas(void)
+{
+    magResposta_t r;
+
+    while(magProtoResposta(&r)) {
+        if(r.codigo == MAG_RSP_DESCONHECIDO) {
+            s_desconhecidos++;
+        }
+        else if(ehRecusa(r.codigo, r.texto, r.n)) {
+            s_recusas++;
+        }
+        else if(r.codigo == MAG_EVT_LIVRE && r.n == 1u && r.texto[0] == '0') {
+            s_livres++;
+        }
+        else if(r.codigo == MAG_ECO(MAG_CMD_ESTADO) && r.n >= 1u && r.n <= 2u) {
+            /* "0".."16", tabela da secao 6. Outro texto nao e estado. */
+            int32_t v = 0;
+            bool ok = true;
+            for(uint8_t i = 0u; i < r.n; i++) {
+                if(r.texto[i] < '0' || r.texto[i] > '9') { ok = false; break; }
+                v = v * 10 + (r.texto[i] - '0');
+            }
+            if(ok && v <= 16) s_estadoRemoto = v;
+        }
+    }
+}
+
+uint32_t magRecusas(void)       { return s_recusas;       }
+uint32_t magLivres(void)        { return s_livres;        }
+uint32_t magDesconhecidos(void) { return s_desconhecidos; }
+int32_t  magEstadoRemoto(void)  { return s_estadoRemoto;  }
 
 void magTick(uint32_t dtMs)
 {
+    magProcessaRespostas();
+
     if(s_estado != MAG_CALIBRANDO) return;
 
     /* Subtracao com piso, e nao `s_faltaMs -= dtMs`: um dt maior que o que

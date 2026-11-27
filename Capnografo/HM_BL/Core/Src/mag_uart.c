@@ -69,6 +69,8 @@
 #include "mag_uart.h"
 #include "usbd_cdc_if.h"
 #include "mag.h"
+#include "magRx.h"
+#include "magProto.h"
 
 /**
  * ✅ INFORMADO EM 31/08/2026, com foto da tela do terminal: "Port: 4 115200
@@ -85,24 +87,17 @@
 static UART_HandleTypeDef s_uart;
 static bool               s_pronta;
 
-/* ─── captura crua do que a MAG manda ──────────────────────────────────────
+/* ─── recepcao ─────────────────────────────────────────────────────────────
  *
- * "Entao a MAG pode mandar dados" -- foi o que veio em 31/08, e e tudo o que
- * se sabe. QUAIS bytes, QUANDO e em QUE formato, ninguem sabe: o documento do
- * protocolo ja errou os comandos, entao ler resposta nele seria construir
- * sobre areia. Isto aqui NAO INTERPRETA NADA. Captura e mostra, para a
- * pergunta virar medida -- do mesmo jeito que os comandos viraram.
+ * Desde 26/11/2026 ha protocolo (B01.40, mag.h) e quem o le e o magProto. Aqui
+ * so se captura: a interrupcao poe cada byte na fila do magRx.c, e o laco
+ * (magUartDrena) tira e entrega ao magProto. A fila saiu deste arquivo para o
+ * App/ para o simulador compila-la e a bateria passar bytes por ela.
  *
  * Por interrupcao, e nao por sondagem no laco: a 115200 chega um byte a cada
  * 87 us, e o laco principal com o LVGL desenhando passa dezenas de
  * milissegundos entre voltas. Sondando, perderia centenas de bytes. */
-#define MAG_RX_TAM 1024u              /* potencia de dois: o resto vira mascara */
-
-static volatile uint8_t  s_anel[MAG_RX_TAM];
-static volatile uint16_t s_escreve;   /* so a ISR mexe  */
-static volatile uint16_t s_le;        /* so o laco mexe */
 static volatile uint32_t s_rxTotal;    /* tudo que entrou, mesmo o descartado */
-static volatile uint32_t s_rxPerdidos; /* anel cheio    */
 static volatile uint32_t s_rxErros;    /* ORE/FE/NE/PE  */
 
 /**
@@ -121,7 +116,7 @@ static volatile uint32_t s_rxErros;    /* ORE/FE/NE/PE  */
 #define INCR_SAT(c) do { if((c) != UINT32_MAX) (c)++; } while(0)
 
 uint32_t magUartRecebidos(void) { return s_rxTotal;    }
-uint32_t magUartPerdidos(void)  { return s_rxPerdidos; }
+uint32_t magUartPerdidos(void)  { return magRxPerdidos(); }
 uint32_t magUartErrosRx(void)   { return s_rxErros;    }
 
 /**
@@ -165,59 +160,112 @@ void UART4_IRQHandler(void)
      * sinalizador, a captura morre calada depois do primeiro atropelo -- e o
      * sintoma seria "a MAG parou de responder", que manda procurar defeito no
      * lado errado do cabo. */
-    if(isr & (USART_ISR_ORE | USART_ISR_FE | USART_ISR_NE | USART_ISR_PE))
+    const bool estragado = (isr & (USART_ISR_FE | USART_ISR_NE | USART_ISR_PE)) != 0u;
+    const bool atropelo  = (isr & USART_ISR_ORE) != 0u;
+
+    if(estragado || atropelo)
     {
         UART4->ICR = USART_ICR_ORECF | USART_ICR_FECF
                    | USART_ICR_NECF  | USART_ICR_PECF;
         INCR_SAT(s_rxErros);
     }
 
+    /* A MARCA DE CORTE VAI NO LUGAR DO BURACO (26/11/2026). O quadro em curso
+     * perdeu um pedaco, e a marca faz o magProto joga-lo fora em vez de emendar
+     * -- sem checksum no protocolo, e a unica defesa. Onde fica o buraco
+     * depende do erro:
+     *
+     *   FE, NE, PE  o PROPRIO byte do RDR veio errado: corte, e o byte nao entra.
+     *   ORE         o byte do RDR e BOM (com o FIFO desligado, o RM0456 diz que
+     *               ele nao se perde); os perdidos sao os que vieram DEPOIS
+     *               dele. O corte vai depois do byte.
+     *
+     * Ate a revisao de 26/11 o corte do ORE ia antes do byte bom: se esse byte
+     * fosse um inicio de quadro (0x03), o magProto abria um quadro limpo SEM o
+     * pedaco perdido e o aceitava -- um digito a menos vira numero plausivel. */
+    if(estragado) magRxCorta();
+
     if(isr & USART_ISR_RXNE_RXFNE)
     {
-        uint8_t  b    = (uint8_t)UART4->RDR;   /* ler o RDR ja limpa o RXNE */
-        uint16_t prox = (uint16_t)((s_escreve + 1u) & (MAG_RX_TAM - 1u));
+        uint8_t b = (uint8_t)UART4->RDR;   /* ler o RDR ja limpa o RXNE */
 
-        /* Cheio: descarta o NOVO, nao o velho. Sobrescrever o antigo obrigaria
-         * a mexer no indice de leitura aqui dentro, e ele e do laco -- dois
-         * donos no mesmo indice e corrida. E, para descobrir o protocolo, os
-         * PRIMEIROS bytes valem mais que os ultimos. */
-        if(prox == s_le) INCR_SAT(s_rxPerdidos);
-        else { s_anel[s_escreve] = b; s_escreve = prox; }
+        /* BYTE COM ERRO NAO ENTRA (R-7, 26/11/2026). Ate aqui ele entrava na
+         * fila como bom: o `if` dos erros e o do RXNE eram independentes. */
+        if(!estragado) magRxPoe(b);
 
         INCR_SAT(s_rxTotal);
     }
+
+    if(atropelo) magRxCorta();
 }
 
 /**
- * Leva para a CN2 o que a MAG mandou. Chamar do laco principal.
+ * Tira da fila o que a MAG mandou e entrega ao magProto. Chamar do laco
+ * principal, a cada volta.
  *
- * So avanca o indice de leitura SE o espelho aceitou. Avancar antes de
- * conseguir mostrar apagaria justamente o que se quer ver.
+ * O LEITOR E UM SO, e e este (26/11/2026). Ate aqui o unico leitor era o
+ * espelho da CN2, que so lia com a porta virtual aberta: sem o cabo USB a fila
+ * enchia com os primeiros 1024 bytes e descartava o resto para sempre, e um
+ * parser que lesse em paralelo disputaria o indice com ele.
  *
- * Sem porta virtual aberta nao drena nada: o anel enche, magUartPerdidos()
- * passa a contar, e por SWD ainda se leem os PRIMEIROS 1024 bytes que a MAG
- * mandou na vida -- que e o artefato util para descobrir o formato.
+ * A CN2 virou COPIA do que foi lido, por uma fila propria de 512 bytes (os
+ * cortes nao vao, nao sao bytes). Um envio por volta: o USB fica ocupado ate o
+ * PC recolher o pacote, e a revisao de 26/11 viu que mandar lote atras de lote
+ * na mesma volta perdia tudo depois do primeiro. 64 bytes a cada volta de ate
+ * 60 ms passam de 1 kB/s, contra ~50 bytes por respiracao do MAG. Se mesmo
+ * assim a copia encher, perde-se na CN2 (magUartEspelhoPerdidos), nunca no
+ * parser. Sem a porta aberta, a copia nao acumula.
+ *
+ * Esvazia a fila inteira, em lotes de 64: um quadro tem ~50 bytes e a fila
+ * tem 1024, entao uma volta lenta do laco nao pode deixar sobra crescendo.
  *
  * ⚠ Se estiver rodando a ponte do PC (Docs/ponte-serial.py) COM o fio da UART
  * ligado ao mesmo tempo, isto vira laco: o que a MAG mandar volta para ela
  * pela ponte. Use um ou outro.
  */
+#define ESPELHO_TAM 512u               /* potencia de dois */
+
+static uint8_t  s_espelho[ESPELHO_TAM];   /* so o laco mexe */
+static uint16_t s_espIni, s_espN;
+static uint32_t s_espPerdidos;
+
+uint32_t magUartEspelhoPerdidos(void) { return s_espPerdidos; }
+
 void magUartDrena(void)
 {
-    uint8_t  lote[64];
-    uint16_t n = 0u;
+    uint16_t lote[64];
+    uint16_t n;
+    uint16_t voltas = MAG_RX_TAM / 64u;   /* teto: nunca mais que a fila */
+    const bool cn2 = usbCdcPronto();
 
-    if(!s_pronta || !usbCdcPronto()) return;
+    if(!s_pronta) return;
 
-    uint16_t le = s_le;
-    while(n < sizeof(lote) && le != s_escreve)
+    if(!cn2) { s_espIni = 0u; s_espN = 0u; }
+
+    while(voltas-- > 0u && (n = magRxTira(lote, 64u)) > 0u)
     {
-        lote[n++] = s_anel[le];
-        le = (uint16_t)((le + 1u) & (MAG_RX_TAM - 1u));
-    }
-    if(n == 0u) return;
+        magProtoRecebe(lote, n);
 
-    if(usbCdcEnvia(lote, n)) s_le = le;   /* so consome o que conseguiu mostrar */
+        if(!cn2) continue;
+        for(uint16_t i = 0u; i < n; i++) {
+            if(lote[i] == MAG_RX_CORTE) continue;
+            if(s_espN == ESPELHO_TAM) { INCR_SAT(s_espPerdidos); continue; }
+            s_espelho[(s_espIni + s_espN) & (ESPELHO_TAM - 1u)] = (uint8_t)lote[i];
+            s_espN++;
+        }
+    }
+
+    /* Um envio, de um trecho continuo (a volta da fila fica para a proxima). */
+    if(cn2 && s_espN > 0u)
+    {
+        uint16_t k = s_espN;
+        if(k > 64u) k = 64u;
+        if(k > ESPELHO_TAM - s_espIni) k = (uint16_t)(ESPELHO_TAM - s_espIni);
+        if(usbCdcEnvia(&s_espelho[s_espIni], k)) {
+            s_espIni = (uint16_t)((s_espIni + k) & (ESPELHO_TAM - 1u));
+            s_espN   = (uint16_t)(s_espN - k);
+        }
+    }
 }
 
 /**
@@ -254,10 +302,16 @@ void magUartInit(void)
      * calado-e-fora-da-especificacao se alguem ligasse um MAG de 5 V.
      *
      * O que se perde: com o cabo solto o RX flutua e pega ruido, o que acende
-     * os sinalizadores de erro do receptor. Hoje isso nao custa nada porque
-     * NINGUEM LE o RX. Quando a leitura existir, e com o nivel do parceiro ja
-     * medido, o certo e um resistor EXTERNO de 10k para 3,3 V no conector --
-     * que segura a linha sem prender a tensao de entrada a 4 V. */
+     * os sinalizadores de erro do receptor. Desde 26/11/2026 o RX E LIDO: byte
+     * com erro vira corte e nao entra (UART4_IRQHandler), mas ruido que chegue
+     * sem erro de quadro entra como byte e o magProto o descarta por nao ser
+     * protocolo. O MAG do B01.40 e de 3,3 V (documento, secao 2), entao o
+     * certo e um resistor EXTERNO de 10k para 3,3 V no conector (R16-35).
+     *
+     * E O TX TAMBEM PRECISA (26/11/2026, na placa do produto): enquanto este
+     * pino nao e configurado -- no reset, no arranque, gravando --, ele flutua,
+     * e o MAG pode ler lixo como comando. 'X' (0x58) poe o MAG no bootloader
+     * (secao 9). Um resistor para 3,3 V no TX segura a linha em repouso. */
     gpio.Pull      = GPIO_NOPULL;
     gpio.Speed     = GPIO_SPEED_FREQ_LOW;
     gpio.Alternate = GPIO_AF8_UART4;
@@ -268,12 +322,8 @@ void magUartInit(void)
     s_uart.Init.WordLength   = UART_WORDLENGTH_8B;
     s_uart.Init.StopBits     = UART_STOPBITS_1;
     s_uart.Init.Parity       = UART_PARITY_NONE;
-    /* TX_RX, e nao so TX: o pino de recepcao fica ELETRICAMENTE pronto, para
-     * que ligar o fio de volta seja so escrever a leitura. Ninguem le ainda --
-     * a metade de leitura do protocolo so faz sentido com o analisador
-     * respondendo --, entao o sinalizador de estouro (ORE) vai acender e ficar
-     * aceso. E inofensivo: em envio por espera, quem manda e o gState, e nada
-     * consulta o ORE. Quando a leitura existir, limpa-lo e a primeira linha. */
+    /* TX_RX: desde 26/11/2026 a recepcao e lida pela interrupcao, que limpa
+     * os sinalizadores de erro (ORE incluido) antes de ler o RDR. */
     s_uart.Init.Mode         = UART_MODE_TX_RX;
     s_uart.Init.HwFlowCtl    = UART_HWCONTROL_NONE;
     s_uart.Init.OverSampling = UART_OVERSAMPLING_16;
@@ -290,6 +340,7 @@ void magUartInit(void)
     /* Prioridade 6: mais urgente que o USB (7), menos que a GPU2D (5). O USB
      * tem FIFO e aguenta espera; a UART tem UM registrador de recepcao, e o
      * byte perdido nao volta. Numero menor = mais urgente, no Cortex-M. */
+    magRxReset();   /* antes da interrupcao: depois, a fila e dela */
     HAL_NVIC_SetPriority(UART4_IRQn, 6, 0);
     HAL_NVIC_EnableIRQ(UART4_IRQn);
     __HAL_UART_ENABLE_IT(&s_uart, UART_IT_RXNE);

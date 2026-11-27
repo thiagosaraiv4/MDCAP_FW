@@ -167,12 +167,12 @@ acrescentadas além do contratado.
 
 | ID | Requisito | Origem | Onde | Verifica | Sit. |
 |---|---|---|---|---|---|
-| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | FW08 | `Core/Src/mag_uart.c` | — (só no alvo) | 🟡 compila; nunca ligada a um analisador |
+| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | FW08 | `Core/Src/mag_uart.c` | — (só no alvo) | 🟡 compila; nunca ligada a um analisador. Desde 26/11/2026 a recepção é lida (`magUartDrena` → `magProto`) e o byte com erro de quadro, ruído ou paridade não entra (vira corte) |
 | RS-MAG-02 | Comandos `0xC1` (autocalibração), `0xCB` (inicia exame), `0xCF` (encerra), terminados em CR, emitidos ao calibrar, iniciar, finalizar e abortar | FW08 | `mag.c`, `examFlow.c` | runMagTests | ✅ no simulador |
 | RS-MAG-03 | Iniciar exame é recusado antes de 40 s de autocalibração | FW08 | `mag.c` | runMagTests ("a espera de 40 s e uma REGRA") | ✅ |
 | RS-MAG-04 | Transporte que falha não congela a máquina de estados | FW08 | `mag.c` | runMagTests ("TRANSPORTE QUE FALHA NAO PODE CONGELAR A MAQUINA") | ✅ |
-| RS-MAG-05 | Interpretar os quadros de dados do analisador | FW06 | — | — | ⛔ formato não informado; R-7, Fase 3 |
-| RS-MAG-06 | Tratar a recusa do analisador a um comando | FW08; derivado (revisão de 23/09) | — | — | ⛔ as recusas são descartadas hoje |
+| RS-MAG-05 | Interpretar os quadros de dados do analisador | FW06 | `App/magRx.c`, `App/magProto.c`, `App/magSensor.c` | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto) |
+| RS-MAG-06 | Tratar a recusa do analisador a um comando | FW08; derivado (revisão de 23/09) | `mag.c` | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa |
 
 ## 7. Plataforma e robustez
 
@@ -258,8 +258,8 @@ verificação, está no DOC-SW-08 §7.
 | RS-IHM-03 | P-36 | ✅ |
 | RS-IHM-04 | P-40 | ✅ 31/10: toda abertura diz de quem é o gráfico, exame salvo lê sempre o arquivo, e o rodapé mostra paciente e data (AUD-CORE-APP-002 e AUD-CORE-APP-003). O total de energia de exame salvo fica "--" |
 | RS-IHM-09 | P-19 | ✅ |
-| RS-MAG-05 | P-14 | ⛔ formato não informado; R-7, Fase 3 |
-| RS-MAG-06 | P-14 | ⛔ as recusas são descartadas hoje |
+| RS-MAG-05 | P-14 | 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto) |
+| RS-MAG-06 | P-14 | 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa |
 | RS-MED-02 | P-12 | ✅ |
 | RS-MED-04 | P-06 | ✅ número provisório |
 | RS-MED-05 | P-26 | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |

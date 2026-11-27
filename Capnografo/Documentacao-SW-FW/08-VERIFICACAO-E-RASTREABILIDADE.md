@@ -793,12 +793,12 @@ que achou quatro citadas errado (DOC-15).
 | RS-IHM-10 | Avisos de licença do software de terceiros | "avisos de licenca"; "RS-IHM-10: …" (5 casos: um confere na tela que a última linha aparece com a caixa rolada até o fim; outro, desde 13/11, que os blocos do texto, juntados, são a constante legal caractere a caractere); "licencas: o texto e dividido em blocos …"; controles `tools/controles/licencas.py` e `licencas-blocos.py` | ✅ desde 14/10: as três que faltavam (`String` e `BQ24295`, LGPL; `BQ27441`, MIT) citadas com o aviso de cada uma. ⚠️ O texto completo da LGPL não está na tela; se basta é da análise jurídica (DOC-SW-06 §1.1) |
 | RS-IHM-11 | Tela de serviço: diagnóstico do enlace, identificação, teste do alto-falante… | "tela de servico (SW06)" | ✅ |
 | RS-IHM-12 | Fatores de calibração dos analisadores, com faixas e referências do cilindro | "fatores de calibracao dos analisadores" | 🟡 30/10: tela e persistência sem produtor nem consumidor: nenhuma conta lê os fatores (AUD-CORE-APP-026) |
-| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | — (só no alvo) | 🟡 compila; nunca ligada a um analisador |
+| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | — (só no alvo) | 🟡 compila; nunca ligada a um analisador. Desde 26/11/2026 a recepção é lida (`magUartDrena` → `magProto`) e o byte com erro de quadro, ruído ou paridade não entra (vira corte) |
 | RS-MAG-02 | Comandos `0xC1` (autocalibração), `0xCB` (inicia exame), `0xCF` (encerra), terminados… | runMagTests | ✅ no simulador |
 | RS-MAG-03 | Iniciar exame é recusado antes de 40 s de autocalibração | runMagTests ("a espera de 40 s e uma REGRA") | ✅ |
 | RS-MAG-04 | Transporte que falha não congela a máquina de estados | runMagTests ("TRANSPORTE QUE FALHA NAO PODE CONGELAR A MAQUINA") | ✅ |
-| RS-MAG-05 | Interpretar os quadros de dados do analisador | — | ⛔ formato não informado; R-7, Fase 3 |
-| RS-MAG-06 | Tratar a recusa do analisador a um comando | — | ⛔ as recusas são descartadas hoje |
+| RS-MAG-05 | Interpretar os quadros de dados do analisador | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto) |
+| RS-MAG-06 | Tratar a recusa do analisador a um comando | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa |
 | RS-PLT-01 | Execução sem RTOS, em laço único cooperativo | inspeção de código (`LV_USE_OS` = `LV_OS_NONE` no `lv_conf.h`, `main.c`) | ✅ por inspeção |
 | RS-PLT-02 | Marcadores de arranque legíveis por SWD (`g_bootStep`) | leitura por SWD na placa, em 01/09/2026 e de novo na bancada 9, 24 e 25/11/2026, com o `e9434ae` em `DEMO=1` e `DEMO=0` (`g_bootStep` = 8, `g_falta` = 0) | ✅ no alvo, no `e9434ae` |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | **sem caso na bateria** (o simulador não tem falta do núcleo nem GPU); no kit, por SWD, em 17/11/2026 (bancada 6): `g_falta` 1 e 7 e o bit 31 de `g_gpu2dErro`, tela vermelha e LEDs | 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT |
@@ -810,7 +810,7 @@ que achou quatro citadas errado (DOC-15).
 
 ## 6. Requisitos sem verificação automática
 
-12 dos 88 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 9 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
+10 dos 88 requisitos não têm caso na bateria: os que só se verificam no alvo, os pendentes e os de persistência que a bateria não instala. Outros 11 têm caso, mas o caso não verifica tudo o que o requisito diz (situação 🟡 na matriz).
 
 | Requisito | Resumo | Situação |
 |---|---|---|
@@ -820,9 +820,7 @@ que achou quatro citadas errado (DOC-15).
 | RS-ARM-07 | Armazenamento de exames em memória não volátil no produto | ⛔ não há backend no firmware com `DEMO=0` |
 | RS-ARM-08 | Exportar os exames em CSV via USB | ⛔ a CN2 do kit só é dispositivo e não hospeda pendrive. Pede USB host na placa do produto, ou a placa aparecer como disco no PC |
 | RS-IHM-02 | Calibração com estado por sensor (OK, em andamento, falha) e veredito geral | 🟡 cenográfica |
-| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | 🟡 compila; nunca ligada a um analisador |
-| RS-MAG-05 | Interpretar os quadros de dados do analisador | ⛔ formato não informado; R-7, Fase 3 |
-| RS-MAG-06 | Tratar a recusa do analisador a um comando | ⛔ as recusas são descartadas hoje |
+| RS-MAG-01 | UART4 a 115200 8N1 em PC10/PC11 | 🟡 compila; nunca ligada a um analisador. Desde 26/11/2026 a recepção é lida (`magUartDrena` → `magProto`) e o byte com erro de quadro, ruído ou paridade não entra (vira corte) |
 | RS-PLT-03 | Detectar travamento e reagir (watchdog) | 🟡 parcial: a parada por falta, assert, `Error_Handler` e espera da GPU fica visível (tela vermelha). Laço eterno fora disso e o watchdog continuam ⛔ R-1, Fase 3; mudar a classificação do P-02 é decisão do RT |
 | RS-PLT-06 | Monitorar e gerenciar a energia do equipamento (carga, bateria, alimentação) | 🟡 código herdado, não adaptado; o kit não tem os chips de carga e bateria. 30/10: `powerOff` não tem chamador, e o desligamento não fecharia o exame (AUD-CORE-APP-025) |
 | RS-PLT-07 | Com o build de demonstração (`DEMO=1`), a tela diz que os dados são de demonstração | ⛔ não implementado. Até 13/11/2026 esperava autorização para mexer em `demo_backends.*`; desde então o arquivo não é mais protegido (DOC-SW-09, regra 4) e o item depende só de ser priorizado |
@@ -847,7 +845,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-11 | Um toque, curto ou longo, no botão de 36×30 px apaga o exame em… | RS-FLX-06 | RS-FLX-06: ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) | 🟢 simulador, 07/10 |
 | P-12 | VO2 minúsculo dá RQ infinito; valores negativos passam; CV sem… | RS-PLT-05, RS-MED-02 | RS-PLT-05: ✅ desde 08/10, no simulador. ⚠️ O sinal negativo **não** é recusado na entrada, de propósito: um analisador lendo o ar pode entregá-lo, e a regra depende do contrato do MAG4 (R-6). Durante o exame quem o julga é a plausibilidade; RS-MED-02: ✅ | 🟢 simulador, 08/10 e 14/10 |
 | P-13 | Corrupção de memória latente no rasterizador de fontes (R-9) | RS-PLT-08 | RS-PLT-08: 🟡 desde 08/10 os vetores do rasterizador de fontes têm limite conferido (R-9), no simulador; a guarda de `MemVertex` não tem caso. Pilha com guarda e `MSPLIM` seguem na Fase 3; o heap da newlib tem limite zero desde 26/11/2026 (`_sbrk` de `syscalls.c` recusa e para com `g_falta` 8; conferido no mapa e na desmontagem, sem caso de bateria: o simulador não liga esse `_sbrk`) | 🟢 simulador, 08/10; no alvo falta ler |
-| P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: ⛔ formato não informado; R-7, Fase 3; RS-MAG-06: ⛔ as recusas são descartadas hoje | 🔴 |
+| P-14 | A calibração da tela sempre aprova; "MAG pronto" é só o fim de 40… | RS-FLX-02, RS-MAG-05, RS-MAG-06 | RS-FLX-02: 🟡 a aprovação é encenada (sempre aprova) até haver MAG4; RS-MAG-05: 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto); RS-MAG-06: 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa | 🔴 |
 | P-15 | A condição do gás (STPD ou ATPS) não está definida no contrato com… | RS-MED-10 | RS-MED-10: ⛔ R-6, Fase 3 | ⚪ |
 | P-16 | Os limites de alarme sugeridos não são clínicos (planilha nunca… | RS-ALM-05 | RS-ALM-05: ⛔ planilha nunca chegou; os sugeridos são provisórios | ⚪ |
 | P-17 | A FR é julgada no modo Espontâneo, onde não aparece na tela (R2-02) | RS-ALM-13 | RS-ALM-13: ✅ | 🟢 simulador, 25/09 |
@@ -877,7 +875,7 @@ DOC-SW-03 (§5.2.3 e §7.3.3). A situação de cada requisito é a da matriz aci
 | P-41 | Exame que não carrega abre o resultado com os números e o nome do… | RS-MED-08 | RS-MED-08: ✅ 31/10: exame sem amostras mostra "--" e "0 amostras", com o nome dele (AUD-CORE-APP-007) | 🟢 simulador, 31/10 |
 | P-42 | O cadastro de um exame novo abre com nascimento, sexo, peso e… | RS-IHM-01, RS-FLX-18 | RS-IHM-01: ✅; RS-FLX-18: ✅ no simulador | 🟢 simulador, 18/11 (caso e controle R1); falta o kit |
 | P-43 | Limites de alarme ajustados para um paciente seguem para o… | RS-ALM-04, RS-ALM-17 | RS-ALM-04: ✅; RS-ALM-17: ✅ no simulador | 🟢 simulador, 18/11 (R2 e R2b); falta o kit |
-| P-44 | Sem `sensorsTick` periódico não há alarme de enlace: em `DEMO=0`… | RS-ALM-09 | RS-ALM-09: 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) | 🔴 aberto; trazido ao registro em 30/10 |
+| P-44 | Sem `sensorsTick` periódico não há alarme de enlace: em `DEMO=0`… | RS-ALM-09 | RS-ALM-09: 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) | 🟡 o tique roda nos dois builds desde 26/11/2026; trazido ao registro em 30/10 |
 | P-45 | O relógio do sistema sai do MSI (R16-17): limite de pior caso de… | RS-FLX-12 | RS-FLX-12: ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` | 🔴 aberto; medir na bancada |
 | P-46 | No exame encerrado, o botão de gravar da monitoração começava… | RS-FLX-19 | RS-FLX-19: ✅ no simulador; **não visto no kit** | 🟢 simulador, 18/11 (R3 a R3e); falta o kit |
 | P-47 | Gravando, os limites de alarme só se alcançavam saindo da… | RS-ALM-18 | RS-ALM-18: ✅ no simulador; **não visto no kit** | 🟢 simulador, 18/11 (R4); falta o kit |

@@ -99,6 +99,9 @@ SOURCES += \
     ../HM_BL/Application/App/audio.c \
     ../HM_BL/Application/App/sensors.c \
     ../HM_BL/Application/App/mag.c \
+    ../HM_BL/Application/App/magRx.c \
+    ../HM_BL/Application/App/magProto.c \
+    ../HM_BL/Application/App/magSensor.c \
     ../HM_BL/Application/App/i18n.c \
     ../HM_BL/Application/App/examStore.c \
     ../HM_BL/Application/App/examFlow.c \

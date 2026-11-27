@@ -2,18 +2,30 @@
  * @file mag.h
  * @brief Protocolo de comunicacao com o modulo MAG I.
  *
- * O MAG I e o analisador metabolico. Ele fala com a placa por uma serial, em
- * bytes soltos terminados por CR (0x0D) -- no documento, "toda as informacoes
- * sao seguidas (Carriage Return) 0x0D".
+ * O MAG I e o analisador metabolico. Ele fala com a placa por uma serial, e
+ * desde 26/11/2026 ha o documento do protocolo de verdade: "Protocolo de
+ * Comunicacao Serial MAG - EVOG1", firmware B01.40 (copia em
+ * D:\arquivo-capnografo\mag4\, fora do repositorio; resumo em
+ * ESPEC_INTERFACE_MAG4.md, secao "Protocolo B01.40"). Nele nos somos a "DFI"
+ * (o host) e o MAG e escravo: so responde a comando de um byte e, em exame,
+ * publica quadros sozinho.
  *
- * O documento chama os dois lados de RASP e MAG. Aqui a "RASP" somos nos: o
- * aparelho manda comandos e o MAG responde.
+ *   faixa          nos -> MAG                MAG -> nos
+ *   ------------   -----------------------   ---------------------------
+ *   consulta       0xA0..0xAF                cmd + 0x10, campo ASCII, CR
+ *   mudanca        0xC0..0xCF                cmd + 0x10, digito, CR
+ *                                            ("0" aceito, "1" ocupado)
+ *   eventos        --                        0xF1 "0" CR = voltei a IDLE
+ *                                            0xE0 CR     = cmd desconhecido
+ *   telemetria     --                        0x03 quadro de exame, 0x02 VVM
  *
- *   grupo             nos (RASP)    ele (MAG)
- *   ---------------   -----------   -----------
- *   reconhecimento    0xA0..0xA2    0xB0..0xB2
- *   estado            0xC0..0xCA    0xD0..0xDA
- *   comandos          0xE0..0xEF    0xF0..0xFF
+ * Quem LE o que o MAG manda e magProto.c; este modulo monta o que nos
+ * mandamos e acompanha as respostas (magProcessaRespostas).
+ *
+ * ⚠ NUNCA MANDE TEXTO PELO FIO. As letras 'a' a 'f' e 's' sao comandos de
+ * fabrica, e 'X' (0x58) poe o MAG no bootloader, de onde so se sai regravando
+ * ou desligando (secao 9 do documento). Nome de paciente, JSON ou eco de
+ * teclado nunca passam por aqui.
  *
  * ⚠ O TRANSPORTE NAO ESTA DECIDIDO, e por isso ele e injetado.
  *
@@ -38,53 +50,43 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-/* --- comandos que NOS enviamos (RASP -> MAG) ------------------------------
+/* --- comandos que NOS enviamos -------------------------------------------
  *
- * ✅ RESOLVIDO EM 31/08/2026. Valem os TRES abaixo, e so eles.
+ * Os tres de 31/08/2026 ("comandos sao so 3") estao CONFIRMADOS pelo documento
+ * B01.40 de 26/11/2026, com o mesmo significado (secao 5). O CR que mandamos
+ * depois de cada um e inofensivo: "um CR isolado recebido e ignorado".
  *
- * Havia conflito entre o documento e o que veio por mensagem. Quem conhece o
- * modulo decidiu: "comandos sao so 3 ... vamos arrumar assim ate arrumarem o
- * documento do protocolo". Ou seja, o documento esta ERRADO e sera corrigido;
- * ate la a fonte da verdade e esta.
- *
- * ⚠ NAO "CONSERTE" ISTO DE VOLTA PARA A FAIXA 0xE0. Os numeros abaixo parecem
- * errados a quem so leu o documento -- 0xC1 esta na faixa que ele chama de
- * ESTADO (0xC0..0xCA) e la significa "RASP PRONTA", e 0xCB e 0xCF nem caem em
- * faixa nenhuma dele, ficam no vao entre 0xCA e 0xD0. Essa estranheza esta
- * anotada de proposito: ela e a razao pela qual o documento vai ser corrigido,
- * nao um erro de transcricao daqui.
+ * O documento antigo (faixa 0xE0, "RASP PRONTA") estava errado; o B01.40 e o
+ * que vale.
  */
 #define MAG_CMD_AUTOCAL        0xC1u  /**< INICIA CALIBRACAO, e aguarda 40 s */
 #define MAG_CMD_EXAM_START     0xCBu  /**< INICIA EXAME                      */
 #define MAG_CMD_EXAM_END       0xCFu  /**< FINALIZA EXAME                    */
 
-/* --- o que o DOCUMENTO diz, guardado para a hora em que ele for corrigido --
+/* Os outros do B01.40 que o fluxo vai usar. NENHUM E EMITIDO AINDA: a
+ * sequencia completa (aquecer, Autocal, faixa de VE, exame) e a espera pelo
+ * 0xF1 no lugar do relogio de 40 s sao o passo seguinte, e a faixa de VE por
+ * paciente e decisao clinica. Ficam aqui para a bateria e para quem fizer.
  *
- * Nada aqui e emitido. Fica porque, quando a versao nova do protocolo chegar,
- * o trabalho vai ser conferir estes contra aqueles -- e sem este registro a
- * comparacao viraria memoria de novo.
- *
- *   0xE0 autoteste        0xE1 resultado do autoteste
- *   0xE2 autocalibracao   0xE3 resultado da autocalibracao
- *   0xE4 calibracao de gas
- *   0xE6 calibracao de fluxo
- *   0xE8 cabecalho do exame
- *   0xEA inicia exame     0xEB amostragem continua     0xED encerra exame
- */
-
-/* Amostragem continua. NAO esta entre os tres acordados -- "comandos sao so 3"
- * --, entao segue com o numero do documento e continua sem ser emitido. Se o
- * MAG mandar dados sozinho, este comando nao precisa existir. */
-#define MAG_CMD_SAMPLE         0xEBu  /**< pede amostragem continua (inativo) */
+ * Nao ha mais "pedir amostra" (0xEB do documento antigo): no B01.40 o MAG
+ * publica um quadro por respiracao sem que se peca, e 0xEB responderia 0xE0. */
+#define MAG_CMD_ESTADO         0xA0u  /**< consulta o estado (0 = IDLE, 5 = exame) */
+#define MAG_CMD_VERSAO         0xAEu  /**< modelo e versao, 5 caracteres          */
+#define MAG_CMD_AQUECE         0xC0u  /**< aquecimento, ~20 s, termina em 0xF1     */
+#define MAG_CMD_VE_ALTA        0xC4u  /**< faixa de VE alta; NAO RESPONDE          */
+#define MAG_CMD_VE_BAIXA       0xC5u  /**< faixa de VE baixa; NAO RESPONDE         */
 
 /** Fim de mensagem. O documento e explicito: tudo e seguido de CR. */
 #define MAG_EOM                0x0Du
 
-/* --- respostas que ELE envia (MAG -> RASP), para quem for tratar depois --- */
-#define MAG_RSP_EM_AUTOCAL     0xF2u
-#define MAG_RSP_AUTOCAL_DAT    0xF3u
-#define MAG_RSP_EXAM_ACEITO    0xFBu
-#define MAG_RSP_EXAM_ENCERRADO 0xFEu
+/* --- o que ELE manda (B01.40, secoes 3 e 8) --------------------------------
+ *
+ * As respostas F2/F3/FB/FE do documento antigo NAO EXISTEM no B01.40 e sairam
+ * daqui em 26/11/2026 (nunca foram usadas). */
+#define MAG_ECO(cmd)           ((uint8_t)((cmd) + 0x10u))  /**< resposta a cmd */
+#define MAG_EVT_LIVRE          0xF1u  /**< "0": voltei a IDLE (fim de exame, de
+                                           Autocal, de aquecimento)           */
+#define MAG_RSP_DESCONHECIDO   0xE0u  /**< comando que ele nao conhece          */
 
 /**
  * Quanto tempo a autocalibracao leva antes de o exame poder comecar.
@@ -126,13 +128,34 @@ bool magIniciaExame(void);
 /** Envia ENCERRA EXAME. */
 bool magEncerraExame(void);
 
-/** Pede uma amostra. So vale durante o exame. */
-bool magPedeAmostra(void);
+/**
+ * Le as respostas e eventos que o magProto juntou e atualiza os contadores
+ * abaixo. magTick() ja chama; exposto para a bateria.
+ *
+ * So OBSERVA: nada no fluxo muda por causa de resposta ainda (o 0xF1 no lugar
+ * dos 40 s e o veto do exame pela recusa sao o passo seguinte).
+ */
+void     magProcessaRespostas(void);
+
+/** Comandos recusados pelo MAG ("1" = ocupado, em 0xD0/0xD1/0xDA..0xDD, e
+ *  0xF1 "1" = encerrar sem nada em curso). */
+uint32_t magRecusas(void);
+
+/** Vezes que o MAG disse "voltei a IDLE" (0xF1 "0"). */
+uint32_t magLivres(void);
+
+/** Comandos que o MAG nao conhece (0xE0). Diferente de zero e defeito nosso. */
+uint32_t magDesconhecidos(void);
+
+/** Ultimo estado informado pela consulta 0xA0 (resposta 0xB0), ou -1 se
+ *  nunca veio. 0 = IDLE, 5 = exame, tabela na secao 6 do documento. */
+int32_t  magEstadoRemoto(void);
 
 /**
  * Faz o tempo andar. Chamar do mesmo laco que ja bombeia os sensores.
  *
- * E aqui que a espera de 40 s termina e o estado vai para MAG_PRONTO.
+ * E aqui que a espera de 40 s termina e o estado vai para MAG_PRONTO. Tambem
+ * le as respostas do MAG (magProcessaRespostas).
  */
 void magTick(uint32_t dtMs);
 

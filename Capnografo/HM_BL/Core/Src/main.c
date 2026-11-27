@@ -343,11 +343,16 @@ int main(void)
         lv_indev_set_read_cb(indev_keypad, keypad_read);
     }
 
-#if HM_BL_DEMO
     /* Antes do main_app(): o appInit() ja le os ajustes e a calibracao
      * gravados, e sem backend instalado ele leria "nada" e cairia no padrao de
-     * fabrica -- depois disso, instalar nao adianta mais. */
+     * fabrica -- depois disso, instalar nao adianta mais.
+     *
+     * NOS DOIS BUILDS desde 26/11/2026: o DEMO=0 nao instalava nada, e por isso
+     * nao gravava exame nem lia o MAG (demo_backends.c). */
+#if HM_BL_DEMO
     demoInstallBackends();
+#else
+    produtoInstallBackends();
 #endif
 
 #if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
@@ -424,13 +429,11 @@ int main(void)
     uint32_t magAnterior = HAL_GetTick();
 
     while(1) {
-#if HM_BL_DEMO
-        demoPumpSensors();
-#endif
+        sensoresBomba();   /* nos dois builds: ver demo_backends.c */
         /* O RELOGIO DO MAG ANDA AQUI, e nao dentro do sensorsTick.
          *
          * Ele estava pendurado no sensorsTick ate 29/08/2026 -- e o sensorsTick
-         * so e chamado pelo demoPumpSensors, que vive sob #if HM_BL_DEMO. No
+         * era chamado so pelo demoPumpSensors, que vivia sob #if HM_BL_DEMO. No
          * build DEMO=0, que e o que vai para o PRODUTO, o magTick simplesmente
          * nao existia: conferido com nm, ausente do binario 2 enquanto o
          * magAutoCal estava la. A calibracao comecaria e os 40 s nunca
@@ -455,9 +458,9 @@ int main(void)
         }
 
 #if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
-        /* Mostra na CN2 o que a MAG mandou. A ISR captura; aqui so se drena,
-         * porque falar com o USB de dentro de uma interrupcao seria trocar um
-         * problema simples por um de concorrencia. */
+        /* Le o que a MAG mandou: a ISR captura na fila, e aqui se tira, se
+         * entrega ao magProto e se copia na CN2. Fora da interrupcao porque o
+         * USB e o parser nao tem nada a fazer la dentro. */
         magUartDrena();
 #endif
 

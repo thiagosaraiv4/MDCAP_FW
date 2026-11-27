@@ -13,14 +13,14 @@
  * registra por ultimo vence -- e o fio deve vencer a porta virtual. */
 void magUartInit(void);
 
-/* Leva para a CN2 o que a MAG mandou. Chamar do laco principal, uma vez por
- * volta. Sem isto o que chega fica so no anel, visivel por SWD. */
+/* Tira da fila o que a MAG mandou, entrega ao magProto e copia na CN2 se a
+ * porta estiver aberta. Chamar do laco principal, uma vez por volta. */
 void magUartDrena(void);
 
 /* Contadores da captura. Existem para serem lidos por SWD, como o s_estado do
  * mag.c: com o cabo da CN2 fora, sao a unica janela.
  *   recebidos > 0  a MAG esta falando, e o fio e o baud estao certos
- *   perdidos  > 0  o anel encheu -- ninguem estava drenando
+ *   perdidos  > 0  a fila encheu -- o laco nao drenou a tempo
  *   errosRx   > 0  atropelo ou quadro malformado: suspeite do baud ou do fio
  *
  * SATURAM em UINT32_MAX, nao dao a volta. Eram uint16_t ate 02/09/2026, e a
@@ -29,5 +29,8 @@ void magUartDrena(void);
 uint32_t magUartRecebidos(void);
 uint32_t magUartPerdidos(void);
 uint32_t magUartErrosRx(void);
+
+/* Bytes que nao couberam na copia para a CN2 (o parser os recebeu). */
+uint32_t magUartEspelhoPerdidos(void);
 
 #endif /* MAG_UART_H */

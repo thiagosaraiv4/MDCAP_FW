@@ -7,8 +7,143 @@
 | **Documento** | Especificação de interface, para preenchimento |
 | **De** | Firmware / IHM |
 | **Para** | Responsável pelo módulo de sensores (MAG4 / Nordic) |
-| **Data** | 17/08/2026; atualizado em 29/08, 31/08 e 14/10/2026 |
+| **Data** | 17/08/2026; atualizado em 29/08, 31/08, 14/10 e 26/11/2026 |
 | **Referência** | `RELATORIO_SW_FW.md` §7.2 — pendência de maior impacto do projeto |
+
+---
+
+## ✅ 26/11/2026 — O PROTOCOLO CHEGOU: "Protocolo de Comunicacao Serial MAG - EVOG1", firmware B01.40
+
+Documento de 10 páginas, datado de 26/11/2026, descrevendo o módulo
+`ComHandler` do firmware B01.40 da placa MAG. **Cópia em
+`D:\arquivo-capnografo\mag4\Protocolo_MAG_EVOG1_B0140.pdf`, fora do repositório**
+(documento do fornecedor; o GitHub o publicaria). Este resumo é o que o
+firmware usa; em divergência, vale o PDF, e a divergência é reportada ao
+fornecedor antes de ser contornada (é o que o próprio documento pede).
+
+**Daqui para baixo, as seções de 29/08 e 14/10 e as seções 1 a 7 são histórico**:
+foram escritas antes do protocolo. O que cada uma perguntava e o que o B01.40
+respondeu está na tabela abaixo.
+
+### O enlace
+
+- UART do MAG (XMEGA, USART1) a **115200 8N1, sem controle de fluxo, TTL 3,3 V**.
+  Liga direto no CN1 do kit (pinos 16 TX e 18 RX, mais terra), sem conversor.
+- O MAG é **escravo**: só responde a comando de um byte e, em exame, publica
+  quadros sozinho. Nós somos a "DFI" (o host).
+- **Sem checksum, sem comprimento, sem endereço, sem sequencial.**
+
+### Mensagens
+
+| Sentido | Forma | Exemplo |
+|---|---|---|
+| nós → MAG | `<cmd>` [argumento ASCII] [CR]; CR isolado é ignorado | `0xC1 CR` |
+| MAG → nós, resposta | `<cmd + 0x10>` campo ASCII CR | `0xD1 "0" CR` = Autocal aceito |
+| MAG → nós, evento | `0xF1 "0" CR` = voltei a IDLE; `0xE0 CR` = comando desconhecido | |
+| MAG → nós, exame | `0x03` 9 campos com `;` CR LF, **um por ciclo respiratório** | abaixo |
+| MAG → nós, VVM | `0x02 "<VE> <t>.00 <c>" CR` | |
+
+Mudanças de estado respondem `"0"` (aceito) ou `"1"` (ocupado). 0xC4 e 0xC5
+não respondem. Durante Autocal e Gascal passam **linhas de texto livre**
+("Rep: 3", "Counts: …") que não são protocolo e devem ser descartadas.
+
+**Quadro de exame:** `0x03 "<t>;<FC>;<VEcic>;<VO2>;<VCO2>;<VE>;<O2>;<CO2>;<FR>" CR LF`
+
+| # | Campo | Formato | Unidade | No firmware (`sensorReading_t`) |
+|---|---|---|---|---|
+| 1 | tempo desde o início | `%04ld` | s | não usado (não é sequencial) |
+| 2 | frequência cardíaca | `%03d` | bpm | não usado; 0 sem cinta |
+| 3 | volume do ciclo | `%02.2f` | **L** | `VT` = × 1000 → mL |
+| 4 | VO2 | `%01.2f` | **L/min** | `VO2` = × 1000 → mL/min |
+| 5 | VCO2 | `%01.2f` | **L/min** | `VCO2` = × 1000 → mL/min |
+| 6 | VE | `%02.2f` | L/min | `VE` |
+| 7 | O2 expirado | `%02.2f` | % | `FeO2` |
+| 8 | CO2 expirado | `%01.2f` | % | `FeCO2`; **0.00 = indisponível** |
+| 9 | frequência respiratória | `%03d` | resp/min | `FR` |
+
+Exemplo do documento: `0x03 "0042;072;0.68;0.31;0.26;10.20;16.84;4.82;015" CR LF`.
+VE, VO2, VCO2 e FR saem **zerados** quando o ciclo não fecha.
+
+### Comandos e sequência
+
+| Cmd | O quê | Resposta |
+|---|---|---|
+| 0xA0 | estado (0 IDLE … 5 exame … 16 zeramento) | `0xB0` + número |
+| 0xAE / 0xAF | modelo e versão / série | `0xBE "C0140"` / `0xBF` + 6 car. |
+| 0xC0 | aquecimento (~20 s) | `0xD0` 0/1; fim em `0xF1 "0"` |
+| 0xC1 | Autocal (ar ambiente) | `0xD1` 0/1; fim em `0xF1 "0"` |
+| 0xC4 / 0xC5 | faixa de VE alta / baixa | **nenhuma** |
+| 0xCB | inicia exame (respiração a respiração) | quadros 0x03; `1` se ocupado |
+| 0xCF | encerra exame | zera a câmara e só então `0xF1 "0"` |
+
+Sequência de exame do documento: **0xC0** → esperar 0xF1; **0xC1** → esperar
+0xF1; **0xC4 ou 0xC5** conforme o paciente; **0xCB**; quadros; **0xCF** →
+esperar 0xF1. Gascal (cilindro) com 0xC2 + argumento, sempre seguido de Autocal.
+
+⚠️ **Nunca mande texto pelo fio.** `a`–`f` e `s` são comandos de fábrica, e **`X`
+põe o MAG no bootloader** (só sai regravando ou desligando). ⚠️ Os comandos com
+argumento (0xAB, 0xC2, 0xC6, 0xC7) **travam o MAG** até o argumento chegar: mandar
+comando e argumento juntos.
+
+### O que o B01.40 respondeu, e o que continua aberto
+
+| Pergunta (seção deste documento) | Resposta do B01.40 |
+|---|---|
+| §1 calculado ou cru | **Calculado**: VO2 e VCO2 vêm prontos, por ciclo |
+| §2 layout e unidades | Respondido (tabela acima). **Não traz FiO2** |
+| §3 cadência | **Um quadro por ciclo respiratório**, só entre 0xCB e 0xCF |
+| §4.1 sequencial | **Não há** |
+| §4.2 falha do sensor | Não há campo; CO2 0.00 = indisponível; zeros = ciclo não fechou |
+| §4.3 integridade | **Não há checksum** ("o enlace pressupõe cabo curto") |
+| §5 calibração | Autocal (0xC1) e Gascal (0xC2) no MAG; coeficientes por 0xAB |
+| §6 transporte | 115200 8N1, TTL 3,3 V (confirma 31/08) |
+| §7.1 ar ambiente | Fora do exame **não há telemetria** |
+| A. STPD/ATPS/BTPS | **Não diz. Aberto** |
+| B. validade da calibração | **Não diz. Aberto** |
+| D. recusas | `"1"` = ocupado; o formato da recusa do 0xCB e do 0xCF não é explícito. **Aberto** |
+
+**Novas perguntas ao fornecedor (26/11/2026):**
+1. Condição do gás de VO2, VCO2 e VE (STPD, ATPS ou BTPS). É a de maior peso:
+   ler um pelo outro erra o VO2 de 11 a 23 %.
+2. Dá para incluir a **FiO2** no quadro? A IHM tem alarme, gráfico e motivo de
+   amostra com ela.
+3. Dá para mandar VO2 e VCO2 com **três casas** (ou em mL/min)? Com duas, o
+   degrau é 10 mL/min: 4 % de um VO2 de repouso de 250 mL/min.
+4. A recusa do 0xCB vem como `0xDB "1" CR`? E a do 0xCF ("nada em curso")?
+5. Quanto dura o Autocal, e qual é o tempo do **desligamento por inatividade**?
+6. VE é inspirado ou expirado?
+7. Por quanto tempo a calibração vale, e o MAG avisa quando vence?
+
+### O que o firmware fez em 26/11/2026
+
+- Fila de recepção em `App/magRx.c` (C puro, testada no simulador), com
+  **marca de corte** no lugar de byte com erro de quadro, ruído ou paridade, e
+  no buraco de fila cheia.
+- Leitor do protocolo em `App/magProto.c`: sincroniza pelo byte de início,
+  descarta o texto de calibração, **formato estrito** (9 campos, só dígitos,
+  ponto e sinal, até 3 casas), números lidos em milésimos inteiros, **sem
+  `strtod`** (que pode chamar o `malloc`, e o `_sbrk` agora para o aparelho).
+- Backend `App/magSensor.c`: L → mL, L/min → mL/min; CO2 0.00 e ciclo não
+  fechado saem com `fault`; **FiO2 suposta de 20,93 %, provisória** (decisão
+  do RT em aberto); sequencial nosso, um por quadro.
+- `mag.c` lê as respostas e conta recusas, "voltei a IDLE", comandos
+  desconhecidos e o estado informado pelo 0xA0. **O fluxo ainda não muda por
+  causa delas**: os 40 s às cegas continuam, e a sequência completa (0xC0,
+  0xC1 até o 0xF1, faixa de VE, 0xCB) é o passo seguinte.
+- O build `DEMO=0` passou a instalar o backend do MAG, a memória em RAM e o
+  tique de 500 ms dos sensores.
+- O "pedir amostra" (0xEB do documento antigo) saiu: não existe no B01.40.
+
+**Riscos que o documento revela**, para a eletrônica e para o fluxo:
+- O **TX do nosso lado flutua** no reset e na gravação; o MAG pode ler lixo
+  como comando, e `X` o põe no bootloader. Na placa do produto, resistor de
+  puxada para 3,3 V no TX (e no RX, R16-35).
+- O MAG **não tem timeout**: se o nosso aparelho reiniciar no meio do exame,
+  ele segue publicando. No arranque, consultar 0xA0 e, se em exame, mandar 0xCF.
+- Um quadro por respiração: com FR 10 é um a cada 6 s, e o `SENSOR_TIMEOUT_MS`
+  de 3 s acusaria enlace caído o tempo todo. A saída que o protocolo permite é
+  consultar 0xA0 a cada 1 a 2 s como batimento do enlace (também mantém o MAG
+  longe do desligamento por inatividade). **Ainda não feito.**
 
 ---
 

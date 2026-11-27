@@ -9,6 +9,9 @@
 
 #include <app.h>
 #include "mag.h"
+#include "magRx.h"
+#include "magProto.h"
+#include "magSensor.h"
 #include <civilTime.h>
 #include <Rtc/Rtc.hpp>
 #include <perf_measure.h>
@@ -1410,10 +1413,9 @@ static void runMagTests(void)
              (uint8_t)magSaida.at(1) == MAG_EOM);
     navCheck("em exame, o estado diz isso", magEstado() == MAG_EM_EXAME);
 
-    magSaida.clear();
-    navCheck("pedir amostra vale durante o exame", magPedeAmostra());
-    navCheck("e usa o comando de amostragem",
-             (uint8_t)magSaida.at(0) == MAG_CMD_SAMPLE);
+    /* "Pedir amostra" (0xEB) saiu em 26/11/2026: no protocolo B01.40 o MAG
+     * publica um quadro por respiracao sem que se peca, e 0xEB seria comando
+     * desconhecido. Os casos dele sairam junto. */
 
     navCheck("recalibrar no meio do exame e recusado", !magAutoCal());
 
@@ -1431,7 +1433,6 @@ static void runMagTests(void)
     magEncerraExame();
 
     navCheck("encerrar duas vezes nao vale", !magEncerraExame());
-    navCheck("pedir amostra fora do exame nao vale", !magPedeAmostra());
 
     /* --- sem transporte o fluxo continua andando ---
      *
@@ -1474,6 +1475,238 @@ static void runMagTests(void)
     magSetTransport(nullptr);
     magReset();
     navCheck("magReset zera o contador de falhas", magFalhasEnvio() == 0u);
+}
+
+/* ---- MAG B01.40: o protocolo de verdade (26/11/2026) ----------------------
+ *
+ * O documento "Protocolo de Comunicacao Serial MAG - EVOG1", firmware B01.40,
+ * chegou em 26/11/2026. Estes casos passam BYTES pela fila (magRx.c) e pelo
+ * leitor (magProto.c), e o quadro pelo backend (magSensor.c), que e o caminho
+ * do firmware DEMO=0 menos a interrupcao. O quadro de referencia e o EXEMPLO
+ * DO PROPRIO DOCUMENTO, secao 7.1, e os valores esperados estao escritos como
+ * literais: comparar com a conta do proprio leitor conferiria a conta contra
+ * ela mesma.
+ *
+ * O que NAO esta aqui: a interrupcao da UART4 (mag_uart.c nao compila no
+ * simulador) e o MAG de verdade, que so a bancada mostra. */
+static void magAlimenta(const QByteArray & b)
+{
+    QVector<uint16_t> v;
+    for(char c : b) v.push_back((uint8_t)c);
+    magProtoRecebe(v.data(), (uint16_t)v.size());
+}
+
+static void runMagB0140Tests()
+{
+    /* "\x03" separado do resto: "\x030042" seria lido como um escape so. */
+    const QByteArray ex = QByteArray("\x03") + "0042;072;0.68;0.31;0.26;10.20;16.84;4.82;015\r\n";
+    magQuadroExame_t q{};
+    magResposta_t    r{};
+    int32_t          m = 0;
+
+    /* --- o exemplo do documento --- */
+    magProtoReset();
+    magAlimenta(ex);
+    bool ok = magProtoQuadro(&q);
+    navCheck("MAG B01.40: o exemplo do documento e lido", ok);
+    navCheck("MAG B01.40: tempo 42 s e FC 72", ok && q.t_s == 42u && q.fc_bpm == 72u);
+    navCheck("MAG B01.40: volume do ciclo 0.68 L vira 680 mL", ok && q.veCiclo_mL == 680);
+    navCheck("MAG B01.40: VO2 0.31 L/min vira 310 mL/min e VCO2 0.26 vira 260",
+             ok && q.vo2_mLmin == 310 && q.vco2_mLmin == 260);
+    navCheck("MAG B01.40: VE 10.20 L/min, O2 16.84 %, CO2 4.82 %, FR 15",
+             ok && q.ve_mLmin == 10200 && q.o2_mpct == 16840 && q.co2_mpct == 4820 && q.fr_rpm == 15u);
+    navCheck("MAG B01.40: o mesmo quadro nao e entregue duas vezes", !magProtoQuadro(&q));
+
+    /* --- chegando aos pedacos --- */
+    magProtoReset();
+    for(char c : ex) magAlimenta(QByteArray(1, c));
+    q = magQuadroExame_t{};
+    ok = magProtoQuadro(&q);
+    navCheck("MAG B01.40: um byte por vez da o mesmo quadro",
+             ok && q.vo2_mLmin == 310 && q.o2_mpct == 16840 && q.fr_rpm == 15u);
+
+    /* --- corte (byte estragado ou perdido) no meio --- */
+    magProtoReset();
+    {
+        QVector<uint16_t> v;
+        for(int i = 0; i < 20; i++) v.push_back((uint8_t)ex[i]);
+        v.push_back(MAG_RX_CORTE);
+        for(int i = 20; i < ex.size(); i++) v.push_back((uint8_t)ex[i]);
+        magProtoRecebe(v.data(), (uint16_t)v.size());
+    }
+    navCheck("MAG B01.40: corte no meio joga o quadro fora",
+             !magProtoQuadro(&q) && magProtoContagem()->cortados == 1u);
+    magAlimenta(ex);
+    navCheck("MAG B01.40: e o quadro seguinte, inteiro, entra",
+             magProtoQuadro(&q) && q.vo2_mLmin == 310);
+
+    /* --- inicio novo no meio de um quadro --- */
+    magProtoReset();
+    magAlimenta(ex.left(25) + ex);
+    ok = magProtoQuadro(&q);
+    navCheck("MAG B01.40: inicio novo no meio descarta o pedaco e le o novo",
+             ok && q.vo2_mLmin == 310 && magProtoContagem()->cortados == 1u &&
+             magProtoContagem()->quadrosExame == 1u);
+
+    /* --- o texto de diagnostico da calibracao (secao 8) --- */
+    magProtoReset();
+    magAlimenta("Rep: 3\r\nCounts: 12345.678\r\nGain: 1.0\r\n");
+    navCheck("MAG B01.40: texto da calibracao nao vira quadro nem resposta",
+             !magProtoQuadro(&q) && magProtoContagem()->respostas == 0u &&
+             magProtoContagem()->descartados >= 30u);
+
+    /* --- formato estrito: sem checksum, e a unica defesa --- */
+    struct { const char * nome; const char * corpo; } ruins[] = {
+        { "oito campos",       "0042;072;0.68;0.31;0.26;10.20;16.84;4.82" },
+        { "dez campos",        "0042;072;0.68;0.31;0.26;10.20;16.84;4.82;015;1" },
+        { "letra no numero",   "0042;072;0.68;0.3l;0.26;10.20;16.84;4.82;015" },
+        { "campo vazio",       "0042;072;;0.31;0.26;10.20;16.84;4.82;015" },
+        { "quatro casas",      "0042;072;0.68;0.3100;0.26;10.20;16.84;4.82;015" },
+        { "ponto em campo inteiro", "0042;07.2;0.68;0.31;0.26;10.20;16.84;4.82;015" },
+        { "virgula decimal",   "0042;072;0,68;0.31;0.26;10.20;16.84;4.82;015" },
+    };
+    for(const auto & ru : ruins) {
+        magProtoReset();
+        magAlimenta(QByteArray("\x03") + ru.corpo + "\r\n");
+        QByteArray nome = QByteArray("MAG B01.40: recusa quadro com ") + ru.nome;
+        navCheck(nome.constData(), !magProtoQuadro(&q) && magProtoContagem()->recusados == 1u);
+    }
+
+    magProtoReset();
+    magAlimenta(QByteArray("\x03") + QByteArray(90, '1') + "\r\n");
+    navCheck("MAG B01.40: quadro maior que 80 e recusado",
+             !magProtoQuadro(&q) && magProtoContagem()->recusados == 1u);
+    magAlimenta(ex);
+    navCheck("MAG B01.40: e o seguinte entra", magProtoQuadro(&q));
+
+    /* --- respostas e eventos (secoes 3 e 8) --- */
+    magProtoReset();
+    magAlimenta(QByteArray("\xD1") + "0\r" + QByteArray("\xE0") + "\r" + QByteArray("\xF1") + "0\r");
+    bool r1 = magProtoResposta(&r) && r.codigo == 0xD1u && r.n == 1u && r.texto[0] == '0';
+    bool r2 = magProtoResposta(&r) && r.codigo == 0xE0u && r.n == 0u;
+    bool r3 = magProtoResposta(&r) && r.codigo == 0xF1u && r.n == 1u && r.texto[0] == '0';
+    navCheck("MAG B01.40: respostas em ordem: 0xD1 \"0\", 0xE0, 0xF1 \"0\"", r1 && r2 && r3);
+    navCheck("MAG B01.40: e a fila de respostas esvazia", !magProtoResposta(&r));
+
+    magProtoReset();
+    magAlimenta(QByteArray("\x02") + "1.25 30.00 d\r");
+    navCheck("MAG B01.40: quadro de VVM e contado e nao vira quadro de exame",
+             !magProtoQuadro(&q) && magProtoContagem()->quadrosVvm == 1u);
+
+    /* --- numeros, sem strtod --- */
+    navCheck("MAG B01.40: \"-87.01\" vale -87010 milesimos",
+             magProtoLeMilesimos("-87.01", 6, &m) && m == -87010);
+    navCheck("MAG B01.40: \"0.5\" vale 500, sem erro de arredondamento",
+             magProtoLeMilesimos("0.5", 3, &m) && m == 500);
+    navCheck("MAG B01.40: \"12.\" e \".5\" sao recusados",
+             !magProtoLeMilesimos("12.", 3, &m) && !magProtoLeMilesimos(".5", 2, &m));
+
+    /* --- a fila --- */
+    uint16_t buf[MAG_RX_TAM];
+    uint16_t n;
+    magRxReset();
+    {
+        bool emOrdem = true;
+        uint32_t posto = 0, lido = 0;
+        for(int rodada = 0; rodada < 5; rodada++) {
+            for(int i = 0; i < 300; i++) magRxPoe((uint8_t)(posto++ & 0xFFu));
+            n = magRxTira(buf, MAG_RX_TAM);
+            for(uint16_t i = 0; i < n; i++) { if(buf[i] != (lido & 0xFFu)) emOrdem = false; lido++; }
+        }
+        navCheck("MAG B01.40: a fila devolve 1500 bytes em ordem, dando a volta",
+                 emOrdem && lido == 1500u && magRxPerdidos() == 0u);
+    }
+    magRxReset();
+    for(int i = 0; i < 1100; i++) magRxPoe(0x41u);
+    navCheck("MAG B01.40: fila cheia guarda 1023 e conta 77 perdidos", magRxPerdidos() == 77u);
+    n = magRxTira(buf, MAG_RX_TAM);
+    navCheck("MAG B01.40: e devolve os 1023", n == 1023u);
+    magRxPoe(0x42u);
+    n = magRxTira(buf, MAG_RX_TAM);
+    navCheck("MAG B01.40: o primeiro byte depois do buraco vem precedido de corte",
+             n == 2u && buf[0] == MAG_RX_CORTE && buf[1] == 0x42u);
+    magRxReset();
+    magRxPoe(1u); magRxCorta(); magRxPoe(2u);
+    n = magRxTira(buf, MAG_RX_TAM);
+    navCheck("MAG B01.40: o corte entra na posicao em que aconteceu",
+             n == 3u && buf[0] == 1u && buf[1] == MAG_RX_CORTE && buf[2] == 2u);
+
+    /* --- fila e leitor juntos, como no laco do firmware --- */
+    magRxReset();
+    magProtoReset();
+    for(char c : ex) magRxPoe((uint8_t)c);
+    n = magRxTira(buf, MAG_RX_TAM);
+    magProtoRecebe(buf, n);
+    navCheck("MAG B01.40: da fila ao leitor, o quadro chega", magProtoQuadro(&q) && q.vco2_mLmin == 260);
+
+    /* --- o backend: unidades da tela --- */
+    sensorReading_t sr{};
+    magProtoReset();
+    magAlimenta(ex);
+    magProtoQuadro(&q);
+    magSensorConverte(&q, &sr);
+    navCheck("MAG B01.40: no backend, VO2 310 e VCO2 260 mL/min", sr.VO2 == 310.0f && sr.VCO2 == 260.0f);
+    navCheck("MAG B01.40: VT 680 mL, VE 10,2 L/min e FR 15",
+             sr.VT == 680u && qAbs(sr.VE - 10.2f) < 1e-4f && sr.FR == 15u);
+    navCheck("MAG B01.40: FeO2 16,84 % e FeCO2 4,82 %",
+             qAbs(sr.FeO2 - 16.84f) < 1e-4f && qAbs(sr.FeCO2 - 4.82f) < 1e-4f);
+    navCheck("MAG B01.40: FiO2 e a suposta, ar ambiente (decisao do RT em aberto)",
+             sr.FiO2 == MAG_FIO2_SUPOSTA_PCT && MAG_FIO2_SUPOSTA_PCT == 20.93f);
+    navCheck("MAG B01.40: quadro bom nao tem fault", !sr.fault);
+
+    magProtoReset();
+    magAlimenta(QByteArray("\x03") + "0050;000;0.70;0.30;0.25;10.00;16.90;0.00;014\r\n");
+    magProtoQuadro(&q);
+    magSensorConverte(&q, &sr);
+    navCheck("MAG B01.40: CO2 0.00 e indisponivel: o quadro sai com fault", sr.fault);
+    magProtoReset();
+    magAlimenta(QByteArray("\x03") + "0050;000;0.00;0.00;0.00;0.00;16.90;4.10;000\r\n");
+    magProtoQuadro(&q);
+    magSensorConverte(&q, &sr);
+    navCheck("MAG B01.40: ciclo nao fechado (VO2, VE e FR zerados) sai com fault", sr.fault);
+
+    const sensorBackend_t * be = magSensorBackend();
+    be->init();
+    navCheck("MAG B01.40: sem quadro, o backend nao entrega nada", !be->poll(&sr));
+    magAlimenta(ex);
+    bool p1 = be->poll(&sr);
+    uint32_t s1 = sr.seq;
+    magAlimenta(ex);
+    bool p2 = be->poll(&sr);
+    navCheck("MAG B01.40: cada quadro entregue uma vez, sequencial sem buraco",
+             p1 && p2 && s1 == 1u && sr.seq == 2u && !be->poll(&sr));
+
+    /* --- o mag.c acompanha as respostas --- */
+    magSetTransport(nullptr);
+    magReset();
+    magProtoReset();
+    magAlimenta(QByteArray("\xD1") + "1\r" + QByteArray("\xD2") + "1\r" + QByteArray("\xF1") + "0\r" +
+                QByteArray("\xE0") + "\r" + QByteArray("\xB0") + "5\r");
+    magTick(0);
+    navCheck("MAG B01.40: Autocal recusado (0xD1 \"1\") conta uma recusa, e 0xD2 \"1\" nao",
+             magRecusas() == 1u);
+    navCheck("MAG B01.40: 0xF1 \"0\" conta como voltei a IDLE", magLivres() == 1u);
+    navCheck("MAG B01.40: 0xE0 conta como comando desconhecido", magDesconhecidos() == 1u);
+    navCheck("MAG B01.40: 0xB0 \"5\" diz que o MAG esta em exame", magEstadoRemoto() == 5);
+    magReset();
+    navCheck("MAG B01.40: magReset esquece recusas e estado remoto",
+             magEstadoRemoto() == -1 && magRecusas() == 0u && magLivres() == 0u);
+
+    /* --- nada do que mandamos e letra de fabrica (secao 9) --- */
+    {
+        const uint8_t nossos[] = { MAG_CMD_AUTOCAL, MAG_CMD_EXAM_START, MAG_CMD_EXAM_END,
+                                   MAG_CMD_ESTADO, MAG_CMD_VERSAO, MAG_CMD_AQUECE,
+                                   MAG_CMD_VE_ALTA, MAG_CMD_VE_BAIXA, MAG_EOM };
+        bool limpo = true;
+        for(uint8_t c : nossos) {
+            if((c >= 'a' && c <= 'f') || c == 's' || c == 'X') limpo = false;
+        }
+        navCheck("MAG B01.40: nenhum byte que mandamos e letra de fabrica (a-f, s, X)", limpo);
+    }
+
+    magProtoReset();
+    magRxReset();
+    magReset();
 }
 
 /* ---- RESUMO DIARIO: examDaily.c e o painel do botao Info ------------------
@@ -15236,6 +15469,8 @@ static void runNavTest()
     runTouchTests();
 
     runMagTests();
+
+    runMagB0140Tests();
 
     runCivilTimeTests();
 

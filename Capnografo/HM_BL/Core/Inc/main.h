@@ -115,13 +115,19 @@ extern UART_HandleTypeDef huart4;
 extern UART_HandleTypeDef huart7;
 extern RTC_HandleTypeDef  hrtc;
 
+/* Memoria volatil e tique dos sensores, nos dois builds (demo_backends.c). */
+void ramStoreInstall(void);
+void sensoresBomba(void);
+
 #if HM_BL_DEMO
 /* Firmware de DEMONSTRACAO -- ver Core/Src/demo_backends.c. Dados sinteticos e
  * memoria volatil, para a primeira gravacao nao mostrar uma interface vazia.
  * Desliga com: make DEMO=0 */
 void demoInstallBackends(void);
 void demoSeedExams(void);
-void demoPumpSensors(void);
+#else
+/* Build do produto: o sensor e o MAG de verdade (magSensor.c), memoria em RAM. */
+void produtoInstallBackends(void);
 #endif
 
 #if LV_USE_NEMA_GFX

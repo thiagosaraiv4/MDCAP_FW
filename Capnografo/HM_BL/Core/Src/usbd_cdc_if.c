@@ -8,9 +8,15 @@
  * serial comum, e tudo o que o modulo do MAG mandar sai por ela. E assim que
  * se ve a sequencia de comandos de um exame sem ter o analisador.
  *
- * Ele NAO interpreta nada do que chega. O protocolo do MAG e bidirecional, mas
- * a metade de leitura so faz sentido com o analisador de verdade respondendo;
- * ate la, receber e guardado e descartado. Quando existir, e aqui que entra.
+ * Ele NAO interpreta nada do que chega. No build normal o que chega e
+ * descartado: o MAG fala pela UART4 (mag_uart.c), e a CN2 so mostra copia.
+ *
+ * Com MAG_USB=1 (Makefile, so bancada, 27/11/2026) o que chega E o MAG: cada
+ * byte vai para a fila do magRx, a mesma em que a UART4 o poria, e dali segue
+ * pelo caminho de sempre (magProto, magSensor, tela). E assim que o emulador
+ * do PC (tools/emulador-mag.py) fala com o kit sem adaptador. Neste modo a
+ * UART4 fica desligada, entao esta interrupcao e a UNICA que escreve na fila
+ * -- o magRx e de um produtor so.
  */
 
 #include "main.h"
@@ -31,6 +37,9 @@
 #include "usbd_cdc_if.h"
 #include "usbd_desc.h"
 #include "mag.h"
+#if HM_BL_MAG_PELO_USB
+#include "magRx.h"
+#endif
 
 static USBD_HandleTypeDef s_usbd;
 
@@ -99,10 +108,22 @@ static int8_t cdcControl(uint8_t cmd, uint8_t * pbuf, uint16_t length)
     return USBD_OK;
 }
 
+#if HM_BL_MAG_PELO_USB
+/* Liga so DEPOIS do magRxReset (magUartInit): o USB sobe antes, e um byte que
+ * chegasse no meio do reset disputaria os indices da fila com ele. */
+static volatile bool s_magLigado;
+void usbCdcLigaMag(void) { __DMB(); s_magLigado = true; }
+#endif
+
 static int8_t cdcReceive(uint8_t * buf, uint32_t * len)
 {
+#if HM_BL_MAG_PELO_USB
+    if(s_magLigado && buf != NULL && len != NULL)
+        for(uint32_t i = 0u; i < *len; i++) magRxPoe(buf[i]);
+#else
     (void)buf; (void)len;
-    /* Ainda nao ha o que fazer com o que chega -- ver o cabecalho. Rearmar a
+#endif
+    /* No build normal nao ha o que fazer com o que chega -- ver o cabecalho. Rearmar a
      * recepcao e obrigatorio mesmo descartando: sem isto o endpoint fica
      * parado e o computador trava ao escrever na porta. */
     USBD_CDC_SetRxBuffer(&s_usbd, s_rx);

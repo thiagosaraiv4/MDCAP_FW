@@ -333,6 +333,36 @@ else
   DIAG_DEFS :=
 endif
 
+# --- MAG pela CN2, para bancada com o emulador (27/11/2026) -----------------
+#
+#     make clean && make DEMO=0 MAG_USB=1
+#
+# A porta virtual da CN2 passa a ser o FIO do MAG: o que o PC escreve nela
+# entra na fila em que a UART4 poria os bytes do analisador (magRx), e os
+# comandos ao MAG saem por ela. A UART4 NAO e ligada neste modo. Serve para o
+# tools/emulador-mag.py falar com o kit sem adaptador nenhum:
+#
+#     python tools/emulador-mag.py --porta COMx     (x = a porta da CN2)
+#
+# Prova o fluxo e a tela no aparelho. NAO prova a interrupcao da UART4, os
+# pinos do CN1 nem byte estragado pelo fio -- para isso, o adaptador no CN1.
+#
+# So com DEMO=0: no DEMO=1 o sensor e a cenografia e os quadros seriam lidos e
+# jogados fora, e o teste "passaria" sem o MAG ter entrado na tela.
+MAG_USB ?= 0
+ifdef MAG_PELO_USB
+  $(error a variavel e MAG_USB, nao MAG_PELO_USB -- use "make MAG_USB=$(MAG_PELO_USB)")
+endif
+ifneq ($(MAG_USB),0)
+  ifneq ($(DEMO),0)
+    $(error MAG_USB=1 so com DEMO=0: no DEMO=1 os quadros do emulador nao chegam a tela)
+  endif
+  ifneq ($(DIAG),0)
+    $(error MAG_USB=1 nao combina com DIAG=1: o binario de diagnostico nao tem USB)
+  endif
+  DIAG_DEFS += -DHM_BL_MAG_PELO_USB=1
+endif
+
 OPT = -Os -g3
 
 # -specs=nano.specs TAMBEM na compilacao, nao so no link. Sem ele o compilador

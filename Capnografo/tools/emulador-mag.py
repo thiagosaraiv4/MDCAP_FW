@@ -6,7 +6,14 @@ Emulador do MAG (protocolo B01.40) no PC, para a bancada SEM o analisador.
     python tools/emulador-mag.py --porta COM7 --fr 6     # respiracao lenta
     python tools/emulador-mag.py --teste                 # confere contra o nosso leitor
 
-LIGACAO: adaptador USB-serial de 3,3 V no CN1 do kit. TX do adaptador no pino
+DUAS LIGACOES, o emulador e o mesmo nas duas:
+
+1) SEM FIO NENHUM, pela CN2 (desde 27/11/2026): gravar o firmware de bancada
+   `make clean && make DEMO=0 MAG_USB=1`, ligar o cabo USB na CN2 e passar a
+   porta COM que ela cria em --porta. A CN2 vira o fio do MAG; a UART4 fica
+   desligada. Prova o fluxo e a tela; NAO prova a UART4 nem os pinos do CN1.
+
+2) PELO FIO, o caminho do produto: adaptador USB-serial de 3,3 V no CN1 do kit. TX do adaptador no pino
 18 (PC11, RX do kit), RX do adaptador no pino 16 (PC10, TX do kit), terra em
 qualquer pino IMPAR. 115200 8N1. O firmware tem de ser o DEMO=0 (no DEMO=1 o
 sensor e a cenografia, e os quadros sao lidos e ignorados).

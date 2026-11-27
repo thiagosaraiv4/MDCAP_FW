@@ -84,7 +84,9 @@
 #define HM_BL_MAG_BAUD 115200u
 #endif
 
+#if !HM_BL_MAG_PELO_USB
 static UART_HandleTypeDef s_uart;
+#endif
 static bool               s_pronta;
 
 /* ─── recepcao ─────────────────────────────────────────────────────────────
@@ -132,6 +134,7 @@ uint32_t magUartErrosRx(void)   { return s_rxErros;    }
  * de retorno e o fio que vai ao analisador. Sem isso, uma porta virtual fechada
  * faria o MAG contar falha de um envio que saiu pelo cobre.
  */
+#if !HM_BL_MAG_PELO_USB
 static bool magPelaSerial(const uint8_t * dados, uint16_t n)
 {
     if(!s_pronta || dados == NULL || n == 0u) return false;
@@ -142,6 +145,7 @@ static bool magPelaSerial(const uint8_t * dados, uint16_t n)
 
     return ok;
 }
+#endif
 
 /**
  * Chega byte da MAG.
@@ -236,7 +240,9 @@ void magUartDrena(void)
     uint16_t lote[64];
     uint16_t n;
     uint16_t voltas = MAG_RX_TAM / 64u;   /* teto: nunca mais que a fila */
-    const bool cn2 = usbCdcPronto();
+    /* MAG_USB=1: a CN2 E o MAG. Copiar para ela o que ele mandou devolveria
+     * os quadros ao emulador como se fossem comandos. */
+    const bool cn2 = !HM_BL_MAG_PELO_USB && usbCdcPronto();
 
     if(!s_pronta) return;
 
@@ -278,6 +284,17 @@ void magUartDrena(void)
  */
 void magUartInit(void)
 {
+#if HM_BL_MAG_PELO_USB
+    /* Bancada (Makefile, MAG_USB=1): o MAG e o emulador do PC, pela CN2. A
+     * UART4 nem sobe -- uma interrupcao dela escrevendo na mesma fila faria o
+     * magRx ter dois produtores, e ele foi feito para um. Os comandos saem
+     * direto pela porta virtual (usbCdcEnvia, sem espelho). */
+    magRxReset();
+    usbCdcLigaMag();
+    s_pronta = true;
+    magSetTransport(usbCdcEnvia);
+    return;
+#else
     RCC_PeriphCLKInitTypeDef clk = {0};
     GPIO_InitTypeDef         gpio = {0};
 
@@ -347,6 +364,7 @@ void magUartInit(void)
 
     s_pronta = true;
     magSetTransport(magPelaSerial);
+#endif
 }
 
 #endif /* HM_BL_BOARD_DK2 && !HM_BL_DIAG_LCD */

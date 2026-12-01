@@ -31,6 +31,7 @@
 #include "calResults.h"
 #include "lucide.h"
 #include "examFlow.h"
+#include "mag.h"           /* magPodeIniciar: o MAG ainda zera? */
 #include "examStore.h"
 #include "examList.h"
 #include <math.h>
@@ -1395,6 +1396,12 @@ static void recordEvent(lv_event_t * e)
     if(recordTravado && lv_tick_elaps(recordMudouEm) < RECORD_LOCK_MS) return;
     recordTravado = false;
 
+    /* O MAG ainda zera do exame anterior (01/12/2026): nem pergunta, diz. */
+    if(examFlowState() != EXAM_RECORDING && !magPodeIniciar()) {
+        headerMsg(STR_MAG_BUSY, COL_WARN, FAIL_MSG_MS);
+        return;
+    }
+
     /* DO ENCERRADO, PRIMEIRO PERGUNTA (decisao 3 do RT, 18/11/2026,
      * AUD-CORE-APP-009). Um toque gravava na hora um exame novo em nome do
      * paciente anterior, sem cadastro nem calibracao: com o paciente seguinte
@@ -1416,7 +1423,10 @@ static void recordEvent(lv_event_t * e)
          * entrando e o botao continua sendo "Salvar / Finalizar", entao da
          * para tentar de novo quando a causa passar. */
         if(examFlowFinish() == 0) {
-            headerMsg(STR_SAVE_FAIL, COL_ALARM, FAIL_MSG_MS);
+            /* Fora de GRAVANDO nao foi a memoria: o MAG recusou o inicio, e o
+             * proximo passo da tela diz. */
+            if(examFlowState() == EXAM_RECORDING)
+                headerMsg(STR_SAVE_FAIL, COL_ALARM, FAIL_MSG_MS);
             return;
         }
         /* Ao finalizar, leva ao RESULTADO e nao direto a listagem.
@@ -2491,8 +2501,10 @@ void calorimeterTranslateWidgets(void)
     /* Tres textos, um por situacao: gravando, ja salvo, e pronto para comecar.
      * Sem o "Novo exame" o operador nao teria pista de que o botao volta a
      * funcionar depois de finalizar. */
+    const bool espera = examFlowState() != EXAM_RECORDING && !magPodeIniciar();
     lv_label_set_text(lb_record,
-                      TXT(examFlowState() == EXAM_RECORDING ? STR_SAVE_FINISH :
+                      TXT(espera                            ? STR_MAG_WAIT_BTN :
+                          examFlowState() == EXAM_RECORDING ? STR_SAVE_FINISH :
                           examFlowState() == EXAM_FINISHED  ? STR_NEW_EXAM_BTN :
                                                               STR_START_REC));
 
@@ -2523,11 +2535,14 @@ void calorimeterTranslateWidgets(void)
     lv_obj_set_style_bg_color(bt_record, rec ? COL_ACCENT : COL_BG_PANEL, 0);
     lv_obj_set_style_border_color(bt_record, COL_BORDER, 0);
     lv_obj_set_style_border_width(bt_record, rec ? 0 : 1, 0);
-    lv_obj_set_style_text_color(lb_record, rec ? COL_ON_ACCENT : COL_TEXT, 0);
+    lv_obj_set_style_text_color(lb_record, rec ? COL_ON_ACCENT : espera ? COL_TEXT_SEC : COL_TEXT, 0);
     if(rec) { lv_obj_add_flag(dot_record, LV_OBJ_FLAG_HIDDEN);
               lv_obj_remove_flag(ic_record, LV_OBJ_FLAG_HIDDEN); }
     else    { lv_obj_remove_flag(dot_record, LV_OBJ_FLAG_HIDDEN);
               lv_obj_add_flag(ic_record, LV_OBJ_FLAG_HIDDEN); }
+    /* Esperando, o ponto de gravar sai: nao ha gravacao a comecar, e com ele
+     * "Aguarde, zerando" encostava na borda do botao. */
+    if(espera) lv_obj_add_flag(dot_record, LV_OBJ_FLAG_HIDDEN);
     lv_color_t abortCol = rec ? COL_ALARM : COL_TEXT_SEC;
 
     /* Na barra o botao troca de ICONE e nao de rotulo — nao cabe texto ali.
@@ -3138,8 +3153,26 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
      * os rotulos que dependem do estado acompanham. */
     {
         static examState_t estadoNaTela = EXAM_IDLE;
+        static bool        podiaNaTela  = true;
         const examState_t agora = examFlowState();
-        if(agora != estadoNaTela) { estadoNaTela = agora; calorimeterTranslateWidgets(); }
+        const bool        pode  = magPodeIniciar();
+        if(agora != estadoNaTela || pode != podiaNaTela) {
+            estadoNaTela = agora;
+            podiaNaTela  = pode;
+            calorimeterTranslateWidgets();
+        }
+        /* O que o MAG respondeu so se diz com a tela a vista: este timer roda
+         * tambem com ela escondida, e a mensagem se gastaria sem ninguem ler. */
+        if(!lv_obj_has_flag(wd_calorimeterPage, LV_OBJ_FLAG_HIDDEN)) {
+            if(examFlowTomaInicioRecusado()) {
+                /* Entre dois passos a gravacao pode comecar e se desfazer: o
+                 * estado nao muda aqui, mas o botao ja dizia "Finalizar". */
+                calorimeterTranslateWidgets();
+                headerMsg(STR_MAG_BUSY, COL_WARN, FAIL_MSG_MS);
+            }
+            else if(agora != EXAM_RECORDING && magTomaSemResposta())
+                headerMsg(STR_MAG_NO_REPLY, COL_WARN, FAIL_MSG_MS);
+        }
         /* Cada pergunta so existe no seu estado: a de abortar, GRAVANDO; a do
          * "Repetir" (decisao 3), ENCERRADO. Se o estado mudou com ela aberta,
          * ela sai: senao ficaria na tela um "Descartar Exame" sobre um exame

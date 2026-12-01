@@ -113,6 +113,8 @@ comando e argumento juntos.
 5. Quanto dura o Autocal, e qual é o tempo do **desligamento por inatividade**?
 6. VE é inspirado ou expirado?
 7. Por quanto tempo a calibração vale, e o MAG avisa quando vence?
+8. Quanto dura o **zeramento da câmara** depois do 0xCF, até o 0xF1 "0"? A IHM
+   espera até 60 s (01/12/2026). E, zerando, o que responde a um 0xCF?
 
 ### O que o firmware fez em 26/11/2026
 

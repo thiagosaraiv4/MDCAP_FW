@@ -98,6 +98,23 @@ extern "C" {
  */
 #define MAG_AUTOCAL_MS         40000u
 
+/** Teto da espera pelo 0xF1 "0" depois do 0xCF (decisao do RT, 01/12/2026). O
+ *  MAG zera a camara ao encerrar e recusa o 0xCB enquanto isso; o documento
+ *  nao diz quanto dura. Passado o teto libera-se assim mesmo, com aviso, para
+ *  um MAG mudo nao travar o aparelho. */
+#define MAG_ZERAMENTO_MAX_MS   60000u
+
+/** Ate quando depois do 0xCB um 0xDB "1" e a recusa DELE. Depois disso e lixo
+ *  na linha (o protocolo nao tem checksum), e derrubar um exame de horas por
+ *  um byte torto seria pior que o defeito. */
+#define MAG_RECUSA_JANELA_MS   5000u
+
+/** Quadro de exame com o kit FORA de exame: o MAG ficou em exame (0xCF perdido
+ *  no fio, ou nos reiniciamos no meio de um) e recusaria todo inicio, e so um
+ *  0xCF o tira de la. Esta folga e para o quadro que ja vinha quando o 0xCF
+ *  saiu. */
+#define MAG_REENVIA_FIM_MS     2000u
+
 /** Em que ponto da conversa estamos. */
 typedef enum {
     MAG_OCIOSO = 0,   /**< nada em andamento                                */
@@ -132,10 +149,28 @@ bool magEncerraExame(void);
  * Le as respostas e eventos que o magProto juntou e atualiza os contadores
  * abaixo. magTick() ja chama; exposto para a bateria.
  *
- * So OBSERVA: nada no fluxo muda por causa de resposta ainda (o 0xF1 no lugar
- * dos 40 s e o veto do exame pela recusa sao o passo seguinte).
+ * Com magEsperaConfirmacao(true), duas respostas mexem no fluxo: o 0xF1 "0"
+ * libera o exame seguinte, e o 0xDB "1" logo depois do 0xCB desfaz o inicio.
+ * E o quadro de exame fora de exame reenvia o 0xCF (MAG_REENVIA_FIM_MS).
+ * O resto so e contado (o 0xF1 no lugar dos 40 s ainda nao foi feito).
  */
 void     magProcessaRespostas(void);
+
+/**
+ * Liga a espera pelas respostas do MAG (produto, DEMO=0). Desligada de
+ * fabrica: na demonstracao e no simulador nao ha MAG para responder, e cada
+ * exame esperaria o teto inteiro.
+ */
+void magEsperaConfirmacao(bool liga);
+
+/** Pode mandar INICIA EXAME? Falso enquanto o MAG zera (ou ate o teto). */
+bool magPodeIniciar(void);
+
+/** O MAG recusou o ultimo 0xCB? Le e apaga. Quem chama desfaz o exame. */
+bool magTomaInicioRecusado(void);
+
+/** A espera acabou pelo teto, sem o 0xF1 "0"? Le e apaga. */
+bool magTomaSemResposta(void);
 
 /** Comandos recusados pelo MAG ("1" = ocupado, em 0xD0/0xD1/0xDA..0xDD, e
  *  0xF1 "1" = encerrar sem nada em curso). */

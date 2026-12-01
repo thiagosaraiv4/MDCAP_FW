@@ -23,6 +23,17 @@ static uint32_t        s_livres;
 static uint32_t        s_desconhecidos;
 static int32_t         s_estadoRemoto = -1;
 
+/* A espera pelas respostas (01/12/2026). Ver magEsperaConfirmacao. */
+static bool            s_espera;          /* configuracao: o magReset nao mexe */
+static uint32_t        s_zeraMs;          /* > 0: o MAG esta zerando            */
+static bool            s_semResposta;
+static bool            s_inicioRecusado;
+static uint32_t        s_desdeInicioMs;   /* desde o 0xCB */
+static uint32_t        s_quadrosNoInicio;
+static uint32_t        s_quadrosVistos;   /* contagem ate aqui ja explicada     */
+static uint32_t        s_desdeFimMs = UINT32_MAX / 2u;   /* desde o 0xCF        */
+static bool            s_respondeuFim;    /* 0xF1 "1" durante a espera          */
+
 /**
  * Uma mensagem e um byte de comando mais o CR.
  *
@@ -68,7 +79,40 @@ void magReset(void)
     s_livres        = 0;
     s_desconhecidos = 0;
     s_estadoRemoto  = -1;
+    s_zeraMs         = 0;
+    s_semResposta    = false;
+    s_inicioRecusado = false;
+    s_desdeInicioMs  = 0;
+    s_desdeFimMs     = UINT32_MAX / 2u;
+    s_respondeuFim   = false;
+    s_quadrosVistos  = magProtoContagem()->quadrosExame;
 }
+
+/* Comeca a contar a espera. */
+static void armaEspera(void)
+{
+    s_zeraMs       = MAG_ZERAMENTO_MAX_MS;
+    s_semResposta  = false;
+    s_respondeuFim = false;
+}
+
+void magEsperaConfirmacao(bool liga)
+{
+    s_espera = liga;
+    if(!liga) s_zeraMs = 0;
+}
+
+bool magPodeIniciar(void) { return s_zeraMs == 0u; }
+
+static bool toma(bool * f)
+{
+    const bool v = *f;
+    *f = false;
+    return v;
+}
+
+bool magTomaInicioRecusado(void) { return toma(&s_inicioRecusado); }
+bool magTomaSemResposta(void)    { return toma(&s_semResposta); }
 
 uint32_t magFalhasEnvio(void) { return s_falhasEnvio; }
 
@@ -94,6 +138,8 @@ bool magAutoCal(void)
 
 bool magIniciaExame(void)
 {
+    s_inicioRecusado = false;   /* a recusa de um inicio anterior nao e deste */
+
     /* A GUARDA E O PONTO DESTE MODULO.
      *
      * Comecar o exame antes de a autocalibracao terminar produz numeros que
@@ -101,6 +147,17 @@ bool magIniciaExame(void)
      * aqui e o que transforma os 40 s em regra, e nao em recomendacao que
      * alguem cumpre de memoria. */
     if(s_estado != MAG_PRONTO) return false;
+
+    /* O MAG ainda zera: ele recusaria, e o exame sairia vazio (visto no kit em
+     * 01/12/2026). */
+    if(!magPodeIniciar()) return false;
+
+    /* O que ja estava na fila e de antes deste comando. */
+    if(s_espera) magProcessaRespostas();
+    s_semResposta     = false;
+    s_desdeInicioMs   = 0;
+    s_quadrosNoInicio = magProtoContagem()->quadrosExame;
+    s_quadrosVistos   = s_quadrosNoInicio;
 
     if(!enviaCmd(MAG_CMD_EXAM_START)) return false;
 
@@ -112,7 +169,19 @@ bool magEncerraExame(void)
 {
     if(s_estado != MAG_EM_EXAME) return false;
 
+    /* Um 0xF1 "0" que ja esperava na fila e do passado, e nao deste fim. */
+    if(s_espera) {
+        magProcessaRespostas();
+        /* E a recusa do inicio podia estar nela: o MAG nao entrou em exame, e
+         * nao ha o que encerrar. */
+        if(s_estado != MAG_EM_EXAME) return false;
+    }
+
     if(!enviaCmd(MAG_CMD_EXAM_END)) return false;
+
+    s_desdeFimMs    = 0;
+    s_quadrosVistos = magProtoContagem()->quadrosExame;
+    if(s_espera) armaEspera();
 
     /* Volta para PRONTO e nao para OCIOSO: a calibracao continua valendo, e
      * obrigar a recalibrar entre dois exames seguidos custaria 40 s por nada.
@@ -145,9 +214,25 @@ void magProcessaRespostas(void)
         }
         else if(ehRecusa(r.codigo, r.texto, r.n)) {
             s_recusas++;
+
+            /* "Nada em curso": nao libera (zerando, ele tambem poderia dizer
+             * isso), mas no teto nao se diz que ele nao respondeu. */
+            if(r.codigo == MAG_EVT_LIVRE && s_zeraMs > 0u) s_respondeuFim = true;
+
+            /* A recusa do NOSSO inicio: dentro da janela e sem quadro nenhum
+             * deste exame. O MAG esta ocupado, entao volta a esperar. */
+            if(s_espera && r.codigo == MAG_ECO(MAG_CMD_EXAM_START) &&
+               s_estado == MAG_EM_EXAME && s_desdeInicioMs <= MAG_RECUSA_JANELA_MS &&
+               magProtoContagem()->quadrosExame == s_quadrosNoInicio) {
+                s_estado         = MAG_PRONTO;
+                s_inicioRecusado = true;
+                armaEspera();
+            }
         }
         else if(r.codigo == MAG_EVT_LIVRE && r.n == 1u && r.texto[0] == '0') {
             s_livres++;
+            s_zeraMs      = 0;
+            s_semResposta = false;
         }
         else if(r.codigo == MAG_ECO(MAG_CMD_ESTADO) && r.n >= 1u && r.n <= 2u) {
             /* "0".."16", tabela da secao 6. Outro texto nao e estado. */
@@ -170,6 +255,29 @@ int32_t  magEstadoRemoto(void)  { return s_estadoRemoto;  }
 void magTick(uint32_t dtMs)
 {
     magProcessaRespostas();
+
+    if(s_zeraMs > 0u) {
+        if(dtMs >= s_zeraMs) { s_zeraMs = 0; s_semResposta = !s_respondeuFim; }
+        else                 s_zeraMs -= dtMs;
+    }
+
+    /* O MAG FICOU EM EXAME, E NOS NAO (01/12/2026, achado da revisao). Sem isto,
+     * um 0xCF perdido ou um reinicio nosso no meio do exame travava o aparelho:
+     * todo inicio era recusado e desfeito, e so um 0xCF, que ninguem mandava,
+     * o tiraria de la. Na espera o prazo nao recomeca: o teto e o teto. */
+    if(s_desdeFimMs < UINT32_MAX / 2u) s_desdeFimMs += dtMs;
+    {
+        const uint32_t q = magProtoContagem()->quadrosExame;
+        if(q > s_quadrosVistos && s_espera && s_estado != MAG_EM_EXAME &&
+           s_desdeFimMs >= MAG_REENVIA_FIM_MS) {
+            (void)enviaCmd(MAG_CMD_EXAM_END);
+            s_desdeFimMs = 0;
+            if(s_zeraMs == 0u) armaEspera();
+        }
+        s_quadrosVistos = q;
+    }
+    if(s_estado == MAG_EM_EXAME && s_desdeInicioMs <= MAG_RECUSA_JANELA_MS)
+        s_desdeInicioMs += (dtMs > MAG_RECUSA_JANELA_MS) ? MAG_RECUSA_JANELA_MS + 1u : dtMs;
 
     if(s_estado != MAG_CALIBRANDO) return;
 

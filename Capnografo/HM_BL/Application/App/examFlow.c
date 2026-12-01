@@ -31,6 +31,7 @@ static uint32_t    elapsedMs;
 static uint32_t    sinceSampleMs;
 /** Intervalo DESTE exame, congelado no inicio. Ver examFlowSampleIntervalMs. */
 static uint32_t    intervalMs = SAMPLE_INTERVAL_FALLBACK_MS;
+static bool        inicioRecusado; /* o MAG recusou o 0xCB: a tela ainda vai dizer */
 static bool        markerPending;
 static uint16_t    markerCount;
 /* Instante da ULTIMA amostra que recebeu marcador, e a nota que ainda espera
@@ -52,7 +53,19 @@ static uint32_t    capDesdeMs;     /* desde a ultima tentativa no teto */
 static uint32_t    interruptedId;
 static uint32_t    interruptedLastEpoch;
 
+/* O que o inicio mudou, para o desfazer devolver (desfazInicio). */
+static struct {
+    examState_t state;
+    uint32_t    elapsedMs;
+    uint16_t    markerCount;
+    uint16_t    urineN_dg;
+    bool        autoFinished;
+    uint32_t    interruptedId;
+    uint32_t    interruptedLastEpoch;
+} antesDoInicio;
+
 static void gravaAmostra(void);
+static void desfazInicio(void);
 
 void examFlowInit(void)
 {
@@ -323,10 +336,22 @@ bool examFlowStartRecording(void)
      * comecar outro sem ter de voltar ao cadastro. */
     if(state != EXAM_READY && state != EXAM_FINISHED) return false;
 
+    /* O MAG ainda zera do exame anterior: ele recusaria o 0xCB, e o arquivo
+     * sairia sem dado (01/12/2026). Antes do arquivo: nada muda. */
+    if(!magPodeIniciar()) return false;
+    inicioRecusado = false;
+
     /* DE UM ENCERRADO, EXAME NOVO SEM O NITROGENIO DELE (D-20). Em Pronto, o
      * digitado antes de gravar vale para este exame, e o examStoreBegin o
      * grava no cabecalho. Por isso zera antes, e volta se o arquivo recusar. */
     const uint16_t nitrogenioAntes = hmbl.monitor.urineN_dg;
+    antesDoInicio.state                = state;
+    antesDoInicio.elapsedMs            = elapsedMs;
+    antesDoInicio.markerCount          = markerCount;
+    antesDoInicio.urineN_dg            = nitrogenioAntes;
+    antesDoInicio.autoFinished         = autoFinished;
+    antesDoInicio.interruptedId        = interruptedId;
+    antesDoInicio.interruptedLastEpoch = interruptedLastEpoch;
     if(state == EXAM_FINISHED) hmbl.monitor.urineN_dg = 0;
 
     /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
@@ -493,6 +518,12 @@ uint32_t examFlowFinish(void)
 
     if(state != EXAM_RECORDING) return 0;
 
+    /* Encerrando, achou-se na fila a recusa do inicio: nao ha exame a salvar. */
+    if(magTomaInicioRecusado()) {
+        desfazInicio();
+        return 0;
+    }
+
     /* A MARCA QUE ESPERAVA A AMOSTRA SEGUINTE (AUD-CORE-APP-006, auditoria de
      * 30/10/2026). So examFlowTick a consumia: quem marcava, lia "Nota
      * registrada" e finalizava antes de vencer o intervalo perdia a marca e a
@@ -608,9 +639,50 @@ bool examFlowPatientConnected(void)
     return examFlowContext() == EXAM_CTX_LIVE || examFlowAutoFinished();
 }
 
+bool examFlowTomaInicioRecusado(void)
+{
+    const bool v = inicioRecusado;
+    inicioRecusado = false;
+    return v;
+}
+
+/* O MAG recusou o 0xCB (01/12/2026). Nao ha resposta de "aceito" para esperar
+ * -- o aceito e o primeiro quadro --, entao a gravacao comeca e se desfaz em
+ * instantes. Sem 0xCF: o MAG nao entrou em exame. O nitrogenio digitado em
+ * Pronto e deste paciente, e fica. */
+static void desfazInicio(void)
+{
+    /* VOLTA AO QUE ERA, e nao sempre a Pronto (revisao de 01/12/2026): o
+     * "Repetir" recusado que virasse Pronto gravaria no toque seguinte em nome
+     * do paciente anterior, sem perguntar (decisao 3), e religaria os alarmes
+     * (D-12). As curvas do exame anterior nao voltam: o inicio ja as zerou. */
+    const bool     deEncerrado = (antesDoInicio.state == EXAM_FINISHED);
+    const uint16_t nitrogenio  = deEncerrado ? antesDoInicio.urineN_dg : hmbl.monitor.urineN_dg;
+
+    examStoreAbort();
+    forgetPreviousExam();
+    hmbl.monitor.urineN_dg = nitrogenio;
+
+    state                = antesDoInicio.state;
+    elapsedMs            = antesDoInicio.elapsedMs;
+    autoFinished         = antesDoInicio.autoFinished;
+    markerCount          = antesDoInicio.markerCount;
+    interruptedId        = antesDoInicio.interruptedId;
+    interruptedLastEpoch = antesDoInicio.interruptedLastEpoch;
+    markerPending = false;
+    lastMarkerT_s = 0;
+    pendingNote[0] = 0;
+    inicioRecusado = true;
+}
+
 void examFlowTick(uint32_t dtMs)
 {
     if(state != EXAM_RECORDING) return;
+
+    if(magTomaInicioRecusado()) {
+        desfazInicio();
+        return;
+    }
 
     /* TETO DE 24 H (decisao D-4). O exame que chega nele e finalizado e SALVO,
      * como se o operador tivesse tocado em Finalizar. Se o salvamento falhar o

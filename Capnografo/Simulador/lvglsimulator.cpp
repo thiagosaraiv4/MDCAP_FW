@@ -6151,6 +6151,423 @@ static void runMagValidadeTests()
     loadCalHomeScreen();
 }
 
+/* ---- O MAG ZERANDO: O EXAME SEGUINTE ESPERA O 0xF1 "0" (01/12/2026) -----------
+ *
+ * Visto no kit: "Repetir exame" 13 s depois de finalizar, com o MAG zerando,
+ * gravava um exame sem dado e nao dizia que o MAG tinha recusado. O MAG aqui
+ * sao os bytes que ele manda, pelo mesmo leitor do firmware.
+ * ------------------------------------------------------------------------ */
+static void zmMag(const char * b, int n) { magAlimenta(QByteArray(b, n)); magTick(10); }
+static void zmLivre(void)   { zmMag("\xF1" "0\r", 3); }
+static void zmRecusa(void)  { zmMag("\xDB" "1\r", 3); }
+static void zmTela(int n = 1) { for(int i = 0; i < n; i++) calorimeterTaskForTest(); }
+static QString zmBotao(void) { return QString::fromUtf8(lv_label_get_text(calorimeterRecordLabel())); }
+static QString zmMsg(void)   { return QString::fromUtf8(lv_label_get_text(calorimeterElapsedLabel())); }
+static bool zmDiz(strId_t id) { return zmMsg() == QString::fromUtf8(TXT(id)); }
+static int zmComandos(uint8_t c) { return magSaida.count((char)c); }
+
+/* MAG calibrado e livre, na monitoracao, em Pronto. */
+static void zmPronto(void)
+{
+    examFlowAbort();
+    magReset();
+    magProtoReset();
+    magAutoCal();
+    magTick(MAG_AUTOCAL_MS);
+    magSaida.clear();
+    alarmsInit();
+    sensorsTick(500);
+    examFlowEnterMonitoring();
+    loadCalorimeterScreen();
+    zmTela(12);                     /* a mensagem do caso anterior sai */
+}
+
+static void runMagZeramentoTests()
+{
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+    hmbl.settings.general.idiom = PORTUGUESE;
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsInit();
+    magSetTransport(magTransporteDeTeste);
+    magEsperaConfirmacao(true);
+
+    /* --- finalizar, e repetir antes e depois do 0xF1 "0" --- */
+    zmPronto();
+    navCheck("MAG zerando: em Pronto, antes de qualquer exame, nao ha espera",
+             magPodeIniciar() && zmBotao() == "Iniciar gravação");
+    const bool g1 = examFlowStartRecording();
+    zmTela();
+    const uint32_t idA = examFlowFinish();
+    loadCalorimeterScreen();
+    zmTela();
+    navCheck("MAG zerando: finalizado, sai 0xCF e o botao diz 'Aguarde, zerando'",
+             g1 && idA != 0u && zmComandos(0xCFu) == 1 && !magPodeIniciar() &&
+             zmBotao() == "Aguarde, zerando");
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("MAG zerando: tocar no botao nao pergunta nem grava, e diz que o analisador esta ocupado",
+             !r8Aberto() && examFlowState() == EXAM_FINISHED && zmDiz(STR_MAG_BUSY));
+    const uint32_t exames = examStoreCount();
+    navCheck("MAG zerando: por dentro, iniciar tambem recusa, sem 0xCB e sem arquivo",
+             !examFlowStartRecording() && examFlowState() == EXAM_FINISHED &&
+             zmComandos(0xCBu) == 1 && examStoreRecordingId() == 0u && examStoreCount() == exames &&
+             !magIniciaExame());
+    zmMag("\xF1" "1\r", 3);
+    navCheck("MAG zerando: 0xF1 \"1\" (nada em curso) nao libera", !magPodeIniciar());
+    zmLivre();
+    zmTela();
+    navCheck("MAG zerando: o 0xF1 \"0\" libera, e o botao volta a 'Repetir exame'",
+             magPodeIniciar() && zmBotao() == "Repetir exame");
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    const bool perguntou = r8Aberto();
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+    navCheck("MAG zerando: liberado, pergunta e grava, com o segundo 0xCB",
+             perguntou && examFlowState() == EXAM_RECORDING && zmComandos(0xCBu) == 2);
+
+    /* --- o 0xF1 de antes do fim nao conta --- */
+    magAlimenta(QByteArray("\xF1" "0\r", 3));          /* na fila, sem o magTick */
+    examFlowFinish();
+    magTick(10);
+    navCheck("MAG zerando: um 0xF1 \"0\" que ja esperava na fila nao libera o exame seguinte",
+             !magPodeIniciar());
+
+    /* --- o teto --- */
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowFinish();
+    loadCalorimeterScreen();
+    magTick(MAG_ZERAMENTO_MAX_MS - 1u);
+    const bool antes = !magPodeIniciar();
+    magTick(1u);
+    zmTela();
+    navCheck("MAG zerando: sem resposta, o teto de 60 s libera e a tela diz que o analisador nao confirmou",
+             antes && magPodeIniciar() && zmDiz(STR_MAG_NO_REPLY) && zmBotao() == "Repetir exame");
+    zmTela(12);
+    navCheck("MAG zerando: e o aviso do teto sai uma vez so", !zmDiz(STR_MAG_NO_REPLY));
+
+    /* --- abortar tambem manda o MAG zerar --- */
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowAbort();
+    navCheck("MAG zerando: abortar tambem espera", zmComandos(0xCFu) == 1 && !magPodeIniciar());
+    examFlowEnterMonitoring();
+    loadCalorimeterScreen();
+    zmTela();
+    navCheck("MAG zerando: em Pronto, o botao de iniciar tambem diz 'Aguarde, zerando'",
+             examFlowState() == EXAM_READY && zmBotao() == "Aguarde, zerando" &&
+             !examFlowStartRecording());
+
+    /* --- recusado logo depois do inicio --- */
+    zmPronto();
+    hmbl.monitor.urineN_dg = 123u;
+    const uint32_t nAntes = examStoreCount();
+    const bool g2 = examFlowStartRecording();
+    const bool gravando = examStoreRecordingId() != 0u;
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: o inicio recusado desfaz a gravacao, volta a Pronto e diz que o analisador esta ocupado",
+             g2 && gravando && examFlowState() == EXAM_READY && examStoreRecordingId() == 0u &&
+             examStoreCount() == nAntes && zmDiz(STR_MAG_BUSY));
+    navCheck("MAG zerando: e nao manda 0xCF, espera o MAG e guarda o nitrogenio digitado",
+             zmComandos(0xCFu) == 0 && !magPodeIniciar() && magEstado() == MAG_PRONTO &&
+             hmbl.monitor.urineN_dg == 123u);
+    zmLivre();
+    navCheck("MAG zerando: depois do 0xF1 \"0\", o inicio e aceito",
+             examFlowStartRecording() && examFlowState() == EXAM_RECORDING);
+    zmTela();
+    navCheck("MAG zerando: e a recusa antiga nao desfaz o exame novo", examFlowState() == EXAM_RECORDING);
+
+    /* --- o que NAO e a recusa do inicio --- */
+    zmPronto();
+    examFlowStartRecording();
+    magTick(MAG_RECUSA_JANELA_MS);
+    zmMag("\xDD" "1\r", 3);
+    zmTela();
+    navCheck("MAG zerando: a recusa de outro comando nao desfaz o exame",
+             examFlowState() == EXAM_RECORDING);
+    magTick(1u);
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: 0xDB \"1\" depois de 5 s nao derruba um exame em curso",
+             examFlowState() == EXAM_RECORDING && magEstado() == MAG_EM_EXAME);
+    zmPronto();
+    examFlowStartRecording();
+    magQuadroFR(12u);
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: nem depois de o MAG mandar quadro deste exame",
+             examFlowState() == EXAM_RECORDING && magEstado() == MAG_EM_EXAME);
+    zmPronto();
+    magQuadroFR(12u);                                   /* quadro de ANTES do inicio */
+    examFlowStartRecording();
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: quadro de antes do inicio nao esconde a recusa",
+             examFlowState() == EXAM_READY);
+
+    /* --- os textos cabem, nas tres linguas --- */
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowFinish();
+    loadCalorimeterScreen();
+    for(auto idi : { PORTUGUESE, ENGLISH, SPANISH }) {
+        hmbl.settings.general.idiom = idi;
+        calorimeterTranslateWidgets();
+        lv_obj_update_layout(calorimeterRecordButton());
+        lv_area_t b, l;
+        lv_obj_get_coords(calorimeterRecordButton(), &b);
+        lv_obj_get_coords(calorimeterRecordLabel(), &l);
+        /* O cabecalho da 348 px ao estado e a mensagem (ver headerMsg). */
+        int32_t pior = 0;
+        for(strId_t id : { STR_MAG_BUSY, STR_MAG_NO_REPLY }) {
+            lv_point_t t;
+            lv_text_get_size(&t, TXT(id), &lv_font_tt_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            if(t.x > pior) pior = t.x;
+        }
+        navLog << QString("      MAG zerando, lingua %1: rotulo %2..%3 no botao %4..%5; mensagem %6 px")
+                      .arg((int)idi).arg(l.x1).arg(l.x2).arg(b.x1).arg(b.x2).arg(pior);
+        navCheck(qPrintable(QString("MAG zerando: os textos cabem no botao e no cabecalho (lingua %1)").arg((int)idi)),
+                 zmBotao() == QString::fromUtf8(TXT(STR_MAG_WAIT_BTN)) &&
+                 l.x1 >= b.x1 + 8 && l.x2 <= b.x2 - 8 && pior <= 348);
+    }
+    hmbl.settings.general.idiom = PORTUGUESE;
+
+    /* ==== da revisao de 01/12/2026 ==== */
+    navCheck("MAG zerando: os prazos sao 60 s, 5 s e 2 s",
+             MAG_ZERAMENTO_MAX_MS == 60000u && MAG_RECUSA_JANELA_MS == 5000u && MAG_REENVIA_FIM_MS == 2000u);
+
+    /* --- a janela da recusa, nos dois lados --- */
+    zmPronto();
+    examFlowStartRecording();
+    magTick(5000u);
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: a recusa aos 5 s exatos ainda desfaz", examFlowState() == EXAM_READY);
+    zmPronto();
+    examFlowStartRecording();
+    magTick(5001u);
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: aos 5,001 s nao desfaz mais", examFlowState() == EXAM_RECORDING);
+
+    /* --- sem magReset no meio: o segundo exame tambem tem a sua janela --- */
+    zmLivre();
+    const uint32_t idS = examFlowFinish();
+    zmLivre();
+    const bool s2 = examFlowStartRecording();
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: depois de um exame longo, a recusa do seguinte ainda desfaz",
+             idS != 0u && s2 && examFlowState() == EXAM_FINISHED);
+
+    /* --- o "Repetir" recusado volta a ENCERRADO --- */
+    zmPronto();
+    examFlowStartRecording();
+    zmTela(8);
+    const uint32_t idR = examFlowFinish();
+    zmLivre();
+    hmbl.monitor.urineN_dg = 77u;
+    const uint32_t segR = examFlowElapsedSec();
+    loadCalorimeterScreen();
+    zmTela();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+    const bool repetiu = examFlowState() == EXAM_RECORDING && hmbl.monitor.urineN_dg == 0u;
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: o Repetir recusado volta a encerrado, com o tempo e o nitrogenio do exame salvo",
+             idR != 0u && repetiu && examFlowState() == EXAM_FINISHED && segR > 0u &&
+             examFlowElapsedSec() == segR && hmbl.monitor.urineN_dg == 77u &&
+             examFlowLastExamId() == idR && examFlowMonitorExamId() == idR && zmDiz(STR_MAG_BUSY));
+    zmLivre();
+    passaTempoDaTela(1200);
+    zmTela();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("MAG zerando: e o toque seguinte ainda pergunta o nome",
+             r8Aberto() && examFlowState() == EXAM_FINISHED);
+    lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+
+    zmPronto();
+    examFlowStartRecording();
+    examFlowTick(24u * 3600u * 1000u);
+    const bool teto = examFlowState() == EXAM_FINISHED && examFlowAutoFinished();
+    zmLivre();
+    examFlowStartRecording();
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: recusado o Repetir, o aviso do teto de 24 h nao se perde",
+             teto && examFlowState() == EXAM_FINISHED && examFlowAutoFinished());
+
+    /* --- recusa depois da primeira amostra e de um marcador --- */
+    zmPronto();
+    hmbl.monitor.urineN_dg = 0u;
+    const uint32_t nAm = examStoreCount();
+    examFlowStartRecording();
+    zmTela(4);
+    examFlowMarker();
+    zmRecusa();
+    zmTela();
+    navCheck("MAG zerando: recusa depois da primeira amostra apaga o arquivo, o relogio, a marca e o resumo do dia",
+             examFlowState() == EXAM_READY && examStoreCount() == nAm && examFlowElapsedSec() == 0u &&
+             examFlowMarkerCount() == 0u && examDailyCount() == 0u);
+
+    /* --- recusa velha, e resposta que nao e recusa --- */
+    zmPronto();
+    magAlimenta(QByteArray("\xDB" "1\r", 3));          /* na fila, de antes do inicio */
+    examFlowStartRecording();
+    magTick(10);
+    zmTela();
+    navCheck("MAG zerando: 0xDB \"1\" que ja esperava na fila nao desfaz o exame novo",
+             examFlowState() == EXAM_RECORDING);
+    zmPronto();
+    examFlowStartRecording();
+    zmMag("\xDB" "0\r", 3);
+    zmTela();
+    navCheck("MAG zerando: 0xDB \"0\" logo depois do inicio e aceite, e segue gravando",
+             examFlowState() == EXAM_RECORDING);
+
+    /* --- finalizar com a recusa ainda na fila --- */
+    zmPronto();
+    const uint32_t nF = examStoreCount();
+    examFlowStartRecording();
+    magAlimenta(QByteArray("\xDB" "1\r", 3));
+    const uint32_t idF = examFlowFinish();
+    navCheck("MAG zerando: finalizar com a recusa na fila nao manda 0xCF, nao salva exame vazio e volta a Pronto",
+             idF == 0u && zmComandos(0xCFu) == 0 && examFlowState() == EXAM_READY && examStoreCount() == nF);
+    zmTela();
+    navCheck("MAG zerando: e a tela diz que o analisador esta ocupado, e nao que falhou salvar",
+             zmDiz(STR_MAG_BUSY));
+
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    passaTempoDaTela(1200);                             /* a trava do toque duplo */
+    magAlimenta(QByteArray("\xDB" "1\r", 3));
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    navCheck("MAG zerando: pelo botao, o finalizar que acha a recusa nao pisca 'falha ao salvar'",
+             examFlowState() == EXAM_READY && !zmDiz(STR_SAVE_FAIL));
+
+    /* --- comeca e se desfaz entre dois passos da tela --- */
+    zmPronto();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    const bool finaliza = zmBotao() == QString::fromUtf8(TXT(STR_SAVE_FINISH));
+    zmRecusa();
+    examFlowTick(10u);
+    zmLivre();
+    zmTela();
+    navCheck("MAG zerando: gravacao desfeita entre dois passos da tela, o botao volta a 'Iniciar gravação'",
+             finaliza && examFlowState() == EXAM_READY && zmBotao() == "Iniciar gravação");
+
+    /* --- o aviso do teto espera a tela, e o 0xF1 "0" o cancela --- */
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowFinish();
+    loadCalHomeScreen();
+    magTick(60000u);
+    zmTela(12);
+    loadCalorimeterScreen();
+    zmTela();
+    navCheck("MAG zerando: teto vencido noutra tela, o aviso aparece ao voltar a monitoracao",
+             zmDiz(STR_MAG_NO_REPLY));
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowFinish();
+    loadCalHomeScreen();
+    magTick(60000u);
+    zmTela(2);
+    zmLivre();
+    loadCalorimeterScreen();
+    zmTela();
+    navCheck("MAG zerando: se o 0xF1 \"0\" chega depois do teto, o aviso nao aparece",
+             !zmDiz(STR_MAG_NO_REPLY) && magPodeIniciar());
+    zmPronto();
+    examFlowStartRecording();
+    zmTela();
+    examFlowFinish();
+    loadCalorimeterScreen();
+    zmMag("\xF1" "1\r", 3);
+    magTick(60000u);
+    zmTela();
+    navCheck("MAG zerando: com 0xF1 \"1\" o teto libera sem dizer que o analisador nao respondeu",
+             magPodeIniciar() && !zmDiz(STR_MAG_NO_REPLY));
+
+    /* --- o MAG ficou em exame e o kit nao --- */
+    zmPronto();
+    magTick(3000u);
+    magQuadroFR(12u);
+    magTick(10);
+    navCheck("MAG zerando: quadro de exame com o kit fora de exame manda 0xCF e espera",
+             zmComandos(0xCFu) == 1 && !magPodeIniciar() && magEstado() == MAG_PRONTO);
+    zmLivre();
+    navCheck("MAG zerando: e o 0xF1 \"0\" libera o inicio", magPodeIniciar() && examFlowStartRecording());
+    magQuadroFR(12u); magTick(3000u);
+    magQuadroFR(12u); magTick(3000u);
+    navCheck("MAG zerando: em exame, quadro nenhum manda 0xCF", zmComandos(0xCFu) == 1);
+    examFlowFinish();
+    magQuadroFR(12u); magTick(1000u);
+    navCheck("MAG zerando: o quadro que ja vinha quando o 0xCF saiu nao manda outro", zmComandos(0xCFu) == 2);
+    magTick(4000u);
+    magQuadroFR(12u); magTick(10);
+    navCheck("MAG zerando: 0xCF perdido: o MAG segue mandando quadro, e o 0xCF vai de novo",
+             zmComandos(0xCFu) == 3);
+    magTick(54989u);
+    const bool aindaZ = !magPodeIniciar();
+    magTick(1u);
+    navCheck("MAG zerando: e o reenvio nao estica o teto", aindaZ && magPodeIniciar());
+    zmPronto();
+    examFlowStartRecording();
+    zmRecusa();
+    zmTela();
+    magQuadroFR(12u);
+    magTick(10);
+    const bool mandou = zmComandos(0xCFu) == 1;
+    zmLivre();
+    navCheck("MAG zerando: inicio recusado por MAG preso em exame: o quadro seguinte manda 0xCF, e depois o inicio e aceito",
+             mandou && examFlowStartRecording() && examFlowState() == EXAM_RECORDING);
+
+    /* --- sem MAG (DEMO=1 e simulador): como antes --- */
+    magEsperaConfirmacao(false);
+    zmPronto();
+    magTick(3000u);
+    magQuadroFR(12u);
+    magTick(10);
+    navCheck("MAG zerando: sem a espera ligada, quadro fora de exame nao manda nada",
+             zmComandos(0xCFu) == 0 && magPodeIniciar());
+    magEsperaConfirmacao(false);
+    zmPronto();
+    examFlowStartRecording();
+    zmRecusa();
+    zmTela();
+    const bool segue = examFlowState() == EXAM_RECORDING;
+    examFlowFinish();
+    loadCalorimeterScreen();
+    zmTela();
+    navCheck("MAG zerando: sem a espera ligada (DEMO=1), nada muda: repete na hora, e a recusa nao desfaz",
+             segue && magPodeIniciar() && zmBotao() == "Repetir exame" && examFlowStartRecording());
+
+    examFlowAbort();
+    magSetTransport(nullptr);
+    magReset();
+    magProtoReset();
+    hmbl.monitor.urineN_dg = 0u;
+    hmbl.settings.general.idiom = idiomaAntes;
+    calorimeterTranslateWidgets();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* ---- R16-04, 06, 08, 10 E 12: O QUE VAI PARA O LAUDO E PARA O CSV (16/10/2026)
  *
  * Cinco achados da revisao de 15-16/10 sobre o resultado e o arquivo:
@@ -15664,6 +16081,7 @@ static void runNavTest()
 
     runSemMedidaTests();
     runMagValidadeTests();
+    runMagZeramentoTests();
 
     runLaudoTests();
 

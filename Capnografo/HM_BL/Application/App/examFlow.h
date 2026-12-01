@@ -116,8 +116,12 @@ void examFlowSetupDone(void);
 /** Todos os sensores aprovados (ERU-K03); leva ao monitoramento. */
 void examFlowCalibrationPassed(void);
 
-/** Inicia a gravacao (ERU-R04). Devolve false se o estado nao permitir. */
+/** Inicia a gravacao (ERU-R04). Devolve false se o estado nao permitir, se o
+ *  armazenamento recusar ou se o MAG ainda estiver zerando (magPodeIniciar). */
 bool examFlowStartRecording(void);
+
+/** O MAG recusou o inicio e a gravacao foi desfeita? Le e apaga; a tela avisa. */
+bool examFlowTomaInicioRecusado(void);
 
 /** Marca o instante atual como evento (ERU-R02). */
 /**

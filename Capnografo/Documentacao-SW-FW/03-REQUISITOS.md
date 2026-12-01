@@ -172,7 +172,7 @@ acrescentadas além do contratado.
 | RS-MAG-03 | Iniciar exame é recusado antes de 40 s de autocalibração | FW08 | `mag.c` | runMagTests ("a espera de 40 s e uma REGRA") | ✅ |
 | RS-MAG-04 | Transporte que falha não congela a máquina de estados | FW08 | `mag.c` | runMagTests ("TRANSPORTE QUE FALHA NAO PODE CONGELAR A MAQUINA") | ✅ |
 | RS-MAG-05 | Interpretar os quadros de dados do analisador | FW06 | `App/magRx.c`, `App/magProto.c`, `App/magSensor.c` | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto) |
-| RS-MAG-06 | Tratar a recusa do analisador a um comando | FW08; derivado (revisão de 23/09) | `mag.c` | runMagB0140Tests ("MAG B01.40: …", com controle negativo) | 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa |
+| RS-MAG-06 | Tratar a recusa do analisador a um comando. No `DEMO=0`: depois de encerrar, o exame seguinte espera o 0xF1 "0" (teto de 60 s, com aviso); o início recusado (0xDB "1" até 5 s e sem quadro) desfaz a gravação e avisa; quadro de exame com o aparelho fora de exame reenvia o 0xCF (decisão do RT, 01/12/2026) | FW08; derivado (revisão de 23/09) | `mag.c`, `examFlow.c`, `gui/calorimeter.c` | runMagB0140Tests ("MAG B01.40: …") e runMagZeramentoTests ("MAG zerando: …"), com controle negativo | 🟡 no simulador, com o MAG emulado; nunca com o MAG. A recusa do 0xC1 ainda é só contada: a calibração anda por relógio |
 
 ## 7. Plataforma e robustez
 
@@ -259,7 +259,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-IHM-04 | P-40 | ✅ 31/10: toda abertura diz de quem é o gráfico, exame salvo lê sempre o arquivo, e o rodapé mostra paciente e data (AUD-CORE-APP-002 e AUD-CORE-APP-003). O total de energia de exame salvo fica "--" |
 | RS-IHM-09 | P-19 | ✅ |
 | RS-MAG-05 | P-14 | 🟡 desde 26/11/2026, pelo protocolo B01.40 (`ESPEC_INTERFACE_MAG4.md`): quadro de exame lido e convertido, no simulador; nunca com o MAG; FiO2 suposta (decisão do RT em aberto) |
-| RS-MAG-06 | P-14 | 🟡 desde 26/11/2026 as respostas são lidas e contadas (`magRecusas`, `magLivres`, `magDesconhecidos`), mas o fluxo ainda não reage: o exame começa mesmo com recusa |
+| RS-MAG-06 | P-14 | 🟡 no simulador, com o MAG emulado; nunca com o MAG. A recusa do 0xC1 ainda é só contada: a calibração anda por relógio |
 | RS-MED-02 | P-12 | ✅ |
 | RS-MED-04 | P-06 | ✅ número provisório |
 | RS-MED-05 | P-26 | ✅ o quadro recusado desde 16/10 (R16-01); o motivo "calibração vencida" nunca ocorre hoje (ver RS-ALM-12) |

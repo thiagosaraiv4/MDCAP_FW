@@ -156,7 +156,14 @@ class Kit:
         return True
 
     def estado(self):
-        return self.o.le(self.est, 8)[0], self.o.le(self.falhas, 32)[0]
+        # duas leituras com o nucleo rodando: o kit pode mudar no meio, e o par
+        # torto vira comando perdido ou inventado. So vale o par repetido.
+        ant = None
+        while True:
+            par = (self.o.le(self.est, 8)[0], self.o.le(self.falhas, 32)[0])
+            if par == ant:
+                return par
+            ant = par
 
     def contagem(self):
         return self.o.le(self.cont, 32, 6)
@@ -169,11 +176,12 @@ def deduz(ea, fa, e, f):
     if ea == EM_EXAME and e == EM_EXAME and f > fa:
         return [0xCF, 0xCB]           # encerrou e recomecou entre duas leituras
     c = []
-    if ea == EM_EXAME and e != EM_EXAME:
+    # sem envio novo, sair do exame e o kit obedecendo a recusa, e nao um 0xCF
+    if ea == EM_EXAME and e != EM_EXAME and f > fa:
         c.append(0xCF)
     if e == CALIBRANDO and f > fa:
         c.append(0xC1)
-    if e == EM_EXAME and ea != EM_EXAME:
+    if e == EM_EXAME and ea != EM_EXAME and f > fa:
         c.append(0xCB)
     return c
 

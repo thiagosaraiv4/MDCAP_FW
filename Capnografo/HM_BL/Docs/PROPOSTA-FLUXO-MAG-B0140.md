@@ -2,8 +2,9 @@
 
 26/11/2026. Escrita depois da revisão independente da integração do B01.40
 (três revisores e um verificador por achado; registros em
-`D:\arquivo-capnografo\mag4\`). **Daqui só está implementada a validade do valor
-(§3), em 30/11/2026, por decisão do Thiago.** O que já
+`D:\arquivo-capnografo\mag4\`). **Daqui estão implementadas, por decisão do
+Thiago, a validade do valor (§3, 30/11/2026) e a espera do zeramento com a recusa
+do início (§2, só ENCERRANDO e a recusa do 0xCB, 01/12/2026; teto de 60 s).** O que já
 está no `main` é a recepção: fila, leitor, backend e a contagem das respostas.
 Esta proposta é o passo seguinte, e várias partes mudam o que o operador vê ou
 quando um alarme dispara, por isso esperam o Thiago.
@@ -17,7 +18,7 @@ Protocolo: `ESPEC_INTERFACE_MAG4.md`, seção de 26/11/2026. PDF em
 |---|---|---|
 | R2/R7 | Um quadro por respiração contra o `SENSOR_TIMEOUT_MS` de 3 s | Com FR 12, o enlace cai ~2 s a cada respiração: alarme ALTO de comunicação piscando, "--" na tela, ~40 % das amostras inválidas (~70 % com FR 6) |
 | R8 | Fora do exame o MAG não manda nada | Tela inicial e monitoração antes de "Iniciar registro" com "Sem comunicação" e alarme permanente; o operador não vê valor ao vivo antes de gravar |
-| R3/R9 | `magEncerraExame` volta a PRONTO na hora; o MAG fica no zeramento até o 0xF1 | "Novo exame" logo depois de finalizar: o MAG recusa o 0xCB (0xDB "1"), e nós gravamos um exame vazio, com alarme de enlace (visto no kit em 01/12/2026, MAG emulado com zeramento de 60 s) |
+| R3/R9 | `magEncerraExame` volta a PRONTO na hora; o MAG fica no zeramento até o 0xF1 | "Novo exame" logo depois de finalizar: o MAG recusa o 0xCB (0xDB "1"), e nós gravamos um exame vazio, com alarme de enlace (visto no kit em 01/12/2026, MAG emulado com zeramento de 60 s; **corrigido em 01/12/2026**) |
 | R4 | Autocal medido pelos 40 s e sem o aquecimento 0xC0 antes | Se o Autocal real passar de 40 s, o 0xCB é recusado; com o sensor de CO2 frio, todos os quadros saem com CO2 0,00 e viram falha de sensor |
 | R5 | Recalibrar durante a calibração reinicia o relógio local | O MAG recusa o segundo 0xC1, e o "pronto" sai ~30 s depois do real |
 | R10 | Piscina de exames em RAM no `DEMO=0` | Exame contínuo para de gravar em ~4,1 h; o 5º exame apaga o mais antigo sem perguntar |

@@ -291,6 +291,13 @@ static const strLang_t str[STR_COUNT] = {
      * o da tela inicial leva ao cadastro; este grava de novo o mesmo paciente,
      * sem cadastro nem calibracao, e agora so depois de confirmar o nome. */
     [STR_NEW_EXAM_BTN] = {"Repetir exame", "Repeat exam", "Repetir examen"},
+    /* O MAG zera a camara depois do exame e recusa o proximo enquanto isso
+     * (decisao do RT, 01/12/2026). */
+    [STR_MAG_WAIT_BTN] = {"Aguarde, zerando", "Wait, zeroing", "Espere, en cero"},
+    [STR_MAG_BUSY]     = {"Analisador ocupado: aguarde", "Analyzer busy: please wait",
+                          "Analizador ocupado: espere"},
+    [STR_MAG_NO_REPLY] = {"Analisador não confirmou o fim", "Analyzer did not confirm the end",
+                          "El analizador no confirmó el fin"},
     [STR_SUBSTRATES]   = {"SUBSTRATOS", "SUBSTRATES", "SUSTRATOS"},
     [STR_FAT]  = {"GORD", "FAT", "GRASA"},
     [STR_CARB] = {"CARB", "CARB", "CARB"},

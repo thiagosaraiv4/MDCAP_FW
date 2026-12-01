@@ -58,6 +58,7 @@
 #include <app.h>
 #include <sensors.h>
 #include <magSensor.h>
+#include <mag.h>
 #include <examStore.h>
 #include <examFlow.h>
 #include <settingsStore.h>
@@ -350,6 +351,7 @@ void produtoInstallBackends(void)
 {
     sensorsSetBackend(magSensorBackend());
     sensorsInit();
+    magEsperaConfirmacao(true);   /* so onde ha MAG: ver mag.h */
     ramStoreInstall();
 }
 #endif

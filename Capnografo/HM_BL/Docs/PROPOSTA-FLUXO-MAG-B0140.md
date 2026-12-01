@@ -2,7 +2,8 @@
 
 26/11/2026. Escrita depois da revisão independente da integração do B01.40
 (três revisores e um verificador por achado; registros em
-`D:\arquivo-capnografo\mag4\`). **Nada daqui está implementado.** O que já
+`D:\arquivo-capnografo\mag4\`). **Daqui só está implementada a validade do valor
+(§3), em 30/11/2026, por decisão do Thiago.** O que já
 está no `main` é a recepção: fila, leitor, backend e a contagem das respostas.
 Esta proposta é o passo seguinte, e várias partes mudam o que o operador vê ou
 quando um alarme dispara, por isso esperam o Thiago.
@@ -73,7 +74,9 @@ Proposta:
 
 **Decisões do Thiago:**
 
-- [ ] **Validade do valor.** 2,5 respirações com teto de 15 s é a proposta. É
+- [x] **Validade do valor (30/11/2026: aprovada e feita, R2/R7 resolvidos).** Como
+  não há batimento, a mesma validade governa o valor e o alarme de comunicação.
+  2,5 respirações com teto de 15 s é a proposta. É
   uma decisão clínica: o tempo até o alarme de "sem dado" passa a depender da
   FR.
 - [ ] **Tela inicial e monitoração em PRONTO** sem números. A outra saída seria

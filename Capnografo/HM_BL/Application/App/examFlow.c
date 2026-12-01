@@ -369,6 +369,7 @@ bool examFlowStartRecording(void)
      * mas virar veto hoje travaria um aparelho que funciona por causa de um
      * modulo que ninguem ligou. A decisao fica para a bancada. */
     (void)magIniciaExame();
+    sensorsDescartaAnterior();   /* o ultimo valor do exame anterior nao e deste */
 
     examDailyReset(inicio, intervalMs);
 

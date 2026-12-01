@@ -58,6 +58,13 @@ typedef struct {
     /** O proprio sensor acusou falha interna. Nao e a mesma coisa que valor
      *  implausivel: aqui e ele dizendo que nao confia no que mediu. */
     bool     fault;
+
+    /** Por quanto tempo este quadro vale sem outro atras, em ms. 0 =
+     *  SENSOR_TIMEOUT_MS, o caso de quem publica em ritmo fixo. O MAG manda um
+     *  quadro por RESPIRACAO, e o ritmo depende da FR (magSensor.c). O
+     *  sensors.c segura o valor entre SENSOR_TIMEOUT_MS e
+     *  SENSOR_VALIDADE_MAX_MS, venha o que vier. */
+    uint32_t validoMs;
 } sensorReading_t;
 
 typedef struct {
@@ -65,19 +72,24 @@ typedef struct {
 
     /** Le o quadro mais recente.
      *  @return false quando nao ha quadro novo — o que e normal entre leituras
-     *          e vira alarme so depois de SENSOR_TIMEOUT_MS. */
+     *          e vira alarme so depois da validade do ultimo quadro. */
     bool (*poll)(sensorReading_t * out);
 
     void (*deinit)(void);
 } sensorBackend_t;
 
-/** Silencio tolerado antes de declarar o enlace caido.
+/** Silencio tolerado antes de declarar o enlace caido, quando o quadro nao diz
+ *  a propria validade, e o PISO quando diz.
  *
- *  3 s: o MAG4 publica bem mais rapido que isso, e um limite curto demais
- *  transformaria qualquer engasgo de barramento em alarme de alta prioridade
- *  na cara do operador. Alarme que dispara a toa e alarme que se aprende a
- *  ignorar. */
+ *  3 s: um limite curto demais transformaria qualquer engasgo de barramento em
+ *  alarme de alta prioridade na cara do operador. Alarme que dispara a toa e
+ *  alarme que se aprende a ignorar. */
 #define SENSOR_TIMEOUT_MS 3000u
+
+/** O TETO (decisao do RT, 30/11/2026): nenhum quadro vale mais que 15 s, por
+ *  mais lenta que seja a respiracao. E o tempo maximo com o ultimo valor na
+ *  tela, e sem alarme de comunicacao, depois que o MAG para. */
+#define SENSOR_VALIDADE_MAX_MS 15000u
 
 void sensorsSetBackend(const sensorBackend_t * be);
 void sensorsInit(void);
@@ -86,8 +98,17 @@ void sensorsInit(void);
  *  @param dtMs tempo desde a chamada anterior. */
 void sensorsTick(uint32_t dtMs);
 
-/** O enlace entregou algo dentro de SENSOR_TIMEOUT_MS? */
+/** O ultimo quadro ainda esta na validade dele? */
 bool sensorsLinkUp(void);
+
+/** Comeca um registro: o quadro de antes nao entra nele.
+ *
+ *  Com a validade longa (um quadro por respiracao), o ultimo valor do exame
+ *  anterior -- talvez de outro paciente -- ainda valeria por ate 15 s, e as
+ *  primeiras amostras do exame novo sairiam com ele, sem motivo. So faz efeito
+ *  quando a validade passa de SENSOR_TIMEOUT_MS: quem publica em ritmo fixo
+ *  ja tem quadro novo a cada tique. */
+void sensorsDescartaAnterior(void);
 
 /** Ha medida de AGORA: enlace de pe e o ultimo quadro aceito (R16-01, R16-02).
  *

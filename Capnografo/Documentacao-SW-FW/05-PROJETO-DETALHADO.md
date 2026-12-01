@@ -64,8 +64,11 @@ backend.
 - **Deriva** RQ = VCO2/VO2 e REE por Weir abreviado, num lugar só
   (`derive`, em `sensors.c`), e só com consumo medido: abaixo de 1 mL/min de
   VO2, ou com VCO2 negativo, os dois valem zero (R-5).
-- **Enlace:** sem quadro por 3 s (`SENSOR_TIMEOUT_MS`) levanta
-  `ALARM_TECH_SENSOR_LINK`; falha acusada pelo sensor levanta
+- **Enlace:** sem quadro além da validade do último (`validoMs` do quadro, entre
+  `SENSOR_TIMEOUT_MS`, 3 s, e `SENSOR_VALIDADE_MAX_MS`, 15 s; zero vale 3 s)
+  levanta `ALARM_TECH_SENSOR_LINK`. O MAG manda um quadro por respiração, e o
+  `magSensor.c` pede 2,5 respirações (decisão do RT, 30/11/2026). Ao iniciar o
+  registro, `sensorsDescartaAnterior()` tira de cena o valor de antes; falha acusada pelo sensor levanta
   `ALARM_TECH_SENSOR_FAIL`.
 
 **Conhecido:** o sinal dos valores não é conferido na entrada, à espera do

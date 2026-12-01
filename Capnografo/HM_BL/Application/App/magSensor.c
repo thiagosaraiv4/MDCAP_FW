@@ -42,6 +42,11 @@ void magSensorConverte(const magQuadroExame_t * q, sensorReading_t * r)
      * ciclo que nao fechou. Aplicar mostraria RQ e REE zerados como numero. */
     r->fault = (q->co2_mpct <= 0)   || (q->vo2_mLmin <= 0) || (q->vco2_mLmin <= 0) ||
                (q->ve_mLmin <= 0)   || (q->fr_rpm == 0u);
+
+    /* Sem FR nao ha ritmo a esperar: o teto. E esse quadro ja e fault, entao
+     * nenhum valor fica na tela por causa dele. */
+    r->validoMs = (q->fr_rpm == 0u) ? SENSOR_VALIDADE_MAX_MS
+                                    : MAG_VALIDADE_MS_POR_FR / q->fr_rpm;
 }
 
 static void magSensorInit(void)

@@ -112,7 +112,7 @@ acrescentadas além do contratado.
 | RS-ALM-06 | O volume do alarme não desce a zero por configuração | RT, a partir da IEC 60601-1-8 (a norma regula os estados de áudio desligado; o projeto optou por não oferecê-los) | `gui/calSettings.c` | "alarmes (FW03)" ("volume zero ainda emite pulso") | ✅ |
 | RS-ALM-07 | O sinalizador de alarme fica visível em qualquer tela | IEC 60601-1-8 | barra de status | runAlarmeVisivelTests ("RS-ALM-07: …", com controle negativo) | ✅ desde 13/10 nas 41 telas do roteiro, no simulador. O texto longo passa por baixo dos botões da própria barra: anomalia conhecida e aceita |
 | RS-ALM-08 | Alarmes fisiológicos só com o exame ao vivo (READY, RECORDING), pelo contexto único do `examFlow`; em FINISHED ficam inibidos (D-1), salvo no exame encerrado pelo teto de 24 h, em que o paciente segue ligado: ali eles continuam, com a plausibilidade, até começar outro exame (D-10) | FW03; derivado pelo RT | `alarms.c` | "a guarda de estado, nos dois sentidos"; runFase1R2R3Tests ("D-1: …", com controle negativo); runD10Tests ("D-10: …", idem) | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
-| RS-ALM-09 | Sem quadro do sensor por 3 s, alarme técnico de enlace | FW06 | `sensors.c` | "camada de sensores (FW06)" | 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) |
+| RS-ALM-09 | Sem quadro do sensor além da validade do último, alarme técnico de enlace. A validade é de 3 s em ritmo fixo; no MAG (um quadro por respiração), 2,5 respirações pela FR do quadro, nunca menos de 3 s nem mais de 15 s (decisão do RT, 30/11/2026). O registro novo não herda o valor de antes | FW06 | `sensors.c`, `magSensor.c`, `examFlow.c` | "camada de sensores (FW06)"; runMagValidadeTests ("validade MAG: …", com controle negativo) | 🟡 no simulador e cronometrado no kit com o MAG emulado em 30/11/2026; nunca com o MAG |
 | RS-ALM-10 | Falha de gravação é alarme técnico e fica até a próxima gravação começar | FW04 | `examFlow.c` | "falha de armazenamento: os tres retornos que ninguem lia"; "RS-ALM-10: …" (fica acesa até a gravação seguinte, que a apaga) e "D1: …" (sai junto com o exame descartado), com os controles K1, K5 e K6 de `alarmes-armazenamento.py` (D-13) | ✅ |
 | RS-ALM-11 | Limites gravados recusados na leitura voltam ao padrão e levantam alarme técnico | FW03; derivado pelo RT | `alarmStore.c`, `gui/splash.c` | runPersistenciaTests ("RS-ALM-11: …", com controle negativo) | ✅ desde 13/10, no simulador: limite corrompido volta ao padrão e o arranque levanta o alarme técnico; aparelho novo não alarma |
 | RS-ALM-12 | Calibração vencida (24 h, provisório) levanta alarme técnico | SW03 | `alarms.c` | "validade da calibracao" | 🟡 **não dispara em build nenhum**: `calFactorsMarkDone` só é chamado ao restaurar o que foi salvo (`calStoreLoad`, `calStore.c`); a bateria fabrica a condição |
@@ -229,7 +229,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-ALM-04 | P-43 | ✅ |
 | RS-ALM-05 | P-16 | ⛔ planilha nunca chegou; os sugeridos são provisórios |
 | RS-ALM-08 | P-04, P-05, P-28 | ✅ desde 25/09; o teto de 24 h desde 16/10 (D-10) |
-| RS-ALM-09 | P-44 | 🟡 30/10: só vale com `sensorsTick` rodando, e em `DEMO=0` ele não roda (N-7, P-44) |
+| RS-ALM-09 | P-44 | 🟡 no simulador e cronometrado no kit com o MAG emulado em 30/11/2026; nunca com o MAG |
 | RS-ALM-13 | P-17 | ✅ |
 | RS-ALM-14 | P-29 | ✅ no simulador, 16/10 |
 | RS-ALM-15 | P-19 | ✅ no simulador, 16/10. No alvo falta o fio do VBAT (bancada) |

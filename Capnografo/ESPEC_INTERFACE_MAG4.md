@@ -143,7 +143,9 @@ comando e argumento juntos.
 - Um quadro por respiração: com FR 10 é um a cada 6 s, e o `SENSOR_TIMEOUT_MS`
   de 3 s acusaria enlace caído o tempo todo. A saída que o protocolo permite é
   consultar 0xA0 a cada 1 a 2 s como batimento do enlace (também mantém o MAG
-  longe do desligamento por inatividade). **Ainda não feito.**
+  longe do desligamento por inatividade). O batimento **ainda não foi feito**; em
+  30/11/2026 o valor passou a valer 2,5 respirações, com teto de 15 s (decisão
+  do RT), e o alarme deixou de piscar no exame.
 
 ---
 

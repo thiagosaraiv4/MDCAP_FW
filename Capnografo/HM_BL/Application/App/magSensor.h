@@ -29,6 +29,18 @@ extern "C" {
  */
 #define MAG_FIO2_SUPOSTA_PCT 20.93f
 
+/**
+ * Por quanto tempo um quadro vale: 2,5 RESPIRACOES, pela FR do proprio quadro
+ * (decisao do RT, 30/11/2026). O MAG manda um quadro por respiracao, e os 3 s
+ * fixos acendiam o alarme de comunicacao no meio de um exame normal (medido no
+ * kit em 30/11, FR 12). O teto de 15 s e o piso de 3 s sao do sensors.c.
+ *
+ * Consequencias: com FR 10 ou menos o teto vale menos que 2,5 respiracoes; com
+ * FR 4 ou menos o intervalo entre quadros ja chega aos 15 s, e o alarme volta
+ * a piscar.
+ */
+#define MAG_VALIDADE_MS_POR_FR 150000u       /* 2,5 x 60000 ms / FR */
+
 /** O backend, para sensorsSetBackend(). */
 const sensorBackend_t * magSensorBackend(void);
 

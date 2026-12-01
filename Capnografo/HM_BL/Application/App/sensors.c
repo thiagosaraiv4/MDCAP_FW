@@ -23,6 +23,7 @@ static bool     ultimaLeituraFinita = true;
 static bool     ultimaLeituraAceita = true;
 
 static uint32_t sinceFrameMs;
+static uint32_t validadeMs = SENSOR_TIMEOUT_MS;   /* do ultimo quadro */
 static uint32_t frameCount;
 static uint32_t lostCount;
 static uint32_t lastSeq;
@@ -37,6 +38,7 @@ void sensorsInit(void)
 {
     linkUp       = false;
     sinceFrameMs = 0;
+    validadeMs   = SENSOR_TIMEOUT_MS;
     frameCount   = 0;
     lostCount    = 0;
     lastSeq      = 0;
@@ -145,7 +147,8 @@ static void apply(const sensorReading_t * r)
 void sensorsTick(uint32_t dtMs)
 {
 
-    sensorReading_t r;
+    /* Zerado: quem nao preenche validoMs tem de valer o padrao, e nao lixo. */
+    sensorReading_t r = {0};
 
     if(be && be->poll && be->poll(&r)) {
         /* Buraco no sequencial e quadro perdido no caminho. Nao derruba o
@@ -158,6 +161,12 @@ void sensorsTick(uint32_t dtMs)
         frameCount++;
         sinceFrameMs = 0;
         linkUp       = true;
+
+        /* Vale tambem para o quadro com fault ou recusado: ele prova que o MAG
+         * esta vivo, e quem diz que nao ha medida e ultimaLeituraAceita. */
+        validadeMs = r.validoMs;
+        if(validadeMs < SENSOR_TIMEOUT_MS)      validadeMs = SENSOR_TIMEOUT_MS;
+        if(validadeMs > SENSOR_VALIDADE_MAX_MS) validadeMs = SENSOR_VALIDADE_MAX_MS;
 
         /* NAO APLICA leitura com valor nao-finito: hmbl.sensorData fica com os
          * ultimos valores aceitos -- mesma politica do enlace caido, logo
@@ -185,7 +194,7 @@ void sensorsTick(uint32_t dtMs)
     }
     else {
         sinceFrameMs += dtMs;
-        if(sinceFrameMs >= SENSOR_TIMEOUT_MS) linkUp = false;
+        if(sinceFrameMs >= validadeMs) linkUp = false;
     }
 
     alarmsSetCondition(ALARM_TECH_SENSOR_LINK, !linkUp);
@@ -203,6 +212,15 @@ void sensorsTick(uint32_t dtMs)
      * Foi exatamente esse buraco que a auditoria de 06/09/2026 achou. */
     alarmsSetCondition(ALARM_TECH_SIGNAL_BAD,
                        linkUp && (!ultimaLeituraFinita || !calorimeterSignalOk()));
+}
+
+void sensorsDescartaAnterior(void)
+{
+    if(validadeMs <= SENSOR_TIMEOUT_MS) return;
+
+    linkUp     = false;
+    validadeMs = SENSOR_TIMEOUT_MS;
+    alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
 }
 
 bool     sensorsLinkUp(void)       { return linkUp; }

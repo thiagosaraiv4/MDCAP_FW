@@ -5999,6 +5999,158 @@ static void runSemMedidaTests()
     loadCalHomeScreen();
 }
 
+/* ---- VALIDADE DO QUADRO DO MAG: 2,5 RESPIRACOES, TETO DE 15 S (30/11/2026) ----
+ *
+ * O MAG manda um quadro por respiracao; os 3 s fixos acendiam o alarme de
+ * comunicacao entre as respiracoes de um exame normal (visto no kit). Pelo
+ * backend do MAG, com bytes do protocolo, e o tique de 500 ms do firmware.
+ * ------------------------------------------------------------------------ */
+static void magQuadroFR(unsigned fr, bool bom = true)
+{
+    char t[80];
+    snprintf(t, sizeof(t), "\x03" "0042;072;0.55;%s;%s;6.60;16.84;4.82;%03u\r\n",
+             bom ? "0.26" : "0.00", bom ? "0.22" : "0.00", fr);
+    magAlimenta(QByteArray(t));
+}
+
+/* Um quadro, e depois silencio: em que milissegundo o enlace cai (0 = nao caiu
+ * em 30 s). */
+static uint32_t magCaiEm(unsigned fr, bool bom = true)
+{
+    sensorsInit();
+    magQuadroFR(fr, bom);
+    sensorsTick(500);
+    if(!sensorsLinkUp()) return 1u;
+    for(uint32_t ms = 500u; ms <= 30000u; ms += 500u) {
+        sensorsTick(500);
+        if(!sensorsLinkUp()) return ms;
+    }
+    return 0u;
+}
+
+static void runMagValidadeTests()
+{
+    examFlowAbort();
+    alarmsInit();
+    calFactorsMarkDone(appNowEpoch());
+    examStoreInstallSimBackend();
+    examStoreSimFailWrites(false);
+    sensorsSetBackend(magSensorBackend());
+
+    navCheck("validade MAG: FR 12, o enlace cai em 12,5 s de silencio", magCaiEm(12u) == 12500u);
+    navCheck("validade MAG: FR 20, em 7,5 s",                           magCaiEm(20u) == 7500u);
+    navCheck("validade MAG: FR 11, em 14 s (13,6 no tique de 500 ms)",  magCaiEm(11u) == 14000u);
+    navCheck("validade MAG: FR 6, no teto de 15 s",                     magCaiEm(6u)  == 15000u);
+    navCheck("validade MAG: FR 1, tambem no teto",                      magCaiEm(1u)  == 15000u);
+    navCheck("validade MAG: FR 100, no piso de 3 s",                    magCaiEm(100u) == 3000u);
+    navCheck("validade MAG: quadro sem FR, no teto, e sem medida",      magCaiEm(0u, false) == 15000u);
+    navCheck("validade MAG: a validade e a do ULTIMO quadro (FR 12 e depois FR 30)", [] {
+        sensorsInit();
+        magQuadroFR(12u); sensorsTick(500);
+        magQuadroFR(30u); sensorsTick(500);
+        for(int k = 0; k < 9; k++) sensorsTick(500);
+        const bool antes = sensorsLinkUp();       /* 4,5 s */
+        sensorsTick(500);                          /* 5,0 s */
+        return antes && !sensorsLinkUp();
+    }());
+
+    /* O exame normal: um quadro a cada respiracao, dois minutos, sem piscar. */
+    const unsigned frs[] = { 5u, 6u, 12u, 20u, 35u };
+    for(unsigned fr : frs) {
+        const uint32_t cada = (60000u / fr + 499u) / 500u;   /* tiques por respiracao */
+        sensorsInit();
+        alarmsInit();
+        uint32_t caiu = 0u, semMedida = 0u;
+        for(uint32_t k = 0; k < 240u; k++) {
+            if(k % cada == 0u) magQuadroFR(fr);
+            sensorsTick(500);
+            if(!sensorsLinkUp() || alarmsTechActive(ALARM_TECH_SENSOR_LINK)) caiu++;
+            if(!sensorsReadingCurrent()) semMedida++;
+        }
+        navCheck(qPrintable(QString("validade MAG: FR %1, dois minutos sem o alarme piscar").arg(fr)),
+                 caiu == 0u && semMedida == 0u);
+    }
+
+    /* Uma respiracao perdida no fio nao derruba; o MAG que para, derruba. */
+    sensorsInit();
+    alarmsInit();
+    bool uma = true;
+    for(uint32_t k = 0; k <= 40u; k++) {
+        if(k % 10u == 0u && k != 10u) magQuadroFR(12u);
+        sensorsTick(500);
+        if(!sensorsLinkUp()) uma = false;
+    }
+    navCheck("validade MAG: FR 12, um quadro perdido nao derruba o enlace", uma);
+    for(int k = 0; k < 24; k++) sensorsTick(500);
+    const bool ainda = !alarmsTechActive(ALARM_TECH_SENSOR_LINK) && sensorsReadingCurrent();
+    sensorsTick(500);
+    alarmsTick(100);
+    navCheck("validade MAG: o MAG que para acende o alarme alto em 12,5 s, e o valor deixa de ser de agora",
+             ainda && alarmsTechActive(ALARM_TECH_SENSOR_LINK) && !sensorsReadingCurrent() &&
+             alarmsHighest() == ALARM_PRIO_HIGH);
+
+    /* Quadro com fault no meio: nao ha medida, e o enlace segue de pe. */
+    sensorsInit();
+    magQuadroFR(12u);        sensorsTick(500);
+    magQuadroFR(12u, false); sensorsTick(500);
+    for(int k = 0; k < 10; k++) sensorsTick(500);
+    navCheck("validade MAG: depois de um quadro com falha nao ha medida, com o enlace de pe",
+             sensorsLinkUp() && !sensorsReadingCurrent());
+
+    /* O exame novo nao herda o ultimo valor do anterior. */
+    sensorsInit();
+    alarmsInit();
+    examFlowEnterMonitoring();
+    magQuadroFR(12u);
+    sensorsTick(500);
+    const bool tinha = sensorsReadingCurrent();
+    const bool gravou = examFlowStartRecording();
+    navCheck("validade MAG: ao iniciar o registro, o valor de antes deixa de ser de agora",
+             tinha && gravou && !sensorsReadingCurrent() &&
+             alarmsTechActive(ALARM_TECH_SENSOR_LINK));
+    navCheck("validade MAG: e a amostra ate o primeiro quadro sai com motivo de sensor",
+             (examFlowWhyInvalid() & EXAM_WHY_SENSOR) != 0u);
+    magQuadroFR(12u);
+    sensorsTick(500);
+    navCheck("validade MAG: o primeiro quadro do exame novo traz a medida de volta",
+             sensorsReadingCurrent() && !alarmsTechActive(ALARM_TECH_SENSOR_LINK));
+    examFlowAbort();
+
+    /* Quem publica em ritmo fixo segue nos 3 s, e o registro novo nao pisca. */
+    smMudo = false;
+    smRecusa = false;
+    smPaciente(250.0f);
+    sensorsSetBackend(&smBackend);
+    sensorsTick(500);                             /* o ultimo quadro era do MAG */
+    examFlowEnterMonitoring();
+    const bool gravou2 = examFlowStartRecording();
+    navCheck("validade MAG: em ritmo fixo, iniciar o registro nao derruba o enlace",
+             gravou2 && sensorsLinkUp());
+    smMudo = true;
+    for(int k = 0; k < 5; k++) sensorsTick(500);
+    const bool de25 = sensorsLinkUp();
+    sensorsTick(500);
+    navCheck("validade MAG: em ritmo fixo, o enlace cai em 3 s, mesmo depois de um quadro do MAG",
+             de25 && !sensorsLinkUp());
+    smMudo = false;
+    smLeitura.validoMs = 600000u;                 /* um backend que pede 10 min */
+    sensorsTick(500);
+    smMudo = true;
+    for(int k = 0; k < 29; k++) sensorsTick(500);
+    const bool de145 = sensorsLinkUp();
+    sensorsTick(500);
+    navCheck("validade MAG: nenhum backend passa do teto de 15 s", de145 && !sensorsLinkUp());
+
+    smMudo = false;
+    examFlowAbort();
+    magProtoReset();
+    magReset();
+    alarmsInit();
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
 /* ---- R16-04, 06, 08, 10 E 12: O QUE VAI PARA O LAUDO E PARA O CSV (16/10/2026)
  *
  * Cinco achados da revisao de 15-16/10 sobre o resultado e o arquivo:
@@ -15511,6 +15663,7 @@ static void runNavTest()
     runPluralTests();
 
     runSemMedidaTests();
+    runMagValidadeTests();
 
     runLaudoTests();
 

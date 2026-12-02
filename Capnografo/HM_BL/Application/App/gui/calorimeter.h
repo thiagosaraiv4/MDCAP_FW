@@ -224,6 +224,12 @@ void  calorimeterResetEnergy(void);
  * NAO chamar no meio de uma gravacao: apagaria a historia do exame em curso.
  */
 void  calorimeterRestartHistory(void);
+
+/** Guarda as curvas, as marcas e a energia do exame encerrado, e as devolve: o
+ *  "Repetir" que o MAG recusou ja as tinha zerado (01/12/2026). A janela de
+ *  variabilidade nao volta: ela e de agora, e o exame encerrado nao a usa. */
+void  calorimeterGuardaHistoria(void);
+void  calorimeterDevolveHistoria(void);
 float calorimeterEnergyKcal(void);
 
 /** Quantos pontos da serie de energia ja existem (o resto e POINT_NONE). */

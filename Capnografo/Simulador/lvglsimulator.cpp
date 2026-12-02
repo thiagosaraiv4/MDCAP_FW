@@ -6166,6 +6166,46 @@ static QString zmMsg(void)   { return QString::fromUtf8(lv_label_get_text(calori
 static bool zmDiz(strId_t id) { return zmMsg() == QString::fromUtf8(TXT(id)); }
 static int zmComandos(uint8_t c) { return magSaida.count((char)c); }
 
+/* O que a tela mostra do exame: a energia, as curvas com as marcas, e o dia. */
+static QByteArray zmEnergia(void)
+{
+    const float k = calorimeterEnergyKcal();
+    QByteArray b((const char *)&k, sizeof(k));
+    b.append(QByteArray::number(calorimeterEnergyCount()));
+    b.append((const char *)calorimeterTrendData(CAL_TREND_ENERGY), (int)(calorimeterTrendPoints() * sizeof(int32_t)));
+    b.append((const char *)calorimeterEnergyMarks(), (int)calorimeterTrendPoints());
+    return b;
+}
+static QByteArray zmCurvas(void)
+{
+    QByteArray b;
+    for(int i = CAL_TREND_VO2; i <= CAL_TREND_FIO2; i++) {
+        b.append((const char *)calorimeterTrendData((calTrendId_t)i), (int)(calorimeterTrendPoints() * sizeof(int32_t)));
+        b.append(QByteArray::number(calorimeterTrendStart((calTrendId_t)i)) + ";");
+    }
+    b.append((const char *)calorimeterTrendMarks(), (int)calorimeterTrendPoints());
+    b.append((const char *)calorimeterTrendBad(), (int)calorimeterTrendPoints());
+    return b;
+}
+static QByteArray zmDia(void)
+{
+    QByteArray b = QByteArray::number(examDailyCount()) + ";" + QByteArray::number(examDailyIntervalMs()) + ";" +
+                   QByteArray::number((int)examDailyOverflow()) + ";";
+    for(uint16_t i = 0; i < examDailyCount(); i++) {
+        const examDay_t * d = examDailyDay(i);
+        b += QByteArray::number(d->samples) + "," + QByteArray::number(d->valid) + "," + QByteArray::number(d->steady) +
+             "," + QByteArray::number(d->markers) + "," + QByteArray::number(d->dayNumber) + "," +
+             QByteArray::number(d->mday) + "," + QByteArray::number(d->sumREE, 'f', 3) + ";";
+    }
+    return b;
+}
+static int zmMarcas(void)
+{
+    int n = 0;
+    for(uint32_t i = 0; i < calorimeterTrendPoints(); i++) n += calorimeterTrendMarks()[i] ? 1 : 0;
+    return n;
+}
+
 /* MAG calibrado e livre, na monitoracao, em Pronto. */
 static void zmPronto(void)
 {
@@ -6185,6 +6225,7 @@ static void zmPronto(void)
 static void runMagZeramentoTests()
 {
     const auto idiomaAntes = hmbl.settings.general.idiom;
+    const uint16_t intervaloAntesZm = hmbl.settings.general.sampleIntervalS;
     hmbl.settings.general.idiom = PORTUGUESE;
     calFactorsMarkDone(appNowEpoch());
     examStoreInstallSimBackend();
@@ -6394,6 +6435,91 @@ static void runMagZeramentoTests()
     navCheck("MAG zerando: e o toque seguinte ainda pergunta o nome",
              r8Aberto() && examFlowState() == EXAM_FINISHED);
     lv_obj_send_event(calorimeterAbortKeep(), LV_EVENT_CLICKED, NULL);
+
+    /* --- e com a tela que tinha: energia, curvas, marcas e o dia ---
+     * Visto no kit em 01/12/2026: 3,757 kcal viravam 0, o resumo do dia sumia,
+     * e no passo seguinte nascia um marcador que ninguem fez. */
+    {
+        zmPronto();
+        hmbl.settings.general.sampleIntervalS = 10;
+        examFlowStartRecording();
+        smPasso(90);
+        examFlowMarker();
+        smPasso(60);
+        smLeitura.VO2 = 5000.0f;                  /* um trecho que nao vale */
+        smPasso(30);
+        smPaciente(250.0f);
+        smPasso(47);
+        examSample_t doOutroDia = {};             /* um segundo dia no resumo */
+        doOutroDia.t_s = 86400u;
+        doOutroDia.REE = 1500.0f;
+        examDailyAdd(&doOutroDia);
+        examStoreSimFailWrites(true);             /* e um buraco no arquivo */
+        examFlowTick(10000u);
+        examStoreSimFailWrites(false);
+        smPasso(1);
+        const uint32_t idH = examFlowFinish();
+        zmLivre();
+        smPasso(3);
+        const QByteArray eA = zmEnergia(), cA = zmCurvas(), dA = zmDia();
+        const int   mA = zmMarcas();
+        const float kA = calorimeterEnergyKcal();
+        int ruins = 0;
+        for(uint32_t i = 0; i < calorimeterTrendPoints(); i++) ruins += calorimeterTrendBad()[i] ? 1 : 0;
+        const bool prepH = idH != 0u && kA > 0.5f && mA == 1 && ruins > 0 && examDailyCount() == 2u &&
+                           examFlowMarkerCount() == 1u && alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+
+        const bool comecou = examFlowStartRecording();
+        smPasso(8);                               /* 4 s do exame que o MAG recusa */
+        const bool zerou = calorimeterEnergyKcal() < kA && zmMarcas() == 0 && zmDia() != dA;
+        zmRecusa();
+        zmTela();
+        navLog << QString("      MAG zerando: antes %1 kcal e %2 marca; depois do Repetir recusado %3 kcal e %4")
+                      .arg(kA, 0, 'f', 3).arg(mA).arg(calorimeterEnergyKcal(), 0, 'f', 3).arg(zmMarcas());
+        navCheck("MAG zerando: o exame encerrado tinha energia, curva, marca, trecho invalido e dia, e o Repetir os zerou (a preparacao)",
+                 prepH && comecou && zerou && examFlowState() == EXAM_FINISHED);
+        navCheck("MAG zerando: o Repetir recusado devolve a energia do exame encerrado", zmEnergia() == eA);
+        navCheck("MAG zerando: e as curvas, com as marcas e os trechos invalidos", zmCurvas() == cA);
+        navCheck("MAG zerando: e o resumo do dia", zmDia() == dA);
+        smPasso(25);                              /* mais de um ponto de 10 s */
+        navCheck("MAG zerando: e nenhum marcador nasce depois dele", zmMarcas() == mA);
+        loadCalorimeterScreen();
+        navCheck("MAG zerando: e a falha de gravacao do exame encerrado segue acesa",
+                 alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+
+        /* outra recusa, agora achada na fila pelo Finalizar, com o Info aberto */
+        zmLivre();
+        const QByteArray e2 = zmEnergia(), d2 = zmDia();
+        const bool comecou2 = examFlowStartRecording();
+        smPasso(4);
+        const bool apagou2 = !alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+        loadCalorimeterScreen();
+        lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+        const uint32_t dias1 = lv_dropdown_get_option_count(calorimeterDailyDropdown());
+        magAlimenta(QByteArray("\xDB" "1\r", 3));
+        const uint32_t idNada = examFlowFinish();
+        zmTela();
+        navCheck("MAG zerando: a segunda recusa, achada pelo Finalizar, devolve tudo de novo",
+                 comecou2 && apagou2 && idNada == 0u && examFlowState() == EXAM_FINISHED &&
+                 zmEnergia() == e2 && zmDia() == d2 && alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        navCheck("MAG zerando: e o Info aberto relista os dias do exame encerrado",
+                 dias1 == 1u && lv_dropdown_get_option_count(calorimeterDailyDropdown()) == 2u);
+        lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+        loadCalorimeterScreen();
+
+        /* Em Pronto nao ha o que devolver: fica zerado como o inicio deixou. */
+        zmLivre();
+        zmPronto();
+        smPasso(30);
+        examFlowStartRecording();
+        smPasso(4);
+        zmRecusa();
+        zmTela();
+        navCheck("MAG zerando: de Pronto, a recusa nao traz a tela de exame nenhum de volta",
+                 examFlowState() == EXAM_READY && calorimeterEnergyKcal() == 0.0f &&
+                 zmMarcas() == 0 && examDailyCount() == 0u);
+        hmbl.settings.general.sampleIntervalS = intervaloAntesZm;
+    }
 
     zmPronto();
     examFlowStartRecording();
@@ -7924,6 +8050,199 @@ static void rsPoeRelogio(int ano, int mes, int dia, int hora, int min)
     t.tm_year = ano - 1900; t.tm_mon = mes - 1; t.tm_mday = dia;
     t.tm_hour = hora;       t.tm_min = min;     t.tm_isdst = -1;
     updateDateTime(&t);
+}
+
+static void rsRola(lv_obj_t * r, uint32_t i)
+{
+    lv_roller_set_selected(r, i, LV_ANIM_OFF);
+    lv_obj_send_event(r, LV_EVENT_VALUE_CHANGED, NULL);
+}
+static QString rsDiz(lv_obj_t * r)
+{
+    char t[32];
+    lv_roller_get_selected_str(r, t, sizeof(t));
+    return QString::fromUtf8(t);
+}
+static QString rsRtc(void)
+{
+    struct tm t = {};
+    appGetDateTime(&t);
+    return QString("%1-%2-%3 %4:%5").arg(t.tm_year + 1900).arg(t.tm_mon + 1).arg(t.tm_mday).arg(t.tm_hour).arg(t.tm_min);
+}
+static int rsSeg(void) { struct tm t = {}; appGetDateTime(&t); return t.tm_sec; }
+
+/* ---- A TELA DE DATA E HORA NAO INVENTA CAMPO (01/12/2026) ---------------------
+ * Visto no kit: com o RTC em 01/01/2000, mudar so a hora gravava 01/01/2026 e
+ * apagava o "Relogio sem hora". E, com hora, mexer num campo regravava os
+ * outros com o instante em que a tela abriu. */
+static void runTelaDoRelogioTests()
+{
+    lv_obj_t * const h = generalRollerHour(),  * const m = generalRollerMin(), * const s = generalRollerSec();
+    lv_obj_t * const d = generalRollerDay(),   * const me = generalRollerMonth(), * const a = generalRollerYear();
+    lv_obj_t * const cinco[5] = { h, m, d, me, a };
+    const uint32_t alvo[5]    = { 15u, 31u, 15u, 3u, 2u };      /* 14:30, dia 15, marco, 2027 */
+    const auto idiomaAntes = hmbl.settings.general.idiom;
+
+    alarmsInit();
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    loadGeneralScreen();
+    bool vazios = true;
+    for(int i = 0; i < 5; i++) vazios = vazios && rsDiz(cinco[i]) == "--";
+    navCheck("relogio: sem hora, hora, minuto, dia, mes e ano abrem em '--'", vazios);
+
+    rsRola(h, alvo[0]);
+    alarmsTick(100);
+    navCheck("relogio: sem hora, mudar so a hora nao grava data nenhuma, e o alarme fica",
+             rsRtc() == "2000-1-1 0:5" && appNowEpoch() == 0u && alarmsTechActive(ALARM_TECH_CLOCK_UNSET) &&
+             rsDiz(h) == "14");
+    rsRola(s, 20u);
+    navCheck("relogio: e o segundo tambem nao grava", rsRtc() == "2000-1-1 0:5" && rsSeg() < 15);
+
+    for(int falta = 0; falta < 5; falta++) {
+        rsPoeRelogio(2000, 1, 1, 0, 5);
+        loadGeneralScreen();
+        for(int i = 0; i < 5; i++) if(i != falta) rsRola(cinco[i], alvo[i]);
+        /* O segundo nao completa o que falta. Com quatro escolhidos, um
+         * segundo que gravasse levaria um -1 adiante; na hora, o mktime o
+         * normaliza para 23h da vespera, data valida que o RTC aceita. So
+         * com a hora escolhida (acima) o -1 ia num campo que o RTC recusa. */
+        rsRola(s, 20u);
+        const bool nada = rsRtc() == "2000-1-1 0:5" && appNowEpoch() == 0u && rsDiz(cinco[falta]) == "--";
+        rsRola(cinco[falta], alvo[falta]);
+        alarmsTick(100);
+        static const char * const nome[5] = { "a hora", "o minuto", "o dia", "o mes", "o ano" };
+        navCheck(QString("relogio: faltando so %1, nada grava; escolhido, grava os cinco e o alarme sai").arg(nome[falta]).toUtf8().constData(),
+                 nada && rsRtc() == "2027-3-15 14:30" && !alarmsTechActive(ALARM_TECH_CLOCK_UNSET));
+    }
+    bool sairam = true;
+    for(int i = 0; i < 5; i++)
+        sairam = sairam && !QString::fromUtf8(lv_roller_get_options(cinco[i])).contains("--");
+    navCheck("relogio: acertado, o '--' sai das cinco listas e a tela mostra o que gravou",
+             sairam && rsDiz(h) == "14" && rsDiz(m) == "30" && rsDiz(d) == "15" && rsDiz(a) == "2027" &&
+             lv_roller_get_selected(me) == 2u);
+
+    /* voltar ao '--' desfaz a escolha */
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    loadGeneralScreen();
+    rsRola(d, alvo[2]);
+    rsRola(d, 0u);
+    for(int i = 0; i < 5; i++) if(i != 2) rsRola(cinco[i], alvo[i]);
+    navCheck("relogio: voltar o dia ao '--' desfaz a escolha dele", appNowEpoch() == 0u);
+
+    /* Nenhum dia que o operador nao escolheu (revisao de 01/12/2026): sem ano,
+     * fevereiro oferece 29; com 2026 o 29 nao existe, e o dia volta ao '--'. */
+    loadGeneralScreen();
+    rsRola(me, 2u);
+    const uint32_t opcSemAno = lv_roller_get_option_count(d);
+    rsRola(d, 29u);
+    rsRola(h, alvo[0]);
+    rsRola(m, alvo[1]);
+    rsRola(a, 1u);
+    const bool voltou = rsDiz(d) == "--" && appNowEpoch() == 0u;
+    rsRola(d, 28u);
+    navCheck("relogio: sem ano, fevereiro oferece 29 dias; com 2026 o 29 volta ao '--' e nada grava ate escolher outro",
+             opcSemAno == 30u && voltou && rsRtc() == "2026-2-28 14:30");
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    loadGeneralScreen();
+    rsRola(h, alvo[0]);
+    rsRola(m, alvo[1]);
+    rsRola(d, 31u);
+    rsRola(me, 2u);                               /* a caminho de marco */
+    rsRola(me, 3u);
+    rsRola(a, 2u);
+    navCheck("relogio: o dia 31 que passou por fevereiro nao vira 29 de marco",
+             rsDiz(d) == "--" && appNowEpoch() == 0u);
+
+    /* o relogio acertado por fora, com a tela aberta */
+    rsPoeRelogio(2026, 11, 20, 14, 0);
+    passaTempoDaTela(1500);
+    navCheck("relogio: se a hora aparece com a tela aberta, o '--' sai", rsDiz(h) == "14" && rsDiz(a) == "2026");
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    passaTempoDaTela(1500);
+    navCheck("relogio: e se ela se perde, o '--' volta", rsDiz(h) == "--" && rsDiz(a) == "--");
+    rsRola(h, alvo[0]);
+    passaTempoDaTela(1500);
+    navCheck("relogio: o passo da tela nao desfaz a escolha de quem esta acertando", rsDiz(h) == "14");
+
+    /* trocar de idioma no meio guarda o '--' e o que ja foi escolhido */
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    loadGeneralScreen();
+    rsRola(me, 3u);
+    hmbl.settings.general.idiom = ENGLISH;
+    i18nRetranslateAll();
+    const bool mesFica = rsDiz(me) == "March" && QString::fromUtf8(lv_roller_get_options(me)).startsWith("--\n");
+    hmbl.settings.general.idiom = idiomaAntes;
+    i18nRetranslateAll();
+    navCheck("relogio: trocar de idioma guarda o '--' e o mes escolhido", mesFica);
+
+    /* o RTC que nao aceita: continua sem hora, e a tela volta ao '--' */
+    Rtc::failing() = true;
+    loadGeneralScreen();
+    for(int i = 0; i < 5; i++) rsRola(cinco[i], alvo[i]);
+    const bool recusou = rsDiz(h) == "--" && rsDiz(a) == "--" && appNowEpoch() == 0u;
+    Rtc::failing() = false;
+    navCheck("relogio: se o RTC recusa, a tela volta ao '--' em vez de dizer que acertou", recusou);
+
+    /* COM hora: o relogio andou com a tela aberta, e so o campo mexido muda */
+    struct { lv_obj_t * r; uint32_t i; const char * quer; const char * nome; } campo[] = {
+        { h,  9u,  "2026-11-20 9:6",   "a hora" },
+        { m,  45u, "2026-11-20 14:45", "o minuto" },
+        { d,  20u, "2026-11-21 14:6",  "o dia" },
+        { me, 11u, "2026-12-20 14:6",  "o mes" },
+        { a,  1u,  "2027-11-20 14:6",  "o ano" },
+        { s,  30u, "2026-11-20 14:6",  "o segundo" },
+    };
+    for(auto & c : campo) {
+        rsPoeRelogio(2026, 11, 20, 14, 0);
+        loadGeneralScreen();
+        rsPoeRelogio(2026, 11, 20, 14, 6);        /* seis minutos com a tela aberta */
+        rsRola(c.r, c.i);
+        struct tm t = {};
+        appGetDateTime(&t);
+        const bool seg = (c.r != s) || (t.tm_sec >= 30 && t.tm_sec <= 33);
+        navCheck(QString("relogio: com hora, mudar so %1 nao regrava os outros").arg(c.nome).toUtf8().constData(),
+                 rsRtc() == c.quer && seg);
+        if(c.r == d)
+            navCheck("relogio: e os outros seletores acompanham o relogio", rsDiz(m) == "06" && rsDiz(d) == "21");
+    }
+    /* Os seletores andam com o relogio: a base que se ve e a que se grava. */
+    rsPoeRelogio(2026, 11, 20, 14, 59);
+    loadGeneralScreen();
+    rsPoeRelogio(2026, 11, 20, 15, 0);
+    passaTempoDaTela(1500);
+    navCheck("relogio: os seletores andam com o relogio", rsDiz(h) == "15" && rsDiz(m) == "00");
+    lv_obj_add_state(d, LV_STATE_PRESSED);
+    rsPoeRelogio(2026, 11, 20, 16, 1);
+    passaTempoDaTela(1500);
+    const bool parado = rsDiz(h) == "15";
+    lv_obj_remove_state(d, LV_STATE_PRESSED);
+    passaTempoDaTela(1500);
+    navCheck("relogio: com o dedo num seletor, nenhum anda; solto, andam", parado && rsDiz(h) == "16");
+    rsPoeRelogio(2026, 1, 31, 23, 59);
+    loadGeneralScreen();
+    rsPoeRelogio(2026, 2, 1, 0, 1);
+    passaTempoDaTela(1500);
+    navCheck("relogio: na virada do mes o dia, a lista de dias e o mes acompanham",
+             rsDiz(d) == "01" && lv_roller_get_selected(me) == 1u && lv_roller_get_option_count(d) == 28u);
+
+    /* O LVGL avisa VALUE_CHANGED mesmo sem mudanca. */
+    bool intacto = true;
+    for(auto & c : campo) {
+        rsPoeRelogio(2026, 11, 20, 14, 0);
+        loadGeneralScreen();
+        rsPoeRelogio(2027, 12, 21, 15, 6);
+        rsRola(c.r, lv_roller_get_selected(c.r));
+        intacto = intacto && rsRtc() == "2027-12-21 15:6";
+    }
+    navCheck("relogio: encostar num seletor sem mudar nada nao grava", intacto);
+
+    loadCalHomeScreen();
+    guiShowPage(NULL);
+    rsPoeRelogio(2000, 1, 1, 0, 5);
+    passaTempoDaTela(1500);
+    rsVoltaRelogio();
+    alarmsInit();
+    loadCalHomeScreen();
 }
 
 static void runRelogioSemHoraTests()
@@ -16100,6 +16419,7 @@ static void runNavTest()
     runInterrompidoTests();
 
     runRelogioSemHoraTests();
+    runTelaDoRelogioTests();
 
     runEstavelResultadoTests();
 

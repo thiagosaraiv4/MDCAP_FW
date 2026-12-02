@@ -65,8 +65,8 @@ SABOTAGENS = [
     # ----- o fluxo -----
     {'id': 'N13', 'o_que': 'o exame novo herda o nitrogenio do encerrado',
      'arquivo': FLW, 'espera': 'D-20: o exame novo comeca SEM',
-     'de': '    if(state == EXAM_FINISHED) hmbl.monitor.urineN_dg = 0;\n',
-     'para': ''},
+     'de': '    if(state == EXAM_FINISHED) {\n        hmbl.monitor.urineN_dg = 0;\n',
+     'para': '    if(state == EXAM_FINISHED) {\n'},
     {'id': 'N14', 'o_que': 'o paciente novo herda o nitrogenio do exame anterior',
      'arquivo': FLW, 'espera': 'D-20: comecar o cadastro',
      'de': '     * vale para hoje. */\n    hmbl.monitor.urineN_dg = 0;\n',

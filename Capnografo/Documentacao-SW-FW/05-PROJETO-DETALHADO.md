@@ -74,7 +74,8 @@ backend.
 **Conhecido:** o sinal dos valores não é conferido na entrada, à espera do
 contrato do MAG4. Com o MAG (`magEsperaConfirmacao(true)`, só `DEMO=0`), o
 `mag.c` segura o exame seguinte até o 0xF1 "0" e desfaz o início recusado
-(`desfazInicio`, em `examFlow.c`). O tempo sem quadro só conta se `sensorsTick` rodar
+(`desfazInicio`, em `examFlow.c`), que devolve a tela do exame encerrado
+(`calorimeterDevolveHistoria`, `examDailyDevolve`). O tempo sem quadro só conta se `sensorsTick` rodar
 periodicamente (N-7, P-44), e sensor congelado (sequencial repetido) não é
 detectado. Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
 confirmar com o contrato do MAG4): `sensors.c` só o aceita como leitura de agora se

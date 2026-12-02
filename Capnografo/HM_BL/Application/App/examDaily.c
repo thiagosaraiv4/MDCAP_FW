@@ -24,6 +24,32 @@ void examDailyReset(uint32_t startEpoch, uint32_t intervalMs)
     s_estourou  = false;
 }
 
+static struct {
+    examDay_t dias[EXAM_DAILY_MAX];
+    uint16_t  n;
+    uint32_t  inicio;
+    uint32_t  intervalMs;
+    bool      estourou;
+} s_guardado;
+
+void examDailyGuarda(void)
+{
+    memcpy(s_guardado.dias, s_dias, sizeof(s_dias));
+    s_guardado.n          = s_n;
+    s_guardado.inicio     = s_inicio;
+    s_guardado.intervalMs = s_intervalMs;
+    s_guardado.estourou   = s_estourou;
+}
+
+void examDailyDevolve(void)
+{
+    memcpy(s_dias, s_guardado.dias, sizeof(s_dias));
+    s_n          = s_guardado.n;
+    s_inicio     = s_guardado.inicio;
+    s_intervalMs = s_guardado.intervalMs;
+    s_estourou   = s_guardado.estourou;
+}
+
 /* A chave do dia de uma amostra. Com data: ano/mes/dia locais. Sem data: o
  * bloco de 24 h desde o inicio, e o numero do dia faz as vezes de chave. */
 static void chave(uint32_t t_s, uint16_t * ano, uint8_t * mes, uint8_t * dia,

@@ -32,6 +32,8 @@ void generalTranslateWidgets(void);
 /* Para o teste de navegacao: ajustar o relogio pela tela precisa MUDAR o
  * relogio, e isso nao tinha como ser conferido de fora. */
 lv_obj_t * generalRollerHour(void);
+lv_obj_t * generalRollerMin(void);
+lv_obj_t * generalRollerSec(void);
 lv_obj_t * generalRollerMonth(void);
 lv_obj_t * generalRollerYear(void);
 

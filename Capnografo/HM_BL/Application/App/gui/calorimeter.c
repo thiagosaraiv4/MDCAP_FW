@@ -3168,6 +3168,8 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
                 /* Entre dois passos a gravacao pode comecar e se desfazer: o
                  * estado nao muda aqui, mas o botao ja dizia "Finalizar". */
                 calorimeterTranslateWidgets();
+                /* O Info aberto listava os dias do exame desfeito. */
+                if(!lv_obj_has_flag(wd_info, LV_OBJ_FLAG_HIDDEN)) infoRefresh();
                 headerMsg(STR_MAG_BUSY, COL_WARN, FAIL_MSG_MS);
             }
             else if(agora != EXAM_RECORDING && magTomaSemResposta())
@@ -3373,6 +3375,70 @@ void calorimeterRestartHistory(void)
     trendSinceMs = 0;
     calorimeterResetTrends();
     calorimeterResetEnergy();
+}
+
+static struct {
+    int32_t  curva[4][TREND_POINTS];
+    uint32_t inicio[4];
+    int32_t  fio2[TREND_POINTS];
+    uint8_t  marca[TREND_POINTS];
+    uint8_t  ruim[TREND_POINTS];
+    uint16_t marcaVista;
+    int32_t  energia[TREND_POINTS];
+    uint8_t  energiaMarca[TREND_POINTS];
+    double   kcal;
+    uint32_t energiaN;
+} historia;
+
+/* As quatro series moram nos graficos; i como em historia.curva. */
+static lv_obj_t * historiaSerie(uint32_t i, lv_chart_series_t ** s)
+{
+    lv_chart_series_t * const ser[4] = { srVO2, srVCO2, srRQ, srREE };
+    *s = ser[i];
+    return (i < 2u) ? chartGas : chartMetab;
+}
+
+void calorimeterGuardaHistoria(void)
+{
+    if(chartGas && chartMetab) {
+        for(uint32_t i = 0; i < 4u; i++) {
+            lv_chart_series_t * s;
+            lv_obj_t * c = historiaSerie(i, &s);
+            memcpy(historia.curva[i], lv_chart_get_series_y_array(c, s), sizeof(historia.curva[i]));
+            historia.inicio[i] = lv_chart_get_x_start_point(c, s);
+        }
+    }
+    memcpy(historia.fio2,         trendFiO2,   sizeof(trendFiO2));
+    memcpy(historia.marca,        trendMark,   sizeof(trendMark));
+    memcpy(historia.ruim,         trendBad,    sizeof(trendBad));
+    memcpy(historia.energia,      trendEnergy, sizeof(trendEnergy));
+    memcpy(historia.energiaMarca, energyMark,  sizeof(energyMark));
+    historia.marcaVista = trendMarkSeen;
+    historia.kcal       = energyKcal;
+    historia.energiaN   = energyCount;
+}
+
+void calorimeterDevolveHistoria(void)
+{
+    if(chartGas && chartMetab) {
+        for(uint32_t i = 0; i < 4u; i++) {
+            lv_chart_series_t * s;
+            lv_obj_t * c = historiaSerie(i, &s);
+            memcpy(lv_chart_get_series_y_array(c, s), historia.curva[i], sizeof(historia.curva[i]));
+            lv_chart_set_x_start_point(c, s, historia.inicio[i]);
+        }
+        lv_chart_refresh(chartGas);
+        lv_chart_refresh(chartMetab);
+    }
+    memcpy(trendFiO2,   historia.fio2,         sizeof(trendFiO2));
+    memcpy(trendMark,   historia.marca,        sizeof(trendMark));
+    memcpy(trendBad,    historia.ruim,         sizeof(trendBad));
+    memcpy(trendEnergy, historia.energia,      sizeof(trendEnergy));
+    memcpy(energyMark,  historia.energiaMarca, sizeof(energyMark));
+    trendMarkSeen = historia.marcaVista;
+    energyKcal    = historia.kcal;
+    energyCount   = historia.energiaN;
+    /* O passo da energia nao volta: so a gravacao o usa, e a seguinte o zera. */
 }
 
 float    calorimeterEnergyKcal(void)  { return (float)energyKcal; }

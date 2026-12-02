@@ -57,6 +57,11 @@ typedef struct
 /** Comeca um exame novo. startEpoch 0 = sem data. */
 void examDailyReset(uint32_t startEpoch, uint32_t intervalMs);
 
+/** Guarda o resumo do exame encerrado e o devolve: o "Repetir" que o MAG
+ *  recusou ja o tinha zerado (01/12/2026). */
+void examDailyGuarda(void);
+void examDailyDevolve(void);
+
 /** Soma uma amostra JA GRAVADA. Fora de ordem no tempo nao e esperado. */
 void examDailyAdd(const examSample_t * s);
 

@@ -53,6 +53,8 @@ static lv_obj_t *lb_back;
 static lv_group_t * generalPageGroup;
 
 static void event_handler(lv_event_t * e);
+static void syncRollersToClock(void);
+static void relogioTick(lv_timer_t * t);
 
 const char * cstr_day = "01\n02\n03\n04\n05\n06\n07\n08\n09\n10"
                         "\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20"
@@ -335,6 +337,8 @@ void screenGeneralInit()
     lv_obj_align_to(lb_year, rl_year, LV_ALIGN_OUT_TOP_MID, 0, -5);
     lv_label_set_text(lb_year, TXT(STR_GEN_YEAR)); // Position and label the year label
 
+    lv_timer_create(relogioTick, 1000, NULL);
+
     bt_back = lv_btn_create(wd_general);
     lv_obj_set_size(bt_back, 120, 38);
     /* 372, e nao 392: o applyMdiTheme() poe 44 px de altura neste botao (e
@@ -396,10 +400,64 @@ static int daysInMonth(int mon0, int year4)
     return dias[mon0];
 }
 
-/** O ano que o seletor diz, ja em quatro digitos. */
+/* SEM HORA, OS SELETORES ABREM EM "--" (01/12/2026, visto no kit).
+ *
+ * O RTC que perdeu o dominio de backup le 01/01/2000, e a lista de anos comeca
+ * em 2026: a tela mostrava 1 de janeiro de 2026, que ninguem escolheu. Mexer
+ * em UM seletor gravava os seis, e acertar so a hora apagava o "Relogio sem
+ * hora" com essa data inventada -- os exames seguintes saiam datados dela.
+ *
+ * Agora hora, minuto, dia, mes e ano abrem em "--", e nada vai ao RTC enquanto
+ * faltar um deles. O segundo fica de fora: nao muda a data de nada. */
+#define VAZIO "--"
+static bool s_semHora;
+
+/* Onde o programa deixou cada seletor. O LVGL avisa VALUE_CHANGED a cada
+ * toque, mesmo sem mudanca: encostar num seletor regravava o campo. */
+static lv_obj_t ** const rols[] = { &rl_hour, &rl_min, &rl_sec, &rl_day, &rl_month, &rl_year };
+#define ROLS (sizeof(rols) / sizeof(rols[0]))
+static uint32_t s_posto[ROLS];
+
+static void rolAnota(void)
+{
+    for(uint32_t i = 0; i < ROLS; i++) s_posto[i] = lv_roller_get_selected(*rols[i]);
+}
+
+static bool rolMexido(const lv_obj_t * r)
+{
+    for(uint32_t i = 0; i < ROLS; i++)
+        if(*rols[i] == r) return lv_roller_get_selected(r) != s_posto[i];
+    return false;
+}
+
+static uint32_t rolPrimeiro(void) { return s_semHora ? 1u : 0u; }
+
+/** O valor do seletor, sem contar o "--". -1 quando ele ainda esta no "--". */
+static int rolValor(lv_obj_t * r)
+{
+    return (int)lv_roller_get_selected(r) - (int)rolPrimeiro();
+}
+
+/** Troca as opcoes, com ou sem o "--" na frente. ZERA a selecao. */
+static void rolOpcoes(lv_obj_t * r, const char * opcoes)
+{
+    char txt[200];
+    lv_snprintf(txt, sizeof(txt), "%s%s", s_semHora ? VAZIO "\n" : "", opcoes);
+    lv_roller_set_options(r, txt, LV_ROLLER_MODE_NORMAL);
+}
+
+/** Poe o seletor em i, se ele ja nao estiver la: repor o mesmo valor cortaria
+ *  o deslize do que o dedo acabou de soltar. */
+static void rolMostra(lv_obj_t * r, uint32_t i)
+{
+    if(lv_roller_get_selected(r) != i) lv_roller_set_selected(r, i, LV_ANIM_OFF);
+}
+
+/** O ano que o seletor diz, ja em quatro digitos. Sem ano, um bissexto: a
+ *  lista nao pode esconder o 29 de fevereiro de quem ainda nao disse o ano. */
 static int selectedYear4(void)
 {
-    return (int)lv_roller_get_selected(rl_year) + ROLLER_YEAR0;
+    return (rolValor(rl_year) < 0) ? 2028 : rolValor(rl_year) + ROLLER_YEAR0;
 }
 
 /**
@@ -410,15 +468,18 @@ static int selectedYear4(void)
  * isso guarda e repoe. E quando o dia selecionado nao cabe mais no mes novo
  * (31 de janeiro -> fevereiro), ele fica no ULTIMO dia do mes: 28, e nao 1o
  * de marco.
+ *
+ * SEM HORA ele volta ao "--" (revisao de 01/12/2026): quem escolhe o dia 31 e
+ * passa por fevereiro a caminho de marco gravaria 29, que nao escolheu.
  */
 static void syncDayRollerToMonth(void)
 {
-    const int nDias = daysInMonth((int)lv_roller_get_selected(rl_month),
-                                  selectedYear4());
+    const int nDias = daysInMonth(rolValor(rl_month), selectedYear4());
+    const uint32_t nOpc = (uint32_t)nDias + rolPrimeiro();
 
-    uint32_t sel = lv_roller_get_selected(rl_day);   /* 0-based */
+    uint32_t sel = lv_roller_get_selected(rl_day);
 
-    if((int)lv_roller_get_option_count(rl_day) != nDias) {
+    if(lv_roller_get_option_count(rl_day) != nOpc) {
         /* "01\n02\n...\n31": 31 entradas de dois digitos e 30
          * separadores, 92 caracteres mais o NUL — exatamente 3 * 31. */
         char opcoes[3 * 31];
@@ -428,11 +489,56 @@ static void syncDayRollerToMonth(void)
             n += lv_snprintf(opcoes + n, sizeof(opcoes) - n,
                              (d == 1) ? "%02d" : "\n%02d", d);
 
-        lv_roller_set_options(rl_day, opcoes, LV_ROLLER_MODE_NORMAL);
+        rolOpcoes(rl_day, opcoes);
     }
 
-    if(sel >= (uint32_t)nDias) sel = (uint32_t)nDias - 1;
-    lv_roller_set_selected(rl_day, sel, LV_ANIM_OFF);
+    if(sel >= nOpc) sel = s_semHora ? 0u : nOpc - 1u;
+    rolMostra(rl_day, sel);
+}
+
+/** Poe os seletores em t. */
+static void rolPoe(const struct tm * t)
+{
+    /* Ano fora da lista fica no extremo mais proximo em vez de estourar o
+     * indice: o roller tem quinze anos e o aparelho pode sobreviver a eles. */
+    int idx = t->tm_year + 1900 - ROLLER_YEAR0;
+    const int nAnos = (int)lv_roller_get_option_count(rl_year);
+    if(idx < 0) idx = 0;
+    if(idx >= nAnos) idx = nAnos - 1;
+
+    rolMostra(rl_hour,  (uint32_t)t->tm_hour);
+    rolMostra(rl_min,   (uint32_t)t->tm_min);
+    rolMostra(rl_sec,   (uint32_t)t->tm_sec);
+    rolMostra(rl_month, (uint32_t)t->tm_mon);
+    rolMostra(rl_year,  (uint32_t)idx);
+
+    /* Mes e ano ANTES do dia, e a lista de dias antes de escolher um: o
+     * tamanho dela depende dos dois, e set_selected prende ao ultimo indice
+     * que existe. Escolher o dia numa lista curta demais o perderia — 31 numa
+     * lista de 28 viraria 28, e a tela abriria mentindo sobre o RTC. */
+    syncDayRollerToMonth();
+    rolMostra(rl_day, (uint32_t)(t->tm_mday - 1));
+    rolAnota();
+}
+
+/* OS SELETORES ANDAM COM O RELOGIO (revisao de 01/12/2026). Parados, a tela
+ * mostrava uma base que ja nao era a do RTC: aberta as 14:58, acertar so o
+ * minuto as 15:00 gravava 15 horas com o "14" a vista. Com um dedo ou a
+ * edicao em curso, ninguem se mexe. */
+static void relogioTick(lv_timer_t * t)
+{
+    LV_UNUSED(t);
+    if(lv_obj_has_flag(wd_general, LV_OBJ_FLAG_HIDDEN)) return;
+
+    for(uint32_t i = 0; i < ROLS; i++)
+        if(lv_obj_has_state(*rols[i], LV_STATE_PRESSED) || lv_obj_has_state(*rols[i], LV_STATE_EDITED)) return;
+
+    if((appNowEpoch() == 0u) != s_semHora) { syncRollersToClock(); return; }
+    if(s_semHora) return;
+
+    struct tm agora;
+    appGetDateTime(&agora);
+    rolPoe(&agora);
 }
 
 /**
@@ -504,10 +610,19 @@ void event_handler(lv_event_t *e)
          * hora, de forma intermitente. */
         struct tm new_time = {0};
 
-        new_time.tm_hour = (int)lv_roller_get_selected(rl_hour);
-        new_time.tm_min  = (int)lv_roller_get_selected(rl_min);
-        new_time.tm_sec  = (int)lv_roller_get_selected(rl_sec);
-        new_time.tm_mday = (int)lv_roller_get_selected(rl_day) + 1;
+        /* COM HORA, O RELOGIO MANDA E SO O CAMPO MEXIDO MUDA (01/12/2026). Os
+         * seis vinham dos seletores, parados desde a abertura da tela: corrigir
+         * so o dia seis minutos depois atrasava o relogio seis minutos. SEM
+         * HORA nao ha o que aproveitar: falta um, nao grava. */
+        if(!s_semHora && !rolMexido(obj)) return;
+        if(!s_semHora) appGetDateTime(&new_time);
+        else if(rolValor(rl_hour) < 0 || rolValor(rl_min) < 0 || rolValor(rl_day) < 0 ||
+                rolValor(rl_month) < 0 || rolValor(rl_year) < 0) return;
+
+        if(s_semHora || obj == rl_hour) new_time.tm_hour = rolValor(rl_hour);
+        if(s_semHora || obj == rl_min)  new_time.tm_min  = rolValor(rl_min);
+        if(s_semHora || obj == rl_sec)  new_time.tm_sec  = (int)lv_roller_get_selected(rl_sec);
+        if(s_semHora || obj == rl_day)  new_time.tm_mday = rolValor(rl_day) + 1;
 
         /* Duas conversoes que estavam erradas e nunca puderam ser notadas,
          * porque updateDateTime() era vazia:
@@ -520,8 +635,8 @@ void event_handler(lv_event_t *e)
          * O driver do RTC ja faz as conversoes dele (tm_mon+1, tm_year-100),
          * e espera um struct tm correto — fazer a conversao duas vezes e o que
          * produzia o erro. */
-        new_time.tm_mon  = (int)lv_roller_get_selected(rl_month);
-        new_time.tm_year = (int)lv_roller_get_selected(rl_year) + (ROLLER_YEAR0 - 1900);
+        if(s_semHora || obj == rl_month) new_time.tm_mon  = rolValor(rl_month);
+        if(s_semHora || obj == rl_year)  new_time.tm_year = rolValor(rl_year) + (ROLLER_YEAR0 - 1900);
 
         /* Cinto e suspensorio. O seletor ja nao oferece dia impossivel, mas
          * mktime normaliza CALADO, e um caminho futuro que esqueca de chamar
@@ -539,6 +654,11 @@ void event_handler(lv_event_t *e)
          * semana (AUD-CORE-APP-046). Sem ele, grava-se dia 0. */
         (void)mktime(&new_time);
         updateDateTime(&new_time);
+
+        /* Os outros seletores acompanham. Saindo do sem hora, o "--" sai junto;
+         * se o RTC recusou, continua sem hora e a tela volta ao "--". */
+        if(s_semHora) syncRollersToClock();
+        else          rolPoe(&new_time);
     }
 
     /* GRAVA NA HORA (25/11/2026). Ate aqui idioma, formatos e tema so iam a
@@ -566,34 +686,33 @@ void event_handler(lv_event_t *e)
  * Sem isto a tela abria sempre em 00:00:00 de 01/janeiro/2024 enquanto a barra
  * de status mostrava a hora certa — e, como mexer em UM seletor grava os SEIS,
  * corrigir so o minuto arrastava o relogio inteiro para 2024.
+ *
+ * Sem hora valida, cinco deles abrem em "--" (ver VAZIO).
  */
 static void syncRollersToClock(void)
 {
     struct tm now;
     appGetDateTime(&now);
 
-    lv_roller_set_selected(rl_hour, (uint32_t)now.tm_hour, LV_ANIM_OFF);
-    lv_roller_set_selected(rl_min,  (uint32_t)now.tm_min,  LV_ANIM_OFF);
-    lv_roller_set_selected(rl_sec,  (uint32_t)now.tm_sec,  LV_ANIM_OFF);
-    lv_roller_set_selected(rl_month, (uint32_t)now.tm_mon, LV_ANIM_OFF);
+    s_semHora = (appNowEpoch() == 0u);
+    rolOpcoes(rl_hour,  cstr_hour);
+    rolOpcoes(rl_min,   cstr_min);
+    rolOpcoes(rl_day,   cstr_day);
+    rolOpcoes(rl_month, TXT(STR_GEN_MONTHS));
+    rolOpcoes(rl_year,  cstr_year);
 
-    /* Ano fora da lista fica no extremo mais proximo em vez de estourar o
-     * indice: o roller tem oito anos e o aparelho pode sobreviver a eles. */
-    int idx = now.tm_year + 1900 - ROLLER_YEAR0;
-    uint32_t nYears = lv_roller_get_option_count(rl_year);
-    if(idx < 0) idx = 0;
-    if((uint32_t)idx >= nYears) idx = (int)nYears - 1;
-    lv_roller_set_selected(rl_year, (uint32_t)idx, LV_ANIM_OFF);
+    if(!s_semHora) { rolPoe(&now); return; }
 
-    /* Mes e ano ANTES do dia, e a lista de dias antes de escolher um: o
-     * tamanho dela depende dos dois, e set_selected prende ao ultimo indice
-     * que existe. Escolher o dia numa lista curta demais o perderia — 31 numa
-     * lista de 28 viraria 28, e a tela abriria mentindo sobre o RTC. */
-    syncDayRollerToMonth();
-    lv_roller_set_selected(rl_day, (uint32_t)(now.tm_mday - 1), LV_ANIM_OFF);
+    lv_obj_t * const vazios[] = { rl_hour, rl_min, rl_day, rl_month, rl_year };
+    for(unsigned i = 0; i < sizeof(vazios) / sizeof(vazios[0]); i++)
+        lv_roller_set_selected(vazios[i], 0, LV_ANIM_OFF);
+    lv_roller_set_selected(rl_sec, 0, LV_ANIM_OFF);
+    rolAnota();
 }
 
 lv_obj_t * generalRollerHour(void)  { return rl_hour; }
+lv_obj_t * generalRollerMin(void)   { return rl_min; }
+lv_obj_t * generalRollerSec(void)   { return rl_sec; }
 lv_obj_t * generalRollerMonth(void) { return rl_month; }
 lv_obj_t * generalRollerDay(void)   { return rl_day; }
 lv_obj_t * generalRollerYear(void)  { return rl_year; }
@@ -695,7 +814,7 @@ void generalTranslateWidgets(void)
      * armadilha que ja tinha aparecido no dropdown de sexo do cadastro. */
     {
         uint32_t mesSel = lv_roller_get_selected(rl_month);
-        lv_roller_set_options(rl_month, TXT(STR_GEN_MONTHS), LV_ROLLER_MODE_NORMAL);
+        rolOpcoes(rl_month, TXT(STR_GEN_MONTHS));
         lv_roller_set_selected(rl_month, mesSel, LV_ANIM_OFF);
     }
 }

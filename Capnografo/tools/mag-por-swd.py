@@ -82,6 +82,18 @@ class OpenOcd:
         sys.exit('o OpenOCD nao subiu:\n' + open(self.log).read()[-1500:])
 
     def cmd(self, t):
+        """Com nova tentativa: em 01/12/2026 uma leitura falhou no meio de um exame
+        ("Fail reading CTRL/STAT") e derrubou o emulador. Ler de novo e gravar o
+        mesmo valor no mesmo endereco nao mudam nada."""
+        for i in range(5):
+            try:
+                return self._cmd(t)
+            except RuntimeError:
+                if i == 4 or 'memory' not in t:
+                    raise
+                time.sleep(0.2)
+
+    def _cmd(self, t):
         self.s.sendall(t.encode() + b'\x1a')
         b = b''
         while not b.endswith(b'\x1a'):
@@ -227,6 +239,9 @@ def main():
 
         ea, fa = k.estado()
         diz('ligado. estado do kit %d, envios %d, contagem %s' % (ea, fa, k.contagem()))
+        if ea == 3:            # EM_EXAME: religado no meio de um exame
+            mag.recebe(0xCB, agora())
+            diz('kit ja em exame: o emulador continua o exame')
         while a.dura == 0.0 or agora() < a.dura:
             e, f = k.estado()
             for c in deduz(ea, fa, e, f):

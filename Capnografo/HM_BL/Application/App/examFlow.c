@@ -62,6 +62,7 @@ static struct {
     bool        autoFinished;
     uint32_t    interruptedId;
     uint32_t    interruptedLastEpoch;
+    bool        falhaDeGravacao;
 } antesDoInicio;
 
 static void gravaAmostra(void);
@@ -352,7 +353,12 @@ bool examFlowStartRecording(void)
     antesDoInicio.autoFinished         = autoFinished;
     antesDoInicio.interruptedId        = interruptedId;
     antesDoInicio.interruptedLastEpoch = interruptedLastEpoch;
-    if(state == EXAM_FINISHED) hmbl.monitor.urineN_dg = 0;
+    antesDoInicio.falhaDeGravacao      = alarmsTechActive(ALARM_TECH_STORAGE_FAIL);
+    if(state == EXAM_FINISHED) {
+        hmbl.monitor.urineN_dg = 0;
+        calorimeterGuardaHistoria();
+        examDailyGuarda();
+    }
 
     /* CONGELA o intervalo aqui, e so aqui (decisao de produto de 14/08/2026).
      *
@@ -655,7 +661,9 @@ static void desfazInicio(void)
     /* VOLTA AO QUE ERA, e nao sempre a Pronto (revisao de 01/12/2026): o
      * "Repetir" recusado que virasse Pronto gravaria no toque seguinte em nome
      * do paciente anterior, sem perguntar (decisao 3), e religaria os alarmes
-     * (D-12). As curvas do exame anterior nao voltam: o inicio ja as zerou. */
+     * (D-12). E com a tela que tinha: ate 01/12/2026, a tarde, o encerrado
+     * ficava com "0 kcal acumulados", sem o resumo do dia e com um marcador
+     * que ninguem fez (visto no kit). */
     const bool     deEncerrado = (antesDoInicio.state == EXAM_FINISHED);
     const uint16_t nitrogenio  = deEncerrado ? antesDoInicio.urineN_dg : hmbl.monitor.urineN_dg;
 
@@ -672,6 +680,12 @@ static void desfazInicio(void)
     markerPending = false;
     lastMarkerT_s = 0;
     pendingNote[0] = 0;
+    if(deEncerrado) {
+        calorimeterDevolveHistoria();
+        examDailyDevolve();
+        /* O buraco no arquivo dele continua la (RS-ALM-10). */
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, antesDoInicio.falhaDeGravacao);
+    }
     inicioRecusado = true;
 }
 

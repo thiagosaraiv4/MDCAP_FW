@@ -13,6 +13,10 @@ O arquivo de controles define SABOTAGENS, uma lista de dicionarios:
     para     o que entra no lugar
     espera   prefixo do nome dos casos que tem de falhar (ex.: 'R-4:')
 
+Antes de sabotar: confere as ancoras e roda a LINHA DE BASE, o build limpo com
+a bateria; se ela nao gerar registro ou tiver qualquer falha, sai com 1 e
+lista as falhas, sem sabotar nada (desde 02/12/2026; nao ha como pular).
+
 Para cada sabotagem: aplica, compila (tools/sim-construir.sh), roda a bateria
 (tools/sim-rodar.ps1), lista os casos que falharam e RESTAURA o arquivo,
 conferindo o SHA-1 contra o de antes. No fim recompila limpo.
@@ -63,6 +67,42 @@ def grava(p, dados):
             time.sleep(0.5)
 
 
+def normaliza(dados):
+    """Bytes do arquivo -> (texto com quebras LF, se o arquivo tinha CRLF).
+
+    A ancora de um controle e escrita com LF. Num arquivo CRLF uma ancora de
+    duas linhas nao casa com os bytes: a troca nao achava nada, o arquivo ia
+    para o build SEM sabotagem e o veredito saia "PASSOU VERDE" (08/10/2026,
+    gl_true_type.c). Toda conferencia e toda troca passam por aqui, nesta
+    ferramenta, no --ancoras e no controle-negativo-toque.py: contar de um
+    jeito e trocar de outro foi o que deixou o --ancoras verde para ancoras que
+    a ferramenta de toque nao aplicava (02/12/2026)."""
+    t = dados.decode('utf-8')
+    crlf = '\r\n' in t
+    return (t.replace('\r\n', '\n') if crlf else t), crlf
+
+
+def conta(p, de):
+    """Quantas vezes a ancora aparece no arquivo, como aplica() a ve."""
+    return normaliza(open(p, 'rb').read())[0].count(de.replace('\r\n', '\n'))
+
+
+def aplica(dados, de, para):
+    """Troca a ancora nos bytes do arquivo e devolve os bytes novos, com o CRLF
+    de volta se o arquivo era CRLF. Devolve None se a troca nao muda nada.
+
+    'de' e 'para' tambem vao para LF: um 'para' escrito com \\r\\n (o B16 do
+    auditoria-baixos.py) sairia \\r\\r\\n num arquivo CRLF."""
+    t, crlf = normaliza(dados)
+    novo = t.replace(de.replace('\r\n', '\n'), para.replace('\r\n', '\n'))
+    if novo == t:
+        return None
+    if crlf:
+        novo = novo.replace('\n', '\r\n')
+    novo = novo.encode('utf-8')
+    return None if novo == dados else novo
+
+
 def acha(nome, reserva):
     return shutil.which(nome) or reserva
 
@@ -98,26 +138,64 @@ def ancoras():
     conferencia de antes de sabotar. Em 16/10/2026 o S2 do roteiro.py estava
     assim desde que o mesmo par de linhas entrou numa tela nova. Roda em
     segundos; vale passar depois de qualquer mudanca em codigo que algum
-    controle sabota."""
+    controle sabota.
+
+    Cobre tambem os controles do toque real (os arquivos com MODO, do
+    controle-negativo-toque.py), que estao na mesma pasta. A conferencia e a
+    MESMA das duas ferramentas: conta() e aplica() sobre os bytes, com o CRLF
+    normalizado. Ate 02/12/2026 ela contava em modo texto, e uma ancora de
+    duas linhas num arquivo CRLF saia "ok" aqui e "NAO APLICADA" no toque."""
     import glob
     ruins = 0
+    total = 0
     arquivos = sorted(glob.glob(os.path.join(AQUI, 'controles', '*.py')))
     for f in arquivos:
         spec = importlib.util.spec_from_file_location('controles', f)
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
         for s in getattr(mod, 'SABOTAGENS', []):
+            total += 1
             p = os.path.join(RAIZ, s['arquivo'])
-            n = open(p, encoding='utf-8').read().count(s['de'])
+            n = conta(p, s['de'])
             if n != 1:
                 ruins += 1
                 print('%s %s: a ancora aparece %d vez(es) em %s'
                       % (os.path.basename(f), s['id'], n, s['arquivo']))
-    print('%d arquivo(s) de controle, %d ancora(s) com problema' % (len(arquivos), ruins))
+            elif aplica(open(p, 'rb').read(), s['de'], s['para']) is None:
+                ruins += 1
+                print('%s %s: a troca nao muda os bytes de %s'
+                      % (os.path.basename(f), s['id'], s['arquivo']))
+    print('%d arquivo(s) de controle, %d sabotagem(ns), %d ancora(s) com problema'
+          % (len(arquivos), total, ruins))
     sys.exit(1 if ruins else 0)
 
 
+def linha_de_base():
+    """Constroi e roda a bateria LIMPA uma vez, antes de sabotar.
+
+    Sem isto, uma falha que ja existia na arvore (ou uma bateria que nem gera
+    registro) contaria como "PEGA" para qualquer sabotagem cujo prefixo
+    casasse com ela. Nao ha opcao para pular: a regra e sempre conferir."""
+    feito, saida = constroi()
+    if not feito:
+        print('== linha de base: o build limpo NAO COMPILOU: %s' % saida)
+        sys.exit(1)
+    ok, falhas = bateria()
+    if ok is None:
+        print('== linha de base: A BATERIA NAO GEROU REGISTRO no build limpo')
+        sys.exit(1)
+    if falhas:
+        print('== linha de base: o build limpo ja tem %d falha(s); nada foi sabotado' % len(falhas))
+        for f in falhas:
+            print('     ' + f)
+        sys.exit(1)
+    print('== linha de base: %d ok, 0 falhas' % ok)
+    sys.stdout.flush()
+
+
 def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
     if sys.argv[1] == '--ancoras':
         ancoras()
     spec = importlib.util.spec_from_file_location('controles', sys.argv[1])
@@ -133,34 +211,29 @@ def main():
     if desconhecidos:
         sys.exit('id(s) que nao existem em %s: %s' % (sys.argv[1], ', '.join(sorted(desconhecidos))))
 
-    # tudo conferido ANTES de sabotar qualquer coisa
+    # tudo conferido ANTES de sabotar qualquer coisa, com a mesma normalizacao
+    # de quebra de linha que a troca usa (ver normaliza())
     for s in sabs:
         p = os.path.join(RAIZ, s['arquivo'])
-        n = open(p, encoding='utf-8').read().count(s['de'])
+        n = conta(p, s['de'])
         if n != 1:
             sys.exit('%s: a ancora aparece %d vez(es) em %s' % (s['id'], n, s['arquivo']))
+        if aplica(open(p, 'rb').read(), s['de'], s['para']) is None:
+            sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
+
+    # e a bateria limpa tem de estar verde antes da primeira sabotagem
+    linha_de_base()
 
     ruim = 0
     for s in sabs:
         p = os.path.join(RAIZ, s['arquivo'])
         antes = sha(p)
         original = open(p, 'rb').read()
-        t = original.decode('utf-8')
-        # A conferencia la em cima le em modo texto, que troca CRLF por LF; aqui o
-        # arquivo vem em bytes. Com ancora de duas linhas num arquivo CRLF a
-        # troca nao achava nada, o arquivo ia para o build SEM sabotagem e o
-        # veredito saia "PASSOU VERDE" (08/10/2026, gl_true_type.c). A troca e
-        # feita em LF e o CRLF volta depois; e se nada mudou, para aqui.
-        crlf = '\r\n' in t
-        if crlf:
-            t = t.replace('\r\n', '\n')
-        sabotado = t.replace(s['de'], s['para'])
-        if sabotado == t:
+        sabotado = aplica(original, s['de'], s['para'])
+        if sabotado is None:
             sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
-        if crlf:
-            sabotado = sabotado.replace('\n', '\r\n')
         try:
-            grava(p, sabotado.encode('utf-8'))
+            grava(p, sabotado)
             feito, saida = constroi()
             if not feito:
                 print('== %s  %s\n   NAO COMPILOU: %s' % (s['id'], s['o_que'], saida))

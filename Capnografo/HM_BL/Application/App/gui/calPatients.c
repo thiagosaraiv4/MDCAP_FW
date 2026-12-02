@@ -52,15 +52,24 @@ static void refreshList(void)
         const patientEntry_t * e = patientArchiveAt(i);
         char buf[96];
 
-        struct tm tmv;
-        appLocalTimeFromEpoch(e->lastEpoch, &tmv);
         /* Nome, nascimento, quantos exames e o mais recente. E o suficiente
-         * para escolher entre dois homonimos sem abrir nenhum exame. */
-        lv_snprintf(buf, sizeof(buf), "%s   %s   %u %s   %02d/%02d/%04d",
+         * para escolher entre dois homonimos sem abrir nenhum exame.
+         *
+         * Paciente so com exames comecados sem hora no relogio (D-15) tem
+         * lastEpoch 0, e a conversao recusa e zera a struct: a linha saia
+         * "00/01/1900" (revisao de 01/12/2026). Diz "sem data", como a lista
+         * de exames (R16-11). */
+        char quando[24];
+        struct tm tmv;
+        if(appLocalTimeFromEpoch(e->lastEpoch, &tmv))
+            lv_snprintf(quando, sizeof(quando), "%02d/%02d/%04d",
+                        tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+        else
+            lv_snprintf(quando, sizeof(quando), "%s", TXT(STR_NO_DATE));
+        lv_snprintf(buf, sizeof(buf), "%s   %s   %u %s   %s",
                     e->name,
                     e->dob[0] ? e->dob : "--",
-                    (unsigned)e->exams, txtExams(e->exams),
-                    tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+                    (unsigned)e->exams, txtExams(e->exams), quando);
         lv_label_set_text(rowLb[i], buf);
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -236,6 +245,7 @@ void loadCalPatientsScreen(void)
     guiShowPage(wd_calPatientsPage);
 }
 
+lv_obj_t * calPatientsRowLabel(uint32_t i) { return (i < PATIENT_MAX) ? rowLb[i] : NULL; }
 lv_obj_t * calPatientsRow(uint32_t i) { return i < PATIENT_MAX ? rowBtn[i] : NULL; }
 lv_obj_t * calPatientsFilter(void)    { return ta_filter; }
 lv_obj_t * calPatientsBackButton(void) { return bt_back; }

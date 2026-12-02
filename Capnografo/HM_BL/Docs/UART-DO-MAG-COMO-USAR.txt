@@ -1,7 +1,7 @@
 ﻿================================================================
    A SERIAL DO MAG NO STM32U5G9J-DK2
    Como ligar, como ver, e onde mexer
-   31/08/2026, revisto em 02/09/2026
+   31/08/2026, revisto em 02/09/2026 e 02/12/2026
 ================================================================
 
 Escrito para voces trabalharem sem depender de mim: eu so volto
@@ -37,7 +37,7 @@ INDICE
   7. Onde estao os arquivos
   8. Como compilar
   9. Como ver o que esta acontecendo - tres jeitos
- 10. Quando voces souberem o formato: onde plugar o parser
+ 10. O parser ja esta plugado: onde mexer
  11. Armadilhas que ja custaram tempo aqui
  12. O que NUNCA foi testado
 
@@ -236,37 +236,85 @@ nao precisa existir.
 6. O QUE O FIRMWARE FAZ COM O QUE RECEBE
 ----------------------------------------------------------------
 
-Hoje: CAPTURA, MOSTRA, e NAO INTERPRETA.
+!! REESCRITA EM 02/12/2026. Ate 26/11/2026 esta secao dizia
+"captura, mostra e nao interpreta", e que sem a CN2 a captura
+enchia e parava. Isso acabou no commit b440bbf (26/11/2026),
+quando chegou o protocolo do MAG, firmware B01.40. Se tiverem
+copia antiga deste texto, esta e a que vale.
 
-Isso e deliberado. Ninguem aqui sabe ainda o formato dos dados,
-e o documento do protocolo ja errou os comandos - escrever um
-parser em cima dele seria construir sobre areia. Entao o
-firmware guarda o que chega e mostra, para o formato virar
-MEDIDA em vez de leitura de documento.
+Hoje: CAPTURA, INTERPRETA pelo B01.40, e a CN2 so COPIA.
 
-Como funciona:
+O protocolo esta resumido em ESPEC_INTERFACE_MAG4.md (na raiz
+do repositorio), na secao de 26/11/2026 que comeca com "O
+PROTOCOLO CHEGOU"; o PDF fica fora do
+repositorio, em D:\arquivo-capnografo\mag4.
 
-  - Uma interrupcao (UART4_IRQHandler) le cada byte assim que
-    chega e poe num anel de 1024 bytes. Por interrupcao e nao
+Como funciona, do fio para a tela:
+
+  - Uma interrupcao (UART4_IRQHandler, em mag_uart.c) le cada
+    byte assim que chega e poe numa FILA de 1024 posicoes
+    (s_fila, em Application/App/magRx.c). Por interrupcao e nao
     por sondagem: a 115200 chega um byte a cada 87 us, e o laco
     principal com a interface desenhando passa dezenas de
     milissegundos entre voltas. Sondando, perderia centenas.
 
-  - O laco principal chama magUartDrena(), que leva o conteudo
-    para a porta COM da CN2.
+  - Cada posicao da fila tem 16 BITS, nao 8. Byte bom vai de
+    0x000 a 0x0FF. O valor 0x100 (MAG_RX_CORTE, em magRx.h) e
+    uma MARCA DE CORTE: entra no lugar de byte com erro de
+    quadro, ruido ou paridade (o byte estragado NAO entra), logo
+    depois do byte bom num atropelo (ORE), e no buraco deixado
+    por fila cheia. Como o protocolo nao tem checksum, a marca e
+    o que faz o leitor jogar fora o quadro que perdeu pedaco, em
+    vez de emendar o comeco de um com o fim de outro.
 
-  - Tres contadores dizem a verdade sobre a captura:
-        recebidos  quantos bytes entraram
-        perdidos   o anel encheu (ninguem estava drenando)
-        erros      atropelo ou quadro malformado
+  - O laco principal chama magUartDrena() a CADA VOLTA. Ela
+    esvazia a fila INTEIRA, em lotes de 64, com ou sem cabo na
+    CN2, e entrega tudo ao magProtoRecebe() (magProto.c). Nao
+    depende mais da porta virtual estar aberta.
 
-Com a CN2 ligada, tudo aparece no terminal. Os bytes C1, CB e CF
-sao nossos; o resto e do MAG.
+  - O magProto e o leitor do B01.40. Ele reconhece pelo
+    primeiro byte:
+        0x03        quadro de exame, nove campos ASCII com ';'
+                    ate o CR
+        0x02        quadro de VVM (so e contado)
+        0x80..0xFF  resposta ou evento: o byte, um campo ASCII
+                    e o CR
+    e descarta o resto (as linhas de texto da calibracao, o LF
+    depois do CR, lixo). Campo fora do formato recusa o quadro
+    inteiro.
 
-Sem a CN2, o anel enche e para - e por SWD da para ler os
-PRIMEIROS 1024 bytes que o MAG mandou. Para descobrir formato,
-os primeiros bytes valem mais que os ultimos, e foi por isso que
-se escolheu descartar o novo e nao o velho quando enche.
+  - Quem USA o que o magProto montou: o mag.c le as respostas
+    (magProcessaRespostas, chamada pelo magTick), e o
+    magSensor.c converte o quadro de exame para as unidades da
+    tela.
+
+  - A CN2, se estiver aberta, recebe uma COPIA do que ja foi
+    lido, por uma fila propria de 512 bytes (s_espelho). As
+    marcas de corte nao vao, porque nao sao bytes. Se a copia
+    encher, perde-se SO na CN2 (magUartEspelhoPerdidos); o
+    parser ja tinha recebido.
+
+  - Contadores que dizem a verdade sobre a captura (todos
+    saturam em 0xFFFFFFFF, nao dao a volta):
+        recebidos  quantos bytes entraram no receptor, inclusive
+                   os descartados
+        perdidos   a FILA ENCHEU: o laco nao drenou a tempo.
+                   E PERDA DE VERDADE, com ou sem CN2 - ver 9B.
+        erros      atropelo, quadro malformado, ruido ou
+                   paridade
+
+Com a CN2 ligada, o terminal mostra o que o kit manda e o que o
+MAG responde. Os bytes C1, CB e CF sao nossos; o resto e do MAG.
+
+Sem a CN2 o aparelho funciona IGUAL: a fila e esvaziada do mesmo
+jeito, e o que chega vira medida. A CN2 deixou de ser o leitor;
+ela so espia.
+
+Bancada sem adaptador: compilando pelo make com
+"make clean && make DEMO=0 MAG_USB=1", a
+CN2 PASSA A SER o fio do MAG (o tools/emulador-mag.py fala com o
+kit por ela) e a UART4 nem sobe. Prova o fluxo e a tela; NAO
+prova a interrupcao da UART4 nem os pinos do CN1.
 
 
 ----------------------------------------------------------------
@@ -375,19 +423,51 @@ A) TERMINAL NA CN2 - o mais confortavel
 
 B) CONTADORES POR SWD - quando nao houver cabo na CN2
 
-   Com o STM32_Programmer_CLI, sem parar o processador:
+   !! REESCRITO EM 02/12/2026. Ate aqui este item trazia uma
+   tabela de enderecos fixos "do binario 1". Ela era de um
+   firmware de agosto e NAO vale para nenhum binario de hoje:
+   ler um endereco velho nao da erro, devolve um numero
+   qualquer que parece medida. Por isso NAO HA TABELA AQUI.
 
-     STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <end> 1
+   TIRE OS ENDERECOS DO .elf QUE VOCE ACABOU DE GRAVAR (pela
+   IDE e Debug\HM_BL.elf; pelo make, build\HM_BL.elf):
 
-   Enderecos, para o binario 1 desta entrega
-   (MUDAM A CADA COMPILACAO - se recompilarem, peguem no .map
-    binario gravado; se compilou pela IDE, Debug/HM_BL.map):
+     arm-none-eabi-nm -l Debug\HM_BL.elf | findstr "s_rxTotal s_rxErros s_perdidos s_estado s_falhasEnvio s_cont"
 
-     recebidos ........ 0x200507F0
-     perdidos ......... 0x200507EE
-     erros ............ 0x200507EC
-     estado do MAG .... 0x201CF458
-     falhas de envio .. 0x201CF450
+   O nm fica dentro do CubeIDE, em
+     C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins\
+       com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*\tools\bin
+   O -l poe no fim de cada linha o ARQUIVO e a linha do fonte.
+   Isso importa: as variaveis sao static, e HA DOIS s_estado -
+   o do mag.c (o que interessa aqui) e o do magProto.c (estado
+   interno do leitor). O findstr tambem casa s_estadoRemoto.
+   Escolha pela coluna do arquivo, nunca pela ordem.
+
+   Onde cada contador mora:
+
+     recebidos ........ s_rxTotal      Core/Src/mag_uart.c
+     erros ............ s_rxErros      Core/Src/mag_uart.c
+     perdidos ......... s_perdidos     Application/App/magRx.c
+     estado do MAG .... s_estado       Application/App/mag.c
+     falhas de envio .. s_falhasEnvio  Application/App/mag.c
+     o que o leitor
+     do B01.40 viu .... s_cont         Application/App/magProto.c
+
+   Com o endereco na mao, com o STM32_Programmer_CLI, sem parar
+   o processador (o tamanho e em bytes):
+
+     STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <end> 4
+
+   O s_cont sao seis contadores de 32 bits seguidos - leia 24
+   bytes (-r32 <end> 24). Na ordem: quadros de exame aceitos,
+   quadros de VVM, recusados (comecaram certo e nao fecharam o
+   formato), cortados (havia marca de corte ou outro inicio no
+   meio), respostas e eventos completos, e bytes descartados
+   fora de quadro.
+
+   Pelo STM32CubeIDE nem precisa de endereco: Live Expressions
+   aceita o nome. Para o s_estado, use a forma do GDB que diz o
+   arquivo, 'mag.c'::s_estado, senao ele pode pegar o outro.
 
    Como ler:
 
@@ -397,81 +477,129 @@ B) CONTADORES POR SWD - quando nao houver cabo na CN2
                       importa.
      recebidos = 0    ninguem chegou. Confira o cruzamento
                       TX/RX, o terra, e se o MAG esta mandando.
-     erros > 0        atropelo ou quadro malformado. Se vier
-                      junto com lixo no terminal, desconfie da
-                      VELOCIDADE, nao do fio.
-     perdidos > 0     o anel encheu. Normal sem cabo na CN2.
+     erros > 0        atropelo, quadro malformado, ruido ou
+                      paridade. Se vier junto com lixo no
+                      terminal, desconfie da VELOCIDADE, nao do
+                      fio. Com o RX solto (sem resistor externo)
+                      tambem sobe: a linha flutua.
+     perdidos > 0     PERDA DE VERDADE. A fila de 1024 encheu
+                      porque o laco principal nao a esvaziou a
+                      tempo. Desde 26/11/2026 isto NAO e normal
+                      sem a CN2 - a CN2 nao tem mais nada a ver
+                      com a fila. O quadro que perdeu pedaco e
+                      jogado fora pela marca de corte, entao a
+                      tela nao mostra numero errado, mas mostra
+                      MENOS. Deve ficar em zero; se subir, anote
+                      quando e o que a tela fazia.
      estado           0 parado  1 calibrando  2 pronto
-                      3 em exame
+                      3 em exame   (o do mag.c)
+     s_cont           quadros de exame aceitos subindo = o
+                      B01.40 esta sendo entendido. recebidos
+                      subindo com quadros aceitos parados =
+                      chega byte, mas nao no formato: olhe
+                      recusados e descartados.
 
-   O LEIA-PRIMEIRO.txt traz os enderecos dos outros binarios.
+   Perda que NAO e destas: se a copia para a CN2 encher, conta
+   em s_espPerdidos (mag_uart.c, funcao magUartEspelhoPerdidos).
+   Ali o parser ja recebeu; so o terminal deixou de ver.
 
-C) O ANEL INTEIRO POR SWD - para pegar os primeiros bytes
+C) A FILA POR SWD - so para os bytes MAIS RECENTES
 
-   O anel s_anel[1024] fica logo antes desses contadores. Sem
-   cabo na CN2 ele guarda os PRIMEIROS 1024 bytes que o MAG
-   mandou desde o arranque. Da para despejar com -r32 e um
-   tamanho maior, ou pelo Memory Browser do STM32CubeProgrammer.
+   A fila e s_fila, em Application/App/magRx.c: 1024 posicoes de
+   16 bits, ou seja 2048 bytes (-r32 <end> 2048). O endereco sai
+   do nm, como acima.
+
+   NAO e mais a captura dos primeiros bytes. Como a fila e
+   esvaziada a cada volta, com ou sem CN2, ela e um anel que da
+   a volta: o que se le la e o rastro dos ULTIMOS bytes que
+   passaram, sobrescrito continuamente, e ja entregues ao
+   magProto. Serve para olhar um trecho recente sem cabo na CN2,
+   nao para reconstruir uma conversa.
+
+   Para ler o despejo:
+     - cada posicao sao 2 bytes, menor primeiro (little-endian);
+     - 0x0000 a 0x00FF e um byte do MAG;
+     - 0x0100 e a marca de corte (MAG_RX_CORTE), nao um byte;
+     - s_escreve (o proximo lugar a escrever) e s_le (o
+       proximo a ler), tambem em magRx.c, dizem onde o anel
+       esta. Com o laco rodando os dois quase sempre sao iguais
+       - a fila esta vazia -, e o mais recente fica logo antes
+       de s_escreve.
+
+   Para ver a conversa inteira, o caminho e a CN2 (item A).
 
 
 ----------------------------------------------------------------
-10. QUANDO SOUBEREM O FORMATO: ONDE PLUGAR O PARSER
+10. O PARSER JA ESTA PLUGADO: ONDE MEXER
 ----------------------------------------------------------------
 
-O ponto de entrada e um so: magUartDrena(), em
-HM_BL/Core/Src/mag_uart.c. Mas ele PRECISA MUDAR antes de
-receber o parser - nao basta acrescentar uma linha.
+!! REESCRITA EM 02/12/2026. Ate aqui esta secao ensinava a
+plugar um parser que ainda nao existia, chamando uma funcao de
+recepcao que nunca foi escrita. Desde o commit b440bbf
+(26/11/2026) o parser existe e esta ligado: e o magProto, que
+le o protocolo B01.40. A troca que a revisao A1 de 24/11 pedia
+(o leitor ser o dono do indice, e a CN2 virar so copia) foi
+feita ali.
 
-!! CORRIGIDO EM 24/11/2026 (revisao A1). Ate esta data este item
-mandava por a chamada do parser DEPOIS do usbCdcEnvia(), dentro
-da funcao como ela esta. Isso falha dos dois jeitos, e foi
-provado por programa:
+Como esta hoje, de ponta a ponta:
 
-  - SEM a CN2 (o caso do PRODUTO), magUartDrena() sai na
-    primeira linha (!usbCdcPronto()) e o parser nao recebe NADA;
-  - COM a CN2, quando ela recusa um envio o indice nao anda, e o
-    mesmo lote volta na volta seguinte: o parser recebe bytes
-    REPETIDOS (com 70 % de aceite, 1,33 vez o que entrou).
+    UART4_IRQHandler    Core/Src/mag_uart.c
+        poe cada byte (ou a marca de corte) na fila
+    magRxPoe / magRxCorta / magRxTira
+                        Application/App/magRx.c
+        a fila de 1024 posicoes de 16 bits; um produtor (a
+        interrupcao) e um consumidor (o laco)
+    magUartDrena        Core/Src/mag_uart.c
+        chamada pelo laco principal (main.c) a cada volta;
+        esvazia a fila inteira e entrega ao magProtoRecebe; a
+        copia para a CN2 vem depois e nao segura nada
+    magProtoRecebe      Application/App/magProto.c
+        o leitor do B01.40: monta o quadro de exame, conta o de
+        VVM, junta respostas e eventos
+    magProcessaRespostas
+                        Application/App/mag.c
+        chamada pelo magTick; le as respostas (eco do comando,
+        recusa, 0xF1 de "livre", 0xE0 de comando desconhecido,
+        estado pela consulta 0xA0)
+    magSensorConverte   Application/App/magSensor.c
+        passa o quadro de exame para as unidades da tela
 
-O jeito certo: o PARSER passa a ser o dono do indice de leitura,
-e a CN2 vira espelho do que o parser ja consumiu, sem poder
-segurar o indice:
+Onde mexer, conforme o que mudar:
 
-    void magUartDrena(void)
-    {
-        if(!s_pronta) return;           /* sem depender da CN2 */
-        ... tira ate 64 bytes para 'lote', ate s_escreve ...
-        if(n == 0u) return;
-        s_le = le;                      /* consumido, SEMPRE */
+  - MUDOU O FORMATO DO QUE O MAG MANDA (campo novo, outra
+    ordem, outra casa decimal): magProto.c, e a struct
+    magQuadroExame_t em magProto.h.
 
-        magRecebe(lote, n);             /* o parser, em mag.c */
+  - MUDOU O QUE UMA RESPOSTA SIGNIFICA PARA O FLUXO (o que
+    libera exame, o que conta como recusa): magProcessaRespostas
+    em mag.c.
 
-        if(usbCdcPronto())              /* espelho best-effort: */
-            (void)usbCdcEnvia(lote, n); /* recusou, perdeu so a copia */
-    }
+  - MUDOU A UNIDADE OU A CONVERSAO PARA A TELA: magSensor.c.
 
-O que se perde com isso: a captura dos PRIMEIROS 1024 bytes que
-ficava no anel sem a CN2 (item 9). Enquanto o formato ainda for
-descoberta, mantenha a funcao como esta e use a CN2; quando o
-parser entrar, faca a troca acima e confira na bancada que o
-contador de perdidos (magUartPerdidos) fica em zero sem a CN2.
+  - MUDOU UM COMANDO: mag.h (MAG_CMD_*).
 
-Recomendacao de onde por a logica: em mag.c, nao aqui. O
-mag_uart.c e cola de placa - ele sabe de pino, clock e
-interrupcao. O mag.c e o protocolo, e compila TAMBEM no
-simulador, o que quer dizer que voces conseguem escrever teste
-para o parser sem placa nenhuma. Ha 654 casos rodando hoje por
-esse caminho.
+  - mag_uart.c continua sendo so cola de placa - pino, clock,
+    interrupcao. Logica de protocolo NAO entra ali.
 
-O molde ja existe do lado do envio: magSetTransport() registra
-quem transmite. O simetrico e o magRecebe(dados, n) do esboco acima, em
-mag.c.
+magRx.c, magProto.c, mag.c e magSensor.c sao C puro e compilam
+TAMBEM no simulador, que passa bytes pela mesma fila e pelo
+mesmo leitor. Teste de parser se escreve sem placa nenhuma. Ha
+ainda o tools/mag-interop.c, que passa um arquivo de bytes do
+MAG pelo magRx, magProto e magSensor e imprime o que saiu (usado
+pelo tools/emulador-mag.py --teste).
 
-Duas coisas que a gente aprendeu aqui e que valem para o parser:
+O que o simulador NAO cobre: a interrupcao da UART4, os pinos do
+CN1 e byte estragado pelo fio de verdade. Isso so na bancada.
 
-  - NAO confie nos bytes de resposta do documento (0xF2, 0xF3,
-    0xFB, 0xFE) sem conferir na captura. O mesmo documento
-    errou os tres comandos.
+Duas coisas que a gente aprendeu aqui e que valem para quem
+mexer no parser:
+
+  - Confiem na CAPTURA antes do documento. O documento antigo
+    ("Protocolo da Comunicacao MAG I") errou os tres comandos,
+    e as respostas que ele dava (0xF2, 0xF3, 0xFB, 0xFE) e o
+    "pedir amostra" 0xEB nao existem no B01.40 - sairam do
+    codigo em 26/11/2026. O B01.40 e o documento que vale hoje,
+    e mesmo ele deve ser conferido contra o que o MAG manda.
 
   - Ao escrever teste, compare com o VALOR e nao com a
     constante. Nossos testes faziam
@@ -479,6 +607,10 @@ Duas coisas que a gente aprendeu aqui e que valem para o parser:
     o que confere a constante contra ela mesma e fica verde a
     qualquer troca de #define. Hoje eles comparam com 0xC1
     literal, mais um caso separado guardando a constante.
+
+E na bancada, com o MAG ligado e sem a CN2: o contador de
+perdidos (s_perdidos, ou magUartPerdidos) tem de ficar em ZERO.
+Se subir, e perda real - ver 9B.
 
 
 ----------------------------------------------------------------

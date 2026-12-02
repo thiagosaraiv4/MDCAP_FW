@@ -5987,6 +5987,36 @@ static void runSemMedidaTests()
                  calChartsSpanMinutes() == 60u && de400 == 3 && de200 == 3);
     }
 
+    /* --- o rotulo da janela diz o tempo que ela cobre (02/12/2026) ---
+     *
+     * O primeiro nivel nunca tem menos de um ponto por amostra: a 30 e a 60 s
+     * sao 60 amostras, meia hora e uma hora. O botao e as duas legendas diziam
+     * "10 min" nos tres intervalos, e o grafico pequeno, "30 min" ou "60 min". */
+    {
+        const QString mn = QString::fromUtf8(TXT(STR_MIN_SHORT));
+        auto tres = [](const QString & quer) {
+            for(int q = 0; q < 3; q++)
+                if(QString::fromUtf8(calChartsSpanText(q)) != quer) return false;
+            return true;
+        };
+        struct { uint16_t ivl; QString n0; } casos[] = {
+            { 10, "10 " + mn }, { 30, "30 " + mn }, { 60, "1 h" } };
+        for(auto & c : casos) {
+            examFlowAbort();
+            hmbl.settings.general.sampleIntervalS = c.ivl;
+            examFlowEnterMonitoring();
+            smPasso(1);
+            calChartsSetSource(0);
+            loadCalChartsScreen(CAL_CHART_GASES);
+            const bool n0 = tres(c.n0);
+            const QString viu = QString::fromUtf8(calChartsSpanText(0));
+            lv_obj_send_event(calChartsSpanButton(), LV_EVENT_CLICKED, NULL);   /* nivel de 1 h */
+            const bool n1 = tres("1 h");
+            navCheck(QString("graficos: a %1 s o primeiro nivel diz '%2' no botao e nas legendas (viu '%3'), e o seguinte '1 h'")
+                         .arg(c.ivl).arg(c.n0).arg(viu).toUtf8().constData(), n0 && n1);
+        }
+    }
+
     if(id)  examStoreDelete(id);
     if(idL) examStoreDelete(idL);
     examFlowAbort();
@@ -6571,6 +6601,24 @@ static void runMagZeramentoTests()
     zmTela();
     navCheck("MAG zerando: e a tela diz que o analisador esta ocupado, e nao que falhou salvar",
              zmDiz(STR_MAG_BUSY));
+
+    /* --- finalizar com a escrita falhando: o 0xCF so sai depois de salvar ---
+     * Revisao de 01/12/2026: o 0xCF saia antes de salvar; com a escrita
+     * falhando o exame seguia gravando com o MAG ja fora dele. */
+    zmPronto();
+    examFlowStartRecording();
+    examFlowTick(20000);
+    examStoreSimFailWrites(true);
+    const uint32_t idFalha = examFlowFinish();
+    examStoreSimFailWrites(false);
+    navCheck("MAG zerando: finalizar com a escrita falhando nao manda 0xCF, e o MAG e o exame seguem gravando",
+             idFalha == 0u && zmComandos(0xCFu) == 0 && magEstado() == MAG_EM_EXAME &&
+             examFlowState() == EXAM_RECORDING);
+    const uint32_t idDepois = examFlowFinish();
+    navCheck("MAG zerando: e a tentativa seguinte salva e manda um 0xCF",
+             idDepois != 0u && zmComandos(0xCFu) == 1 && magEstado() == MAG_PRONTO &&
+             examFlowState() == EXAM_FINISHED);
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
 
     zmPronto();
     examFlowStartRecording();
@@ -7813,6 +7861,9 @@ static void runPlausibilidadeTests()
     navCheck("RS-MED-03: VO2 35 nao acende",                          !plJulga(35.0f, 28.0f, 21.0f));
     navCheck("RS-MED-03: FiO2 12 % ao vivo acende sinal implausivel", plJulga(250.0f, 200.0f, 12.0f));
     navCheck("RS-MED-03: FiO2 16 % nao acende",                       !plJulga(250.0f, 200.0f, 16.0f));
+    /* O teto da FiO2 nao tinha caso (revisao de 01/12/2026). */
+    navCheck("RS-MED-03: FiO2 105 % ao vivo acende sinal implausivel", plJulga(250.0f, 200.0f, 105.0f));
+    navCheck("RS-MED-03: FiO2 95 % nao acende",                       !plJulga(250.0f, 200.0f, 95.0f));
 
     examFlowAbort();
     alarmsInit();
@@ -8323,6 +8374,22 @@ static void runRelogioSemHoraTests()
     navCheck("D-15: e o CSV diz que o inicio nao foi registrado",
              lauCampo(lauCsv(id), "Inicio") == "nao registrado");
 
+    /* A busca de paciente ficou de fora do R16-11 e dizia "00/01/1900"
+     * (revisao de 01/12/2026). O paciente so tem este exame, sem hora. */
+    {
+        const QString nomeSemHora = QString::fromUtf8(hmbl.patient.name);
+        loadCalPatientsScreen();
+        lv_textarea_set_text(calPatientsFilter(), hmbl.patient.name);
+        lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+        const QString busca = QString::fromUtf8(lv_label_get_text(calPatientsRowLabel(0)));
+        navLog << QString("      D-15: a linha da busca diz '%1'").arg(busca);
+        navCheck("D-15: a busca de paciente diz 'sem data', e nao 00/01/1900",
+                 busca.startsWith(nomeSemHora) && busca.endsWith(QString::fromUtf8(TXT(STR_NO_DATE))) &&
+                 !busca.contains("1900"));
+        lv_textarea_set_text(calPatientsFilter(), "");
+        lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+    }
+
     /* --- acertar o relogio apaga o alarme no tique seguinte --- */
     rsVoltaRelogio();
     alarmsTick(100);
@@ -8755,6 +8822,68 @@ static void runAlarmeSinalizacaoTests()
                  fAlta == 1u && pFAlta == ALARM_PRIO_HIGH &&
                  mFAlta == QString::fromUtf8(TXT(STR_AL_FIO2_HIGH)) && fNoMax == 0u);
         hmbl.settings.Alarms[FiO2].maxEnable = false;
+
+        /* VCO2, REE e FR, e a prioridade do RQ (revisao de 01/12/2026): nenhum
+         * caso os fazia disparar. As doze pontas, com os limites sugeridos:
+         * um passo fora alarma com a prioridade e a mensagem da variavel, e o
+         * limite exato nao. A FR so e vigiada no modo ventilador. */
+        {
+            const auto modoAntes = hmbl.monitor.testMode;
+            hmbl.monitor.testMode = MODE_VENTILATOR;
+            struct { sensor_t v; int16_t mn, mx; strId_t lo, hi; const char * nome; } p[] = {
+                { VCO2,  80,  450, STR_AL_VCO2_LOW, STR_AL_VCO2_HIGH, "VCO2" },
+                { REE,  800, 3000, STR_AL_REE_LOW,  STR_AL_REE_HIGH,  "REE"  },
+                { FR,     8,   35, STR_AL_FR_LOW,   STR_AL_FR_HIGH,   "FR"   },
+            };
+            auto poe = [&](sensor_t v, float x) {
+                hmbl.sensorData = dadoAntes;
+                hmbl.sensorData.VO2 = vo2; hmbl.sensorData.RQ = rq; hmbl.sensorData.FiO2 = fio2;
+                hmbl.sensorData.VCO2 = 212.0f; hmbl.sensorData.REE = 1756.0f; hmbl.sensorData.FR = 16;
+                if(v == VCO2) hmbl.sensorData.VCO2 = x;
+                if(v == REE)  hmbl.sensorData.REE  = x;
+                if(v == FR)   hmbl.sensorData.FR   = (decltype(hmbl.sensorData.FR))x;
+                for(int i = 0; i < 3; i++) alarmsTick(100);
+                return alarmsActiveCount() - base;
+            };
+            for(auto & c : p) {
+                hmbl.settings.Alarms[c.v].min = c.mn;
+                hmbl.settings.Alarms[c.v].max = c.mx;
+                hmbl.settings.Alarms[c.v].minEnable = true;
+                hmbl.settings.Alarms[c.v].maxEnable = true;
+                const uint32_t nAlto = poe(c.v, (float)c.mx + 1.0f);
+                const QString  mAl = topo();
+                const alarmPriority_t pAl = alarmsHighest();
+                const uint32_t nNoMax = poe(c.v, (float)c.mx);
+                const uint32_t nNoMin = poe(c.v, (float)c.mn);
+                const uint32_t nBaixo = poe(c.v, (float)c.mn - 1.0f);
+                const QString  mBx = topo();
+                const alarmPriority_t pBx = alarmsHighest();
+                navLog << QString("      C-B3: %1 %2..%3: acima %4 '%5', max %6, min %7, abaixo %8 '%9'")
+                              .arg(c.nome).arg(c.mn).arg(c.mx).arg(nAlto).arg(mAl).arg(nNoMax).arg(nNoMin).arg(nBaixo).arg(mBx);
+                navCheck(QString("C-B3: %1 acima do maximo e abaixo do minimo alarma (media, mensagem de %1), e nos limites exatos nao")
+                             .arg(c.nome).toUtf8().constData(),
+                         nAlto == 1u && pAl == ALARM_PRIO_MEDIUM && mAl == QString::fromUtf8(TXT(c.hi)) &&
+                         nNoMax == 0u && nNoMin == 0u &&
+                         nBaixo == 1u && pBx == ALARM_PRIO_MEDIUM && mBx == QString::fromUtf8(TXT(c.lo)));
+                hmbl.settings.Alarms[c.v].minEnable = false;
+                hmbl.settings.Alarms[c.v].maxEnable = false;
+            }
+            hmbl.monitor.testMode = MODE_SPONTANEOUS;
+            hmbl.settings.Alarms[FR].max = 35;
+            hmbl.settings.Alarms[FR].maxEnable = true;
+            const uint32_t frEsp = poe(FR, 40.0f);
+            hmbl.settings.Alarms[FR].maxEnable = false;
+            hmbl.monitor.testMode = modoAntes;
+            navCheck("C-B3: fora do modo ventilador a FR nao e vigiada", frEsp == 0u);
+
+            hmbl.settings.Alarms[RQ].max = 100;
+            hmbl.settings.Alarms[RQ].maxEnable = true;
+            hmbl.sensorData = dadoAntes;
+            hmbl.sensorData.VO2 = vo2; hmbl.sensorData.FiO2 = fio2; hmbl.sensorData.RQ = 1.01f;
+            for(int i = 0; i < 3; i++) alarmsTick(100);
+            navCheck("C-B3: o alarme do RQ e de prioridade media", alarmsHighest() == ALARM_PRIO_MEDIUM);
+            hmbl.settings.Alarms[RQ].maxEnable = false;
+        }
         hmbl.sensorData = dadoAntes;
     }
 
@@ -12241,10 +12370,12 @@ static void runNavTest()
     /* O silencio volta sozinho no tempo da norma, sem depender de o operador
      * lembrar. */
     alarmsSilence();
-    alarmsTick(ALARM_SILENCE_MS - 100);
-    navCheck("silencio ainda vale antes do prazo", alarmsAudioPaused());
-    alarmsTick(200);
-    navCheck("silencio expira sozinho", !alarmsAudioPaused());
+    /* Em numero, e nao pela macro (revisao de 01/12/2026): conferido contra
+     * ALARM_SILENCE_MS, 300 s passavam verdes. A norma do RS-ALM-03 e 120 s. */
+    alarmsTick(119900u);
+    navCheck("RS-ALM-03: a pausa ainda vale aos 119,9 s", alarmsAudioPaused());
+    alarmsTick(200u);
+    navCheck("RS-ALM-03: e acaba sozinha aos 120 s", !alarmsAudioPaused());
 
     /* Sequencia sonora. Sem placa nao ha som, entao o que se confere e o
      * PADRAO: que pulso saiu, em que altura e com que volume. Sem estes
@@ -13384,9 +13515,15 @@ static void runNavTest()
         hmbl.sensorData.VE = veSalvo;
 
         /* FiO2 alta: a medida existe, a confiabilidade dela e que nao. */
-        hmbl.sensorData.FiO2 = (float)FIO2_RELIABLE_MAX_PCT + 5.0f;
-        navCheck("FiO2 acima do limite vira motivo",
+        /* Em numero, e nao pela macro (revisao de 01/12/2026): com
+         * FIO2_RELIABLE_MAX_PCT + 5, um teto de 65 % passava verde. O
+         * RS-MED-05 diz acima de 60 %. */
+        hmbl.sensorData.FiO2 = 61.0f;
+        navCheck("RS-MED-05: FiO2 de 61 % vira motivo",
                  (examFlowWhyInvalid() & EXAM_WHY_FIO2_HIGH) != 0u);
+        hmbl.sensorData.FiO2 = 59.0f;
+        navCheck("RS-MED-05: e FiO2 de 59 % nao",
+                 (examFlowWhyInvalid() & EXAM_WHY_FIO2_HIGH) == 0u);
         hmbl.sensorData.FiO2 = fio2Salvo;
 
         /* Sensor mudo. */
@@ -13670,15 +13807,18 @@ static void runNavTest()
 
         /* Uma hora antes do limite ainda vale â€” o limite e o limite, e nao
          * "por volta de". */
-        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H - 1u) * 3600u);
+        /* Em horas escritas, e nao pela macro (revisao de 01/12/2026): com
+         * CAL_VALIDITY_H - 1 e + 1, uma validade de 72 h passava verde. O
+         * RS-ALM-12 diz 24 h. */
+        calFactorsMarkDone(appNowEpoch() - 23u * 3600u);
         alarmsTick(100);
-        navCheck("uma hora antes do limite ainda vale",
+        navCheck("RS-ALM-12: com 23 h a calibracao ainda vale",
                  !alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
 
         /* Passando da validade, levanta sozinho, sem ninguem avisar. */
-        calFactorsMarkDone(appNowEpoch() - (CAL_VALIDITY_H + 1u) * 3600u);
+        calFactorsMarkDone(appNowEpoch() - 25u * 3600u);
         alarmsTick(100);
-        navCheck("passando da validade o alarme levanta sozinho",
+        navCheck("RS-ALM-12: com 25 h o alarme de calibracao vencida levanta sozinho",
                  alarmsTechActive(ALARM_TECH_CALIB_EXPIRED));
 
         /* E abaixa sozinho ao calibrar de novo: alarme que so some por

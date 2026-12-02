@@ -438,7 +438,7 @@ TIRE OS ENDERECOS DO BINARIO QUE VOCE ACABOU DE GRAVAR:
     arm-none-eabi-nm Debug\HM_BL.elf | findstr "g_bootStep g_falta g_gpu2dErro"
 
 ou, no .map, procure o nome do simbolo. O nm fica em
-  C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins  com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*	oolsin
+  C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins  com.st.stm32cube.ide.mcu.externaltools.gnu-tools-for-stm32.*\tools\bin
 Medido no firmware de 06/09/2026, e valido SO para ele:
 
   g_bootStep   0x20257BCC    onde o arranque parou (ver secao 2)
@@ -520,40 +520,67 @@ ISTO NUNCA FOI LIGADO NUM ANALISADOR. A CN2 ja foi provada; esta
 nao.
 
 
---- LENDO O PROTOCOLO SEM TERMINAL NENHUM --------------------
+--- LENDO O MAG SEM TERMINAL NENHUM --------------------------
 
-  binario 1:  estado 0x201CF458   falhas de envio 0x201CF450
-  binario 2:  estado 0x2017F138   falhas de envio 0x2017F130
-  binario 3:  estado 0x201CF480   falhas de envio 0x201CF478
+Reescrito em 02/12/2026. Ate aqui havia tabelas de enderecos de
+"binario 1/2/3" e a frase "guarda o que chega, sem interpretar".
+As duas coisas acabaram: os enderecos eram de agosto, e desde o
+commit b440bbf (26/11/2026) o aparelho INTERPRETA o que chega,
+pelo protocolo B01.40 do MAG (resumo em ESPEC_INTERFACE_MAG4.md,
+na raiz do repositorio).
 
-    STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 0x201CF458 1
+Como e hoje: a interrupcao da UART4 poe cada byte numa fila de
+1024 posicoes (s_fila, Application/App/magRx.c); o laco
+principal chama magUartDrena() a cada volta, que esvazia a fila
+INTEIRA, com ou sem cabo na CN2, e entrega ao magProto
+(Application/App/magProto.c), o leitor do B01.40. A CN2, se
+aberta, so recebe uma copia.
 
-  estado:  0 parado   1 calibrando   2 pronto   3 em exame
-  falhas:  quantas mensagens ninguem recebeu. Com o cabo fora da
-           CN2 este numero SOBE -- e normal, e a prova de que o
-           aparelho tentou falar.
+ENDERECOS: como os do g_bootStep acima, MUDAM A CADA COMPILACAO.
+Tire do .elf que voce gravou:
 
+    arm-none-eabi-nm -l Debug\HM_BL.elf | findstr "s_rxTotal s_rxErros s_perdidos s_estado s_falhasEnvio s_cont"
 
---- E O QUE O ANALISADOR RESPONDEU ---------------------------
+O -l mostra o arquivo de cada simbolo, e isso importa: ha DOIS
+s_estado, o do mag.c (o que interessa) e o do magProto.c. O
+findstr tambem casa s_estadoRemoto. Escolha pelo arquivo.
 
-Novo em 31/08. O aparelho agora GUARDA o que chega pela serial,
-sem interpretar -- porque ninguem sabe ainda o formato.
+    STM32_Programmer_CLI -c port=SWD mode=hotplug -r32 <end> 4
 
-  binario 1:  recebidos 0x200507F0  perdidos 0x200507EE  erros 0x200507EC
-  binario 2:  recebidos 0x200004BC  perdidos 0x200004BA  erros 0x200004B8
-  binario 3:  recebidos 0x200507FC  perdidos 0x200507FA  erros 0x200507F8
+  s_estado      (mag.c)      0 parado  1 calibrando  2 pronto
+                             3 em exame
+  s_falhasEnvio (mag.c)      quantas mensagens o transporte nao
+                             conseguiu entregar. Hoje o
+                             transporte e o fio do CN1 (so no
+                             build MAG_USB=1 e a CN2): o espelho
+                             na CN2 nao conta, e cabo fora da CN2
+                             NAO faz este numero subir.
+  s_rxTotal     (mag_uart.c) recebidos: quantos bytes chegaram.
+                             MAIOR QUE ZERO ja prova que o fio e
+                             a velocidade estao certos - e a
+                             primeira coisa a olhar.
+  s_perdidos    (magRx.c)    perdidos: a fila encheu porque o
+                             laco nao a esvaziou a tempo. E PERDA
+                             REAL, com ou sem CN2 - NAO e mais
+                             "esperado sem cabo". Deve ficar em
+                             zero.
+  s_rxErros     (mag_uart.c) erros: atropelo, quadro malformado,
+                             ruido ou paridade. Se subir junto
+                             com lixo na tela, desconfie da
+                             VELOCIDADE, nao do fio.
+  s_cont        (magProto.c) seis contadores de 32 bits (leia 24
+                             bytes): quadros de exame aceitos,
+                             quadros de VVM, recusados, cortados,
+                             respostas, bytes descartados. Quadros
+                             aceitos subindo = o B01.40 esta
+                             sendo entendido.
 
-  recebidos: quantos bytes chegaram. MAIOR QUE ZERO ja prova que
-             o fio e a velocidade estao certos - e a primeira
-             coisa a olhar.
-  perdidos:  o buffer encheu porque ninguem estava drenando.
-             Sobe quando nao ha cabo na CN2, e e esperado.
-  erros:     atropelo ou quadro malformado. Se subir junto com
-             lixo na tela, desconfie da VELOCIDADE, nao do fio.
+Detalhe de cada um, e como despejar a fila: UART-DO-MAG-COMO-
+USAR.txt, secoes 6 e 9.
 
-Com um cabo na CN2, tudo o que o analisador mandar aparece no
-terminal, junto com o que o aparelho manda. Os nossos sao os
-C1, CB e CF; o resto e dele.
+Com um cabo na CN2, o terminal mostra o que o analisador manda,
+junto com o que o aparelho manda. Os nossos sao os C1, CB e CF;
+o resto e dele.
 
   (o binario 0 nao tem nada disto; ele nao fala com o MAG)
 

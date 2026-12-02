@@ -1785,7 +1785,7 @@ Cinco formatadores decimais e duas tabelas de calendário (AUD-CORE-APP-045); CV
 | `app.h:194` | cita `setAlarms.c`, que expõe só quatro variáveis | a tela é `calAlarms.c` | — |
 | DOC-SW-04 l.268-270, DOC-SW-05 §8 | `examFlow.c:301-329`, `:106-120`, `:208-212` | as linhas andaram: 389-417, 192-206, 284 | — |
 | Revisão 23/09 N-3 | `StartSetup` descarta sem encerrar o MAG | **segue no código** (`examFlow.c:196`), inalcançável pela interface; não está no DOC-SW-07 | — |
-| Revisão 23/09 item J | `examFlowFinish` encerra o MAG antes de confirmar | **segue** (`examFlow.c:421`): se o fechamento falha, a gravação continua com o MAG em PRONTO. Nada lê isso hoje: `magPedeAmostra` não tem chamador | — |
+| Revisão 23/09 item J | `examFlowFinish` encerra o MAG antes de confirmar | **corrigido em 02/12/2026**: o 0xCF só sai depois de salvar; com a escrita falhando, o MAG e o exame seguem gravando (caso "MAG zerando: finalizar com a escrita falhando …", controle P3 de `tools/controles/pendencias-0212.py`). A justificativa antiga, "nada lê isso", deixou de valer com o B01.40, em que o 0xCF faz o MAG parar de mandar quadros | — |
 | `syscalls.c:32-33` | "O [`_sbrk`] do linker script ja e usado" e o heap "carrega o pool de 512 KB do LVGL" | O `.map` mostra `libnosys.a(sbrk.o)`; o linker script não define `_sbrk`, e o pool do LVGL é vetor estático, fora do heap | — |
 | `examStore.h:336` | `examStoreNote` "Guarda em RAM; o bloco so vai para o arquivo em examStoreEnd()" | Grava na hora, `examStore.c:195` | — |
 | `examStore.h:101` | "EXAM_FORMAT_VERSION continua 2" | É 3 | — |

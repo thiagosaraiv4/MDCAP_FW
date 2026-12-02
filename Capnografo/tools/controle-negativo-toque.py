@@ -49,7 +49,11 @@ def carrega(nome, caminho):
     return mod
 
 
-# sha() e constroi() sao os do controle da bateria: uma so receita de build.
+# sha(), constroi(), grava(), conta() e aplica() sao os do controle da bateria:
+# uma so receita de build e uma so maneira de achar e trocar a ancora (com o
+# CRLF normalizado, para ancora de varias linhas casar em arquivo CRLF como o
+# calCharts.c; ate 02/12/2026 esta ferramenta trocava nos bytes crus e dizia
+# "NAO APLICADA").
 cn = carrega('controle_negativo', os.path.join(AQUI, 'controle-negativo.py'))
 
 
@@ -101,33 +105,38 @@ def main():
     quais = set(argv[1:])
     sabs = [s for s in mod.SABOTAGENS if not quais or s['id'] in quais]
 
+    # Id pedido que nao existe aborta, como no irmao desde 17/10/2026: com um
+    # nome errado nenhuma sabotagem rodava e a saida terminava em "recompilado
+    # limpo: sim".
+    desconhecidos = quais - set(s['id'] for s in mod.SABOTAGENS)
+    if desconhecidos:
+        sys.exit('id(s) que nao existem em %s: %s' % (argv[0], ', '.join(sorted(desconhecidos))))
+
     def guarda(nome, saida):
         if registro:
             open(os.path.join(registro, nome + '.txt'), 'w', encoding='utf-8').write(saida)
 
-    # tudo conferido ANTES de sabotar qualquer coisa
+    # tudo conferido ANTES de sabotar qualquer coisa, com a mesma normalizacao
+    # de quebra de linha que a troca usa
     for s in sabs:
         p = os.path.join(RAIZ, s['arquivo'])
-        n = open(p, encoding='utf-8').read().count(s['de'])
+        n = cn.conta(p, s['de'])
         if n != 1:
             sys.exit('%s: a ancora aparece %d vez(es) em %s' % (s['id'], n, s['arquivo']))
+        if cn.aplica(open(p, 'rb').read(), s['de'], s['para']) is None:
+            sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
 
     ruim = 0
     for s in sabs:
         p = os.path.join(RAIZ, s['arquivo'])
         antes = cn.sha(p)
         original = open(p, 'rb').read()
-        t = original.decode('utf-8')
-        sabotado = t.replace(s['de'], s['para'])
-        if sabotado == t:
-            # a ancora foi contada com as quebras de linha normalizadas; nos
-            # bytes do arquivo ela pode nao existir (CRLF). Sem isto a rodada
-            # mediria o build LIMPO e diria "passou verde".
-            print('== %s  %s\n   NAO APLICADA: a ancora nao casa com os bytes do arquivo' % (s['id'], s['o_que']))
-            ruim += 1
-            continue
+        sabotado = cn.aplica(original, s['de'], s['para'])
+        if sabotado is None:
+            # sem isto a rodada mediria o build LIMPO e diria "passou verde"
+            sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
         try:
-            open(p, 'w', encoding='utf-8', newline='').write(sabotado)
+            cn.grava(p, sabotado)
             feito, saida = cn.constroi()
             if not feito:
                 print('== %s  %s\n   NAO COMPILOU: %s' % (s['id'], s['o_que'], saida))
@@ -135,7 +144,7 @@ def main():
                 continue
             cod, saida, falhas, feitas = roda(mod.MODO)
         finally:
-            open(p, 'wb').write(original)
+            cn.grava(p, original)
         assert cn.sha(p) == antes, 'restauracao falhou em ' + p
         guarda(s['id'], saida)
         pega, veredito = julga(s, cod, falhas)

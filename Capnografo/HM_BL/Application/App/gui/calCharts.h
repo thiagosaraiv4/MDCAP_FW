@@ -52,6 +52,8 @@ lv_obj_t * calChartsSpanButton(void);
 
 /** Minutos que a janela cobre. **0 = o exame inteiro.** */
 uint16_t calChartsSpanMinutes(void);
+/** Teste: texto do botao (0) e das legendas de janela dos gases (1) e da FiO2 (2). */
+const char * calChartsSpanText(int qual);
 
 /** Marcas de trecho invalido da janela corrente, para o teste. */
 const uint8_t * calChartsViewBadForTest(void);

@@ -520,9 +520,22 @@ void examFlowAbort(void)
 
 uint32_t examFlowFinish(void)
 {
-    (void)magEncerraExame();   /* ver a nota em examFlowStartRecording */
+    /* O 0xCF SAI DEPOIS DE SALVAR (revisao de 01/12/2026). Saia na primeira
+     * linha: com a escrita falhando o exame seguia GRAVANDO, mas o MAG ja tinha
+     * saido do exame e parado de mandar quadros; o enlace caia em segundos, e
+     * a nova tentativa nao o religava. Hoje a escrita nao falha (backend em
+     * RAM); passa a valer com a memoria nao volatil.
+     *
+     * Fora da gravacao, encerra como antes: o MAG nao fica em exame sem exame
+     * deste lado (N-3). */
+    if(state != EXAM_RECORDING) {
+        (void)magEncerraExame();
+        return 0;
+    }
 
-    if(state != EXAM_RECORDING) return 0;
+    /* A fila primeiro: a recusa do inicio pode estar nela, e entao nao ha
+     * exame a salvar. Era o magEncerraExame que a lia. */
+    magProcessaRespostas();
 
     /* Encerrando, achou-se na fila a recusa do inicio: nao ha exame a salvar. */
     if(magTomaInicioRecusado()) {
@@ -549,8 +562,10 @@ uint32_t examFlowFinish(void)
      * estado NAO passa para FINISHED — a tela precisa poder tentar de novo. */
     if(!examStoreEnd()) {
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
-        return 0;
+        return 0;     /* o MAG segue em exame, e as amostras seguem entrando */
     }
+
+    (void)magEncerraExame();
 
     lastExamId = id;
     state = EXAM_FINISHED;

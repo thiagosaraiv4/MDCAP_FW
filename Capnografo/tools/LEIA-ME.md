@@ -40,10 +40,10 @@ dependências, com estas exceções:
 | `auditoria-quiosque.ps1` | Os `.bat` do modo quiosque funcionam a partir do pacote extraído, e o PC fica como estava? |
 | `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
 | `sim-construir.sh` | O simulador de depuração compila **e liga**? (ligação em duas etapas: o `ld` pode sair com erro calado e deixar um `.exe` zerado) |
-| `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? |
+| `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? Desde 02/12/2026 apaga o registro antes, sai 2 sem registro novo, 1 com falha ou caso que sumiu, e senão o código do simulador |
 | `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
 | `compara-capturas.py <referência> <nova>` | Alguma tela mudou desde a rodada de referência, fora do relógio de parede? Código 1 e a lista das que mudaram; `--prova <pasta>` é o controle negativo. Com ele, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas |
-| `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Uma sabotagem por build; restaura e confere o SHA-1. Chama o `sh` do Git: rodar do Git Bash |
+| `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Desde 02/12/2026 roda antes a bateria limpa e não sabota se ela tiver qualquer falha. Uma sabotagem por build; restaura e confere o SHA-1. Chama o `sh` do Git: rodar do Git Bash |
 | `bancada-desempenho.py` | **Na placa, pelo cabo do CN8:** quantos quadros por segundo, quanto dura o pior quadro, quanto do tempo vai na fonte, quanto demora o toque e em quanto tempo a numeração da GPU dá a volta (R16-05)? Lê o `g_perf` sem parar o processador, com os endereços tirados do `.elf` pelo `gdb`, e para se o `.elf` não for o do binário gravado. `--zera`, `--estresse 1`, `--estado`, `--tela <png>`; `--confere` confere o `.elf` e as contas sem placa. Roteiro em `HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md` (24/10/2026). **Desde 11/11/2026** lê também os 20 contadores da bancada 2 (áreas invalidadas e estouros, leiaute, pixels, espera da GPU, duração das tarefas das telas) e o cache de glifo quando o `.elf` os tem, segue lendo o `.elf` antigo, e grava em `D:\arquivo-capnografo\bancada-2\medidas.csv`; roteiro da bancada 2 em `D:\arquivo-capnografo\bancada-2\ROTEIRO.md`, controles em `controles/bancada-2.py` |
 | `controle-negativo.py --ancoras` | A âncora de toda sabotagem de `tools/controles/` aparece uma vez só no código? Sem compilar, em segundos. Vale depois de mexer em código que algum controle sabota: em 16/10/2026 o S2 do `roteiro.py` estava com a âncora duplicada e não rodava |
 
@@ -94,7 +94,9 @@ dos 51 glifos do Latin Extended-A trocados**, com o texto corrido idêntico — 
 **`ufl-verbatim.py`** — desmonta os literais em C de `calLicenses.c`, remonta o
 texto e compara com `Docs/Font/UFL-1.0.txt`, que é o arquivo oficial da
 Canonical. Aviso legal alterado por descuido não quebra compilação nem teste;
-este script quebra.
+este script quebra. De 13/11 a 02/12/2026 ele mesmo estava quebrado: a regex
+não casava com `static const char licencas[]` e o script parava antes de
+comparar.
 
 **`toque-real-windows.py`** — em 10/09/2026 o simulador exigia **dois toques**
 por botão no painel de toque, com o `navtest` verde e o mouse funcionando. A
@@ -176,9 +178,13 @@ desfeita tem de falhar com o mouse e com o dedo, pela checagem esperada; o
 e 4 (abortado) não contam como "pega": um modo que não mediu nada não provou
 que veria. Abre o simulador em tela cheia uma vez por sabotagem. Em 08/10: as
 cinco do `--nota` e as quatro do `--arrasto` foram pegas, uma por build, cada
-uma pela checagem esperada. Âncora de sabotagem numa linha só: o
-`calCharts.c` está em CRLF, e uma âncora que atravessa a quebra de linha não
-casa (a ferramenta acusa "NÃO APLICADA").
+uma pela checagem esperada. Desde 02/12/2026 a âncora pode atravessar a
+quebra de linha também em arquivo CRLF (o `calCharts.c`): a conferência e a
+troca são as mesmas do `controle-negativo.py` (`conta()` e `aplica()`, que
+normalizam CRLF para LF, trocam e devolvem o CRLF), e o `--ancoras` de lá
+confere também estes controles. Antes, quatro deles (T1, T4, T5 e N1) passavam
+no `--ancoras` e saíam "NÃO APLICADA" aqui. Id inexistente aborta, como no
+irmão. `python tools/autoteste-controles.py` confere tudo isso sem simulador.
 
 **`controles/tour.py`** — é do `controle-negativo.py`, o da bateria. Em 08/10
 a guarda do R8-02 saiu de `tourKey` e foi para `tourOpen`, por onde passam as

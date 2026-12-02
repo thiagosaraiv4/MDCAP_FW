@@ -868,10 +868,17 @@ static void refreshSpan(void)
         lv_snprintf(txt, sizeof(txt), "%s", TXT(STR_SPAN_ALL));
     }
     else {
-        uint16_t m = spanMin[viewSpanIdx];
-        if(m < 60u) lv_snprintf(txt, sizeof(txt), "%u %s", (unsigned)m,
-                                TXT(STR_MIN_SHORT));
-        else        lv_snprintf(txt, sizeof(txt), "%u h", (unsigned)(m / 60u));
+        /* O tempo que a janela COBRE, e nao o nome do nivel (02/12/2026). O
+         * primeiro nivel nunca tem menos de um ponto por amostra: com 30 ou
+         * 60 s sao 60 amostras, meia hora ou uma hora, e o botao dizia
+         * "10 min" enquanto o grafico pequeno da monitoracao dizia "30 min"
+         * para a mesma curva. */
+        uint32_t m = viewSpanSamples() * viewIntervalSec() / 60u;
+        if(m < 60u)             lv_snprintf(txt, sizeof(txt), "%u %s", (unsigned)m,
+                                            TXT(STR_MIN_SHORT));
+        else if(m % 60u == 0u)  lv_snprintf(txt, sizeof(txt), "%u h", (unsigned)(m / 60u));
+        else                    lv_snprintf(txt, sizeof(txt), "%uh%02u", (unsigned)(m / 60u),
+                                            (unsigned)(m % 60u));
     }
 
     lv_label_set_text(lb_span, txt);
@@ -1554,6 +1561,12 @@ uint16_t calChartsSpanMinutes(void)
 }
 
 const uint8_t * calChartsViewBadForTest(void) { return viewBadGet(); }
+
+const char * calChartsSpanText(int qual)
+{
+    lv_obj_t * l = (qual == 0) ? lb_span : (qual == 1) ? lb_window : lb_fio2Window;
+    return l ? lv_label_get_text(l) : "";
+}
 
 bool calChartsMirrorRunning(void)
 {

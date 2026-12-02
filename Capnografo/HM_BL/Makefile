@@ -127,7 +127,7 @@ APP = Application
 # A lista de fontes e montada com `make` PURO, sem chamar `find`.
 #
 # Nao e preciosismo: o CubeIDE compila com um PATH proprio, que NAO tem o `find`
-# do Unix -- e o Windows tem um `C:\Windows\system32ind.exe`, que e o
+# do Unix -- e o Windows tem um `C:\Windows\system32\find.exe`, que e o
 # comando de PROCURAR TEXTO. Ele entra no lugar, le `-name '*.c'` como texto a
 # procurar, responde "Arquivo nao encontrado - *.c" e devolve NADA. O resultado
 # nao e um erro de "find nao encontrado": e uma lista de fontes VAZIA, e o build

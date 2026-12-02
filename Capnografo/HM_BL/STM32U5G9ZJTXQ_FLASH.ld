@@ -24,7 +24,12 @@ ENTRY(Reset_Handler)
 _estack    = ORIGIN(RAM) + LENGTH(RAM);
 
 _Min_Heap_Size  = 0x400;    /* a aplicacao nao usa heap da libc; ver PORTE_U5.md */
-_Min_Stack_Size = 0x2000;   /* 8 KB: o LVGL desenha com recursao rasa mas larga */
+/* 16 KB desde 02/12/2026 (o Thiago autorizou). So muda a conferencia na
+ * ligacao: a pilha e o que sobra acima do .bss ate o _estack, e nao cresce com
+ * isto. Os 8 KB cobriam o pico medido no kit em 26/11 (5.480 B, com 2,7 KB de
+ * folga), mas nao a estimativa estatica do pior caminho (8,9 KB). Com 16 KB a
+ * ligacao falha se o .bss crescer a ponto de deixar menos que isso. */
+_Min_Stack_Size = 0x4000;
 
 MEMORY
 {

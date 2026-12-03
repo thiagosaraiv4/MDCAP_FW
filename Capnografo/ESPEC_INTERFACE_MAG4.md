@@ -132,6 +132,16 @@ comando e argumento juntos.
   desconhecidos e o estado informado pelo 0xA0. **O fluxo ainda não muda por
   causa delas**: os 40 s às cegas continuam, e a sequência completa (0xC0,
   0xC1 até o 0xF1, faixa de VE, 0xCB) é o passo seguinte.
+  > **Mudou em 01/12/2026** (só no `DEMO=0`, onde `magEsperaConfirmacao(true)`
+  > é ligado): duas respostas passaram a mexer no fluxo. Depois do 0xCF, o
+  > 0xCB seguinte espera o **0xF1 "0"** (o MAG terminou de zerar; teto de
+  > 60 s, `MAG_ZERAMENTO_MAX_MS`, e aviso se ele não vier), e o botão diz
+  > "Aguarde, zerando". E o **0xDB "1"** até 5 s depois do 0xCB, sem quadro
+  > nenhum do exame, desfaz o início (`MAG_RECUSA_JANELA_MS`). Além disso,
+  > quadro de exame com o kit fora de exame reenvia o 0xCF
+  > (`MAG_REENVIA_FIM_MS`). Continua igual: os 40 s da calibração são pelo
+  > relógio, e não pelo 0xF1; o 0xC0 e a faixa de VE não são emitidos.
+  > Conferido em `HM_BL/Application/App/mag.h` e `mag.c` em 02/12/2026.
 - O build `DEMO=0` passou a instalar o backend do MAG, a memória em RAM e o
   tique de 500 ms dos sensores.
 - O "pedir amostra" (0xEB do documento antigo) saiu: não existe no B01.40.

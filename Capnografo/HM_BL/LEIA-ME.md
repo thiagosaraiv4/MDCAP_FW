@@ -60,11 +60,26 @@ configurar antes.
 
 Passo a passo, com as telas: [Docs/COMPILAR-NO-CUBEIDE.txt](Docs/COMPILAR-NO-CUBEIDE.txt).
 
-### Uma configuração só
+### Uma configuração só na IDE; o resto sai do `Makefile`
 
 Desde **02/09/2026** o projeto tem **uma** configuração, `Debug`: o aparelho
-completo, **com a GPU NeoChrom** — a configuração pretendida do produto. Não há
-variante para escolher nem menu para trocar.
+completo, **com a GPU NeoChrom**, com os dados de demonstração (`DEMO=1`). Não
+há variante para escolher nem menu para trocar.
+
+> **Posto em dia em 02/12/2026.** O firmware que fala com o MAG (`DEMO=0`,
+> leitor do B01.40 desde 26/11/2026) e o de bancada pela CN2 (`DEMO=0
+> MAG_USB=1`, desde 27/11) **só saem pelo `Makefile`**:
+>
+> ```
+> make clean && make DEMO=0
+> make clean && make DEMO=0 MAG_USB=1
+> make clean && make            # DEMO=1, como a IDE
+> ```
+>
+> O `make clean` não é opcional ao trocar de variante. O `make` e o compilador
+> vêm dentro do CubeIDE; o caminho está em `Docs/COMPILAR-NO-CUBEIDE.txt`,
+> seção 7. São essas três configurações que compilamos e conferimos a cada
+> mudança.
 
 > ✅ **A GPU RODOU em silício.** Provada na placa em **29/08/2026**, e reconfirmada com números em 01/09: a placa foi lida por SWD com a
 > variante **com** NeoChrom gravada: `g_bootStep = 8` (arranque completo),
@@ -76,21 +91,22 @@ variante para escolher nem menu para trocar.
 > fluxo de exame, toque prolongado. O que se viu foi o arranque e a tela
 > inicial.
 >
-> Se a tela **não** acender, o binário 1 (sem GPU) continua no pacote como
-> comparação, e o binário 0 é o diagnóstico de painel. Ver
-> [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
+> Se a tela **não** acender, compile `make LV_NEMA=0` (sem GPU) para
+> comparação, e `make DIAG=1`, o diagnóstico de painel. Nenhum dos dois foi
+> recompilado desde 02/09/2026. Ver `Docs/LEIA-PRIMEIRO.txt`, seção 2.
 
-> ℹ️ **`binarios-prontos/` não está no repositório, e isso é esperado.** Ela é
-> montada no **empacotamento**, por `Docs/gera-bats-de-gravacao.py`, e só existe
-> dentro do zip entregue. Quem lê daqui não vai encontrá-la — não é arquivo
-> perdido. Auditoria de 06/09/2026 reportou a ausência como defeito; é
-> comportamento, mas o repositório não dizia isso em lugar nenhum.
+> ℹ️ **`binarios-prontos/` não está no repositório.** Era montada no
+> **empacotamento** de setembro, por `Docs/gera-bats-de-gravacao.py`, e só
+> existia dentro do zip entregue. Desde então os firmwares saem da compilação;
+> o que segue sobre ela é **histórico** (anotado em 02/12/2026).
 >
 > ⚠️ O gerador escreve num **caminho absoluto cravado** (`.../u5-amanha/...`, na
 > máquina de origem). Ele não roda em outra máquina sem edição. Dívida anotada.
 
-**As quatro variantes continuam existindo, como binários prontos** em
-`binarios-prontos/`, com `.hex` para gravar por duplo clique:
+**Histórico (02/09/2026):** as quatro variantes eram entregues como binários
+prontos em `binarios-prontos/`, com `.hex` para gravar por duplo clique. Hoje
+correspondem a `make DIAG=1` (0), `make LV_NEMA=0` (1), `make DEMO=0` (2, que
+hoje é o firmware do MAG) e ao *Build* da IDE (3):
 
 | binário | o que é |
 |---|---|
@@ -128,11 +144,19 @@ Build Finished. 0 errors, 7 warnings. (took 1m:45s)
 > deu `488216`; na pasta acima, `488296`. `data` e `bss` são idênticos, e são
 > eles que valem como conferência.
 
+> **Esses tamanhos são de 02/09/2026 e não valem mais** (anotado em
+> 02/12/2026). O `DEMO=1` de 02/12/2026, pelo `Makefile`, deu `text 535296`,
+> `data 708`, `bss 2929336`; o `DEMO=0`, `535096 / 708 / 2929336`
+> (`D:\arquivo-capnografo\bancada-12\pend0212\`, `build.txt` de cada pasta).
+> `data` e `bss` também mudam a cada mudança de código: não reprove o build
+> pelo número exato.
+
 Os 7 avisos são de código preexistente — `const` em `stbtt`, variáveis não
 usadas, um segmento RWX. Não são novos e não impedem nada.
 
 Sai em `Debug/`: `HM_BL.elf`, `HM_BL.hex` e `HM_BL.bin`, mais o `.map` e o
-`.list`. O `.hex` é o que os `.bat` de gravação usam.
+`.list`. (Até 02/12/2026 aqui se dizia que o `.hex` era o que os `.bat` de
+gravação usavam; os `.bat` saíram com `binarios-prontos/`.)
 
 ## Gravar
 
@@ -145,9 +169,10 @@ de Run no pacote, `HM_BL`, que compila a `Debug` e grava `Debug/HM_BL.elf`.
 > ✅ **É este o caminho:** *Build*, depois *Run*. A versão com GPU rodou na
 > placa em 29/08/2026 e foi reconfirmada por SWD em 01/09 (`g_gpu2dErro = 0`).
 >
-> Se a tela ficar **preta com a luz acesa**, aí sim grave o **binário 1** de
-> `binarios-prontos/` (duplo clique em `GRAVAR-1-PRIMEIRO.bat`): é a mesma
-> imagem por software puro, e serve de comparação.
+> Se a tela ficar **preta com a luz acesa**, aí sim compile e grave o `make
+> LV_NEMA=0`: é a mesma imagem por software puro, e serve de comparação. (Até
+> 02/12/2026 aqui se mandava gravar o binário 1 de `binarios-prontos/`, que não
+> existe mais.)
 
 > 💡 Se você pegou um pacote entre 01/09 e 02/09, **apague as configurações de
 > Run antigas**: houve uma versão que compilava a variante ativa e gravava
@@ -158,11 +183,26 @@ de Run no pacote, `HM_BL`, que compila a `Debug` e grava `Debug/HM_BL.elf`.
 > H743 legado — que aponta para sonda J-Link na porta 2331 e falha com
 > *"Connection timed out"*, parecendo problema de cabo. O ST-LINK usa a 61234.
 
-Sem IDE nenhuma, os `.bat` em `binarios-prontos/` gravam com duplo clique.
+Sem IDE nenhuma: `make flash` depois do `make`, ou `STM32_Programmer_CLI -c
+port=SWD -w HM_BL.hex -v -rst`. (Até 02/12/2026 aqui se falava dos `.bat` de
+`binarios-prontos/`, que saíram.)
 
 ## Tamanho
 
-Medido em 02/09/2026, nas quatro configurações, com `-Os`:
+Medido em **02/12/2026**, pelo `Makefile`, `arm-none-eabi-gcc` 14.3, `-Os`
+(`D:\arquivo-capnografo\bancada-12\pend0212\`, `build.txt` de cada pasta):
+
+| | Flash (`text`) | `data` | RAM (`bss`) |
+|---|---|---|---|
+| `DEMO=1` — o mesmo que o *Build* da IDE | 535.296 | 708 | 2.929.336 |
+| `DEMO=0` — o firmware do MAG | 535.096 | 708 | 2.929.336 |
+| `DEMO=0 MAG_USB=1` — bancada pela CN2 | 528.576 | 708 | 2.928.664 |
+
+Servem para saber se deu certo, não para reprovar o build pelo byte: cada
+commit muda os três números.
+
+**Histórico.** Medido em 02/09/2026, nas quatro configurações de então, com
+`-Os`:
 
 | | Flash (`text`) | RAM (`bss`) |
 |---|---|---|
@@ -198,7 +238,11 @@ que a IDE geraria.
 > `.fini_array` +8; `.bss` −4 e `._user_heap_stack` +4), não seção a seção.
 
 A RAM é quase toda de duas coisas conhecidas: **dois framebuffers de 768 KB** e
-o **pool do LVGL de 512 KB**. Sobram ~930 KB para pilha e crescimento.
+o **pool do LVGL de 512 KB**. ~~Sobram ~930 KB para pilha e crescimento.~~
+**Corrigido em 02/12/2026:** no `.map` do `DEMO=0` de 02/12/2026 o `.bss`
+termina em `0x202C7178` e a RAM em `0x202F0000`: sobram **167.560 B (~164 KB)**
+para a pilha, que cresce para baixo a partir do topo. A ligação exige pelo
+menos 16 KB (`_Min_Stack_Size`, desde 02/12/2026).
 
 > No H743 os framebuffers moravam em SDRAM externa. Aqui cabem dentro do chip —
 > é o que dispensa o FMC e tudo que vinha com ele.
@@ -236,8 +280,10 @@ binário é coerente: entry em flash, primeira palavra do `.bin` igual ao topo d
 RAM (`0x202F0000`) e a segunda igual ao `Reset_Handler`.
 
 Nada além disso foi verificado. A placa **acendeu** em 28/08 e responde ao
-toque; o que continua sem prova é ela **medindo** — e, desde 02/09, também o
-binário da build gerenciada, que ainda não foi gravado em silício.
+toque; o que continua sem prova é ela **medindo**. (Até 02/12/2026 esta frase
+dizia também que o binário da build gerenciada ainda não tinha sido gravado em
+silício; ele rodou na placa em 10/09/2026, na máquina do Ricardo — ver
+`Docs/COMPILAR-NO-CUBEIDE.txt`, seção 5.)
 
 ### O que já se sabe que não vai funcionar
 
@@ -246,8 +292,11 @@ binário da build gerenciada, que ainda não foi gravado em silício.
 * **Brilho não responde.** No produto é PWM por TIM15; no kit é
   `BSP_LCD_SetBrightness`. O timer roda e não chega a lâmpada nenhuma.
 * **Sem bateria, sem carga.** Não há BQ24295 nem BQ27441 no kit.
-* **Gases são simulados.** O protocolo do MAG4 não chegou; `App/sensors.c` gera
-  o dado. O aparelho desenha curvas plausíveis **sem sensor nenhum ligado**.
+* **No `DEMO=1`, gases são simulados.** O backend de demonstração gera o dado, e
+  o aparelho desenha curvas plausíveis **sem sensor nenhum ligado**. (Até
+  02/12/2026 aqui se dizia que o protocolo do MAG4 não tinha chegado: chegou em
+  26/11/2026, e o `DEMO=0` lê o MAG pelo B01.40 — ver
+  `Docs/UART-DO-MAG-COMO-USAR.txt`. Nunca foi ligado a um MAG de verdade.)
 * **Exames não persistem.** Falta o `examBackend_t` para a Octo-SPI — o kit tem
   1 Gbit soldado esperando. Ver `Docs/PORTE_U5.md`, seção 3.4.
 
@@ -320,9 +369,10 @@ So o que serve ao M33 entrou; M55 e M7 seriam megabytes inuteis:
 | *text* | 445.436 | **466.876** | +21.440 (+4,8%) |
 | `.bss` | 2.128.624 | **2.139.360** | +10.736 |
 
-> Estes numeros sao da medida do NeoChrom isolada. O firmware **de hoje**, com
-> o modo de demonstracao ligado, esta em **477 KB de flash e 2.416 KB de RAM
-> (80,3%)** -- ver [PRIMEIRA-GRAVACAO.md](PRIMEIRA-GRAVACAO.md).
+> Estes numeros sao da medida do NeoChrom isolada. O firmware de quando isto
+> foi escrito, com o modo de demonstracao ligado, estava em 477 KB de flash e
+> 2.416 KB de RAM (80,3%). **Em 02/12/2026**, o `DEMO=1` tem `text` 535.296 e
+> `bss` 2.929.336 (~2.861 KB, 95 % dos 3.008 KB) -- ver "Tamanho", acima.
 
 Os +10.736 de RAM batem com o previsto: a cola da ST reserva
 `NEMAGFX_MEM_POOL_SIZE`, que **sem vetorial** e 10.240 bytes, mais o *ring
@@ -335,13 +385,14 @@ buffer* e o handle.
 > tempo de quadro com e sem GPU.)* O ganho e
 > estruturalmente provavel e **pode ser invisivel**: se o tempo de quadro ja
 > estiver folgado, acelerar nao muda o que alguem percebe. Para comparar quando
-> houver kit: o **binário 1** (sem GPU) **e** trocar `LV_USE_NEMA_GFX` para 0 no
-> `lv_conf.h` — sao os dois lados.
+> houver kit: `make LV_NEMA=0` (sem GPU; era o "binário 1"), que desliga os
+> dois lados de uma vez — o `LV_USE_NEMA_GFX` no `lv_conf.h` e a biblioteca.
 
 #### Vetorial continua DESLIGADO, e e outra decisao
 
 `LV_USE_NEMA_VG` cobra um pool de `RESX*RESY+10K` — **385 KB** a 800×480 — para
-estencil, e a RAM ja esta em 69%. Hoje `LV_USE_VECTOR_GRAPHIC` tambem e 0 e o SVG
+estencil, e a RAM ja estava em 69% quando isto foi escrito (95 % em
+02/12/2026: nao cabe). Hoje `LV_USE_VECTOR_GRAPHIC` tambem e 0 e o SVG
 saiu do projeto, entao o "VG" do NeoChrom esta ligado no silicio e **sem uso**.
 
 > ⚠️ Armadilha para quem for ligar: o padrao de `LV_NEMA_GFX_MAX_RESY` e **600**,
@@ -410,7 +461,8 @@ HM_BL/
 **A camada de aplicação vive aqui dentro, em `Application/`.** É a mesma árvore
 que o simulador Qt compila, por `../HM_BL/Application`. Duas cópias
 divergiriam na primeira correção — e a correção costuma vir do simulador, onde
-há 654 casos automáticos e 35 capturas.
+há **1713 casos automáticos** (bateria de 02/12/2026; eram 654 quando este
+parágrafo foi escrito) e as capturas de tela comparadas contra referência.
 
 ### O que é nosso, e por quê
 
@@ -424,6 +476,11 @@ há 654 casos automáticos e 35 capturas.
 | `STM32U5G9ZJTXQ_FLASH.ld` | RAM como **um bloco** de 3.008 KB (SRAM1+2+3+5+6 são contíguas) |
 
 ### O `Makefile`, e por que ele continua aqui
+
+> **Corrigido em 02/12/2026:** para o `DEMO=1` ele não é o build, mas para o
+> `DEMO=0` (o firmware do MAG) e o `DEMO=0 MAG_USB=1` ele é o **único** caminho:
+> a IDE só tem a configuração `Debug`, de `DEMO=1`. O resto deste trecho é de
+> 02/09/2026.
 
 **Ele não é mais o build.** Desde 02/09/2026 quem compila é o CubeIDE, e o
 `Makefile` ficou como **conferência independente**: é comparando os dois

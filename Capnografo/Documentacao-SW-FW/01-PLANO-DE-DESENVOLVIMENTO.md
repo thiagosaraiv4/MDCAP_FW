@@ -102,7 +102,9 @@ fases.
 
 ## 10. Regras de trabalho em vigor
 
-- `mag_uart.*` e `demo_backends.*` só mudam com autorização expressa do RT.
+- ~~`mag_uart.*` e `demo_backends.*` só mudam com autorização expressa do RT.~~
+  Regra retirada pelo RT em 13/11/2026: não há mais arquivo protegido
+  (DOC-SW-09, regra 4). Anotado aqui em 02/12/2026.
 - Mudanças que podem reiniciar ou travar o arranque (watchdog, relógio, MPU,
   interrupção) só com a placa ligada ao depurador e a bancada ativa.
 - Conferir a branch antes de cada commit.
@@ -115,8 +117,8 @@ fases.
 |---|---|
 | Aprovação formal de documentos | não há assinaturas nem controle de revisão de documento além do git |
 | Revisão de código por pessoa | as revisões registradas são de agentes de IA (§2) |
-| Teste de unidade isolado | a bateria é de integração no simulador; não há ferramenta de teste de unidade nem medida de cobertura (§11.1) |
-| Padrão de codificação e análise estática | nenhum adotado, e nenhuma ferramenta (§11.1) |
+| Teste de unidade isolado | a bateria é de integração no simulador; não há ferramenta de teste de unidade. A cobertura da bateria é medida desde 25/11/2026 (§11.1) |
+| Padrão de codificação e análise estática | padrão nenhum adotado. Desde 02/12/2026 há ferramenta: cppcheck 2.19.1, com linha de base fora do repositório (`D:\arquivo-capnografo\cppcheck\LINHA-DE-BASE.md`); a adoção do MISRA segue sem decisão (§11.1) |
 | IEC 60601-1, cláusula 14 | desempenho essencial e validação do PEMS não escritos (§4, §11.1) |
 | Verificação no alvo | quase nenhuma |
 | Classe de segurança | não atribuída (DOC-SW-02) |
@@ -142,7 +144,9 @@ coisas:
 3. a engenharia que a classe C costuma cobrar: padrão de codificação, análise
    estática, teste de unidade, watchdog, guarda de pilha;
 4. a medida real: o MAG4 ainda não manda o formato dos dados, e o firmware
-   continua sendo um demonstrador de tela.
+   continua sendo um demonstrador de tela. (Em 02/12/2026: o protocolo do MAG,
+   B01.40, chegou em 26/11/2026 e a recepção foi feita, mas nada rodou com o
+   MAG real; a memória segue em RAM.)
 
 | Ponto | Onde estamos em 23/10 | |
 |---|---|---|
@@ -152,13 +156,13 @@ coisas:
 | Arquitetura e segregação | arquitetura documentada e conferida no código (DOC-SW-04). Não há segregação: uma imagem só, sem RTOS e sem MPU, com alarme, cálculo e tela no mesmo laço do LVGL. Sem segregação, todo o firmware fica na classe da parte mais grave | 🔴 assumido |
 | Projeto detalhado (5.4) | o DOC-SW-05 descreve módulos, e não cada unidade | 🟡 |
 | Padrão de codificação (5.1.4) | nenhum adotado. Só `-Wall -Wextra` no Makefile; o build do CubeIDE só tem `-Wall` | 🔴 |
-| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` saiu do binário em 25/11/2026; o `malloc` da newlib continua no binário, referenciado pelo `snprintf` (`__ssputs_r`, `__submore`) e pelo `mktime` (`_tzset_unlocked_r`), conforme o mapa de ligação; medido no kit em 26/11/2026 (bancada 10), o `_sbrk` não foi chamado depois do percurso completo (DOC-SW-06 §1.3); o `_sbrk` sem limite continua | 🔴 |
+| Memória dinâmica depois do arranque | não atende. O LVGL aloca no pool de 512 KiB a cada troca de texto, e trava em `while(1)` se o pool acabar (R-1). A `String` saiu do binário em 25/11/2026; o `malloc` da newlib continua no binário, referenciado pelo `snprintf` (`__ssputs_r`, `__submore`) e pelo `mktime` (`_tzset_unlocked_r`), conforme o mapa de ligação; medido no kit em 26/11/2026 (bancada 10), o `_sbrk` não foi chamado depois do percurso completo (DOC-SW-06 §1.3); ~~o `_sbrk` sem limite continua~~: desde 26/11/2026 o `_sbrk` é o de `HM_BL/Core/Src/syscalls.c` e recusa todo pedido, parando com a tela vermelha (`g_falta` 8). O pool do LVGL continua | 🔴 |
 | Recursão e pilha | **analisadas em 25/11/2026** (`tools/pilha-pior-caso.py`, `HM_BL/Docs/PILHA-PIOR-CASO-2026-11-25.md`): limite composto de ~8,9 KB contra ~171 KB livres; 29 funções em recursão, do LVGL e do rasterizador; 422 chamadas por ponteiro sem destino conhecido. **Medida no kit em 26/11/2026** (bancada 10, K7, build pintado): 5.480 B no pior momento de um percurso completo, que é a montagem das telas no arranque. Falta a guarda: nem `MSPLIM`, nem MPU (P-20) | 🟡 |
 | SOUP (7.1) | 14 componentes conferidos no binário, com os requisitos de cada um, e as anomalias publicadas avaliadas para todos, em 14 e 23/10 (DOC-SW-06 §1.3). Abertos: a correção `40a64b3` da NemaGFX e três possíveis defeitos de tela, para a bancada; um defeito latente no driver do carregador; a licença da NemaGFX; a LGPL ligada estaticamente | 🟡 |
-| Teste de unidade com cobertura (5.5) | não há teste de unidade isolado. Há a bateria de integração no simulador (1.542 verificações em 25/11/2026), e cada caso só é aceito se falhar com a correção desfeita. **Desde 25/11/2026 a cobertura dela é medida** (`tools/sim-cobertura.sh`, `HM_BL/Docs/COBERTURA-BATERIA-2026-11-25.md`): 96,9 % das linhas e 79,2 % dos desvios de `Application/App` | 🟡 |
-| Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 81 requisitos. Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
-| Análise estática | nenhuma ferramenta | 🔴 |
-| Watchdog | não há: é o R-1, vetado pelo RT até a placa estar no depurador. Hoje uma falha grave pisca o LED com as interrupções desligadas (`Error_Handler`, `main.c:606`), e a tela segue mostrando a última imagem: congelada, mas parecendo viva (P-02) | 🔴 planejado |
+| Teste de unidade com cobertura (5.5) | não há teste de unidade isolado. Há a bateria de integração no simulador (1.542 verificações em 25/11/2026; 1.713 em 02/12/2026), e cada caso só é aceito se falhar com a correção desfeita. **Desde 25/11/2026 a cobertura dela é medida** (`tools/sim-cobertura.sh`, `HM_BL/Docs/COBERTURA-BATERIA-2026-11-25.md`): 96,9 % das linhas e 79,2 % dos desvios de `Application/App` | 🟡 |
+| Rastreabilidade | o ponto mais forte: gerada e conferida por script (`tools/gera-rastreabilidade.py`), perigo → requisito → código → caso → situação, para 81 requisitos em 23/10 (88 em 02/12/2026). Faltam o nível de unidade e o elo com o registro de cada rodada | 🟢/🟡 |
+| Análise estática | ~~nenhuma ferramenta~~. Desde 02/12/2026, cppcheck 2.19.1 com o complemento MISRA, linha de base em `D:\arquivo-capnografo\cppcheck\LINHA-DE-BASE.md`: 36 avisos sem o MISRA (nenhum erro; 1 warning, conferido como falso positivo; 35 de estilo) e 3.909 avisos MISRA C:2012. Só uma configuração analisada (`DEMO=1`), e o MISRA sem o texto das regras. Adotar o MISRA como padrão, e com quais desvios, é decisão do RT ainda não tomada | 🟡 |
+| Watchdog | não há: é o R-1, vetado pelo RT até a placa estar no depurador. ~~Hoje uma falha grave pisca o LED com as interrupções desligadas (`Error_Handler`, `main.c:606`), e a tela segue mostrando a última imagem: congelada, mas parecendo viva (P-02)~~. Desde 17/11/2026 a falha grave pinta a tela de vermelho e pisca os LEDs (`Error_Handler` e `FaltaFatal`, provado no kit na bancada 6); continua sem reinício. Seguem congelando a tela sem aviso a IRQ sem tratador e o laço vivo preso (bancada 9, K8): resíduo do P-02 | 🔴 planejado |
 | Injeção de falhas | no simulador: enlace caído, quadro recusado, bloco gravado com um byte trocado (CRC), gravação que falha (R16-13), reinício no meio do exame (R16-07), cabeçalho e amostras forjados no disco (R16-28). Na placa, nada. Não há CRC da memória de programa nem detecção de estouro de pilha, e a gravação no firmware ainda é em RAM | 🟡 |
 
 **O que o texto de referência dizia e a norma não diz.**
@@ -204,7 +208,9 @@ coisas:
    as severidades e o desempenho essencial;
 2. uma linha de base MISRA em `Application/App`, com o cppcheck e o complemento
    MISRA (gratuito, cobre parte das regras) ou uma ferramenta paga; dela sai o
-   plano de desvios;
+   plano de desvios; (feita em 02/12/2026 com o cppcheck 2.19.1, em
+   `Application/App` e `Core/Src`: 3.909 avisos MISRA, `D:\arquivo-capnografo\cppcheck\LINHA-DE-BASE.md`;
+   falta a decisão de adotar o MISRA e o plano de desvios);
 3. teste de unidade com cobertura nos arquivos acima (a cobertura da bateria
    de integração já é medida desde 25/11/2026: é a linha de base);
 4. ~~análise de pilha, para ter o pior caso e achar recursão~~: feita em

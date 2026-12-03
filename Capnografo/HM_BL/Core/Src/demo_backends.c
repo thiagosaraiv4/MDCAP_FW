@@ -15,9 +15,12 @@
  *
  * O que ele instala:
  *
- *   SENSORES     Mesma cenografia do simulador, byte a byte a mesma conta.
- *                Adulto ventilado tipico com deriva lenta. NAO e modelo
- *                fisiologico -- e cenografia para avaliar a interface.
+ *   SENSORES     Senoide em torno de VO2 250 e FiO2 40. Adulto ventilado
+ *                tipico com deriva lenta. NAO e modelo fisiologico -- e
+ *                cenografia para avaliar a interface. Ate 17/09/2026 era a
+ *                mesma conta do simulador; desde entao o simulador reproduz
+ *                um exame real em loop (f3858ca) e as duas fontes diferem
+ *                (conferido em 02/12/2026, ver abaixo).
  *
  *   AJUSTES      Persistencia em RAM. Sobrevive a navegacao, NAO sobrevive ao
  *   CALIBRACAO   reinicio. E de proposito: o produto vai gravar em flash ou na
@@ -72,9 +75,16 @@
 /* ==========================================================================
  * Sensores sinteticos
  *
- * A conta e a MESMA do simulador (QtLvgl/sim_stubs.cpp), de proposito: se a
- * curva no painel nao parecer a do simulador, a diferenca esta no desenho ou no
- * painel, e nao no dado. Duas cenografias diferentes tirariam essa conclusao.
+ * Nasceu como a MESMA conta do simulador, de proposito: se a curva no painel
+ * nao parecesse a do simulador, a diferenca estaria no desenho ou no painel, e
+ * nao no dado.
+ *
+ * ISSO DEIXOU DE SER VERDADE EM 17/09/2026 (conferido em 02/12/2026). Desde o
+ * f3858ca o simulador (Simulador/sim_stubs.cpp, simPoll) nao gera mais esta
+ * senoide: reproduz em loop um exame real (Simulador/dados/simulador_loop.csv,
+ * 56 amostras de 10 s) e, sem exame em curso, entrega o ar (VO2 e VCO2 zero).
+ * Esta conta aqui ficou como era. Na bancada, curva diferente da do simulador
+ * NAO aponta para o desenho nem para o painel: os dados ja sao outros.
  * ========================================================================== */
 
 static uint32_t demoSeq;

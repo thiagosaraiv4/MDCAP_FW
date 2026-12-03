@@ -86,11 +86,13 @@ compartilhavam a aplicação, que hoje é `HM_BL/Application/`.
 
 **2. O firmware do H743 não linka desde 11/08/2026**, e isso é deliberado: a
 placa H7 saiu do projeto. Não gaste tempo tentando fazê-lo linkar. O simulador Qt
-continua sendo onde o comportamento se verifica — 654 casos e 35 capturas.
+continua sendo onde o comportamento se verifica — 654 casos e 35 capturas
+quando isto foi escrito; **1713 casos em 02/12/2026**.
 
 O que **existe** e é aproveitável: a camada de aplicação inteira — telas,
 máquina de estados do exame, alarmes, persistência, cálculo, internacionalização
-— verificada por 654 casos automáticos e 35 capturas de tela. É essa camada que
+— verificada por 654 casos automáticos e 35 capturas de tela (1713 casos em
+02/12/2026). É essa camada que
 tem de subir no kit.
 
 ---
@@ -315,7 +317,8 @@ stm32cubeidec.exe --launcher.suppressErrors -nosplash \
 O esperado é `0 errors` e 7 avisos preexistentes. Símbolo que falta aparece aqui,
 que era justamente o que o `-fsyntax-only` não pegava.
 
-**2. A bateria do simulador — 654 verificações de comportamento, em segundos.**
+**2. A bateria do simulador — 654 verificações de comportamento, em segundos**
+(1713 em 02/12/2026).
 Ela roda a mesma camada de aplicação que o firmware compila, no PC:
 
 > ℹ️ **O simulador não vai no pacote de entrega** — ele não é necessário para
@@ -342,7 +345,10 @@ HM_BL_NAVTEST=nav.log ./QtLvgl.exe
   ligado** — não confunda isso com "está medindo".
 * **Bateria e carga** (`BQ24295`, `BQ27441`): I²C, nunca exercitado em hardware.
 * **Nada foi testado em placa.** Os 654 casos e as 35 capturas rodam no
-  simulador, que não tem LTDC, DMA2D, cache, MPU nem interrupções.
+  simulador, que não tem LTDC, DMA2D, cache, MPU nem interrupções. *(Nota de
+  02/12/2026: a bateria tem 1713 casos e continua só no simulador; a placa
+  roda desde 28/08/2026 — tela, toque e GPU —, mas a UART4 do MAG, a bateria e
+  a carga seguem sem prova em hardware.)*
 * **Este kit não tem cartão microSD.** Se o produto previr exportação por cartão,
   ela não se prova aqui — o `exportOpen/Write/Close` fica sem destino.
 

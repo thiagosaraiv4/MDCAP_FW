@@ -1,11 +1,16 @@
 ﻿================================================================
-   COMECE POR AQUI  -  gravar pelo STM32CubeIDE
+   COMECE POR AQUI  -  gravar no STM32U5G9J-DK2
 ================================================================
 
->>> VOCE NAO PRECISA COMPILAR NADA. <<<
-
-Os arquivos prontos ja estao na pasta binarios-prontos/.
-Compilar e opcional, e foi justamente onde travou da outra vez.
+>>> REESCRITO EM 02/12/2026. A versao anterior era do pacote de
+    02/09/2026: mandava clicar em GRAVAR-1-PRIMEIRO.bat, dentro
+    de binarios-prontos/, e dizia que o pacote trazia QUATRO
+    configuracoes de Run e que NAO se devia marcar "Copy projects
+    into workspace". Nada disso vale hoje: nao ha binario pronto
+    no repositorio, ha UMA configuracao de Run, e a caixa tanto
+    faz desde 04/09/2026. Se voce recebeu um zip antigo com
+    binarios-prontos/, ele ainda grava, mas e firmware de
+    setembro.
 
 O detalhe todo esta no LEIA-PRIMEIRO.txt, ao lado. Este e o
 caminho curto.
@@ -24,92 +29,58 @@ caminho curto.
 
 
 ----------------------------------------------------------------
-2. GRAVAR  -  clique duas vezes, e so
+2. QUAL FIRMWARE
 ----------------------------------------------------------------
 
-Dentro da pasta  binarios-prontos/  ha quatro arquivos que
-comecam com GRAVAR. Clique duas vezes neste:
+    DEMO=1   para VER a interface: dados de demonstracao, sem
+             sensor nenhum. E o que o CubeIDE compila.
+    DEMO=0   para o MAG: le o analisador pela serial do CN1.
+             So sai pelo Makefile.
 
-        GRAVAR-1-PRIMEIRO.bat
-
-Ele faz tudo sozinho: acha o gravador dentro do seu CubeIDE,
-grava, e escreve na tela se deu certo. Voce nao digita nada.
-
-Vai abrir uma janela preta que pede para apertar uma tecla, e
-depois mostra o resultado. Se aparecer:
-
-    GRAVOU. Agora CONTE ATE DEZ olhando a tela.
-        -> deu certo, va para o passo 3
-
-    NAO GRAVOU. Codigo de erro: ...
-        -> confira o cabo e a chavinha e tente de novo. Se
-           insistir, mande uma FOTO DA JANELA inteira
-
->>> A janela nao fecha sozinha. Leia antes de fechar.
-
-Os outros tres .bat sao para depois, e o proprio nome diz
-quando usar cada um:
-
-    GRAVAR-0-DIAGNOSTICO.bat   so se o 1 nao acender (passo 7)
-    GRAVAR-2-SEM-DADOS.bat     so se pedirmos
-    GRAVAR-3-COM-GPU.bat       so depois que o 1 funcionar
+Para a primeira vez, o DEMO=1.
 
 
 ----------------------------------------------------------------
-2-bis. SE PREFERIR FAZER PELA JANELA DO CubeIDE
+3. COMPILAR E GRAVAR PELO CubeIDE (o DEMO=1)
 ----------------------------------------------------------------
-
-Nao e preciso -- o .bat acima ja resolve. Mas se quiser:
 
   1. File > Import > General > Existing Projects into Workspace
-     e aponte para a pasta  HM_BL  de dentro do zip
-     (nao marque "Copy projects into workspace")
+     e aponte para a pasta  HM_BL
+     ("Copy projects into workspace": tanto faz)
 
-  2. Run > Run Configurations...
+  2. Clique no projeto HM_BL no Project Explorer, e
+     Project > Build Project  (Ctrl+B). Leva mais de um minuto.
 
-     O pacote traz QUATRO configuracoes prontas, uma por
-     variante. Elas COMPILAM antes de gravar, entao servem para
-     quem vai alterar o firmware -- nao para so gravar o binario
-     pronto.
+  3. Run > Run Configurations... > STM32 C/C++ Application >
+     HM_BL > Run.
 
-     Para gravar o .elf pronto SEM compilar, de duplo clique em
-     "STM32 C/C++ Application" para criar uma nova.
+     E UMA configuracao so, que vem no projeto: compila a Debug
+     e grava Debug/HM_BL.elf.
 
-  3. Aba Main, campo "C/C++ Application:"
-     Aponte para binarios-prontos/
-     1-COMECE-AQUI-app-completo-sem-gpu.elf
-
-     E na aba Startup, DESMARQUE a compilacao antes de rodar --
-     senao a IDE compila o projeto e grava o binario dela, nao
-     o que voce apontou.
-
-  4. Na mesma aba, em "Build (if required) before launching",
-     marque "Disable auto build".
-     E isso que evita o erro de compilacao.
-
-  5. Run
-
->>> Se mesmo assim ele insistir em compilar e der erro, NAO
-    tente consertar. Copie a mensagem de erro inteira e mande
-    para nos. O .bat do passo 2 grava sem compilar.
+Passo a passo, com as mensagens de erro conhecidas:
+COMPILAR-NO-CUBEIDE.txt.
 
 
 ----------------------------------------------------------------
-3. QUAL ARQUIVO USAR
+3-bis. COMPILAR E GRAVAR PELO Makefile (DEMO=0 e os outros)
 ----------------------------------------------------------------
 
-De cada binario ha o .hex e o .bin (e, do binario 1, tambem
-o .elf) com o mesmo nome:
+Dentro de HM_BL/, com o make que vem no CubeIDE (o caminho dele
+esta no LEIA-PRIMEIRO.txt, secao 10):
 
-    .hex   USE ESTE. Ja sabe onde se gravar.
-    .elf   serve igual, e e o que a janela do CubeIDE pede
-    .bin   so se pedirem. Ele NAO sabe o endereco, e voce tem
-           de digitar 0x08000000 na hora. Errar esse numero
-           grava no lugar errado.
+    make clean && make DEMO=0
+    make flash
 
-O primeiro a gravar e:
+O "make clean" NAO e opcional ao trocar de variante: sem ele sai
+o binario anterior.
 
-    1-COMECE-AQUI-app-completo-sem-gpu
+Sem make e sem IDE, com um .hex na mao:
+
+    STM32_Programmer_CLI -c port=SWD -w HM_BL.hex -v -rst
+
+Use o .hex (ja sabe onde se gravar) ou o .elf. O .bin so se
+pedirem: ele NAO sabe o endereco, e voce tem de digitar
+0x08000000 na hora.
 
 
 ----------------------------------------------------------------
@@ -128,12 +99,14 @@ Conte ate dez antes de achar que nao funcionou.
 
 Em qualquer caso, acendendo ou nao:
 
-  >>> UMA FOTO DA TELA. <<<
+  >>> UMA FOTO DA TELA, e qual firmware foi gravado. <<<
 
 E, junto, responda duas coisas:
 
-  a) a tela esta PRETA MAS ILUMINADA, ou APAGADA DE VERDADE?
-     (sao problemas diferentes, e a foto resolve)
+  a) a tela esta PRETA MAS ILUMINADA, VERMELHA, ou APAGADA DE
+     VERDADE? (sao problemas diferentes, e a foto resolve.
+     VERMELHA quer dizer que o firmware parou e anotou onde -
+     LEIA-PRIMEIRO.txt, secoes 7 e 8)
 
   b) algum LED esta piscando? Qual cor? Piscando ou aceso fixo?
      Os que interessam sao o VERMELHO e o VERDE pequenos, perto
@@ -142,28 +115,29 @@ E, junto, responda duas coisas:
 
 
 ----------------------------------------------------------------
-5-bis. ATENCAO: A CALIBRACAO AGORA LEVA 40 SEGUNDOS
+5-bis. A CALIBRACAO LEVA 40 SEGUNDOS
 ----------------------------------------------------------------
 
-Antes levava 5 segundos. NAO TRAVOU.
+NAO TRAVOU. Sao os 40 segundos da autocalibracao do analisador
+de gas, e a tela espera por ele. Conte 40 antes de achar que
+parou.
 
-Sao os 40 segundos que o analisador de gas de verdade leva para
-aquecer, e a tela passou a esperar por ele. Conte 40 antes de
-achar que parou.
+No DEMO=0, depois de encerrar um exame, o botao diz "Aguarde,
+zerando" ate o analisador terminar - no maximo 60 segundos.
 
 
 ----------------------------------------------------------------
 5-ter. A PORTA SERIAL DA CN2
 ----------------------------------------------------------------
 
-Os binarios 1, 2 e 3 criam uma PORTA SERIAL no computador.
+O firmware cria uma PORTA SERIAL no computador.
 
 Para ver: ligue um SEGUNDO cabo USB-C no outro conector, o CN2
 (o de gravar e o CN8). O Windows reconhece sozinho, sem
 instalar nada.
 
 >>> ISTO JA FOI VISTO FUNCIONANDO, em 29/08. Se nao aparecer,
-    avise -- mas nao e mais a primeira vez.
+    avise.
 
 Abrindo um terminal nessa porta aparecem os comandos que o
 aparelho manda ao analisador de gases:
@@ -172,7 +146,7 @@ aparelho manda ao analisador de gases:
     CB  ao iniciar exame
     CF  ao encerrar
 
-Se voce tem foto antiga mostrando E2, EA e ED, era o binario
+Se voce tem foto antiga mostrando E2, EA e ED, era o firmware
 anterior. Os numeros mudaram em 31/08, a pedido de quem conhece
 o modulo.
 
@@ -188,25 +162,30 @@ Acabou, deu certo. Pode tocar na tela e navegar.
 
 Coisas que NAO funcionam de proposito neste kit, e nao sao
 defeito: o alarme nao apita (nao tem buzzer), nada e salvo ao
-desligar, e nao ha gas de verdade - os numeros que se mexem sao
-simulados.
+desligar, e no DEMO=1 nao ha gas de verdade - os numeros que se
+mexem sao simulados. No DEMO=0 sem o analisador ligado, a tela
+fica sem numeros e com "Sem comunicacao".
 
 
 ----------------------------------------------------------------
 7. SE A TELA NAO ACENDER
 ----------------------------------------------------------------
 
-Clique duas vezes no proximo:
+NAO grave outra coisa por cima ainda: o firmware anotou ate onde
+chegou, e gravar apaga. Leia o LEIA-PRIMEIRO.txt, secao 8
+(g_bootStep e g_falta), ou mande a foto e os LEDs.
 
-    GRAVAR-0-DIAGNOSTICO.bat
-
-Ele nao mostra o aparelho: mostra QUATRO FAIXAS COLORIDAS
-(vermelha, verde, azul e branca) que se invertem a cada segundo,
-com os dois LEDs piscando juntos.
+Se for preciso separar "programa" de "tela", existe o
+diagnostico de painel (make DIAG=1). Ele nao mostra o aparelho:
+mostra QUATRO FAIXAS COLORIDAS (vermelha, verde, azul e branca)
+que se invertem a cada segundo, com os dois LEDs piscando juntos.
 
   - Se as faixas aparecerem, o problema e do programa e nao da
     tela. Ja e uma resposta, e das boas.
   - Se nao aparecer nada, pare por aqui e mande a foto. Nao
-    adianta gravar os outros dois.
+    adianta gravar outro.
+
+Ele nao e recompilado desde 02/09/2026; confira o tamanho antes
+de gravar (LEIA-PRIMEIRO.txt, secao 2).
 
 Foto nos dois casos.

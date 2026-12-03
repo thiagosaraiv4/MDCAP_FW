@@ -77,9 +77,16 @@ soma o pior callback ao pior caminho do `main` como se viessem juntos. Folga
 medida até os 8 KiB: 2.712 B. Fora da medida: alarme técnico, USB e o caminho
 de falta. O heap da newlib ficou em 0 B (o `_sbrk` não foi chamado).
 
-## Recomendação, sem mudança feita
+## Recomendação (feita em 02/12/2026)
 
-O linker script reserva `_Min_Stack_Size = 0x2000` (8 KB) só como conferência
+> **Feito em 02/12/2026, no commit `c2505d7`, com o OK do Thiago:** o
+> `_Min_Stack_Size` do `STM32U5G9ZJTXQ_FLASH.ld` passou de `0x2000` (8 KB) para
+> `0x4000` (16 KB). Conferido no `.map` dos três builds de 02/12/2026
+> (`D:\arquivo-capnografo\bancada-12\pend0212\`, `DEMO=1`, `DEMO=0` e `DEMO=0
+> MAG_USB=1`): `_Min_Stack_Size = 0x4000`, e os três ligam. O texto abaixo é a
+> recomendação como foi escrita em 25/11, quando o valor ainda era 8 KB.
+
+O linker script reservava (até 02/12/2026) `_Min_Stack_Size = 0x2000` (8 KB) só como conferência
 na ligação. Esse valor está **abaixo** do limite composto (8,9 KB). Não é defeito,
 porque a pilha usa toda a RAM livre (~171 KB), mas a conferência não protege nada.
 Subir para 16 KB (`0x4000`) faria a ligação falhar se um dia a `.bss` crescer

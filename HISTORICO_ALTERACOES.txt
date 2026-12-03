@@ -330,3 +330,85 @@ Marcos, para orientar a busca:
 - 27/10  Simulador: imagem centralizada, ampliacao mais nitida e
          titulo so com o nome no release; pacote 1.0.14 refeito
          (54e505fc), com o toque real do Windows passando
+
+Acrescimo de 02/12/2026: as linhas abaixo resumem, por dia, o git log
+(git log --since=2026-10-27) e as secoes do ESTADO_DO_PROJETO.md. O
+detalhe, com as provas, continua no ESTADO. "Sem janela" quer dizer que a
+contagem e da bateria rodada sem janela, nao da rodada oficial.
+
+- 28/10  D-20: o PROT volta, pelo nitrogenio urinario de 24 h digitado
+         no proprio arco (0765b93); pacote 1.0.14 refeito com ela.
+         Bateria 1310/0
+- 30/10  auditoria de Core e Application/App: 58 achados, quatro
+         altos, nenhum corrigido no dia (9faae2c,
+         HM_BL/Docs/AUDITORIA-CORE-APP-2026-10-30.md)
+- 31/10  auditoria, so no simulador: prioridade 1 e achados medios sem
+         decisao (f7534d6) e, a noite, os achados sem trava (0813f7b,
+         030 a 034, 037 a 041, 043, 046, 048, 049, 051, 052 e 055). Os
+         dois commits foram ao GitHub em 01/11. Bateria 1403/0
+- 10/11  o dev kit chegou e fica ligado neste PC; primeira sessao no
+         kit: o peso era a fonte TrueType, e o cache de glifo entrou
+         (7d83e8b). Rodada oficial 1409/0
+- 11/11  bancada 2: contadores de quadro e tres correcoes com a tela
+         identica (e9c1a38), medidas no kit com e sem toque (fb45972);
+         a espera da GPU letra a letra fica como esta. A noite, a troca
+         de tela medida por funcao no kit: sem defeito escondido, e com
+         ajustes a troca de pagina inteira nao chega a 55 quadros/s.
+         Bateria 1448/0
+- 12/11  auditoria do codigo e analise da arquitetura grafica
+         (c0b7316); a invalidacao deixa de percorrer as paginas
+         escondidas (d2f2380, uma linha no LVGL), medida no kit; bancada
+         3: o rasgo nas trocas de tela era o desenho no buffer que o
+         LTDC ainda varria, corrigido (2a3e333 e 9686731) e visto no
+         painel
+- 13/11  graficos ampliados e licencas com o Thiago no painel (98a2936,
+         11e9f39, 6299ffd); licencas em blocos de paragrafos (af8189f);
+         acabam os arquivos protegidos; terceiro framebuffer desistido;
+         escalas como imagem e display a 8 ms (ec8bb20). Bateria 1456/0
+- 14/11  o slider de brilho passa a mudar o painel (548c7f9); bateria e
+         documentos da revisao de 13/11 (99c1ed4); trava de direcao do
+         arraste no ramo arrasto-trava-direcao (fc1132c, 43beb91)
+- 16-17/11  cinco auditorias de agentes: contas (8fa73f2), alarmes e
+         armazenamento (75c4d9d), paradas visiveis com tela vermelha
+         (35ef3c3, em ramo). A noite, com o kit, a trava do gesto e as
+         paradas entram no main (9a97bde e aa4c7a4, commits com data de
+         18/11, pouco depois da meia-noite) e o push sai (d7ef017).
+         Bateria 1473/0
+- 18/11  bancada 5 medida: envio por lista e volta do contador da GPU,
+         R16-05 (4e0fca8, 9c4291e), provados no kit; abertura fluida
+         (0696043); decisoes 1 a 7 do RT do DOC-SW-15 (87bc6e0); revisao
+         das mudancas de 17 e 18/11 por cinco agentes no Opus 5.5,
+         corrigida em edc4f07. Bateria 1498/0 (sem janela)
+- 24/11  pacote 1.0.15 do simulador, para um medico (a6463bc); quatro
+         revisoes sem bancada (protocolo do MAG, persistencia, alarmes
+         contra a 60601-1-8, rastreabilidade 62304), com as correcoes de
+         a039fdc a 458ce35; push; bancada 9 no kit: passaram E1 a E6 e
+         o K6; botoes da Manutencao corrigidos (e9434ae). Bateria 1534/0
+- 25/11  bancada 9, bloco 2: o K5 falhou (o relogio adianta 0,95 %) e o
+         K8 confirma o residuo do P-02; sessao autonoma (A9, C-B3, B-3,
+         B-7, D-11 a D-17); manual do usuario; relatorio SW/FW emitido
+         (1c61017); pior caso da pilha e a leitura do BQ24295 que nao
+         grava mais (8d16c2b); String do carregador tirada (987d0ec);
+         cobertura da bateria medida (41c54ec); ajustes gerais gravam ao
+         escolher (dcecb27); pacote 1.0.16 (3b2148b); push.
+         Bateria 1547/0
+- 26/11  bancada 10: pilha medida no kit (5.480 B) (7c64703); _sbrk
+         proprio, que para com g_falta 8 (b097c55); o protocolo do MAG
+         chegou (B01.40): fila, leitor do quadro e backend do MAG no
+         DEMO=0 (b440bbf) e emulador do MAG no PC (64beb49).
+         Bateria 1591/0
+- 27/11  MAG pela CN2 (MAG_USB=1): o emulador do PC fala com o kit sem
+         adaptador (7eaf7d7)
+- 30/11  emulador do MAG no kit so pelo ST-LINK (59422e5): 19 quadros de
+         exame, 19 aceitos; o quadro do MAG vale 2,5 respiracoes, com
+         teto de 15 s, e o alarme de comunicacao nao pisca mais no exame
+         (0a02692). Bateria 1613/0 (sem janela)
+- 01/12  "Repetir exame" com o MAG zerando: defeito visto no kit
+         (54f06bc); o exame seguinte espera o MAG zerar (9180469).
+         Bateria 1662/0 (sem janela). A noite: a tela de data e hora nao
+         inventa campo e o "Repetir" recusado devolve o exame (a4fbea6,
+         commit de 02/12). Bateria 1699/0 (sem janela)
+- 02/12  pendencias sem decisao clinica (c2505d7): legendas da janela
+         dos graficos, "sem data" na busca de paciente, 0xCF so depois de
+         salvar, pilha minima de 16 KB e casos novos na bateria.
+         Bateria 1713/0 (sem janela). Nada disso foi visto no kit

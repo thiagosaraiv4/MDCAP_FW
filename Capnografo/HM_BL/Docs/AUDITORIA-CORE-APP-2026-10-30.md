@@ -1,6 +1,6 @@
 # Auditoria técnica read-only: Core e Application/App do HM_BL
 
-> **Documento de auditoria.** Nenhum arquivo de implementação foi alterado pela auditoria. Os documentos do projeto foram postos em dia depois, a pedido do Thiago, sem mudar código; as conferências estão no DOC-SW-14. **Em 31/10 foram corrigidos 001, 002, 003, 005, 006, 007, 012, 013, 017 e 018, e 019 em parte, além do N-3; à noite, 030 a 034, 037 a 041, 043, 046, 048, 049, 051, 052 e 055. Em 024, 026 e 056 só os comentários, e 027 só no roteiro da bancada. Os outros achados seguem abertos, e as decisões da prioridade 2 estão no DOC-SW-15.** O texto abaixo é o de 30/10. Os achados são preliminares de engenharia: não são classificação de risco clínico, nem declaração de conformidade.
+> **Documento de auditoria.** Nenhum arquivo de implementação foi alterado pela auditoria. Os documentos do projeto foram postos em dia depois, a pedido do Thiago, sem mudar código; as conferências estão no DOC-SW-14. **Em 31/10 foram corrigidos 001, 002, 003, 005, 006, 007, 012, 013, 017 e 018, e 019 em parte, além do N-3; à noite, 030 a 034, 037 a 041, 043, 046, 048, 049, 051, 052 e 055. Em 024, 026 e 056 só os comentários, e 027 só no roteiro da bancada. Os outros achados seguem abertos, e as decisões da prioridade 2 estão no DOC-SW-15.** **Posto em dia em 02/12/2026, conferido no código e no git:** as decisões 1 a 7 da §14 (008, 009, 010, 011, 012, 016 e 029) foram aceitas pelo RT e implementadas no simulador em 18/11/2026 (`87bc6e0`, DOC-SW-15); do 012 fica a equação no cabeçalho do exame, e do 016 o que o `fault` do MAG4 quer dizer. **022** (brilho) corrigido em 14/11/2026 (`548c7f9`, `backlightApply()`), visto no kit pelo Thiago; na placa do produto (TIM15), a conferir. **058** (registrador sombra do LTDC e o rasgo do `flush_cb`) corrigido em 12/11/2026 (`2a3e333`, espera do `VBR` antes de liberar o LVGL, e `9686731`, a GPU termina antes da entrega), medido no kit. Do **044**, a `String` saiu em 25/11/2026 (`987d0ec`); a leitura que falha vira "0 %" segue aberta. O **item J** da revisão de 23/09 (§12.1) foi corrigido em 02/12/2026; o **N-3**, em 31/10. Fora da numeração desta auditoria, o **R16-05** (§10.4) foi corrigido e provado no kit em 18/11/2026 (`4e0fca8`, `9c4291e`), e o `_sbrk` da libnosys (§10.4) deu lugar, em 26/11/2026, a um `_sbrk` que recusa todo pedido e para com a tela vermelha (`g_falta` 8). O texto abaixo é o de 30/10. Os achados são preliminares de engenharia: não são classificação de risco clínico, nem declaração de conformidade.
 
 ## 1. Identificação da auditoria
 
@@ -1657,15 +1657,15 @@ Os 0,34 % do DOC-SW-13 são uma medida de uma placa, na bancada: não são garan
 | ID | Situação no código | Acréscimo |
 |---|---|---|
 | R-1 | aberto; nenhum `HAL_IWDG_*` no ELF | Dependências para quando for feito: a causa do reset não é lida (nenhum `__HAL_RCC_GET_FLAG` em `Core`), e `g_falta` é zerado com o `.bss` no reinício, então a evidência se perde. Trechos longos sem laço: zeragem de `.bss` a 4 MHz (estimo ~1 s: 616.399 voltas × ~7 ciclos; não medido), LSE até 5 s, splash até 15 s, semeadura. `nema_sys_init` também trava em laço em `0x0802C556` e `0x0802C570` se o pool falhar |
-| R16-05 | aberto; `lv_draw_nema_gfx_stm32_hal.c:144` igual | nada novo |
+| R16-05 | aberto; `lv_draw_nema_gfx_stm32_hal.c:144` igual. **Em 02/12/2026: corrigido em 18/11/2026** (`4e0fca8`, junto em `9c4291e`) e provado no kit forçando o contador (DOC-SW-06 S-04); sem contraprova do defeito sem a correção | nada novo |
 | R16-17 | aberto; `main.c:632-646` usa `RCC_PLLSOURCE_MSI` | O port de referência roda PLL1 do HSE com M=4, N=80, R=2 (`Docs/port-ricardo/Core/Src/main.c:244-255`), a mesma conta de 160 MHz, e rodou na placa do Ricardo em 10/09. Serve de ponto de partida para o teste de bancada. O DOC-SW-13 já registra 0,34 % de erro em 60 s; AN5676, por trecho de busca, dá ±0,6 % a 30 °C para o MSI. Os limites do DS14102 estão na §10.2 |
 | R16-31 | aberto; nenhum `SHCSR` em `Core` | confirmado |
 | R16-32 | aberto; `main.c:612-613` | O port de referência confere os dois retornos (`main.c:237`, `:293`) |
 | R16-33 | aberto; BSP `lcd.c:406-412` | **A pergunta "conferir no RM0456" está respondida:** `stm32u5xx_hal_rcc.h:4498-4499` diz 4–8 MHz para `_0` e 8–16 MHz para `_1`, e `RCC_PLLVCIRANGE_1` vale `0b11`. Com 16/4 = 4 MHz, a faixa programada é a errada. O `MX_LTDC_ClockConfig` linkado é o fraco do BSP (`W` no `nm`). O RM0456 §11.8.11 confirma: 00, 01 e 10 = 4 a 8 MHz; 11 = 8 a 16 MHz. Falta só o efeito elétrico |
 | R16-34 | aberto; sem CSS | nada novo |
-| R16-35 | aberto; linhas iguais | comentários em `mag_uart.c:256-260` e `:271-276` seguem contradizendo a ISR de `:158` |
-| Rasgo do `flush_cb` (DOC-SW-10) | aberto; `main.c:502-507` | Mecanismo conferido em `lv_refr.c:1401-1412`, `:418`, `:657-684`: o buffer troca logo depois do flush, e `refr_sync_areas` escreve no buffer que o LTDC ainda varre. O painel faz 15,98 ms por quadro. Com desenho de D ms, o quadro seguinte começa ~(16 − D) ms depois do flush, enquanto a recarga leva de 0 a 16 ms. Quanto mais pesado o desenho, maior a chance. Efeito limitado às áreas alteradas, por um quadro; só visual |
-| ECC da SRAM3, pilha sem guarda, `_sbrk` | abertos; sem `MSPLIM`, `_sbrk` da libnosys em `0x08061B44` | Com a ECC ligada, o buraco cairia em `0x20190000-0x2019FFFF`, dentro do FB1 no `DEMO=1` e do pool no `DEMO=0`. Maior quadro em `.su`: `fillFromFile`, 2.920 B, contra 613.892 B livres |
+| R16-35 | aberto; linhas iguais. **Em 02/12/2026:** os comentários foram refeitos em 26/11/2026 (`b440bbf`, protocolo B01.40) e descrevem o RX lido, o ORE e o resistor externo; fica a parte de hardware (RX e TX sem resistor de puxada) | comentários em `mag_uart.c:256-260` e `:271-276` seguem contradizendo a ISR de `:158` |
+| Rasgo do `flush_cb` (DOC-SW-10) | aberto; `main.c:502-507`. **Em 02/12/2026: corrigido em 12/11/2026** (`2a3e333` e `9686731`, com o AUD-CORE-APP-058), medido no kit | Mecanismo conferido em `lv_refr.c:1401-1412`, `:418`, `:657-684`: o buffer troca logo depois do flush, e `refr_sync_areas` escreve no buffer que o LTDC ainda varre. O painel faz 15,98 ms por quadro. Com desenho de D ms, o quadro seguinte começa ~(16 − D) ms depois do flush, enquanto a recarga leva de 0 a 16 ms. Quanto mais pesado o desenho, maior a chance. Efeito limitado às áreas alteradas, por um quadro; só visual |
+| ECC da SRAM3, pilha sem guarda, `_sbrk` | abertos; sem `MSPLIM`, `_sbrk` da libnosys em `0x08061B44`. **Em 02/12/2026:** o `_sbrk` é o de `syscalls.c` desde 26/11/2026 e recusa todo pedido (`g_falta` 8); a ECC e a guarda da pilha seguem abertas (a pilha mínima passou de 8 para 16 KB em 02/12/2026, sem guarda) | Com a ECC ligada, o buraco cairia em `0x20190000-0x2019FFFF`, dentro do FB1 no `DEMO=1` e do pool no `DEMO=0`. Maior quadro em `.su`: `fillFromFile`, 2.920 B, contra 613.892 B livres |
 | Corrida do `DIEPEMPMSK` | aberta; só andaime | nada novo |
 | `LV_ATTRIBUTE_MEM_ALIGN`, `40a64b3` | abertos; `lv_conf.h:442`, `:446` | nada novo |
 
@@ -1784,7 +1784,7 @@ Cinco formatadores decimais e duas tabelas de calendário (AUD-CORE-APP-045); CV
 | `gui/calPatients.c:5-7` | peso e altura ficam em branco | vêm do exame mais recente desde 21/09 | — |
 | `app.h:194` | cita `setAlarms.c`, que expõe só quatro variáveis | a tela é `calAlarms.c` | — |
 | DOC-SW-04 l.268-270, DOC-SW-05 §8 | `examFlow.c:301-329`, `:106-120`, `:208-212` | as linhas andaram: 389-417, 192-206, 284 | — |
-| Revisão 23/09 N-3 | `StartSetup` descarta sem encerrar o MAG | **segue no código** (`examFlow.c:196`), inalcançável pela interface; não está no DOC-SW-07 | — |
+| Revisão 23/09 N-3 | `StartSetup` descarta sem encerrar o MAG | **segue no código** (`examFlow.c:196`), inalcançável pela interface; não está no DOC-SW-07. *Em 02/12/2026: corrigido em 31/10/2026 com o AUD-CORE-APP-017 (DOC-SW-10 §3)* | — |
 | Revisão 23/09 item J | `examFlowFinish` encerra o MAG antes de confirmar | **corrigido em 02/12/2026**: o 0xCF só sai depois de salvar; com a escrita falhando, o MAG e o exame seguem gravando (caso "MAG zerando: finalizar com a escrita falhando …", controle P3 de `tools/controles/pendencias-0212.py`). A justificativa antiga, "nada lê isso", deixou de valer com o B01.40, em que o 0xCF faz o MAG parar de mandar quadros | — |
 | `syscalls.c:32-33` | "O [`_sbrk`] do linker script ja e usado" e o heap "carrega o pool de 512 KB do LVGL" | O `.map` mostra `libnosys.a(sbrk.o)`; o linker script não define `_sbrk`, e o pool do LVGL é vetor estático, fora do heap | — |
 | `examStore.h:336` | `examStoreNote` "Guarda em RAM; o bloco so vai para o arquivo em examStoreEnd()" | Grava na hora, `examStore.c:195` | — |
@@ -1847,7 +1847,7 @@ A coluna "Registro diz" é o que os documentos diziam na data da auditoria; depo
 
 **Confirmados de verdade no código, por pelo menos um revisor:** R-2, R-3, R-4, R-8, P-23 (aviso), P-24, R16-01, R16-03, R16-04, R16-06, R16-09, R16-10, R16-11, R16-12, R16-13, R16-15, R16-18, R16-19, R16-20, R16-21, R16-22, R16-24, R16-25, R16-27, R16-29, R16-36; HSE ligado, guarda `s_toqueOk`, callback de erro da GPU, relógio da DCACHE2, terceira FIFO USB, contadores saturados da UART.
 
-**Conhecidos que seguem abertos, sem acréscimo:** N-3, N-5, N-7, R16-14, R16-16, R16-34, RS-ALM-12, M-3, sequencial repetido. O **N-7 continua fora do DOC-SW-07 e do DOC-SW-10**, como a R16 já dizia. O N-3 e o item J da revisão de 23/09 também seguem no código.
+**Conhecidos que seguem abertos, sem acréscimo:** N-3, N-5, N-7, R16-14, R16-16, R16-34, RS-ALM-12, M-3, sequencial repetido. O **N-7 continua fora do DOC-SW-07 e do DOC-SW-10**, como a R16 já dizia. O N-3 e o item J da revisão de 23/09 também seguem no código. *(Em 02/12/2026: o N-3 foi corrigido em 31/10/2026, com o AUD-CORE-APP-017, e o item J em 02/12/2026, §12.1.)*
 
 ### 12.3 Divergências entre revisores
 
@@ -2005,6 +2005,10 @@ Direção, sem implementar. A ordem pesa dado de paciente, custo e o que destrav
 15. AUD-CORE-APP-012, AUD-CORE-APP-030, AUD-CORE-APP-031.
 
 **Prioridade 5: bancada** (§13), com os itens somados ao roteiro existente. Na primeira sessão: conferir o `BERR` do toque (AUD-CORE-APP-057), contar o `VBR` pendente (AUD-CORE-APP-058), corrigir a faixa do PLL3 por `MX_LTDC_ClockConfig` (R16-33) e decidir o PLL1 do HSE (R16-17, §10.2).
+
+*Situação em 02/12/2026:* o AUD-CORE-APP-058 foi corrigido em 12/11/2026 (`2a3e333` e `9686731`, medido no kit). O 057, o R16-33 e o R16-17 seguem abertos; o R16-17 foi medido no kit em 25/11 (+0,954 %, P-45), sem mudança feita.
+
+*Situação das outras prioridades em 02/12/2026:* a prioridade 2 foi decidida e feita no simulador em 18/11/2026 (`87bc6e0`); o AUD-CORE-APP-022 (brilho), que não tinha prioridade numerada, foi corrigido em 14/11/2026 (`548c7f9`). A prioridade 6 segue aberta: o `DEMO=0` do Makefile instala o MAG desde 26/11/2026, mas a memória continua em RAM, não há guarda de liberação nem configuração de produção no CubeIDE (004), nem som (024), nem desligamento (025).
 
 **Prioridade 6: configuração de produção** (AUD-CORE-APP-004, AUD-CORE-APP-024, AUD-CORE-APP-025): guarda de compilação que proíba `HM_BL_DEMO=1` em liberação, hardware de som decidido e ligado ao motor, desligamento que feche o exame, causa do reset lida.
 

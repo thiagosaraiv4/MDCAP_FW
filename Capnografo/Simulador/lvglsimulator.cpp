@@ -8287,6 +8287,25 @@ static void runTelaDoRelogioTests()
     }
     navCheck("relogio: encostar num seletor sem mudar nada nao grava", intacto);
 
+    /* AUD-CORE-APP-036 (02/12/2026): COM hora, o RTC que recusa. Antes a tela
+     * ficava com a hora pedida e o RTC seguia na dele, sem aviso. Agora os
+     * seletores voltam ao que o RTC tem. O controle: o mesmo gesto, aceito,
+     * mostra o que pediu (a hora 09). */
+    {
+        rsPoeRelogio(2026, 11, 20, 14, 0);
+        loadGeneralScreen();
+        Rtc::refusing() = true;
+        rsRola(h, 9u);
+        rsRola(a, 1u);
+        const bool hFica = rsDiz(h) == "14", aFica = rsDiz(a) == "2026";
+        const QString rtcRecusado = rsRtc();
+        Rtc::refusing() = false;
+        rsRola(h, 9u);
+        const bool aceitoMostra = rsDiz(h) == "09" && rsRtc() == "2026-11-20 9:0";
+        navCheck("relogio: com hora, se o RTC recusa, a hora e o ano voltam ao que o RTC tem; aceito, mostra o pedido",
+                 hFica && aFica && rtcRecusado == "2026-11-20 14:0" && aceitoMostra);
+    }
+
     loadCalHomeScreen();
     guiShowPage(NULL);
     rsPoeRelogio(2000, 1, 1, 0, 5);
@@ -8715,6 +8734,37 @@ static void runAlarmeSinalizacaoTests()
              comPausa == QString::fromUtf8(ICON_BLOCK));
     alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
     alarmsInit();
+
+    /* O DEDO no sino (02/12/2026). O caso acima chama alarmsSilence() direto;
+     * nenhum caso passava pelo toque na barra (silenceEvent, app.cpp). Este
+     * toca pelo indev, o mesmo caminho do painel: pega o callback desligado, a
+     * funcao errada no callback e o sino que deixou de ser clicavel. O
+     * controle: sem alarme, o mesmo toque nao arma pausa nenhuma. */
+    {
+        lv_obj_t * const sinoBarra = appStatusBellIcon();
+        alarmsInit();
+        appAlarmTaskForTest();
+        (void)toqueComEscorregao(sinoBarra, 0);
+        const bool semAlarmeNada = !alarmsAudioPaused() && alarmsSilenceRemainingMs() == 0u;
+
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+        appAlarmTaskForTest();
+        const bool antesSino = !alarmsAudioPaused() &&
+                               QString::fromUtf8(lv_label_get_text(sinoBarra)) == QString::fromUtf8(ICON_BELL);
+        (void)toqueComEscorregao(sinoBarra, 0);
+        appAlarmTaskForTest();
+        const uint32_t resta = alarmsSilenceRemainingMs();
+        const bool pausou = alarmsAudioPaused() && alarmsTechActive(ALARM_TECH_STORAGE_FAIL) &&
+                            resta > ALARM_SILENCE_MS - 2000u && resta <= ALARM_SILENCE_MS;
+        const bool telaMudou = QString::fromUtf8(lv_label_get_text(sinoBarra)) == QString::fromUtf8(ICON_BLOCK);
+        navLog << QString("      sino pelo dedo: sem alarme %1, antes %2, pausa restante %3 ms, icone de pausa %4")
+                      .arg(semAlarmeNada).arg(antesSino).arg(resta).arg(telaMudou);
+        navCheck("sino da barra: o dedo no sino, com alarme ativo, arma a pausa de 120 s e o sino vira o de pausa; sem alarme, nada",
+                 semAlarmeNada && antesSino && pausou && telaMudou);
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+        alarmsInit();
+        lv_indev_reset(NULL, NULL);
+    }
 
     /* A prioridade dos fisiologicos, com o paciente ao vivo. */
     smMudo = false;

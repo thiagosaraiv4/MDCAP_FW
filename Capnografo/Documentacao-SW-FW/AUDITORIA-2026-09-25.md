@@ -19,6 +19,16 @@
 > **Situação: nenhum achado foi aplicado ainda.** O plano de correção e o que
 > depende de decisão estão no `ESTADO_DO_PROJETO.md`, seção "AUDITORIA DA
 > DOCUMENTAÇÃO". Os números de linha valem para o `c556901`.
+>
+> **Posto em dia em 02/12/2026:** a frase acima valia na tarde de 25/09. Na
+> noite do mesmo dia os achados foram aplicados, nas frentes 1 e 2 autorizadas
+> pelo RT (`ESTADO_DO_PROJETO.md`, entrada de 25/09/2026, noite): SOUP completa,
+> com as três bibliotecas que faltavam e o ThorVG fora; build oficial é o do
+> CubeIDE; LGPL registrada como risco de conformidade legal; cadeia perigo →
+> requisito → teste, gerada por `tools/gera-rastreabilidade.py`; registro de
+> mudanças reconstituído; e 34 casos novos (`runAuditoriaTests`). Ficaram as
+> lacunas de processo da norma e as decisões da empresa (DOC-SW-01 §11). O
+> relatório abaixo segue como foi escrito.
 
 # Auditoria da documentação de SW/FW do Metabolix M1 (HM_BL), base `c556901`
 

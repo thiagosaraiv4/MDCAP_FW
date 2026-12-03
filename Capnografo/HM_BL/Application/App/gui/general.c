@@ -653,12 +653,17 @@ void event_handler(lv_event_t *e)
         /* O mktime fica: ele preenche o tm_wday, que o RTC grava como dia da
          * semana (AUD-CORE-APP-046). Sem ele, grava-se dia 0. */
         (void)mktime(&new_time);
-        updateDateTime(&new_time);
+        const bool gravou = updateDateTime(&new_time);
 
         /* Os outros seletores acompanham. Saindo do sem hora, o "--" sai junto;
-         * se o RTC recusou, continua sem hora e a tela volta ao "--". */
-        if(s_semHora) syncRollersToClock();
-        else          rolPoe(&new_time);
+         * se o RTC recusou, continua sem hora e a tela volta ao "--".
+         *
+         * Em 02/12/2026 (AUD-CORE-APP-036): COM hora, o retorno era ignorado e
+         * a tela ficava com a hora pedida, sem aviso, enquanto o RTC seguia na
+         * dele. Agora, se recusou, os seletores voltam ao que o RTC tem, pelo
+         * mesmo caminho do sem hora. Nenhuma mensagem nova. */
+        if(s_semHora || !gravou) syncRollersToClock();
+        else                     rolPoe(&new_time);
     }
 
     /* GRAVA NA HORA (25/11/2026). Ate aqui idioma, formatos e tema so iam a

@@ -5,7 +5,7 @@
 | **Documento** | DOC-SW-10, Resolução de problemas de software |
 | **Cláusula** | IEC 62304 §9 (relatório, investigação, aviso, uso do processo de mudança, registro, tendência, verificação da correção) |
 | **Base** | estado em 25/09/2026, código no commit `c556901` |
-| **Situação** | o processo existe e é seguido; o registro é o `ESTADO_DO_PROJETO.md` |
+| **Situação** | o processo existe e é seguido; o registro é o `ESTADO_DO_PROJETO.md`. Em 02/12/2026 as linhas já resolvidas foram conferidas no código e postas em dia, e as perguntas que estavam só no cofre vieram para o fim da §3 |
 
 ## 1. Processo
 
@@ -79,14 +79,14 @@ Ordem decidida pelo RT.
 | Origem | Problema | Situação |
 |---|---|---|
 | revisão de 23/09 | Dados sintéticos sem aviso na tela no build padrão (mexe em `demo_backends.*`) | aberto |
-| revisão de 23/09 | `CALIB_EXPIRED` nunca dispara no firmware | aberto |
+| revisão de 23/09 | `CALIB_EXPIRED` nunca dispara no firmware | aberto. Conferido no código em 02/12/2026: a regra existe (`evaluateCalibrationAge()` em `alarms.c`, vencida depois de `CAL_VALIDITY_H`), mas ela olha `calFactorsLastEpoch()`, e o único chamador de `calFactorsMarkDone()` no firmware é `calStore.c:189`, que só devolve a data já gravada. Calibrar não grava a data nova, então ela fica em 0 e a regra nunca acende no aparelho. No simulador o alarme acende porque os casos chamam `calFactorsMarkDone()` direto |
 | revisão de 23/09 | Sem backend de áudio no firmware | aberto; depende da placa |
 | preparação da bancada 2, 11/11 | Leitura do código atrás do desempenho que falta (item (a) da linha de cima): (a) os gráficos ampliados eram mandados redesenhar inteiros a cada 500 ms sem dado novo; (b) as telas com tarefa periódica regravavam o mesmo texto e a mesma cor, e o LVGL invalida mesmo sem mudança (tela inicial parada: 23 pedidos de desenho por disparo); (c) a busca dos melhores minutos relia e ressomava a janela inteira a cada posição, em `double` por software, no toque (AUD-CORE-APP-020); (d) cada letra TrueType faz uma ida e volta à GPU com a CPU esperando (`lv_draw_nema_gfx_label.c`); (e) na leitura do arquivo, o espelho dos gráficos relê a janela a cada 500 ms mesmo sem amostra nova; (f) a tarefa da monitoração segue rodando com outra tela na frente; (g) os timers das telas escorregam de fase em relação ao sensor | (a), (b) e (c) corrigidos em 11/11, com a tela idêntica; **medido no kit em 11/11** (`e9c1a38`, A1 → A2): tela inicial parada 12,8 → 2,0 quadros/s e pior quadro 28,9 → 8,0 ms; monitoração parada 12,6 → 2,1 e 46 → 27,5 ms; gráfico de uma curva parado 12,8 → 0,1 quadro/s; busca dos melhores minutos 173 → 87 ms, com o laço parado 247 → 160 ms (ainda fora); a troca entre monitoração, gráfico e tendências segue com pior quadro de 96 ms, dos quais 41,5 de leiaute e 53,7 de desenho, e é o próximo alvo; (d) medido em 11/11: 24 a 26 % do tempo só no quadro cheio artificial, e 2 a 6 % nos cenários reais com movimento; **decidido pelo Thiago em 11/11: o LVGL fica como está**, sem a mudança da espera por letra; (e) e (f) abertos (em (e) o desenho deixou de ser pedido, a leitura não); (g) é decisão clínica: muda o atraso entre a medida e a tela |
 | perfil no kit, 11/11 | **Troca de página fora do critério de 55 quadros/s e 33 ms, e sem defeito único por trás** (perfil por função em `D:\arquivo-capnografo\bancada-2\perfil-*.txt`): a página de monitoração custa 59 ms para ser desenhada inteira (texto 15,6; arcos por software 9,3; preenchimentos 8,8; eventos de depois do desenho 5,0; o resto por objeto), e o esmaecimento a redesenha 3 a 4 vezes; a troca de vista para o laço 126 ms (toque 24,5, leiaute 42,5, desenho 58); o tique com leitura nova custa 14,3 ms. Medido e descartado: cache de estilo e `-O2` (11 % juntos), cache de instrução (6 %), kerning (a fonte não tem) | aberto; espera decisão do Thiago entre trocar a transição, baratear a página sem mudar a aparência, e rever o critério |
 | análise da arquitetura gráfica, 12/11 | **Tela escura ao trocar de página, dois mecanismos:** (1) `guiShowPage()` esconde a página antiga e esmaece a nova a partir do transparente, e o primeiro quadro da troca é a página vazia, que no kit fica 50 a 100 ms na tela (visto no simulador, quadro a quadro); (2) o `flush_cb` libera o LVGL antes de o LTDC trocar de buffer, e o quadro seguinte pode ser desenhado no buffer que está na tela por até 16 ms (visto no código, contra o driver de referência do LVGL e o RM0456 §43; não medido). Caches, MPU, DMA2D e errata conferidos e fora de causa. Registro no cofre, `Arquitetura gráfica.md` | (2) **confirmado e corrigido em 12/11** (`2a3e333`): no kit, 55 % dos quadros de uma troca de tela começavam no buffer da tela, e o Thiago via rasgo; com a espera, 0 % e o rasgo sumiu. (1) medido no painel com o `E2`/`E3`: o Thiago não percebeu diferença; o esmaecimento fica, por decisão dele |
 | auditoria do código, 12/11 | **Cada invalidação percorre as páginas escondidas:** no LVGL 9.5, `obj_invalidate_area_internal` chama `lv_obj_tree_walk(blur_walk_cb)` na tela inteira, sem pular objeto escondido; 817 dos 865 objetos estão escondidos. Simulador: cerca de 470 visitas por invalidação na troca de vista, cerca de 50 pulando os escondidos, quadro idêntico, bateria 1448/0 | **corrigido em 12/11** (uma linha em `lv_obj_pos.c`, DOC-SW-06 S-01), medido no kit: troca de vista com a pior volta de 125,8 para 77,5 ms; alternando telas, pior quadro de 95,7 para 64,6 ms |
 | auditoria do código, 12/11 | **A GPU não é esperada antes da entrega do quadro** com `LV_OS_NONE`: a cópia de sincronia pode ler conteúdo incompleto | **corrigido em 12/11** (`9686731`): raro no kit (a maior espera foi 1,9 ms, numa entrega); a espera custa 1 µs com a GPU livre |
-| auditoria do código, 12/11 | **Carregador BQ24295: `getRegister()` escreve 1 no registrador antes de ler** (`Devices/BQ24295/BQ24295.cpp`); na placa do produto corromperia a configuração do carregador | aberto, por decisão do Thiago em 12/11: documentado e não corrigido agora; não afeta o kit |
+| auditoria do código, 12/11 | **Carregador BQ24295: `getRegister()` escreve 1 no registrador antes de ler** (`Devices/BQ24295/BQ24295.cpp`); na placa do produto corromperia a configuração do carregador | ~~aberto, por decisão do Thiago em 12/11: documentado e não corrigido agora; não afeta o kit~~ **corrigido em 25/11/2026** (`8d16c2b`): `getRegister()` só lê, com `HAL_I2C_Mem_Read`. Conferido no código em 02/12/2026. Sem placa do produto, não foi exercitado em hardware |
 | bancada de 13/11 | **Tela de licenças travando ao arrastar:** o estado "rolando" do container refazia o estilo de todos os filhos (LVGL 9.5, `update_obj_state` com `LV_STYLE_PROP_ANY`), e o rótulo de 14,7 mil caracteres era remedido; 6 quadros/s | **corrigido em 13/11** (`98a2936` e `af8189f`, texto em blocos): pior volta de 531 para 70,5 ms, 6 para 19,1 quadros/s; o que sobra é desenhar ~970 letras por quadro |
 | bancada de 13/11 | **Marcadores dos gráficos ampliados triangulados na CPU** (`nema_fill_rounded_rect_aa`): 120 por gráfico com a tendência cheia | **corrigido em 13/11** (`11e9f39`, círculo de hardware): tela do gráfico de 28,5 para 23,0 ms. Esconder os marcadores no arraste (31 quadros/s estáveis) também aplicado em 13/11, a pedido do Thiago, e conferido por ele no painel |
 | bateria, 14/11 | **Caso "heap: com todas as telas criadas, sobra folga (32 KB livres, 12 KB contíguos)" falha às vezes** por fragmentação: maior bloco livre de 11,7 KB numa de 9 rodadas (nas outras ~20,6 KB; antes de 13/11, de 15 a 24 KB). O pool do simulador (ponteiros de 8 bytes) tem só ~13 KB de folga no pico | aberto: o piso é "de regressão, não especificação"; mudar o piso ou o pool do simulador é decisão do Thiago. O "sete ciclos" foi corrigido em 14/11 (esperava animação em curso) |
@@ -97,13 +97,13 @@ Ordem decidida pelo RT.
 | revisão de 23/09 | Corrida no `DIEPEMPMSK` da USB (só a bancada) | aberto |
 | revisão de 23/09 | Possível rasgo de imagem no `flush_cb` (inferência) | **confirmado e corrigido em 12/11** (`2a3e333` e `9686731`; ver a linha da análise da arquitetura gráfica, acima). Fechado em 14/11, a partir da revisão independente de 13/11 |
 | bancada de 10/11 | No kit: (a) desempenho fora do critério de 55 quadros/s mesmo com o cache de glifo, na monitoração com gráficos (pior quadro 91 a 93 ms) e na abertura de exame (laço parado 246 ms, AUD-CORE-APP-020); (b) R16-05 medido, a numeração da GPU volta entre 1 e 6,4 h de uso; (c) símbolos do teclado como retângulos pretos | (a) aberto; (b) corrigido em 18/11/2026 (`4e0fca8`, junto em `9c4291e`): comparação circular em 24 bits e marca na lista 0, provado no kit forçando o contador a 0x00FFFFF0 (`g_clVoltas` 1, tela idêntica), DOC-SW-06 S-04; (c) corrigido em 10/11, DOC-SW-06 S-01 |
-| revisão de 16/10 | 36 achados de quatro revisores independentes, cinco altos (R16-01 a R16-05), em `HM_BL/Docs/REVISAO-2026-10-16.md` | R16-01 a R16-04, R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18 a R16-30 e R16-36 corrigidos no simulador em 16 e 17/10, com as decisões D-10 a D-19 (§7 do documento); o R16-05 corrigido e provado no kit em 18/11/2026 (DOC-SW-06 S-04); ficam R16-14, R16-16, R16-17 e R16-31 a R16-34, que pedem a bancada (com o fio do VBAT do R16-11), e o R16-35, no `mag_uart.c` (protegido até 13/11/2026; hoje espera a bancada com o MAG, como o R-7) |
+| revisão de 16/10 | 36 achados de quatro revisores independentes, cinco altos (R16-01 a R16-05), em `HM_BL/Docs/REVISAO-2026-10-16.md` | R16-01 a R16-04, R16-06 a R16-13 (o R16-11, a regra), R16-15, R16-18 a R16-30 e R16-36 corrigidos no simulador em 16 e 17/10, com as decisões D-10 a D-19 (§7 do documento); o R16-05 corrigido e provado no kit em 18/11/2026 (DOC-SW-06 S-04); ficam R16-14, R16-16, R16-17 e R16-31 a R16-34, que pedem a bancada (com o fio do VBAT do R16-11), e o R16-35, no `mag_uart.c` (protegido até 13/11/2026; hoje espera a bancada com o MAG, como o R-7). Em 02/12/2026, conferido no código: a parte dos comentários envelhecidos do R16-35 já foi feita em 26/11/2026 (`b440bbf`, protocolo B01.40: o `mag_uart.c` descreve o RX lido, o ORE e o resistor externo); fica a parte de hardware, RX e TX sem resistor de puxada, que pede o resistor externo de 10k na placa |
 | DOC-SW-06, 14/10 | LVGL 9.5.0 sem sistema operacional: a NemaGFX dá a tarefa de desenho por pronta antes de a GPU terminar (corrigido na 9.6.0, commit `40a64b3`). Outro mecanismo que o do `flush_cb` | aberto; aplicar e medir na bancada |
 | DOC-SW-06, 23/10 | NemaGFX: imagem fora do alinhamento de 4 bytes sai com cores erradas (lvgl#9975, relatado no nosso kit); o `lv_conf.h` não pede alinhamento | aberto; ligar `LV_ATTRIBUTE_MEM_ALIGN` em 4 e olhar os ícones na bancada |
 | DOC-SW-06, 23/10 | NemaGFX: com o substituto de glifo ligado, um caractere que falta deixa o resto do rótulo em retângulos brancos (lvgl#9966, corrigido na 9.6.0, `672e8f5`). O simulador não mostra | aberto; aplicar a correção ou desligar o substituto, e conferir na bancada |
 | DOC-SW-06, 23/10 | NemaGFX: retângulo arredondado semitransparente com um triângulo mais escuro (lvgl#7337); aqui, só as barras de rolagem | aberto; olhar na bancada |
-| DOC-SW-06, 23/10 | BQ24295: `getRegister()` grava 0x01 no registrador antes de ler (defeito da porta para a HAL); nos registradores 00 a 07 desligaria a carga ou o temporizador de segurança dela | aberto, latente: hoje só se leem 0x08 e 0x0A, que são só de leitura. Corrigir antes de ligar qualquer getter ou setter |
-| DOC-SW-06, 23/10 | BQ27441: sem os 66 µs de barramento livre que a TI exige entre pacotes; leitura que falha vira "0 %" na barra, porque só a tensão é conferida. E a `String` do carregador, montada a cada segundo sem ser lida | aberto; com o módulo de energia, na placa do produto |
+| DOC-SW-06, 23/10 | BQ24295: `getRegister()` grava 0x01 no registrador antes de ler (defeito da porta para a HAL); nos registradores 00 a 07 desligaria a carga ou o temporizador de segurança dela | ~~aberto, latente: hoje só se leem 0x08 e 0x0A, que são só de leitura. Corrigir antes de ligar qualquer getter ou setter~~ **corrigido em 25/11/2026** (`8d16c2b`; a mesma linha de 12/11, acima). Conferido no código em 02/12/2026; não exercitado em hardware |
+| DOC-SW-06, 23/10 | BQ27441: sem os 66 µs de barramento livre que a TI exige entre pacotes; leitura que falha vira "0 %" na barra, porque só a tensão é conferida. E a `String` do carregador, montada a cada segundo sem ser lida | aberto; com o módulo de energia, na placa do produto. A `String` do carregador **saiu em 25/11/2026** (`987d0ec`, `powerManager.cpp`; conferido em 02/12/2026); seguem abertos os 66 µs e a leitura que falha virar "0 %" (AUD-CORE-APP-044) |
 | revisão de 23/09 | Drivers `SensorSpo2`/`EtCO2` no binário | **fechado em 14/10**: apagados do repositório; nenhum símbolo deles no ELF (P-21) |
 | revisão de 23/09 | Pilha sem guarda, `_sbrk` sem limite, ECC da SRAM3 não conferida | aberto; o `_sbrk` foi resolvido em 26/11/2026 (recusa e para com `g_falta` 8) |
 | revisão de 23/09 | Compila só com `-Wall` | **fechado em 14/10, no Makefile**: `-Wall -Wextra -Wno-unused-parameter`, sem aviso novo. Uma passada com `-Wshadow`, `-Wformat=2`, `-Wduplicated-cond`/`-branches`, `-Wlogical-op`, `-Wnull-dereference` e `-Wdouble-promotion` não achou defeito no código próprio. O build do CubeIDE segue só com `-Wall` |
@@ -130,11 +130,72 @@ Ordem decidida pelo RT.
 | R16-17, 16/10 | MSI como relógio do sistema, sem margem garantida para a UART4: DOC-SW-14 §4 | aberto; resolver antes do R-7 é a recomendação. Medido no kit na bancada 9 (25/11, K5): o relógio adianta +0,954 % em 15 min, contra o critério de 0,5 % do roteiro (P-45) |
 | R16-33, 16/10 | Faixa do PLL3 errada: **confirmado no RM0456**. Corrige-se sobrescrevendo `MX_LTDC_ClockConfig`, sem mexer no BSP | aberto; aplicar e medir na bancada |
 
+### 3.1 Perguntas abertas que estavam só no cofre (revisão de 24/11, D-12)
+
+Trazidas em 02/12/2026 do cofre do projeto
+(`D:\arquivo-capnografo\MDI\Capnografo\Decisões pendentes.md`), uma linha por
+pergunta, como estavam lá. **Nada aqui foi decidido.** As já respondidas ou
+feitas (riscadas no cofre) não entram; as que já tinham linha própria acima
+(troca de página, timers em fase com o sensor, folga do heap, aviso de
+demonstração, relógio do MSI, IRQ sem tratador no R-1) também não. Quando o RT
+decidir, a resposta vai para o cofre e para esta tabela.
+
+| Origem | Pergunta | Situação |
+|---|---|---|
+| revisão ampla de 01/12 | Calibrar com o MAG zerando: a recusa do 0xC1 é ignorada e a tela aprova. Bloquear a calibração enquanto o MAG zera? | aberta; decisão do RT |
+| revisão ampla de 01/12 | Toque perdido (AUD-CORE-APP-021) não tem perigo registrado no DOC-SW-07. Registrar? | aberta; decisão do RT |
+| revisão ampla de 01/12 | Bateria baixa: o produto precisa de alarme? Hoje só o ícone muda | aberta; decisão do RT |
+| auditoria de 30/10, fora da folha do DOC-SW-15 | Alarme de toque perdido (021), desligar gravando (025), DAC ou buzzer (024), curvas do exame encerrado na D-9 (035), "1.850" ou "1850" (045), padrão de alarme contra a IEC 60601-1-8 (019) | abertas; decisão do RT |
+| verificação de 02/11 | Exame encerrado pelo teto e apagado: o que a tela inicial deve dizer, e o nitrogênio que fica nos arcos? | aberta; decisão do RT |
+| verificação de 02/11 | Marca retida por falha de gravação: vai com o instante do toque ou com o da amostra que entrou? | aberta; decisão do RT |
+| bancada de 10/11 | Monitoração atualiza 2 vezes por segundo (`CAL_TASK_MS` 500): manter, ou curvas mais frequentes? | aberta; decisão do RT |
+| auditoria do código, 12/11 | Depois do `F1`, o que mais atacar sem mudar a tela: rótulos do tique com tamanho fixo, pausar o timer da monitoração fora da tela, tirar "rolável" de rótulos, a métrica da fonte? | aberta; decisão do RT |
+| auditoria do código, 12/11 | O que muda a tela, para decidir: pontas retas nos arcos, transições do tema, borda mais larga ao pressionar | aberta; decisão do RT |
+| LVGL 9.6, 11/11 | Juntar o ramo `lvgl-9.6` ao `main`? Verificado só no simulador; falta gravar no kit e medir | aberta; decisão do RT, depois da bancada |
+| sessão autônoma de 13/11 | Linha de 60 % da FiO2: desenhar como um traço só, no lugar dos 60 marcadores? | aberta; decisão clínica e visual |
+| sessão autônoma de 13/11 | Fonte TrueType no `nema_gfx_evaluate`: pôr a mesma guarda do `label.c`, como quinto ponto de SOUP? Gravidade baixa | aberta |
+| sessão autônoma de 13/11 | O `licRam` ocupa 14,7 KB de `.bss`, e nenhum documento o diz; e o S5 das licenças (o `tools/controles/licencas.py` espera só o prefixo `RS-IHM-10:`) | aberta; sem decisão clínica |
+| auditorias de 16 e 17/11 | Energia acumulada soma também os trechos inválidos, e a média os descarta. O que o acumulado deve fazer? | aberta; decisão clínica |
+| auditorias de 16 e 17/11 | Amostra gravada: valor do instante (hoje) ou média do intervalo? | aberta; decisão clínica |
+| auditorias de 16 e 17/11 | "Sem ventilação" no modo Espontâneo: depende do que o MAG manda nesse modo | aberta; depende do MAG |
+| auditorias de 16 e 17/11 | Pausa do som cala condição nova de mesma prioridade por até 120 s; e, sem histerese, alarme oscilando não pode ser pausado. Conferir com a IEC 60601-1-8 | aberta; decisão do RT |
+| auditorias de 16 e 17/11 | Calibração com data adiante do relógio nunca vence: dar por vencida quando a data passa de agora mais uma margem? A margem é clínica | aberta; decisão clínica |
+| revisão de 18/11 | RS-ALM-10 (A-M3): a falha de gravação se apaga também quando o exame sai de cena. Aprovar a regra nova e reescrever o requisito, ou voltar ao comportamento antigo? | aberta; decisão do RT |
+| revisão de 18/11 | Parada só visual (B-8): no produto, a parada deve forçar um tom contínuo no buzzer? | aberta; decisão do RT |
+| revisão de 18/11 | "Toda parada" (B-1): tratador em C para a IRQ sem tratador e teto na espera `nema_wait_irq_brk`, provados no kit. Fazer? | aberta; decisão do RT, com bancada |
+| revisão de 18/11 | Rajada do alarme (A-M1): recomeça a cada troca de prioridade, inclusive na descida. Confirmar contra a IEC 60601-1-8, ou recomeçar só na subida? | aberta; decisão do RT |
+| revisão de 18/11 | Pergunta do "Repetir" com nome longo (E-M2): cortar com reticências numa linha (hoje) ou usar duas linhas? | aberta; escolha visual |
+| revisões de 24/11 | Alarmes de calorimetria desligados (C-A1): FiO2, VO2, VCO2, REE e RQ devem nascer ligados? Com que limites? | aberta; decisão clínica |
+| revisões de 24/11 | Histerese e atraso (C-M2): um passo do limite, ou N leituras seguidas fora; atraso curto para a FiO2? | aberta; decisão clínica |
+| revisões de 24/11 | Cor da baixa prioridade (C-M3): azul nos três temas, e a média do tema claro marrom-alaranjada | aberta; decisão do RT |
+| revisões de 24/11 | FiO2 mínima ajustável até 15 %, abaixo dos 18 % da ISO 80601-2-55, se ela se aplicar | aberta; decisão do RT |
+| revisões de 24/11 | Log de alarmes: não existe. É preciso? | aberta; decisão de produto |
+| revisões de 24/11 | Quadro repetido: 10 min de quadro idêntico passam como medida de agora. Detectar? | aberta; depende do MAG |
+| revisões de 24/11 | Armazenamento cheio (B-5): o exame mais antigo é descartado sem aviso; nenhum requisito trata disso nem do desgaste da flash | aberta; decisão do RT |
+| revisões de 24/11 | Cabeçalho duplo do exame (B-1): mudar o formato do arquivo antes de existir backend real? | aberta; decisão do RT |
+| revisões de 24/11 | Liberação dos pacotes (D-09): confirmar quem recebeu cada ZIP, e criar as tags `v1.0.14`, `v1.0.15` e `v1.0.16`? | aberta; só com o OK do RT |
+| revisões de 24/11 | MAG reiniciado com o estado PRONTO (A3): revogar o PRONTO quando o enlace cai? E com o exame em curso? | aberta; pergunta ao fabricante e ao RT |
+| revisões de 24/11 | Bloco de limites ausente depois de já gravado (B-4): deve alarmar `LIMITS_LOST`? | aberta; decisão do RT |
+| revisões de 24/11 | Condição nova de mesma prioridade durante a pausa (C-M4) não rearma o som; ficou sem caso de propósito | aberta; decisão do RT |
+| bancada 9 | Versão "1.0.0" na tela de Serviço (o2): amarrar à versão dos pacotes ou ao commit? | aberta; decisão do RT |
+| bancada 9 | "Tempo ligado" depende do relógio (o3): contar pelo `HAL_GetTick`? | aberta; decisão do RT |
+| bancada 9 | Pisca da alta 300/200 ms (o7, AUD-CORE-APP-019): aceitar ou acertar para 250/250? | aberta; decisão do RT |
+| bancada 9 | Bloco de limites de firmware anterior (B-7): aceitar o bloco menor e aplicar as entradas presentes? | aberta; decisão do RT |
+| manual do usuário, 25/11 | Como se desliga: qual é a tecla do produto? Haverá "Desligar" na tela, com pergunta se houver exame gravando? | aberta; decisão do RT |
+| grupo 1 sem bancada, 25/11 | Padrão de codificação: adotar MISRA C:2012 com desvios documentados? Linha de base de 02/12: 3.909 apontamentos em 57 regras, só em `DEMO=1` | aberta; decisão do RT |
+| grupo 1 sem bancada, 25/11 | Caso que toca no sino da barra de status (a bateria nunca dispara o `silenceEvent`) | aberta; não pede decisão, falta escrever |
+| protocolo do MAG B01.40, 26/11 | FiO2: o quadro do MAG não traz; hoje 20,93 % fixos, provisório. Assumir ar ambiente, mostrar "--" ou pedir o campo ao fornecedor? | aberta; decisão do RT |
+| protocolo do MAG B01.40, 26/11 | Tela inicial e monitoração antes de gravar: mostrar o estado do MAG (aquecendo, calibrando, pronto) no lugar dos números? | aberta; decisão do RT |
+| protocolo do MAG B01.40, 26/11 | Faixa de VE (0xC4 alta, 0xC5 baixa): qual usar e quando? | aberta; decisão do RT |
+| protocolo do MAG B01.40, 26/11 | Fluxo pela resposta do MAG (0xC0 e 0xC1 até o 0xF1, no lugar dos 40 s): aprovar o desenho do §2 de `HM_BL/Docs/PROPOSTA-FLUXO-MAG-B0140.md` | aberta; decisão do RT |
+| protocolo do MAG B01.40, 26/11 | Perguntas ao fornecedor (duração do zeramento, STPD/ATPS, FiO2, três casas, recusas, Autocal, desligamento por inatividade, VE inspirado ou expirado, validade da calibração), lista no `ESPEC_INTERFACE_MAG4.md` | aberta; quem envia é o Thiago |
+| protocolo do MAG B01.40, 26/11 | Eletrônica do produto: resistor de puxada no TX e no RX do MAG (R16-35) | aberta; placa do produto |
+
 ## 4. Decisões pendentes
 
 D-6 a D-8, no DOC-SW-03 §8, e as perguntas da auditoria de 30/10 (§14 dela) que seguem abertas: as 1 a 7 já foram decididas (DOC-SW-15, 18/11).
 
-As perguntas abertas das revisões de 18/11 e 24/11 e da bancada 9 estão no cofre do projeto (`Decisões pendentes.md`). Trazê-las uma a uma para a §3 deste documento ficou pendente (revisão de 24/11, D-12).
+As perguntas abertas das revisões de 18/11 e 24/11 e da bancada 9 estão no cofre do projeto (`Decisões pendentes.md`). ~~Trazê-las uma a uma para a §3 deste documento ficou pendente (revisão de 24/11, D-12).~~ Trazidas em 02/12/2026 para a §3.1, uma linha por pergunta; o cofre continua sendo onde o RT anota a resposta.
 
 ## 5. Registro de tendência: famílias de erro de processo
 

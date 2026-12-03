@@ -152,15 +152,19 @@ interface trocável, e é isso que deixa o simulador compilar a mesma árvore.
 
 | Interface | Implementação no firmware hoje | No simulador | Falta para o produto |
 |---|---|---|---|
-| `sensorBackend_t` | gerador sintético (`demo_backends.c`, **sem aviso na tela**) | exame real gravado, em loop | parser dos quadros do MAG4 (R-7) |
+| `sensorBackend_t` | com `DEMO=1`, gerador sintético (`demo_backends.c`, **sem aviso na tela**); com `DEMO=0`, desde 26/11/2026 (`b440bbf`), o leitor dos quadros do MAG (`magSensorBackend()`, `magSensor.c`) | exame real gravado, em loop | o parser do MAG4 (R-7) está parcial: falta a sequência de comandos, o batimento e a reação às recusas, e nunca rodou com o MAG real |
 | `examBackend_t` | em RAM (`demo_backends.c`) | arquivo em disco | arquivo em memória não volátil |
 | `audioBackend_t` | **nenhum** (`audioSetBackend` fora do ELF) | contadores | buzzer ou DAC |
 | backends de ajustes, calibração e limites | em RAM | arquivo em disco | memória não volátil |
 | `magSetTransport` | UART4 (`mag_uart.c`) | memória, para teste | o mesmo |
 
-Com `DEMO=0` (o build que iria para o produto), `examStoreSetBackend` não é
+~~Com `DEMO=0` (o build que iria para o produto), `examStoreSetBackend` não é
 chamado por ninguém: o firmware não grava exame nenhum. [COMPILAÇÃO, revisão de
-24/09]
+24/09]~~ Valeu até 26/11/2026. Desde `b440bbf` o `DEMO=0` chama
+`produtoInstallBackends()` (`demo_backends.c`), que instala o sensor do MAG e a
+mesma memória em RAM do `DEMO=1` (`ramStoreInstall()`: ajustes, calibração,
+limites e exames). O `DEMO=0` grava exame, mas em RAM: some ao desligar, como
+no `DEMO=1` (P-18). Conferido no código em 02/12/2026.
 
 ---
 

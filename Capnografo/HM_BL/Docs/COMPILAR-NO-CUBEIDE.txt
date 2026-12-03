@@ -1,8 +1,22 @@
 ================================================================
    COMPILAR E RODAR NO STM32CubeIDE
    Passo a passo, do zero
-   02/09/2026
+   02/09/2026, posto em dia em 02/12/2026
 ================================================================
+
+>>> O QUE MUDOU DE 02/09 PARA 02/12/2026, antes de ler o resto:
+
+    - NAO HA MAIS binarios-prontos/ nem .bat de gravacao. Todo
+      firmware sai da compilacao. Onde este texto ainda fala
+      deles, esta marcado como historico.
+    - O CubeIDE compila SO o DEMO=1 (a demonstracao). O
+      firmware que fala com o MAG (DEMO=0, desde 26/11/2026) e
+      o de bancada pela CN2 (DEMO=0 MAG_USB=1, desde 27/11) so
+      saem pelo Makefile - secao 7.
+    - Os tamanhos de 02/09 nao valem mais, e NAO se reprova o
+      build pelo data/bss exatos - secao 3.
+    - A bateria do simulador tem 1713 casos (02/12/2026), e nao
+      654.
 
 MUDOU EM 02/09/2026, E MUDOU PARA MELHOR.
 
@@ -25,9 +39,10 @@ compilador que ele mesmo instalou.
   aplicacao mudou de ../Aplicacao para HM_BL/Application --, e
   com ela nao ha mais nada fora do projeto para ficar para tras.
 
-Se voce so quer GRAVAR e ver funcionando, nao precisa de nada
-disto: os binarios prontos estao em binarios-prontos/ e o
-COMECE-AQUI.txt explica. Isto aqui e para ALTERAR o firmware.
+Desde que binarios-prontos/ saiu, compilar e o caminho tambem
+para quem so quer GRAVAR e ver funcionando: o COMECE-AQUI.txt
+tem o resumo. (Ate 02/12/2026 este paragrafo mandava gravar os
+binarios prontos sem compilar.)
 
 
 ----------------------------------------------------------------
@@ -61,11 +76,12 @@ do projeto, alcancada por caminho relativo. Dava para separar as
 duas sem perceber, e o build morria com tres erros que nao citam
 a aplicacao. Nao da mais: esta tudo dentro do HM_BL.
 
-  binarios-prontos/  vem junto, mas nao entra no build: e
-                     firmware pronto, para gravar sem IDE.
+  (Ate 02/12/2026 aqui havia "binarios-prontos/ vem junto". Era
+  o pacote de 02/09; a pasta nao esta no repositorio.)
 
->>> O simulador de PC, com as 654 verificacoes automaticas, NAO
-    vai neste pacote -- ele nao e preciso para compilar nem para
+>>> O simulador de PC, com as verificacoes automaticas (1713 em
+    02/12/2026; eram 654 quando isto foi escrito), NAO vai neste
+    pacote -- ele nao e preciso para compilar nem para
     gravar. Se voce for mexer na logica ou no protocolo e quiser
     testar sem placa, peca que ele vai.
 
@@ -83,11 +99,15 @@ a aplicacao. Nao da mais: esta tudo dentro do HM_BL.
 1. DESCOMPACTAR
 ----------------------------------------------------------------
 
-O zip traz UMA pasta, e dentro dela duas:
+O zip de 02/09/2026 trazia UMA pasta, e dentro dela duas:
 
     HM_BL-CubeIDE\HM_BL\              o projeto inteiro
     HM_BL-CubeIDE\binarios-prontos\   firmware pronto, para gravar
                                        sem IDE
+
+(HISTORICO desde 02/12/2026: hoje o que importa e so a pasta
+HM_BL, do repositorio ou de um zip dele. binarios-prontos/ nao
+existe mais.)
 
 >>> Descompacte e pronto. Nao e preciso mexer em nada, e nao ha
     pasta que precise ficar ao lado de outra.
@@ -161,24 +181,38 @@ o arquivo novo esteja no disco.
 
 E so isso. Nao ha nada para configurar antes.
 
-O esperado, na configuracao Debug, que ja vem ativa:
+O esperado, na configuracao Debug, que ja vem ativa, ERA ISTO em
+02/09/2026:
 
     text    data     bss     dec     hex  filename
   488216     676 2473144 2962036  2d3274  Debug/HM_BL.elf
 
->>> O "text" varia alguns bytes conforme a PASTA em que voce
-    descompactou, e isso e esperado: um assert em
-    Application/Fonts/gl_true_type.c embute o caminho do arquivo
-    no binario, e caminho mais comprido ocupa mais. Conte com
-    CERCA DE 488 KB e nao com o numero exato: ja medi 488216 numa
-    pasta curta e 488296 na pasta do proprio pacote, 80 bytes de
-    diferenca so por causa do caminho.
+>>> CORRIGIDO EM 02/12/2026: ESTES NUMEROS NAO VALEM MAIS, e o
+    build NAO deve ser reprovado por eles. Ate aqui este texto
+    dizia que "data e bss NAO mudam -- 676 e 2473144" e que eram
+    a conferencia. Mudam a cada mudanca de codigo. O DEMO=1 de
+    02/12/2026, pelo Makefile (o mesmo DEMO=1 com GPU da Debug,
+    por outro caminho; em 02/09 os dois diferiam em 28 bytes de
+    text, explicados abaixo), deu:
 
-    data e bss NAO mudam -- 676 e 2473144. Sao esses dois que
-    valem como conferencia.
+        text    data     bss
+      535296     708 2929336
+
+    (D:\arquivo-capnografo\bancada-12\pend0212\D1-U0\build.txt.)
+    Conte com "cerca de 530 KB de text e 2,9 MB de bss". O que
+    vale como conferencia e o build terminar, levar mais de um
+    minuto e deixar o Debug/HM_BL.elf - ver logo abaixo. O
+    tamanho pela IDE nao foi medido em 02/12.
+
+>>> O "text" da IDE varia alguns bytes conforme a PASTA em que
+    o projeto esta, e isso e esperado: um assert em
+    Application/Fonts/gl_true_type.c embute o caminho do arquivo
+    no binario, e caminho mais comprido ocupa mais. Em 02/09 isso
+    deu 80 bytes de diferenca entre duas pastas.
 
 Saem tres arquivos em HM_BL/Debug/:  HM_BL.elf, HM_BL.hex e
-HM_BL.bin. O .hex e o que os .bat de gravacao usam.
+HM_BL.bin. (Ate 02/12/2026 aqui se dizia que o .hex era o que os
+.bat de gravacao usavam; os .bat sairam com binarios-prontos/.)
 
 >>> O .hex e o .bin so voltaram em 02/09/2026. Entre a migracao e
     a revisao daquele dia, a build gerenciada gerava SO o .elf, e
@@ -196,8 +230,9 @@ nao impedem nada.
     existir Debug/HM_BL.elf. Se terminou em 5 segundos, nao
     compilou nada.
 
->>> CONFERIDO CONTRA O BUILD ANTIGO. O Makefile da 488260 de
-    texto; a build gerenciada da 488232. Os 28 bytes tem DUAS
+>>> CONFERIDO CONTRA O BUILD ANTIGO, em 02/09/2026 (numeros
+    daquele dia). O Makefile dava 488260 de
+    texto; a build gerenciada, 488232. Os 28 bytes tem DUAS
     causas, que quase se cancelam -- este texto dizia "uma flag
     so" ate a revisao de 02/09 achar a segunda:
 
@@ -223,28 +258,29 @@ nao impedem nada.
     e nao secao a secao.
 
 
-UMA CONFIGURACAO SO
+UMA CONFIGURACAO SO NA IDE
 
 Desde 02/09/2026 o projeto tem UMA configuracao, chamada Debug:
-a aplicacao completa, COM a GPU NeoChrom. Nao ha variante para
-escolher, nao ha menu para trocar, e Build sempre produz a mesma
-coisa.
+a aplicacao completa, COM a GPU NeoChrom, com os dados de
+demonstracao (DEMO=1). Nao ha variante para escolher, nao ha
+menu para trocar, e Build sempre produz a mesma coisa.
 
     text     data       bss
-  488232      676   2473144      Debug/HM_BL.elf
+  488232      676   2473144      Debug/HM_BL.elf   (02/09/2026;
+                                 hoje e maior, ver o passo acima)
 
->>> AS OUTRAS VARIANTES CONTINUAM NO PACOTE, so que como
-    BINARIO PRONTO, em binarios-prontos/, com .hex para gravar
-    por duplo clique. O que saiu foi recompila-las pela IDE:
+>>> AS OUTRAS VARIANTES SAEM DO Makefile (secao 7). Ate
+    02/12/2026 este texto dizia que elas vinham prontas em
+    binarios-prontos/; a pasta nao existe mais. Correspondencia
+    com os nomes antigos:
 
-      binario 0   diagnostico de tela, 18 KB, sem LVGL
-      binario 1   aplicacao completa SEM a GPU
-      binario 2   sem os dados de demonstracao
-      binario 3   aplicacao completa COM a GPU (o mesmo que o
-                  Build produz hoje)
+      binario 0   diagnostico de tela   -> make DIAG=1
+      binario 1   sem a GPU             -> make LV_NEMA=0
+      binario 2   sem demonstracao      -> make DEMO=0 (hoje e o
+                                           firmware do MAG)
+      binario 3   com a GPU             -> o Build da IDE, ou make
 
-    Se precisar recompilar uma delas, as configuracoes estao na
-    marca passo-3-revisado do repositorio.
+    DIAG=1 e LV_NEMA=0 nao foram recompilados desde 02/09/2026.
 
 >>> A GPU RODOU EM SILICIO. Provada na placa em 29/08/2026 e
     reconfirmada com numeros em 01/09, quando a placa foi lida por
@@ -262,8 +298,9 @@ coisa.
 
     O que CONTINUA sem prova e o aparelho inteiro sob GPU: todas
     as telas, o exame, toque prolongado. Se a tela ficar preta
-    com a luz acesa, grave o binario 1 (sem GPU) e depois o 0
-    (diagnostico de painel). Ver PRIMEIRA-GRAVACAO.md.
+    com a luz acesa, compile e grave o make LV_NEMA=0 (sem GPU) e
+    depois o make DIAG=1 (diagnostico de painel). Ver
+    LEIA-PRIMEIRO.txt, secao 2.
 
 
 ----------------------------------------------------------------
@@ -348,8 +385,9 @@ PASSO 2  ABRIR A CONFIGURACAO
   >>> ELA GRAVA A VERSAO COM A GPU NeoChrom, que rodou na placa
       em 29/08/2026, e reconfirmada em 01/09 (g_gpu2dErro = 0, e a
       tela baixada por SWD mostra a interface desenhada). Se mesmo assim a tela ficar
-      preta com a luz acesa, grave o binario 1 de
-      binarios-prontos/, que e a mesma imagem sem GPU.
+      preta com a luz acesa, compile e grave o make LV_NEMA=0,
+      que e a mesma imagem sem GPU. (Ate 02/12/2026 aqui se dizia
+      "o binario 1 de binarios-prontos/", que nao existe mais.)
 
   Se NAO aparecer, de duplo clique em "STM32 C/C++ Application"
   para criar uma, e preencha a aba Main:
@@ -430,10 +468,12 @@ SE NAO CONECTAR
 
 NAO PRECISA DA IDE PARA GRAVAR
 
-  Vale lembrar: os .bat em binarios-prontos/ gravam com duplo
-  clique, sem IDE, sem configuracao e sem compilar. Se o
-  objetivo do momento e so ver rodando, aquele caminho ja
-  funciona e ja foi usado com sucesso.
+  Com um .hex na mao, grava-se sem IDE:
+
+      STM32_Programmer_CLI -c port=SWD -w HM_BL.hex -v -rst
+
+  ou, depois do make, "make flash". (Ate 02/12/2026 aqui se
+  falava dos .bat de binarios-prontos/, que sairam.)
 
   A IDE importa para DEPURAR -- breakpoint, ver variavel, Live
   Expressions. Para isso use Debug em vez de Run.
@@ -462,7 +502,8 @@ NAO PRECISA DA IDE PARA GRAVAR
         HM_BL/Core/Src/main.c e board_shim.c
 
 >>> Tudo o que esta em Application/ compila TAMBEM no simulador
-    de PC, e ha 654 verificacoes automaticas rodando por la. Se
+    de PC, e ha 1713 verificacoes automaticas rodando por la
+    (02/12/2026). Se
     voce mexer no protocolo ou na logica, da para testar sem
     placa. O que esta em HM_BL/Core/Src e so alvo.
 
@@ -471,15 +512,38 @@ NAO PRECISA DA IDE PARA GRAVAR
 7. E O Makefile, AINDA EXISTE?
 ----------------------------------------------------------------
 
-Existe, em HM_BL/Makefile, e ainda compila. Ele ficou como
-CONFERENCIA INDEPENDENTE: e comparando o binario dele com o da
-build gerenciada que se sabe que a migracao nao mudou o que
-roda.
+Existe, em HM_BL/Makefile, e ainda compila. Em 02/09/2026 ele
+ficou como CONFERENCIA INDEPENDENTE: e comparando o binario dele
+com o da build gerenciada que se sabe que a migracao nao mudou o
+que roda.
 
-Voce nao precisa dele. Nao ha flag para passar, nada para
-configurar, e o botao Build nao o chama. Se um dia os dois
-discordarem, a diferenca e informacao, nao defeito -- confira
-os defines antes de concluir qualquer coisa.
+>>> CORRIGIDO EM 02/12/2026. Ate aqui dizia "voce nao precisa
+    dele". Hoje precisa, para tudo que nao e o DEMO=1: o
+    firmware do MAG e o de bancada so saem por ele.
+
+    O make e o compilador vem dentro do CubeIDE; nao instale
+    nada. O make fica em
+      C:\ST\STM32CubeIDE_*\STM32CubeIDE\plugins\
+        com.st.stm32cube.ide.mcu.externaltools.make.win32_*\tools\bin\make.exe
+    e o Makefile procura o compilador sozinho (se nao achar, a
+    mensagem diz como passar GCC_PATH). Dentro de HM_BL/:
+
+        make clean && make DEMO=0             o firmware do MAG
+        make clean && make DEMO=0 MAG_USB=1   bancada pela CN2
+        make clean && make                    DEMO=1, como a IDE
+
+    Sai em build/: HM_BL.elf, .hex, .bin e .map. "make flash"
+    grava pelo ST-LINK.
+
+    O "make clean" NAO e opcional ao trocar de variante: sem ele
+    nada recompila e sai o binario anterior. E o Makefile recusa,
+    com mensagem, "NEMA=0" (a variavel e LV_NEMA), "MAG_PELO_USB"
+    (e MAG_USB) e MAG_USB=1 junto com DEMO=1 ou DIAG=1.
+
+    O botao Build da IDE continua NAO chamando o Makefile. Se um
+    dia os dois discordarem, a diferenca e informacao, nao
+    defeito -- confira os defines antes de concluir qualquer
+    coisa.
 
 
 ================================================================

@@ -63,9 +63,11 @@ bool civilToEpoch(const struct tm * t, uint32_t * out);
  * tm_isdst. **Nao preenche tm_yday** — nada no projeto le esse campo, e
  * preenche-lo daria a impressao de que a struct veio da libc.
  *
- * Ainda nao esta em uso: entra quando os pontos de exibicao trocarem
- * localtime_r() por esta funcao (passo 5). Existe agora porque o teste de
- * ida-e-volta e o que de fato prova a aritmetica.
+ * Em uso (conferido em 02/12/2026): appLocalTimeFromEpoch(), em app.cpp, a
+ * chama, e e por ela que as telas convertem o epoch do exame em data e hora;
+ * nao sobrou localtime_r() na aplicacao. Este comentario ainda dizia que ela
+ * "ainda nao estava em uso", que ja nao era verdade. O teste de ida-e-volta continua sendo o
+ * que de fato prova a aritmetica.
  */
 void civilFromEpoch(uint32_t epoch, struct tm * out);
 

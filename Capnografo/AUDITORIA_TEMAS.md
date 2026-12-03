@@ -17,6 +17,14 @@
 > externa de 22/09 mediu ~9,1–9,4 do `ALARM` com daltonismo, e 5,0–5,6 das
 > barras verdes de marcador em deuteranopia: está no backlog.
 >
+> **Revisto em 02/12/2026, no código:** a contagem não mudou. Seguem abertos
+> A-02, A-05, A-06, A-08 e A-12. No A-02, o `demo_backends.c` deixou de ser
+> protegido em 13/11/2026 (não pede mais autorização), mas os ajustes continuam
+> em RAM no aparelho, nos dois builds, e a dica da tela segue "Vale no proximo
+> arranque do aparelho." (`i18n.c`, `STR_GEN_THEME_HINT`). Desde 25/11/2026 o
+> tema é gravado ao escolher; no simulador ele vale ao reabrir, e no aparelho
+> se perde no reinício.
+>
 > Artefatos em [`HM_BL/Docs/auditoria-temas/`](HM_BL/Docs/auditoria-temas/):
 > o patch, o arnês de reprodução e a foto antes/depois.
 
@@ -366,10 +374,13 @@ O que falta, na ordem de valor:
    tinta de papel `ON_*` sobre preenchimento, e não texto colorido sobre o fundo.
 2. **A-02**: tema no MCU guardado em RAM. O aviso "vale no próximo arranque" é
    falso no aparelho. A correção mexe em `demo_backends.c`, que **não pode ser
-   sobrescrito** sem autorização do Thiago.
+   sobrescrito** sem autorização do Thiago. *(Em 02/12/2026: essa regra caiu
+   em 13/11/2026; o `demo_backends.c` muda como qualquer outro arquivo,
+   DOC-SW-09 regra 4. O A-02 continua aberto.)*
 3. **A-08** (tracejado na VCO₂) e **A-07** (contorno de foco que não seja o
-   vermelho de alarme).
-4. Os outros baixos (A-09 a A-13) e o A-06 (pacote B).
+   vermelho de alarme). *(O A-07 foi feito em 14/10/2026.)*
+4. Os outros baixos (A-09 a A-13) e o A-06 (pacote B). *(A-09, A-10, A-11 e
+   A-13 feitos em 14/10/2026; seguem o A-12 e o A-06.)*
 
 Para qualquer um deles:
 

@@ -190,20 +190,35 @@ sentidos, e so.
 5. O QUE O FIRMWARE MANDA, E EM QUE MOMENTO
 ----------------------------------------------------------------
 
-Tres comandos, dois bytes cada: o comando e o CR (0x0D).
+!! REVISTA EM 02/12/2026, conferida em Application/App/mag.h,
+mag.c e examFlow.c. Ate aqui esta secao parava em 31/08: nao
+dizia que o 0xCB espera o MAG zerar, nem que o 0xDB "1" desfaz o
+inicio, e citava botoes que mudaram de nome.
+
+Tres comandos, dois bytes cada: o comando e o CR (0x0D). O
+B01.40 (26/11/2026) confirmou os tres, com o mesmo significado.
 
     0xC1 0x0D   ao INICIAR A CALIBRACAO
                 Disparado quando a tela de calibracao abre, e
                 de novo no botao "Calibrar de novo".
+                (testFlow.c, calRestart)
 
     0xCB 0x0D   ao INICIAR O EXAME
-                Disparado no botao "Iniciar teste".
+                Disparado nos botoes "Iniciar gravacao" e
+                "Repetir exame" da tela do exame. So sai depois
+                da calibracao (os 40 s abaixo) e, no DEMO=0, so
+                depois que o MAG terminou de zerar o exame
+                anterior (ver "A ESPERA DO ZERAMENTO").
 
     0xCF 0x0D   ao ENCERRAR O EXAME
-                Disparado ao finalizar E ao abortar. Abortar
-                tambem manda, de proposito: sem isso o modulo
-                ficaria "em exame" para sempre e recusaria tudo
-                depois.
+                Disparado ao finalizar, ao abortar e ao comecar
+                cadastro novo com exame em curso. Abortar tambem
+                manda, de proposito: sem isso o modulo ficaria
+                "em exame" para sempre e recusaria tudo depois.
+                Ao FINALIZAR, desde 02/12/2026 (commit c2505d7),
+                ele sai DEPOIS de o exame ser salvo: se a escrita
+                falhar, o exame segue gravando e o MAG segue
+                mandando quadros.
 
 >>> ESTES BYTES MUDARAM EM 31/08. Eram 0xE2 / 0xEA / 0xED, que e
     o que o documento "Protocolo da Comunicacao MAG I" diz. A
@@ -211,15 +226,14 @@ Tres comandos, dois bytes cada: o comando e o CR (0x0D).
     assim ate arrumarem o documento do protocolo".
 
     Se aparecer captura antiga com E2, e binario velho, nao
-    defeito. Os binarios desta entrega mandam C1/CB/CF -
-    conferido no codigo gerado, nao so no fonte.
+    defeito. Todo firmware compilado desde 31/08 manda C1/CB/CF.
 
 A REGRA DOS 40 SEGUNDOS: depois do 0xC1 o firmware segura 40 s
-antes de deixar o exame comecar, e a TELA DE CALIBRACAO agora
-dura esses mesmos 40 s. Antes ela levava 5, e quem apertasse
-"Iniciar teste" naquela janela comecava um exame do nosso lado
-com o 0xCB nunca saindo. Se voces mudarem o tempo, mudem em um
-lugar so:
+antes de deixar o exame comecar, e a TELA DE CALIBRACAO dura
+esses mesmos 40 s. Antes ela levava 5, e quem apertasse o botao
+de iniciar naquela janela comecava um exame do nosso lado com o
+0xCB nunca saindo. Se voces mudarem o tempo, mudem em um lugar
+so:
 
     Application/App/mag.h
     #define MAG_AUTOCAL_MS 40000u
@@ -227,9 +241,43 @@ lugar so:
 A tela acompanha sozinha - ela divide esse valor pelos seis
 passos, arredondando para cima.
 
-O que NAO e emitido: 0xEB (amostragem continua). Nao esta entre
-os tres acordados. Se o MAG mandar dados sozinho, esse comando
-nao precisa existir.
+Os 40 s continuam sendo RELOGIO nosso: o firmware ainda nao
+espera o 0xF1 "0" do fim da calibracao para liberar o exame.
+
+A ESPERA DO ZERAMENTO (desde 01/12/2026, SO NO DEMO=0)
+
+  Ao receber o 0xCF, o MAG zera a camara e recusa o 0xCB ate
+  terminar. Quando termina, manda 0xF1 "0" (voltei a IDLE).
+
+  - Depois do 0xCF, o 0xCB seguinte so sai quando chega o
+    0xF1 "0". Enquanto isso o botao da tela do exame diz
+    "Aguarde, zerando" e nao inicia nada.
+  - Se o 0xF1 "0" nao vier, a espera acaba no teto de 60 s
+    (MAG_ZERAMENTO_MAX_MS, em mag.h, decisao do RT de
+    01/12/2026) e a tela avisa "Analisador nao confirmou o
+    fim". Sem teto, um MAG mudo travaria o aparelho.
+  - Se, mesmo assim, o MAG recusar o inicio - 0xDB "1" em ate
+    5 s depois do 0xCB (MAG_RECUSA_JANELA_MS) e sem nenhum
+    quadro deste exame -, o inicio e DESFEITO: a gravacao
+    volta ao estado de antes e a tela avisa "Analisador
+    ocupado: aguarde". Depois dos 5 s, um "1" desses e tratado
+    como lixo na linha, e nao derruba o exame.
+  - Se chegar quadro de exame com o kit FORA de exame (0xCF
+    perdido no fio, ou o kit reiniciou no meio de um exame), o
+    firmware manda o 0xCF de novo, passados 2 s do ultimo
+    (MAG_REENVIA_FIM_MS).
+
+  No DEMO=1 (demonstracao) nada disso e ligado: ali nao ha MAG
+  para responder, e cada exame esperaria o teto inteiro. Quem
+  liga e produtoInstallBackends(), em Core/Src/demo_backends.c.
+
+O que NAO e emitido: o 0xEB do documento antigo ("pedir
+amostra") nao existe no B01.40 - la o MAG publica um quadro por
+respiracao sem que se peca, e o 0xEB seria respondido com 0xE0
+(comando desconhecido). Tambem NAO sao emitidos, ainda, os
+outros do B01.40 que estao em mag.h: 0xA0 (estado), 0xAE
+(versao), 0xC0 (aquecer) e 0xC4/0xC5 (faixa de VE, que e decisao
+clinica).
 
 
 ----------------------------------------------------------------
@@ -321,17 +369,34 @@ prova a interrupcao da UART4 nem os pinos do CN1.
 7. ONDE ESTAO OS ARQUIVOS
 ----------------------------------------------------------------
 
-Dentro do zip, tudo abaixo de projeto/.
+!! REVISTA EM 02/12/2026 contra o repositorio (branch main). Ate
+aqui ela falava de "dentro do zip, abaixo de projeto/" - era o
+pacote de agosto - e nao listava a fila, o leitor do B01.40, o
+backend nem as ferramentas de bancada. Os caminhos abaixo sao a
+partir da raiz do repositorio; o que esta em Application/ fica
+dentro de HM_BL/.
 
-O PROTOCOLO - bytes, estados, a regra dos 40 s:
+O QUE SE FALA - comandos, estados, a regra dos 40 s, a espera do
+zeramento, a leitura das respostas:
 
-    Application/App/mag.h
-    Application/App/mag.c
+    HM_BL/Application/App/mag.h
+    HM_BL/Application/App/mag.c
 
-    Independente de placa. Compila no firmware e no simulador.
-    E aqui que se mexe em o QUE se fala.
+O QUE SE OUVE - do byte cru ao numero da tela:
 
-A SERIAL - pinos, velocidade, interrupcao, captura:
+    HM_BL/Application/App/magRx.c / .h
+        a fila de 1024 posicoes de 16 bits, com a marca de corte
+    HM_BL/Application/App/magProto.c / .h
+        o leitor do B01.40 (quadro de exame, VVM, respostas)
+    HM_BL/Application/App/magSensor.c / .h
+        o backend do sensor: passa o quadro para as unidades da
+        tela (so entra no DEMO=0)
+
+    Os seis sao C puro, independentes de placa, e compilam no
+    firmware e no simulador. E aqui que se mexe em o QUE se fala
+    e no que se entende.
+
+A SERIAL - pinos, velocidade, interrupcao, drenagem da fila:
 
     HM_BL/Core/Src/mag_uart.c     <- o principal
     HM_BL/Core/Inc/mag_uart.h
@@ -341,13 +406,50 @@ A SERIAL - pinos, velocidade, interrupcao, captura:
 QUEM CHAMA O QUE, se precisarem seguir o fluxo:
 
     App/gui/testFlow.c    a tela de calibracao, chama magAutoCal
-    App/examFlow.c        inicio e fim do exame
+    App/examFlow.c        inicio e fim do exame (0xCB e 0xCF)
+    App/gui/calorimeter.c o botao "Aguarde, zerando" e os avisos
+                          de recusa e de falta de resposta
+    Core/Src/demo_backends.c
+                          no DEMO=0 instala o magSensor e liga a
+                          espera pelas respostas do MAG
 
-A PORTA VIRTUAL DA CN2 (opcional, so para observar):
+A PORTA VIRTUAL DA CN2:
 
     HM_BL/Core/Src/usbd_cdc_if.c
     HM_BL/Core/Src/usbd_conf.c
     HM_BL/Core/Src/usbd_desc.c
+
+    No build normal ela e OPCIONAL e so recebe uma COPIA do que
+    entra e sai (para observar). No build de bancada
+    "make DEMO=0 MAG_USB=1" ela E o fio do MAG: o que o PC
+    escreve nela entra na fila do magRx, os comandos saem por
+    ela, e a UART4 nem sobe (secao 6, fim).
+
+FERRAMENTAS DE BANCADA, sem o MAG de verdade (pasta tools/ na
+raiz do repositorio; precisam de Python 3):
+
+    tools/emulador-mag.py
+        o MAG emulado no PC, pelo B01.40. Fala com o kit pela
+        CN2 (build MAG_USB=1) ou por um adaptador USB-serial de
+        3,3 V no CN1 (build DEMO=0). Precisa de pyserial.
+        "--teste" confere o emulador contra o nosso leitor.
+    tools/mag-interop.c
+        passa um arquivo de bytes do MAG pelo magRx, magProto e
+        magSensor e imprime o que saiu; e o que o --teste usa.
+    tools/mag-por-swd.py
+        o mesmo emulador falando com o kit SO pelo cabo do
+        ST-LINK (CN8): escreve os bytes na fila por SWD e deduz
+        os comandos pelo estado do mag.c. Exige o build
+        DEMO=0 MAG_USB=1 e a CN2 DESLIGADA.
+    tools/mag-mede-enlace.py
+        cronometra por SWD quanto tempo o enlace dos sensores
+        fica caido com o MAG emulado. Mesmas exigencias do
+        mag-por-swd.py.
+    HM_BL/Docs/ponte-serial.py
+        liga duas portas COM uma na outra pelo PC (ver abaixo).
+
+    Nenhuma delas prova a UART4 nem os pinos do CN1 - so o
+    adaptador no CN1 (com o emulador) ou o MAG de verdade.
 
 O .ioc DE REFERENCIA:
 
@@ -374,35 +476,50 @@ FERRAMENTA DE BANCADA:
 8. COMO COMPILAR
 ----------------------------------------------------------------
 
-Nao e obrigatorio: os quatro binarios prontos estao em
-binarios-prontos/, em .elf, .bin e .hex.
+!! REVISTA EM 02/12/2026. Ate aqui esta secao mandava gravar os
+"quatro binarios prontos" de binarios-prontos/ e dizia que o
+CubeIDE era o unico caminho. A pasta nao existe mais, e quem fala
+com o MAG e o DEMO=0, que a IDE nao compila.
 
-Se quiserem compilar, e pelo STM32CubeIDE, e nao precisa
-instalar mais nada: o compilador vem dentro dele.
+QUAL FIRMWARE, para cada caso:
+
+    DEMO=1                 demonstracao: sensores sinteticos, o
+                           MAG e IGNORADO (os quadros que chegam
+                           sao lidos e jogados fora). Nao serve
+                           para testar a UART.
+    DEMO=0                 o do MAG: le a UART4 do CN1. E este
+                           que vai ao MAG de verdade, ou ao
+                           emulador por adaptador no CN1.
+    DEMO=0 MAG_USB=1       bancada sem adaptador: a CN2 e o fio
+                           do MAG e a UART4 nao sobe. Para o
+                           emulador pela CN2 e para o
+                           mag-por-swd.py.
+
+PELO STM32CubeIDE so sai o DEMO=1 (a configuracao Debug, com o
+NeoChrom):
 
     File > Import > General > Existing Projects into Workspace
     apontar para a pasta HM_BL
-    >>> NAO marque "Copy projects into workspace"
-
     Project > Build Project   (Ctrl+B)
+    sai em Debug/HM_BL.elf, junto com o .hex e o .bin
 
-    Uma configuracao so, chamada Debug: a aplicacao completa com
-    o NeoChrom, que e o binario 3. Sai em Debug/HM_BL.elf, junto
-    com o .hex e o .bin.
+PELO Makefile (HM_BL/Makefile), os tres. O make e o compilador
+estao dentro do CubeIDE (ver Docs/COMPILAR-NO-CUBEIDE.txt):
 
-    Os binarios 0, 1 e 2 continuam prontos em binarios-prontos/;
-    o que saiu foi recompila-los pela IDE.
+    make clean && make DEMO=0
+    make clean && make DEMO=0 MAG_USB=1
+    make clean && make              (DEMO=1)
 
->>> ISTO MUDOU EM 02/09/2026, e desarmou duas armadilhas:
+    sai em build/HM_BL.elf, .hex e .bin; "make flash" grava.
 
-    Antes a variante entrava por variavel do make, e escrever
-    "make NEMA=0" (sem o LV_) compilava COM a GPU sem avisar --
-    o make aceita variavel desconhecida calado. Hoje a variante
-    e um item de menu, e nao ha o que digitar errado.
+>>> O "make clean" NAO E OPCIONAL ao trocar de DEMO ou MAG_USB:
+    a variavel so vive nas flags do compilador, e sem limpar o
+    make devolve o binario ANTERIOR com cara de novo.
 
-    E era preciso "make clean" entre variantes, porque o make
-    nao percebia mudanca de -D e devolvia o binario anterior com
-    nome novo. Hoje cada configuracao tem pasta propria.
+>>> O Makefile recusa, com mensagem, tres erros de digitacao que
+    antes passavam calados: "NEMA=0" (a variavel e LV_NEMA),
+    "MAG_PELO_USB=1" (e MAG_USB) e MAG_USB=1 junto com DEMO=1 ou
+    DIAG=1.
 
 
 ----------------------------------------------------------------
@@ -620,9 +737,13 @@ Se subir, e perda real - ver 9B.
   - CN1: os sinais estao nos pinos PARES. A leitura corrida da
     tabela do manual da 15 e 17, que sao TERRA.
 
-  - As duas armadilhas do make ("NEMA=0" sem o LV_, e trocar de
-    variante sem "clean") deixaram de existir em 02/09/2026: a
-    variante virou configuracao do CubeIDE, com pasta propria.
+  - As armadilhas do make VOLTARAM A IMPORTAR (corrigido em
+    02/12/2026; ate aqui este item dizia que tinham acabado em
+    02/09, quando a variante virou configuracao do CubeIDE). Hoje
+    o DEMO=0 e o MAG_USB=1 so saem pelo Makefile: trocar de
+    variante sem "make clean" grava o binario anterior. Os nomes
+    errados ("NEMA=0", "MAG_PELO_USB") e as combinacoes
+    impossiveis ja sao recusados pelo proprio Makefile - secao 8.
 
   - A serial virtual do ST-LINK (no CN8) usa PD0 e PD1, que sao
     LCD_B4 e LCD_B5 - duas das 24 linhas de cor do painel. Nao
@@ -647,19 +768,35 @@ Se subir, e perda real - ver 9B.
 12. O QUE NUNCA FOI TESTADO
 ----------------------------------------------------------------
 
-Sendo direto, porque a diferenca importa:
+Sendo direto, porque a diferenca importa. (Revista em
+02/12/2026: o "ja foi provado" parava em 29/08.)
 
   JA FOI PROVADO NA PLACA
     - a tela acende e responde ao toque (28/08)
     - o NeoChrom roda (29/08)
     - a porta serial virtual da CN2 aparece e transporta os
       comandos (29/08, visto no RealTerm)
+    - do magRx PARA DENTRO, com o MAG EMULADO: em 30/11 e 01/12,
+      com o build DEMO=0 MAG_USB=1 no kit, o tools/mag-por-swd.py
+      escreveu quadros do B01.40 na fila por SWD. Em 30/11, 19
+      quadros de exame, 19 aceitos, e os numeros na tela; em
+      01/12 o kit leu a recusa do emulador (0xDB "1") - foi
+      assim que se achou o exame vazio do "Repetir exame" com o
+      MAG zerando, corrigido no mesmo dia. Isto prova a
+      drenagem da fila no laco, o leitor, o sensor, a tela e a
+      gravacao do exame.
 
   NUNCA RODOU EM SILICIO
     - a UART4 no CN1. Compila, e eu conferi no codigo gerado
       que a interrupcao esta na tabela de vetores e que os
       bytes certos saem - mas NENHUM fio foi ligado.
-    - a captura de recepcao, pelo mesmo motivo.
+    - a recepcao por interrupcao (UART4_IRQHandler pondo byte
+      na fila), pelo mesmo motivo. O mag-por-swd.py escreve na
+      fila por fora, sem passar por ela.
+    - o MAG pela CN2 (MAG_USB=1) com o emulador do PC: compila e
+      foi conferido no codigo, mas o levantamento de 02/12/2026
+      nao achou registro de que tenha rodado no kit. E o mag-por-swd.py nao ve os bytes
+      que o kit TRANSMITE - ele deduz o comando pelo estado.
     - qualquer coisa contra um MAG de verdade.
 
   Se a UART nao funcionar de primeira, o contador "recebidos"

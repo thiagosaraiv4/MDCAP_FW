@@ -19,6 +19,8 @@ public:
 
     bool set_time(const struct tm &time_tm)
     {
+        if (refusing()) return false;
+
         struct tm copy = time_tm;
         time_t wanted = mktime(&copy);
         if (wanted == (time_t)-1)
@@ -41,6 +43,17 @@ public:
      * O driver real nao tem este metodo, de proposito.
      */
     static bool & failing() { static bool f = false; return f; }
+
+    /**
+     * Somente simulacao (02/12/2026): reproduz o RTC que RECUSA gravar, com a
+     * hora que ja tinha continuando valida. No kit e o set_time() devolvendo
+     * false porque HAL_RTC_SetTime ou HAL_RTC_SetDate falhou. O relogio do PC
+     * nunca recusa (os anos do seletor, 2026 a 2031, o mktime aceita), e sem
+     * isto o AUD-CORE-APP-036 nao tinha como ser visto na bateria.
+     *
+     * O driver real nao tem este metodo, de proposito.
+     */
+    static bool & refusing() { static bool r = false; return r; }
 
     struct tm get_time()
     {

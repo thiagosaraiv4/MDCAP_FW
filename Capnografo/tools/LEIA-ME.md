@@ -4,12 +4,26 @@ Scripts que acham defeito que **compilação, `navtest` e captura de tela não
 acham**. Cada um nasceu de um defeito real; a razão está no cabeçalho do
 próprio script.
 
-Rodar a partir de `Capnografo/tools/`. Precisam só de Python 3, sem
-dependências, com estas exceções:
+Rodar a partir de `Capnografo/`, como nos exemplos (`python tools/...`); o
+cabeçalho diz quando é outra pasta (`pilha-pior-caso.py` roda de dentro de
+`HM_BL/`, e `sim-cobertura-resumo.py` sozinho, da pasta do build de cobertura).
+Os `.py` precisam de Python 3 e, fora as exceções abaixo, só da biblioteca
+padrão:
 
-- `font-vs-oficial.py` e `font-cmap.py` usam `fontTools`;
-- `toque-real-windows.py` usa Pillow;
+- `font-vs-oficial.py` usa `fontTools` (o `font-cmap.py` não: lê o `cmap` à
+  mão, com `struct`);
+- `toque-real-windows.py` e `compara-capturas.py` usam Pillow;
 - `fidelidade-desenho.py` usa Pillow e numpy;
+- `emulador-mag.py` usa pyserial (`import serial`), só com `--porta`; o
+  `--teste` não precisa dele, mas compila `mag-interop.c` com o gcc do Qt
+  (`C:\Qt\Tools\mingw1310_64`);
+- `mag-por-swd.py` e `mag-mede-enlace.py` usam o OpenOCD e o `nm` que vêm no
+  STM32CubeIDE, e o cabo do ST-LINK no kit;
+- `pilha-pior-caso.py` lê os `.ci` de um build do firmware feito com
+  `-fcallgraph-info=su` (a receita está no cabeçalho);
+- `sim-cobertura.sh` compila com o Qt 6.11.1 e o MinGW `mingw1310_64`, e o
+  `sim-cobertura-resumo.py` usa o `gcov` desse mesmo MinGW;
+- `icons/gen.py` pede svglib, reportlab, Pillow e PyMuPDF;
 - `auditoria-quiosque.ps1` é PowerShell 5.1, sem Python;
 - `bancada-desempenho.py` usa o gravador e o `gdb` que vêm no STM32CubeIDE, e o
   Pillow só no `--tela`.
@@ -24,6 +38,9 @@ dependências, com estas exceções:
 | `i18n-vocab.py` | Que palavras da tabela ainda estão sem acento? |
 | `i18n-coluna.py` | A coluna de um idioma mudou desde tal commit? |
 | `font-cmap.py` | A fonte cobre os glifos que a interface usa? |
+| `font-vs-oficial.py <Ubuntu-R.ttf oficial>` | Quanto a fonte embutida difere da Ubuntu Regular 0.83 oficial (tabela `name`, cobertura, glifo a glifo)? |
+| `ufl-verbatim.py [calLicenses.c]` | O texto da UFL na tela de licenças é igual, caractere a caractere, ao `UFL-1.0.txt` oficial? Código 1 se difere; o argumento serve para testar numa cópia sabotada |
+| `verifica-nul.sh` | Algum arquivo de texto de `HM_BL` ou de `tools` tem byte NUL? Antes de varrer, fabrica um arquivo com NUL e exige que o detector o ache |
 | `toque-real-windows.py` | Um toque de dedo no simulador vira clique? |
 | `toque-real-windows.py --widgets` | Dropdown, slider, teclado e gráfico reagem ao dedo? (fumaça) |
 | `toque-real-windows.py --saida` | A seta e a saída sem teclado se comportam? Sem mouse ligado (`SM_MOUSEPRESENT` = 0) o Windows esconde a seta no sistema inteiro: as checagens dela saem INCONCLUSIVO e o modo, INVÁLIDO (3), desde 14/10/2026 |
@@ -41,11 +58,22 @@ dependências, com estas exceções:
 | `gera-rastreabilidade.py` | As tabelas de rastreabilidade da documentação (requisito → teste, perigo → requisito) estão em dia com os requisitos e os perigos? `--confere` só confere |
 | `sim-construir.sh` | O simulador de depuração compila **e liga**? (ligação em duas etapas: o `ld` pode sair com erro calado e deixar um `.exe` zerado) |
 | `sim-rodar.ps1 -bateria [-referencia <log>]` | A bateria passa, com dados isolados, e os **nomes** dos casos são os da rodada de referência? Desde 02/12/2026 apaga o registro antes, sai 2 sem registro novo, 1 com falha ou caso que sumiu, e senão o código do simulador |
-| `sim-rodar.ps1 -tiros [-tema <t>]` | As 41 capturas saem? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
+| `sim-rodar.ps1 -tiros [-tema <t>]` | As 43 capturas do roteiro saem (uma por entrada de `s_tour`, em `Simulador/lvglsimulator.cpp`)? Grava também `estado.csv`: o estado do exame, os alarmes e a primeira amostra de cada foto. Desde 14/10/2026 a captura é **reproduzível**: o simulador conta o tempo em tiques fixos, e a mesma árvore dá as mesmas fotos (fora o relógio de parede) |
 | `compara-capturas.py <referência> <nova>` | Alguma tela mudou desde a rodada de referência, fora do relógio de parede? Código 1 e a lista das que mudaram; `--prova <pasta>` é o controle negativo. Com ele, olha-se uma rodada inteira e, nas seguintes, só as telas acusadas |
 | `controle-negativo.py controles/<x>.py [S1 …]` | Cada caso novo **falha** com a regra desfeita? Desde 02/12/2026 roda antes a bateria limpa e não sabota se ela tiver qualquer falha. Uma sabotagem por build; restaura e confere o SHA-1. Chama o `sh` do Git: rodar do Git Bash |
 | `bancada-desempenho.py` | **Na placa, pelo cabo do CN8:** quantos quadros por segundo, quanto dura o pior quadro, quanto do tempo vai na fonte, quanto demora o toque e em quanto tempo a numeração da GPU dá a volta (R16-05)? Lê o `g_perf` sem parar o processador, com os endereços tirados do `.elf` pelo `gdb`, e para se o `.elf` não for o do binário gravado. `--zera`, `--estresse 1`, `--estado`, `--tela <png>`; `--confere` confere o `.elf` e as contas sem placa. Roteiro em `HM_BL/Docs/ROTEIRO-BANCADA-1-DEVKIT.md` (24/10/2026). **Desde 11/11/2026** lê também os 20 contadores da bancada 2 (áreas invalidadas e estouros, leiaute, pixels, espera da GPU, duração das tarefas das telas) e o cache de glifo quando o `.elf` os tem, segue lendo o `.elf` antigo, e grava em `D:\arquivo-capnografo\bancada-2\medidas.csv`; roteiro da bancada 2 em `D:\arquivo-capnografo\bancada-2\ROTEIRO.md`, controles em `controles/bancada-2.py` |
 | `controle-negativo.py --ancoras` | A âncora de toda sabotagem de `tools/controles/` aparece uma vez só no código? Sem compilar, em segundos. Vale depois de mexer em código que algum controle sabota: em 16/10/2026 o S2 do `roteiro.py` estava com a âncora duplicada e não rodava |
+| `autoteste-controles.py` | As ferramentas de controle negativo funcionam? Sem simulador e sem compilar: a troca de toda sabotagem de `controles/` em LF e em CRLF, a linha de base do `controle-negativo.py` (sai com 1 antes de sabotar se a bateria tiver falha) e o aborto do `controle-negativo-toque.py` com id inexistente. Nada é gravado na árvore; código 0 se tudo passou |
+| `controles/` | Não é script: 58 arquivos de sabotagem, um por assunto, cada um com a lista `SABOTAGENS` (`id`, `o_que`, `arquivo`, `de`, `para`, `espera`) que o `controle-negativo.py` lê. Os três do toque real (`abortar-toque.py`, `nota-toque.py`, `arrasto-toque.py`) trazem também `MODO` e o campo `onde`, e são do `controle-negativo-toque.py` |
+| `sim-cobertura.sh [medir]` | Que linhas e desvios de `HM_BL/Application/App` a bateria **não** alcança? Build próprio com `--coverage` em `Simulador/build/cobertura`, roda a bateria sem janela e resume pelo `sim-cobertura-resumo.py`; com `medir`, só mede de novo. Linha executada não é linha verificada: isso é dos controles negativos. No Git Bash |
+| `sim-cobertura-resumo.py <pasta App>` | O resumo por arquivo (linhas e desvios tomados) a partir dos `.gcno`/`.gcda` da pasta corrente. Chamado pelo `sim-cobertura.sh`; sozinho, de dentro de `Simulador/build/cobertura/debug` |
+| `pilha-pior-caso.py [build/pilha] [-nN]` | Qual o pior caso **estático** da pilha do firmware, pelo grafo de chamadas do GCC? Dá o pior caminho direto do `main` e de cada interrupção, o de cada candidata a callback e um limite composto para N níveis de chamada indireta (`-n`, 2 se omitido). Não é prova: a prova é medir no alvo. Sai com 0 e não julga |
+| `emulador-mag.py --porta COMx [--fr N]` | O fluxo e a tela andam com um MAG (protocolo B01.40) emulado no PC, sem o analisador? Pela CN2 (build `DEMO=0 MAG_USB=1`) ou por adaptador USB-serial de 3,3 V no CN1, 115200 8N1. Também `--autocal`, `--zeramento` e `--co2-frio`, em segundos. Não valida medida |
+| `emulador-mag.py --teste` | O que o emulador manda é lido pelo leitor do firmware? Roda uma sessão inteira em tempo virtual e passa os bytes por `magRx.c`, `magProto.c` e `magSensor.c`, compilados com o `mag-interop.c`. Código 0 se bate |
+| `mag-interop.c` | Não se roda sozinho: o programa de C que o `emulador-mag.py --teste` compila com o leitor do firmware; lê um arquivo de bytes e imprime o que saiu, em chave=valor |
+| `mag-por-swd.py --elf <HM_BL.elf> [--fr N] [--dura s]` | O emulador do MAG falando com o kit **só pelo cabo do ST-LINK**, sem CN2 nem adaptador: grava os bytes na fila do `magRx.c` com o programa rodando. Prova do `magRx` para dentro; não prova UART4, CN1, USB nem o que o kit transmite. Exige o build `DEMO=0 MAG_USB=1`, a CN2 desligada, e confere que a flash do kit é a do `.elf`. Também `--autocal`, `--zeramento`, `--co2-frio` e `--so-um-quadro` |
+| `mag-mede-enlace.py --elf <HM_BL.elf> [--fr N] [--respiracoes N]` | Quanto tempo o enlace dos sensores fica caído com o MAG emulado mandando um quadro por respiração, e em quanto tempo cai depois que ele para? Por SWD, sem tela; mesmas exigências do `mag-por-swd.py` |
+| `icons/gen.py` | Gera os bitmaps A8 de `HM_BL/Application/App/gui/lucide.c` a partir dos SVG da pasta |
 
 ```bash
 python tools/i18n-vocab.py --ascii es     # palavras sem acento no espanhol
@@ -57,6 +85,10 @@ python tools/tinta-sobre-preenchimento.py --prova   # código 1 se achou
 python tools/compara-capturas.py <referência> %TEMP%/hmbl-tiros   # código 1 se alguma tela mudou
 python tools/compara-capturas.py --prova <referência>             # controle negativo
 python tools/controle-negativo.py --ancoras   # código 1 se alguma âncora sumiu ou duplicou
+python tools/autoteste-controles.py           # as ferramentas de controle, sem simulador
+python tools/emulador-mag.py --teste          # código 0 se o leitor do firmware bate
+python tools/emulador-mag.py --porta COM7 --fr 6   # MAG emulado, respiração lenta
+sh tools/sim-cobertura.sh                     # cobertura da bateria (Git Bash)
 python tools/fidelidade-desenho.py captura.png desenho.jpg [--dialogo]
 python tools/fidelidade-desenho.py --prova          # controle negativo
 python tools/cor-de-curva.py --confere              # a CURVE_RQ de mdiTheme.c

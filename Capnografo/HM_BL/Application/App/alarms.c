@@ -526,6 +526,13 @@ void alarmsTick(uint32_t dtMs)
         silenceLeftMs = (silenceLeftMs > dtMs) ? (silenceLeftMs - dtMs) : 0;
     }
 
+    /* A pausa conta o tempo inteiro (PEN-088): com o laco atrasado, o produto
+     * passa o tempo real, e os 120 s sao 120 s de relogio. O pisca e os pulsos
+     * andam no maximo um tique por chamada. Depois de uma parada do laco, o
+     * atraso inteiro sairia numa rajada de trocas: e melhor o padrao se
+     * esticar do que o painel piscar no dobro da velocidade. */
+    if(dtMs > ALARM_TICK_MS) dtMs = ALARM_TICK_MS;
+
     uint32_t half = flashHalfPeriod(topPrio);
     if(topPrio == ALARM_PRIO_NONE) {
         flashState = false;

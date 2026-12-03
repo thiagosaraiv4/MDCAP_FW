@@ -155,7 +155,7 @@ decidir, a resposta vai para o cofre e para esta tabela.
 | LVGL 9.6, 11/11 | Juntar o ramo `lvgl-9.6` ao `main`? Verificado só no simulador; falta gravar no kit e medir | aberta; decisão do RT, depois da bancada |
 | sessão autônoma de 13/11 | Linha de 60 % da FiO2: desenhar como um traço só, no lugar dos 60 marcadores? | aberta; decisão clínica e visual |
 | sessão autônoma de 13/11 | Fonte TrueType no `nema_gfx_evaluate`: pôr a mesma guarda do `label.c`, como quinto ponto de SOUP? Gravidade baixa | aberta |
-| sessão autônoma de 13/11 | O `licRam` ocupa 14,7 KB de `.bss`, e nenhum documento o diz; e o S5 das licenças (o `tools/controles/licencas.py` espera só o prefixo `RS-IHM-10:`) | aberta; sem decisão clínica |
+| sessão autônoma de 13/11 | ~~O `licRam` ocupa 14,7 KB de `.bss`, e nenhum documento o diz~~; e o S5 das licenças (o `tools/controles/licencas.py` espera só o prefixo `RS-IHM-10:`) | `licRam` **documentado em 03/12/2026** (DOC-SW-04 §2.2: 14.733 B nos `.map` de `DEMO=1` e `DEMO=0`); o S5 segue aberto; sem decisão clínica |
 | auditorias de 16 e 17/11 | Energia acumulada soma também os trechos inválidos, e a média os descarta. O que o acumulado deve fazer? | aberta; decisão clínica |
 | auditorias de 16 e 17/11 | Amostra gravada: valor do instante (hoje) ou média do intervalo? | aberta; decisão clínica |
 | auditorias de 16 e 17/11 | "Sem ventilação" no modo Espontâneo: depende do que o MAG manda nesse modo | aberta; depende do MAG |

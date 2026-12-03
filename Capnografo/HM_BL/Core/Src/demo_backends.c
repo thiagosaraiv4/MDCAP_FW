@@ -182,17 +182,22 @@ static const alarmBackend_t    demoAlarmBackend    = { demoAlarmLoad,    demoAla
  * notas ficam numa AREA FIXA ANTES das amostras -- EXAM_NOTE_MAX (256) vezes
  * sizeof(examNote_t) (64) = 16.384 bytes (ver samplesOffset em examStore.c).
  *
- * A conta de verdade:
+ * A conta de verdade, com o cabecalho de HOJE. Desde a v3 do formato (D-20,
+ * 27/10/2026) ele tem 108 bytes, e nao 104 (EXAM_HEADER_BYTES_V3, conferido
+ * por static assert contra sizeof(examHeader_t) em examStore.h):
  *
- *     inicio das amostras = 104 + 16.384          = 16.488
- *     exame de 720 amostras = 16.488 + 720 x 44   = 48.168
+ *     inicio das amostras = 108 + 16.384          = 16.492
+ *     exame de 720 amostras = 16.492 + 720 x 44   = 48.172
  *
  * Ou seja: contra os 32 KB da primeira versao disto nao havia 1 KB de folga --
  * havia 15 KB de ESTOURO, e o exame teria sido truncado em ~370 amostras com
  * ALARM_TECH_STORAGE_FAIL. Os 48 KB que eu pus por precaucao salvaram por
- * acidente, deixando 984 bytes -- 22 amostras -- de folga.
+ * acidente, deixando 980 bytes -- 22 amostras -- de folga (984 com o
+ * cabecalho v2 da epoca).
  *
- * Com 80 KB cabem 1.487 amostras, cerca de 4 h a 10 s, com folga de verdade.
+ * Com 80 KB cabem 1.487 amostras ((81.920 - 16.492) / 44 = 1.487, exato),
+ * cerca de 4 h a 10 s. A folga de verdade e contra as 720 da semeadura; em
+ * bytes, depois da 1.487a amostra, nao sobra nenhum.
  * Custo: 4 x 80 KB = 320 KB de .bss.
  *
  * Achado por revisao independente em 26/08/2026. Nenhuma compilacao pegaria:
@@ -200,7 +205,8 @@ static const alarmBackend_t    demoAlarmBackend    = { demoAlarmLoad,    demoAla
  * seria um grafico que termina antes da hora.
  *
  * ⚠ QUEM MUDAR A DURACAO DA SEMEADURA refaz esta conta -- e ela comeca nos
- * 16.488, nao no cabecalho. */
+ * 16.492 (cabecalho + area de notas), nao no cabecalho. Quem mudar o
+ * cabecalho tambem. */
 #define DEMO_EXAM_BYTES (80u * 1024u)
 
 typedef struct {

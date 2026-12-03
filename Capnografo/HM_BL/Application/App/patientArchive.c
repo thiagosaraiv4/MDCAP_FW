@@ -74,8 +74,10 @@ uint32_t patientArchiveScan(const char * filtro)
             for(uint32_t k = 0; k < count; k++) {
                 if(mesmoPaciente(&list[k], &h)) {
                     list[k].exams++;
-                    if(h.startEpoch > list[k].lastEpoch)
-                        list[k].lastEpoch = h.startEpoch;
+                    /* lastEpoch fica com o do exame mais novo (o primeiro da
+                     * varredura), mesmo sem hora (0, "sem data"): pegar o
+                     * maior epoch mostrava a data de um exame mais antigo
+                     * quando o ultimo tinha sido gravado sem relogio (PEN-123). */
                     /* A varredura vem do mais recente para o mais antigo: so
                      * preenche o que o exame mais novo nao tinha. */
                     if(list[k].weightKg == 0 && h.weightKg != 0) {

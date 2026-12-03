@@ -1,6 +1,6 @@
 /**
  * @file perf_measure.h
- * @brief High-precision hardware performance instrumentation using Cortex-M7 DWT cycle counter.
+ * @brief High-precision hardware performance instrumentation using the DWT cycle counter of the Cortex-M33 (STM32U5G9, 160 MHz).
  */
 
 #ifndef PERF_MEASURE_H
@@ -130,7 +130,8 @@ void perfGpuWait(uint32_t ciclos);
 #ifndef QT_SIM
 
 /**
- * @brief Initialize DWT hardware cycle counter (480 MHz).
+ * @brief Initialize DWT hardware cycle counter (conta no clock do nucleo, 160 MHz
+ *        no U5G9; as contas usam SystemCoreClock, entao nao dependem deste numero).
  */
 static inline void perf_init(void)
 {

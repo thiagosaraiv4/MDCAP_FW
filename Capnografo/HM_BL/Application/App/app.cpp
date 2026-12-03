@@ -71,10 +71,27 @@ static void silenceEvent(lv_event_t * e)
  * Desenha o estado do alarme. Cor por prioridade e intermitencia conduzida
  * pelo motor, para que o visual e o som contem a mesma historia.
  */
+static void alarmPasso(uint32_t dtMs);
+
+/* O timer do LVGL pede 100 ms, mas so dispara quando o laco chega a ele: com o
+ * laco preso (busca dos melhores minutos, CSV, abertura de exame), a volta
+ * demora mais. Passar os 100 ms fixos esticava a pausa de 120 s (PEN-088).
+ * O tempo real sai do tique do LVGL, que no alvo e o HAL_GetTick. */
 static void alarmTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
-    alarmsTick(ALARM_TICK_MS);
+    static bool     temUltimo = false;
+    static uint32_t ultimo;
+    const uint32_t agora = lv_tick_get();
+    const uint32_t dt = temUltimo ? lv_tick_diff(agora, ultimo) : ALARM_TICK_MS;
+    ultimo    = agora;
+    temUltimo = true;
+    alarmPasso(dt);
+}
+
+static void alarmPasso(uint32_t dtMs)
+{
+    alarmsTick(dtMs);
 
     alarmPriority_t p = alarmsHighest();
 
@@ -159,7 +176,8 @@ static void alarmTask(lv_timer_t * timer)
 
 /* Um disparo do timer do alarme, como o LVGL o faria: para a bateria conferir o
  * que a barra pede para desenhar a cada 100 ms (bancada 2, 11/11/2026). */
-void appAlarmTaskForTest(void) { alarmTask(NULL); }
+void appAlarmTaskForTest(void) { alarmPasso(ALARM_TICK_MS); }
+void appAlarmTaskRealForTest(void) { alarmTask(NULL); }
 
 void appTask(lv_timer_t * timer)
 {

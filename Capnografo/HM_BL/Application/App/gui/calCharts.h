@@ -91,6 +91,10 @@ lv_obj_t * calChartsWhoLabel(void);
 /** Array desenhado pelo grafico ampliado de gases (serie VO2), para o teste
  *  conferir que o espelhamento nao roda a serie. */
 const int32_t * calChartsGasesArray(void);
+/** Array desenhado do RQ (x100), para o teste do arredondamento (PEN-124). */
+const int32_t * calChartsRqArray(void);
+/** Topo da escala da energia em kcal, para o teste do eixo (PEN-118). */
+int32_t calChartsEnergyScaleTop(void);
 
 #ifdef __cplusplus
 }

@@ -417,3 +417,8 @@ contagem e da bateria rodada sem janela, nao da rodada oficial.
          R=2) e o vigia do cristal (CSS) e ligado: deriva de +0,91 %
          para +0,001 % em 605 s (R16-17, R16-34). Pico do heap do
          LVGL: 237.848 de 524.288 B (45,4 %) com todas as telas
+         (ee38a21, push). Sem o kit, na mesma noite: pausa do som pelo
+         tempo real (PEN-088), RQ dos graficos arredondado (PEN-124),
+         eixo da energia que desce no exame novo (PEN-118), ultimo
+         exame da busca pelo mais novo (PEN-123); comentarios e
+         documentos postos em dia. Bateria 1729/0 (sem janela)

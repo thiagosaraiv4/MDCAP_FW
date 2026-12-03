@@ -43,8 +43,8 @@ void examStoreSetBackend(const examBackend_t * backend)
 
 /* ----- deslocamentos, que dependem da versao do formato -----
  *
- * Ver o comentario de EXAM_FORMAT_VERSION em examStore.h para os dois layouts.
- * Estas duas funcoes sao o UNICO lugar que sabe a diferenca; qualquer conta de
+ * Ver o comentario de EXAM_FORMAT_VERSION em examStore.h para os tres layouts.
+ * Estas tres funcoes sao o UNICO lugar que sabe a diferenca; qualquer conta de
  * posicao feita fora delas volta a quebrar a leitura dos exames antigos. */
 /** Bytes do cabecalho NO ARQUIVO: 108 desde a v3, 104 antes (D-20). Nunca
  *  sizeof(examHeader_t), que e o da versao mais nova. */
@@ -300,14 +300,14 @@ static bool readHeader(uint32_t id, examHeader_t * h)
      *
      * O cabecalho e reescrito a cada EXAM_FLUSH_SAMPLES, entao a contagem dele
      * pode estar ate 59 amostras atrasada — e, se a energia faltou antes do
-     * primeiro flush, em zero. As amostras, essas, estao no disco. Como na
-     * versao 2 elas comecam num deslocamento CONHECIDO, o tamanho do arquivo
+     * primeiro flush, em zero. As amostras, essas, estao no disco. Como desde
+     * a versao 2 elas comecam num deslocamento CONHECIDO, o tamanho do arquivo
      * diz quantas sao.
      *
      * Divisao inteira descarta de proposito um registro pela metade, que e o
      * que a queda de energia deixa para tras.
      *
-     * So vale para a v2: no layout v1 as notas vinham DEPOIS das amostras, e o
+     * So vale da v2 em diante (a v3 inclusive): no layout v1 as notas vinham DEPOIS das amostras, e o
      * tamanho do arquivo mistura as duas coisas — deduzir dali daria uma
      * contagem inflada pelas notas. Arquivo v1 interrompido nao tem conserto,
      * e e melhor le-lo como esta do que inventar amostras.

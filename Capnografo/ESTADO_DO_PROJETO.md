@@ -1,6 +1,28 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **03/12/2026, madrugada** — **BANCADA 12: RELÓGIO PELO CRISTAL** ("kit ligado", "pode fazer o 1 e o 2", "pode fazer a mudança"). **Visto no kit** com `1bd60a9` (`DEMO=0 MAG_USB=1`, MAG emulado pelo SWD), por toque do Thiago e leitura do SWD:
+> Última atualização: **03/12/2026, madrugada, sem o kit** — **PENDÊNCIAS DO CLAUDE** ("vou sair e tirar o kit, pode seguir trabalhando"). Commit **sem push**; o push espera o OK do Thiago.
+>
+> **Código** (casos novos na bateria e controles em `tools/controles/pendencias-0312.py`, 6 de 6 pegos):
+>
+> - **PEN-088 (R16-14):** a pausa do som conta o tempo real. A tarefa do alarme (`app.cpp`) mede o intervalo com `lv_tick_get`, em vez de passar 100 ms fixos, e com o laço parado 1 s a pausa desconta 1 s. O pisca e os pulsos andam no máximo 100 ms por chamada (`alarms.c`), sem rajada depois da parada. `appAlarmTaskForTest` segue com 100 ms fixos; o caminho real é `appAlarmTaskRealForTest`.
+> - **PEN-124:** o RQ dos gráficos é arredondado: no afastado do arquivo, no de 10 min ao vivo e na média do afastado sem arquivo. A média sem arquivo não tem controle: com o vivo já arredondado, a sabotagem passaria verde.
+> - **PEN-118:** o topo do eixo da energia acompanha o degrau do total e volta a 25 kcal no exame novo.
+> - **PEN-123:** o "último exame" da busca de paciente é o mais novo, mesmo sem hora.
+>
+> **Comentários e documentos** (três agentes, conferidos):
+>
+> - PEN-146 e PEN-170: comentários falsos em `examStore`, `i18n.h`, `perf_measure.h`, `lv_conf.h`, `.ld`, `calibration` e `demo_backends.c`. O diff só mexe em comentário.
+> - PEN-147: o buraco da ECC cai no FB1 nas duas configurações.
+> - PEN-152: o licRam (14.733 B) entrou no DOC-SW-04 §2.2.
+> - PEN-153: a linha do RS-ARM-05.
+> - PEN-148: `tools/LEIA-ME.md` posto em dia.
+> - 43 capturas no lugar de 41 onde o texto fala no presente.
+>
+> **Revisão antes do commit** (dois agentes): achou o RQ ainda truncado no vivo e a falta de caso para o teto dos pulsos. Os dois foram corrigidos e controlados.
+>
+> **Verificado:** bateria sem janela **1729/0** (referência `mag4\navtest-base0312.log`, de 1715/0; o novo está em `mag4\navtest-pend0312.log`). Firmware nas três configurações com os 7 avisos (`bancada-12\pend0312\`, D0-U1 `057d9eb8`). **Nada disto foi visto no kit.**
+
+> Antes, **03/12/2026, madrugada** — **BANCADA 12: RELÓGIO PELO CRISTAL** ("kit ligado", "pode fazer o 1 e o 2", "pode fazer a mudança"). **Visto no kit** com `1bd60a9` (`DEMO=0 MAG_USB=1`, MAG emulado pelo SWD), por toque do Thiago e leitura do SWD:
 >
 > - exame gravado e salvo;
 > - janela "10 min";

@@ -3119,7 +3119,7 @@ static void calorimeterStep(uint32_t dtMs, bool tela)
         lv_chart_set_next_value(chartGas, srVCO2,
                                 medidaAtual ? (int32_t)hmbl.sensorData.VCO2 : sem);
         lv_chart_set_next_value(chartMetab, srRQ,
-                                medidaAtual ? (int32_t)(hmbl.sensorData.RQ * 100.0f) : sem);
+                                medidaAtual ? (int32_t)(hmbl.sensorData.RQ * 100.0f + 0.5f) : sem);  /* arredondado, como o resultado (PEN-124) */
         lv_chart_set_next_value(chartMetab, srREE,
                                 medidaAtual ? (int32_t)(hmbl.sensorData.REE) : sem);
 

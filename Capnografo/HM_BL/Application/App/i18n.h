@@ -14,9 +14,10 @@
  * kcal/d, mL/min, irpm. Sao internacionais e traduzi-los criaria divergencia
  * entre a tela e o CSV, que o medico abre em qualquer idioma.
  *
- * SEM ACENTOS, por consistencia com o resto do codigo destas telas. Misturar
- * acentuado e nao acentuado fica pior que qualquer um dos dois; a unificacao
- * entra junto com a revisao tipografica.
+ * COM ACENTOS: os textos da tabela em i18n.c sao acentuados (pt e es, por
+ * exemplo STR_SUBTITLE e STR_EXAMS em i18n.c). Este cabecalho e os
+ * comentarios seguem sem acento, como o resto do codigo; o que a tela mostra
+ * vem da tabela.
  *
  * >>> INGLES E ESPANHOL PRECISAM DE REVISAO <<<
  * As frases clinicas foram traduzidas por quem escreveu o codigo, nao por

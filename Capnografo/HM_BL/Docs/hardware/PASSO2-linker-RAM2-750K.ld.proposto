@@ -45,8 +45,11 @@
  * framebuffers de 768 KB cabem na memoria interna, sem SDRAM externa, que era
  * o que o projeto do H743 precisava.
  *
- * SRAM4 (16 KB, dominio de backup, 0x28000000) fica de fora: e outro dominio
- * de alimentacao e nao deve entrar num bloco continuo por engano.
+ * SRAM4 (16 KB, 0x28000000) fica de fora: e a memoria do dominio SmartRun
+ * (SRD), a do LPBAM -- no stm32u5g9xx.h o clock dela esta no RCC_AHB3ENR e o
+ * modo autonomo no RCC_SRDAMR. Nao e a SRAM de backup, que e outra
+ * (BKPSRAM_BASE_NS). E outro dominio e nao deve entrar no bloco continuo por
+ * engano.
  */
 
 ENTRY(Reset_Handler)

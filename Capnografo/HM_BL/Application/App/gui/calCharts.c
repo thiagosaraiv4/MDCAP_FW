@@ -735,8 +735,10 @@ static void fillFromFile(void)
          * Duas amostras, 100/100 e 300/210 mL/min: a media das razoes da
          * 0,85 e o RQ do trecho e 310/400 = 0,775. Sem VO2 somado (amostra
          * antiga, ou grupo no ar), fica a media do RQ gravado, como antes. */
-        rq[i]   = (sV[i] > 0.0) ? (int32_t)((sC[i] / sV[i]) * 100.0)
-                                : (int32_t)((sR[i] / d) * 100.0);
+        /* Arredondado, e nao truncado (PEN-124): 57/100 da 56,999... em double,
+         * e o (int32_t) puro desenhava 0,56 onde o resultado diz 0,57. */
+        rq[i]   = (sV[i] > 0.0) ? (int32_t)((sC[i] / sV[i]) * 100.0 + 0.5)
+                                : (int32_t)((sR[i] / d) * 100.0 + 0.5);
         ree[i]  = (int32_t)(sE[i] / d);
         fi[i]   = (int32_t)((sF[i] / d) + 0.5);
     }
@@ -846,7 +848,10 @@ static void fillFromLive(void)
         for(uint32_t i = 0; i < pts; i++) {
             saida[k][i] = (cont[k][i] == 0u)
                         ? LV_CHART_POINT_NONE
-                        : (int32_t)(acc[k][i] / (double)cont[k][i]);
+                        : (int32_t)(acc[k][i] / (double)cont[k][i]
+                                    + ((k == 2u || k == 4u) ? 0.5 : 0.0));
+            /* RQ (2) e FiO2 (4) arredondados, como em fillFromFile (PEN-124);
+             * os outros truncam la tambem. */
         }
     }
 }
@@ -944,9 +949,12 @@ static void refreshEnergy(bool forca)
     lv_obj_remove_flag(sc_energy, LV_OBJ_FLAG_HIDDEN);
     copySeries(energy.chart, energy.s1, CAL_TREND_ENERGY);
 
-    /* O eixo da energia cresce com o exame. Sobe em degraus fixos e nunca
-     * desce: eixo que se reajusta a cada ponto faz a curva parecer parada,
-     * porque o desenho se reescala junto com o dado. */
+    /* O eixo da energia cresce com o exame, em degraus fixos: eixo que se
+     * reajusta a cada ponto faz a curva parecer parada, porque o desenho se
+     * reescala junto com o dado. Dentro de um exame o total so sobe, e o
+     * degrau tambem. Ele so desce quando o total volta a zero, num exame
+     * novo: antes o eixo "nunca descia", e o exame seguinte herdava o topo
+     * do anterior ate reiniciar o aparelho (PEN-118). */
     float k = calorimeterEnergyKcal();
     /* Comeca em 25 e nao em 100: exame de meia hora a 1500 kcal/dia acumula
      * ~31 kcal, e com o topo em 100 a curva fica colada no chao justamente
@@ -958,7 +966,7 @@ static void refreshEnergy(bool forca)
     for(uint32_t i = 0; i < sizeof(degrau) / sizeof(degrau[0]); i++) {
         if(k <= (float)degrau[i]) { topo = degrau[i]; break; }
     }
-    if(topo > energyTop) {
+    if(topo != energyTop) {
         energyTop = topo;
         lv_chart_set_range(energy.chart, LV_CHART_AXIS_PRIMARY_Y, 0, energyTop);
         lv_scale_set_range(sc_energy, 0, energyTop);
@@ -1646,6 +1654,16 @@ lv_obj_t * calChartsWhoLabel(void) { return lb_who; }
 const int32_t * calChartsGasesArray(void)
 {
     return lv_chart_get_y_array(gases.chart, gases.s1);
+}
+
+const int32_t * calChartsRqArray(void)
+{
+    return lv_chart_get_y_array(metab.chart, metab.s1);
+}
+
+int32_t calChartsEnergyScaleTop(void)
+{
+    return lv_scale_get_range_max_value(sc_energy);
 }
 
 void loadCalChartsGases(void)  { loadCalChartsScreen(CAL_CHART_GASES);  }

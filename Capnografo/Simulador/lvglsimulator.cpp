@@ -8416,6 +8416,69 @@ static void runRelogioSemHoraTests()
              appNowEpoch() != 0u && !alarmsTechActive(ALARM_TECH_CLOCK_UNSET) &&
              patientAgeYears() == idadeComHora);
 
+    /* PEN-123: o "ultimo exame" da busca de paciente e o de id mais novo. Com
+     * um exame datado e, depois, um sem hora do mesmo paciente, a busca pegava
+     * o maior epoch e mostrava a data do exame ANTIGO. O controle: com os dois
+     * datados, a busca mostra a data do mais novo. */
+    {
+        char nomeAntes[sizeof(hmbl.patient.name)];
+        lv_snprintf(nomeAntes, sizeof(nomeAntes), "%s", hmbl.patient.name);
+        static const char * const NOME = "Pen Cento Vinte Tres";
+
+        /* O nome entra DEPOIS de abrir o cadastro, que o reescreve com o do
+         * campo: posto antes, os exames saiam com o nome do caso anterior e a
+         * busca olhava outro paciente (visto na primeira rodada, 03/12). */
+        auto gravaUm = [&]() -> uint32_t {
+            examFlowStartSetup();
+            lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", NOME);
+            examFlowEnterMonitoring();
+            smPasso(2);
+            if(!examFlowStartRecording()) return 0u;
+            smPasso(80);
+            return examFlowFinish();
+        };
+        auto linhaDaBusca = [&]() -> QString {
+            loadCalPatientsScreen();
+            lv_textarea_set_text(calPatientsFilter(), NOME);
+            lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+            const QString t = (patientArchiveCount() == 1u)
+                ? QString::fromUtf8(lv_label_get_text(calPatientsRowLabel(0))) : QString("(%1 linhas)").arg(patientArchiveCount());
+            lv_textarea_set_text(calPatientsFilter(), "");
+            lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+            return t;
+        };
+
+        const uint32_t datado = gravaUm();
+        rsPoeRelogio(2000, 1, 1, 0, 5);
+        const uint32_t semHora = gravaUm();
+        rsVoltaRelogio();
+        examHeader_t h1 = {}, h2 = {};
+        navCheck("PEN-123: preparacao, um exame datado e depois um sem hora do mesmo paciente",
+                 datado != 0u && semHora > datado &&
+                 examStoreReadHeader(datado, &h1) && h1.startEpoch != 0u &&
+                 examStoreReadHeader(semHora, &h2) && h2.startEpoch == 0u);
+        const QString busca = linhaDaBusca();
+        navLog << QString("      PEN-123: com o ultimo sem hora, a busca diz '%1'").arg(busca);
+        navCheck("PEN-123: o ultimo exame gravado sem hora faz a busca dizer 'sem data', e nao a data do exame antigo",
+                 busca.startsWith(NOME) && busca.contains("2 exames") &&
+                 busca.endsWith(QString::fromUtf8(TXT(STR_NO_DATE))));
+
+        const uint32_t novo = gravaUm();
+        examHeader_t h3 = {};
+        struct tm tmv = {};
+        const bool dataOk = novo > semHora && examStoreReadHeader(novo, &h3) && h3.startEpoch != 0u &&
+                            appLocalTimeFromEpoch(h3.startEpoch, &tmv);
+        const QString dia = QString::asprintf("%02d/%02d/%04d", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+        const QString busca2 = linhaDaBusca();
+        navLog << QString("      PEN-123: com um terceiro exame datado, a busca diz '%1'").arg(busca2);
+        navCheck("PEN-123: com o ultimo exame datado, a busca mostra a data dele (o controle)",
+                 dataOk && busca2.startsWith(NOME) && busca2.contains("3 exames") &&
+                 busca2.contains(dia) && !busca2.endsWith(QString::fromUtf8(TXT(STR_NO_DATE))));
+
+        for(uint32_t id : { datado, semHora, novo }) if(id) examStoreDelete(id);
+        lv_snprintf(hmbl.patient.name, sizeof(hmbl.patient.name), "%s", nomeAntes);
+    }
+
     /* --- o piso: 31/12/2025 ainda e sem hora, 01/01/2026 ja e hora --- */
     rsPoeRelogio(2025, 12, 31, 23, 50);
     const bool antesDoPiso = (appNowEpoch() == 0u);
@@ -10299,6 +10362,203 @@ static QStringList ap1Linha(const QString & csv, int i)
     int h = -1;
     for(int k = 0; k < l.size(); k++) if(l[k].startsWith("Tempo (s);")) h = k;
     return (h >= 0 && h + 1 + i < l.size()) ? l[h + 1 + i].split(';') : QStringList();
+}
+
+/* Pendencias de 03/12/2026, feitas sem o kit (painel do cofre):
+ *  PEN-124: o RQ do grafico afastado era truncado. VO2 151 e VCO2 105,7 (RQ
+ *           0,70) dao 69,99999... em double, e o grafico desenhava 0,69;
+ *  PEN-118: o topo do eixo da energia so subia, e o exame seguinte herdava o
+ *           topo do anterior. */
+static void runPendencias0312Tests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    b1Prepara();
+
+    /* --- PEN-124 --- */
+    ap1Nome("Pen Cento Vinte Quatro");
+    examFlowEnterMonitoring();
+    smPaciente(151.0f);
+    smLeitura.VCO2 = 105.7f;
+    smPasso(2);
+    const bool gravando = examFlowStartRecording();
+    smPasso(1440);                                        /* 12 min */
+    ap1Toca(calorimeterGasChart());
+    ap1Toca(calChartsSpanButton());
+    calChartsMirrorTickForTest();
+    int32_t ultimoRq = -1;
+    {
+        const int32_t * y = calChartsRqArray();
+        const int n = (int)calorimeterTrendPoints();
+        for(int i = n - 1; i >= 0; i--) if(y[i] != LV_CHART_POINT_NONE) { ultimoRq = y[i]; break; }
+    }
+    navLog << QString("      PEN-124: afastado (%1 min), VO2 151 e VCO2 105,7: o grafico desenha RQ %2")
+                  .arg(calChartsSpanMinutes()).arg(ultimoRq);
+    navCheck("PEN-124: preparacao, gravando e com o grafico afastado em 60 min",
+             gravando && calChartsSpanMinutes() == 60u);
+    navCheck("PEN-124: o RQ 0,70 do grafico afastado sai 70, arredondado, e nao 69",
+             ultimoRq == 70);
+    loadCalorimeterScreen();
+    const uint32_t idRq = examFlowFinish();
+
+    /* --- PEN-118 --- */
+    examFlowStartSetup();
+    ap1Nome("Pen Cento Dezoito");
+    examFlowEnterMonitoring();
+    smPaciente(250.0f);
+    smPasso(2);
+    calorimeterTaskForTest();
+    const bool gravandoE = examFlowStartRecording();
+    hmbl.sensorData.REE = 1200.0f;
+    for(int k = 0; k < 20000; k++) calorimeterTaskForTest();   /* ~139 kcal */
+    /* A fonte volta ao ao vivo: o caso de cima deixou a vista no exame dele,
+     * e com outra fonte o tile da energia se esconde sem mexer no eixo. */
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_ENERGY);
+    calChartsMirrorTickForTest();
+    const int32_t topoAntes = calChartsEnergyScaleTop();
+    navLog << QString("      PEN-118: %1 kcal no primeiro exame, topo do eixo %2")
+                  .arg(calorimeterEnergyKcal(), 0, 'f', 1).arg(topoAntes);
+    navCheck("PEN-118: preparacao, o primeiro exame leva o eixo da energia a 250 kcal",
+             gravandoE && topoAntes == 250);
+    loadCalorimeterScreen();
+    const uint32_t idE = examFlowFinish();
+
+    examFlowStartSetup();
+    ap1Nome("Pen Cento Dezoito B");
+    examFlowEnterMonitoring();
+    smPaciente(250.0f);
+    smPasso(2);
+    const bool gravandoE2 = examFlowStartRecording();
+    smPasso(4);
+    calChartsSetSource(0);
+    loadCalChartsScreen(CAL_CHART_ENERGY);
+    calChartsMirrorTickForTest();
+    const int32_t topoDepois = calChartsEnergyScaleTop();
+    navLog << QString("      PEN-118: %1 kcal no exame seguinte, topo do eixo %2")
+                  .arg(calorimeterEnergyKcal(), 0, 'f', 2).arg(topoDepois);
+    navCheck("PEN-118: o exame seguinte comeca com o eixo da energia em 25 kcal, e nao no topo do anterior",
+             gravandoE2 && calorimeterEnergyKcal() < 25.0f && topoDepois == 25);
+    loadCalorimeterScreen();
+    const uint32_t idE2 = examFlowFinish();
+
+    /* --- PEN-088: a pausa do som conta o tempo real da tarefa do alarme ---
+     * O laco preso 1 s (busca dos melhores minutos, CSV) faz o timer de 100 ms
+     * disparar uma vez so. A tarefa passava 100 ms fixos ao motor, e a pausa
+     * andava 100 ms por segundo parado. */
+    examFlowAbort();
+    alarmsInit();
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, true);
+    appAlarmTaskRealForTest();                 /* o tique de agora fica como o ultimo */
+    alarmsSilence();
+    const uint32_t r0 = alarmsSilenceRemainingMs();
+    QElapsedTimer relogio;
+    relogio.start();
+    QThread::msleep(1000);
+    appAlarmTaskRealForTest();
+    const qint64 passou = relogio.elapsed();
+    const uint32_t r1 = alarmsSilenceRemainingMs();
+    const uint32_t andou = r0 - r1;
+    navLog << QString("      PEN-088: laco parado %1 ms, a pausa andou %2 ms (de %3 para %4)")
+                  .arg(passou).arg(andou).arg(r0).arg(r1);
+    navCheck("PEN-088: preparacao, alarme ativo e pausa armada em 120 s",
+             alarmsHighest() != ALARM_PRIO_NONE && r0 == 120000u);
+    navCheck("PEN-088: com o laco parado 1 s, a pausa desconta o segundo inteiro, e nao 100 ms",
+             andou >= 900u && andou <= (uint32_t)passou + 50u);
+    alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+    alarmsInit();
+
+    /* O vizinho: o pisca anda no maximo um tique por chamada. Sem o teto, o
+     * segundo parado viraria uma rajada de trocas a cada 100 ms ate o
+     * acumulador esvaziar: o painel piscaria quatro vezes mais rapido. */
+    {
+        alarmsInit();
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+        for(int i = 0; i < 5; i++) alarmsTick(100);
+        const bool alta = alarmsHighest() == ALARM_PRIO_HIGH;
+        alarmsTick(1000);                      /* o laco parado 1 s */
+        bool antes = alarmsFlashOn();
+        uint32_t trocas = 0;
+        for(int i = 0; i < 5; i++) {
+            alarmsTick(100);
+            if(alarmsFlashOn() != antes) { trocas++; antes = alarmsFlashOn(); }
+        }
+        navLog << QString("      PEN-088: depois de 1 s parado, %1 trocas do pisca em 500 ms (alta: meio periodo de 250 ms)")
+                      .arg(trocas);
+        navCheck("PEN-088: depois do laco parado, o pisca da alta segue no ritmo, sem rajada (no maximo 3 trocas em 500 ms)",
+                 alta && trocas >= 1u && trocas <= 3u);
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+        alarmsInit();
+    }
+
+    /* O mesmo teto nos pulsos sonoros (revisao de 03/12): 150 ms ligado e
+     * 120 desligado. Em 1 s andando 100 ms por chamada cabem 3 ou 4 pulsos;
+     * sem o teto, o acumulador cheio troca o pulso a cada chamada e saem 5. */
+    {
+        alarmsInit();
+        hmbl.settings.general.volume = 60;
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, true);
+        alarmsTick(100);
+        alarmsTick(100);
+        alarmsTick(1000);                      /* o laco parado 1 s, dentro da rajada */
+        audioResetStats();
+        for(int i = 0; i < 10; i++) alarmsTick(100);
+        const uint32_t pulsos = audioPulseCount();
+        navLog << QString("      PEN-088: depois de 1 s parado, %1 pulsos sonoros em 1 s").arg(pulsos);
+        navCheck("PEN-088: depois do laco parado, a rajada sonora segue no ritmo (3 ou 4 pulsos em 1 s, e nao 5)",
+                 pulsos >= 3u && pulsos <= 4u);
+        alarmsSetCondition(ALARM_TECH_SENSOR_LINK, false);
+        alarmsInit();
+    }
+
+    /* PEN-124, o vivo: o grafico de 10 min e o afastado sem arquivo tambem
+     * arredondam (revisao de 03/12). VO2 151 e VCO2 125,3: RQ 0,8298, que
+     * truncado desenhava 82 e o resultado diz 0,83. */
+    {
+        examFlowAbort();
+        examFlowStartSetup();
+        ap1Nome("Pen Cento Vinte Quatro B");
+        examFlowEnterMonitoring();
+        smPaciente(151.0f);
+        smLeitura.VCO2 = 125.3f;
+        smPasso(1440);                         /* 12 min monitorando, sem gravar */
+        const float rqSensor = hmbl.sensorData.RQ;
+        auto ultimo = [](const int32_t * y) -> int32_t {
+            const int n = (int)calorimeterTrendPoints();
+            for(int i = n - 1; i >= 0; i--) if(y[i] != LV_CHART_POINT_NONE) return y[i];
+            return -1;
+        };
+        calChartsSetSource(0);
+        loadCalChartsScreen(CAL_CHART_METAB);
+        calChartsMirrorTickForTest();
+        const uint32_t janela10 = calChartsSpanMinutes();
+        const int32_t rq10 = ultimo(calChartsRqArray());
+        ap1Toca(calChartsSpanButton());
+        calChartsMirrorTickForTest();
+        const uint32_t janela60 = calChartsSpanMinutes();
+        const int32_t rq60 = ultimo(calChartsRqArray());
+        navLog << QString("      PEN-124: RQ do sensor %1; ao vivo %2 min desenha %3, afastado %4 min sem arquivo desenha %5")
+                      .arg(rqSensor, 0, 'f', 4).arg(janela10).arg(rq10).arg(janela60).arg(rq60);
+        navCheck("PEN-124: preparacao, o RQ do sensor e 0,8298 e as vistas sao 10 e 60 min",
+                 rqSensor > 0.8290f && rqSensor < 0.8305f && janela10 == 10u && janela60 == 60u);
+        navCheck("PEN-124: o grafico de 10 min desenha o RQ 0,8298 como 83, e nao 82",
+                 rq10 == 83);
+        navCheck("PEN-124: e o afastado sem arquivo tambem desenha 83",
+                 rq60 == 83);
+        loadCalorimeterScreen();
+        examFlowAbort();
+    }
+
+    const uint32_t apaga[] = { idRq, idE, idE2 };
+    for(uint32_t id : apaga) if(id) examStoreDelete(id);
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
 }
 
 static void runAuditoriaP1Tests()
@@ -16632,6 +16892,7 @@ static void runNavTest()
     runBaixosTecnicosBTests();
 
     runAuditoriaP1Tests();
+    runPendencias0312Tests();
 
     runAuditoriaMediosTests();
 

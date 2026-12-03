@@ -27,9 +27,11 @@
  *  - Seringa de 3 L e vazao de calibracao do pneumotacografo, pela mesma razao.
  *
  * O MAG4 le a parte de gases, entao os fatores de gases sao os que este
- * projeto tem como preencher. Quem os escreveria e o driver, por
- * calFactorsSet(), e esse driver ainda nao existe; esta camada so guarda, confere
- * faixa e diz PASS/FAIL, e nenhuma conta os le (AUD-CORE-APP-026).
+ * projeto tem como preencher. Quem os escreveria e o driver do MAG, por
+ * calFactorsSet(). O driver existe (mag.c, magSensor.c), mas NAO escreve os
+ * fatores: o unico chamador de calFactorsSet() e o calStore, ao restaurar o
+ * que foi gravado. Esta camada so guarda, confere faixa e diz PASS/FAIL, e
+ * nenhuma conta os le (AUD-CORE-APP-026).
  *
  * A MEMORIA NAO VOLATIL ENTROU EM 14/08/2026, e mora no calStore.c — este
  * arquivo continua sem saber que ela existe. O que mudou: os valores param de
@@ -136,9 +138,9 @@ bool  calFactorsSet(calFactorId_t id, float v);
 /**
  * Quantos valores foram recusados por nao serem medida.
  *
- * O driver do MAG ainda nao existe, e quando existir vai chamar
- * calFactorsSet() num laco sobre os doze fatores -- provavelmente sem olhar o
- * retorno. Sem este contador, um analisador entregando lixo seria um fator que
+ * O driver do MAG (mag.c, magSensor.c) existe, mas ainda nao escreve os
+ * fatores (AUD-CORE-APP-026). Quando escrever, vai chamar calFactorsSet()
+ * num laco sobre os doze fatores -- provavelmente sem olhar o retorno. Sem este contador, um analisador entregando lixo seria um fator que
  * simplesmente nao muda, sem nada em lugar nenhum dizendo por que.
  *
  * Nao satura, ao contrario dos contadores do mag_uart: la a 115200 sem

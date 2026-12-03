@@ -53,7 +53,7 @@ typedef struct {
     char     dob[EXAM_DOB_LEN];
     uint8_t  gender;
     uint16_t exams;        /**< quantos exames tem */
-    uint32_t lastEpoch;    /**< data do mais recente */
+    uint32_t lastEpoch;    /**< data do exame de id mais recente; 0 se ele nao tem hora */
     /** Peso e altura do exame MAIS RECENTE que os tinha (0 = nenhum tinha), e
      *  a data de cada um. Por campo: um exame sem altura nao apaga a altura
      *  que um exame anterior tinha. */

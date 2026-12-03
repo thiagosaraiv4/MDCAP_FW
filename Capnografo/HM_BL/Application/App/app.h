@@ -448,8 +448,11 @@ void initTTfont(void);
  * and preparing the system for execution.
  */
 void appInit();
-/** Um disparo do timer do alarme (100 ms), para a bateria. */
+/** Um disparo do timer do alarme com 100 ms fixos, para a bateria. */
 void appAlarmTaskForTest(void);
+/** Um disparo do timer do alarme como o LVGL o faz, com o tempo real desde o
+ *  disparo anterior (PEN-088). */
+void appAlarmTaskRealForTest(void);
 
 /**
  * Grava data e hora no RTC.

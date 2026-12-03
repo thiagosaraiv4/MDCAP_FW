@@ -3,8 +3,9 @@
  * @brief Busca de paciente no arquivo.
  *
  * Entra pelo botao "Buscar paciente" do cadastro. Escolher aqui preenche nome,
- * nascimento e sexo e devolve ao cadastro — peso e altura ficam em branco de
- * proposito (ver patientArchive.c).
+ * nascimento e sexo, e tambem o peso e a altura do exame mais novo que os
+ * tinha (com a data deles), e devolve ao cadastro (ver patientArchiveSelect,
+ * em patientArchive.c).
  */
 
 #include "app.h"
@@ -55,8 +56,8 @@ static void refreshList(void)
         /* Nome, nascimento, quantos exames e o mais recente. E o suficiente
          * para escolher entre dois homonimos sem abrir nenhum exame.
          *
-         * Paciente so com exames comecados sem hora no relogio (D-15) tem
-         * lastEpoch 0, e a conversao recusa e zera a struct: a linha saia
+         * Paciente cujo exame mais novo comecou sem hora no relogio (D-15)
+         * tem lastEpoch 0 (PEN-123), e a conversao recusa e zera a struct: a linha saia
          * "00/01/1900" (revisao de 01/12/2026). Diz "sem data", como a lista
          * de exames (R16-11). */
         char quando[24];

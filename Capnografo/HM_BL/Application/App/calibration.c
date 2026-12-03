@@ -186,7 +186,7 @@ float calFactorsRefCO2(void) { return refCO2; }
  *
  * Isto esteve aberto ate 05/09/2026: um NaN aqui faz a tela de Servico imprimir
  * "nan" e iria ao disco. Nenhuma conta le estes valores hoje (AUD-CORE-APP-026):
- * quem os consumira e o driver do MAG, que ainda nao existe.
+ * o driver do MAG (mag.c, magSensor.c) existe, mas nao os le nem os escreve.
  *
  * Como escapou: em 04/09 a blindagem contra nao-finito entrou no
  * calFactorsSet(), cinquenta linhas acima, e nao foi aplicada aqui. Corrigir

@@ -97,6 +97,23 @@ caminho do LVGL usa o retorno de `lv_malloc_zeroed` sem conferir nulo
 abrir todas as telas; o caso de folga da bateria oscila por fragmentação
 (DOC-SW-10). Sem watchdog (R-1), a parada visível depende do próprio núcleo.
 
+### 2.2 Memória estática: o `licRam` (medido em 03/12/2026)
+
+Além do pool, a tela de licenças guarda uma cópia do texto inteiro numa
+variável estática, o `licRam` (`calLicenses.c:392`, `char[sizeof(licencas)]`).
+A cópia é feita uma vez (`calLicenses.c:396`) e cortada em blocos de até 30
+linhas, para que o arraste não refaça as quebras do texto todo a cada quadro.
+Fica **fora** do pool de propósito: copiar os 15 KB para o pool estourou o heap
+do simulador (`calLicenses.c:389-390`).
+
+| | `DEMO=1` | `DEMO=0` | Fonte |
+|---|---|---|---|
+| `.bss.licRam` | 0x398D = **14.733 B** (~14,4 KiB) em `0x201F7CB0` | idem, mesmo endereço | `.map` da bancada 12, `hse-nmi\D1-U0` e `D0-U0` |
+| `.bss` inteiro, para comparar | 0x2C6EB4 = 2.911.924 B | 0x2C6EB8 = 2.911.928 B | idem |
+
+Ocupa a RAM o tempo todo, com a tela de licenças aberta ou não. O tamanho
+acompanha o texto das licenças: se ele crescer, o `licRam` cresce junto.
+
 ---
 
 ## 3. Camadas
@@ -184,7 +201,7 @@ no `DEMO=1` (P-18). Conferido no código em 02/12/2026.
 | Persistência | ajustes, limites de alarme, pacientes | `settingsStore`, `alarmStore`, `patientArchive` |
 | Tempo civil | calendário, fuso, formato de hora | `civilTime.c/.h` |
 | Textos | tabela central em pt, en e es | `i18n.c/.h` |
-| Telas | 41 telas e estados no roteiro de captura, navegação com pilha de retorno, tema de cores | `gui/*.c` |
+| Telas | 43 telas e estados no roteiro de captura, navegação com pilha de retorno, tema de cores | `gui/*.c` |
 | Porte | arranque, laço, vídeo, GPU, UART, USB | `Core/Src/*.c` |
 
 O detalhe de cada item está no DOC-SW-05.

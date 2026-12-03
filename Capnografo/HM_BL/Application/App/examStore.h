@@ -98,10 +98,11 @@ extern "C" {
  * aberto: o aparelho reiniciou no meio da gravacao. Ate aqui nada distinguia
  * esse arquivo de um exame completo.
  *
- * O layout nao muda e EXAM_FORMAT_VERSION continua 2: exame encerrado le igual
- * em qualquer firmware; so o interrompido e recusado por firmware anterior a
- * esta regra, que nao conhece o bit. Comparar versao sempre com
- * EXAM_VERSION_OF().
+ * O bit nao muda o layout e nao subiu EXAM_FORMAT_VERSION, que era 2 quando
+ * ele entrou; a v3 veio depois, pelo nitrogenio (D-20), e nao por ele. Exame
+ * encerrado le igual em qualquer firmware que conheca a versao dele; so o
+ * interrompido e recusado por firmware anterior a esta regra, que nao conhece
+ * o bit. Comparar versao sempre com EXAM_VERSION_OF().
  */
 #define EXAM_VERSION_OPEN  0x8000u
 #define EXAM_VERSION_OF(v) ((uint16_t)((v) & (uint16_t)~EXAM_VERSION_OPEN))
@@ -197,20 +198,20 @@ typedef struct
     uint16_t headerSize;        /**< So informativo: quem diz o tamanho e a versao, e nenhum leitor consulta isto (AUD-CORE-APP-051). */
     uint32_t startEpoch;        /**< Inicio do exame, em segundos desde 1970. */
     uint32_t sampleIntervalMs;
-    uint32_t sampleCount;       /**< Preenchido no fechamento. */
+    uint32_t sampleCount;       /**< Reescrito a cada EXAM_FLUSH_SAMPLES, a cada nota e no fechamento (examStore.c); no exame aberto, a leitura o corrige pelo tamanho do arquivo. */
     char     patientName[EXAM_NAME_LEN];
     char     patientDob[EXAM_DOB_LEN];
     uint8_t  gender;            /**< patientGender_t */
     uint8_t  testMode;          /**< testMode_t */
     uint16_t weightKg;
     uint16_t heightCm;
-    /** Quantas notas de evento seguem os registros de amostra.
+    /** Quantas notas de evento o exame tem.
      *
      *  Ocupa o antigo `reserved`, que examStoreBegin sempre zerou com memset —
-     *  entao exame gravado antes desta versao le noteCount = 0, que e a
-     *  verdade sobre ele. Por isso o formato NAO precisou mudar de numero: o
-     *  bloco de notas fica DEPOIS das amostras, e um leitor que nao o conheca
-     *  para na contagem de amostras e ignora o resto do arquivo. */
+     *  entao exame gravado antes deste campo le noteCount = 0, que e a
+     *  verdade sobre ele. Na v1 o bloco de notas ficava DEPOIS das amostras;
+     *  desde a v2 ele fica na area reservada ENTRE o cabecalho e as amostras
+     *  (ver o layout em EXAM_FORMAT_VERSION e noteOffset() em examStore.c). */
     uint16_t noteCount;
     /** examType_t: pontual ou continuo.
      *
@@ -368,7 +369,8 @@ bool examStoreAppend(const examSample_t * sample);
 /**
  * Anexa uma nota de evento ao instante `t_s` do exame em curso.
  *
- * Guarda em RAM; o bloco so vai para o arquivo em examStoreEnd(). Texto vazio
+ * Grava a nota no disco na hora, na area reservada (desde a v2 do formato), e
+ * reescreve o cabecalho com a nova contagem; nao espera examStoreEnd(). Texto vazio
  * e recusado — nota em branco no CSV e pior que nenhuma, porque parece que
  * alguem escreveu e o texto se perdeu.
  *

@@ -107,7 +107,9 @@ void alarmsInit(void);
 #define ALARM_TICK_MS 100u
 
 /** Avalia as condicoes fisiologicas e conduz o padrao sonoro.
- *  @param dtMs tempo desde a chamada anterior. */
+ *  @param dtMs tempo real desde a chamada anterior. A pausa do som desconta o
+ *              tempo inteiro; o pisca e os pulsos, no maximo ALARM_TICK_MS
+ *              por chamada (PEN-088). */
 void alarmsTick(uint32_t dtMs);
 
 /** Liga/desliga uma condicao tecnica. Chamada pelo driver, nao pela tela. */

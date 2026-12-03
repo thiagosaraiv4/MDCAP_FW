@@ -1,6 +1,7 @@
 /**
  * @file lv_conf.h
- * Configuration file for v9.1.0
+ * Configuration file for v9.1.0 na origem; a biblioteca hoje e a 9.5.0
+ * (lvgl/lv_version.h).
  */
 
 /*
@@ -1019,8 +1020,10 @@
  * 139 rotulos, 100 bordas e 80 cantos arredondados -- ou seja, o grosso do
  * desenho era exatamente o que o Chrom-ART deixava para o Cortex-M33.
  *
- * As fontes sao 4 bpp, que cai direto no caminho acelerado (NEMA_A4): nao foi
- * preciso regerar fonte nenhuma. E nao ha sombra em lugar nenhum, entao nao ha
+ * As fontes TrueType (Fonts/tt_font.c) entregam glifo de 8 bpp (A8), e a
+ * Monitor_val e a Montserrat sao 4 bpp: o texto do NeoChrom aceita os dois
+ * (NEMA_A8 e NEMA_A4, em lv_draw_nema_gfx_label.c), entao nao foi preciso
+ * regerar fonte nenhuma. E nao ha sombra em lugar nenhum, entao nao ha
  * retorno silencioso ao software por causa disso.
  *
  * ONDE A BIBLIOTECA ESTAVA. Em 21/08 eu procurei no GitHub da ST, no

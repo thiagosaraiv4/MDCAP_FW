@@ -412,3 +412,8 @@ contagem e da bateria rodada sem janela, nao da rodada oficial.
          dos graficos, "sem data" na busca de paciente, 0xCF so depois de
          salvar, pilha minima de 16 KB e casos novos na bateria.
          Bateria 1713/0 (sem janela). Nada disso foi visto no kit
+- 03/12  bancada 12 no kit: as mudancas de 01 e 02/12 vistas; o relogio
+         do sistema passa a sair do cristal (PLL1 do HSE, M=4, N=80,
+         R=2) e o vigia do cristal (CSS) e ligado: deriva de +0,91 %
+         para +0,001 % em 605 s (R16-17, R16-34). Pico do heap do
+         LVGL: 237.848 de 524.288 B (45,4 %) com todas as telas

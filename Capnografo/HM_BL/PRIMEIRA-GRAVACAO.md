@@ -477,7 +477,7 @@ o PC.
 
 | # | O que deve acontecer | Se não acontecer, olhe primeiro |
 |---|---|---|
-| 1 | **A tela acende** (mesmo que preta) | **o HSE**, antes de tudo: o clock de pixel do LCD sai do **PLL3 a partir do HSE**, e não do MSI que move o sistema. Depois: `BSP_LCD_InitEx`, faixa de tensão 1, `PWR_SMPS_SUPPLY` |
+| 1 | **A tela acende** (mesmo que preta) | **o HSE**, antes de tudo: o clock de pixel do LCD sai do **PLL3 a partir do HSE**; desde 03/12/2026 o sistema também (PLL1 do HSE, antes do MSI). Depois: `BSP_LCD_InitEx`, faixa de tensão 1, `PWR_SMPS_SUPPLY` |
 | 2 | **Aparece a tela inicial**, com o cartão de estado | `.bss` de 2,4 MB, os dois *framebuffers*, `_estack` |
 | 3 | **A imagem é estável** — sem lixo, sem faixas, sem rasgo | ⚠️ ver a seção 4 |
 | 4 | **O LED verde está APAGADO** | LED verde aceso = `BSP_TS_Init` falhou → é o **toque**, não a tela |

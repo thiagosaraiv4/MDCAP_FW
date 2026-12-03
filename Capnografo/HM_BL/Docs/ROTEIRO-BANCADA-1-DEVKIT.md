@@ -93,7 +93,7 @@ Acrescentar às medidas:
    entrar no `flush_cb`, alternando tela cheia e tela parada. É onde o rasgo e os
    60 fps se encontram.
 3. **Quadros em `DEMO=0` também** (`AUD-CORE-APP-053`): o arranjo de RAM muda.
-4. **PLL1 do HSE:** decidir com o R16-17; a UART4 só tem 3,33 % de orçamento.
+4. **PLL1 do HSE:** feito em 03/12/2026 (R16-17), +0,001 % no kit. Falta medir o baud da UART4 com o MAG real (orçamento de 3,33 %).
 
 ## Antes de o kit chegar (no PC, sem placa)
 

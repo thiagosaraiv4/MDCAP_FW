@@ -99,6 +99,8 @@ Medido em silício em 01/09/2026 por SWD: `g_bootStep` em 8, sem falta, sem erro
 de GPU; `HAL_GetTick` a 1 kHz (0,34 % de erro em 60 s); `SystemCoreClock` a
 160 MHz; D-cache e MPU desligados. Os 0,34 % são uma medida de uma placa, na
 bancada: o limite de pior caso do MSI é de −5,5 a +4,5 % (DOC-SW-14 §4).
+**Desde 03/12/2026 o PLL1 sai do cristal HSE de 16 MHz** (M=4, N=80, R=2), com o
+CSS ligado: medido no kit na bancada 12, +0,001 % em 605 s.
 
 **Bancada 9, 24 e 25/11/2026** (`e9434ae`, `DEMO=1`, roteiro em
 `D:\arquivo-capnografo\bancada-9`): `g_bootStep` 8 e `g_falta`, `g_gpu2dErro`,
@@ -107,6 +109,12 @@ bancada: o limite de pior caso do MSI é de −5,5 a +4,5 % (DOC-SW-14 §4).
 ambiente): fora dos 0,5 % do roteiro e diferente dos 0,34 % de 01/09, ambos
 dentro do limite do MSI (P-45). O pool do LVGL chegou a ~264 de 512 KiB. As três
 paradas da bancada 6 dão tela vermelha; a IRQ sem tratador não (P-02).
+
+**Bancada 12, 03/12/2026** (`main.c` com PLL1 do HSE e CSS, `DEMO=0 MAG_USB=1`,
+MAG emulado pelo SWD): o relógio passou a **+0,001 %** em 605 s (era +0,91 %
+com o MSI na mesma bancada). O `RCC` confirma HSE, CSS e PLL1 do HSE com M=4. O
+pico do pool do LVGL (`lv_global.tlsf_state.max_used`) foi de 237 848 de
+524 288 B (45,4 %), passando por todas as telas com exame gravando.
 
 Pinos, clocks, memória e errata foram conferidos contra DS14102, UM3223, ES0595
 e RM0456 em 30/10/2026: ver o DOC-SW-14.

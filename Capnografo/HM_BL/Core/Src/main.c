@@ -678,11 +678,17 @@ static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data)
 }
 
 /**
- * Clock: 160 MHz a partir do MSI de 4 MHz (PLL1 x80 /2).
+ * Clock: 160 MHz a partir do cristal HSE de 16 MHz (PLL1: /4, x80, /2).
  *
- * Copiado do exemplo BSP da propria ST para este kit, e nao calculado aqui de
+ * ATE 03/12/2026 o PLL1 saia do MSI de 4 MHz (x80 /2), que e um oscilador RC:
+ * o kit adiantava +0,954 % (bancada 5) e +0,91 % (bancada 12), uns 13 min por
+ * dia no relogio do exame, e a UART4 do MAG ficava sem margem garantida de
+ * baud (R16-17, PEN-072). Os numeros de agora sao os do CubeMX para este kit
+ * (Docs/port-ricardo/Core/Src/main.c:244-255), e nao calculados aqui de
  * cabeca: valor de PLL errado nao da erro de compilacao, da placa que nao
- * arranca ou periferico com temporizacao errada.
+ * arranca ou periferico com temporizacao errada. Entrada do PLL 16/4 = 4 MHz
+ * (faixa 0, 4 a 8 MHz), VCO 320 MHz, como antes: as saidas P, Q e R do PLL1
+ * nao mudam de frequencia.
  */
 void SystemClock_Config(void)
 {
@@ -695,7 +701,10 @@ void SystemClock_Config(void)
     HAL_PWREx_ConfigSupply(PWR_SMPS_SUPPLY);
     __HAL_RCC_PWR_CLK_DISABLE();
 
-    /* O HSE TEM DE SER LIGADO, mesmo o SYSCLK saindo do MSI.
+    /* O HSE TEM DE SER LIGADO. Desde 03/12/2026 ele e a fonte do SYSCLK
+     * (PLL1); o texto abaixo e de quando o SYSCLK saia do MSI e o HSE so
+     * servia ao LCD, e continua valendo para o LCD. O MSI fica ligado como
+     * antes: e o clock de arranque e nada mais o pede ao PLL.
      *
      * Nao e redundancia: quem consome o HSE e o LCD. O BSP do kit configura o
      * PLL3, que gera o clock de pixel do LTDC, com
@@ -717,9 +726,9 @@ void SystemClock_Config(void)
     osc.MSIClockRange       = RCC_MSIRANGE_4;
     osc.MSICalibrationValue = RCC_MSICALIBRATION_DEFAULT;
     osc.PLL.PLLState    = RCC_PLL_ON;
-    osc.PLL.PLLSource   = RCC_PLLSOURCE_MSI;
+    osc.PLL.PLLSource   = RCC_PLLSOURCE_HSE;   /* era MSI ate 03/12/2026 */
     osc.PLL.PLLMBOOST   = RCC_PLLMBOOST_DIV1;
-    osc.PLL.PLLM        = 1;
+    osc.PLL.PLLM        = 4;                   /* era 1 (MSI de 4 MHz) */
     osc.PLL.PLLN        = 80;
     osc.PLL.PLLR        = 2;
     osc.PLL.PLLP        = 2;
@@ -737,6 +746,13 @@ void SystemClock_Config(void)
     clk.APB2CLKDivider = RCC_HCLK_DIV1;
     clk.APB3CLKDivider = RCC_HCLK_DIV1;
     if(HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_4) != HAL_OK) Error_Handler();
+
+    /* Vigia do cristal (CSS, R16-34, PEN-073), ligado em 03/12/2026. Se o HSE
+     * parar, o hardware tira o SYSCLK do PLL e gera NMI; o NMI_Handler leva a
+     * FaltaFatal(FALTA_NMI): g_falta 6 e LED. A tela vermelha pode nao sair,
+     * porque o clock de pixel (PLL3) tambem vem do HSE. Antes disto o painel
+     * congelava com a ultima imagem, sem sinal nenhum. */
+    HAL_RCC_EnableCSS();
 }
 
 /**

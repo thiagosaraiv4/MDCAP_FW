@@ -2006,7 +2006,7 @@ Direção, sem implementar. A ordem pesa dado de paciente, custo e o que destrav
 
 **Prioridade 5: bancada** (§13), com os itens somados ao roteiro existente. Na primeira sessão: conferir o `BERR` do toque (AUD-CORE-APP-057), contar o `VBR` pendente (AUD-CORE-APP-058), corrigir a faixa do PLL3 por `MX_LTDC_ClockConfig` (R16-33) e decidir o PLL1 do HSE (R16-17, §10.2).
 
-*Situação em 02/12/2026:* o AUD-CORE-APP-058 foi corrigido em 12/11/2026 (`2a3e333` e `9686731`, medido no kit). O 057, o R16-33 e o R16-17 seguem abertos; o R16-17 foi medido no kit em 25/11 (+0,954 %, P-45), sem mudança feita.
+*Situação em 02/12/2026:* o AUD-CORE-APP-058 foi corrigido em 12/11/2026 (`2a3e333` e `9686731`, medido no kit). O 057, o R16-33 e o R16-17 seguem abertos; o R16-17 foi medido no kit em 25/11 (+0,954 %, P-45), sem mudança feita. *Em 03/12/2026* o R16-17 foi corrigido: PLL1 do HSE, com +0,001 % medido no kit. O R16-34 também foi corrigido em parte, com o CSS ligado, mas a reação não foi provocada.
 
 *Situação das outras prioridades em 02/12/2026:* a prioridade 2 foi decidida e feita no simulador em 18/11/2026 (`87bc6e0`); o AUD-CORE-APP-022 (brilho), que não tinha prioridade numerada, foi corrigido em 14/11/2026 (`548c7f9`). A prioridade 6 segue aberta: o `DEMO=0` do Makefile instala o MAG desde 26/11/2026, mas a memória continua em RAM, não há guarda de liberação nem configuração de produção no CubeIDE (004), nem som (024), nem desligamento (025).
 

@@ -89,7 +89,12 @@ static void FaltaFatal(uint32_t codigo)
     }
 }
 
-void NMI_Handler(void)         { FaltaFatal(FALTA_NMI); }
+/* O NMI pode vir do vigia do cristal (CSS, ligado em SystemClock_Config desde
+ * 03/12/2026). Nesse caso o hardware ja tirou o SYSCLK do PLL1 e o passou para
+ * o MSIS ou o HSI16 (RM0456, CSS), mas SystemCoreClock continua em 160 MHz.
+ * Sem esta releitura do RCC, a meia-onda do LED duraria segundos e pareceria
+ * aceso fixo: e o unico sinal visivel, porque o PLL3 do LTDC tambem vem do HSE. */
+void NMI_Handler(void)         { SystemCoreClockUpdate(); FaltaFatal(FALTA_NMI); }
 void HardFault_Handler(void)   { FaltaFatal(FALTA_HARD); }
 void MemManage_Handler(void)   { FaltaFatal(FALTA_MEM); }
 void BusFault_Handler(void)    { FaltaFatal(FALTA_BARRAMENTO); }

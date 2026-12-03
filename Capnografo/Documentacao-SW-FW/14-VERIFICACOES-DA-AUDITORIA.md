@@ -55,7 +55,9 @@ Além deles, o resumo do kit (`stm32u5g9j-dk2.pdf`), sem dado que mudasse alguma
 
 ## 4. O MSI em números (R16-17)
 
-O PLL1 sai do MSI em 4 MHz, sem modo PLL. Limites do DS14102 tabela 83:
+> **Resolvido em 03/12/2026:** o PLL1 passou a sair do cristal HSE de 16 MHz (M=4, N=80, R=2), com o CSS ligado (R16-34). No kit, bancada 12: +0,001 % em 605 s, contra +0,91 % com o MSI. O baud da UART4 passa a vir de cristal, mas não foi medido com o MAG real. O texto abaixo é a análise que levou à troca.
+
+O PLL1 saía do MSI em 4 MHz, sem modo PLL. Limites do DS14102 tabela 83:
 
 | Parcela | Limite |
 |---|---|

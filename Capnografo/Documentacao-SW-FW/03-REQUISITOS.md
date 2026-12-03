@@ -246,7 +246,7 @@ verificação, está no DOC-SW-08 §7.
 | RS-FLX-02 | P-14 | 🟡 a aprovação é encenada (sempre aprova) até haver MAG4 |
 | RS-FLX-06 | P-11 | ✅ desde 07/10, no simulador. Guardar o exame abortado como "interrompido" fica como débito (D-5) |
 | RS-FLX-11 | P-06, P-07, P-25 | ✅ desde 25/09 na gravação (D-3) e desde 12/10 em "Pronto" (D-9, P-25), no simulador |
-| RS-FLX-12 | P-08, P-09, P-45 | ✅ no simulador, com o delta injetado. **No alvo falta medir**: lá o delta vem de `HAL_GetTick` |
+| RS-FLX-12 | P-08, P-09, P-45 | ✅ no simulador, com o delta injetado. No alvo o delta vem de `HAL_GetTick`, que desde 03/12/2026 sai do cristal: +0,001 % em 605 s no kit (bancada 12) |
 | RS-FLX-13 | P-05 | ✅ |
 | RS-FLX-14 | P-23 | ✅ no simulador. Desde 13/10 o encerramento pelo teto tem aviso próprio, na monitoração e na tela inicial (P-23). ⚠️ O exame contínuo de vários dias segue sem recomeço automático: a decidir |
 | RS-FLX-15 | P-24 | ✅ desde 07/10 |

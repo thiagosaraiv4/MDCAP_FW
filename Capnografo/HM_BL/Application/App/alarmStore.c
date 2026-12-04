@@ -12,7 +12,21 @@
 
 #include <string.h>
 
-#define ALARMSTORE_MAGIC   0x4D444341u   /* "MDCA" */
+/* Magico PROPRIO dos limites (PEN-116, revisao de 24/11/2026, B-8). Ate
+ * 03/12/2026 era 0x4D444341, "MDCA", o mesmo EXAM_MAGIC do arquivo de exame
+ * (examStore.h): um cabecalho de exame entregue no lugar do bloco de limites
+ * passava pelo magico, e so o tamanho e o CRC o recusavam. Agora "MDCL", ao
+ * lado de "MDCC" (calStore) e "MDCS" (settingsStore).
+ *
+ * O ANTIGO CONTINUA SENDO LIDO: o aparelho que ja tem limites gravados com ele
+ * nao pode perde-los na atualizacao (voltariam os de fabrica, com LIMITS_LOST
+ * no arranque). O CRC cobre o magico como foi gravado, entao o bloco antigo
+ * confere igual. Gravar, sempre com o novo: a primeira alarmStoreSaveIfChanged
+ * depois de ler um bloco antigo regrava o bloco (o CRC muda com o magico),
+ * mesmo sem limite mudado, e dali em diante o disco so tem o novo. O antigo
+ * so pode sair da leitura quando nenhum aparelho em campo tiver bloco dele. */
+#define ALARMSTORE_MAGIC        0x4D44434Cu   /* "MDCL" */
+#define ALARMSTORE_MAGIC_ANTIGO 0x4D444341u   /* "MDCA", so leitura: ver acima */
 #define ALARMSTORE_VERSION 1
 
 /**
@@ -184,7 +198,8 @@ alarmStoreResult_t alarmStoreLoad(void)
     /* Daqui para baixo havia bloco gravado, entao qualquer recusa e REJECTED e
      * nao EMPTY: aparelho novo nao alarma, aparelho que perdeu os limites
      * alarma. */
-    if(r.magic   != ALARMSTORE_MAGIC)   { lastResult = ALARM_STORE_REJECTED; return lastResult; }
+    /* O magico antigo tambem passa (PEN-116): ver ALARMSTORE_MAGIC. */
+    if(r.magic != ALARMSTORE_MAGIC && r.magic != ALARMSTORE_MAGIC_ANTIGO) { lastResult = ALARM_STORE_REJECTED; return lastResult; }
     if(r.version >  ALARMSTORE_VERSION) { lastResult = ALARM_STORE_REJECTED; return lastResult; }
     if(r.size    != sizeof(r))          { lastResult = ALARM_STORE_REJECTED; return lastResult; }
     if(r.crc     != recordCrc(&r))      { lastResult = ALARM_STORE_REJECTED; return lastResult; }

@@ -73,6 +73,9 @@ NO DIA A DIA
   apaga exame nenhum.
 - Mudou a pasta de lugar: rode o instalar_inicializacao_automatica.bat de
   novo, a partir da pasta nova.
+- Se o simulador cair, aberto pelo atalho da inicialização ele reabre
+  sozinho em uns 3 segundos. Fechado no X, não reabre. Aberto com dois
+  cliques no iniciar_quiosque.bat, também não reabre.
 
 ===========================================================================
 ATUALIZAR DE UMA VERSÃO ANTERIOR

@@ -76,8 +76,9 @@ contrato do MAG4. Com o MAG (`magEsperaConfirmacao(true)`, só `DEMO=0`), o
 `mag.c` segura o exame seguinte até o 0xF1 "0" e desfaz o início recusado
 (`desfazInicio`, em `examFlow.c`), que devolve a tela do exame encerrado
 (`calorimeterDevolveHistoria`, `examDailyDevolve`). O tempo sem quadro só conta se `sensorsTick` rodar
-periodicamente (N-7, P-44), e sensor congelado (sequencial repetido) não é
-detectado. Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
+periodicamente (N-7, P-44). Sensor congelado (sequencial repetido) não renova o
+enlace nem é aplicado, só contado; sequencial que volta ou salta mais que
+`SENSOR_SALTO_MAX` ressincroniza sem somar perdidos (PEN-109, 03/12/2026). Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
 confirmar com o contrato do MAG4): `sensors.c` só o aceita como leitura de agora se
 for finito e sem `fault`. Até 18/11 contava como medida (AUD-CORE-APP-016).
 
@@ -223,7 +224,11 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
 
 **Conhecido:** abortar a gravação **apaga** o arquivo (`examStoreAbort`),
 depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como
-"interrompido" fica como débito (D-5). `readHeader` recusa versão mais nova:
+"interrompido" fica como débito (D-5). Desde 03/12/2026 (PEN-115)
+`examStoreAbort` devolve `bool` (falso se o arquivo não saiu) e `examStoreNote`
+desfaz a nota se o cabeçalho não gravar; o que fazer com o retorno do abort é a
+pergunta 61 da folha de 03/12. Arquivo menor que o cabeçalho conta só as
+amostras que existem, e o CSV diz quantas se perderam (PEN-111). `readHeader` recusa versão mais nova:
 um exame v3 não abre num firmware anterior a 27/10/2026.
 
 ---
@@ -286,7 +291,8 @@ formato dos quadros de dados não foi informado (`ESPEC_INTERFACE_MAG4.md`).
 Ajustes de conforto, calibração e limites de alarme vão cada um num registro
 próprio, versionado e com CRC-32 (`crc32.c`). Registro recusado não quebra o
 arranque: volta ao padrão de fábrica, e no caso dos limites acende
-`ALARM_TECH_LIMITS_LOST`. Gravação que falha acende `ALARM_TECH_CONFIG_SAVE`
+`ALARM_TECH_LIMITS_LOST`. Os limites gravam com mágico próprio (`MDCL`); o
+antigo (`MDCA`, o mesmo do exame) ainda é lido e regravado (PEN-116, 03/12/2026). Gravação que falha acende `ALARM_TECH_CONFIG_SAVE`
 (baixa, "Ajustes não gravados"), até aquele bloco gravar (D-13, 16/10). **No
 firmware de demonstração os três backends são em RAM**, então nada disso
 atravessa um reinício no kit (o tema, por exemplo, se perde).

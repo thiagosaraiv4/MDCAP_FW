@@ -1,6 +1,21 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **03/12/2026, madrugada, sem o kit** — **PENDÊNCIAS DO CLAUDE** ("vou sair e tirar o kit, pode seguir trabalhando"). Commit **sem push**; o push espera o OK do Thiago.
+> Última atualização: **03/12/2026, tarde e começo da noite, sem kit e sem MAG** ("faça as que dá pra fazer sem kit e mag e à noite fazemos com o kit"). **Commit local, sem push.**
+>
+> **Código** (casos na bateria e controles em `tools/controles/pendencias-0312b.py`, 37 de 37 pegos):
+>
+> - **PEN-109:** sequencial repetido não renova o enlace (só conta), e salto acima de `SENSOR_SALTO_MAX` ressincroniza sem somar perdidos. A revisão achou que o repetido saía antes de reavaliar o sinal ruim: corrigido (`reavaliaSinalRuim`, `sensors.c`).
+> - **PEN-111:** arquivo menor que o cabeçalho conta só o que existe, e o CSV diz quantas amostras se perderam no fim.
+> - **PEN-112:** chaves de placa em `Core/Inc/placa.h`, com `#error` para placa sem transporte do MAG. **PEN-130:** o arranque cai em `Error_Handler` se a escala de tensão ou a alimentação falharem.
+> - **PEN-065:** testes de unidade em C puro (`tools/unit.sh`, `test/unit/`) e o controle deles (`tools/unit-controle-negativo.py`).
+> - **Lote B:** PEN-115 a 117, 119, 120, 122, 127 a 129, 135, 136, 139, 141, 142 e 169. As partes que pedem decisão estão nas perguntas 58 a 63 da folha (`Folha de decisões 2026-12-03.md`, no cofre).
+> - **Controles antigos:** sete âncoras refeitas (p25, r8, retomar, mag-validade, auditoria-medios, temas). A M16 (piso de heap) passava verde desde a rodada 1547, quando a folga subiu de ~40 KB para ~96 KB; foi refeita e agora é pega. O caso de preparação da PEN-129 falhou uma vez com a máquina lenta e passou a correr no relógio virtual.
+>
+> **Não feito:** o caso da PEN-142 ("nenhuma amostra sem paciente sai estável") passa por construção, e a guarda `janelaComPaciente` não tem caso próprio (anotado na PEN-142).
+>
+> **Verificado:** bateria sem janela **1807/0** (referência `D:\arquivo-capnografo\referencias\navtest-1807-revisao-0312-sem-janela.log`). Firmware nas três configurações com os 7 avisos de sempre (`bancada-12\sem-kit-0312\fw-final-2\`, D1-U0 `0a4e8421`, D0-U0 `256f4566`, D0-U1 `d245faeb`). **Nada disto foi visto no kit:** o roteiro da noite está no cofre (`Roteiro do kit 2026-12-03 noite.md`).
+
+> Antes, **03/12/2026, madrugada, sem o kit** — **PENDÊNCIAS DO CLAUDE** ("vou sair e tirar o kit, pode seguir trabalhando"). Commit **`b89421d`**, enviado ao GitHub em 03/12 com o OK do Thiago ("pode fazer o push").
 >
 > **Código** (casos novos na bateria e controles em `tools/controles/pendencias-0312.py`, 6 de 6 pegos):
 >
@@ -2321,7 +2336,7 @@ interrupção da USB em `usbCdcEnvia` (A-5); conferir a ECC da SRAM3 e ligar o
 |---|---|---|
 | **bloqueador** | nenhum | — |
 | **alto** | alarme "Frequência respiratória baixa" fixo, e "Gasto energético acima da faixa" em 90 s a cada volta, **se** os limites sugeridos forem carregados ou vierem gravados de versão anterior (`alarms.bin` passa entre versões). Verificado por ele num arnês com o `alarms.c` congelado. A bateria não pega porque não instala a persistência (`lvglsimulator.cpp:7202-7208`) | `alarms.c:39-46, 91-93, 345` |
-| médio | duas cópias abertas se alguém clicar durante os 8 s de espera (verificado: 2 processos na mesma pasta de dados) | `iniciar_quiosque.bat:37-48` |
+| médio | duas cópias abertas se alguém clicar durante os 8 s de espera (verificado: 2 processos na mesma pasta de dados). **Corrigido em 03/12/2026 (PEN-122):** a espera vem antes da conferência do `tasklist`; sem conferência no painel | `iniciar_quiosque.bat:37-48` |
 | médio | texto de alarme por baixo do "i" e do sino (capturas 11 e 22) | `calorimeter.c:2013-2016` |
 | médio | quatro definições de "exame ativo" (ver o backlog em ONDE ESTAMOS) | `sim_stubs.cpp`, `calorimeter.c`, `alarms.c:266-276` |
 | médio | histórico não zerado entre exames no aparelho | `calorimeter.c:2695` |
@@ -2343,7 +2358,8 @@ Foram para a mensagem do grupo (`C:/dev/enviar-grupo-v1.0.13/MENSAGEM-GRUPO.txt`
 
 O auditor também sugeriu, para o operador:
 - se o simulador fechar sozinho, reabrir pelo `iniciar_quiosque.bat` e mandar o
-  `lv_assert.txt`;
+  `lv_assert.txt` (desde 03/12/2026, PEN-122, aberto pelo atalho da Inicialização
+  o `.bat` reabre sozinho o app que caiu; fechado pelo X, não);
 - se aparecer um alarme antigo num painel que já tinha versão anterior, não
   apagar `%LOCALAPPDATA%\MetabolixM1\hmbl-exames` sem o OK do Thiago.
 
@@ -2676,7 +2692,7 @@ commit `fe8b340`. Os 23 arquivos do 1.0.10 (mesma lista de DLLs e plugins do
 
 | arquivo | o que faz |
 |---|---|
-| `iniciar_quiosque.bat` | `cd /d "%~dp0"` e abre o `MetabolixM1.exe` (que já abre em tela cheia). Não abre segunda cópia (`tasklist`). Sem o `.exe` ao lado, recusa e diz para extrair a pasta inteira. Com `/inicializacao`, espera ~8 s antes de abrir — precaução para a área de trabalho terminar de montar, **não medida no painel** |
+| `iniciar_quiosque.bat` | `cd /d "%~dp0"` e abre o `MetabolixM1.exe` (que já abre em tela cheia). Não abre segunda cópia (`tasklist`). Sem o `.exe` ao lado, recusa e diz para extrair a pasta inteira. Com `/inicializacao`, espera ~8 s antes de abrir — precaução para a área de trabalho terminar de montar, **não medida no painel**. Desde 03/12/2026 (PEN-122) a espera vem **antes** da conferência do `tasklist`, e com `/inicializacao` o `.bat` fica vigiando: se o app sair com código diferente de 0 (caiu), espera 3 s, confere de novo e reabre; fechado pelo X (código 0), não reabre. Com dois cliques, abre e sai, como antes (o `auditoria-quiosque.ps1` depende disso) |
 | `instalar_inicializacao_automatica.bat` | cria `Metabolix M1 - simulador.lnk` na pasta Inicializar do usuário (`[Environment]::GetFolderPath('Startup')`), apontando para o `iniciar_quiosque.bat` desta pasta com `/inicializacao`. PowerShell/WScript.Shell, com os caminhos por **variável de ambiente** — pasta com acento chega inteira. Sem administrador |
 | `desinstalar_inicializacao_automatica.bat` | apaga o atalho; rodar sem atalho é inofensivo |
 

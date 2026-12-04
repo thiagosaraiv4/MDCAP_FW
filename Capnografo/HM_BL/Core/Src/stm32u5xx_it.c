@@ -161,7 +161,7 @@ void GPU2D_ER_IRQHandler(void)
 }
 #endif /* LV_USE_NEMA_GFX */
 
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_USB_ANDAIME   /* placa.h (PEN-112) */
 /**
  * USB da CN2 -- andaime do kit.
  *

@@ -2010,6 +2010,8 @@ Direção, sem implementar. A ordem pesa dado de paciente, custo e o que destrav
 
 *Situação das outras prioridades em 02/12/2026:* a prioridade 2 foi decidida e feita no simulador em 18/11/2026 (`87bc6e0`); o AUD-CORE-APP-022 (brilho), que não tinha prioridade numerada, foi corrigido em 14/11/2026 (`548c7f9`). A prioridade 6 segue aberta: o `DEMO=0` do Makefile instala o MAG desde 26/11/2026, mas a memória continua em RAM, não há guarda de liberação nem configuração de produção no CubeIDE (004), nem som (024), nem desligamento (025).
 
+*Situação em 03/12/2026, à tarde, sem kit e sem MAG (sem commit enviado):* o AUD-CORE-APP-015 foi corrigido no simulador (PEN-111): o arquivo menor que o cabeçalho conta só as amostras que existem, a leitura em bloco devolve o que há e o CSV diz quantas se perderam no fim. A prioridade 10 (AUD-CORE-APP-023) foi feita em parte (PEN-112): as chaves de placa passaram a `Core/Inc/placa.h`, separando o andaime USB do transporte do MAG, com `#error` para placa sem transporte; compila nas três configurações, e falta ver no kit. O AUD-CORE-APP-050 virou tabela explícita de origens em `examFlow.c` (`trocaEstadoDe[]`, PEN-169), com o comportamento de antes; fechar algum caminho é decisão do RT (pergunta 62 da folha de 03/12).
+
 **Prioridade 6: configuração de produção** (AUD-CORE-APP-004, AUD-CORE-APP-024, AUD-CORE-APP-025): guarda de compilação que proíba `HM_BL_DEMO=1` em liberação, hardware de som decidido e ligado ao motor, desligamento que feche o exame, causa do reset lida.
 
 **Prioridade 7: limpeza**, com ELF igual antes e depois: §11, comentários (AUD-CORE-APP-048), documentos (AUD-CORE-APP-049), e pôr o N-7 no DOC-SW-07 e no DOC-SW-10.

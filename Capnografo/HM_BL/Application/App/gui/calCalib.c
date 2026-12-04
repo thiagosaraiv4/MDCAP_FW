@@ -40,10 +40,16 @@ lv_obj_t * wd_calCalibPage;
 #define HINT_Y   (LIST_Y + LIST_H + 4)
 #define REF_Y    (LIST_Y + LIST_H + 28)
 
-/* Passo do ajuste. Certificado de cilindro traz duas casas, entao 0,01 e a
- * resolucao certa — e o toque longo repete, senao atravessar a faixa levaria
- * centenas de toques. */
-#define REF_STEP 0.01f
+/* Passo do ajuste, em CENTESIMOS de ponto percentual. Certificado de cilindro
+ * traz duas casas, entao 0,01 e a resolucao certa — e o toque longo repete,
+ * senao atravessar a faixa levaria centenas de toques.
+ *
+ * Inteiro, e nao 0.01f (PEN-117, revisao de 01/12/2026): somar 0,01 em float
+ * acumulava erro a cada toque. De 16,00, cem toques davam 17,000023, e o teto
+ * de 20,50 nunca era alcancado: a ultima soma aceita parava em 20,4901 e a
+ * seguinte passava da faixa, entao o certificado de 20,50 nao se digitava.
+ * Ver refPasso(). */
+#define REF_STEP_CENT 1
 
 static lv_obj_t * wd_list;
 static lv_obj_t * lb_title;
@@ -217,15 +223,28 @@ static void backEvent(lv_event_t * e)
 /* user_data carrega qual referencia e para que lado, codificado como
  * +-1 (O2) e +-2 (CO2). Um so callback para os quatro botoes: quatro funcoes
  * quase iguais e quatro lugares para esquecer a mesma guarda de faixa. */
+/** O valor um passo adiante, contado em centesimos inteiros (PEN-117).
+ *
+ *  Arredonda o atual ao centesimo, soma o passo NO INTEIRO e so entao volta a
+ *  float: cada toque cai no float mais proximo de n/100, o mesmo que o numero
+ *  do certificado digitado como literal, e o erro nao se acumula. O valor que
+ *  veio do disco fora da grade de centesimos entra nela no primeiro toque. As
+ *  referencias sao positivas (faixas em calibration.h). */
+static float refPasso(float atual, int32_t passoCent)
+{
+    const int32_t cent = (int32_t)(atual * 100.0f + 0.5f);
+    return (float)(cent + passoCent) / 100.0f;
+}
+
 static void refEvent(lv_event_t * e)
 {
     int code = (int)(intptr_t)lv_event_get_user_data(e);
-    float step = (code > 0) ? REF_STEP : -REF_STEP;
+    int32_t passo = (code > 0) ? REF_STEP_CENT : -REF_STEP_CENT;
 
     /* O retorno E lido: fora da faixa admissivel a funcao recusa e nao aplica,
      * e a tela nao pode redesenhar como se tivesse mudado. */
-    if(code == 1 || code == -1) calFactorsSetRefO2(calFactorsRefO2() + step);
-    else                        calFactorsSetRefCO2(calFactorsRefCO2() + step);
+    if(code == 1 || code == -1) calFactorsSetRefO2(refPasso(calFactorsRefO2(), passo));
+    else                        calFactorsSetRefCO2(refPasso(calFactorsRefCO2(), passo));
 
     refreshHeader();
 }

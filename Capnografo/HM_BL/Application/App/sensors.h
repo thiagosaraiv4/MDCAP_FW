@@ -49,10 +49,10 @@ typedef struct {
     uint16_t FR;     /**< irpm   */
 
     /** Sequencial do quadro, como veio do sensor. Serve para contar quadro
-     *  PERDIDO (buraco no sequencial, sensors.c). O sequencial REPETIDO --
-     *  sensor vivo mas congelado -- NAO e detectado hoje (DOC-SW-05,
-     *  conhecido); quem usar este campo nao conte com essa protecao. (Ate a
-     *  revisao de 24/11/2026, A9, este texto a prometia.) */
+     *  PERDIDO (buraco no sequencial) e, desde 03/12/2026 (PEN-109), para
+     *  recusar o quadro REPETIDO -- sensor vivo mas congelado: ele nao renova
+     *  o enlace e so conta em sensorsRepeatCount (sensors.c). O backend do MAG
+     *  numera os proprios quadros, entao la isto nunca dispara. */
     uint32_t seq;
 
     /** O proprio sensor acusou falha interna. Nao e a mesma coisa que valor
@@ -91,6 +91,12 @@ typedef struct {
  *  tela, e sem alarme de comunicacao, depois que o MAG para. */
 #define SENSOR_VALIDADE_MAX_MS 15000u
 
+/** Maior buraco no sequencial que ainda conta como quadros perdidos (PEN-109).
+ *  Acima disto, ou com o sequencial voltando, e o sensor recomecando ou um
+ *  sequencial corrompido: ressincroniza (sensorsResyncCount) sem somar nada a
+ *  sensorsLostCount. 1000 quadros sao mais de 8 min a 2 quadros por segundo. */
+#define SENSOR_SALTO_MAX 1000u
+
 void sensorsSetBackend(const sensorBackend_t * be);
 void sensorsInit(void);
 
@@ -128,6 +134,10 @@ bool sensorsFrameRejected(void);
  * que o cabo esta ruim antes de ele parar de funcionar de vez. */
 uint32_t sensorsFrameCount(void);
 uint32_t sensorsLostCount(void);
+/** Quadros recusados por repetir o sequencial do anterior (PEN-109). */
+uint32_t sensorsRepeatCount(void);
+/** Sequencial que voltou ou pulou mais que SENSOR_SALTO_MAX (PEN-109). */
+uint32_t sensorsResyncCount(void);
 uint32_t sensorsMsSinceFrame(void);
 void     sensorsResetStats(void);
 

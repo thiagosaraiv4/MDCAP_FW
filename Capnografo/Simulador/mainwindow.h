@@ -46,7 +46,9 @@ public:
 private:
     Ui::MainWindow *ui;
     LvglSimulator *lvgl;
-    int act_key;
+    /* PEN-141: sem inicializador, a primeira tecla nao mapeada mandava lixo ao
+     * keypad do LVGL. Hoje so o switch de keyPressEvent escreve aqui. */
+    int act_key = 0;
 
     QTimer        m_saidaPoll;           /**< so gira com o gesto armado */
     QElapsedTimer m_saidaDesde;

@@ -40,6 +40,14 @@ void calChartsTranslateWidgets(void);
  */
 void calChartsSetSource(uint32_t examId);
 
+/**
+ * Se a gravacao que a tela seguia foi desfeita (o "Repetir" que o MAG recusou),
+ * volta ao exame da monitoracao e redesenha na hora (PEN-127). O espelho de
+ * 500 ms faz o mesmo sozinho; quem devolve o exame chama isto para a tela nao
+ * mostrar o desfeito nem por meio segundo. Sem efeito em qualquer outro caso.
+ */
+void calChartsSegueMonitoracao(void);
+
 /** Quantas amostras atras do agora a janela esta. 0 = ao vivo. */
 uint32_t calChartsViewBack(void);
 

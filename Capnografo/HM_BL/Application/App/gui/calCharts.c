@@ -98,6 +98,9 @@ static lv_timer_t * mirrorTimer;
  * lendo o arquivo: a amostra mais recente so vai para o disco no tick seguinte,
  * e ler dali atrasaria a tela em ate um intervalo inteiro. */
 static uint32_t viewExamId;
+/* A fonte era o exame que a monitoracao estava gravando (PEN-127): so entao a
+ * tela acompanha a monitoracao se esse exame se desfaz. Ver segueMonitoracao. */
+static bool     viewDaGravacao;
 static uint32_t viewBack;
 static int32_t  dragStartX;
 static uint32_t dragStartBack;
@@ -136,6 +139,7 @@ static lv_obj_t * lb_span;
 static void refreshLive(void);
 static void mirrorTick(lv_timer_t * t);
 static void attachPan(lv_obj_t * chart);
+static bool segueMonitoracao(void);
 
 /* ---------------------------------------------------------------------------
  * Escalas como imagem
@@ -993,9 +997,13 @@ static void mirrorTick(lv_timer_t * t)
      * arquivo ele rele e soma a janela inteira. */
     const uint32_t perfInicio = perf_start();
 
+    /* O exame que a tela seguia se desfez (PEN-127): volta ao da monitoracao,
+     * e desenha tudo, como se a tela tivesse sido aberta agora. */
+    const bool seguiu = segueMonitoracao();
+
     /* Chamado direto (abrir a tela, trocar a escala, voltar ao agora), desenha
      * sempre; pelo timer, so o que mudou. Ver showIfChanged(). */
-    const bool forca = (t == NULL);
+    const bool forca = (t == NULL) || seguiu;
 
     refreshEnergy(forca);
 
@@ -1193,7 +1201,13 @@ static void panEvent(lv_event_t * e)
     lv_obj_t * ch = (lv_obj_t *)lv_event_get_target(e);
     lv_indev_t * indev = lv_indev_active();
 
-    if(code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+    /* INDEV_RESET tambem solta a trava (PEN-128, B-4 da revisao de 18/11/2026):
+     * o lv_indev_reset() zera o objeto apertado e manda so este evento, sem
+     * PRESS_LOST; ao soltar o dedo nao sai RELEASED, e o tileview ficava sem
+     * rolagem ate o proximo aperto. Hoje so o arnes da bateria chama o reset;
+     * fica a porta fechada para quem o puser numa troca de tela ou num alarme. */
+    if(code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST ||
+       code == LV_EVENT_INDEV_RESET) {
         gestoTermina();
         return;
     }
@@ -1256,6 +1270,7 @@ static void attachPan(lv_obj_t * chart)
     /* para devolver a rolagem ao tileview ao fim de um arraste no tempo */
     lv_obj_add_event_cb(chart, panEvent, LV_EVENT_RELEASED,   NULL);
     lv_obj_add_event_cb(chart, panEvent, LV_EVENT_PRESS_LOST, NULL);
+    lv_obj_add_event_cb(chart, panEvent, LV_EVENT_INDEV_RESET, NULL);   /* PEN-128 */
 }
 
 static void backEvent(lv_event_t * e)
@@ -1602,6 +1617,7 @@ void calChartsSetSource(uint32_t examId)
      * desligava o espelho do buffer, deixando os graficos parados. */
     bool encerrado = (examId != 0u && examId != examStoreRecordingId());
     viewSpanIdx = encerrado ? (uint8_t)SPAN_LEVELS : 0u;
+    viewDaGravacao = (examId != 0u && examId == examStoreRecordingId());
 }
 
 /**
@@ -1617,6 +1633,45 @@ static void refreshWho(void)
     char buf[EXAM_NAME_LEN + 40];
     if(calResultsWhoText(viewExam(), buf, sizeof(buf))) lv_label_set_text(lb_who, buf);
     else lv_label_set_text(lb_who, hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_UNIDENTIFIED));
+}
+
+/**
+ * O exame que a tela seguia deixou de existir: volta ao da monitoracao (PEN-127).
+ *
+ * Aberta durante um "Repetir" que o MAG recusou, a tela ficava no exame
+ * desfeito -- sem curva, sem energia ("--") -- enquanto a monitoracao ja tinha
+ * devolvido o encerrado (a4fbea6); so sair e entrar trazia o exame de volta.
+ * Agora faz o mesmo que sair e entrar faria: a fonte que o toque no grafico
+ * pequeno daria (calorimeter.c, chartTapEvent), com o enquadramento dela.
+ *
+ * Decide UMA vez, quando a gravacao que a tela seguia deixa de ser a gravacao:
+ *  - se ela e o exame da monitoracao, encerrou e ficou salva (o Finalizar, o
+ *    teto de 24 h): a tela fica com ela, no enquadramento em que estava;
+ *  - se nao e, foi desfeita (recusa do MAG, descarte): segue a monitoracao.
+ * A tela aberta pelo Resultado (um exame salvo) nunca segue nada.
+ */
+static bool segueMonitoracao(void)
+{
+    if(!viewDaGravacao || viewExamId == examStoreRecordingId()) return false;
+    const uint32_t monitor = examFlowMonitorExamId();
+    viewDaGravacao = false;
+    if(viewExamId == monitor) return false;
+
+    calChartsSetSource(monitor);
+    /* Um arraste no tempo em curso partia do exame desfeito: solta a trava, e o
+     * resto do gesto nao anda (o proximo aperto recomeca do zero). */
+    gestoTermina();
+    dragHaPassado = false;
+    refreshWho();
+    refreshSpan();
+    refreshLive();
+    return true;
+}
+
+void calChartsSegueMonitoracao(void)
+{
+    if(tileview == NULL) return;   /* antes do calChartsInit nao ha tela */
+    if(segueMonitoracao()) mirrorTick(NULL);
 }
 
 void loadCalChartsScreen(calChartTile_t tile)

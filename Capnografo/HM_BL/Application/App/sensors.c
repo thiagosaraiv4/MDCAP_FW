@@ -26,6 +26,8 @@ static uint32_t sinceFrameMs;
 static uint32_t validadeMs = SENSOR_TIMEOUT_MS;   /* do ultimo quadro */
 static uint32_t frameCount;
 static uint32_t lostCount;
+static uint32_t repeatCount;   /* PEN-109 */
+static uint32_t resyncCount;   /* PEN-109 */
 static uint32_t lastSeq;
 static bool     haveSeq;
 
@@ -41,6 +43,8 @@ void sensorsInit(void)
     validadeMs   = SENSOR_TIMEOUT_MS;
     frameCount   = 0;
     lostCount    = 0;
+    repeatCount  = 0;
+    resyncCount  = 0;
     lastSeq      = 0;
     haveSeq      = false;
 
@@ -144,6 +148,14 @@ static void apply(const sensorReading_t * r)
     derive();
 }
 
+/* Sinal ruim so com o enlace de pe (ver o comentario no fim de sensorsTick).
+ * Chamada tambem pelo caminho do sequencial repetido, que sai antes. */
+static void reavaliaSinalRuim(void)
+{
+    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD,
+                       linkUp && (!ultimaLeituraFinita || !calorimeterSignalOk()));
+}
+
 void sensorsTick(uint32_t dtMs)
 {
 
@@ -154,7 +166,34 @@ void sensorsTick(uint32_t dtMs)
         /* Buraco no sequencial e quadro perdido no caminho. Nao derruba o
          * enlace — perder um quadro entre dezenas e normal em serial; o que
          * interessa e a contagem subindo, que a tela de servico mostra. */
-        if(haveSeq && r.seq > lastSeq + 1) lostCount += (r.seq - lastSeq - 1);
+        /* SEQUENCIAL REPETIDO (PEN-109): o backend devolveu o MESMO quadro.
+         * Sensor vivo mas congelado nao e quadro novo: nao renova o enlace,
+         * nao e aplicado e so e contado. Se so vier repetido, a validade do
+         * ultimo quadro bom vence e o SENSOR_LINK acende, como no enlace
+         * caido. O MAG nao cai aqui: o sequencial dele e nosso, um por quadro
+         * (magSensor.c). */
+        if(haveSeq && r.seq == lastSeq) {
+            repeatCount++;
+            sinceFrameMs += dtMs;
+            if(sinceFrameMs >= validadeMs) linkUp = false;
+            alarmsSetCondition(ALARM_TECH_SENSOR_LINK, !linkUp);
+            /* Revisao de 03/12/2026: sem isto o sinal ruim de um quadro nao
+             * finito anterior ficava aceso depois da queda do enlace, e eram
+             * dois alarmes tecnicos para uma causa so. */
+            reavaliaSinalRuim();
+            return;
+        }
+
+        /* Buraco pequeno e quadro perdido no caminho. Sequencial que volta ou
+         * pula mais que SENSOR_SALTO_MAX e o sensor recomecando (ou um
+         * sequencial corrompido): ressincroniza sem somar perdidos -- antes um
+         * so quadro corrompido somava ate ~4e9 a contagem (PEN-109). */
+        if(haveSeq) {
+            if(r.seq > lastSeq && r.seq - lastSeq - 1u <= SENSOR_SALTO_MAX)
+                lostCount += (r.seq - lastSeq - 1u);
+            else
+                resyncCount++;
+        }
         lastSeq = r.seq;
         haveSeq = true;
 
@@ -210,8 +249,7 @@ void sensorsTick(uint32_t dtMs)
      * propria: como ela nao foi aplicada, o calorimeterSignalOk() continuaria
      * julgando os valores ANTIGOS, que sao plausiveis, e o alarme nunca subiria.
      * Foi exatamente esse buraco que a auditoria de 06/09/2026 achou. */
-    alarmsSetCondition(ALARM_TECH_SIGNAL_BAD,
-                       linkUp && (!ultimaLeituraFinita || !calorimeterSignalOk()));
+    reavaliaSinalRuim();
 }
 
 void sensorsDescartaAnterior(void)
@@ -233,6 +271,8 @@ bool     sensorsReadingCurrent(void) { return linkUp && ultimaLeituraAceita; }
 bool     sensorsFrameRejected(void)  { return linkUp && !ultimaLeituraFinita; }
 uint32_t sensorsFrameCount(void)   { return frameCount; }
 uint32_t sensorsLostCount(void)    { return lostCount; }
+uint32_t sensorsRepeatCount(void)  { return repeatCount; }
+uint32_t sensorsResyncCount(void)  { return resyncCount; }
 uint32_t sensorsMsSinceFrame(void) { return sinceFrameMs; }
 
 void sensorsResetStats(void)
@@ -241,6 +281,8 @@ void sensorsResetStats(void)
      * do enlace. Zerando os dois juntos, o primeiro quadro depois de "zerar
      * contadores" na tela de servico nunca contava perda — justamente o quadro
      * em que o tecnico esta olhando. */
-    frameCount = 0;
-    lostCount  = 0;
+    frameCount  = 0;
+    lostCount   = 0;
+    repeatCount = 0;
+    resyncCount = 0;
 }

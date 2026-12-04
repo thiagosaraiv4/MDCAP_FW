@@ -13,6 +13,7 @@
 
 #include "stm32u5xx_hal.h"
 #include <lvgl.h>
+#include "placa.h"   /* HM_BL_USB_ANDAIME, HM_BL_MAG_UART4 (PEN-112) */
 
 #ifdef __cplusplus
 extern "C" {

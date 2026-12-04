@@ -70,6 +70,7 @@
 #include "widgets/buttonmatrix/lv_buttonmatrix_private.h"
 /* LV_INV_BUF_SIZE: quantas areas cabem num quadro (casos da bancada 2). */
 #include "display/lv_display_private.h"
+#include "misc/lv_timer_private.h"
 #include <vector>
 #include <algorithm>
 /* TOUCH_MIN: a varredura de alvo minimo cobra a mesma medida que as telas usam,
@@ -84,6 +85,7 @@
 #include <QDir>
 #include <QDateTime>
 #include <QFile>
+#include <QFileInfo>
 #include <QTextStream>
 #include <QThread>
 #include <QStringList>
@@ -5579,7 +5581,7 @@ static void runTemaAuditoriaTests()
     /* --- A-11: cada opcao do seletor escolhe o tema que o nome diz --- */
     {
         struct { systemLang_t lingua; const char * nome[THEME_COUNT]; } esperado[] = {
-            { PORTUGUESE, { "Ardosia", "Claro", "Alto contraste" } },
+            { PORTUGUESE, { "Ard\xc3\xb3" "sia", "Claro", "Alto contraste" } },
             { ENGLISH,    { "Slate",   "Light", "High contrast" } },
             { SPANISH,    { "Pizarra", "Claro", "Alto contraste" } },
         };
@@ -10561,6 +10563,893 @@ static void runPendencias0312Tests()
     loadCalHomeScreen();
 }
 
+/* ===== Pendencias de 03/12/2026, lote B (sem kit e sem MAG) ===== */
+
+/* PEN-141, PEN-142 */
+static void runPendencias0312bSimTests()
+{
+/* Para runPendencias0312bTests(). Nao precisa de include nem declaracao nova:
+ * lvglsimulator.cpp ja inclui <mainwindow.h> (que traz <QKeyEvent>), <QApplication>
+ * e <QFileInfo>; simulateExamRecording (linha ~94) e simLoopPacienteSempre
+ * (~362) ja tem extern; simSensorsSetMute/simSensorsUseLoop (~112); examFlowInit,
+ * examFlowAbort e examFlowPatientConnected ja sao usados na bateria.
+ * O caso PEN-136 esta no proprio trecho da varredura, nao aqui. */
+
+    /* --- PEN-141: teclado do PC chega ao keypad do LVGL sem reenviar tecla ---
+     *
+     * Pelo keyPressEvent de verdade: QKeyEvent mandado a MainWindow, e o que
+     * vale e o que ela poe em _lvglSimulator->act_key (o que o keypad_read
+     * entrega ao LVGL). Zerado antes e depois de cada tecla, para nada chegar
+     * ao LVGL no tique seguinte. Ordem de proposito: um ENTER e uma seta antes
+     * das letras, que antes repetiam a tecla anterior. */
+    {
+        MainWindow * mw = NULL;
+        for(QWidget * w : QApplication::topLevelWidgets())
+            if(MainWindow * m = qobject_cast<MainWindow *>(w)) mw = m;
+        navCheck("PEN-141: a janela principal foi encontrada para as teclas", mw != NULL);
+        if(mw) {
+            auto tecla = [&](int k) {
+                _lvglSimulator->act_key = 0;
+                QKeyEvent ev(QEvent::KeyPress, k, Qt::NoModifier);
+                QApplication::sendEvent(mw, &ev);
+                const int r = _lvglSimulator->act_key;
+                _lvglSimulator->act_key = 0;
+                return r;
+            };
+            navCheck("PEN-141: Enter do teclado principal (Key_Return) chega como LV_KEY_ENTER",
+                     tecla(Qt::Key_Return) == (int)LV_KEY_ENTER);
+            navCheck("PEN-141: letra depois de um Enter nao reenvia o Enter (act_key 0)",
+                     tecla(Qt::Key_A) == 0);
+            navCheck("PEN-141: vizinho: Enter do teclado numerico segue LV_KEY_ENTER",
+                     tecla(Qt::Key_Enter) == (int)LV_KEY_ENTER);
+            navCheck("PEN-141: vizinho: seta para cima segue LV_KEY_UP",
+                     tecla(Qt::Key_Up) == (int)LV_KEY_UP);
+            navCheck("PEN-141: letra depois de uma seta nao reenvia a seta (act_key 0)",
+                     tecla(Qt::Key_B) == 0);
+            navCheck("PEN-141: vizinho: Esc segue LV_KEY_ESC",
+                     tecla(Qt::Key_Escape) == (int)LV_KEY_ESC);
+        }
+    }
+
+    /* --- PEN-142: a gravacao de demonstracao grava o PACIENTE, nao o ar ---
+     *
+     * Pelo caminho do arranque: simulateExamRecording() com NENHUM exame ao
+     * vivo (a regra real le o ar), como no HM_BL_EXAM_CSV. O loop recomeca da
+     * linha 1, entao a amostra 1 tem de ser a linha 1 do exame e a 2, a linha 2
+     * (20 quadros de 500 ms por amostra). Depois, a regra real tem de voltar:
+     * sem exame, o ar. O exame criado e apagado no fim. */
+    {
+        auto perto = [](float a, float b, float tol) { return fabsf(a - b) <= tol; };
+        simLoopPacienteSempre(false);
+        simSensorsSetMute(false);
+        examFlowAbort();
+        examFlowInit();                         /* nenhum exame */
+        simSensorsUseLoop();                    /* recomeca da linha 1 */
+        navCheck("PEN-142: preparo: sem exame o paciente nao esta ligado",
+                 !examFlowPatientConnected());
+
+        const QString csv = QDir::tempPath() + "/hmbl_pen142_demo.csv";
+        QFile::remove(csv);
+        simulateExamRecording(QDir::toNativeSeparators(csv).toLocal8Bit().constData());
+
+        examInfo_t inf[1];
+        const uint32_t nl = examStoreList(inf, 1, 0);
+        const uint32_t id = nl ? inf[0].id : 0u;
+        const uint32_t amostras = nl ? examStoreSampleCount(id) : 0u;
+        uint32_t lidas = 0, comPaciente = 0, estavelSemPaciente = 0, marcadores = 0;
+        bool marcadorNa61 = false;
+        examSample_t s0 = {}, s1 = {};
+        for(uint32_t i = 0; i < amostras; i++) {
+            examSample_t s = {};
+            if(!examStoreReadSample(id, i, &s)) continue;
+            lidas++;
+            if(i == 0) s0 = s;
+            if(i == 1) s1 = s;
+            if(s.VO2 > 0.0f && s.VCO2 > 0.0f) comPaciente++;
+            else if(s.flags & EXAM_FLAG_STEADY) estavelSemPaciente++;
+            if(s.flags & EXAM_FLAG_MARKER) { marcadores++; if(i == 60) marcadorNa61 = true; }
+        }
+        navCheck("PEN-142: a gravacao de demonstracao tem as 180 amostras, todas lidas",
+                 nl == 1u && amostras == 180u && lidas == 180u);
+        navCheck("PEN-142: as 180 amostras sao do paciente (VO2 e VCO2 > 0), nenhuma do ar",
+                 comPaciente == 180u);
+        navCheck("PEN-142: a amostra 1 e a linha 1 do exame (VO2 340, VCO2 270, FeCO2 2,41)",
+                 perto(s0.VO2, 340.0f, 0.05f) && perto(s0.VCO2, 270.0f, 0.05f) &&
+                 perto(s0.FeCO2, 2.41f, 0.005f));
+        navCheck("PEN-142: a amostra 2 e a linha 2 (VO2 362,5, VCO2 285)",
+                 perto(s1.VO2, 362.5f, 0.05f) && perto(s1.VCO2, 285.0f, 0.05f));
+        navCheck("PEN-142: nenhuma amostra sem paciente sai estavel",
+                 estavelSemPaciente == 0u);
+        /* vizinhos: o que nao devia mudar */
+        navCheck("PEN-142: vizinho: o marcador segue so na amostra 61",
+                 marcadores == 1u && marcadorNa61);
+        navCheck("PEN-142: vizinho: o CSV de demonstracao continua saindo",
+                 QFileInfo::exists(csv));
+        sensorsTick(500);
+        navCheck("PEN-142: depois da gravacao, sem exame, o sensor volta ao ar (VO2 0, FeCO2 0,03)",
+                 hmbl.sensorData.VO2 == 0.0f && hmbl.sensorData.VCO2 == 0.0f &&
+                 perto(hmbl.sensorData.FeCO2, 0.03f, 0.005f));
+
+        if(nl) examStoreDelete(id);
+        QFile::remove(csv);
+    }
+}
+
+/* PEN-119, PEN-120, PEN-129 */
+static void runPendencias0312bTelasTests()
+{
+/* Includes/declaracoes extras para runPendencias0312bTests():
+ *   #include "misc/lv_timer_private.h"   (le lv_anim_get_timer()->period; mesmo estilo do
+ *                                          "display/lv_display_private.h" ja incluido)
+ *   gui/splash.h, calPatients.h e general.h ja estao incluidos; splash.h ganhou
+ *   SplashShineForTest, SplashShineDoneForTest e SplashLogoForTest.
+ * Usa os helpers que ja existem: b1Prepara, ap1Nome, smPasso, passaTempoDaTela e navCheck.
+ * ATENCAO, A-11 (lvglsimulator.cpp:5583): trocar "Ardosia" por "Ard\xc3\xb3sia", senao fica vermelho. */
+
+    /* --- PEN-119: nome longo na busca de paciente --- */
+    {
+        const auto settingsAntes = hmbl.settings;
+        const auto pacienteAntes = hmbl.patient;
+        b1Prepara();
+        /* Maiusculas e acento: largo o bastante para estourar a linha, e o corte
+         * tem de respeitar o UTF-8. 46 bytes, cabe nos 50 do nome. */
+        /* O primeiro nome (46 bytes de letras comuns) cabia inteiro: 686 px de sala.
+         * Letras largas no comeco e letras de dois bytes no fim, para o corte
+         * cair no meio dos caracteres de dois bytes. 49 bytes, o maximo do campo. */
+        static const char * const LONGO = "MMMMMMMMMMMMMMMMMMMMMMMM "
+            "\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83\xc3\x83";
+        static const char * const CURTO = "Pen Dezenove Curto";
+        auto gravaUm = [&](const char * nome) -> uint32_t {
+            examFlowStartSetup();
+            ap1Nome(nome);              /* depois do cadastro, que reescreve o nome */
+            examFlowEnterMonitoring();
+            smPasso(2);
+            if(!examFlowStartRecording()) return 0u;
+            smPasso(80);
+            return examFlowFinish();
+        };
+        auto quandoDe = [](uint32_t id) -> QString {
+            examHeader_t h = {};
+            struct tm tmv = {};
+            if(examStoreReadHeader(id, &h) && appLocalTimeFromEpoch(h.startEpoch, &tmv))
+                return QString::asprintf("%02d/%02d/%04d", tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
+            return QString::fromUtf8(TXT(STR_NO_DATE));
+        };
+        auto largura = [](const QString & s) -> int32_t {
+            const QByteArray b = s.toUtf8();
+            lv_point_t p;
+            lv_text_get_size(&p, b.constData(), &lv_font_tt_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+            return p.x;
+        };
+        /* Pela tela: filtro digitado, a linha que aparece, e onde o rotulo termina. */
+        auto busca = [&](const char * nome, QString * texto, bool * cabe, int32_t * sala) {
+            loadCalPatientsScreen();
+            lv_textarea_set_text(calPatientsFilter(), nome);
+            lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+            lv_obj_update_layout(lv_screen_active());
+            lv_obj_t * row = calPatientsRow(0);
+            lv_obj_t * lb  = calPatientsRowLabel(0);
+            lv_area_t c, l;
+            lv_obj_get_content_coords(row, &c);
+            lv_obj_get_coords(lb, &l);
+            *texto = (patientArchiveCount() == 1u && !lv_obj_has_flag(row, LV_OBJ_FLAG_HIDDEN))
+                     ? QString::fromUtf8(lv_label_get_text(lb))
+                     : QString("(%1 linhas)").arg(patientArchiveCount());
+            *cabe = (l.x2 <= c.x2);
+            *sala = c.x2 - l.x1 + 1;
+            lv_textarea_set_text(calPatientsFilter(), "");
+            lv_obj_send_event(calPatientsFilter(), LV_EVENT_VALUE_CHANGED, NULL);
+        };
+
+        const uint32_t idL = gravaUm(LONGO);
+        const uint32_t idC = gravaUm(CURTO);
+        QString longo, curto;
+        bool cabeL = false, cabeC = false;
+        int32_t salaL = 0, salaC = 0;
+        busca(LONGO, &longo, &cabeL, &salaL);
+        busca(CURTO, &curto, &cabeC, &salaC);
+        navLog << QString("      PEN-119: longa \"%1\" (cabe %2, sala %3 px)").arg(longo).arg(cabeL).arg(salaL);
+        navLog << QString("      PEN-119: curta \"%1\" (cabe %2)").arg(curto).arg(cabeC);
+
+        const QString nomeL = QString::fromUtf8(LONGO);
+        const int corte = longo.indexOf("   ");            /* o nome nao tem espaco triplo */
+        const QString parteNome = corte > 0 ? longo.left(corte) : QString();
+        const QString cauda     = corte > 0 ? longo.mid(corte)  : QString();
+        navLog << QString("      PEN-119: ids %1 e %2, corte %3, largura do nome inteiro com a cauda %4 px")
+                      .arg(idL).arg(idC).arg(corte).arg(largura(nomeL + cauda));
+        navCheck("PEN-119: preparacao, dois pacientes gravados e o nome longo inteiro nao caberia na linha",
+                 idL != 0u && idC != 0u && corte > 0 && largura(nomeL + cauda) > salaL);
+        navCheck("PEN-119: nome longo sai encurtado com reticencias, e a linha inteira cabe no botao",
+                 cabeL && parteNome.endsWith("...") && parteNome.length() > 3 &&
+                 nomeL.startsWith(parteNome.left(parteNome.length() - 3)) &&
+                 !parteNome.contains(QChar(0xFFFD)));
+        navCheck("PEN-119: e o fim da linha sai inteiro: 1 exame e a data do exame",
+                 cauda.endsWith(QString(" 1 %1   %2").arg(QString::fromUtf8(txtExams(1)), quandoDe(idL))));
+        navCheck("PEN-119: nome curto sai inteiro, sem reticencias, com a mesma cauda (o vizinho)",
+                 cabeC && curto.startsWith(QString::fromUtf8(CURTO) + "   ") && !curto.contains("...") &&
+                 curto.endsWith(QString(" 1 %1   %2").arg(QString::fromUtf8(txtExams(1)), quandoDe(idC))));
+
+        for(uint32_t id : { idL, idC }) if(id) examStoreDelete(id);
+        hmbl.patient  = pacienteAntes;
+        hmbl.settings = settingsAntes;
+    }
+
+    /* --- PEN-120: acentos na escolha de tema --- */
+    {
+        const auto linguaAntes = hmbl.settings.general.idiom;
+        loadGeneralScreen();
+        lv_obj_t * dd = generalThemeDropdown();
+        auto opcoes = [&](systemLang_t l) -> QString {
+            hmbl.settings.general.idiom = l;
+            generalTranslateWidgets();
+            return dd ? QString::fromUtf8(lv_dropdown_get_options(dd)) : QString();
+        };
+        auto dica = [&](systemLang_t l) -> QString {
+            hmbl.settings.general.idiom = l;
+            return QString::fromUtf8(TXT(STR_GEN_THEME_HINT));
+        };
+        const QString pt = opcoes(PORTUGUESE), en = opcoes(ENGLISH), es = opcoes(SPANISH);
+        const QString dPt = dica(PORTUGUESE), dEn = dica(ENGLISH), dEs = dica(SPANISH);
+        hmbl.settings.general.idiom = linguaAntes;
+        generalTranslateWidgets();
+        navLog << QString("      PEN-120: \"%1\" / \"%2\" / \"%3\"").arg(pt, dPt, dEs);
+
+        navCheck("PEN-120: o seletor de tema, pela tela, diz Ard\xc3\xb3sia com acento",
+                 pt == QString::fromUtf8("Ard\xc3\xb3sia\nClaro\nAlto contraste"));
+        navCheck("PEN-120: a dica do tema diz pr\xc3\xb3ximo com acento, em portugues e espanhol",
+                 dPt == QString::fromUtf8("Vale no pr\xc3\xb3ximo arranque do aparelho.") &&
+                 dEs == QString::fromUtf8("Se aplica en el pr\xc3\xb3ximo arranque."));
+        navCheck("PEN-120: ingles e as outras opcoes nao mudam (o vizinho)",
+                 en == "Slate\nLight\nHigh contrast" && es == "Pizarra\nClaro\nAlto contraste" &&
+                 dEn == "Takes effect on the next start-up.");
+        lv_font_glyph_dsc_t g20 = {}, g16 = {};
+        const bool tem20 = lv_font_get_glyph_dsc(&lv_font_tt_20, &g20, 0xF3, 0);
+        const bool tem16 = lv_font_get_glyph_dsc(&lv_font_tt_16, &g16, 0xF3, 0);
+        navCheck("PEN-120: as fontes do seletor (tt_20) e da dica (tt_16) desenham o o agudo elas mesmas",
+                 tem20 && g20.resolved_font == &lv_font_tt_20 && g20.box_w > 0 &&
+                 tem16 && g16.resolved_font == &lv_font_tt_16 && g16.box_w > 0);
+    }
+
+    /* --- PEN-129: o brilho da abertura termina tambem ao apagar a pagina --- */
+    {
+        /* No relogio virtual (03/12/2026): no real, os 400 ms de espera sao 40
+         * msleep(10) com desenho, e com a maquina ocupada passavam dos 1550 ms
+         * do brilho -- a preparacao falhou uma vez na linha de base de um
+         * controle. Continuo na ida e na volta: o tique nunca anda para tras. */
+        const bool virtualAntes = s_tickVirtual;
+        if(!virtualAntes) {
+            s_tickVirtualMs = (qint64)lv_tick_get() - s_tickSalto;
+            s_tickVirtual = true;
+        }
+        lv_timer_t * tAnim = lv_anim_get_timer();
+        SplashShineForTest();                       /* startShine de verdade */
+        lv_obj_t * pagina = wd_splashPage;
+        passaTempoDaTela(400);                      /* no meio: 150 ms de espera + 1400 */
+        navCheck("PEN-129: preparacao, o brilho real corre preso a pagina, com o temporizador a 8 ms",
+                 pagina != NULL && lv_anim_get(pagina, NULL) != NULL && !SplashShineDoneForTest() &&
+                 SplashLogoForTest() != NULL && tAnim->period == 8u);
+        if(pagina) lv_obj_delete(pagina);
+        navCheck("PEN-129: apagar a pagina no meio do brilho encerra o brilho e devolve o periodo de sempre",
+                 SplashShineDoneForTest() && tAnim->period == (uint32_t)LV_DEF_REFR_PERIOD);
+        navCheck("PEN-129: e nao deixa a marca nem a pagina apontando para objeto apagado",
+                 SplashLogoForTest() == NULL && wd_splashPage == NULL);
+
+        /* O vizinho: o brilho que corre ate o fim termina como antes, e a marca
+         * continua valendo enquanto a pagina vive. */
+        SplashShineForTest();
+        pagina = wd_splashPage;
+        passaTempoDaTela(1900);
+        navCheck("PEN-129: o brilho que corre ate o fim termina sozinho, e a marca segue com a pagina viva (o vizinho)",
+                 pagina != NULL && SplashShineDoneForTest() && lv_anim_get(pagina, NULL) == NULL &&
+                 tAnim->period == (uint32_t)LV_DEF_REFR_PERIOD &&
+                 SplashLogoForTest() != NULL && wd_splashPage == pagina);
+        if(wd_splashPage) lv_obj_delete(wd_splashPage);
+        lv_timer_set_period(tAnim, LV_DEF_REFR_PERIOD);
+        if(!virtualAntes) {
+            const uint32_t tVirtual = lv_tick_get();
+            s_tickVirtual = false;
+            const uint32_t tReal = lv_tick_get();
+            if(tVirtual > tReal) s_tickSalto += (qint64)(tVirtual - tReal);
+        }
+        loadCalHomeScreen();
+    }
+}
+
+/* ===== runPendencias0312bTests =====
+ * Colar INTEIRO (helpers de escopo de arquivo + funcao) DEPOIS de
+ * runPendencias0312Tests() e de runPersistenciaTests() no arquivo: usa
+ * persRam/persLen/persFalha/persLimites/persReinicia (bloco de persistencia,
+ * ~l.5003), r8Gravando() (~l.4046), visiblePageIs(), navCheck(), navLog,
+ * examStoreInstallSimBackend() (extern ~l.97), crc32 (crc32.h ja incluido),
+ * EXAM_MAGIC (examStore.h), CAL_REF_O2_MIN/MAX (calibration.h),
+ * calCalibRefO2Plus/Minus (gui/calCalib.h), loadCalHomeScreen (gui/calHome.h),
+ * std::vector (<vector> ja incluido). Nenhum include novo.
+ * Chamar runPendencias0312bTests(); logo depois de runPendencias0312Tests();.
+ */
+
+/* PEN-115: backend de exame em RAM que falha SO o que o caso pede. O do
+ * simulador falha todas as escritas de uma vez, e a nota grava o texto e depois
+ * o cabecalho: para ver o segundo falhar com o primeiro gravado, e preciso
+ * falhar so o deslocamento 0. */
+static uint8_t  p115Arq[65536];   /* 108 + 256 notas x 64 = 16.492 B antes da 1a amostra */
+static uint32_t p115Tam;
+static bool     p115Existe, p115FalhaCab, p115FalhaRemove;
+static bool     p115Init(void) { return true; }
+static uint32_t p115Create(void)
+{
+    memset(p115Arq, 0, sizeof(p115Arq));
+    p115Tam = 0u;
+    p115Existe = true;
+    return 115u;
+}
+static bool p115Write(uint32_t id, uint32_t off, const void * d, uint32_t n)
+{
+    if(id != 115u || !p115Existe) return false;
+    if(p115FalhaCab && off == 0u) return false;            /* so o cabecalho */
+    if(off > sizeof(p115Arq) || n > sizeof(p115Arq) - off) return false;
+    memcpy(p115Arq + off, d, n);
+    if(off + n > p115Tam) p115Tam = off + n;
+    return true;
+}
+static bool p115Read(uint32_t id, uint32_t off, void * d, uint32_t n)
+{
+    if(id != 115u || !p115Existe || off > p115Tam || n > p115Tam - off) return false;
+    memcpy(d, p115Arq + off, n);
+    return true;
+}
+static uint32_t p115Size(uint32_t id) { return (id == 115u && p115Existe) ? p115Tam : 0u; }
+static uint32_t p115List(uint32_t * ids, uint32_t max, uint32_t skip)
+{
+    if(!p115Existe || max == 0u || skip != 0u) return 0u;
+    ids[0] = 115u;
+    return 1u;
+}
+static uint32_t p115Count(void) { return p115Existe ? 1u : 0u; }
+static bool p115Remove(uint32_t id)
+{
+    if(p115FalhaRemove || id != 115u || !p115Existe) return false;
+    p115Existe = false;
+    p115Tam = 0u;
+    return true;
+}
+static const examBackend_t p115Be = {
+    p115Init, p115Create, p115Write, p115Read, p115Size,
+    p115List, p115Count, p115Remove, NULL, NULL, NULL,
+};
+
+/* Pendencias de 03/12/2026, segunda leva, sem o kit:
+ *  PEN-115: examStore ignorava a falha do cabecalho da nota e a do remover;
+ *  PEN-116: magico proprio dos limites, lendo ainda o antigo;
+ *  PEN-117: referencia do cilindro em centesimos inteiros;
+ *  PEN-169: tabela das entradas de tela do examFlow, uma origem proibida por caso. */
+static void runPendencias0312bLogicaTests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    hmbl.settings.general.sampleIntervalS = 10;
+
+    /* ===== PEN-115: nota e abortar com o backend que falha ===== */
+    {
+        examFlowAbort();                       /* fecha o que houver no backend do simulador */
+        p115FalhaCab = p115FalhaRemove = false;
+        p115Existe = false;
+        examStoreSetBackend(&p115Be);
+        examStoreInit();
+
+        const uint32_t id = r8Gravando();      /* t = 0, 10 e 20 s gravados */
+        examFlowMarker();
+        examTimerTick(10000);                  /* a amostra marcada */
+        const uint32_t tMarca = examFlowElapsedSec();
+        const bool prep = (id == 115u) && examFlowState() == EXAM_RECORDING &&
+                          examFlowMarkerCount() == 1u && examStoreNoteCount() == 0u;
+        navLog << QString("      PEN-115: id %1, estado %2, marcadores %3, notas %4, t da marca %5")
+                      .arg(id).arg((int)examFlowState()).arg(examFlowMarkerCount())
+                      .arg(examStoreNoteCount()).arg(tMarca);
+        navCheck("PEN-115: preparacao, gravando no backend de RAM com um marcador e nenhuma nota", prep);
+
+        /* o texto vai para a vaga, o cabecalho com a contagem e recusado */
+        p115FalhaCab = true;
+        const bool aceitou = examFlowMarkerNote("PEN115-A");
+        const uint16_t notasDepois = examStoreNoteCount();
+        navCheck("PEN-115: com o cabecalho recusado, a nota devolve falso e a contagem nao anda",
+                 prep && !aceitou && notasDepois == 0u);
+
+        /* o vizinho: a amostra nao depende do cabecalho (so a cada 60) */
+        examTimerTick(10000);
+        navCheck("PEN-115: com o cabecalho recusado, a amostra seguinte grava sem falha de gravacao (o vizinho)",
+                 prep && !alarmsTechActive(ALARM_TECH_STORAGE_FAIL));
+        p115FalhaCab = false;
+
+        const bool aceitouB = examFlowMarkerNote("PEN115-B");
+        examNote_t n0;
+        memset(&n0, 0, sizeof(n0));
+        const bool leu = examStoreNoteAt(0u, &n0);
+        examHeader_t h;
+        const bool cab = examStoreReadHeader(115u, &h);
+        navLog << QString("      PEN-115: nota seguinte %1, notas %2, vaga 0 '%3' em t = %4, noteCount no disco %5")
+                      .arg(aceitouB).arg(examStoreNoteCount()).arg(QString::fromUtf8(n0.text))
+                      .arg(n0.t_s).arg(cab ? h.noteCount : 999u);
+        navCheck("PEN-115: com o cabecalho de volta, a nota seguinte ocupa a vaga 0, e o disco conta 1",
+                 prep && aceitouB && examStoreNoteCount() == 1u && leu &&
+                 QString::fromUtf8(n0.text) == "PEN115-B" && n0.t_s == tMarca &&
+                 cab && h.noteCount == 1u);
+
+        /* nota pendente: e o gravaAmostra que a leva ao disco, e a tela ja disse
+         * "Nota registrada" (AUD-CORE-APP-006): a recusa tem de virar alarme */
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+        examFlowMarker();
+        const bool pendente = examFlowMarkerNote("PEN115-C");
+        p115FalhaCab = true;
+        examTimerTick(10000);
+        p115FalhaCab = false;
+        navCheck("PEN-115: nota pendente com o cabecalho recusado acende a falha de gravacao e nao conta",
+                 prep && pendente && examFlowMarkerCount() == 2u &&
+                 alarmsTechActive(ALARM_TECH_STORAGE_FAIL) && examStoreNoteCount() == 1u);
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+
+        /* abortar com o remover recusado */
+        p115FalhaRemove = true;
+        const bool abortou = examStoreAbort();
+        p115FalhaRemove = false;
+        navCheck("PEN-115: o remover que falha faz examStoreAbort devolver falso, e a gravacao acaba",
+                 prep && !abortou && p115Existe && examStoreRecordingId() == 0u &&
+                 !examStoreIsRecording());
+        examFlowAbort();
+        const bool semNada = !examStoreAbort();
+        const bool b2 = examStoreBegin(1u, 10000u);
+        const bool abortou2 = examStoreAbort();
+        navCheck("PEN-115: sem gravacao devolve falso; com o remover bom, verdadeiro e o arquivo sai (o vizinho)",
+                 semNada && b2 && abortou2 && !p115Existe);
+
+        examStoreInstallSimBackend();          /* devolve o backend da bateria */
+        alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
+        alarmsInit();
+    }
+
+    /* ===== PEN-117: referencia do cilindro em centesimos, pelo botao ===== */
+    {
+        calFactorsRestoreDefaults();
+        loadCalCalibScreen();
+        const float co2Antes = calFactorsRefCO2();
+        const float o2Inicio = calFactorsRefO2();
+        for(int i = 0; i < 100; i++) lv_obj_send_event(calCalibRefO2Plus(), LV_EVENT_CLICKED, NULL);
+        const float o2Cem = calFactorsRefO2();
+        for(int i = 0; i < 400; i++) lv_obj_send_event(calCalibRefO2Plus(), LV_EVENT_CLICKED, NULL);
+        const float o2Teto = calFactorsRefO2();          /* 450 passos bastam; 500 insistem */
+        for(int i = 0; i < 900; i++) lv_obj_send_event(calCalibRefO2Minus(), LV_EVENT_CLICKED, NULL);
+        const float o2Piso = calFactorsRefO2();          /* 850 passos bastam */
+        navLog << QString("      PEN-117: O2 %1 -> 100 toques %2 -> teto %3 -> piso %4; CO2 %5 -> %6")
+                      .arg(o2Inicio, 0, 'f', 6).arg(o2Cem, 0, 'f', 6).arg(o2Teto, 0, 'f', 6)
+                      .arg(o2Piso, 0, 'f', 6).arg(co2Antes, 0, 'f', 6).arg(calFactorsRefCO2(), 0, 'f', 6);
+        navCheck("PEN-117: preparacao, a referencia de O2 parte de 16,00", o2Inicio == 16.00f);
+        navCheck("PEN-117: cem toques no + levam 16,00 a 17,00 exatos, sem erro acumulado",
+                 o2Inicio == 16.00f && o2Cem == 17.00f);
+        navCheck("PEN-117: o + chega ao teto exato da faixa (20,50) e para nele",
+                 o2Teto == CAL_REF_O2_MAX);
+        navCheck("PEN-117: o - chega ao piso exato da faixa (12,00) e para nele",
+                 o2Piso == CAL_REF_O2_MIN);
+        navCheck("PEN-117: os botoes do O2 nao mexem na referencia de CO2 (o vizinho)",
+                 calFactorsRefCO2() == co2Antes);
+        calFactorsRestoreDefaults();
+    }
+
+    /* ===== PEN-169: as entradas de tela por origem ===== */
+    {
+        std::vector<uint32_t> encerrados;
+        /* A preparacao vai pelos caminhos do fluxo (StartSetup, SetupDone,
+         * CalibrationPassed, gravar e finalizar), e cada caso confere que a
+         * origem foi alcancada: sem isso uma origem errada passaria verde. */
+        auto poe = [&](examState_t o) -> bool {
+            examFlowAbort();
+            switch(o) {
+            case EXAM_IDLE:        break;
+            case EXAM_SETUP:       examFlowStartSetup(); break;
+            case EXAM_CALIBRATING: examFlowStartSetup(); examFlowSetupDone(); break;
+            case EXAM_READY:       examFlowStartSetup(); examFlowSetupDone(); examFlowCalibrationPassed(); break;
+            case EXAM_RECORDING:   r8Gravando(); break;
+            case EXAM_FINISHED: {
+                r8Gravando();
+                const uint32_t idF = examFlowFinish();
+                if(idF) encerrados.push_back(idF);
+                break;
+            }
+            }
+            return examFlowState() == o;
+        };
+
+        /* origens proibidas, uma por caso */
+        {
+            const bool prep = poe(EXAM_RECORDING);
+            const uint32_t id = examStoreRecordingId();
+            examFlowEnterSetup();
+            navCheck("PEN-169: de RECORDING, examFlowEnterSetup nao troca o estado nem abre o cadastro",
+                     prep && id != 0u && examFlowState() == EXAM_RECORDING &&
+                     examStoreRecordingId() == id && visiblePageIs("calorimetro"));
+        }
+        {
+            const bool prep = poe(EXAM_RECORDING);
+            const uint32_t id = examStoreRecordingId();
+            examFlowEnterCalibration();
+            navCheck("PEN-169: de RECORDING, examFlowEnterCalibration nao troca o estado nem abre a calibracao",
+                     prep && id != 0u && examFlowState() == EXAM_RECORDING &&
+                     examStoreRecordingId() == id && visiblePageIs("calorimetro"));
+        }
+        {
+            const bool prep = poe(EXAM_RECORDING);
+            const uint32_t id = examStoreRecordingId();
+            loadCalHomeScreen();
+            examFlowEnterMonitoring();
+            navCheck("PEN-169: de RECORDING, examFlowEnterMonitoring abre a tela e segue gravando o mesmo exame",
+                     prep && id != 0u && examFlowState() == EXAM_RECORDING &&
+                     examStoreRecordingId() == id && visiblePageIs("calorimetro"));
+        }
+        {
+            const bool prep = poe(EXAM_FINISHED);
+            const uint32_t id = examFlowLastExamId();
+            loadCalHomeScreen();
+            examFlowEnterMonitoring();
+            navCheck("PEN-169: de FINISHED, examFlowEnterMonitoring abre a tela e mantem o encerrado (D-12)",
+                     prep && id != 0u && examFlowState() == EXAM_FINISHED &&
+                     examFlowMonitorExamId() == id && visiblePageIs("calorimetro"));
+        }
+
+        /* o vizinho: toda origem permitida da tabela entra como antes */
+        const examState_t origens[] = { EXAM_IDLE, EXAM_SETUP, EXAM_CALIBRATING, EXAM_READY, EXAM_FINISHED };
+        QString falhasCad, falhasCal, falhasMon;
+        for(examState_t o : origens) {
+            const bool p1 = poe(o);
+            examFlowEnterSetup();
+            if(!(p1 && examFlowState() == EXAM_SETUP && visiblePageIs("paciente")))
+                falhasCad += QString(" %1").arg((int)o);
+
+            const bool p2 = poe(o);
+            examFlowEnterCalibration();
+            if(!(p2 && examFlowState() == EXAM_CALIBRATING && visiblePageIs("calibracao")))
+                falhasCal += QString(" %1").arg((int)o);
+
+            if(o == EXAM_FINISHED) continue;     /* proibida para a monitoracao: caso acima */
+            const bool p3 = poe(o);
+            loadCalHomeScreen();
+            examFlowEnterMonitoring();
+            if(!(p3 && examFlowState() == EXAM_READY && visiblePageIs("calorimetro")))
+                falhasMon += QString(" %1").arg((int)o);
+        }
+        navLog << QString("      PEN-169: origens que falharam: cadastro [%1], calibracao [%2], monitoracao [%3]")
+                      .arg(falhasCad, falhasCal, falhasMon);
+        navCheck("PEN-169: das origens permitidas (IDLE, SETUP, CALIBRATING, READY, FINISHED), examFlowEnterSetup leva ao cadastro",
+                 falhasCad.isEmpty());
+        navCheck("PEN-169: das origens permitidas, examFlowEnterCalibration leva a calibracao",
+                 falhasCal.isEmpty());
+        navCheck("PEN-169: das origens permitidas (IDLE, SETUP, CALIBRATING, READY), examFlowEnterMonitoring leva a READY",
+                 falhasMon.isEmpty());
+
+        examFlowAbort();
+        for(uint32_t id : encerrados) if(id) examStoreDelete(id);
+        examFlowCheckInterrupted();
+    }
+
+    /* ===== PEN-116: magico proprio dos limites, lendo ainda o antigo ===== */
+    {
+        persLen[1] = 0u;
+        persFalha[1] = false;
+        alarmStoreInstall(&persLimites);
+        persReinicia();
+        hmbl.settings.Alarms[VO2].max       = 465;
+        hmbl.settings.Alarms[VO2].maxEnable = true;
+        const bool gravou = alarmStoreSaveIfChanged() && persLen[1] == 64u;
+        uint32_t magico = 0u;
+        memcpy(&magico, persRam[1], sizeof(magico));
+        navLog << QString("      PEN-116: magico gravado 0x%1").arg(magico, 8, 16, QChar('0'));
+        navCheck("PEN-116: o bloco de limites grava com magico proprio (MDCL), e nao o EXAM_MAGIC do exame",
+                 gravou && magico == 0x4D44434Cu && magico != EXAM_MAGIC);
+
+        /* Forja: o mesmo bloco com outro magico e o CRC refeito (60 bytes,
+         * guardado no fim), como no caso B-7. */
+        auto poeMagico = [](uint32_t m) {
+            memcpy(persRam[1], &m, sizeof(m));
+            const uint32_t c = crc32(persRam[1], 60u);
+            memcpy(persRam[1] + 60, &c, sizeof(c));
+        };
+
+        poeMagico(0x4D444341u);                /* "MDCA": quem gravou antes de 03/12 */
+        persReinicia();
+        navCheck("PEN-116: bloco gravado com o magico antigo (MDCA) ainda carrega os limites, sem limites perdidos",
+                 gravou && alarmStoreLastResult() == ALARM_STORE_OK &&
+                 hmbl.settings.Alarms[VO2].max == 465 && hmbl.settings.Alarms[VO2].maxEnable &&
+                 !alarmsTechActive(ALARM_TECH_LIMITS_LOST));
+
+        const bool regravou = alarmStoreSaveIfChanged();
+        memcpy(&magico, persRam[1], sizeof(magico));
+        persReinicia();
+        navCheck("PEN-116: a primeira gravacao depois do antigo regrava com o magico novo e os mesmos limites",
+                 regravou && magico == 0x4D44434Cu && alarmStoreLastResult() == ALARM_STORE_OK &&
+                 hmbl.settings.Alarms[VO2].max == 465);
+
+        poeMagico(0x4D444343u);                /* "MDCC", o da calibracao: nao e de limites */
+        persReinicia();
+        navCheck("PEN-116: bloco com magico de outro store e recusado, com limites perdidos (o vizinho)",
+                 alarmStoreLastResult() == ALARM_STORE_REJECTED &&
+                 alarmsTechActive(ALARM_TECH_LIMITS_LOST) &&
+                 hmbl.settings.Alarms[VO2].max != 465);
+
+        alarmStoreInstall(NULL);
+        persLen[1] = 0u;
+        alarmsInit();
+    }
+
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    calorimeterTranslateWidgets();
+    loadCalHomeScreen();
+}
+
+/* Nenhum include novo: usa calCharts.h (calChartsGasesArray, calChartsRqArray,
+ * calChartsEnergyLabel, calChartsWhoLabel, calChartsSpanText, calChartsSpanMinutes,
+ * calChartsViewBack, calChartsMirrorRunning, calChartsMirrorTickForTest,
+ * calChartsTileview, calChartsGasesChart, calChartsLiveButton, wd_calChartsPage),
+ * calResults.h (loadCalResultsScreenFor, calResultsTrendsButton) e os auxiliares
+ * ja definidos antes no arquivo: b1Prepara, smPasso, smPaciente, ap1Toca,
+ * adArrasta, adTileAtivo, settleAnims, passaTempoDaTela, zmPronto, zmLivre,
+ * zmRecusa, zmTela, magTransporteDeTeste. Colar DEPOIS de runPendencias0312Tests
+ * e chamar runPendencias0312bTests() logo depois de runPendencias0312Tests(). */
+
+/* Pendencias de 03/12/2026, segunda leva (sem o kit):
+ *  PEN-128: a trava de gesto nao tratava LV_EVENT_INDEV_RESET, e a bateria nao
+ *           tinha PRESS_LOST, troca de tela no meio do arraste nem arraste
+ *           comecado na faixa da escala;
+ *  PEN-127: o grafico ampliado aberto durante um "Repetir" recusado mostrava o
+ *           exame desfeito ate sair e entrar. */
+static void runPendencias0312bGraficosTests()
+{
+    const auto modeloAntes   = hmbl.settings;
+    const auto pacienteAntes = hmbl.patient;
+    b1Prepara();
+
+    /* --- PEN-128: a trava de gesto, pelo dedo --- */
+    {
+        examFlowAbort();
+        examFlowEnterMonitoring();
+        smPasso(2);
+        const bool gravando = examFlowStartRecording();
+        smPasso(1500, true);                       /* 12,5 min: maior que a janela de 10 min */
+        loadCalorimeterScreen();
+        ap1Toca(calorimeterGasChart());            /* o ampliado pelo toque, ao vivo */
+        settleAnims();
+        lv_obj_t * ch = calChartsGasesChart();
+        lv_obj_t * tv = calChartsTileview();
+        lv_obj_update_layout(ch);
+        lv_area_t a;
+        lv_obj_get_coords(ch, &a);
+        const int32_t cx = (a.x1 + a.x2) / 2, cy = (a.y1 + a.y2) / 2;
+
+        /* O teto do arraste (panBy): o comeco do exame encostado na borda. A
+         * janela, a 10 s, tem minutos * 6 amostras. Conferido antes e depois do
+         * gesto, para uma amostra que entre no meio nao virar falha falsa. */
+        const uint32_t janela = calChartsSpanMinutes() * 60u / 10u;
+        auto teto = [&]() {
+            const uint32_t n = examStoreSampleCount(examStoreRecordingId());
+            return n > janela ? n - janela : 0u;
+        };
+        const uint32_t tetoAntes = teto();
+        auto chegou = [&](uint32_t b) { return b > 0u && b >= tetoAntes && b <= teto(); };
+
+        QVector<QPoint> lado;                      /* de lado, 332 px: passa do teto no grafico e no tile */
+        lado << QPoint(12, 2);
+        for(int i = 1; i <= 8; i++) lado << QPoint(12 + 40 * i, 2);
+
+        /* 1. lv_indev_reset no meio do arraste no tempo (B-4). */
+        bool travou1 = false;
+        uint32_t back1 = 0;
+        adArrasta(cx - 200, cy, lado, [&] {
+            travou1 = !lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+            back1 = calChartsViewBack();
+            lv_indev_reset(NULL, NULL);            /* o que uma troca de tela ou um alarme faria */
+        });
+        const bool rola1 = lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+        navLog << QString("      PEN-128: reset no meio do arraste: travou %1, viewBack %2 (teto %3), tileview rolavel ao soltar %4")
+                      .arg(travou1).arg(back1).arg(tetoAntes).arg(rola1);
+        navCheck("PEN-128: lv_indev_reset no meio do arraste no tempo devolve a rolagem ao tileview ja ao soltar, e a janela fica onde o dedo a deixou",
+                 gravando && travou1 && chegou(back1) && rola1 && calChartsViewBack() == back1 && adTileAtivo() == 0);
+
+        /* 2. PRESS_LOST no lugar do RELEASED (B-5). */
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        const bool vivo2 = calChartsViewBack() == 0u;
+        bool travou2 = false;
+        uint32_t back2 = 0;
+        adArrasta(cx - 200, cy, lado, [&] {
+            travou2 = !lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+            back2 = calChartsViewBack();
+            for(lv_indev_t * i = lv_indev_get_next(NULL); i != NULL; i = lv_indev_get_next(i))
+                if(lv_indev_get_type(i) == LV_INDEV_TYPE_POINTER) lv_indev_wait_release(i);
+        });
+        const bool rola2 = lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+        navLog << QString("      PEN-128: PRESS_LOST no arraste: travou %1, viewBack %2, tileview rolavel ao soltar %3")
+                      .arg(travou2).arg(back2).arg(rola2);
+        navCheck("PEN-128: PRESS_LOST no fim do arraste no tempo devolve a rolagem ao tileview, e a janela fica onde o dedo a deixou",
+                 vivo2 && travou2 && chegou(back2) && rola2 && calChartsViewBack() == back2 && adTileAtivo() == 0);
+
+        /* 3. O arraste comecado na faixa da escala (o tile, e nao o grafico). */
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        lv_point_t pe;
+        pe.x = a.x1 - 20;
+        pe.y = cy;
+        const bool naFaixa = lv_indev_search_obj(lv_screen_active(), &pe) == lv_obj_get_parent(ch);
+        const int32_t yAntes3 = lv_obj_get_scroll_y(tv);
+        QVector<QPoint> ladoSobe;                  /* comeca de lado, sobe 30 px, segue de lado */
+        ladoSobe << QPoint(12, 2) << QPoint(14, -30) << QPoint(16, -35);
+        for(int i = 1; i <= 8; i++) ladoSobe << QPoint(16 + 40 * i, -30);
+        int32_t yMeio3 = 0;
+        adArrasta(a.x1 - 20, cy, ladoSobe, [&] { yMeio3 = lv_obj_get_scroll_y(tv); });
+        navLog << QString("      PEN-128: arraste na faixa da escala: no tile %1, viewBack %2 (teto %3), tileview %4 -> %5, grafico %6")
+                      .arg(naFaixa).arg(calChartsViewBack()).arg(tetoAntes).arg(yAntes3).arg(yMeio3).arg(adTileAtivo());
+        navCheck("PEN-128: o arraste no tempo comecado na faixa da escala anda ate o comeco do exame e nao rola o tileview",
+                 naFaixa && chegou(calChartsViewBack()) && yMeio3 == yAntes3 && adTileAtivo() == 0 &&
+                 lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE));
+
+        /* 4. A tela troca com o dedo no arraste no tempo; solta; reabre pelo toque. */
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        bool travou4 = false;
+        adArrasta(cx - 200, cy, lado, [&] {
+            travou4 = !lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+            loadCalorimeterScreen();               /* a monitoracao volta com o dedo apertado */
+        });
+        const bool rola4 = lv_obj_has_flag(tv, LV_OBJ_FLAG_SCROLLABLE);
+        ap1Toca(calorimeterGasChart());
+        settleAnims();
+        QVector<QPoint> vertical;
+        for(int i = 1; i <= 8; i++) vertical << QPoint(2 * i, -20 * i);
+        adArrasta(cx, cy, vertical, [] {});
+        navLog << QString("      PEN-128: troca de tela no arraste: travou %1, rolavel ao soltar %2; reaberta, o deslize vai ao grafico %3, viewBack %4")
+                      .arg(travou4).arg(rola4).arg(adTileAtivo()).arg(calChartsViewBack());
+        navCheck("PEN-128: trocar de tela com o dedo no arraste no tempo: ao soltar o tileview rola, e reaberta a tela o deslize vertical troca de grafico",
+                 travou4 && rola4 && adTileAtivo() == 1 && calChartsViewBack() == 0u);
+
+        lv_obj_send_event(calChartsLiveButton(), LV_EVENT_CLICKED, NULL);
+        loadCalorimeterScreen();
+        const uint32_t id128 = examFlowFinish();
+        if(id128) examStoreDelete(id128);
+        examFlowAbort();
+    }
+
+    /* --- PEN-127: o ampliado aberto durante o "Repetir" recusado --- */
+    auto p127Vista = []() {                        /* o que o ampliado mostra */
+        QByteArray b;
+        const int n = (int)calorimeterTrendPoints();
+        b.append((const char *)calChartsGasesArray(), n * (int)sizeof(int32_t));
+        b.append((const char *)calChartsRqArray(),    n * (int)sizeof(int32_t));
+        b.append(QByteArray(lv_label_get_text(calChartsEnergyLabel())) + ";");
+        b.append(QByteArray(lv_label_get_text(calChartsWhoLabel())) + ";");
+        b.append(QByteArray(calChartsSpanText(0)) + ";");
+        b.append(QByteArray::number(calChartsSpanMinutes()) + ";" + QByteArray::number(calChartsViewBack()));
+        return b;
+    };
+    auto p127Energia = []() { return QString::fromUtf8(lv_label_get_text(calChartsEnergyLabel())); };
+    auto p127Aberto  = []() { return !lv_obj_has_flag(wd_calChartsPage, LV_OBJ_FLAG_HIDDEN); };
+
+    alarmsInit();
+    smPaciente(250.0f);
+    magSetTransport(magTransporteDeTeste);
+    magEsperaConfirmacao(true);
+
+    /* Um exame salvo antes, para o vizinho do Resultado. */
+    zmPronto();
+    examFlowStartRecording();
+    smPasso(240);                                  /* 2 min */
+    const uint32_t idOld = examFlowFinish();
+    zmLivre();
+
+    zmPronto();
+    examFlowStartRecording();
+    smPasso(180);                                  /* 90 s */
+    const uint32_t idR = examFlowFinish();
+    zmLivre();
+    smPasso(3);
+    const float kA = calorimeterEnergyKcal();
+    loadCalorimeterScreen();
+    ap1Toca(calorimeterGasChart());                /* o ampliado do encerrado: a referencia */
+    const QByteArray vistaA = p127Vista();
+    const QString energiaA = p127Energia();
+
+    loadCalorimeterScreen();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);   /* "Repetir" confirmado */
+    const bool repetiu = examFlowState() == EXAM_RECORDING;
+    ap1Toca(calorimeterGasChart());                /* o ampliado aberto antes de o MAG responder */
+    smPasso(4);
+    const QByteArray vistaB = p127Vista();
+    const QString energiaB = p127Energia();
+    zmRecusa();
+    zmTela();                                      /* o tique em que a recusa e tratada, sem timer do LVGL */
+    const QByteArray vistaLogo = p127Vista();
+    navLog << QString("      PEN-127: encerrado %1 (\"%2\"); no Repetir \"%3\"; logo depois da recusa \"%4\", estado %5")
+                  .arg(idR).arg(energiaA).arg(energiaB).arg(p127Energia()).arg((int)examFlowState());
+    navCheck("PEN-127: preparacao, encerrado com energia, Repetir aceito e o ampliado aberto nele mostrando outra coisa",
+             idOld != 0u && idR != 0u && idOld != idR && kA > 0.5f && repetiu && vistaB != vistaA &&
+             examFlowState() == EXAM_FINISHED && examFlowMonitorExamId() == idR && p127Aberto());
+    navCheck("PEN-127: Repetir recusado com o ampliado aberto: logo depois da recusa, o ampliado mostra o exame encerrado como ao abri-lo",
+             vistaLogo == vistaA);
+    passaTempoDaTela(1200);
+    navCheck("PEN-127: Repetir recusado com o ampliado aberto: e depois de passar o tempo da tela continua no encerrado",
+             p127Aberto() && p127Vista() == vistaA && calChartsMirrorRunning());
+
+    /* Vizinho: o ampliado aberto pelo Resultado de OUTRO exame nao segue nada. */
+    loadCalResultsScreenFor(idOld);
+    ap1Toca(calResultsTrendsButton());
+    const QByteArray vistaRes = p127Vista();
+    passaTempoDaTela(1200);
+    navLog << QString("      PEN-127: Resultado do exame %1 com a monitoracao no %2: energia \"%3\"")
+                  .arg(idOld).arg(examFlowMonitorExamId()).arg(p127Energia());
+    navCheck("PEN-127: vizinho, o ampliado aberto pelo Resultado de outro exame fica nele e nao segue a monitoracao",
+             p127Aberto() && examFlowMonitorExamId() == idR && p127Energia() == "--" && p127Vista() == vistaRes);
+
+    /* Vizinho: o exame que encerra e fica salvo com o ampliado aberto (o teto de 24 h). */
+    zmLivre();
+    loadCalorimeterScreen();
+    lv_obj_send_event(calorimeterRecordButton(), LV_EVENT_CLICKED, NULL);
+    lv_obj_send_event(calorimeterAbortDiscard(), LV_EVENT_CLICKED, NULL);
+    const bool repetiuN = examFlowState() == EXAM_RECORDING;
+    ap1Toca(calorimeterGasChart());
+    smPasso(30);
+    const QString quemN = QString::fromUtf8(lv_label_get_text(calChartsWhoLabel()));
+    const uint32_t idN = examFlowFinish();
+    zmTela();
+    passaTempoDaTela(1200);
+    navLog << QString("      PEN-127: encerrado %1 com o ampliado aberto: janela %2 min, viewBack %3, energia \"%4\"")
+                  .arg(idN).arg(calChartsSpanMinutes()).arg(calChartsViewBack()).arg(p127Energia());
+    navCheck("PEN-127: vizinho, o exame que encerra e fica salvo com o ampliado aberto segura a tela nele, na janela de 10 min",
+             repetiuN && idN != 0u && examFlowMonitorExamId() == idN && p127Aberto() &&
+             calChartsSpanMinutes() == 10u && calChartsViewBack() == 0u &&
+             quemN == QString::fromUtf8(lv_label_get_text(calChartsWhoLabel())) && p127Energia() != "--");
+
+    /* O "Iniciar" recusado em Pronto: so o espelho de 500 ms o percebe. */
+    zmPronto();
+    smPasso(4);
+    const bool comecouP = examFlowStartRecording();
+    ap1Toca(calorimeterGasChart());
+    smPasso(4);
+    zmRecusa();
+    zmTela();
+    passaTempoDaTela(1200);
+    calChartsMirrorTickForTest();
+    const QByteArray vistaS = p127Vista();
+    const QString energiaS = p127Energia();
+    loadCalorimeterScreen();
+    ap1Toca(calorimeterGasChart());                /* sair e entrar: a referencia */
+    const QByteArray vistaR = p127Vista();
+    navLog << QString("      PEN-127: inicio recusado em Pronto: energia no ampliado \"%1\", reaberto \"%2\"")
+                  .arg(energiaS).arg(p127Energia());
+    navCheck("PEN-127: inicio recusado em Pronto com o ampliado aberto: passado o espelho, a tela e a que reabrir daria",
+             comecouP && examFlowState() == EXAM_READY && energiaS != "--" && vistaS == vistaR);
+
+    loadCalorimeterScreen();
+    examFlowAbort();
+    magEsperaConfirmacao(false);
+    magSetTransport(nullptr);
+    magReset();
+    magProtoReset();
+    hmbl.monitor.urineN_dg = 0u;
+    const uint32_t apaga[] = { idOld, idR, idN };
+    for(uint32_t id : apaga) if(id) examStoreDelete(id);
+    calChartsSetSource(0);
+    examFlowAbort();
+    alarmsInit();
+    hmbl.settings = modeloAntes;
+    hmbl.patient  = pacienteAntes;
+    simSensorsSetMute(false);
+    simSensorsUseLoop();
+    loadCalHomeScreen();
+}
+
+static void runPendencias0312bTests()
+{
+    runPendencias0312bSimTests();
+    runPendencias0312bTelasTests();
+    runPendencias0312bLogicaTests();
+    runPendencias0312bGraficosTests();
+}
+
 static void runAuditoriaP1Tests()
 {
     const auto modeloAntes   = hmbl.settings;
@@ -12148,21 +13037,46 @@ static void runHeapTests()
      * toda rodada com 6987 blocos no ciclo 3 havia 16 animacoes contra 10, e a
      * arvore de objetos era a mesma. Esperar ate 1 s (as que nunca acabam, como
      * as de espera, fazem o laco ir ate o teto). */
+    /* PEN-135 (03/12/2026): a comparacao era de DOIS pontos (ciclo 3 contra
+     * ciclo 10) com +-16 blocos. Um lv_obj perdido por ciclo (2 a 3 blocos)
+     * somava 14 a 21 blocos em sete ciclos e podia passar. Agora cada ciclo
+     * do 3 ao 10 e medido depois de as animacoes acabarem, a serie vai para o
+     * registro, e o criterio e de um lado so (vazamento cresce; memoria que
+     * volta nao e defeito): o MENOR numero de blocos dos ciclos 8 a 10 contra
+     * o menor dos ciclos 3 a 5, ate 8 blocos; e o MAIOR livre dos ultimos
+     * contra o maior dos primeiros, ate 1500 B. Menor e maior, e nao media,
+     * porque uma animacao atrasada so SOMA blocos num ciclo: o minimo e o
+     * ciclo limpo. */
+    uint32_t blocos[10] = {0}, livre[10] = {0};
+    QStringList serie;
     for(int c = 0; c < 10; c++) {
         heapCiclo();
-        if(c == 2) { settleAnims(1000); lv_mem_monitor(&a); }    /* depois de as telas nascerem */
+        if(c >= 2) {                           /* depois de as telas nascerem */
+            settleAnims(1000);
+            lv_mem_monitor(&b);
+            blocos[c] = b.used_cnt;
+            livre[c]  = b.free_size;
+            serie << QString("%1:%2/%3").arg(c + 1).arg(b.used_cnt).arg(b.free_size);
+            if(c == 2) a = b;
+        }
     }
-    settleAnims(1000);
-    lv_mem_monitor(&b);
+    navLog << QString("      heap: ciclo:blocos/B livres %1").arg(serie.join(" "));
     navLog << QString("      heap: ciclo 3 com %1 blocos e %2 B livres; ciclo 10 com %3 blocos e %4 B livres; "
                       "maior bloco %5 B; pico %6 de %7 B")
                   .arg(a.used_cnt).arg(a.free_size).arg(b.used_cnt).arg(b.free_size)
                   .arg(b.free_biggest_size).arg(b.max_used).arg(b.total_size);
-    const int difBlocos = (int)b.used_cnt - (int)a.used_cnt;
-    const int difLivre  = (int)a.free_size - (int)b.free_size;
+    const uint32_t minIni = std::min({blocos[2], blocos[3], blocos[4]});
+    const uint32_t minFim = std::min({blocos[7], blocos[8], blocos[9]});
+    const uint32_t maxLivreIni = std::max({livre[2], livre[3], livre[4]});
+    const uint32_t maxLivreFim = std::max({livre[7], livre[8], livre[9]});
+    const int difBlocos = (int)minFim - (int)minIni;
+    const int difLivre  = (int)maxLivreIni - (int)maxLivreFim;
+    navLog << QString("      heap: menor dos ciclos 8 a 10 menos o menor dos 3 a 5: %1 blocos; "
+                      "maior livre dos 3 a 5 menos o dos 8 a 10: %2 B").arg(difBlocos).arg(difLivre);
     navCheck("heap: sete ciclos de uso nao perdem memoria",
-             difBlocos >= -16 && difBlocos <= 16 && difLivre <= 1500);
-    /* Piso de regressao, e nao especificacao: hoje sao 43 KB e 15 KB. */
+             blocos[2] != 0u && difBlocos <= 8 && difLivre <= 1500);
+    /* Piso de regressao, e nao especificacao: eram 43 KB e 15 KB; em 03/12/2026
+     * sao ~96 KB livres e ~68 KB contiguos no simulador (desde a rodada 1547). */
     navCheck("heap: com todas as telas criadas, sobra folga (32 KB livres, 12 KB contiguos)",
              b.free_size >= 32u * 1024u && b.free_biggest_size >= 12u * 1024u);
 
@@ -13245,6 +14159,76 @@ static void runNavTest()
     alarmsTick(100);
     navCheck("falha resolvida limpa o alarme", alarmsHighest() == ALARM_PRIO_NONE);
 
+    /* --- PEN-109 (03/12/2026): sequencial repetido e salto absurdo ---------
+     *
+     * Sensor vivo mas congelado devolve o MESMO quadro: ele nao pode renovar o
+     * enlace. E um sequencial corrompido nao pode somar ~4e9 perdidos. */
+    {
+        sensorsResetStats();
+        const uint32_t quadros0 = sensorsFrameCount();
+        fakeSeq -= 1u;                       /* o proximo repete o anterior */
+        sensorsTick(500);
+        navCheck("PEN-109: sequencial repetido conta como repetido, nao como quadro",
+                 sensorsRepeatCount() == 1u && sensorsFrameCount() == quadros0 &&
+                 sensorsLostCount() == 0u && sensorsResyncCount() == 0u);
+        navCheck("PEN-109: o repetido nao zera o tempo sem quadro",
+                 sensorsMsSinceFrame() >= 500u);
+
+        /* So repetidos: a validade (3 s, sem validoMs) vence e o enlace cai. */
+        for(int i = 0; i < 8; i++) { fakeSeq -= 1u; sensorsTick(500); }
+        alarmsTick(100);
+        navCheck("PEN-109: so repetidos por mais que a validade derrubam o enlace",
+                 !sensorsLinkUp() && alarmsHighest() == ALARM_PRIO_HIGH &&
+                 sensorsRepeatCount() == 9u);
+
+        sensorsTick(100);                    /* quadro novo de verdade */
+        alarmsTick(100);
+        navCheck("PEN-109: quadro novo depois dos repetidos levanta o enlace",
+                 sensorsLinkUp() && sensorsMsSinceFrame() == 0u &&
+                 alarmsHighest() == ALARM_PRIO_NONE);
+
+        sensorsResetStats();
+        fakeSeq += SENSOR_SALTO_MAX;         /* buraco de exatamente o teto */
+        sensorsTick(100);
+        navCheck("PEN-109: buraco igual ao teto ainda conta como perdidos",
+                 sensorsLostCount() == SENSOR_SALTO_MAX && sensorsResyncCount() == 0u);
+
+        sensorsResetStats();
+        fakeSeq += SENSOR_SALTO_MAX + 1u;    /* um acima do teto */
+        sensorsTick(100);
+        navCheck("PEN-109: buraco acima do teto ressincroniza sem somar perdidos",
+                 sensorsLostCount() == 0u && sensorsResyncCount() == 1u && sensorsLinkUp());
+
+        fakeSeq += 0x80000000u;              /* sequencial corrompido */
+        sensorsTick(100);
+        fakeSeq = 4u;                        /* o sensor recomecou */
+        sensorsTick(100);
+        sensorsTick(100);
+        navCheck("PEN-109: sequencial corrompido e recomeco nao somam perdidos",
+                 sensorsLostCount() == 0u && sensorsResyncCount() == 3u &&
+                 sensorsRepeatCount() == 0u && sensorsLinkUp());
+
+        /* Revisao de 03/12/2026: o caminho do repetido saia antes de
+         * reavaliar o sinal ruim. Um quadro nao finito e depois so repetidos:
+         * o enlace cai e o sinal ruim tem de apagar (um alarme, uma causa). */
+        fakeNaoFinito = 1;
+        sensorsTick(100);
+        alarmsTick(100);
+        const bool ruimAntes = alarmsTechActive(ALARM_TECH_SIGNAL_BAD);
+        fakeNaoFinito = 0;
+        for(int i = 0; i < 8; i++) { fakeSeq -= 1u; sensorsTick(500); }
+        alarmsTick(100);
+        navCheck("PEN-109: so repetidos depois de um quadro nao finito: o enlace cai e o sinal ruim apaga",
+                 ruimAntes && !sensorsLinkUp() &&
+                 alarmsTechActive(ALARM_TECH_SENSOR_LINK) &&
+                 !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+        sensorsTick(100);                    /* quadro novo e bom */
+        alarmsTick(100);
+        navCheck("PEN-109: e o quadro bom seguinte deixa os dois apagados",
+                 sensorsLinkUp() && !alarmsTechActive(ALARM_TECH_SENSOR_LINK) &&
+                 !alarmsTechActive(ALARM_TECH_SIGNAL_BAD));
+    }
+
     /* --- REV-35: leitura NAO-FINITA vinda do sensor (06/09/2026) -------------
      *
      * Este caminho tinha cobertura ZERO ate hoje, e o defeito que ele cobre nao
@@ -13792,6 +14776,77 @@ static void runNavTest()
         }
         navCheck("B-3: o exame encerrado mantem a contagem do cabecalho com o arquivo maior que o gravado",
                  cresceu && examStoreReadHeader(id, &h) && h.sampleCount == 66u);
+
+        /* PEN-111 (03/12/2026, AUD-CORE-APP-015): o arquivo MENOR que o
+         * cabecalho diz. O cabecalho conta 66 e o arquivo e cortado depois da
+         * amostra 30, com meia amostra no fim: a contagem desce a 30, a
+         * leitura em bloco que passa do fim devolve as que existem, e o CSV
+         * sai com as 30 e dizendo que 36 se perderam. Controle:
+         * tools/controles/pendencias-0312b.py. */
+        const qint64 tamGrande = QFileInfo(examStoreSimPath(id)).size();
+        const qint64 inicio = tamGrande - (qint64)(106 * sizeof(examSample_t));
+        bool cortou = false;
+        {
+            QFile f(examStoreSimPath(id));
+            cortou = f.resize(inicio + (qint64)(30 * sizeof(examSample_t))
+                              + (qint64)(sizeof(examSample_t) / 2));
+        }
+        navCheck("PEN-111: arquivo cortado depois da amostra 30 conta 30, e nao 66",
+                 cortou && examStoreReadHeader(id, &h) && h.sampleCount == 30u &&
+                 examStoreSampleCount(id) == 30u);
+        navCheck("PEN-111: e diz que 36 amostras se perderam no fim",
+                 examStoreSamplesCut(id) == 36u);
+        {
+            static examSample_t bloco[64];
+            const uint32_t got = examStoreReadSamples(id, 20u, 64u, bloco);
+            navCheck("PEN-111: a leitura em bloco que passa do fim devolve as 10 que existem",
+                     got == 10u);
+        }
+        {
+            const QString csv = QDir::tempPath() + "/hmbl_pen111.csv";
+            QFile::remove(csv);
+            const bool exportou = examStoreExportCsv(id, csv.toLocal8Bit().constData(), NULL);
+            QString txt;
+            QFile f(csv);
+            if(f.open(QIODevice::ReadOnly)) { txt = QString::fromUtf8(f.readAll()); f.close(); }
+            QFile::remove(csv);
+            navCheck("PEN-111: o CSV do exame cortado sai, com as 30 amostras e o corte dito",
+                     exportou && txt.contains("\r\nAmostras;30\r\n") &&
+                     txt.contains("\r\nAmostras perdidas no fim do arquivo;36\r\n"));
+        }
+        {
+            QFile f(examStoreSimPath(id));
+            cortou = f.resize(inicio);       /* so cabecalho e notas */
+        }
+        navCheck("PEN-111: sem nenhuma amostra no arquivo, conta 0 e perdeu as 66",
+                 cortou && examStoreReadHeader(id, &h) && h.sampleCount == 0u &&
+                 examStoreSamplesCut(id) == 66u);
+        {
+            /* Vizinho: o exame inteiro nao acusa corte nem linha no CSV. */
+            uint32_t inteiro = 0u;
+            {
+                static examInfo_t infos[8];
+                const uint32_t n = examStoreList(infos, 8u, 0u);
+                for(uint32_t j = 0; j < n; j++)
+                    if(infos[j].id != id && !infos[j].unreadable &&
+                       examStoreSampleCount(infos[j].id) > 0u) { inteiro = infos[j].id; break; }
+            }
+            const QString csv = QDir::tempPath() + "/hmbl_pen111b.csv";
+            QFile::remove(csv);
+            const bool exportou = inteiro &&
+                examStoreExportCsv(inteiro, csv.toLocal8Bit().constData(), NULL);
+            QString txt;
+            QFile f(csv);
+            if(f.open(QIODevice::ReadOnly)) { txt = QString::fromUtf8(f.readAll()); f.close(); }
+            QFile::remove(csv);
+            navCheck("PEN-111: exame inteiro nao acusa corte, nem no CSV",
+                     exportou && examStoreSamplesCut(inteiro) == 0u &&
+                     !txt.contains("perdidas no fim"));
+        }
+        /* Revisao de 03/12/2026: o exame cortado a zero amostras nao fica na
+         * lista para os casos seguintes da mesma rodada. */
+        navCheck("PEN-111: o exame cortado e apagado ao fim do caso",
+                 examStoreDelete(id) && !QFileInfo::exists(examStoreSimPath(id)));
     }
 
     /* --- periodos invalidos ---
@@ -16334,15 +17389,24 @@ static void runNavTest()
      * de paciente, licencas e os dois estados novos do cartao entraram depois. */
     {
         int total = 0, pequenos = 0, zonaRuim = 0, telasZona = 0;
+        /* PEN-136: tela que abre sem pagina visivel era pulada calada, e o nome
+         * do caso dizia "das 43 telas" mesmo assim. Agora as modais e as sem
+         * pagina sao contadas, e tela sem pagina e acusada pelo nome. */
+        int modais = 0, semPagina = 0;
+        QStringList nomesSemPagina;
         for(int i = 0; i < S_TOUR_N; i++) {
-            if(s_tour[i].modal) continue;   /* ver o comentario em s_tour */
+            if(s_tour[i].modal) { modais++; continue; }   /* ver o comentario em s_tour */
 
             guiShowPage(NULL);
             simSensorsSetMute(false);
             s_tour[i].load();
 
-            lv_obj_t * page = visiblePageObj();
-            if(!page) continue;
+            lv_obj_t * page = visiblePageObj();   /* PEN-136: sem pagina e acusada */
+            if(!page) {
+                semPagina++;
+                nomesSemPagina << QString(s_tour[i].name);
+                continue;
+            }
 
             /* O LAYOUT ANTES DE MEDIR.
              *
@@ -16413,9 +17477,23 @@ static void runNavTest()
                 }
         }
         simSensorsSetMute(false);
-        navCheck(qPrintable(QString("todo clicavel das %1 telas recebe o proprio toque "
-                                    "(%2 inalcancavel)").arg(S_TOUR_N).arg(total)),
+        /* PEN-136: o nome conta as telas VARRIDAS, como o da zona de saida
+         * abaixo; com S_TOUR_N ele anunciava as modais e as puladas tambem. */
+        navCheck(qPrintable(QString("todo clicavel das %1 telas varridas recebe o proprio toque "
+                                    "(%2 inalcancavel)").arg(telasZona).arg(total)),
                  total == 0);
+        /* A unica tela sem pagina ESPERADA e a abertura: o wd_splashPage nao
+         * esta em visiblePageObj() e nao tem nada que reaja a toque (splash.c,
+         * sem add_event_cb). Qualquer outra que abrir sem pagina fica vermelha
+         * aqui com o nome, em vez de sumir da varredura. */
+        navCheck(qPrintable(QString("PEN-136: toda tela nao modal do tour foi varrida, "
+                                    "menos a abertura (%1 de %2; %3 modal(is) fora; sem pagina: %4)")
+                                .arg(telasZona).arg(S_TOUR_N).arg(modais)
+                                .arg(nomesSemPagina.isEmpty() ? QString("nenhuma")
+                                                              : nomesSemPagina.join(", "))),
+                 nomesSemPagina == QStringList{ QStringLiteral("16-abertura") }
+                     && semPagina == 1 && telasZona + modais + semPagina == S_TOUR_N
+                     && telasZona > 0);
         navCheck(qPrintable(QString("todo comando tem alvo de %1 px (%2 menor)")
                                 .arg(TOUCH_MIN).arg(pequenos)),
                  pequenos == 0);
@@ -16893,6 +17971,7 @@ static void runNavTest()
 
     runAuditoriaP1Tests();
     runPendencias0312Tests();
+    runPendencias0312bTests();
 
     runAuditoriaMediosTests();
 

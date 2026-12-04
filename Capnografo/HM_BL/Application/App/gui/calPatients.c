@@ -20,6 +20,7 @@
 #include "i18n.h"
 
 #include <time.h>
+#include <string.h>
 
 lv_obj_t * wd_calPatientsPage;
 
@@ -42,6 +43,49 @@ static lv_obj_t * rowLb[PATIENT_MAX];
  * Atualizacao
  * ------------------------------------------------------------------------- */
 
+#define ROW_W       740
+#define ROW_TXT_X   12      /* recuo do texto dentro da linha, dos dois lados */
+
+static int32_t rowTextWidth(const char * s)
+{
+    lv_point_t tam;
+    lv_text_get_size(&tam, s, &lv_font_tt_20, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return tam.x;
+}
+
+/* Largura em que o texto da linha cabe: a da linha menos borda, recuo interno
+ * do botao (o align conta a partir dele) e ROW_TXT_X de cada lado. */
+static int32_t rowTextRoom(lv_obj_t * btn)
+{
+    return ROW_W
+           - 2 * lv_obj_get_style_border_width(btn, LV_PART_MAIN)
+           - lv_obj_get_style_pad_left(btn, LV_PART_MAIN)
+           - lv_obj_get_style_pad_right(btn, LV_PART_MAIN)
+           - 2 * ROW_TXT_X;
+}
+
+/* PEN-119: o nome que cabe em `largura` px. Se nao couber, corta num limite de
+ * caractere UTF-8 (o nome tem acento) e poe "...". O LV_LABEL_LONG_DOT nao
+ * serve aqui: ele poria as reticencias no FIM da linha, comendo a data, que e
+ * o que se queria proteger. */
+static void fitName(char * dst, size_t cap, const char * nome, int32_t largura)
+{
+    lv_snprintf(dst, cap, "%s", nome);
+    if(rowTextWidth(dst) <= largura) return;
+
+    size_t n = strlen(nome);
+    while(n > 0) {
+        do { n--; } while(n > 0 && ((uint8_t)nome[n] & 0xC0u) == 0x80u);
+        size_t m = n;
+        while(m > 0 && nome[m - 1] == ' ') m--;     /* sem espaco antes do "..." */
+        if(m + 4u > cap) continue;
+        memcpy(dst, nome, m);
+        memcpy(dst + m, "...", 4u);                 /* com o NUL */
+        if(rowTextWidth(dst) <= largura) return;
+    }
+    lv_snprintf(dst, cap, "...");
+}
+
 static void refreshList(void)
 {
     const char * filtro = lv_textarea_get_text(ta_filter);
@@ -51,7 +95,7 @@ static void refreshList(void)
         if(i >= n) { lv_obj_add_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN); continue; }
 
         const patientEntry_t * e = patientArchiveAt(i);
-        char buf[96];
+        char buf[160];
 
         /* Nome, nascimento, quantos exames e o mais recente. E o suficiente
          * para escolher entre dois homonimos sem abrir nenhum exame.
@@ -67,10 +111,19 @@ static void refreshList(void)
                         tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900);
         else
             lv_snprintf(quando, sizeof(quando), "%s", TXT(STR_NO_DATE));
-        lv_snprintf(buf, sizeof(buf), "%s   %s   %u %s   %s",
-                    e->name,
+        /* PEN-119: o rotulo nao tinha largura nem modo de reticencias, e nome
+         * longo empurrava a linha para fora do botao: a data, no fim, saia
+         * cortada sem aviso. Agora o fim da linha (nascimento, exames e data)
+         * sai sempre inteiro, e o nome fica com a largura que sobra, encurtado
+         * com "...". O rotulo continua um so: a bateria le a linha inteira. */
+        char cauda[80];
+        lv_snprintf(cauda, sizeof(cauda), "   %s   %u %s   %s",
                     e->dob[0] ? e->dob : "--",
                     (unsigned)e->exams, txtExams(e->exams), quando);
+        char nome[EXAM_NAME_LEN + 4];
+        fitName(nome, sizeof(nome), e->name,
+                rowTextRoom(rowBtn[i]) - rowTextWidth(cauda));
+        lv_snprintf(buf, sizeof(buf), "%s%s", nome, cauda);
         lv_label_set_text(rowLb[i], buf);
         lv_obj_remove_flag(rowBtn[i], LV_OBJ_FLAG_HIDDEN);
     }
@@ -184,7 +237,7 @@ void calPatientsInit(void)
 
     for(uint32_t i = 0; i < PATIENT_MAX; i++) {
         rowBtn[i] = lv_button_create(wd_list);
-        lv_obj_set_size(rowBtn[i], 740, ROW_H);
+        lv_obj_set_size(rowBtn[i], ROW_W, ROW_H);
         lv_obj_set_style_radius(rowBtn[i], 6, 0);
         lv_obj_set_style_bg_color(rowBtn[i], COL_BG_PANEL, 0);
         lv_obj_set_style_border_color(rowBtn[i], COL_BORDER, 0);

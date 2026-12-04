@@ -64,10 +64,12 @@
 
 /* Mesma condicao da cola do USB, e pelo mesmo motivo: o binario de DIAGNOSTICO
  * existe para ser o MENOR firmware que ainda acende a tela. Ver usbd_cdc_if.c. */
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_MAG_UART4   /* placa.h (PEN-112) */
 
 #include "mag_uart.h"
+#if HM_BL_USB_ANDAIME
 #include "usbd_cdc_if.h"
+#endif
 #include "mag.h"
 #include "magRx.h"
 #include "magProto.h"
@@ -88,6 +90,9 @@
 static UART_HandleTypeDef s_uart;
 #endif
 static bool               s_pronta;
+/* Passo em que o magUartInit desistiu (PEN-109): 0 = subiu, 1 = relogio da
+ * UART4, 2 = HAL_UART_Init. Sem isto a falha era so silencio. */
+static uint8_t            s_falhaInit;
 
 /* ─── recepcao ─────────────────────────────────────────────────────────────
  *
@@ -141,7 +146,9 @@ static bool magPelaSerial(const uint8_t * dados, uint16_t n)
 
     bool ok = (HAL_UART_Transmit(&s_uart, (uint8_t *)dados, n, 20u) == HAL_OK);
 
+#if HM_BL_USB_ANDAIME
     if(usbCdcPronto()) (void)usbCdcEnvia(dados, n);
+#endif
 
     return ok;
 }
@@ -234,6 +241,7 @@ static uint16_t s_espIni, s_espN;
 static uint32_t s_espPerdidos;
 
 uint32_t magUartEspelhoPerdidos(void) { return s_espPerdidos; }
+uint8_t  magUartFalhaInit(void)       { return s_falhaInit; }
 
 void magUartDrena(void)
 {
@@ -242,7 +250,11 @@ void magUartDrena(void)
     uint16_t voltas = MAG_RX_TAM / 64u;   /* teto: nunca mais que a fila */
     /* MAG_USB=1: a CN2 E o MAG. Copiar para ela o que ele mandou devolveria
      * os quadros ao emulador como se fossem comandos. */
+#if HM_BL_USB_ANDAIME
     const bool cn2 = !HM_BL_MAG_PELO_USB && usbCdcPronto();
+#else
+    const bool cn2 = false;   /* placa sem a CN2 */
+#endif
 
     if(!s_pronta) return;
 
@@ -261,6 +273,7 @@ void magUartDrena(void)
         }
     }
 
+#if HM_BL_USB_ANDAIME
     /* Um envio, de um trecho continuo (a volta da fila fica para a proxima). */
     if(cn2 && s_espN > 0u)
     {
@@ -272,6 +285,7 @@ void magUartDrena(void)
             s_espN   = (uint16_t)(s_espN - k);
         }
     }
+#endif
 }
 
 /**
@@ -280,7 +294,7 @@ void magUartDrena(void)
  * Falha em SILENCIO, como a cola do USB: se a serial nao subir, o aparelho tem
  * de continuar medindo e desenhando. O modulo do MAG anda de estado mesmo sem
  * transporte nenhum -- foi feito assim justamente para isto -- e magFalhasEnvio()
- * conta o que nao saiu.
+ * conta o que nao saiu. Onde parou fica em magUartFalhaInit() (PEN-109).
  */
 void magUartInit(void)
 {
@@ -301,7 +315,7 @@ void magUartInit(void)
     /* PCLK1 e a fonte no reset; escolher explicitamente evita depender disso. */
     clk.PeriphClockSelection = RCC_PERIPHCLK_UART4;
     clk.Uart4ClockSelection  = RCC_UART4CLKSOURCE_PCLK1;
-    if(HAL_RCCEx_PeriphCLKConfig(&clk) != HAL_OK) return;
+    if(HAL_RCCEx_PeriphCLKConfig(&clk) != HAL_OK) { s_falhaInit = 1u; return; }
 
     __HAL_RCC_GPIOC_CLK_ENABLE();
     __HAL_RCC_UART4_CLK_ENABLE();
@@ -352,7 +366,7 @@ void magUartInit(void)
     s_uart.Init.ClockPrescaler      = UART_PRESCALER_DIV1;
     s_uart.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
 
-    if(HAL_UART_Init(&s_uart) != HAL_OK) return;
+    if(HAL_UART_Init(&s_uart) != HAL_OK) { s_falhaInit = 2u; return; }
 
     /* Prioridade 6: mais urgente que o USB (7), menos que a GPU2D (5). O USB
      * tem FIFO e aguenta espera; a UART tem UM registrador de recepcao, e o
@@ -367,4 +381,4 @@ void magUartInit(void)
 #endif
 }
 
-#endif /* HM_BL_BOARD_DK2 && !HM_BL_DIAG_LCD */
+#endif /* HM_BL_MAG_UART4 */

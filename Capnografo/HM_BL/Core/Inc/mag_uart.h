@@ -33,4 +33,9 @@ uint32_t magUartErrosRx(void);
 /* Bytes que nao couberam na copia para a CN2 (o parser os recebeu). */
 uint32_t magUartEspelhoPerdidos(void);
 
+/* Onde o magUartInit desistiu: 0 = subiu (ou nao foi chamado), 1 = relogio
+ * da UART4, 2 = HAL_UART_Init (PEN-109). Le-se pelo SWD ou pela tela de
+ * servico quando ela existir (R-7). */
+uint8_t  magUartFalhaInit(void);
+
 #endif /* MAG_UART_H */

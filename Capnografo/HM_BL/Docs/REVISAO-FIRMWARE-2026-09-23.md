@@ -190,7 +190,7 @@ Abreviações: I = IDLE, S = SETUP, C = CALIBRATING, R = READY, G = RECORDING, F
 
 **`Application/App/sensors.c`**
 - [NORMATIVO] Falta checar o sinal dos valores e há o RQ infinito descrito na seção 2 (`:62-71`, `:85-93`). VERIFICADO.
-- [ARQ] O tempo sem quadro só conta se `sensorsTick` for chamada periodicamente. `demo_backends.c:328` avisa que no produto ela seria chamada "pela chegada de quadro"; se for assim, **o alarme de enlace caído nunca dispara**. Também não se detecta sequencial repetido, isto é, sensor vivo mas congelado (`:117`), embora o comentário do `sensors.h` prometa. INFERÊNCIA sobre a intenção de projeto.
+- [ARQ] O tempo sem quadro só conta se `sensorsTick` for chamada periodicamente. `demo_backends.c:328` avisa que no produto ela seria chamada "pela chegada de quadro"; se for assim, **o alarme de enlace caído nunca dispara**. Também não se detecta sequencial repetido, isto é, sensor vivo mas congelado (`:117`), embora o comentário do `sensors.h` prometa. INFERÊNCIA sobre a intenção de projeto. *(Depois, em 03/12/2026, fora desta revisão: o sequencial repetido passou a ser detectado e contado, sem renovar o enlace; PEN-109.)*
 
 **`Application/App/examFlow.c`**
 - [CRÍTICO] O relógio do exame vem da interface (seção 5 do resumo). Há inconsistências com o MAG (`:91`, `:159`, `:262`), e `EnterMonitoring` pode pular a calibração (`:120`). VERIFICADO.

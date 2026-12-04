@@ -3439,6 +3439,11 @@ void calorimeterDevolveHistoria(void)
     energyKcal    = historia.kcal;
     energyCount   = historia.energiaN;
     /* O passo da energia nao volta: so a gravacao o usa, e a seguinte o zera. */
+
+    /* E o grafico ampliado, se estava aberto no exame desfeito (PEN-127):
+     * mostrava o desfeito ate sair e entrar. Por ultimo, com a energia ja de
+     * volta, que o tile dela le. */
+    calChartsSegueMonitoracao();
 }
 
 float    calorimeterEnergyKcal(void)  { return (float)energyKcal; }

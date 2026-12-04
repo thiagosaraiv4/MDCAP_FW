@@ -809,13 +809,18 @@ static const strLang_t str[STR_COUNT] = {
     [STR_GEN_THEME] = {"Tema da tela:", "Screen theme:", "Tema de pantalla:"},
     /* A ORDEM DAS TRES OPCOES E CONTRATO: o indice escolhido vira themeId_t
      * direto, na mesma ordem do THEME_LIST em mdiTheme.h. Trocar de lugar aqui
-     * sem trocar la faz o operador escolher um tema e receber outro. */
-    [STR_GEN_THEME_OPTS] = {"Ardosia\nClaro\nAlto contraste",
+     * sem trocar la faz o operador escolher um tema e receber outro.
+     *
+     * PEN-120: acentos conferidos na fonte. O dropdown usa lv_font_tt_20 e a
+     * dica lv_font_tt_16, as duas sobre o System_Font[] do tt_font.c, que cobre
+     * U+00E0..U+00FC (o o agudo e U+00F3); o mesmo arquivo ja usa "llegó" e
+     * "medición". Ingles nao leva acento. */
+    [STR_GEN_THEME_OPTS] = {"Ardósia\nClaro\nAlto contraste",
                             "Slate\nLight\nHigh contrast",
                             "Pizarra\nClaro\nAlto contraste"},
-    [STR_GEN_THEME_HINT] = {"Vale no proximo arranque do aparelho.",
+    [STR_GEN_THEME_HINT] = {"Vale no próximo arranque do aparelho.",
                             "Takes effect on the next start-up.",
-                            "Se aplica en el proximo arranque."},
+                            "Se aplica en el próximo arranque."},
     [STR_GEN_DATEFMT] = {"Formato de data:", "Date format:", "Formato de fecha:"},
     /* A ORDEM DAS TRES OPCOES E CONTRATO, nao gosto: o indice escolhido indexa
      * dateFormat[] em app.cpp (%d-%m-%Y, %Y-%m-%d, %Y-%d-%m, nesta ordem).

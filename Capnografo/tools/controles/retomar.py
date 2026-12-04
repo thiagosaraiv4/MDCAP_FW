@@ -7,13 +7,14 @@ FLO = 'HM_BL/Application/App/examFlow.c'
 SABOTAGENS = [
     {'id': 'T1', 'o_que': 'retomar volta a levar o exame encerrado a READY',
      'arquivo': FLO, 'espera': 'R16-18:',
-     'de': '    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;',
-     'para': '    if(state != EXAM_RECORDING) state = EXAM_READY;'},
+     # PEN-169 (03/12/2026): a guarda virou a tabela trocaEstadoDe[]; ancora refeita.
+     'de': '    [ENTRA_MONITORACAO] = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY),',
+     'para': '    [ENTRA_MONITORACAO] = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY) | ORIGEM(EXAM_FINISHED),'},
     {'id': 'T2', 'o_que': 'retomar apaga o aviso do teto de 24 h',
      'arquivo': FLO, 'espera': 'D-12:',
-     'de': '    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;\n'
+     'de': '    if(entradaTrocaEstado(ENTRA_MONITORACAO)) state = EXAM_READY;\n'
            '    loadCalorimeterScreen();',
-     'para': '    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;\n'
+     'para': '    if(entradaTrocaEstado(ENTRA_MONITORACAO)) state = EXAM_READY;\n'
              '    autoFinished = false;\n'
              '    loadCalorimeterScreen();'},
 ]

@@ -80,6 +80,9 @@ SABOTAGENS = [
     # porque o pico ja deixa so 17 KB livres.
     {'id': 'M16', 'o_que': 'sobra menos heap do que o piso',
      'arquivo': 'Simulador/lvglsimulator.cpp', 'espera': 'heap: com todas as telas',
-     'de': '    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 3',
-     'para': '    (void)lv_malloc(12u * 1024u);\n    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo 3'},
+     # PEN-135 (03/12/2026): a medida entrou no laco; a sabotagem mede de novo depois dele.
+     'de': '    navLog << QString("      heap: ciclo:blocos/B livres %1")',
+     # 03/12/2026: tomar 12 KB fixos deixou de bastar quando a folga passou de ~40 KB a ~96 KB
+     # (rodada 1547); a sabotagem passou verde. Agora toma o que falta para ficar 1 KB abaixo do piso.
+     'para': '    (void)lv_malloc(b.free_size > 31u * 1024u ? b.free_size - 31u * 1024u : 1u);\n    lv_mem_monitor(&b);\n    navLog << QString("      heap: ciclo:blocos/B livres %1")'},
 ]

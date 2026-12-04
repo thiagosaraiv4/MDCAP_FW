@@ -34,16 +34,31 @@ if /I not "%~1"=="/silencioso" pause
 exit /b 1
 
 :tem_exe
-"%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq MetabolixM1.exe" /NH 2>nul | "%SystemRoot%\System32\find.exe" /I "MetabolixM1.exe" >nul
-if errorlevel 1 goto :nao_aberto
-echo  O simulador ja esta aberto.
-exit /b 0
-
-:nao_aberto
-if /I not "%~1"=="/inicializacao" goto :abrir
+rem PEN-122: a espera vem ANTES da conferencia. Conferindo antes, quem
+rem clicasse no .bat durante os 8 s abria uma copia e, no fim da espera,
+rem esta abria a segunda.
+if /I not "%~1"=="/inicializacao" goto :conferir
 rem PING como pausa: funciona tambem sem console (o TIMEOUT recusa).
 "%SystemRoot%\System32\PING.EXE" -n 9 127.0.0.1 >nul
 
+:conferir
+"%SystemRoot%\System32\tasklist.exe" /FI "IMAGENAME eq MetabolixM1.exe" /NH 2>nul | "%SystemRoot%\System32\find.exe" /I "MetabolixM1.exe" >nul
+if errorlevel 1 goto :abrir
+echo  O simulador ja esta aberto.
+exit /b 0
+
 :abrir
+if /I "%~1"=="/inicializacao" goto :vigiar
 start "" "%~dp0MetabolixM1.exe"
 exit /b 0
+
+rem PEN-122: pelo atalho da Inicializacao (o quiosque), espera o simulador
+rem fechar e o reabre se ele CAIU. Fechado pelo X sai com codigo 0 e nao
+rem reabre, para quem precisa fechar de proposito. So neste modo: aberto
+rem com dois cliques, o .bat continua so abrindo e saindo.
+:vigiar
+start "" /wait "%~dp0MetabolixM1.exe"
+set "MM1_CODIGO=%errorlevel%"
+if "%MM1_CODIGO%"=="0" exit /b 0
+"%SystemRoot%\System32\PING.EXE" -n 4 127.0.0.1 >nul
+goto :conferir

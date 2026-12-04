@@ -475,8 +475,13 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
      * em LvglSimulator::tourOpen, por onde tourKey passa e a bateria a alcanca. */
     if(lvgl->tourKey(event->key())) return;
 
+    /* PEN-141: Key_Return e o Enter do teclado principal (Key_Enter e so o do
+     * teclado numerico), entao o Enter comum nao chegava ao LVGL. E tecla nao
+     * mapeada nao reenvia a ultima: antes o default caia no envio com o
+     * act_key da tecla anterior, e qualquer letra repetia um ENTER ou uma seta. */
     switch (event->key())
     {
+    case Qt::Key_Return:
     case Qt::Key_Enter:     act_key = LV_KEY_ENTER; break;
     case Qt::Key_Up:        act_key = LV_KEY_UP;    break;
     case Qt::Key_Down:      act_key = LV_KEY_DOWN; 	break;
@@ -485,7 +490,9 @@ void MainWindow::keyPressEvent(QKeyEvent *event)
     case Qt::Key_Delete:    act_key = LV_KEY_END;  break;
     case Qt::Key_Escape:    act_key = LV_KEY_ESC; break;
     case Qt::Key_Backspace: act_key = LV_KEY_BACKSPACE; break;
-    default: break;
+    default:
+        qDebug() << event->key();
+        return;
     }
 
     lvgl->act_key = act_key;

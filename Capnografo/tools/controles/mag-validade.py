@@ -7,8 +7,10 @@ ESP = 'validade MAG:'
 SABOTAGENS = [
     {'id': 'V1', 'o_que': 'a validade do quadro e ignorada (volta aos 3 s fixos)',
      'arquivo': APP + 'sensors.c', 'espera': ESP,
-     'de': 'if(sinceFrameMs >= validadeMs) linkUp = false;',
-     'para': 'if(sinceFrameMs >= SENSOR_TIMEOUT_MS) linkUp = false;'},
+     # PEN-109 (03/12/2026): a linha passou a existir duas vezes (o repetido
+     # tambem envelhece o enlace); a sabotagem fica no ramo sem quadro.
+     'de': '    else {\n        sinceFrameMs += dtMs;\n        if(sinceFrameMs >= validadeMs) linkUp = false;',
+     'para': '    else {\n        sinceFrameMs += dtMs;\n        if(sinceFrameMs >= SENSOR_TIMEOUT_MS) linkUp = false;'},
     {'id': 'V2', 'o_que': 'sem teto',
      'arquivo': APP + 'sensors.c', 'espera': ESP,
      'de': '        if(validadeMs > SENSOR_VALIDADE_MAX_MS) validadeMs = SENSOR_VALIDADE_MAX_MS;\n',

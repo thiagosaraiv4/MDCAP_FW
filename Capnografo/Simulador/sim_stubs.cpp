@@ -287,6 +287,15 @@ void simulateExamRecording(const char * csvPath)
     enum { JANELA = 30 };
     float hVO2[JANELA] = {}, hVCO2[JANELA] = {};
 
+    /* PEN-142: quem grava em laco fechado tem de PEDIR a leitura do paciente
+     * (ver simPacienteLigado). Isto roda no arranque, sem exame ao vivo, e
+     * gravava o ar: VO2 e VCO2 zero o exame inteiro -- e o simCvPct devolve 0
+     * com media zero, entao as amostras de ar da 30a em diante saiam marcadas
+     * "estavel". O valor anterior volta no fim: o resto do simulador segue a
+     * regra real. */
+    const bool pacienteAntes = simPacienteSempre;
+    simPacienteSempre = true;
+
     for(uint32_t i = 0; i < N; i++) {
         /* Uma amostra do exame = 10 s = 20 quadros de 500 ms. Chamar uma vez so
          * por amostra andaria um vigesimo de linha por amostra, e o exame de
@@ -316,7 +325,13 @@ void simulateExamRecording(const char * csvPath)
          * vive presa ao estado da tela e nao se chama daqui. */
         hVO2[i % JANELA]  = s.VO2;
         hVCO2[i % JANELA] = s.VCO2;
-        bool estavel = (i + 1 >= JANELA) &&
+        /* PEN-142: e amostra sem consumo nao e estado estacionario. O simCvPct
+         * da 0 com media zero; sem esta guarda, se a leitura voltar a ser o
+         * ar por qualquer caminho, ela sai "estavel" de novo, calada. */
+        bool janelaComPaciente = true;
+        for(uint32_t k = 0; k < JANELA; k++)
+            if(!(hVO2[k] > 0.0f) || !(hVCO2[k] > 0.0f)) janelaComPaciente = false;
+        bool estavel = (i + 1 >= JANELA) && janelaComPaciente &&
                        simCvPct(hVO2,  JANELA) <= 10.0f &&
                        simCvPct(hVCO2, JANELA) <= 10.0f;
         s.flags = estavel ? EXAM_FLAG_STEADY : 0;
@@ -324,6 +339,7 @@ void simulateExamRecording(const char * csvPath)
 
         examStoreAppend(&s);
     }
+    simPacienteSempre = pacienteAntes;
 
     examStoreEnd();
 

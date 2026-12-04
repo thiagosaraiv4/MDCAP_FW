@@ -9,10 +9,8 @@
 
 #include "usbd_cdc.h"
 
-/* MAG pela CN2, so bancada: ver o Makefile (MAG_USB=1). */
-#ifndef HM_BL_MAG_PELO_USB
-#define HM_BL_MAG_PELO_USB 0
-#endif
+/* HM_BL_MAG_PELO_USB (MAG pela CN2, so bancada) vem do placa.h. */
+#include "placa.h"
 
 extern USBD_CDC_ItfTypeDef HM_BL_CDC_fops;
 

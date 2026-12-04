@@ -1,0 +1,37 @@
+magproto: milesimos: numeros do formato do MAG
+magproto: milesimos: o que nao e formato do MAG e recusado e nao mexe na saida
+magproto: quadro: o exemplo do documento sai campo a campo
+magproto: quadro: lido uma vez so
+magproto: quadro: oito campos e recusado, e nada chega
+magproto: quadro: dez campos e recusado
+magproto: quadro: campo com letra recusa o quadro inteiro
+magproto: quadro: corte no meio derruba o quadro e conta como cortado
+magproto: quadro: depois do corte, o proximo inteiro e lido
+magproto: quadro: dois seguidos sem leitura ficam so com o ultimo
+magproto: quadro: maior que o buffer do MAG e recusado
+magproto: resposta: codigo e texto, na ordem de chegada
+substrates: sem nitrogenio: RQ 0,85 da 51 de carboidrato e 49 de gordura
+substrates: sem nitrogenio: RQ 0,80 e 0,95
+substrates: sem nitrogenio: os extremos e o RQ fora deles
+substrates: sem nitrogenio: sem RQ positivo nao ha composicao
+substrates: com nitrogenio: 10 g/24 h, VO2 250 e VCO2 200
+substrates: com nitrogenio: 30 g/24 h pesa na proteina
+substrates: com nitrogenio: RQ alto, quase tudo carboidrato
+substrates: com nitrogenio: o RQ passado e ignorado, vale VCO2/VO2 sem a proteina
+substrates: com nitrogenio: nitrogenio que nao cabe no consumo nao da composicao
+substrates: com nitrogenio: sem VO2 ou VCO2 medido nao ha composicao
+substrates: as tres fracoes sempre somam 100, com ou sem nitrogenio
+sensors: weir: VO2 250 e VCO2 200 dao RQ 0,80 e REE 1737,3 kcal/dia
+sensors: weir: sem consumo de O2 medido, RQ e REE sao zero
+sensors: weir: VO2 no limite de 1 mL/min ainda deriva
+sensors: nao finito: o quadro com NaN nao e aplicado e conta como recusado
+sensors: nao finito: infinito em qualquer campo tambem
+sensors: nao finito: o quadro bom seguinte volta a valer
+sensors: fault: nao e aplicado, acende a falha do sensor e nao e recusa por valor
+sensors: enlace: nasce caido, com alarme
+sensors: enlace: o primeiro quadro levanta
+sensors: enlace: silencio ate um passo antes da validade nao derruba
+sensors: enlace: validade do quadro e respeitada, com teto de 15 s
+sensors: sequencial: buraco pequeno conta como perdido
+sensors: sequencial: repetido nao e quadro e nao renova o enlace (PEN-109)
+sensors: sequencial: salto acima do teto e recomeco ressincronizam (PEN-109)

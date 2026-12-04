@@ -25,9 +25,9 @@
 | Anomalia | Condição dada ao operador |
 |---|---|
 | O exame de demonstração não tem FR; com os limites sugeridos, o alarme de FR baixa tocaria sem parar | não tocar em "Carregar sugeridos"; o máximo de FR vem ligado de fábrica em 35 e pode ficar |
-| Duas cópias do simulador se alguém tocar durante os 8 s de espera do arranque | não tocar em nada no reinício |
+| Duas cópias do simulador se alguém tocar durante os 8 s de espera do arranque | não tocar em nada no reinício (corrigido depois, em 03/12/2026, fora deste pacote: a espera vem antes da conferência; PEN-122) |
 | Teclas F e PageUp/PageDown mexem no exame | não usar essas teclas (corrigido depois, em 24/09, fora deste pacote) |
-| O app não reabre se cair | reabrir pelo `iniciar_quiosque.bat` e mandar o `lv_assert.txt` |
+| O app não reabre se cair | reabrir pelo `iniciar_quiosque.bat` e mandar o `lv_assert.txt` (depois, em 03/12/2026, fora deste pacote: aberto pelo atalho da Inicialização, o `.bat` reabre o app que caiu; fechado pelo X, não; PEN-122, sem conferência no painel ainda) |
 | Texto de alarme por baixo do "i" e do sino | cosmético, aceito |
 
 ## 1.2 Simulador 1.0.14 (para um médico, 27 e 28/10/2026)

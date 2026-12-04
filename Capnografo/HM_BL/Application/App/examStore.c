@@ -202,7 +202,17 @@ bool examStoreNote(uint32_t t_s, const char * text)
     /* Cabecalho na sequencia: sem ele o arquivo teria a nota gravada e o
      * cabecalho dizendo que ela nao existe, e ninguem a leria. Nota e rara,
      * entao gravar o cabecalho a cada uma nao pesa. */
-    flushHeader();
+    /* E O RETORNO DELE E O DA NOTA (PEN-115, revisao de 01/12/2026). Era
+     * descartado, e a nota dava true com o cabecalho no disco dizendo que ela
+     * nao existe. Falhando, a contagem VOLTA, como no nitrogenio: falso quer
+     * dizer "nada mudou". Ficando, o proximo flush ou o fechamento levaria ao
+     * disco uma nota que a tela disse que nao gravou. O texto que ja foi para a
+     * vaga fica la sem contar, e a proxima nota escreve por cima dele. */
+    if(!flushHeader()) {
+        curNoteCount--;
+        curHeader.noteCount = curNoteCount;
+        return false;
+    }
     return true;
 }
 
@@ -251,13 +261,25 @@ bool examStoreEnd(void)
     return ok;
 }
 
-void examStoreAbort(void)
+bool examStoreAbort(void)
 {
-    if(!recording) return;
+    if(!recording) return false;
     recording = false;
-    if(be && be->remove) be->remove(curId);
+    /* O RETORNO DO REMOVER SAI DAQUI (PEN-115, revisao de 01/12/2026). Era
+     * descartado: a remocao que falhava deixava no disco o arquivo do exame
+     * descartado, ainda com o bit de aberto, e ele voltava na lista e no aviso
+     * do arranque como "interrompido por reinicio". A gravacao acaba do mesmo
+     * jeito (nao ha exame a continuar); o falso diz que o arquivo ficou. O que
+     * fazer com ele (avisar, tentar de novo) e de quem chama. */
+    const bool removeu = (be && be->remove) ? be->remove(curId) : false;
     curId = 0;
+    return removeu;
 }
+
+/* Contagem que o cabecalho trazia antes do recorte pelo tamanho, do ultimo
+ * readHeader que se leu (PEN-111). Maior que a contagem devolvida = arquivo
+ * cortado. So o laco usa o examStore, e cada leitor a consulta logo depois. */
+static uint32_t s_contagemDoCabecalho;
 
 static bool readHeader(uint32_t id, examHeader_t * h)
 {
@@ -325,6 +347,25 @@ static bool readHeader(uint32_t id, examHeader_t * h)
             if(n > h->sampleCount) h->sampleCount = n;
         }
     }
+
+    /* ARQUIVO MENOR QUE O CABECALHO DIZ (PEN-111, AUD-CORE-APP-015). Um
+     * backend cujo cabecalho chegou ao disco antes das amostras deixa a
+     * contagem apontando para amostras que nao existem: a lista mostrava a
+     * duracao inteira, a leitura em bloco que passava do fim devolvia 0 e o
+     * grafico perdia as legiveis, e o CSV falhava inteiro. Aqui a contagem
+     * desce ao que o tamanho sustenta, aberto ou encerrado: descer so tira o
+     * que nao se le, ao contrario de subir (B-3). Tamanho menor que o proprio
+     * cabecalho e erro do backend, e nao arquivo cortado: fica como esta. */
+    s_contagemDoCabecalho = h->sampleCount;
+    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size) {
+        uint32_t tam    = be->size(id);
+        uint32_t inicio = samplesOffset(h);
+        if(tam >= examHeaderBytes(h)) {
+            uint32_t n = (tam > inicio)
+                       ? (tam - inicio) / (uint32_t)sizeof(examSample_t) : 0u;
+            if(n < h->sampleCount) h->sampleCount = n;
+        }
+    }
     return true;
 }
 
@@ -376,6 +417,14 @@ uint32_t examStoreSampleCount(uint32_t id)
 {
     examHeader_t h;
     return examStoreReadHeader(id, &h) ? h.sampleCount : 0;
+}
+
+uint32_t examStoreSamplesCut(uint32_t id)
+{
+    examHeader_t h;
+    if(!be || !readHeader(id, &h)) return 0u;
+    return (s_contagemDoCabecalho > h.sampleCount)
+         ? s_contagemDoCabecalho - h.sampleCount : 0u;
 }
 
 bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out)
@@ -785,7 +834,16 @@ bool examStoreExportCsv(uint32_t id, const char * destPath,
                  emCurso ? "em curso" : aberto ? "interrompida por reinicio" : "encerrada");
         emit(line);
     }
+    const uint32_t cortadas = (s_contagemDoCabecalho > h.sampleCount)
+                            ? s_contagemDoCabecalho - h.sampleCount : 0u;
     snprintf(line, sizeof(line), "Amostras;%u\r\n", (unsigned)h.sampleCount);  emit(line);
+    /* O CORTE DITO NO ARQUIVO (PEN-111): sem esta linha, o CSV de um exame
+     * cortado seria igual ao de um que terminou ali. So aparece com corte. */
+    if(cortadas) {
+        snprintf(line, sizeof(line), "Amostras perdidas no fim do arquivo;%u\r\n",
+                 (unsigned)cortadas);
+        emit(line);
+    }
     snprintf(line, sizeof(line), "Intervalo (s);%u\r\n",
              (unsigned)(h.sampleIntervalMs / 1000u));                          emit(line);
     /* A versao de QUEM EXPORTA (R16-10). A que gravou nao esta no cabecalho, e

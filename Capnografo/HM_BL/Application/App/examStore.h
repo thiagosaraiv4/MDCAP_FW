@@ -374,8 +374,10 @@ bool examStoreAppend(const examSample_t * sample);
  * e recusado — nota em branco no CSV e pior que nenhuma, porque parece que
  * alguem escreveu e o texto se perdeu.
  *
- * @return false se nao ha exame gravando, se o texto e vazio, ou se o exame ja
- *         tem EXAM_NOTE_MAX notas. O chamador AVISA o operador nesse caso: a
+ * @return false se nao ha exame gravando, se o texto e vazio, se o exame ja
+ *         tem EXAM_NOTE_MAX notas, ou se a nota ou o cabecalho nao gravaram
+ *         (PEN-115: a contagem volta ao que era, e a proxima nota ocupa a
+ *         mesma vaga). O chamador AVISA o operador nesse caso: a
  *         alternativa e engolir o texto que a pessoa acabou de digitar.
  */
 bool examStoreNote(uint32_t t_s, const char * text);
@@ -394,8 +396,11 @@ bool examStoreNoteAt(uint16_t i, examNote_t * out);
 /** Fecha o exame em curso, gravando a contagem final no cabecalho. */
 bool examStoreEnd(void);
 
-/** Descarta o exame em curso sem grava-lo (botao Abortar). */
-void examStoreAbort(void);
+/** Descarta o exame em curso sem grava-lo (botao Abortar).
+ *  @return false se nao havia exame gravando, ou se o arquivo dele NAO saiu do
+ *          disco (PEN-115): a gravacao acaba nos dois casos, mas no segundo o
+ *          arquivo fica, aberto, e a lista o mostra como interrompido. */
+bool examStoreAbort(void);
 
 bool examStoreIsRecording(void);
 
@@ -454,6 +459,11 @@ bool examStoreHasUrineN(uint32_t id);
 
 /** Quantas amostras o exame tem. 0 se nao der para ler. */
 uint32_t examStoreSampleCount(uint32_t id);
+
+/** Quantas amostras o cabecalho do exame `id` conta e o arquivo nao tem
+ *  (PEN-111): o exame foi cortado no fim. 0 = inteiro, ou nao se le. A
+ *  contagem que os outros leitores veem ja vem recortada ao que existe. */
+uint32_t examStoreSamplesCut(uint32_t id);
 
 /** Amostra de indice `i` (0 = primeira). */
 bool examStoreReadSample(uint32_t id, uint32_t i, examSample_t * out);

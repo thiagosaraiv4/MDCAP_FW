@@ -32,7 +32,7 @@
  * O tamanho do binario 0 e o que prova o isolamento dele, e esta escrito na
  * pagina de gravacao. Deixar crescer por causa de andaime tiraria o valor da
  * unica medida que aquele binario oferece. */
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_USB_ANDAIME   /* placa.h (PEN-112) */
 
 #include "usbd_cdc_if.h"
 #include "usbd_desc.h"

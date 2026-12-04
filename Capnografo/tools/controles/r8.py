@@ -39,10 +39,12 @@ SABOTAGENS = [
      'para': '    {\n        abortDlgOpen();\n        return;\n    }\n'},
     {'id': 'S9', 'o_que': 'P-24: o cadastro se alcanca gravando',
      'arquivo': FLOW, 'espera': 'P-24:',
-     'de': '    if(state == EXAM_RECORDING) return;\n    state = EXAM_SETUP;',
+     # PEN-169 (03/12/2026): a guarda virou a tabela trocaEstadoDe[]; ancora refeita.
+     'de': '    if(!entradaTrocaEstado(ENTRA_CADASTRO)) return;\n    state = EXAM_SETUP;',
      'para': '    state = EXAM_SETUP;'},
     {'id': 'S10', 'o_que': 'P-24: a calibracao se alcanca gravando',
      'arquivo': FLOW, 'espera': 'P-24:',
-     'de': '    if(state == EXAM_RECORDING) return;   /* P-24: ver examFlowEnterSetup */\n',
+     # PEN-169 (03/12/2026): a guarda virou a tabela trocaEstadoDe[]; ancora refeita.
+     'de': '    if(!entradaTrocaEstado(ENTRA_CALIBRACAO)) return;   /* P-24 e PEN-169: ver a tabela */\n',
      'para': ''},
 ]

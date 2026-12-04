@@ -17,8 +17,10 @@
 #include "stm32u5g9j_discovery.h"
 #include "stm32u5g9j_discovery_lcd.h"
 #include "stm32u5g9j_discovery_ts.h"
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_USB_ANDAIME   /* placa.h (PEN-112) */
 #include "usbd_cdc_if.h"
+#endif
+#if HM_BL_MAG_UART4
 #include "mag_uart.h"
 #endif
 #include <app.h>
@@ -355,7 +357,7 @@ int main(void)
     produtoInstallBackends();
 #endif
 
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_USB_ANDAIME   /* placa.h (PEN-112) */
     /* A porta serial virtual da CN2 -- ANDAIME DO KIT.
      *
      * Vem depois do PAINEL (BSP_LCD_DisplayOn e brilho ja rodaram), mas ANTES
@@ -374,7 +376,9 @@ int main(void)
      *
      * Os dois erros acima foram achados por revisao independente. */
     usbCdcInit();
+#endif
 
+#if HM_BL_MAG_UART4
     /* DEPOIS do USB, de proposito: os dois chamam magSetTransport(), e o
      * ULTIMO vence. O fio que vai ao analisador tem de vencer a porta de
      * bancada -- e o transporte serial ainda ESPELHA na CN2 o que manda, entao
@@ -457,7 +461,7 @@ int main(void)
             magAnterior = agora;
         }
 
-#if defined(HM_BL_BOARD_DK2) && !HM_BL_DIAG_LCD
+#if HM_BL_MAG_UART4
         /* Le o que a MAG mandou: a ISR captura na fila, e aqui se tira, se
          * entrega ao magProto e se copia na CN2. Fora da interrupcao porque o
          * USB e o parser nao tem nada a fazer la dentro. */
@@ -697,8 +701,12 @@ void SystemClock_Config(void)
 
     /* Faixa de tensao 1 e obrigatoria acima de 100 MHz. */
     __HAL_RCC_PWR_CLK_ENABLE();
-    HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1);
-    HAL_PWREx_ConfigSupply(PWR_SMPS_SUPPLY);
+    /* O RETORNO E CONFERIDO (PEN-130, 03/12/2026). Os dois eram chamados sem
+     * ler o resultado: sem a faixa 1, o PLL a 160 MHz seguiria fora da
+     * especificacao do nucleo, e o defeito apareceria longe daqui, como
+     * travamento sem causa. Parar com g_bootStep em BOOT_CLOCK diz onde foi. */
+    if(HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1) != HAL_OK) Error_Handler();
+    if(HAL_PWREx_ConfigSupply(PWR_SMPS_SUPPLY) != HAL_OK) Error_Handler();
     __HAL_RCC_PWR_CLK_DISABLE();
 
     /* O HSE TEM DE SER LIGADO. Desde 03/12/2026 ele e a fonte do SYSCLK

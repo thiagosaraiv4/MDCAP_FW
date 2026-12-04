@@ -268,12 +268,30 @@ static void shineExec(void * var, int32_t v)
     lv_obj_invalidate_area(mdcapLogo, &a);
 }
 
+/* Chamado pelo deleted_cb, e nao pelo completed_cb (PEN-129). O LVGL chama o
+ * deleted_cb nos dois fins: quando a varredura chega ao fim (logo depois do
+ * completed_cb) e quando a animacao e apagada antes, o que acontece se a
+ * pagina, que e a var dela, for apagada no meio. So com o completed_cb, apagar
+ * a pagina deixava o temporizador das animacoes a 8 ms para sempre e o
+ * shineDone falso, e o SplashTask nunca levava a tela inicial. */
 static void shineDoneCb(lv_anim_t * a)
 {
     LV_UNUSED(a);
     /* De volta ao periodo de sempre (ver startShine). */
     lv_timer_set_period(lv_anim_get_timer(), LV_DEF_REFR_PERIOD);
     shineDone = true;
+}
+
+/* A pagina da abertura sendo apagada, por quem for (PEN-129): a marca e a barra
+ * morrem com ela, e os ponteiros nao podem ficar apontando para objeto
+ * liberado. Compara com o pai porque a captura monta uma segunda abertura
+ * (SplashPreviewForTest) por cima da primeira. */
+static void splashPageDeleted(lv_event_t * e)
+{
+    lv_obj_t * pg = lv_event_get_target(e);
+    if(mdcapLogo && lv_obj_get_parent(mdcapLogo) == pg) mdcapLogo = NULL;
+    if(SplashBar && lv_obj_get_parent(SplashBar) == pg) SplashBar = NULL;
+    if(wd_splashPage == pg) wd_splashPage = NULL;
 }
 
 /**
@@ -311,6 +329,7 @@ static void buildSplashVisual(void)
     lv_obj_set_style_border_width(wd_splashPage, 0, 0);
     lv_obj_set_style_radius(wd_splashPage, 0, 0);
     lv_obj_remove_flag(wd_splashPage, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_add_event_cb(wd_splashPage, splashPageDeleted, LV_EVENT_DELETE, NULL);
 
     /* ----- a marca: uma imagem composta (ver "A MARCA E UMA IMAGEM") ----- */
     renderLogo();
@@ -380,6 +399,10 @@ void SplashRestoreSaved(void)
  *  correr com o laco livre. */
 static void startShine(void)
 {
+    /* Pagina ja apagada (PEN-129): sem var nao ha a quem prender a animacao, e
+     * o brilho e dado por terminado para o SplashTask seguir. */
+    if(wd_splashPage == NULL) { shineDone = true; return; }
+
     lv_anim_t a;
     lv_anim_init(&a);
     lv_anim_set_var(&a, wd_splashPage);
@@ -392,7 +415,7 @@ static void startShine(void)
     lv_anim_set_delay(&a, 150);
     lv_anim_set_exec_cb(&a, shineExec);
     lv_anim_set_path_cb(&a, lv_anim_path_ease_in_out);
-    lv_anim_set_completed_cb(&a, shineDoneCb);
+    lv_anim_set_deleted_cb(&a, shineDoneCb);     /* PEN-129: ver shineDoneCb */
     lv_anim_start(&a);
 
     /* Durante o brilho, o temporizador das animacoes a 8 ms. Ele conta o
@@ -426,6 +449,18 @@ void SplashPreviewForTest(int32_t pos)
     lv_obj_move_foreground(wd_splashPage);
 }
 
+/* PEN-129: o brilho pelo caminho real (startShine, com os mesmos callbacks do
+ * arranque), sem reinicializar as telas. Para a bateria. */
+void SplashShineForTest(void)
+{
+    buildSplashVisual();
+    shineDone = false;
+    startShine();
+}
+
+bool SplashShineDoneForTest(void)   { return shineDone; }
+lv_obj_t * SplashLogoForTest(void)  { return mdcapLogo; }
+
 /**
  * @brief Task function for the Splash Screen.
  *
@@ -455,7 +490,8 @@ void SplashTask(lv_timer_t * timer)
      * sabe-se qual delas travou. Divisao pelo total e nao por 10 fixo: eram 10
      * telas quando isto foi escrito e hoje sao 11, e a barra nunca chegava ao
      * fim sozinha. */
-    if(!initDone)
+    /* SplashBar e NULL se a pagina ja foi apagada (PEN-129). */
+    if(!initDone && SplashBar)
         lv_bar_set_value(SplashBar,
                          (int32_t)((initScreen + 1) * 100 / (CAL_ALARMS_INIT + 1)),
                          LV_ANIM_OFF);
@@ -491,7 +527,7 @@ void SplashTask(lv_timer_t * timer)
         initScreen++;
         if(initScreen > CAL_ALARMS_INIT) {
             initDone = true;
-            lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
+            if(SplashBar) lv_bar_set_value(SplashBar, 100, LV_ANIM_OFF);
             /* O leiaute das telas recem-montadas antes do brilho: o LVGL o
              * calcula no quadro seguinte, e esse quadro seria o primeiro do
              * brilho (85 ms parado no kit, 18/11/2026). */

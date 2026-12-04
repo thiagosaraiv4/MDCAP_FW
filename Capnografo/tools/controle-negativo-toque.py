@@ -19,6 +19,10 @@ O arquivo de controles define MODO, a lista de argumentos do modo (por exemplo
     onde     'mouse e dedo' (a REGRA desfeita: o controle tambem falha) ou
              'so dedo' (o CAMINHO DO TOQUE desfeito: o mouse tem de sair limpo)
 
+Antes de sabotar: confere as ancoras e roda a LINHA DE BASE, o build limpo com
+o modo; se ele nao sair com 0, ou nao fizer nenhuma checagem, sai com 1 sem
+sabotar nada (PEN-139, como o irmao desde 02/12/2026; nao ha como pular).
+
 Para cada sabotagem: aplica, compila (tools/sim-construir.sh), roda o modo,
 RESTAURA o arquivo e confere o SHA-1 contra o de antes. No fim recompila limpo
 e roda o modo de novo, que tem de voltar a sair com 0.
@@ -91,6 +95,32 @@ def julga(s, cod, falhas):
     return True, 'PEGA'
 
 
+def linha_de_base(modo, guarda):
+    """Constroi e roda o modo LIMPO uma vez, antes de sabotar (PEN-139).
+
+    Era a correcao do controle-negativo.py que faltava aqui: sem ela, um modo
+    que ja falhava no build limpo pela checagem esperada contava como "PEGA"
+    para toda sabotagem, e um 3 (INVALIDO) ou 4 (ABORTADO) da maquina so
+    aparecia no fim, depois de todas as sabotagens. Nao ha opcao para pular."""
+    feito, saida = cn.constroi()
+    if not feito:
+        print('== linha de base: o build limpo NAO COMPILOU: %s' % saida)
+        sys.exit(1)
+    cod, saida, falhas, feitas = roda(modo)
+    guarda('linha-de-base', saida)
+    if cod != 0 or not (feitas['mouse'] + feitas['dedo']):
+        print('== linha de base: no build limpo o modo sai com %d (checagens feitas: mouse %d, dedo %d);'
+              ' nada foi sabotado' % (cod, feitas['mouse'], feitas['dedo']))
+        for q in ('mouse', 'dedo'):
+            for f in falhas[q]:
+                print('     [%s] FALHOU: %s' % (q, f))
+        print('     ' + (saida.strip().splitlines() or ['(sem saida)'])[-1])
+        sys.exit(1)
+    print('== linha de base: o modo sai com 0 (checagens feitas: mouse %d, dedo %d)'
+          % (feitas['mouse'], feitas['dedo']))
+    sys.stdout.flush()
+
+
 def main():
     argv = sys.argv[1:]
     registro = None
@@ -125,6 +155,9 @@ def main():
             sys.exit('%s: a ancora aparece %d vez(es) em %s' % (s['id'], n, s['arquivo']))
         if cn.aplica(open(p, 'rb').read(), s['de'], s['para']) is None:
             sys.exit('%s: a troca nao mudou nada em %s' % (s['id'], s['arquivo']))
+
+    # e o modo limpo tem de sair verde antes da primeira sabotagem
+    linha_de_base(mod.MODO, guarda)
 
     ruim = 0
     for s in sabs:

@@ -277,6 +277,46 @@ void examFlowStartSetup(void)
     loadPatientSetupScreen();
 }
 
+/* TABELA DAS ENTRADAS DE TELA (PEN-169, AUD-CORE-APP-050, auditoria de
+ * 30/10/2026). As tres examFlowEnter* aceitavam qualquer origem menos as que
+ * cada uma testava a mao, e a regra de cada uma morava numa linha solta. Aqui
+ * fica escrito, por entrada, de que estados ela TROCA o estado:
+ *
+ *   origem        cadastro   calibracao   monitoracao
+ *   IDLE          SETUP      CALIBRATING  READY
+ *   SETUP         SETUP      CALIBRATING  READY
+ *   CALIBRATING   SETUP      CALIBRATING  READY
+ *   READY         SETUP      CALIBRATING  READY
+ *   RECORDING     nada (*)   nada (*)     fica, e abre a tela
+ *   FINISHED      SETUP      CALIBRATING  fica, e abre a tela (D-12)
+ *
+ *   (*) nem abre a tela (P-24): a gravacao ficaria aberta sem ninguem para
+ *       fecha-la.
+ *
+ * E A TABELA DO QUE JA ERA, e nao uma regra nova: as origens permitidas
+ * continuam todas, porque sao usadas. IDLE -> monitoracao e a semeadura do
+ * demo_backends.c e os atalhos da bateria; qualquer origem -> cadastro e a
+ * lista de pacientes (calPatients.c) e o Voltar da calibracao (testFlow.c).
+ * Fechar alguma delas (por exemplo, calibracao so a partir do cadastro) muda
+ * o que o operador alcanca e fica para decisao. As outras transicoes tem guarda
+ * propria: examFlowSetupDone (de SETUP), examFlowCalibrationPassed (de
+ * CALIBRATING) e examFlowStartRecording (de READY e FINISHED). */
+#define ORIGEM(s) (1u << (unsigned)(s))
+
+enum { ENTRA_CADASTRO, ENTRA_CALIBRACAO, ENTRA_MONITORACAO, ENTRA_N };
+
+static const uint8_t trocaEstadoDe[ENTRA_N] = {
+    [ENTRA_CADASTRO]    = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY) | ORIGEM(EXAM_FINISHED),
+    [ENTRA_CALIBRACAO]  = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY) | ORIGEM(EXAM_FINISHED),
+    [ENTRA_MONITORACAO] = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY),
+};
+
+/** A entrada troca o estado a partir do estado de agora? */
+static bool entradaTrocaEstado(int entrada)
+{
+    return (trocaEstadoDe[entrada] & ORIGEM(state)) != 0u;
+}
+
 void examFlowEnterSetup(void)
 {
     /* Nao descarta exame em curso, ao contrario de examFlowStartSetup: isto e
@@ -286,15 +326,16 @@ void examFlowEnterSetup(void)
      * finalizar e comecar cadastro novo so a fecham a partir de RECORDING. Dali
      * em diante examStoreBegin recusava toda gravacao, com "Falha ao gravar",
      * ate reiniciar. A navegacao nao chega aqui gravando; o roteiro de captura
-     * chegava, e duas capturas sairam com a faixa de falha por semanas. */
-    if(state == EXAM_RECORDING) return;
+     * chegava, e duas capturas sairam com a faixa de falha por semanas.
+     * A regra mora na tabela acima (PEN-169). */
+    if(!entradaTrocaEstado(ENTRA_CADASTRO)) return;
     state = EXAM_SETUP;
     loadPatientSetupScreen();
 }
 
 void examFlowEnterCalibration(void)
 {
-    if(state == EXAM_RECORDING) return;   /* P-24: ver examFlowEnterSetup */
+    if(!entradaTrocaEstado(ENTRA_CALIBRACAO)) return;   /* P-24 e PEN-169: ver a tabela */
     state = EXAM_CALIBRATING;
     loadCalibrationScreen();
 }
@@ -308,8 +349,9 @@ void examFlowEnterMonitoring(void)
      * "Retomar" levava FINISHED a READY: apagava o aviso do teto de 24 h e
      * religava alarmes fisiologicos e plausibilidade com a mascara fora (D-1).
      * Agora a monitoracao abre no exame encerrado, e o exame novo comeca pelo
-     * botao "Novo exame" dela, que examFlowStartRecording() aceita de FINISHED. */
-    if(state != EXAM_RECORDING && state != EXAM_FINISHED) state = EXAM_READY;
+     * botao "Novo exame" dela, que examFlowStartRecording() aceita de FINISHED.
+     * A tela abre de qualquer origem; o estado so troca pela tabela (PEN-169). */
+    if(entradaTrocaEstado(ENTRA_MONITORACAO)) state = EXAM_READY;
     loadCalorimeterScreen();
 }
 

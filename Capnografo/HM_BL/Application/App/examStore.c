@@ -269,9 +269,13 @@ bool examStoreAbort(void)
      * descartado: a remocao que falhava deixava no disco o arquivo do exame
      * descartado, ainda com o bit de aberto, e ele voltava na lista e no aviso
      * do arranque como "interrompido por reinicio". A gravacao acaba do mesmo
-     * jeito (nao ha exame a continuar); o falso diz que o arquivo ficou. O que
-     * fazer com ele (avisar, tentar de novo) e de quem chama. */
-    const bool removeu = (be && be->remove) ? be->remove(curId) : false;
+     * jeito (nao ha exame a continuar); o falso diz que o arquivo ficou. O
+     * examFlow guarda o id dele (examFlowDescarteQueFicou); o que mostrar ao
+     * operador e a decisao 61 da folha de 03/12. */
+    bool removeu = (be && be->remove) ? be->remove(curId) : false;
+    /* UMA SEGUNDA TENTATIVA (segunda revisao de 03/12/2026): falha passageira
+     * de E/S nao deve deixar para tras um exame que o operador descartou. */
+    if(!removeu && be && be->remove) removeu = be->remove(curId);
     curId = 0;
     return removeu;
 }
@@ -355,9 +359,16 @@ static bool readHeader(uint32_t id, examHeader_t * h)
      * grafico perdia as legiveis, e o CSV falhava inteiro. Aqui a contagem
      * desce ao que o tamanho sustenta, aberto ou encerrado: descer so tira o
      * que nao se le, ao contrario de subir (B-3). Tamanho menor que o proprio
-     * cabecalho e erro do backend, e nao arquivo cortado: fica como esta. */
+     * cabecalho e erro do backend, e nao arquivo cortado: fica como esta.
+     *
+     * NAO VALE PARA O EXAME QUE ESTA GRAVANDO (segunda revisao de 03/12/2026).
+     * Esse arquivo esta aberto para escrita: a contagem e a do ultimo cabecalho
+     * gravado (ate um flush atrasada), so corrigida para CIMA pelo bloco
+     * acima. Um backend que devolva o tamanho so do ultimo sync (FatFS sem
+     * f_sync) faria o grafico ao vivo e o CSV perderem amostras que existem. */
     s_contagemDoCabecalho = h->sampleCount;
-    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size) {
+    if(EXAM_VERSION_OF(h->formatVersion) >= 2u && be->size &&
+       !(recording && id == curId)) {
         uint32_t tam    = be->size(id);
         uint32_t inicio = samplesOffset(h);
         if(tam >= examHeaderBytes(h)) {

@@ -78,7 +78,7 @@ contrato do MAG4. Com o MAG (`magEsperaConfirmacao(true)`, só `DEMO=0`), o
 (`calorimeterDevolveHistoria`, `examDailyDevolve`). O tempo sem quadro só conta se `sensorsTick` rodar
 periodicamente (N-7, P-44). Sensor congelado (sequencial repetido) não renova o
 enlace nem é aplicado, só contado; sequencial que volta ou salta mais que
-`SENSOR_SALTO_MAX` ressincroniza sem somar perdidos (PEN-109, 03/12/2026). Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
+`SENSOR_SALTO_MAX` ressincroniza sem somar perdidos (PEN-109, 03/12/2026). **Isso não protege o MAG4:** o firmware numera os quadros dele (`magSensor.c`, `++s_seq`), o número nunca repete, e um MAG congelado continua passando como vivo (PEN-175, segunda revisão de 04/12). Quadro com `fault` **não** é medida (decisão 6 de 18/11, RS-MED-13; a
 confirmar com o contrato do MAG4): `sensors.c` só o aceita como leitura de agora se
 for finito e sem `fault`. Até 18/11 contava como medida (AUD-CORE-APP-016).
 
@@ -226,9 +226,13 @@ ilegíveis os exames gravados, sem erro visível; a trava impede.
 depois de uma confirmação de dois toques (R-8, 07/10/2026); guardar como
 "interrompido" fica como débito (D-5). Desde 03/12/2026 (PEN-115)
 `examStoreAbort` devolve `bool` (falso se o arquivo não saiu) e `examStoreNote`
-desfaz a nota se o cabeçalho não gravar; o que fazer com o retorno do abort é a
-pergunta 61 da folha de 03/12. Arquivo menor que o cabeçalho conta só as
-amostras que existem, e o CSV diz quantas se perderam (PEN-111). `readHeader` recusa versão mais nova:
+desfaz a nota se o cabeçalho não gravar. Desde 04/12 o remover é tentado duas
+vezes, e o `examFlow` guarda o id do descarte que ficou
+(`examFlowDescarteQueFicou`); o que mostrar ao operador é a pergunta 61 da
+folha de 03/12. Arquivo menor que o cabeçalho conta só as
+amostras que existem, e o CSV diz quantas se perderam (PEN-111); o exame que
+grava não é cortado, porque a contagem em RAM é a verdade e o `size()` de um
+arquivo aberto pode estar atrasado (04/12). `readHeader` recusa versão mais nova:
 um exame v3 não abre num firmware anterior a 27/10/2026.
 
 ---

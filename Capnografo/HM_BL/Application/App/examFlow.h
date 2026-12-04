@@ -29,7 +29,9 @@ typedef enum
     EXAM_CALIBRATING, /**< Calibracao dos sensores. */
     EXAM_READY,       /**< Calibrado: mostra dados ao vivo, ainda sem gravar. */
     EXAM_RECORDING,   /**< Gravando amostras. */
-    EXAM_FINISHED     /**< Exame salvo. */
+    EXAM_FINISHED,    /**< Exame salvo. */
+    EXAM_STATE_COUNT  /**< Sentinela, nao e estado: fica sempre por ultimo
+                           (a mascara de trocaEstadoDe[] em examFlow.c). */
 } examState_t;
 
 void        examFlowInit(void);
@@ -228,6 +230,12 @@ uint32_t examFlowSampleIntervalMs(void);
 
 /** Id do ultimo exame gravado com sucesso, 0 se nenhum nesta sessao. */
 uint32_t examFlowLastExamId(void);
+
+/** Id do exame descartado (Abortar, cadastro novo durante a gravacao ou inicio
+ *  recusado pelo MAG) cujo arquivo nao saiu do disco nem na segunda tentativa
+ *  (PEN-115); 0 se o ultimo descarte deu certo. Ate a decisao 61 da folha de
+ *  03/12, nenhuma tela o mostra. */
+uint32_t examFlowDescarteQueFicou(void);
 
 /** O exame que a monitoracao mostra: o que grava, ou o encerrado (D-12). 0 se
  *  nenhum. Quem abre uma tela a partir da monitoracao pergunta aqui, e nao

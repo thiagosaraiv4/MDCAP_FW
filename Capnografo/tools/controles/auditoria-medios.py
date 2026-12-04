@@ -39,8 +39,8 @@ SABOTAGENS = [
      'para': '        (void)nitrogenioAntes;\n'},
     {'id': 'M7', 'o_que': 'cadastro novo volta a deixar o MAG em exame',
      'arquivo': FLW, 'espera': 'N-3:',
-     'de': '        (void)magEncerraExame();\n        examStoreAbort();\n    }\n\n    forgetPreviousExam();\n    examFlowInit();\n',
-     'para': '        examStoreAbort();\n    }\n\n    forgetPreviousExam();\n    examFlowInit();\n'},
+     'de': '        (void)magEncerraExame();\n        descartaGravacao();\n    }\n\n    forgetPreviousExam();\n    examFlowInit();\n',
+     'para': '        descartaGravacao();\n    }\n\n    forgetPreviousExam();\n    examFlowInit();\n'},
     # ----- AUD-018 -----
     {'id': 'M8', 'o_que': 'voltar da busca volta a cair na tela inicial',
      'arquivo': PAC, 'espera': 'AUD-018: voltar da busca',

@@ -429,3 +429,15 @@ contagem e da bateria rodada sem janela, nao da rodada oficial.
          B (PEN-115 a 117, 119, 120, 122, 127 a 129, 135, 136, 139,
          141, 142 e 169). Bateria 1807/0 (sem janela). Nada disso foi
          visto no kit
+- 04/12  segunda revisao do firmware (dois revisores so de leitura):
+         o exame que grava nao e cortado pelo tamanho (PEN-111), o
+         remover tenta de novo e o examFlow guarda o id do descarte
+         que ficou (PEN-115), checagem de compilacao da tabela de
+         transicoes (PEN-169), configuracao da placa final compilada
+         (PEN-112). PEN-109 nao detecta o MAG congelado: PEN-175.
+         Bateria 1811/0 (sem janela). Nada disso foi visto no kit
+- 04/12  terceira rodada dos mesmos revisores: um caso e um controle por
+         chamador do descarte (cadastro novo, inicio recusado), sentinela
+         EXAM_STATE_COUNT na checagem da tabela (PEN-169), comentario da
+         PEN-111 corrigido. Bateria 1813/0 (sem janela), controles C1 a C6
+         pegos. Nada disso foi visto no kit

@@ -10874,6 +10874,8 @@ static void runPendencias0312bTelasTests()
 static uint8_t  p115Arq[65536];   /* 108 + 256 notas x 64 = 16.492 B antes da 1a amostra */
 static uint32_t p115Tam;
 static bool     p115Existe, p115FalhaCab, p115FalhaRemove;
+static int      p115FalhasRemove;  /* recusa so as N primeiras remocoes (segunda tentativa) */
+static uint32_t p115TamFixo;       /* != 0: size() defasado, como FatFS sem f_sync */
 static bool     p115Init(void) { return true; }
 static uint32_t p115Create(void)
 {
@@ -10897,7 +10899,11 @@ static bool p115Read(uint32_t id, uint32_t off, void * d, uint32_t n)
     memcpy(d, p115Arq + off, n);
     return true;
 }
-static uint32_t p115Size(uint32_t id) { return (id == 115u && p115Existe) ? p115Tam : 0u; }
+static uint32_t p115Size(uint32_t id)
+{
+    if(id != 115u || !p115Existe) return 0u;
+    return p115TamFixo ? p115TamFixo : p115Tam;
+}
 static uint32_t p115List(uint32_t * ids, uint32_t max, uint32_t skip)
 {
     if(!p115Existe || max == 0u || skip != 0u) return 0u;
@@ -10908,6 +10914,7 @@ static uint32_t p115Count(void) { return p115Existe ? 1u : 0u; }
 static bool p115Remove(uint32_t id)
 {
     if(p115FalhaRemove || id != 115u || !p115Existe) return false;
+    if(p115FalhasRemove > 0) { p115FalhasRemove--; return false; }
     p115Existe = false;
     p115Tam = 0u;
     return true;
@@ -10932,6 +10939,8 @@ static void runPendencias0312bLogicaTests()
     {
         examFlowAbort();                       /* fecha o que houver no backend do simulador */
         p115FalhaCab = p115FalhaRemove = false;
+        p115FalhasRemove = 0;
+        p115TamFixo = 0u;
         p115Existe = false;
         examStoreSetBackend(&p115Be);
         examStoreInit();
@@ -10987,6 +10996,21 @@ static void runPendencias0312bLogicaTests()
                  alarmsTechActive(ALARM_TECH_STORAGE_FAIL) && examStoreNoteCount() == 1u);
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);
 
+        /* PEN-111, segunda revisao de 03/12: o exame QUE GRAVA nao e cortado
+         * pelo tamanho. Com size() defasado (so o cabecalho e as vagas de
+         * nota, nenhuma amostra), o recorte o zeraria. */
+        {
+            examHeader_t hg;
+            p115TamFixo = 108u + 256u * 64u;
+            const bool leuG = examStoreReadHeader(115u, &hg);
+            const uint32_t cortG = examStoreSamplesCut(115u);
+            p115TamFixo = 0u;
+            navLog << QString("      PEN-111: gravando com size() defasado, contagem %1, cortadas %2")
+                          .arg(leuG ? hg.sampleCount : 999u).arg(cortG);
+            navCheck("PEN-111: o exame que grava nao e cortado por um size() defasado",
+                     prep && leuG && hg.sampleCount > 0u && cortG == 0u);
+        }
+
         /* abortar com o remover recusado */
         p115FalhaRemove = true;
         const bool abortou = examStoreAbort();
@@ -11000,6 +11024,79 @@ static void runPendencias0312bLogicaTests()
         const bool abortou2 = examStoreAbort();
         navCheck("PEN-115: sem gravacao devolve falso; com o remover bom, verdadeiro e o arquivo sai (o vizinho)",
                  semNada && b2 && abortou2 && !p115Existe);
+
+        /* segunda tentativa: a primeira remocao falha, a segunda tira o arquivo */
+        const bool b3 = examStoreBegin(1u, 10000u);
+        p115FalhasRemove = 1;
+        const bool abortou3 = examStoreAbort();
+        const int sobrou = p115FalhasRemove;
+        p115FalhasRemove = 0;
+        navCheck("PEN-115: a remocao que falha uma vez e tentada de novo, e o arquivo sai",
+                 b3 && abortou3 && !p115Existe && sobrou == 0);
+
+        /* pelo examFlow: o Abortar com o remover recusado guarda o id */
+        const uint32_t idF = r8Gravando();
+        p115FalhaRemove = true;
+        examFlowAbort();
+        p115FalhaRemove = false;
+        const uint32_t ficou = examFlowDescarteQueFicou();
+        navLog << QString("      PEN-115: gravando %1, descarte que ficou %2, arquivo %3")
+                      .arg(idF).arg(ficou).arg(p115Existe);
+        navCheck("PEN-115: o Abortar cujo arquivo nao sai guarda o id dele",
+                 idF == 115u && ficou == 115u && p115Existe);
+        /* o vizinho: o descarte seguinte que da certo apaga a marca */
+        const uint32_t idG = r8Gravando();
+        examFlowAbort();
+        navCheck("PEN-115: o descarte seguinte que da certo zera o id guardado (o vizinho)",
+                 idG == 115u && examFlowDescarteQueFicou() == 0u && !p115Existe);
+
+        /* terceira revisao de 04/12: cada chamador do descarte, nao so o
+         * Abortar. Cadastro novo com gravacao em curso e o remover recusado. */
+        const uint32_t idS = r8Gravando();
+        p115FalhaRemove = true;
+        examFlowStartSetup();
+        p115FalhaRemove = false;
+        const uint32_t ficouS = examFlowDescarteQueFicou();
+        navCheck("PEN-115: cadastro novo durante a gravacao, com o remover recusado, guarda o id",
+                 idS == 115u && ficouS == 115u && p115Existe && examFlowState() == EXAM_SETUP);
+        examFlowAbort();
+        p115Existe = false;
+        /* o id do caso anterior sai por um descarte que da certo: sem isso o
+         * caso seguinte leria o 115 velho e passaria verde (controle C6). */
+        (void)r8Gravando();
+        examFlowAbort();
+        const bool limpo = examFlowDescarteQueFicou() == 0u && !p115Existe;
+
+        /* Inicio recusado pelo MAG (desfazInicio), com o remover recusado. */
+        smMudo = false;
+        smRecusa = false;
+        smPaciente(250.0f);
+        sensorsSetBackend(&smBackend);
+        sensorsInit();
+        magSetTransport(magTransporteDeTeste);
+        magEsperaConfirmacao(true);
+        calFactorsMarkDone(appNowEpoch());
+        zmPronto();
+        const bool gD = examFlowStartRecording();
+        const uint32_t idD = examStoreRecordingId();
+        p115FalhaRemove = true;
+        zmRecusa();
+        zmTela();
+        p115FalhaRemove = false;
+        const uint32_t ficouD = examFlowDescarteQueFicou();
+        navLog << QString("      PEN-115: inicio recusado, gravava %1, estado %2, descarte que ficou %3")
+                      .arg(idD).arg((int)examFlowState()).arg(ficouD);
+        navCheck("PEN-115: inicio recusado pelo MAG, com o remover recusado, guarda o id",
+                 limpo && gD && idD == 115u && examStoreRecordingId() == 0u && ficouD == 115u && p115Existe);
+        examFlowAbort();
+        p115Existe = false;
+        magEsperaConfirmacao(false);
+        magSetTransport(nullptr);
+        magReset();
+        magProtoReset();
+        hmbl.monitor.urineN_dg = 0u;
+        simSensorsSetMute(false);
+        simSensorsUseLoop();
 
         examStoreInstallSimBackend();          /* devolve o backend da bateria */
         alarmsSetCondition(ALARM_TECH_STORAGE_FAIL, false);

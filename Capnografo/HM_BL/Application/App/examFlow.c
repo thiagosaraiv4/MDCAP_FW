@@ -52,6 +52,10 @@ static uint32_t    capDesdeMs;     /* desde a ultima tentativa no teto */
  * comecar outro exame. */
 static uint32_t    interruptedId;
 static uint32_t    interruptedLastEpoch;
+/* Exame descartado cujo arquivo NAO saiu do disco (PEN-115, segunda revisao
+ * de 03/12/2026). Vale ate o proximo descarte que der certo; examFlowInit nao
+ * o apaga, porque o descarte vem logo antes dele. */
+static uint32_t    descarteQueFicou;
 
 /* O que o inicio mudou, para o desfazer devolver (desfazInicio). */
 static struct {
@@ -67,6 +71,15 @@ static struct {
 
 static void gravaAmostra(void);
 static void desfazInicio(void);
+
+/* Descarta a gravacao em curso e guarda o id se o arquivo ficou no disco
+ * (PEN-115). Os tres caminhos que desfazem a gravacao passam por aqui. */
+static void descartaGravacao(void)
+{
+    const uint32_t id = examStoreRecordingId();
+    if(id == 0u) return;
+    descarteQueFicou = examStoreAbort() ? 0u : id;
+}
 
 void examFlowInit(void)
 {
@@ -139,6 +152,11 @@ examContext_t examFlowContext(void)
 uint32_t examFlowLastExamId(void)
 {
     return lastExamId;
+}
+
+uint32_t examFlowDescarteQueFicou(void)
+{
+    return descarteQueFicou;
 }
 
 uint32_t examFlowMonitorExamId(void)
@@ -242,7 +260,7 @@ void examFlowStartSetup(void)
          * no abortar, MAG_EM_EXAME sem exame deste lado recusa a calibracao
          * seguinte, e a tela a aprova sem o comando ter saido. */
         (void)magEncerraExame();
-        examStoreAbort();
+        descartaGravacao();
     }
 
     forgetPreviousExam();
@@ -310,6 +328,14 @@ static const uint8_t trocaEstadoDe[ENTRA_N] = {
     [ENTRA_CALIBRACAO]  = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY) | ORIGEM(EXAM_FINISHED),
     [ENTRA_MONITORACAO] = ORIGEM(EXAM_IDLE) | ORIGEM(EXAM_SETUP) | ORIGEM(EXAM_CALIBRATING) | ORIGEM(EXAM_READY),
 };
+/* Um bit por estado num uint8_t (segunda revisao de 03/12/2026): um estado
+ * novo depois de EXAM_FINISHED, com numero 8 ou mais, cairia fora da mascara
+ * e seria recusado calado. A sentinela EXAM_STATE_COUNT fica por ultimo no
+ * enum (examFlow.h), entao estado acrescentado em qualquer lugar a empurra
+ * (terceira revisao de 04/12/2026: com EXAM_FINISHED, um estado posto depois
+ * dele escapava). */
+EXAM_STATIC_ASSERT((unsigned)EXAM_STATE_COUNT <= 8u * sizeof(trocaEstadoDe[0]),
+                   "estado novo nao cabe na mascara de trocaEstadoDe: alargar o tipo");
 
 /** A entrada troca o estado a partir do estado de agora? */
 static bool entradaTrocaEstado(int entrada)
@@ -549,7 +575,7 @@ void examFlowAbort(void)
      * salvo, e o proximo so comeca por examFlowStartSetup, que esquece do
      * mesmo jeito. */
     if(state == EXAM_RECORDING) {
-        examStoreAbort();
+        descartaGravacao();
         forgetPreviousExam();
     }
 
@@ -724,7 +750,7 @@ static void desfazInicio(void)
     const bool     deEncerrado = (antesDoInicio.state == EXAM_FINISHED);
     const uint16_t nitrogenio  = deEncerrado ? antesDoInicio.urineN_dg : hmbl.monitor.urineN_dg;
 
-    examStoreAbort();
+    descartaGravacao();
     forgetPreviousExam();
     hmbl.monitor.urineN_dg = nitrogenio;
 

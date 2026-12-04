@@ -1,6 +1,23 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **03/12/2026, tarde e começo da noite, sem kit e sem MAG** ("faça as que dá pra fazer sem kit e mag e à noite fazemos com o kit"). **Commit local, sem push.**
+> Última atualização: **04/12/2026, segunda revisão do firmware, sem kit e sem MAG.** Sem commit (o `d4bca33` de 03/12 segue local, sem push).
+>
+> Dois revisores só de leitura conferiram contra o código antigo (`b89421d`) os 8 itens de firmware de 03/12. **Existiam:** PEN-112 (o mais importante: a placa final compilava sem falar com o MAG), PEN-117 (os quatro limites da referência do cilindro eram inalcançáveis pelo botão) e PEN-115. **Latentes:** 109, 111, 116 e 130. **Não era defeito:** 169 (as 18 combinações dão o mesmo de antes).
+>
+> **Corrigido a partir da revisão:**
+>
+> - PEN-111: o exame que grava não é mais cortado pelo tamanho (um `size()` atrasado, como FatFS sem `f_sync`, esconderia amostras).
+> - PEN-115: o remover é tentado duas vezes, e os três caminhos de descarte passam por `descartaGravacao()`, que guarda o id em `examFlowDescarteQueFicou()`. O que a tela mostra é a decisão 61.
+> - PEN-169: `EXAM_STATIC_ASSERT` para a máscara de 8 bits (conferido à mão: com a sabotagem o build falha).
+> - PEN-112: a configuração da placa final (MAG pela UART4, sem o USB de andaime) compila com os 7 avisos e nenhum símbolo de USB (`bancada-12\sem-kit-0312\produto-sem-andaime`). Backlight e buzzer continuam presos a `HM_BL_BOARD_DK2`.
+>
+> **Fica:** PEN-109 não detecta o MAG congelado (o firmware numera os quadros dele): nova PEN-175. PEN-130: a placa final precisa de U5G9 com SMPS (sufixo Q) ou de `PWR_LDO_SUPPLY`, senão o firmware novo para no arranque. PEN-116: firmware antigo lendo o bloco MDCL perde os limites (falha segura, para as notas de liberação).
+>
+> **Verificado:** bateria sem janela **1813/0**; controles `pendencias-0312c.py` C1 a C6 pegos e as âncoras refeitas (M7, Z20, Z26, S115b); firmware em `bancada-12\sem-kit-0312\fw-final-4\` (D1-U0 `37839b75`, D0-U0 `6e6eeb7a`, D0-U1 `2314bf8b`, iguais ao `fw-final-3`: as mudanças da terceira rodada não geram código), 7 avisos. O `fw-final-2` ficou velho.
+>
+> **Terceira rodada (os mesmos dois revisores, sobre a árvore de trabalho):** PEN-111 resolvida; PEN-115 certa no código, mas os casos só cobriam o Abortar, e trocar o cadastro novo ou o início recusado de volta para `examStoreAbort()` passaria verde. Agora há um caso por chamador (controles C5 e C6). No começo o C6 passou verde: o caso lia o id 115 deixado pelo caso anterior, e foi corrigido com um descarte bom antes e a pré-condição `limpo`. PEN-169: o assert dependia de `EXAM_FINISHED` ser o último do enum; agora há a sentinela `EXAM_STATE_COUNT`. Conferido à mão numa cópia: com três estados depois de `EXAM_FINISHED` o build para no assert, e o original compila. O comentário da PEN-111 foi corrigido (a contagem é a do cabeçalho gravado, não a da RAM). **Fica para a decisão 61:** a marca do descarte tem uma vaga só, não sobrevive ao reset e nenhuma tela a mostra; o órfão aparece como "interrompido". A placa final (`produto-sem-andaime-4`) compila, 7 avisos, sem símbolo de USB (o único `usb` do `nm` é `StatusBar`).
+
+> Antes, **03/12/2026, tarde e começo da noite, sem kit e sem MAG** ("faça as que dá pra fazer sem kit e mag e à noite fazemos com o kit"). **Commit local, sem push.**
 >
 > **Código** (casos na bateria e controles em `tools/controles/pendencias-0312b.py`, 37 de 37 pegos):
 >

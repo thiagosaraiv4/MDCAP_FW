@@ -383,6 +383,35 @@ NANO     = -specs=nano.specs
 # cai no seguinte e afins em codigo novo. O build do CubeIDE segue so com -Wall.
 WARN     = -Wall -Wextra -Wno-unused-parameter
 
+# AVISOS SO DO CODIGO PROPRIO (MISRA, PEN-058, 07/12/2026). Cada um cobre uma
+# regra MISRA C sem ferramenta paga: -Wshadow (5.3), -Wswitch-default (16.4),
+# -Wimplicit-fallthrough (16.3), -Wvla (18.8), -Wundef (20.9: macro nao
+# definida num #if vale 0 calada, a familia da PEN-112). Medido antes de
+# ligar: no codigo proprio, um -Wundef (stm32u5xx_it.c) e um -Wshadow
+# (Application/Drivers/Rtc/Rtc.hpp), ambos corrigidos; no de terceiros
+# (LVGL, HAL e USB da ST, BSP, BQ27441 da SparkFun, porte do stb_truetype)
+# dariam 46 -- por isso so para os fontes de Application/App,
+# Application/Commons e Core/Src. Ficam de fora Application/Fonts (porte do
+# stb) e Application/Devices (bibliotecas de terceiros). So o make: o build
+# do CubeIDE (.cproject) nao recebe estes avisos nem o -isystem abaixo. Ver
+# D:\arquivo-capnografo\cppcheck\gcc-avisos\RESULTADO-2026-12-07.md.
+WARN_PROPRIO = -Wshadow -Wswitch-default -Wimplicit-fallthrough -Wvla -Wundef
+# Os cabecalhos da HAL e do USB da ST que o codigo proprio inclui entram como
+# de sistema SO nessa compilacao, para o aviso apontar o nosso codigo e nao o
+# #if deles (sem isto o build deu 224 avisos, nenhum de codigo nosso:
+# D:\arquivo-capnografo\bancada-12\sem-kit-0312\fw-misra-1). Application/Drivers
+# NAO entra: o Rtc.hpp e nosso, e esconde-lo calou um -Wshadow real (revisao
+# de 07/12/2026). O -isystem tambem cala aviso dentro de macro desses
+# cabecalhos expandida no nosso codigo; os .c da HAL e do USB continuam
+# compilando sem ele.
+# Com -isystem o mesmo -I e ignorado e a pasta e procurada depois das outras;
+# nenhum nome de cabecalho se repete entre elas, e o binario saiu identico
+# (mesmo sha256 nas tres configuracoes).
+SISTEMA_PROPRIO = -isystem Drivers/STM32U5xx_HAL_Driver/Inc \
+                  -isystem Middlewares/ST/STM32_USB_Device_Library/Core/Inc \
+                  -isystem Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc
+proprio = $(if $(filter Application/App/% Application/Commons/% Core/Src/%,$<),$(WARN_PROPRIO) $(SISTEMA_PROPRIO))
+
 CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) $(WARN) -fdata-sections -ffunction-sections
 CFLAGS  += -std=gnu11
 CXXFLAGS = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) $(WARN) -fdata-sections -ffunction-sections
@@ -421,11 +450,11 @@ $(BUILD)/up/%.o: ../%.cpp Makefile
 
 $(BUILD)/%.o: %.c Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
+	$(CC) -c $(CFLAGS) $(proprio) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
 
 $(BUILD)/%.o: %.cpp Makefile
 	@mkdir -p $(dir $@)
-	$(CXX) -c $(CXXFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
+	$(CXX) -c $(CXXFLAGS) $(proprio) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
 
 $(BUILD)/%.o: %.s Makefile
 	@mkdir -p $(dir $@)

@@ -182,7 +182,7 @@ void DMA2D_IRQHandler(void)
     /* Limpa a bandeira de fim de transferencia antes de avisar o LVGL: deixar a
      * bandeira posta reentra na interrupcao para sempre. */
     DMA2D->IFCR = DMA2D_IFCR_CTCIF;
-#if LV_USE_DRAW_DMA2D_INTERRUPT
+#if defined(LV_USE_DRAW_DMA2D_INTERRUPT) && LV_USE_DRAW_DMA2D_INTERRUPT   /* MISRA 20.9 */
     lv_draw_dma2d_transfer_complete_interrupt_handler();
 #endif
 }

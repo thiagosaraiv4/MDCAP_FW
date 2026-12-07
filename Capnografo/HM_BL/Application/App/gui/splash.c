@@ -427,7 +427,7 @@ static void startShine(void)
     lv_timer_set_period(lv_anim_get_timer(), 8);
 }
 
-void SplashInit()
+void SplashInit(void)
 {
     buildSplashVisual();
 

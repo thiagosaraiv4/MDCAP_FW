@@ -67,6 +67,7 @@
 #if HM_BL_MAG_UART4   /* placa.h (PEN-112) */
 
 #include "mag_uart.h"
+#include "stm32u5xx_it.h"   /* UART4_IRQHandler */
 #if HM_BL_USB_ANDAIME
 #include "usbd_cdc_if.h"
 #endif

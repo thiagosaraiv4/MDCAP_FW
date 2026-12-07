@@ -447,7 +447,7 @@ void initTTfont(void);
  * This function sets up the application, initializing all necessary components
  * and preparing the system for execution.
  */
-void appInit();
+void appInit(void);
 /** Um disparo do timer do alarme com 100 ms fixos, para a bateria. */
 void appAlarmTaskForTest(void);
 /** Um disparo do timer do alarme como o LVGL o faz, com o tempo real desde o
@@ -563,18 +563,18 @@ bool appLocalTimeFromEpoch(uint32_t epoch, struct tm * out);
  */
 void appFormatClock(const struct tm * t, char * out, uint32_t n, bool withSeconds);
 
-void displayInit();
+void displayInit(void);
 
-void initPowerManager();
+void initPowerManager(void);
 
-void BatteryStats();
+void BatteryStats(void);
 
-void main_app();
+void main_app(void);
 
-void PowerInit();
-void PowerDown();
-void powerOn();
-void powerOff();
+void PowerInit(void);
+void PowerDown(void);
+void powerOn(void);
+void powerOff(void);
 
 /* Versao do firmware, num lugar so. A tela inicial e a de servico liam "v1.0"
  * escrito na mao em cada uma. */

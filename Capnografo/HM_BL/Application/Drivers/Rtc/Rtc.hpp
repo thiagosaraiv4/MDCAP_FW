@@ -14,7 +14,9 @@
 
 class Rtc {
 public:
-	Rtc(RTC_HandleTypeDef *hrtc) : hrtc_(hrtc) {}
+	/* O parametro nao se chama hrtc: escondia o global de main.h (MISRA 5.3,
+	 * -Wshadow, 07/12/2026). */
+	Rtc(RTC_HandleTypeDef *handle) : hrtc_(handle) {}
 
     /* O RTC EXISTE?
      *

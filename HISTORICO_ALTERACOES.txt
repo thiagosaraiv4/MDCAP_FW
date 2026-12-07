@@ -441,3 +441,9 @@ contagem e da bateria rodada sem janela, nao da rodada oficial.
          EXAM_STATE_COUNT na checagem da tabela (PEN-169), comentario da
          PEN-111 corrigido. Bateria 1813/0 (sem janela), controles C1 a C6
          pegos. Nada disso foi visto no kit
+- 07/12  MISRA sem ferramenta paga: o make liga -Wshadow, -Wswitch-default,
+         -Wimplicit-fallthrough, -Wvla e -Wundef so no codigo proprio, com a
+         HAL e o USB da ST por -isystem; prototipos f(void) e num cabecalho
+         (regras 8.2 e 8.4); -Wshadow do Rtc.hpp corrigido. Binarios com o
+         mesmo sha256, bateria 1813/0 (sem janela), unidade 37/0. Nada disso
+         foi visto no kit

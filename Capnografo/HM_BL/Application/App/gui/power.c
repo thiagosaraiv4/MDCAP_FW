@@ -30,7 +30,7 @@ extern void SystemClock_Config(void);
  *
  * @note This function should be called once before showing the Splash Screen.
  */
-void PowerInit()
+void PowerInit(void)
 {
 	// Create and configure main page
 	wd_powerPage = lv_obj_create(lv_screen_active());
@@ -47,7 +47,7 @@ void PowerInit()
 	lv_timer_pause(powerTimer);
 }
 
-void powerOff()
+void powerOff(void)
 {
 	PowerDown();
 	lv_obj_add_flag(StatusBar, LV_OBJ_FLAG_HIDDEN);
@@ -56,7 +56,7 @@ void powerOff()
 	lv_timer_resume(powerTimer);
 }
 
-void powerOn()
+void powerOn(void)
 {
 	//hmbl.powerOn = true;
 	//	lv_obj_add_flag(wd_powerPage, LV_OBJ_FLAG_HIDDEN);

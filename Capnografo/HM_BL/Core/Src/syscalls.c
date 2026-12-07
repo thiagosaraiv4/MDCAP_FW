@@ -63,6 +63,18 @@
 
 #include "main.h"   /* HmblSbrkRecusado */
 
+/* Prototipos proprios (MISRA 8.4, 07/12/2026): quem chama e a newlib, pelo
+ * nome, e o <unistd.h> dela so os declara sob guardas que este build nao
+ * liga. Mesmo motivo do _sbrk, mais abaixo. */
+int _close(int arquivo);
+int _fstat(int arquivo, struct stat * st);
+int _getpid(void);
+int _isatty(int arquivo);
+int _kill(int pid, int sinal);
+int _lseek(int arquivo, int posicao, int origem);
+int _read(int arquivo, char * destino, int tamanho);
+int _write(int arquivo, char * origem, int tamanho);
+
 int _close(int arquivo)
 {
     (void)arquivo;

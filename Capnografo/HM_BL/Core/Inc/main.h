@@ -95,6 +95,16 @@ extern volatile uint32_t g_falta;
  * outras quedas (tela vermelha, LEDs alternando). Em stm32u5xx_it.c. */
 void HmblSbrkRecusado(void);
 
+/* Prototipos num cabecalho so (MISRA 8.4, 07/12/2026): antes cada chamador
+ * os declarava a mao, e o compilador nao conferia definicao contra uso.
+ * board_shim.c: */
+void BoardShim_GpioInit(void);
+void BoardShim_TimersInit(void);
+void BoardShim_RtcInit(void);
+void HmblGpuNaoRespondeu(void);   /* chamada do driver NemaGFX do LVGL */
+/* stm32u5xx_it.c: */
+void HmblPainelDeFalta(void);
+
 /* Quantas vezes a GPU2D reclamou de erro.
  *
  * Zero e o esperado. Diferente de zero com a tela congelada quer dizer que o

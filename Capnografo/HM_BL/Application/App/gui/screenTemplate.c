@@ -32,7 +32,7 @@ static void screenTemplateTask(lv_timer_t * timer);
  * @note This function should be called once before using any other functions
  *       related to the Screen Template.
  */
-void ScreenTemplateInit()
+void ScreenTemplateInit(void)
 {
     // Uncomment the following line to create an LVGL timer for the screenTemplateTask
     // lv_timer_create(screenTemplateTask, 100, NULL);

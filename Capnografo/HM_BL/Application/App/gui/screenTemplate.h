@@ -18,7 +18,7 @@ extern "C" {
 
 #include "lvgl.h"
 
-void ScreenTemplateInit();
+void ScreenTemplateInit(void);
 
 #ifdef __cplusplus
 }

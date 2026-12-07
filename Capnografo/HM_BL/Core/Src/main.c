@@ -170,10 +170,6 @@ static void touchpad_read_cb(lv_indev_t * indev, lv_indev_data_t * data);
 static void keypad_read(lv_indev_t * indev, lv_indev_data_t * data);
 static void perf_disp_event_cb(lv_event_t * e);
 
-void BoardShim_GpioInit(void);
-void BoardShim_TimersInit(void);
-void BoardShim_RtcInit(void);
-
 int main(void)
 {
     HAL_Init();
@@ -772,7 +768,6 @@ void SystemClock_Config(void)
  * de travar, e o LED aceso diz que foi por aqui. Continua sem reinicio: o
  * watchdog (R-1) so com a placa no depurador.
  */
-void HmblPainelDeFalta(void);   /* stm32u5xx_it.c */
 
 void Error_Handler(void)
 {

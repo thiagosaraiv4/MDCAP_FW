@@ -22,8 +22,8 @@ extern "C" {
  *  teste de navegacao precisa saber se ela esta visivel. */
 extern lv_obj_t * wd_general;
 
-void screenGeneralInit();
-void loadGeneralScreen();
+void screenGeneralInit(void);
+void loadGeneralScreen(void);
 
 /** Reescreve os textos desta tela no idioma corrente. Chamada por
  *  i18nRetranslateAll(). */
@@ -51,7 +51,7 @@ lv_obj_t * generalThemeDropdown(void);
 /** O seletor de idioma: a bateria confere que escolher ja grava (25/11/2026). */
 lv_obj_t * generalIdiomDropdown(void);
 
-void generaltranslateWidgets();
+void generaltranslateWidgets(void);
 
 
 #ifdef __cplusplus

@@ -1,6 +1,17 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **04/12/2026, segunda revisão do firmware, sem kit e sem MAG.** Sem commit (o `d4bca33` de 03/12 segue local, sem push).
+> Última atualização: **07/12/2026, avisos do GCC para o MISRA e protótipos, sem kit.** Sem commit; o `main` está 2 à frente do origin (`d4bca33`, `edf676c`).
+>
+> O Thiago pediu ("pode ligar os cinco avisos e corrigir os protótipos"):
+>
+> - O Makefile liga `-Wshadow -Wswitch-default -Wimplicit-fallthrough -Wvla -Wundef` (regras MISRA 5.3, 16.4, 16.3, 18.8 e 20.9) só para `Application/App`, `Application/Commons` e `Core/Src`.
+> - Nessas compilações, os cabeçalhos da HAL e do USB da ST entram por `-isystem`. Só o `make`: o build do CubeIDE não recebe.
+> - Protótipos: 21 `f()` viraram `f(void)` (regra 8.2). As funções sem protótipo ganharam um no cabeçalho (regra 8.4): `BoardShim_*`, `HmblGpuNaoRespondeu` e `HmblPainelDeFalta` em `main.h`, os tratadores de interrupção em `stm32u5xx_it.h` e os syscalls no próprio `syscalls.c`.
+> - `#if defined(...)` no DMA2D de `stm32u5xx_it.c`. O parâmetro `hrtc` do `Rtc.hpp` virou `handle`: escondia o global de `main.h`. Quem achou foi a revisão, porque o primeiro Makefile punha `Application/Drivers` em `-isystem` e calava o aviso.
+>
+> **Verificado:** as três configurações com os 7 avisos de sempre e os MESMOS sha256 (`37839b75`, `6e6eeb7a`, `2314bf8b`; `bancada-12\sem-kit-0312\fw-misra-3`); a placa final compila; bateria sem janela 1813/0 (0 sumiram); testes de unidade 37/0. Controle negativo: um arquivo com as cinco infrações dispara os cinco avisos em `Application/App` e nenhum em `Application/Library`; o `hrtc` devolvido ao `Rtc.hpp` volta a dar `-Wshadow`. Dois revisores só de leitura: nenhum defeito nas assinaturas; o do `-isystem` foi corrigido. Medição em `D:\arquivo-capnografo\cppcheck\gcc-avisos\`. A adoção do MISRA (C:2025, recomendada) segue com o Thiago (item 52, PEN-058).
+
+> Antes, **04/12/2026, segunda revisão do firmware, sem kit e sem MAG.** Sem commit (o `d4bca33` de 03/12 segue local, sem push).
 >
 > Dois revisores só de leitura conferiram contra o código antigo (`b89421d`) os 8 itens de firmware de 03/12. **Existiam:** PEN-112 (o mais importante: a placa final compilava sem falar com o MAG), PEN-117 (os quatro limites da referência do cilindro eram inalcançáveis pelo botão) e PEN-115. **Latentes:** 109, 111, 116 e 130. **Não era defeito:** 169 (as 18 combinações dão o mesmo de antes).
 >

@@ -179,7 +179,7 @@ static void applyMdiTheme(void)
     lv_obj_set_style_text_color(lb_back, COL_TEXT, 0);
 }
 
-void screenGeneralInit()
+void screenGeneralInit(void)
 {
     wd_general = lv_obj_create(lv_screen_active());
     lv_obj_set_size(wd_general, 800, 440);
@@ -747,7 +747,7 @@ static void syncDropdownsToModel(void)
     lv_dropdown_set_selected(cb_theme,      (uint32_t)themePending());
 }
 
-void loadGeneralScreen()
+void loadGeneralScreen(void)
 {
     syncRollersToClock();
     syncDropdownsToModel();

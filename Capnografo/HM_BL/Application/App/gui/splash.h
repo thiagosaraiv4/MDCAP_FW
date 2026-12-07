@@ -9,7 +9,7 @@ extern "C" {
 
 extern lv_obj_t * wd_splashPage;
 
-void SplashInit();
+void SplashInit(void);
 
 /** Desenha a abertura com o brilho parado na posicao dada (0..1000), sem
  *  animacao e sem reinicializar as telas. Existe para a captura: o splash real

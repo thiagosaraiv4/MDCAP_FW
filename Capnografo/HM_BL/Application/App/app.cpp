@@ -21,6 +21,10 @@
 #include <stdio.h>
 #include <main.h>
 #include <Drivers.hpp>
+#include "gui/guiNav.h"
+#include "gui/calCharts.h"
+#include "gui/calResults.h"
+#include <string.h>
 
 /* POR ULTIMO: daqui para baixo, regravar o mesmo texto ou a mesma cor nao pede
  * desenho. Ver guiSame.h (bancada 2, 11/11/2026). */
@@ -179,6 +183,99 @@ static void alarmPasso(uint32_t dtMs)
 void appAlarmTaskForTest(void) { alarmPasso(ALARM_TICK_MS); }
 void appAlarmTaskRealForTest(void) { alarmTask(NULL); }
 
+/* A identificacao do paciente na barra de status. Sai de appTask para ter um
+ * gancho de teste: a bateria nao roda o timer de 1 s. */
+static void statusPatientRefresh(void)
+{
+    /* Quem esta sendo medido, e em que pe esta.
+     *
+     * Repete o que o cabecalho da monitoracao ja diz, e de proposito: aquele
+     * cabecalho some quando se abre ajustes ou a lista de exames, e e
+     * exatamente ai que o operador precisa lembrar que ha exame correndo. */
+    const char * who = hmbl.patient.name[0] ? hmbl.patient.name
+                                             : TXT(STR_NO_PATIENT);
+    const bool gravando  = (examFlowState() == EXAM_RECORDING);
+
+    /* CEDE ESPACO AO ALARME, em vez de disputar o mesmo pixel.
+     *
+     * A faixa de alarme comeca em x=200 e cresce para a direita; este
+     * rotulo comeca em x=12 e crescia sem limite. Com "Demo Ventilador -
+     * gravando" e a calibracao vencida ao mesmo tempo, os dois textos
+     * ficaram um por cima do outro e nenhum dos dois se lia -- reportado por
+     * uso em 21/08/2026, com foto.
+     *
+     * Durante alarme, sobra so o essencial: que HA exame correndo. O nome
+     * some porque o alarme e informacao de seguranca e o nome nao e, e
+     * porque a IEC 60601-1-8 pede o sinalizador visivel independentemente do
+     * que o operador esteja olhando. Sem alarme o rotulo volta inteiro.
+     *
+     * A largura fixa vale para os DOIS casos: nome longo de paciente
+     * atravessaria o relogio do centro mesmo sem alarme nenhum. */
+    const bool comAlarme = (alarmsHighest() != ALARM_PRIO_NONE);
+    const int32_t largura = comAlarme ? 170 : 288;
+
+    lv_obj_set_width(lb_patient_data, largura);
+
+    /* O NOME UMA VEZ SO POR TELA (Thiago, 08/12/2026, no kit: "aparece 3
+     * vezes o nome nessa tela, acho que e muito").
+     *
+     * A monitoracao ja tira este rotulo da barra (guiRegisterChrome). O
+     * grafico ampliado e o resultado dizem de quem e o exame no rodape e no
+     * cabecalho, entao aqui:
+     *  - gravando, com o grafico do exame que esta gravando na frente: so
+     *    "gravando";
+     *  - gravando, com OUTRO exame na frente (resultado ou grafico de um
+     *    exame salvo): o nome fica, encurtado -- e ele que diz que o exame
+     *    aberto nao e o que esta correndo;
+     *  - sem gravar, no resultado e no grafico: nada, a tela ja identifica.
+     * Nas outras telas (ajustes, lista de exames) o nome fica, que e onde o
+     * comentario de cima diz que ele faz falta. */
+    lv_obj_t * const pagina = guiCurrentPage();
+    const bool naTelaDoExame = (pagina != NULL)
+        && (pagina == wd_calResultsPage || pagina == wd_calChartsPage);
+    const bool graficoAoVivo = (pagina != NULL) && (pagina == wd_calChartsPage)
+        && calChartsViewIsLive();
+    const bool semNome = comAlarme || (gravando ? graficoAoVivo : naTelaDoExame);
+
+    /* Encurta o NOME e preserva o "  -  gravando": com LONG_DOT o corte
+     * caia no fim, que e justamente o estado (nome de 49 letras, 08/12). */
+    /* Roda a cada segundo, e encurtar mede o texto uma vez por letra tirada:
+     * so refaz quando alguma entrada muda. O ponteiro do STR_RECORDING muda com
+     * o idioma, entao a troca de idioma tambem refaz. */
+    static char          cacheWho[sizeof(hmbl.patient.name)];
+    static const char *  cacheRec;
+    static int32_t       cacheLargura = -1;
+    static bool          cacheGravando, cacheSemNome;
+    if(cacheLargura == largura && cacheGravando == gravando && cacheSemNome == semNome
+       && cacheRec == TXT(STR_RECORDING) && strcmp(cacheWho, who) == 0) return;
+    lv_snprintf(cacheWho, sizeof(cacheWho), "%s", who);
+    cacheRec = TXT(STR_RECORDING);
+    cacheLargura = largura;
+    cacheGravando = gravando;
+    cacheSemNome = semNome;
+
+    char txt[sizeof(hmbl.patient.name) + 40];
+    if(gravando) {
+        if(semNome) {
+            lv_snprintf(txt, sizeof(txt), "%s", TXT(STR_RECORDING));
+        }
+        else {
+            char sufixo[40];
+            lv_snprintf(sufixo, sizeof(sufixo), "  -  %s", TXT(STR_RECORDING));
+            guiFitTail(txt, sizeof(txt), who, sufixo, &lv_font_tt_20, largura);
+        }
+        lv_obj_set_style_text_color(lb_patient_data, COL_ACCENT, 0);
+    }
+    else {
+        if(semNome) txt[0] = '\0';
+        else        guiFitTail(txt, sizeof(txt), who, "", &lv_font_tt_20, largura);
+        lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
+    }
+    lv_label_set_text(lb_patient_data, txt);   /* guiLabelSetText: so redesenha se mudou */
+}
+
+void appStatusPatientRefreshForTest(void) { statusPatientRefresh(); }
+
 void appTask(lv_timer_t * timer)
 {
     LV_UNUSED(timer);
@@ -225,46 +322,7 @@ void appTask(lv_timer_t * timer)
                    sizeof(timeStr) - (size_t)plen - dlen, true);
     lv_label_set_text(ic_dateTime, timeStr);
 
-    /* Quem esta sendo medido, e em que pe esta.
-     *
-     * Repete o que o cabecalho da monitoracao ja diz, e de proposito: aquele
-     * cabecalho some quando se abre ajustes ou a lista de exames, e e
-     * exatamente ai que o operador precisa lembrar que ha exame correndo. */
-    {
-        const char * who = hmbl.patient.name[0] ? hmbl.patient.name
-                                                 : TXT(STR_NO_PATIENT);
-        const bool gravando  = (examFlowState() == EXAM_RECORDING);
-
-        /* CEDE ESPACO AO ALARME, em vez de disputar o mesmo pixel.
-         *
-         * A faixa de alarme comeca em x=200 e cresce para a direita; este
-         * rotulo comeca em x=12 e crescia sem limite. Com "Demo Ventilador -
-         * gravando" e a calibracao vencida ao mesmo tempo, os dois textos
-         * ficaram um por cima do outro e nenhum dos dois se lia -- reportado por
-         * uso em 21/08/2026, com foto.
-         *
-         * Durante alarme, sobra so o essencial: que HA exame correndo. O nome
-         * some porque o alarme e informacao de seguranca e o nome nao e, e
-         * porque a IEC 60601-1-8 pede o sinalizador visivel independentemente do
-         * que o operador esteja olhando. Sem alarme o rotulo volta inteiro.
-         *
-         * A largura fixa vale para os DOIS casos: nome longo de paciente
-         * atravessaria o relogio do centro mesmo sem alarme nenhum. */
-        const bool comAlarme = (alarmsHighest() != ALARM_PRIO_NONE);
-
-        lv_obj_set_width(lb_patient_data, comAlarme ? 170 : 288);
-
-        if(gravando) {
-            if(comAlarme) lv_label_set_text(lb_patient_data, TXT(STR_RECORDING));
-            else          lv_label_set_text_fmt(lb_patient_data, "%s  -  %s", who,
-                                                TXT(STR_RECORDING));
-            lv_obj_set_style_text_color(lb_patient_data, COL_ACCENT, 0);
-        }
-        else {
-            lv_label_set_text(lb_patient_data, comAlarme ? "" : who);
-            lv_obj_set_style_text_color(lb_patient_data, COL_TEXT_TER, 0);
-        }
-    }
+    statusPatientRefresh();
 
     BatteryStats();
 
@@ -400,6 +458,10 @@ void appInit()
      * paciente e vai por cima do relogio, e por cima da faixa de alarme. A
      * largura efetiva e reajustada a cada quadro em appTask(). */
     lv_obj_set_width(lb_patient_data, 288);
+    /* Uma linha: com altura automatica o LONG_DOT QUEBRA em vez de cortar, e a
+     * segunda linha saia cortada pela barra (nome de 49 letras, kit, 08/12).
+     * O texto ja vem encurtado por guiFitTail; isto e a rede de baixo. */
+    lv_obj_set_height(lb_patient_data, lv_font_get_line_height(&lv_font_tt_20));
     lv_label_set_long_mode(lb_patient_data, LV_LABEL_LONG_DOT);
     lv_label_set_text(lb_patient_data, TXT(STR_NO_PATIENT));
 

@@ -44,9 +44,8 @@ SABOTAGENS = [
      'para': '        lv_label_set_text(lb_cfVal[CF_WHEN], "00/01/1900  00:00");'},
     {'id': 'C8', 'o_que': 'o resultado volta a calar a data em vez de dizer que nao ha',
      'arquivo': RES, 'espera': 'D-15:',
-     'de': '        lv_snprintf(out, n, "%s \\xC2\\xB7 %s",\n'
-           '                    nome[0] ? nome : TXT(STR_UNIDENTIFIED), TXT(STR_NO_DATE));',
-     'para': '        lv_snprintf(out, n, "%s", nome[0] ? nome : TXT(STR_UNIDENTIFIED));'},
+     'de': '        lv_snprintf(resto, nResto, " \\xC2\\xB7 %s", TXT(STR_NO_DATE));',
+     'para': '        resto[0] = 0;'},
     {'id': 'C9', 'o_que': 'o seletor de ano volta a comecar em 2024',
      'arquivo': GER, 'espera': 'D-15:',
      'de': '#define ROLLER_YEAR0 APP_CLOCK_YEAR_MIN\nconst char * cstr_year= "2026\\n2027',

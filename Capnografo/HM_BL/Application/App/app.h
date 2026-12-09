@@ -444,6 +444,8 @@ void appAlarmTaskForTest(void);
 /** Um disparo do timer do alarme como o LVGL o faz, com o tempo real desde o
  *  disparo anterior (PEN-088). */
 void appAlarmTaskRealForTest(void);
+/** Reescreve a identificacao do paciente na barra, como appTask faz a cada segundo. */
+void appStatusPatientRefreshForTest(void);
 
 /**
  * Grava data e hora no RTC.

@@ -1308,6 +1308,9 @@ void calChartsInit(void)
      * de "Energia acumulada" e dos botoes. */
     lb_who = lv_label_create(wd_calChartsPage);
     lv_obj_set_width(lb_who, 760);
+    /* Uma linha: com altura automatica o LONG_DOT quebra em vez de cortar. O
+     * texto ja vem encurtado por guiFitTail; isto e so a rede de baixo. */
+    lv_obj_set_height(lb_who, lv_font_get_line_height(&lv_font_tt_14));
     lv_label_set_long_mode(lb_who, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_who, &lv_font_tt_14, 0);
     lv_obj_set_style_text_color(lb_who, COL_TEXT_SEC, 0);
@@ -1631,8 +1634,12 @@ void calChartsSetSource(uint32_t examId)
 static void refreshWho(void)
 {
     char buf[EXAM_NAME_LEN + 40];
-    if(calResultsWhoText(viewExam(), buf, sizeof(buf))) lv_label_set_text(lb_who, buf);
-    else lv_label_set_text(lb_who, hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_UNIDENTIFIED));
+    /* Encurta o nome e deixa a data inteira (08/12/2026, nome de 49 letras). */
+    if(!calResultsWhoFit(viewExam(), buf, sizeof(buf), &lv_font_tt_14, lv_obj_get_width(lb_who))) {
+        guiFitTail(buf, sizeof(buf), hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_UNIDENTIFIED),
+                   "", &lv_font_tt_14, lv_obj_get_width(lb_who));
+    }
+    lv_label_set_text(lb_who, buf);
 }
 
 /**
@@ -1705,6 +1712,7 @@ void loadCalChartsScreen(calChartTile_t tile)
 lv_obj_t * calChartsTitle(void) { return lb_title; }
 lv_obj_t * calChartsEnergyLabel(void) { return lb_energyNow; }
 lv_obj_t * calChartsWhoLabel(void) { return lb_who; }
+bool calChartsViewIsLive(void) { return viewIsLive(); }
 
 const int32_t * calChartsGasesArray(void)
 {

@@ -112,6 +112,33 @@ void guiBack(void);
 /** Ha para onde voltar? Util para esconder o botao em vez de deixa-lo morto. */
 bool guiCanGoBack(void);
 
+/** A pagina que o ultimo guiShowPage pos na frente; NULL antes do primeiro. */
+lv_obj_t * guiCurrentPage(void);
+
+/**
+ * @brief Escreve em `dst` o texto `head` + `tail` que cabe em `width` px.
+ *
+ * Se nao couber, encurta o HEAD num limite de caractere UTF-8, sem espaco antes
+ * das reticencias, e poe "..." antes do tail, que sai sempre inteiro. O tail e
+ * o que diz o estado ("  -  gravando") ou a data; o nome e o que pode ser
+ * cortado. Se nem "..." + tail couber na largura, sai "..." + tail assim
+ * mesmo. O tail so sai inteiro se `cap` comportar strlen(tail) + 4.
+ *
+ * Existe porque o LV_LABEL_LONG_DOT com altura automatica QUEBRA a linha em vez
+ * de cortar, e mesmo com altura fixa ele cortaria o FIM, que e o tail. Achado
+ * no kit em 08/12/2026 com um nome de 49 caracteres: a barra de status e o
+ * cabecalho do resultado quebravam em duas linhas e a segunda sumia cortada.
+ *
+ * @param dst   destino; sai sempre terminado se cap > 0.
+ * @param cap   tamanho de dst.
+ * @param head  a parte que pode ser encurtada (o nome); NULL vale "".
+ * @param tail  a parte que fica inteira; NULL vale "".
+ * @param font  fonte do rotulo em que o texto vai.
+ * @param width largura disponivel, em px.
+ */
+void guiFitTail(char * dst, size_t cap, const char * head, const char * tail,
+                const lv_font_t * font, int32_t width);
+
 #ifdef __cplusplus
 }
 #endif

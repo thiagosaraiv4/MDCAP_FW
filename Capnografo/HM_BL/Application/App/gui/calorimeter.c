@@ -632,6 +632,8 @@ static lv_obj_t * dd_infoDay;
 static lv_obj_t * lb_dTitle;
 static lv_obj_t * lb_dHint;
 static lv_obj_t * lb_dPatient;
+lv_obj_t * calorimeterDailyPatientLabel(void);
+lv_obj_t * calorimeterDailyPatientLabel(void) { return lb_dPatient; }
 static lv_obj_t * lb_dDay;
 static lv_obj_t * lb_dYear;
 static lv_obj_t * lb_dEnergyT;
@@ -876,16 +878,22 @@ static void infoRefresh(void)
     if(age) lv_snprintf(idade, sizeof(idade), "%u %s", (unsigned)age, TXT(STR_INFO_AGE));
     else    lv_snprintf(idade, sizeof(idade), "%s", TXT(STR_INFO_NO_AGE));
 
-    lv_label_set_text_fmt(lb_dPatient,
-                          "%s \xC2\xB7 %s   |   %s \xC2\xB7 %s \xC2\xB7 %u kg \xC2\xB7 %u cm",
-                          hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_INFO_NOT_ID),
-                          TXT(hmbl.monitor.examType == EXAM_CONTINUOUS ? STR_TYPE_CONT
-                                                                       : STR_TYPE_SPOT),
-                          TXT(hmbl.patient.gender == FEMALE ? STR_SEX_FEMALE :
-                              hmbl.patient.gender == MALE   ? STR_SEX_MALE
-                                                             : STR_SEX_UNKNOWN),
-                          idade,
-                          (unsigned)hmbl.patient.weightKg, (unsigned)hmbl.patient.heightCm);
+    /* O nome e o que encurta; tipo, sexo, idade, peso e altura ficam inteiros.
+     * Com 49 letras a linha quebrava entre "60" e "kg" (kit, 08/12/2026). */
+    char resto[96];
+    lv_snprintf(resto, sizeof(resto),
+                " \xC2\xB7 %s   |   %s \xC2\xB7 %s \xC2\xB7 %u kg \xC2\xB7 %u cm",
+                TXT(hmbl.monitor.examType == EXAM_CONTINUOUS ? STR_TYPE_CONT
+                                                             : STR_TYPE_SPOT),
+                TXT(hmbl.patient.gender == FEMALE ? STR_SEX_FEMALE :
+                    hmbl.patient.gender == MALE   ? STR_SEX_MALE
+                                                   : STR_SEX_UNKNOWN),
+                idade,
+                (unsigned)hmbl.patient.weightKg, (unsigned)hmbl.patient.heightCm);
+    char linha[sizeof(hmbl.patient.name) + sizeof(resto)];
+    guiFitTail(linha, sizeof(linha), hmbl.patient.name[0] ? hmbl.patient.name : TXT(STR_INFO_NOT_ID),
+               resto, &lv_font_tt_16, lv_obj_get_width(lb_dPatient));
+    lv_label_set_text(lb_dPatient, linha);
 
     dailyRefreshOptions();
     dailyShow(0);
@@ -1011,6 +1019,8 @@ static void buildInfoPanel(void)
     lv_obj_set_style_pad_all(faixa, 0, 0);
     lb_dPatient = lv_label_create(faixa);
     lv_obj_set_width(lb_dPatient, 568);
+    /* Uma linha: com altura automatica o LONG_DOT quebra em vez de cortar. */
+    lv_obj_set_height(lb_dPatient, lv_font_get_line_height(&lv_font_tt_16));
     lv_label_set_long_mode(lb_dPatient, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_dPatient, &lv_font_tt_16, 0);
     lv_obj_set_style_text_color(lb_dPatient, COL_TEXT_SEC, 0);
@@ -1062,6 +1072,9 @@ static void buildInfoPanel(void)
     lb_dEnergyT = dailyLabel(card, 16, 10, &lv_font_tt_16, COL_TEXT);
     lb_dEnergy  = dailyLabel(card, 16, 32, &lv_font_tt_20, COL_TEXT);
     lv_obj_set_width(lb_dEnergy, 464);
+    /* Uma linha: com altura automatica o LONG_DOT quebra em vez de cortar, e a
+     * segunda linha cairia em cima da nota de baixo (revisao de 08/12/2026). */
+    lv_obj_set_height(lb_dEnergy, lv_font_get_line_height(&lv_font_tt_20));
     lv_label_set_long_mode(lb_dEnergy, LV_LABEL_LONG_DOT);
     lb_dNote    = dailyLabel(card, 16, 58, &lv_font_tt_14, COL_TEXT_SEC);
     lv_obj_set_width(lb_dNote, 464);

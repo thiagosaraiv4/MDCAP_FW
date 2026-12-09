@@ -5,6 +5,7 @@
 
 #include "app.h"
 #include "guiNav.h"
+#include <string.h>
 
 static void fadeExec(void * obj, int32_t v)
 {
@@ -201,8 +202,51 @@ static void applyChrome(lv_obj_t * page)
     }
 }
 
+static lv_obj_t * s_page;
+
+lv_obj_t * guiCurrentPage(void) { return s_page; }
+
+static int32_t textWidth(const char * s, const lv_font_t * font)
+{
+    lv_point_t tam;
+    lv_text_get_size(&tam, s, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return tam.x;
+}
+
+void guiFitTail(char * dst, size_t cap, const char * head, const char * tail,
+                const lv_font_t * font, int32_t width)
+{
+    if(dst == NULL || cap == 0u) return;
+    if(head == NULL) head = "";
+    if(tail == NULL) tail = "";
+
+    const size_t nHead = strlen(head);
+    const size_t nTail = strlen(tail);
+
+    /* Inteiro, se couber no buffer E na largura. Se nao coubesse no buffer, o
+     * snprintf cortaria o TAIL calado e a medida aprovaria o texto errado. */
+    if(nHead + nTail + 1u <= cap) {
+        lv_snprintf(dst, cap, "%s%s", head, tail);
+        if(textWidth(dst, font) <= width) return;
+    }
+
+    size_t n = nHead;
+    while(n > 0u) {
+        do { n--; } while(n > 0u && ((uint8_t)head[n] & 0xC0u) == 0x80u);
+        size_t m = n;
+        while(m > 0u && head[m - 1u] == ' ') m--;     /* sem espaco antes do "..." */
+        if(m + 3u + nTail + 1u > cap) continue;
+        memcpy(dst, head, m);
+        lv_snprintf(dst + m, cap - m, "...%s", tail);
+        if(textWidth(dst, font) <= width) return;
+    }
+    lv_snprintf(dst, cap, "...%s", tail);
+}
+
 void guiShowPage(lv_obj_t * page)
 {
+    s_page = page;
+
     lv_obj_t * scr = lv_screen_active();
     uint32_t n = lv_obj_get_child_count(scr);
 

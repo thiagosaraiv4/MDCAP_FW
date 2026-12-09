@@ -498,6 +498,9 @@ static void buildConfirmPanel(void)
 
     lb_confirmName = lv_label_create(card);
     lv_obj_set_width(lb_confirmName, 510);
+    /* Uma linha: com altura automatica o LONG_DOT quebra, e a segunda linha
+     * cobriria as etiquetas de baixo (revisao de 08/12/2026). */
+    lv_obj_set_height(lb_confirmName, lv_font_get_line_height(&lv_font_tt_20));
     lv_label_set_long_mode(lb_confirmName, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_confirmName, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_confirmName, COL_TEXT, 0);
@@ -690,7 +693,11 @@ void examListInit(void)
         rowLabel[i] = lv_label_create(rowBtn[i]);
         lv_obj_set_width(rowLabel[i], MAIN_W);
         /* Reticencia em vez de corte: nome longo passa a DIZER que foi
-         * encurtado. Cortado na borda do botao, ele so parecia acabar. */
+         * encurtado. Cortado na borda do botao, ele so parecia acabar. E so
+         * funciona com altura de UMA linha: com altura automatica o LONG_DOT
+         * quebra a linha em vez de cortar (nome de 49 letras, 08/12/2026). O
+         * nome e o fim do texto, entao a data e a hora ficam inteiras. */
+        lv_obj_set_height(rowLabel[i], lv_font_get_line_height(&lv_font_tt_20));
         lv_label_set_long_mode(rowLabel[i], LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_font(rowLabel[i], &lv_font_tt_20, 0);
         lv_obj_set_style_text_color(rowLabel[i], COL_TEXT, 0);
@@ -699,6 +706,7 @@ void examListInit(void)
         /* Ancorado na borda direita: e o que nao pode sumir. */
         rowMeta[i] = lv_label_create(rowBtn[i]);
         lv_obj_set_width(rowMeta[i], META_W);
+        lv_obj_set_height(rowMeta[i], lv_font_get_line_height(&lv_font_tt_20));   /* uma linha */
         lv_label_set_long_mode(rowMeta[i], LV_LABEL_LONG_DOT);
         lv_obj_set_style_text_align(rowMeta[i], LV_TEXT_ALIGN_RIGHT, 0);
         lv_obj_set_style_text_font(rowMeta[i], &lv_font_tt_20, 0);

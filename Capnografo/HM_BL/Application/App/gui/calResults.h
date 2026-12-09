@@ -16,8 +16,9 @@ extern lv_obj_t * wd_calResultsPage;
 
 void calResultsInit(void);
 void calResultsTranslateWidgets(void);
-/** "Nome · data hora" do exame, como o resultado mostra. Falso sem cabecalho. */
-bool calResultsWhoText(uint32_t id, char * out, size_t n);
+/** "Nome · data hora" do exame, como o resultado mostra, cabendo em `width` px
+ * na `font`: encurta o nome, nunca a data. Falso sem cabecalho. */
+bool calResultsWhoFit(uint32_t id, char * out, size_t n, const lv_font_t * font, int32_t width);
 
 /** Abre com o exame `id`. */
 void loadCalResultsScreenFor(uint32_t id);

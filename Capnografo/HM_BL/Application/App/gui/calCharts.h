@@ -55,6 +55,8 @@ uint32_t calChartsViewBack(void);
 void calChartsPanForTest(int32_t dxPixels);
 
 lv_obj_t * calChartsLiveButton(void);
+/** A tela mostra o exame que a monitoracao esta gravando agora (ou o buffer ao vivo)? */
+bool calChartsViewIsLive(void);
 lv_obj_t * calChartsGasesChart(void);
 lv_obj_t * calChartsSpanButton(void);
 

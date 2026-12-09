@@ -11844,6 +11844,15 @@ static void runAuditoriaP1Tests()
  * inteiro ou nao muda nada (AUD-017 e N-3), a volta da busca de pacientes
  * (AUD-018) e a equacao do predito depois de reiniciar (AUD-012).
  */
+extern "C" lv_obj_t * calorimeterDailyPatientLabel(void);
+
+static int nlLargura(const char * s, const lv_font_t * f)
+{
+    lv_point_t p;
+    lv_text_get_size(&p, s, f, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    return p.x;
+}
+
 static void runAuditoriaMediosTests()
 {
     const auto modeloAntes     = hmbl.settings;
@@ -11880,6 +11889,67 @@ static void runAuditoriaMediosTests()
     navCheck("AUD-002: exame salvo de outro paciente, o grafico diz de quem e a curva",
              acTexto(calChartsWhoLabel()).contains("Paciente A") &&
              !acTexto(calChartsWhoLabel()).contains("Paciente B"));
+
+    /* --- Nome longo e nome uma vez por tela (kit, 08/12/2026) ---
+     * 49 letras, o maximo do campo. Com LONG_DOT e altura automatica a barra
+     * QUEBRAVA a linha e o "gravando" sumia; e o nome aparecia 3 vezes. */
+    {
+        static const char LONGO[] = "maria aparecida dw conceicao dos santos alburqueq";
+        const QString rec = QString::fromUtf8(TXT(STR_RECORDING));
+        lv_obj_t * const barra = appStatusPatientLabel();
+        ap1Nome(LONGO);
+
+        /* Gravando B, com o grafico do exame A (salvo) na frente: o nome fica. */
+        appStatusPatientRefreshForTest();
+        const QString salvo = acTexto(barra);
+        navLog << QString("      NOME-LONGO: barra com exame salvo na frente: '%1'").arg(salvo);
+        navCheck("NOME-LONGO: gravando, com outro exame na frente, a barra diz o nome encurtado e 'gravando' inteiro",
+                 salvo.startsWith("maria") && salvo.contains("...") && salvo.endsWith("  -  " + rec) &&
+                 nlLargura(lv_label_get_text(barra), &lv_font_tt_20) <= lv_obj_get_width(barra));
+        navCheck("NOME-LONGO: a barra tem altura de uma linha",
+                 lv_obj_get_height(barra) == lv_font_get_line_height(&lv_font_tt_20));
+
+        /* O grafico do exame que esta gravando: o rodape ja diz quem e. */
+        calChartsSetSource(0);
+        loadCalChartsScreen(CAL_CHART_GASES);
+        appStatusPatientRefreshForTest();
+        navCheck("NOME-LONGO: gravando, com o grafico deste exame, a barra diz so 'gravando'",
+                 acTexto(barra) == rec);
+
+        /* Lista de exames: e onde o nome faz falta. */
+        loadExamListScreen();
+        appStatusPatientRefreshForTest();
+        navCheck("NOME-LONGO: na lista de exames, gravando, a barra diz o nome e 'gravando'",
+                 acTexto(barra).startsWith("maria") && acTexto(barra).endsWith("  -  " + rec));
+
+        /* O corte preserva a cauda, em limite de caractere, sem espaco antes. */
+        char buf[EXAM_NAME_LEN + 40];
+        const char * cauda = " \xC2\xB7 08/12/2026 21:47";
+        guiFitTail(buf, sizeof(buf), LONGO, cauda, &lv_font_tt_20, 440);
+        const QString f = QString::fromUtf8(buf);
+        navCheck("NOME-LONGO: guiFitTail encurta o nome e deixa a data inteira, dentro da largura",
+                 f.startsWith("maria") && f.endsWith(QString::fromUtf8(cauda)) && f.contains("...") &&
+                 !f.contains(" ...") && nlLargura(buf, &lv_font_tt_20) <= 440);
+        guiFitTail(buf, sizeof(buf), "Ana", cauda, &lv_font_tt_20, 440);
+        navCheck("NOME-LONGO: nome que cabe sai inteiro, sem reticencias (o controle)",
+                 QString::fromUtf8(buf) == QString("Ana") + QString::fromUtf8(cauda));
+        guiFitTail(buf, sizeof(buf), "\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89\xC3\x89", "", &lv_font_tt_20, 60);
+        navCheck("NOME-LONGO: o corte cai entre letras acentuadas, nunca no meio de uma",
+                 QString::fromUtf8(buf).endsWith("...") && !QString::fromUtf8(buf).contains(QChar(0xFFFD)));
+
+        /* Resumo diario: o peso e a altura ficam inteiros, numa linha. */
+        loadCalorimeterScreen();
+        lv_obj_send_event(calorimeterInfoButton(), LV_EVENT_CLICKED, NULL);
+        lv_obj_t * const dp = calorimeterDailyPatientLabel();
+        const QString d = acTexto(dp);
+        navLog << QString("      NOME-LONGO: resumo diario: '%1'").arg(d);
+        navCheck("NOME-LONGO: o resumo diario encurta o nome e deixa peso e altura inteiros, numa linha",
+                 d.startsWith("maria") && d.contains("...") && d.endsWith(" cm") && d.contains(" kg") &&
+                 nlLargura(lv_label_get_text(dp), &lv_font_tt_16) <= lv_obj_get_width(dp) &&
+                 lv_obj_get_height(dp) == lv_font_get_line_height(&lv_font_tt_16));
+        loadCalorimeterScreen();
+        ap1Nome("Paciente B");
+    }
     calChartsSetSource(0);
 
     /* --- AUD-006: o teto de 24 h --- */

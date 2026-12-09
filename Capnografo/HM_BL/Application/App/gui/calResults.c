@@ -261,8 +261,9 @@ static float preditoDoExame(void)
     return predictedREEFor(&s);
 }
 
-/* Nome e inicio do exame, como a lista de exames os escreve. */
-bool calResultsWhoText(uint32_t id, char * out, size_t n)
+/* Nome e inicio do exame, em duas partes: o nome, que pode ser encurtado, e o
+ * resto (" · data hora" ou " · sem data"), que nunca e. */
+static bool whoParts(uint32_t id, char * nomeOut, size_t nNome, char * resto, size_t nResto)
 {
     examHeader_t h;
     if(id == 0u || !examStoreReadHeader(id, &h)) return false;
@@ -272,20 +273,29 @@ bool calResultsWhoText(uint32_t id, char * out, size_t n)
     lv_memcpy(nome, h.patientName, sizeof(nome));
     nome[sizeof(nome) - 1] = '\0';
 
+    lv_snprintf(nomeOut, nNome, "%s", nome[0] ? nome : TXT(STR_UNIDENTIFIED));
+
     struct tm tmv;
     if(appLocalTimeFromEpoch(h.startEpoch, &tmv)) {
         char hora[16];
         appFormatClock(&tmv, hora, sizeof(hora), false);
-        lv_snprintf(out, n, "%s \xC2\xB7 %02d/%02d/%04d %s",
-                    nome[0] ? nome : TXT(STR_UNIDENTIFIED),
+        lv_snprintf(resto, nResto, " \xC2\xB7 %02d/%02d/%04d %s",
                     tmv.tm_mday, tmv.tm_mon + 1, tmv.tm_year + 1900, hora);
     }
     else {
         /* Comecado com o relogio sem hora (D-15): diz que nao tem data, como a
          * lista, em vez de so calar a data. */
-        lv_snprintf(out, n, "%s \xC2\xB7 %s",
-                    nome[0] ? nome : TXT(STR_UNIDENTIFIED), TXT(STR_NO_DATE));
+        lv_snprintf(resto, nResto, " \xC2\xB7 %s", TXT(STR_NO_DATE));
     }
+    return true;
+}
+
+bool calResultsWhoFit(uint32_t id, char * out, size_t n, const lv_font_t * font, int32_t width)
+{
+    char nome[EXAM_NAME_LEN];
+    char resto[40];
+    if(!whoParts(id, nome, sizeof(nome), resto, sizeof(resto))) return false;
+    guiFitTail(out, n, nome, resto, font, width);
     return true;
 }
 
@@ -293,7 +303,10 @@ static void refreshWho(void)
 {
     char buf[EXAM_NAME_LEN + 40];
     const uint32_t id = examResultsId() != 0u ? examResultsId() : semAmostrasId;
-    lv_label_set_text(lb_who, calResultsWhoText(id, buf, sizeof(buf)) ? buf : "");
+    /* Encurta o nome e deixa a data inteira: com 49 letras o nome empurrava a
+     * data para uma segunda linha, escondida atras do grafico (kit, 08/12). */
+    lv_label_set_text(lb_who, calResultsWhoFit(id, buf, sizeof(buf), &lv_font_tt_20,
+                                               lv_obj_get_width(lb_who)) ? buf : "");
 }
 
 static void refreshValues(void)
@@ -657,6 +670,8 @@ void calResultsInit(void)
      * reticencia dentro da faixa, sem invadir o titulo. */
     lb_who = lv_label_create(wd_calResultsPage);
     lv_obj_set_width(lb_who, 440);
+    /* Uma linha: com altura automatica o LONG_DOT quebra em vez de cortar. */
+    lv_obj_set_height(lb_who, lv_font_get_line_height(&lv_font_tt_20));
     lv_label_set_long_mode(lb_who, LV_LABEL_LONG_DOT);
     lv_obj_set_style_text_font(lb_who, &lv_font_tt_20, 0);
     lv_obj_set_style_text_color(lb_who, COL_TEXT_SEC, 0);

@@ -17,8 +17,8 @@ SABOTAGENS = [
     # ----- AUD-002 -----
     {'id': 'M1', 'o_que': 'o grafico volta a dizer so o paciente da monitoracao',
      'arquivo': GRA, 'espera': 'AUD-002: exame salvo de outro paciente',
-     'de': '    if(calResultsWhoText(viewExam(), buf, sizeof(buf))) lv_label_set_text(lb_who, buf);\n    else lv_label_set_text',
-     'para': '    (void)buf;\n    lv_label_set_text'},
+     'de': '    if(!calResultsWhoFit(viewExam(), buf, sizeof(buf), &lv_font_tt_14, lv_obj_get_width(lb_who))) {\n',
+     'para': '    if(true) {\n'},
     # ----- AUD-006 -----
     {'id': 'M2', 'o_que': 'o painel da nota fica aberto depois do fim do exame',
      'arquivo': CAL, 'espera': 'AUD-006: o exame acabou com a nota aberta',

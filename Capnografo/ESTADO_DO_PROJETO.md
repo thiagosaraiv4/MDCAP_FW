@@ -1,6 +1,41 @@
 # Estado do projeto — Calorímetro Metabolix M1
 
-> Última atualização: **07/12/2026, avisos do GCC para o MISRA e protótipos, sem kit.** Sem commit; o `main` está 2 à frente do origin (`d4bca33`, `edf676c`).
+> **Nome longo (08/12/2026, noite, com o kit; commitado e enviado, verificacao incompleta).** Com um nome de 49 letras, no kit, a barra de status, o cabeçalho do resultado e o Resumo diário quebravam a linha (`LV_LABEL_LONG_DOT` com altura automática quebra em vez de cortar). O Thiago achou demais o nome aparecer 3 vezes na mesma tela e aprovou a regra: **o nome aparece uma vez por tela**. Gravando com o gráfico deste exame, a barra diz só "gravando". Gravando com outro exame na frente, a barra mostra o nome encurtado e "- gravando". Sem gravar, no resultado e no gráfico, a barra fica vazia.
+> - **Feito (commit do nome longo, enviado com o MISRA `37ba2e9`):**
+>   - `guiFitTail` e `guiCurrentPage` (`guiNav.c/h`): encurtam o nome e deixam a cauda inteira (data, peso, "gravando");
+>   - `statusPatientRefresh`, com cache, e o gancho `appStatusPatientRefreshForTest` (`app.cpp/h`);
+>   - `calChartsViewIsLive`;
+>   - `calResultsWhoFit`, que substitui `calResultsWhoText` (removida, sem chamador);
+>   - Resumo diário;
+>   - altura de uma linha em `lb_dEnergy`, na lista de exames (`rowLabel`/`rowMeta`) e em `lb_confirmName`;
+>   - âncoras M1 (`auditoria-medios.py`) e C8 (`relogio.py`) atualizadas;
+>   - controles novos `tools/controles/nome-longo.py` (L1 a L7).
+> - **Verificado:**
+>   - bateria sem janela com **1821 ok, 0 falhas** (8 casos `NOME-LONGO` novos, conferidos no registro);
+>   - `--ancoras` com 582 sabotagens, nenhuma com problema;
+>   - firmware nas 3 configurações, com `PORTAO` (`bancada-12\kit-0812\fw-nome-longo-2`), 5 avisos de terceiros;
+>   - `unit.sh` com 37 casos e 0 falhas, `misra-busca.py` ok, `varre-controle.py` com total 0.
+> - **Falta:**
+>   - rodar os controles: `nome-longo.py` (interrompido na L1 pelo Thiago, sabotagem desfeita à mão e conferida), `auditoria-medios.py M1` e `relogio.py C8`;
+>   - gravar no kit e olhar a barra, o resultado e o resumo;
+>   - PEN-119 (busca de paciente com nome longo);
+>   - ainda sem correção: `rowNote` e `rowValue` do `calCalib`.
+>   - Commit e push autorizados pelo Thiago ("pode fazer os comits e push"), com os controles negativos ainda por rodar.
+>
+> Última atualização: **08/12/2026, MISRA C:2025 adotado** (`37ba2e9`) e nome longo; tudo enviado ao origin.
+>
+> O Thiago decidiu ("vamos adotar o misra"): **MISRA C:2025** no código próprio em C. O PDF das diretrizes (pago, licença individual) não foi comprado; sem ele não se declara conformidade.
+>
+> - **DOC-SW-16** (novo): decisão, escopo (o C++ e os terceiros ficam fora e declarados), documentos de referência, portões, condições para declarar conformidade e os desvios propostos D-1 a D-5, que esperam o RT. **Anexo A:** a tabela das 223 diretrizes (lista do *Addendum 6*, gratuito e oficial) com o método e o estado de cada uma; gerada em `D:\arquivo-capnografo\cppcheck\misra-2025\`.
+> - **Portão 1:** `-Werror` no código próprio no `make` (`PORTAO=1`; `PORTAO=0` só em emergência). Para isso saiu o código morto `screenTemplateTask` (`screenTemplate.c`) e `lb_continue` (`testFlow.c`).
+> - **Portão 2:** `tools/misra-busca.py`, que falha se aparecer `union`, `_Generic`, threads, `ctype.h`, `malloc` e afins, ou um `.h` sem guarda.
+> - O build do CubeIDE (botão Run) não tem os portões: antes do commit, valem o `make` e a busca.
+>
+> **Verificado** (depois da segunda revisão adversarial, que também corrigiu a tabela, o DOC-SW-16, o 01-PLANO e o 00-INDICE): as três configurações com os mesmos sha256 de antes (`37839b75`, `6e6eeb7a`, `2314bf8b`; `bancada-12\sem-kit-0312\fw-portao-2`) e 5 avisos, todos de terceiros; o produto (`DEMO=0`, sem andaime USB) compila com `05eadc85`, e `PORTAO=0` dá o mesmo binário em `build-sem-portao/` sem tocar o `build/`. Controle negativo: variável sem uso em `Application/App` e `-Wshadow` em `Application/Commons` param o build; `PORTAO=2` aborta; a busca reescrita (guarda estrita, macros da ST, referência cruzada do `.map`) pegou 6 de 6 sabotagens e passa no produto com o `.map` (código 0). Linha de base do cppcheck no `cd47759` com `Application/Commons`, uma configuração por vez: 3.823 achados MISRA no produto (3.341 sem a 15.5) e 3.949 na demo; só `perf_measure.c` ficou sem análise (o complemento cai nele). 34 regras Required abertas pela categoria dos fornecedores (33 se a 11.4 for Advisory; a 20.15 já foi corrigida); nenhuma violação Mandatory conhecida. Bateria sem janela 1813 ok / 0 falhas (0 sumiram, 6 novos contra a referência de 1807); unidade 37/0; `varre-controle.py` 0.
+>
+> **Fica:** comprar o PDF (**PEN-176**, decisão do Thiago); os desvios D-1 a D-5 (DOC-SW-16 §6, decisão do Thiago); baixar os gratuitos *MISRA Compliance:2020* e *Permits* (com OK); o script do portão 3 (cppcheck sem achado novo); a lista de revisão; as condições da §5 do DOC-SW-16.
+
+> Antes, **07/12/2026, avisos do GCC para o MISRA e protótipos, sem kit.** Sem commit; o `main` está 2 à frente do origin (`d4bca33`, `edf676c`).
 >
 > O Thiago pediu ("pode ligar os cinco avisos e corrigir os protótipos"):
 >

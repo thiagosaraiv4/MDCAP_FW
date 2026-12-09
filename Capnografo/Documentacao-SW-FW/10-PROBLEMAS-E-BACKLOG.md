@@ -183,7 +183,7 @@ decidir, a resposta vai para o cofre e para esta tabela.
 | bancada 9 | Pisca da alta 300/200 ms (o7, AUD-CORE-APP-019): aceitar ou acertar para 250/250? | aberta; decisão do RT |
 | bancada 9 | Bloco de limites de firmware anterior (B-7): aceitar o bloco menor e aplicar as entradas presentes? | aberta; decisão do RT |
 | manual do usuário, 25/11 | Como se desliga: qual é a tecla do produto? Haverá "Desligar" na tela, com pergunta se houver exame gravando? | aberta; decisão do RT |
-| grupo 1 sem bancada, 25/11 | Padrão de codificação: adotar MISRA C:2012 com desvios documentados? Linha de base de 02/12: 3.909 apontamentos em 57 regras, só em `DEMO=1` | aberta; decisão do RT |
+| grupo 1 sem bancada, 25/11 | Padrão de codificação: adotar MISRA C:2012 com desvios documentados? Linha de base de 02/12: 3.909 apontamentos em 57 regras, só em `DEMO=1` | **decidida em 08/12/2026: MISRA C:2025** (DOC-SW-16). Abertos os desvios D-1 a D-5 e a compra do texto normativo |
 | grupo 1 sem bancada, 25/11 | Caso que toca no sino da barra de status (a bateria nunca dispara o `silenceEvent`) | aberta; não pede decisão, falta escrever |
 | protocolo do MAG B01.40, 26/11 | FiO2: o quadro do MAG não traz; hoje 20,93 % fixos, provisório. Assumir ar ambiente, mostrar "--" ou pedir o campo ao fornecedor? | aberta; decisão do RT |
 | protocolo do MAG B01.40, 26/11 | Tela inicial e monitoração antes de gravar: mostrar o estado do MAG (aquecendo, calibrando, pronto) no lugar dos números? | aberta; decisão do RT |

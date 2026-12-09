@@ -14,16 +14,6 @@
 #include "app.h"
 
 /**
- * @brief Task function for Screen Template.
- *
- * This function is intended to be called periodically by an LVGL timer.
- * It handles the logic and updates for the Screen Template.
- *
- * @param timer Pointer to the LVGL timer that triggered the task.
- */
-static void screenTemplateTask(lv_timer_t * timer);
-
-/**
  * @brief Initializes the Screen Template module.
  *
  * This function initializes the Screen Template and can set up any required
@@ -34,20 +24,5 @@ static void screenTemplateTask(lv_timer_t * timer);
  */
 void ScreenTemplateInit(void)
 {
-    // Uncomment the following line to create an LVGL timer for the screenTemplateTask
-    // lv_timer_create(screenTemplateTask, 100, NULL);
-}
-
-/**
- * @brief Task function for Screen Template.
- *
- * This function is intended to be called periodically by an LVGL timer.
- * Currently, it is an empty function and can be filled with the necessary logic
- * to update the Screen Template.
- *
- * @param timer Pointer to the LVGL timer that triggered the task.
- */
-static void screenTemplateTask(lv_timer_t * timer)
-{
-    // Implement the logic for the Screen Template task here
+    /* Sem tarefa periodica: o modelo nao precisa de uma (MISRA 2.2 e Dir 4.4, 08/12/2026). */
 }

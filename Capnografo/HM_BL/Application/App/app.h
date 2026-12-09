@@ -73,15 +73,6 @@ extern "C" {
 #define ICON_BLUETOOTH			"į"
 #define ICON_ADDRESS_CARD		"İ"
 
-/**
- * @brief Weak attribute definition.
- *
- * This attribute is used to define weakly linked functions.
- */
-#ifndef __WEAK
-#define __WEAK __attribute__((weak))
-#endif
-
 #define IDIOM hmbl.settings.general.idiom
 
 /**

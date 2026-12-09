@@ -106,7 +106,6 @@ static lv_obj_t * lb_fDob;
 static lv_obj_t * lb_fWeight;
 static lv_obj_t * lb_fHeight;
 static lv_obj_t * lb_fSex;
-static lv_obj_t * lb_continue;
 static lv_obj_t * bt_calBack;
 /* "Calibrar de novo" — declarado aqui, e nao junto do bt_start la embaixo,
  * porque testFlowTranslateWidgets() escreve o rotulo dele e roda antes. */

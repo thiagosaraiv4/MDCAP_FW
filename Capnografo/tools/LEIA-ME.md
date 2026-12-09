@@ -54,6 +54,7 @@ padrão:
 | `unit.sh [--referencia]` | Os módulos de perigo (`magProto`, `magRx`, `substrates`, `sensors`, `calibration`), em C puro e sem LVGL, passam nos testes de unidade de `test/unit/`? Confere também a lista de casos contra `test/unit/referencia.txt` (PEN-065, 03/12/2026) |
 | `unit-controle-negativo.py` | Cada teste de unidade falha com a regra desfeita? Sete sabotagens, uma por vez, restaurando byte a byte. Fica fora de `controles/` porque roda ao ser importado |
 | `tinta-sobre-preenchimento.py` | Algum texto foi posto sobre cor sólida com a tinta errada? |
+| `misra-busca.py [HM_BL] [HM_BL.map]` | O código próprio em C usa alguma construção que o MISRA C:2025 proíbe e que nunca aparece aqui (`union`, `_Generic`, threads, `ctype.h`, `malloc`...)? Todo `.h` tem guarda de inclusão? Lista também o que é desvio (intrínsecos CMSIS, `__attribute__`, alocação do LVGL). Com o `.map`, confere quem puxa o `malloc`. Código 1 se falhar. Portão 2 do DOC-SW-16, desde 08/12/2026 |
 | `fidelidade-desenho.py` | Quantos pixels a tela implementada está fora do desenho do William? |
 | `cor-de-curva.py` | A cor de uma curva cumpre semântica, separação em daltonismo e contraste nos três temas? |
 | `auditoria-quiosque.ps1` | Os `.bat` do modo quiosque funcionam a partir do pacote extraído, e o PC fica como estava? |

@@ -410,7 +410,30 @@ WARN_PROPRIO = -Wshadow -Wswitch-default -Wimplicit-fallthrough -Wvla -Wundef
 SISTEMA_PROPRIO = -isystem Drivers/STM32U5xx_HAL_Driver/Inc \
                   -isystem Middlewares/ST/STM32_USB_Device_Library/Core/Inc \
                   -isystem Middlewares/ST/STM32_USB_Device_Library/Class/CDC/Inc
-proprio = $(if $(filter Application/App/% Application/Commons/% Core/Src/%,$<),$(WARN_PROPRIO) $(SISTEMA_PROPRIO))
+# PORTAO DO MISRA (adotado o MISRA C:2025 em 08/12/2026, DOC-SW-16): no codigo
+# proprio QUALQUER aviso para o build (-Werror), os de -Wall/-Wextra e os cinco
+# acima. Sem isto "o GCC cobre a regra" queria dizer "se alguem ler o log"
+# (revisao adversarial de 07/12). Antes de ligar, o codigo proprio tinha 2
+# avisos (screenTemplateTask e lb_continue, codigo morto), removidos. Para
+# compilar mesmo assim numa emergencia: make PORTAO=0 -- e o binario nao vai
+# para o cliente. O build do CubeIDE nao tem este portao.
+#
+# PORTAO=0 compila noutra pasta (build-sem-portao/). Sem isso, os objetos feitos
+# sem -Werror ficavam em build/ e o proximo `make` normal saia verde com o
+# aviso dentro do binario: a flag so vive na linha de compilacao, e mudar
+# variavel nao refaz objeto nenhum (a mesma armadilha do DEMO, acima; achada
+# pela revisao de 08/12/2026). E avisa, porque PORTAO=0 esquecido no ambiente
+# desligaria o portao calado.
+PORTAO ?= 1
+ifeq ($(filter 0 1,$(PORTAO)),)
+  $(error PORTAO e 0 ou 1, veio "$(PORTAO)")
+endif
+ifeq ($(PORTAO),0)
+  BUILD := build-sem-portao
+  $(warning PORTAO=0: portao do MISRA desligado, saida em $(BUILD)/; este binario nao vai para o cliente)
+endif
+ERRO_PROPRIO = $(if $(filter 1,$(PORTAO)),-Werror)
+proprio = $(if $(filter Application/App/% Application/Commons/% Core/Src/%,$<),$(WARN_PROPRIO) $(ERRO_PROPRIO) $(SISTEMA_PROPRIO))
 
 CFLAGS   = $(MCUOPTS) $(DEFS) $(INCLUDES) $(OPT) $(NANO) $(WARN) -fdata-sections -ffunction-sections
 CFLAGS  += -std=gnu11

@@ -45,6 +45,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | [13](13-INTERFACE-HARDWARE.md) | Interface com o hardware | apoio ao §5.3.2 | periféricos, pinos, memória e depuração do kit |
 | [15](15-DECISOES-RT-AUDITORIA.md) | Decisões do RT pedidas pela auditoria | apoio ao §5.7 | os itens 1 a 7 da §14, com proposta, para aceitar ou trocar |
 | [14](14-VERIFICACOES-DA-AUDITORIA.md) | Verificações da auditoria de 30/10 | apoio ao §5.7 | conferência contra DS14102, UM3223, ES0595 e RM0456; reproduções em cópia do simulador |
+| [16](16-PADRAO-DE-CODIFICACAO-MISRA.md) | Padrão de codificação: MISRA C:2025 | §5.1.4, §5.5.3 | adotado em 08/12/2026; plano de verificação regra a regra no Anexo A ([md](16-ANEXO-A-TABELA-MISRA-C2025.md), [csv](16-ANEXO-A-TABELA-MISRA-C2025.csv)); conformidade ainda não declarada |
 
 ## O que falta a empresa decidir
 
@@ -60,6 +61,7 @@ calorímetro indireto de beira de leito; firmware HM_BL para o STM32U5G9.
 | 6 | Licença da NemaGFX e nome da fonte modificada | DOC-SW-06 §4 |
 | 7 | Revisão por pessoa qualificada: as revisões independentes registradas foram feitas por agentes de IA | DOC-SW-01 §2 |
 | 8 | Aprovação formal de cada documento | todos |
+| 9 | MISRA C:2025: os desvios D-1 a D-5 e a compra do texto normativo (PEN-176) | DOC-SW-16 §5, §6 |
 
 ## O que não está neste conjunto
 

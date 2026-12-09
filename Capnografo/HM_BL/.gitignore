@@ -34,3 +34,5 @@ build/
 # desenvolvedor espera -- e evita o pior erro possivel, que e gravar o binario
 # anterior sem perceber depois de mexer no codigo.
 !HM_BL.launch
+
+build-sem-portao/

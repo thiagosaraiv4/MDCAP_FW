@@ -447,3 +447,12 @@ contagem e da bateria rodada sem janela, nao da rodada oficial.
          (regras 8.2 e 8.4); -Wshadow do Rtc.hpp corrigido. Binarios com o
          mesmo sha256, bateria 1813/0 (sem janela), unidade 37/0. Nada disso
          foi visto no kit
+- 08/12  MISRA C:2025 adotado pelo RT (DOC-SW-16, com a tabela das 223
+         diretrizes no Anexo A). -Werror no codigo proprio no make
+         (PORTAO=1) e tools/misra-busca.py; saiu o codigo morto
+         screenTemplateTask, lb_continue e o __WEAK sem uso de app.h.
+         Binarios com o mesmo sha256, bateria 1813/0 (sem janela),
+         unidade 37/0.
+         Conformidade ainda nao declarada: falta o texto normativo (pago),
+         os desvios D-1 a D-5 e baixar os achados Required. Nada disso foi
+         visto no kit

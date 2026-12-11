@@ -11906,8 +11906,20 @@ static void runAuditoriaMediosTests()
         navCheck("NOME-LONGO: gravando, com outro exame na frente, a barra diz o nome encurtado e 'gravando' inteiro",
                  salvo.startsWith("maria") && salvo.contains("...") && salvo.endsWith("  -  " + rec) &&
                  nlLargura(lv_label_get_text(barra), &lv_font_tt_20) <= lv_obj_get_width(barra));
-        navCheck("NOME-LONGO: a barra tem altura de uma linha",
-                 lv_obj_get_height(barra) == lv_font_get_line_height(&lv_font_tt_20));
+        /* A altura com um texto que NAO cabe: com o texto ja encurtado, a altura
+         * automatica tambem daria uma linha e o caso nao distinguiria (o
+         * controle L4 passou verde assim, 09/12/2026). */
+        {
+            lv_label_set_text(barra, "maria aparecida dw conceicao dos santos alburqueq maria aparecida dw conceicao");
+            lv_obj_update_layout(barra);
+            const int32_t alt = lv_obj_get_height(barra);
+            ap1Nome("x");                       /* muda a entrada: o cache reescreve */
+            appStatusPatientRefreshForTest();
+            ap1Nome(LONGO);
+            appStatusPatientRefreshForTest();
+            navCheck("NOME-LONGO: a barra tem altura de uma linha, mesmo com texto que nao cabe",
+                     alt == lv_font_get_line_height(&lv_font_tt_20));
+        }
 
         /* O grafico do exame que esta gravando: o rodape ja diz quem e. */
         calChartsSetSource(0);
@@ -11927,9 +11939,28 @@ static void runAuditoriaMediosTests()
         const char * cauda = " \xC2\xB7 08/12/2026 21:47";
         guiFitTail(buf, sizeof(buf), LONGO, cauda, &lv_font_tt_20, 440);
         const QString f = QString::fromUtf8(buf);
+        /* Todas as larguras: o corte passa por cada ponto do nome, inclusive
+         * logo depois de cada espaco (o controle L7 passou verde com uma
+         * largura so, 09/12/2026). */
+        bool todas = true;
+        int cortes = 0;
+        QString ruim;
+        const int minimo = nlLargura("...", &lv_font_tt_20) + nlLargura(cauda, &lv_font_tt_20);
+        for(int w = minimo; w <= 440; w++) {
+            guiFitTail(buf, sizeof(buf), LONGO, cauda, &lv_font_tt_20, w);
+            const QString g = QString::fromUtf8(buf);
+            if(g.contains("...")) cortes++;
+            if(!g.endsWith(QString::fromUtf8(cauda)) || g.contains(" ...") || nlLargura(buf, &lv_font_tt_20) > w) {
+                if(todas) ruim = QString("%1 px: '%2'").arg(w).arg(g);
+                todas = false;
+            }
+        }
+        navLog << QString("      NOME-LONGO: %1 larguras com corte; primeira ruim: %2").arg(cortes).arg(ruim);
         navCheck("NOME-LONGO: guiFitTail encurta o nome e deixa a data inteira, dentro da largura",
                  f.startsWith("maria") && f.endsWith(QString::fromUtf8(cauda)) && f.contains("...") &&
-                 !f.contains(" ...") && nlLargura(buf, &lv_font_tt_20) <= 440);
+                 nlLargura(buf, &lv_font_tt_20) <= 440);
+        navCheck("NOME-LONGO: em toda largura, a data inteira, sem espaco antes das reticencias e dentro da largura",
+                 todas && cortes > 100);
         guiFitTail(buf, sizeof(buf), "Ana", cauda, &lv_font_tt_20, 440);
         navCheck("NOME-LONGO: nome que cabe sai inteiro, sem reticencias (o controle)",
                  QString::fromUtf8(buf) == QString("Ana") + QString::fromUtf8(cauda));

@@ -33,7 +33,7 @@ SABOTAGENS = [
      'de': '&& cacheSemNome == semNome\n',
      'para': '\n'},
     {'id': 'L7', 'o_que': 'fica espaco antes das reticencias',
-     'arquivo': NAV, 'espera': 'NOME-LONGO: guiFitTail encurta o nome',
+     'arquivo': NAV, 'espera': 'NOME-LONGO: em toda largura, a data inteira, sem espaco',
      'de': "        while(m > 0u && head[m - 1u] == ' ') m--;     /* sem espaco antes do \"...\" */\n",
      'para': ''},
 ]
